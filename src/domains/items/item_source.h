@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "domains/systems/coordinates.h"
+#include "protocol/command.h"
 
 class Character;
 class item_location;
@@ -28,6 +29,8 @@ struct item_source {
 // Restore the pocket chain when a visitor returned a flat location for a nested item.
 item_location locate_item_with_parents( item_location location );
 item_source capture_item_source( const Character &who, item_location source );
+ccb::protocol::ItemSourceRef to_protocol_item_source( const item_source &source );
+item_source from_protocol_item_source( const ccb::protocol::ItemSourceRef &ref );
 // Search radius is selected by the native operation, never read from a client request.
 item_location resolve_item_source( Character &who, map &here, const item_source &source,
                                    int range = 1 );

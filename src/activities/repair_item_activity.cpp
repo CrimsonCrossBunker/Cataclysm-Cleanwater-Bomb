@@ -284,7 +284,7 @@ void repair_item_activity_actor::finish( player_activity &act, Character &who )
             // BACK selected, redo target selection next.
             if( repeat == repair_repeat::INIT ) {
                 fix_loc = item_location::nowhere;
-                sfx::end_activity_sounds();
+                sfx::end_activity_sounds( who.world() );
                 return;
             }
             if( repeat == repair_repeat::FULL && fix.damage() <= fix.degradation() && !can_refit ) {
@@ -299,7 +299,7 @@ void repair_item_activity_actor::finish( player_activity &act, Character &who )
 
     // Otherwise keep retrying
     act.moves_left = actor->move_cost;
-    sfx::end_activity_sounds();
+    sfx::end_activity_sounds( who.world() );
 }
 
 std::unique_ptr<activity_actor> repair_item_activity_actor::clone() const

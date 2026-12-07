@@ -68,15 +68,29 @@ static const efftype_id effect_hunger_starving( "hunger_starving" );
 static const efftype_id effect_hunger_very_hungry( "hunger_very_hungry" );
 static const efftype_id effect_infected( "infected" );
 
-// Cache for the bodygraph widget string
-static std::array<disp_bodygraph_cache, 5> disp_bg_cache = { {
-        disp_bodygraph_cache( bodygraph_var::hp ),
-        disp_bodygraph_cache( bodygraph_var::temp ),
-        disp_bodygraph_cache( bodygraph_var::encumb ),
-        disp_bodygraph_cache( bodygraph_var::status ),
-        disp_bodygraph_cache( bodygraph_var::wet )
+namespace
+{
+std::array<disp_bodygraph_cache, 5> *world_bodygraph_cache( const Character &u )
+{
+    ccb::sim::WorldRuntime *const wr = u.world();
+    if( wr == nullptr ) {
+        return nullptr;
     }
-};
+    std::shared_ptr<void> &slot = wr->display_bodygraph_cache_slot();
+    if( !slot ) {
+        slot = std::make_shared<std::array<disp_bodygraph_cache, 5>>(
+        std::array<disp_bodygraph_cache, 5> { {
+                disp_bodygraph_cache( bodygraph_var::hp ),
+                disp_bodygraph_cache( bodygraph_var::temp ),
+                disp_bodygraph_cache( bodygraph_var::encumb ),
+                disp_bodygraph_cache( bodygraph_var::status ),
+                disp_bodygraph_cache( bodygraph_var::wet )
+            }
+        } );
+    }
+    return static_cast<std::array<disp_bodygraph_cache, 5> *>( slot.get() );
+}
+} // namespace
 
 disp_bodygraph_cache::disp_bodygraph_cache( bodygraph_var var )
 {
@@ -573,9 +587,10 @@ std::string display::colorized_bodygraph_text( const Character &u, const std::st
 {
     int var_idx = int( var );
 
-    if( disp_bg_cache[var_idx].is_valid_for( u, graph_id ) ) {
+    std::array<disp_bodygraph_cache, 5> *const disp_bg_cache = world_bodygraph_cache( u );
+    if( disp_bg_cache != nullptr && ( *disp_bg_cache )[var_idx].is_valid_for( u, graph_id ) ) {
         // Nothing changed, just retrieve from cache
-        return disp_bg_cache[var_idx].get_val();
+        return ( *disp_bg_cache )[var_idx].get_val();
     }
 
     bodygraph_id graph( graph_id );
@@ -605,7 +620,9 @@ std::string display::colorized_bodygraph_text( const Character &u, const std::st
     }
 
     // Rebuild bodygraph text cache
-    disp_bg_cache[var_idx].rebuild( u, graph_id, ret );
+    if( disp_bg_cache != nullptr ) {
+        ( *disp_bg_cache )[var_idx].rebuild( u, graph_id, ret );
+    }
 
     return ret;
 }

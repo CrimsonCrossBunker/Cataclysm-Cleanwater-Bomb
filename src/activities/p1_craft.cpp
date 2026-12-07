@@ -445,7 +445,12 @@ bool commit_craft_turn_transaction(
             }
         }
         return true;
-    }, nullptr );
+    }, [&]() {
+        if( rec.has_steps() ) {
+            ccb::domains::items::set_current_step( craft, old_step );
+            ccb::domains::items::set_step_progress( craft, old_step_progress );
+        }
+    } );
 
     tx.add_commit_step( "precheck_character_resources", [&]() {
         return ccb::domains::character::craft_consume_character_resources(
@@ -464,26 +469,48 @@ bool commit_craft_turn_transaction(
     return tx.commit().ok;
 }
 
+// Returns true when craft_activity_actor::do_turn should return immediately.
+bool handle_practice_stop_choice( Character &crafter, bool &pending_flag )
+{
+    if( crafter.world() == nullptr || &crafter != crafter.world()->primary_character() ) {
+        pending_flag = false;
+        crafter.cancel_activity();
+        return true;
+    }
+    const ccb::protocol::ChoiceSpec spec = ccb::protocol::ChoiceSpec::confirm(
+        "activity::stop_practicing", _( "Your proficiency has increased.  Stop practicing?" ) );
+    const std::optional<ccb::protocol::ChoiceAnswer> ans =
+        ccb::sim::ChoiceSession::consume_active( crafter.world(), spec );
+    ccb::sim::ChoiceSession *const session = ccb::sim::active_choice_session( crafter.world() );
+    if( !ans && session != nullptr && session->has_pending_choice() ) {
+        pending_flag = true;
+        return true;
+    }
+    pending_flag = false;
+    if( ans && ans->confirmed && !ans->cancelled ) {
+        crafter.cancel_activity();
+        return true;
+    }
+    return false;
+}
+
 void complete_local_craft_turn(
     Character &crafter, item_location &craft_item, item &craft, const recipe &rec,
     const std::optional<tripoint_bub_ms> &location, bool &is_long )
 {
-    if( rec.is_practice() && !is_long && ccb::domains::items::get_making_batch_size( craft ) == 1 ) {
-        if( crafter.world() != nullptr && &crafter == crafter.world()->primary_character() ) {
-            const std::string prompt_msg = _( "Keep practicing until proficiency increases?" );
-            const std::optional<ccb::protocol::ChoiceAnswer> ans =
-                ccb::sim::ChoiceSession::consume_active( crafter.world(),
-                    ccb::protocol::ChoiceSpec::confirm( "activity::keep_practicing", prompt_msg ) );
-            if( !ans &&
-                ccb::sim::active_choice_session( crafter.world() ) != nullptr &&
-                ccb::sim::active_choice_session( crafter.world() )->has_pending_choice() ) {
-                return;
-            }
-            if( ans && ans->confirmed && !ans->cancelled ) {
-                is_long = true;
-                *( crafter.inventory_state().last_craft ) = craft_command(
-                            &ccb::domains::items::get_making( craft ), 1, is_long, &crafter, location );
-            }
+    if( rec.is_practice() && !is_long && ccb::domains::items::get_making_batch_size( craft ) == 1 &&
+        crafter.world() != nullptr && &crafter == crafter.world()->primary_character() ) {
+        const auto ans = ccb::sim::ChoiceSession::consume_active(
+            crafter.world(), ccb::protocol::ChoiceSpec::confirm(
+                "activity::keep_practicing", _( "Keep practicing until proficiency increases?" ) ) );
+        ccb::sim::ChoiceSession *const session = ccb::sim::active_choice_session( crafter.world() );
+        if( !ans && session != nullptr && session->has_pending_choice() ) {
+            return;
+        }
+        if( ans && ans->confirmed && !ans->cancelled ) {
+            is_long = true;
+            *( crafter.inventory_state().last_craft ) = craft_command(
+                &ccb::domains::items::get_making( craft ), 1, is_long, &crafter, location );
         }
     }
     item craft_copy = craft;
@@ -528,6 +555,13 @@ void craft_activity_actor::do_turn( player_activity &act, Character &crafter )
         return;
     }
 
+    if( pending_practice_stop_query_ ) {
+        if( !handle_practice_stop_choice( crafter, pending_practice_stop_query_ ) ) {
+            check_failure( crafter );
+        }
+        return;
+    }
+
     item &craft = *craft_item.get_item();
     const std::optional<tripoint_bub_ms> location = craft_item.where() == item_location::type::character
         ? std::optional<tripoint_bub_ms>() : std::optional<tripoint_bub_ms>( craft_item.pos_bub( here ) );
@@ -562,23 +596,20 @@ void craft_activity_actor::do_turn( player_activity &act, Character &crafter )
     if( cached_crafting_speed != crafting_speed || cached_assistants != assistants ) {
         cached_crafting_speed = crafting_speed;
         cached_assistants = assistants;
-        cached_base_total_moves = std::max(
-                                      static_cast<int64_t>( 1 ),
-                                      rec.batch_time( crafter, ccb::domains::items::get_making_batch_size( craft ),
-                                                      1.0f, 0, cached_cost_ctx ) );
-        cached_cur_total_moves = std::max(
-                                     static_cast<int64_t>( 1 ),
-                                     rec.batch_time( crafter, ccb::domains::items::get_making_batch_size( craft ),
-                                                     crafting_speed, assistants, cached_cost_ctx ) );
+        const int batch_sz = ccb::domains::items::get_making_batch_size( craft );
+        cached_base_total_moves = std::max<int64_t>(
+            1, rec.batch_time( crafter, batch_sz, 1.0f, 0, cached_cost_ctx ) );
+        cached_cur_total_moves = std::max<int64_t>(
+            1, rec.batch_time( crafter, batch_sz, crafting_speed, assistants, cached_cost_ctx ) );
     }
 
     const int spent_moves = crafter.get_moves() *
-                            ccb::domains::character::exertion_adjusted_move_multiplier( crafter, exertion_level() );
+        ccb::domains::character::exertion_adjusted_move_multiplier( crafter, exertion_level() );
     const double total_practice_ticks = rec.time_to_craft_moves(
-                                            crafter, {}, recipe_time_flag::ignore_proficiencies ) / 100.0;
+        crafter, {}, recipe_time_flag::ignore_proficiencies ) / 100.0;
     const ccb::sim::items::CraftProgressDelta progress = ccb::sim::items::compute_craft_turn_progress(
-                craft.item_counter, spent_moves, cached_base_total_moves,
-                cached_cur_total_moves, total_practice_ticks );
+        craft.item_counter, spent_moves, cached_base_total_moves, cached_cur_total_moves,
+        total_practice_ticks );
 
     if( !commit_craft_turn_transaction( crafter, craft, rec, cached_cost_ctx, progress ) ) {
         return;
@@ -609,17 +640,8 @@ void craft_activity_actor::do_turn( player_activity &act, Character &crafter )
         if( server_owned ) {
             input_needed = "practice_stop";
             return;
-        } else if( crafter.world() != nullptr && &crafter == crafter.world()->primary_character() ) {
-            const std::string prompt_msg = _( "Your proficiency has increased.  Stop practicing?" );
-            const std::optional<ccb::protocol::ChoiceAnswer> ans =
-                ccb::sim::ChoiceSession::consume_active( crafter.world(),
-                    ccb::protocol::ChoiceSpec::confirm( "activity::stop_practicing", prompt_msg ) );
-            if( ans && ans->confirmed && !ans->cancelled ) {
-                crafter.cancel_activity();
-                return;
-            }
-        } else {
-            crafter.cancel_activity();
+        }
+        if( handle_practice_stop_choice( crafter, pending_practice_stop_query_ ) ) {
             return;
         }
     }

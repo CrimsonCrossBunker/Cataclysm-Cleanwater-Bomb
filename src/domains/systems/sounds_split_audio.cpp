@@ -57,39 +57,27 @@
 #include "domains/systems/sounds_split_internal.h"
 
 #if defined(SDL_SOUND)
-    static int previous_speed = 0;
-    static int previous_gear = 0;
-    static bool audio_muted = false;
-    static weather_type_id previous_weather;
-    static std::optional<bool> previous_is_night;
-    static std::chrono::high_resolution_clock::time_point start_sfx_timestamp =
-        std::chrono::high_resolution_clock::now();
-    static std::chrono::high_resolution_clock::time_point end_sfx_timestamp =
-        std::chrono::high_resolution_clock::now();
-    static auto sfx_time = end_sfx_timestamp - start_sfx_timestamp;
-    static std::pair<std::string, std::string> engine_external_id_and_variant;
-
     static const itype_id fuel_type_battery( "battery" );
     static const itype_id fuel_type_muscle( "muscle" );
     static const itype_id fuel_type_wind( "wind" );
 
 namespace ccb::internal::sounds_split
 {
-bool &audio_muted_flag()
+bool &audio_muted_flag( const ccb::sim::WorldRuntime &world )
 {
-    return audio_muted;
+    return ensure_sound_state( world ).audio_muted;
 }
 
-std::chrono::high_resolution_clock::duration sample_sfx_elapsed()
+std::chrono::high_resolution_clock::duration sample_sfx_elapsed(
+    const ccb::sim::WorldRuntime &world )
 {
-    end_sfx_timestamp = std::chrono::high_resolution_clock::now();
-    sfx_time = end_sfx_timestamp - start_sfx_timestamp;
-    return sfx_time;
+    const SoundWorldState &state = ensure_sound_state( world );
+    return std::chrono::high_resolution_clock::now() - state.start_sfx_timestamp;
 }
 
-void mark_sfx_timestamp()
+void mark_sfx_timestamp( const ccb::sim::WorldRuntime &world )
 {
-    start_sfx_timestamp = std::chrono::high_resolution_clock::now();
+    ensure_sound_state( world ).start_sfx_timestamp = std::chrono::high_resolution_clock::now();
 }
 } // namespace ccb::internal::sounds_split
 
@@ -219,16 +207,18 @@ void sfx::do_vehicle_engine_sfx( const ccb::sim::WorldRuntime *const world )
 
     static const channel ch = channel::interior_engine_sound;
     const Character &player_character = rt.player();
+    ccb::internal::sounds_split::SoundWorldState &state =
+        ccb::internal::sounds_split::ensure_sound_state( rt );
     if( !player_character.body_state().in_vehicle ) {
         fade_audio_channel( ch, 300 );
         add_msg_debug( debugmode::DF_SOUND, "STOP interior_engine_sound, OUT OF CAR" );
         return;
     }
-    if( player_character.in_sleep_state() && !audio_muted ) {
+    if( player_character.in_sleep_state() && !state.audio_muted ) {
         fade_audio_channel( channel::any, 300 );
-        audio_muted = true;
+        state.audio_muted = true;
         return;
-    } else if( player_character.in_sleep_state() && audio_muted ) {
+    } else if( player_character.in_sleep_state() && state.audio_muted ) {
         return;
     }
     optional_vpart_position vpart_opt = here.veh_at( player_character.pos_bub( here ) );
@@ -278,15 +268,15 @@ void sfx::do_vehicle_engine_sfx( const ccb::sim::WorldRuntime *const world )
         return *safe_speed_cached;
     };
     const int current_gear =
-        compute_vehicle_engine_gear( *veh, current_speed, in_reverse, previous_gear, safe_speed );
+        compute_vehicle_engine_gear( *veh, current_speed, in_reverse, state.previous_gear, safe_speed );
 
     if( !veh->is_autodriving ) {
-        if( current_gear > previous_gear ) {
+        if( current_gear > state.previous_gear ) {
             ccb::sim::session::play_positional_variant_sound(
                 "vehicle", "gear_shift", seas_str, indoors, night,
                 get_heard_volume( &rt, player_character.pos_bub() ), 0.0, 0.8, 0.8 );
             add_msg_debug( debugmode::DF_SOUND, "GEAR UP" );
-        } else if( current_gear < previous_gear ) {
+        } else if( current_gear < state.previous_gear ) {
             ccb::sim::session::play_positional_variant_sound(
                 "vehicle", "gear_shift", seas_str, indoors, night,
                 get_heard_volume( &rt, player_character.pos_bub() ), 0.0, 1.2, 1.2 );
@@ -303,9 +293,10 @@ void sfx::do_vehicle_engine_sfx( const ccb::sim::WorldRuntime *const world )
         }
     }
 
-    if( !veh->is_autodriving && current_speed != previous_speed ) {
+    if( !veh->is_autodriving && current_speed != state.previous_speed ) {
         ccb::sim::session::stop_reserved_channel( static_cast<int>( ch ), 0 );
-        add_msg_debug( debugmode::DF_SOUND, "STOP speed %d =/= %d", current_speed, previous_speed );
+        add_msg_debug( debugmode::DF_SOUND, "STOP speed %d =/= %d", current_speed,
+                       state.previous_speed );
         ccb::sim::session::play_ambient_variant_sound(
             id_and_variant.first, id_and_variant.second,
             seas_str, indoors, night,
@@ -313,8 +304,8 @@ void sfx::do_vehicle_engine_sfx( const ccb::sim::WorldRuntime *const world )
             static_cast<int>( ch ), 1000, pitch );
         add_msg_debug( debugmode::DF_SOUND, "PITCH %f", pitch );
     }
-    previous_speed = current_speed;
-    previous_gear = current_gear;
+    state.previous_speed = current_speed;
+    state.previous_gear = current_gear;
 }
 
 void sfx::do_vehicle_exterior_engine_sfx( const ccb::sim::WorldRuntime *const world )
@@ -327,17 +318,19 @@ void sfx::do_vehicle_exterior_engine_sfx( const ccb::sim::WorldRuntime *const wo
 
     static const channel ch = channel::exterior_engine_sound;
     const Character &player_character = rt.player();
+    ccb::internal::sounds_split::SoundWorldState &state =
+        ccb::internal::sounds_split::ensure_sound_state( rt );
     // early bail-outs for efficiency
     if( player_character.body_state().in_vehicle ) {
         fade_audio_channel( ch, 300 );
         add_msg_debug( debugmode::DF_SOUND, "STOP exterior_engine_sound, IN CAR" );
         return;
     }
-    if( player_character.in_sleep_state() && !audio_muted ) {
+    if( player_character.in_sleep_state() && !state.audio_muted ) {
         fade_audio_channel( channel::any, 300 );
-        audio_muted = true;
+        state.audio_muted = true;
         return;
-    } else if( player_character.in_sleep_state() && audio_muted ) {
+    } else if( player_character.in_sleep_state() && state.audio_muted ) {
         return;
     }
 
@@ -392,7 +385,7 @@ void sfx::do_vehicle_exterior_engine_sfx( const ccb::sim::WorldRuntime *const wo
     }
 
     if( is_channel_playing( ch ) ) {
-        if( engine_external_id_and_variant == id_and_variant ) {
+        if( state.engine_external_id_and_variant == id_and_variant ) {
             ccb::sim::session::set_reserved_channel_position(
                 static_cast<int>( ch ),
                 static_cast<int>( to_degrees( get_heard_angle( &rt, veh->pos_bub( here ) ) ) ), 0 );
@@ -400,7 +393,7 @@ void sfx::do_vehicle_exterior_engine_sfx( const ccb::sim::WorldRuntime *const wo
             add_msg_debug( debugmode::DF_SOUND, "PLAYING exterior_engine_sound, vol: ex:%d true:%d", vol,
                            ccb::sim::session::get_reserved_channel_volume( static_cast<int>( ch ) ) );
         } else {
-            engine_external_id_and_variant = id_and_variant;
+            state.engine_external_id_and_variant = id_and_variant;
             ccb::sim::session::stop_reserved_channel( static_cast<int>( ch ), 0 );
             add_msg_debug( debugmode::DF_SOUND, "STOP exterior_engine_sound, change id/var" );
             ccb::sim::session::play_ambient_variant_sound(
@@ -555,14 +548,16 @@ void sfx::do_ambient( const ccb::sim::WorldRuntime *const world )
 
     const ccb::sim::WorldRuntime &rt = *world;
     const Character &player_character = rt.player();
-    if( player_character.in_sleep_state() && !audio_muted ) {
+    ccb::internal::sounds_split::SoundWorldState &state =
+        ccb::internal::sounds_split::ensure_sound_state( rt );
+    if( player_character.in_sleep_state() && !state.audio_muted ) {
         fade_audio_channel( channel::any, 300 );
-        audio_muted = true;
+        state.audio_muted = true;
         return;
-    } else if( player_character.in_sleep_state() && audio_muted ) {
+    } else if( player_character.in_sleep_state() && state.audio_muted ) {
         return;
     }
-    audio_muted = false;
+    state.audio_muted = false;
     const bool is_deaf = player_character.is_deaf();
     const map &here = rt.current_map();
     const tripoint_bub_ms player_pos = player_character.pos_bub( here );
@@ -575,8 +570,8 @@ void sfx::do_ambient( const ccb::sim::WorldRuntime *const world )
     const bool night = is_night( rt, now );
     const weather_type_id &cur_weather = ( *rt.weather() ).weather_id;
     const bool weather_changed =
-        cur_weather != previous_weather ||
-        !previous_is_night.has_value() || previous_is_night.value() != night;
+        cur_weather != state.previous_weather ||
+        !state.previous_is_night.has_value() || state.previous_is_night.value() != night;
     const season_type seas = season_of_year( rt, now );
     const std::string seas_str = season_str( seas );
     const bool indoors = !is_creature_outside( player_character );
@@ -647,8 +642,8 @@ void sfx::do_ambient( const ccb::sim::WorldRuntime *const world )
         }
     }
     // Keep track of weather to compare for next iteration
-    previous_weather = cur_weather;
-    previous_is_night = night;
+    state.previous_weather = cur_weather;
+    state.previous_is_night = night;
 }
 
 // firing is the item that is fired. It may be the wielded gun, but it can also be an attached

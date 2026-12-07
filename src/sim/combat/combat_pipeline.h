@@ -61,14 +61,6 @@ struct HitRoll {
                                             double lucky_missed_by ) noexcept;
 };
 
-struct BlastCellPlan {
-    protocol::world_coord pos;
-    float force = 0.0f;
-    float bash_force = 0.0f;
-    int fire_intensity = 0;
-    int color_tier = 0; // 0 = white (<10), 1 = yellow (<30), 2 = red (>=30)
-};
-
 struct DamagePlan {
     CombatKind kind = CombatKind::melee;
     double stance_multiplier = 1.0;
@@ -108,63 +100,6 @@ struct DamageCommit {
     bool target_killed = false;
     bool quiet = false;
 };
-
-enum class CombatEventKind : std::uint8_t {
-    attack_missed = 0,
-    attack_hit,
-    projectile_impact,
-    explosion_blast,
-    emp_pulse,
-    target_killed
-};
-
-struct CombatEvent {
-    CombatEventKind kind = CombatEventKind::attack_hit;
-    HitRoll hit;
-    DamageCommit commit;
-    std::string sound_variant;
-    bool intentional = true;
-};
-
-class ICombatEventSubscriber
-{
-    public:
-        virtual ~ICombatEventSubscriber() = default;
-        virtual void on_combat_event( const CombatEvent &event ) = 0;
-};
-
-class CombatEventBus
-{
-    public:
-        void subscribe( ICombatEventSubscriber *subscriber );
-        void unsubscribe( ICombatEventSubscriber *subscriber );
-        void publish( const CombatEvent &event ) const;
-        std::size_t subscriber_count() const noexcept {
-            return subscribers_.size();
-        }
-        void clear() noexcept {
-            subscribers_.clear();
-        }
-
-    private:
-        std::vector<ICombatEventSubscriber *> subscribers_;
-};
-
-class ScopedCombatEventSubscriber
-{
-    public:
-        ScopedCombatEventSubscriber( CombatEventBus &bus, ICombatEventSubscriber *subscriber );
-        ~ScopedCombatEventSubscriber();
-
-        ScopedCombatEventSubscriber( const ScopedCombatEventSubscriber & ) = delete;
-        ScopedCombatEventSubscriber &operator=( const ScopedCombatEventSubscriber & ) = delete;
-
-    private:
-        CombatEventBus &bus_;
-        ICombatEventSubscriber *subscriber_ = nullptr;
-};
-
-CombatEventBus &default_combat_event_bus() noexcept;
 
 } // namespace ccb::sim::combat
 

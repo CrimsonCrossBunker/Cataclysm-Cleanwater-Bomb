@@ -60,7 +60,6 @@
 #include "domains/map/point.h"
 #include "domains/combat/projectile.h"
 #include "domains/systems/rng.h"
-#include "domains/systems/screen_shake.h"
 #include "domains/map/shadowcasting.h"
 #include "domains/systems/sounds.h"
 #include "domains/systems/translations.h"
@@ -424,15 +423,6 @@ void emp_blast( ccb::sim::WorldRuntime &rt, const tripoint_bub_ms &p )
             }
             ccb::domains::maps::make_active( here, loc );
         }
-    }
-    if( ccb::sim::combat::default_combat_event_bus().subscriber_count() > 0 ) {
-        ccb::sim::combat::CombatEvent ev;
-        ev.kind = ccb::sim::combat::CombatEventKind::emp_pulse;
-        ev.commit.kind = ccb::sim::combat::CombatKind::emp;
-        const tripoint_abs_ms abs_p = here.get_abs( p );
-        ev.commit.origin = { abs_p.x(), abs_p.y(), abs_p.z() };
-        ev.commit.impact_pos = ev.commit.origin;
-        ccb::sim::combat::default_combat_event_bus().publish( ev );
     }
 }
 void resonance_cascade( ccb::sim::WorldRuntime &rt, const tripoint_bub_ms &p )

@@ -13,7 +13,6 @@
 #include "protocol/play_commands.h"
 #include "protocol/ui_model.h"
 #include "protocol/world_view.h"
-#include "sim/activities/activity_policy.h"
 #include "sim/control/prompt_queue.h"
 #include "sim/crafting/craft_ops.h"
 #include "sim/map/submap_grid_view.h"
@@ -247,53 +246,6 @@ void test_map_ops()
     assert( failed_interact.events.empty() );
 }
 
-void test_activity_policy()
-{
-    using namespace ccb::sim::activities;
-
-    ccb::sim::prompt_queue prompts;
-
-    const activity_step_decision cont = evaluate_activity_tick(
-                                            100, interrupt_reason::none, false, prompts );
-    assert( cont.should_continue );
-    assert( !cont.finished );
-    assert( cont.prompt_id == 0 );
-    assert( prompts.empty() );
-
-    const activity_step_decision done = evaluate_activity_tick(
-                                            0, interrupt_reason::hostile_spotted, false, prompts );
-    assert( !done.should_continue );
-    assert( done.finished );
-    assert( done.prompt_id == 0 );
-    assert( prompts.empty() );
-
-    const activity_step_decision ignored = evaluate_activity_tick(
-            50, interrupt_reason::danger_tile, true, prompts );
-    assert( ignored.should_continue );
-    assert( !ignored.finished );
-    assert( ignored.prompt_id == 0 );
-    assert( prompts.empty() );
-
-    const activity_step_decision paused = evaluate_activity_tick(
-            50, interrupt_reason::hostile_spotted, false, prompts );
-    assert( !paused.should_continue );
-    assert( !paused.finished );
-    assert( paused.prompt_id != 0 );
-    assert( prompts.size() == std::size_t{ 1 } );
-    assert( prompts.pending()[0].prompt_id == paused.prompt_id );
-    assert( prompts.pending()[0].kind == ccb::protocol::prompt_kind::confirm_yn );
-    assert( !prompts.pending()[0].title.empty() );
-    assert( !prompts.pending()[0].message.empty() );
-
-    const activity_step_decision paused_pain = evaluate_activity_tick(
-            25, interrupt_reason::pain, false, prompts );
-    assert( !paused_pain.should_continue );
-    assert( !paused_pain.finished );
-    assert( paused_pain.prompt_id != 0 );
-    assert( paused_pain.prompt_id != paused.prompt_id );
-    assert( prompts.size() == std::size_t{ 2 } );
-}
-
 void test_craft_ops()
 {
     using namespace ccb::protocol;
@@ -447,7 +399,6 @@ int main()
 {
     test_map_ops();
     test_submap_grid_view();
-    test_activity_policy();
     test_craft_ops();
     return 0;
 }

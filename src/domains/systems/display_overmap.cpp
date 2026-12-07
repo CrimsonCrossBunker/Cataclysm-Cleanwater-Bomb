@@ -2,7 +2,9 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cmath>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <tuple>
@@ -57,9 +59,6 @@
 static const itype_id fuel_type_battery( "battery" );
 static const itype_id fuel_type_muscle( "muscle" );
 
-// Cache for the overmap widget string
-static disp_overmap_cache disp_om_cache;
-
 disp_overmap_cache::disp_overmap_cache()
 {
     _center = tripoint_abs_omt::invalid;
@@ -67,9 +66,33 @@ disp_overmap_cache::disp_overmap_cache()
     _width = 0;
 }
 
+namespace
+{
+struct OvermapWidgetCacheSlot {
+    disp_overmap_cache cache;
+    std::uint64_t epoch = 0;
+};
+
+std::atomic<std::uint64_t> overmap_cache_epoch{ 1 };
+
+disp_overmap_cache &world_overmap_cache( const ccb::sim::WorldRuntime &wr )
+{
+    std::shared_ptr<void> &slot = wr.display_overmap_cache_slot();
+    std::shared_ptr<OvermapWidgetCacheSlot> entry =
+        std::static_pointer_cast<OvermapWidgetCacheSlot>( slot );
+    const std::uint64_t current_epoch = overmap_cache_epoch.load( std::memory_order_acquire );
+    if( !entry || entry->epoch != current_epoch ) {
+        entry = std::make_shared<OvermapWidgetCacheSlot>();
+        entry->epoch = current_epoch;
+        slot = entry;
+    }
+    return entry->cache;
+}
+} // namespace
+
 void display::invalidate_overmap_cache()
 {
-    disp_om_cache.invalidate();
+    overmap_cache_epoch.fetch_add( 1, std::memory_order_release );
 }
 
 std::string display::vehicle_azimuth_text( const Character &u )
@@ -365,6 +388,7 @@ std::string display::colorized_overmap_text( const Character &u, const int width
     // Map is roughly centered around this point
     const tripoint_abs_omt &center_xyz = u.pos_abs_omt();
     const tripoint_abs_omt &mission_xyz = ccb::domains::character::get_active_mission_target( u );
+    disp_overmap_cache &disp_om_cache = world_overmap_cache( *wr );
     // Retrieve cached string instead of constantly rebuilding it
     if( disp_om_cache.is_valid_for( center_xyz, mission_xyz, width ) ) {
         return disp_om_cache.get_val();

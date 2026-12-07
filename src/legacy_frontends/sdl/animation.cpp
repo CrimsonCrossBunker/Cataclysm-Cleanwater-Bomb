@@ -38,8 +38,8 @@
 #include "activities/player_activity.h"
 #include "domains/map/point.h"
 #include "legacy_frontends/menus/popup.h"
-#include "domains/systems/screen_shake.h" // IWYU pragma: keep
-#include "domains/combat/shockwave.h" // IWYU pragma: keep
+#include "legacy_frontends/sdl/screen_shake.h" // IWYU pragma: keep
+#include "legacy_frontends/sdl/shockwave.h" // IWYU pragma: keep
 #include "domains/systems/translations.h"
 #include "domains/systems/type_id.h"
 #include "legacy_frontends/menus/ui_manager.h"

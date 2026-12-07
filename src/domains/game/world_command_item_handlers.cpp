@@ -17,6 +17,7 @@
 #include "item.h"
 #include "domains/items/item_activation.h"
 #include "domains/items/item_location.h"
+#include "domains/items/item_source.h"
 #include "domains/items/itype.h"
 #include "domains/systems/json_loader.h"
 #include "domains/map/map.h"
@@ -281,6 +282,25 @@ protocol::CommandResult handle_equip( sim::WorldRuntime &rt, sim::WorldMutationL
                          who->pos_abs(), who->pos_abs(), spent, operation );
         return protocol::CommandResult::applied( spent );
     }
+    if( eq.source ) {
+        item_location loc = resolve_item_source(
+                                *who, *here, from_protocol_item_source( *eq.source ), 1 );
+        if( !loc ) {
+            return protocol::CommandResult::rejected(
+                       "item_not_found", "Item not found at source: " + eq.item_id );
+        }
+        const bool ok = eq.wear
+                        ? who->wear( loc ).has_value()
+                        : who->takeoff( loc.obtain( *who ) );
+        if( !ok ) {
+            return protocol::CommandResult::rejected(
+                       "equip_failed",
+                       ( eq.wear ? "Cannot wear item: " : "Cannot take off item: " ) + eq.item_id );
+        }
+        emit_item_event( log, sim::DomainEventKind::item_transferred, *who,
+                         who->pos_abs(), who->pos_abs(), 1, eq.wear ? "wear" : "takeoff" );
+        return protocol::CommandResult::applied( 0 );
+    }
     item_location loc = find_carried_item( *who, eq.item_id );
     if( !loc && eq.wear ) {
         const tripoint_bub_ms bub = who->pos_bub( *here );
@@ -315,6 +335,25 @@ protocol::CommandResult handle_wield( sim::WorldRuntime &rt, sim::WorldMutationL
     Character *who = resolve_actor( rt, cmd.actor );
     if( who == nullptr ) {
         return protocol::CommandResult::rejected( "invalid_actor", "Actor unavailable" );
+    }
+    if( wield.source ) {
+        map *here = resolve_map( rt );
+        if( here == nullptr ) {
+            return protocol::CommandResult::rejected( "invalid_actor", "Map unavailable" );
+        }
+        item_location loc = resolve_item_source(
+                                *who, *here, from_protocol_item_source( *wield.source ), 1 );
+        if( !loc ) {
+            return protocol::CommandResult::rejected(
+                       "item_not_found", "Item not found at source: " + wield.item_id );
+        }
+        if( !who->wield( loc ) ) {
+            return protocol::CommandResult::rejected( "wield_failed",
+                                                      "Failed to wield item: " + wield.item_id );
+        }
+        emit_item_event( log, sim::DomainEventKind::item_transferred, *who,
+                         who->pos_abs(), who->pos_abs(), 1, "wield" );
+        return protocol::CommandResult::applied( 0 );
     }
     item_location loc = find_carried_item( *who, wield.item_id );
     if( !loc ) {

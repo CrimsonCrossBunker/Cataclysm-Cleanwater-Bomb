@@ -230,8 +230,83 @@ void reload_activity_actor::reload_msg( Character &who, bool finished )
     }
 }
 
+void reload_activity_actor::resolve_reload_overflow( Character &who )
+{
+    if( !target_loc ) {
+        awaiting_overflow_choice_ = false;
+        return;
+    }
+    map &here = target_map( who );
+    item_location loc = target_loc;
+    item &reloadable = *target_loc;
+    const std::string reloadable_name = reloadable.tname();
+
+    // Build prompt
+    const bool wield_check = who.can_wield( reloadable ).success();
+    const std::string prompt_text = string_format( _( "The %s no longer fits in your inventory" ),
+        reloadable_name );
+    const std::string wield_label = who.has_wield_conflicts( reloadable )
+                                    ? string_format( _( "Dispose of %s and wield %s" ),
+                                        who.get_wielded_item()->display_name(), reloadable_name )
+                                    : string_format( _( "Wield %s" ), reloadable_name );
+    const std::string drop_label = string_format( _( "Drop %s" ), reloadable_name );
+
+    int reload_ret = 2;
+    if( server_owned ) {
+        // Capacity was checked before this turn. A gameplay callback may have
+        // changed the pockets since then; retain the item safely without a
+        // remote operation opening a menu on the host.
+        reload_ret = 2;
+    } else {
+        std::vector<ccb::protocol::ChoiceOption> options;
+        options.reserve( 2 );
+        options.push_back( { "wield", wield_label, wield_check } );
+        options.push_back( { "drop", drop_label, true } );
+        const std::optional<ccb::protocol::ChoiceAnswer> ans =
+            ccb::sim::ChoiceSession::consume_active( who.world(),
+                ccb::protocol::ChoiceSpec::select_one(
+                    "activity::reload_overflow", prompt_text, std::move( options ) ) );
+        if( !ans &&
+            ccb::sim::active_choice_session( who.world() ) != nullptr &&
+            ccb::sim::active_choice_session( who.world() )->has_pending_choice() ) {
+            awaiting_overflow_choice_ = true;
+            return;
+        }
+        reload_ret = ( ans && !ans->cancelled && ans->selected_id == "wield" && wield_check )
+                     ? 1 : 2;
+    }
+
+    awaiting_overflow_choice_ = false;
+    switch( reload_ret ) {
+        case 1:
+            // This case is only reachable if wield_check is true
+
+            who.wield( target_loc );
+            ccb::sim::messages::push( who.world(),  m_neutral,
+                                      _( "The %s no longer fits in your inventory so you wield it instead." ),
+                                      reloadable_name );
+            target_loc = who.used_weapon();
+            break;
+        case 2:
+        default:
+            // In player inventory and player is wielding something.
+            if( loc.carrier() ) {
+                loc.carrier()->add_msg_if_player( m_neutral,
+                                                  _( "The %s no longer fits in your inventory so you drop it instead." ),
+                                                  reloadable_name );
+            }
+            target_loc = here.add_item_or_charges_ret_loc( loc.pos_bub( here ), reloadable );
+            loc.remove_item();
+            break;
+    }
+}
+
 void reload_activity_actor::reload( player_activity &act, Character &who, int load_qty )
 {
+    if( awaiting_overflow_choice_ ) {
+        resolve_reload_overflow( who );
+        return;
+    }
     if( load_qty == 0 ) {
         return;
     }
@@ -240,8 +315,6 @@ void reload_activity_actor::reload( player_activity &act, Character &who, int lo
         act.set_to_null();
         return;
     }
-
-    map &here = target_map( who );
 
     item &reloadable = *target_loc;
     item &ammo = *ammo_loc;
@@ -285,58 +358,7 @@ void reload_activity_actor::reload( player_activity &act, Character &who, int lo
         return;
     }
 
-    // Build prompt
-    const bool wield_check = who.can_wield( reloadable ).success();
-    const std::string prompt_text = string_format( _( "The %s no longer fits in your inventory" ),
-        reloadable_name );
-    const std::string wield_label = who.has_wield_conflicts( reloadable )
-                                    ? string_format( _( "Dispose of %s and wield %s" ),
-                                        who.get_wielded_item()->display_name(), reloadable_name )
-                                    : string_format( _( "Wield %s" ), reloadable_name );
-    const std::string drop_label = string_format( _( "Drop %s" ), reloadable_name );
-
-    int reload_ret = 2;
-    if( server_owned ) {
-        // Capacity was checked before this turn. A gameplay callback may have
-        // changed the pockets since then; retain the item safely without a
-        // remote operation opening a menu on the host.
-        reload_ret = 2;
-    } else {
-        std::vector<ccb::protocol::ChoiceOption> options;
-        options.reserve( 2 );
-        options.push_back( { "wield", wield_label, wield_check } );
-        options.push_back( { "drop", drop_label, true } );
-        const std::optional<ccb::protocol::ChoiceAnswer> ans =
-            ccb::sim::ChoiceSession::consume_active( who.world(),
-                ccb::protocol::ChoiceSpec::select_one(
-                    "activity::reload_overflow", prompt_text, std::move( options ) ) );
-        reload_ret = ( ans && !ans->cancelled && ans->selected_id == "wield" && wield_check )
-                     ? 1 : 2;
-    }
-
-    switch( reload_ret ) {
-        case 1:
-            // This case is only reachable if wield_check is true
-
-            who.wield( target_loc );
-            ccb::sim::messages::push( who.world(),  m_neutral,
-                                      _( "The %s no longer fits in your inventory so you wield it instead." ),
-                                      reloadable_name );
-            target_loc = who.used_weapon();
-            break;
-        case 2:
-        default:
-            // In player inventory and player is wielding something.
-            if( loc.carrier() ) {
-                loc.carrier()->add_msg_if_player( m_neutral,
-                                                  _( "The %s no longer fits in your inventory so you drop it instead." ),
-                                                  reloadable_name );
-            }
-            target_loc = here.add_item_or_charges_ret_loc( loc.pos_bub( here ), reloadable );
-            loc.remove_item();
-            break;
-    }
-
+    resolve_reload_overflow( who );
 }
 
 void reload_activity_actor::do_turn( player_activity &act, Character &who )
@@ -347,11 +369,20 @@ void reload_activity_actor::do_turn( player_activity &act, Character &who )
         }
         return;
     }
+    if( awaiting_overflow_choice_ ) {
+        resolve_reload_overflow( who );
+        if( !awaiting_overflow_choice_ ) {
+            already_loaded++;
+        }
+        return;
+    }
     if( seconds_per_round != 0
         && already_loaded < quantity
         && ( act.moves_left / 100 ) % seconds_per_round == 0 ) {
         reload( act, who );
-        already_loaded++;
+        if( !awaiting_overflow_choice_ ) {
+            already_loaded++;
+        }
     }
 }
 
@@ -371,6 +402,9 @@ void reload_activity_actor::finish( player_activity &act, Character &who )
         return;
     }
     reload( act, who, quantity - already_loaded );
+    if( awaiting_overflow_choice_ ) {
+        return;
+    }
     already_loaded += quantity - already_loaded;
     reload_msg( who, true );
     act.set_to_null();

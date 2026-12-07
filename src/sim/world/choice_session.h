@@ -33,9 +33,13 @@ class ChoiceSession
         void push_answer( protocol::ChoiceAnswer answer );
         void erase_answer( std::string_view choice_id );
         void clear() noexcept;
+        void reset_pass() noexcept;
 
         bool has_pending_choice() const noexcept {
             return pending_choice_.has_value();
+        }
+        bool empty() const noexcept {
+            return answers_ == nullptr || answers_->empty();
         }
         const std::optional<protocol::ChoiceSpec> &pending_choice() const noexcept {
             return pending_choice_;
@@ -59,8 +63,11 @@ class ChoiceSession
                 protocol::ChoiceSpec spec );
 
     private:
+        const protocol::ChoiceAnswer *take_next_matching_answer( std::string_view choice_id ) const;
+
         const std::vector<protocol::ChoiceAnswer> *answers_ = nullptr;
         std::vector<protocol::ChoiceAnswer> *mutable_answers_ = nullptr;
+        mutable std::vector<bool> used_;
         std::optional<protocol::ChoiceSpec> pending_choice_;
 };
 

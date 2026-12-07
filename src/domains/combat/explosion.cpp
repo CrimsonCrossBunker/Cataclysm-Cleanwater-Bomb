@@ -60,7 +60,6 @@
 #include "domains/map/point.h"
 #include "domains/combat/projectile.h"
 #include "domains/systems/rng.h"
-#include "domains/systems/screen_shake.h"
 #include "domains/map/shadowcasting.h"
 #include "domains/systems/sounds.h"
 #include "domains/systems/translations.h"
@@ -368,17 +367,6 @@ void do_blast( map *m, const Creature *source, const tripoint_bub_ms &p, const f
             add_msg_debug( debugmode::DF_EXPLOSION, "Blast hits %s for %d damage", critter->disp_name(),
                            actual_dmg );
         }
-    }
-
-    if( ccb::sim::combat::default_combat_event_bus().subscriber_count() > 0 ) {
-        ccb::sim::combat::CombatEvent ev;
-        ev.kind = ccb::sim::combat::CombatEventKind::explosion_blast;
-        ev.commit.kind = ccb::sim::combat::CombatKind::explosion;
-        const tripoint_abs_ms center_abs = m->get_abs( p );
-        ev.commit.origin = { center_abs.x(), center_abs.y(), center_abs.z() };
-        ev.commit.impact_pos = ev.commit.origin;
-        ev.commit.raw_damage = static_cast<int>( power );
-        ccb::sim::combat::default_combat_event_bus().publish( ev );
     }
 }
 

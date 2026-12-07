@@ -3,7 +3,7 @@
 #include <cmath>
 
 #include "cata_catch.h"
-#include "domains/systems/screen_shake.h"
+#include "legacy_frontends/sdl/screen_shake.h"
 
 // Pure-function tests for the screen-shake core. screen_shake_offset() has no SDL
 // or options dependency, so the damped-oscillation math can be verified directly.

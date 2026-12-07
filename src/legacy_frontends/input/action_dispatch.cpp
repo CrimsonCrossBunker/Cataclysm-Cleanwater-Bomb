@@ -243,21 +243,8 @@ bool game::do_regular_action( action_id &act, avatar &player_character,
     const bool is_actions_move_mode = std::find( move_mode_actions.begin(),
         move_mode_actions.end(), act ) != move_mode_actions.end();
     // Are we performing an action that is not a move mode action?
-    int desired_move_mode_cost = 0;
-    if( ccb::domains::character::is_waiting_to_change_mode_mode( player_character ) && !is_actions_move_mode ) {
-        move_mode_id desired_move = player_character.get_desired_move_mode();
-        if( player_character.can_switch_to( desired_move ) ) {
-            desired_move_mode_cost = player_character.move_mode_switch_cost( player_character.body_state().move_mode,
-                desired_move );
-            player_character.set_movement_mode( desired_move );
-            if( player_character.body_state().move_mode == desired_move ) {
-                player_character.mod_moves( -desired_move_mode_cost );
-            } else {
-                debugmsg( "Player unable to change from move_mode(%s) to desired_move_mode(%s)",
-                          player_character.body_state().move_mode.c_str(), desired_move.c_str() );
-            }
-        }
-    }
+    const int desired_move_mode_cost =
+        ccb::domains::game::apply_desired_move_mode_before_action( runtime(), is_actions_move_mode );
 
     switch( act ) {
         case ACTION_NULL: // dummy entry
@@ -371,7 +358,7 @@ bool game::do_regular_action( action_id &act, avatar &player_character,
         }
 
         case ACTION_OPEN:
-            player_character.assign_activity( open_tile_activity_actor( std::nullopt ) );
+            ccb::domains::game::start_open_tile_activity( player_character );
             break;
 
         case ACTION_CLOSE:
@@ -562,25 +549,11 @@ bool game::do_regular_action( action_id &act, avatar &player_character,
             break;
 
         case ACTION_TOGGLE_AUTO_TRAVEL_MODE:
-            sim_world().auto_travel_mode = !sim_world().auto_travel_mode;
-            add_msg( m_info, sim_world().auto_travel_mode ? _( "Auto travel mode ON!" ) : _( "Auto travel mode OFF!" ) );
+            ccb::domains::game::toggle_auto_travel_mode( runtime() );
             break;
 
         case ACTION_TOGGLE_SAFEMODE:
-            if( sim_world().safe_mode == SAFE_MODE_OFF ) {
-                set_safe_mode( SAFE_MODE_ON );
-                sim_world().mostseen = 0;
-                add_msg( m_info, _( "Safe mode ON!" ) );
-            } else {
-                sim_world().turnssincelastmon = 0_turns;
-                set_safe_mode( SAFE_MODE_OFF );
-                add_msg( m_info, get_option<bool>( "AUTOSAFEMODE" )
-                         ? _( "Safe mode OFF!  (Auto safe mode still enabled!)" ) : _( "Safe mode OFF!" ) );
-            }
-            if( player_character.has_effect( effect_laserlocked ) ) {
-                player_character.remove_effect( effect_laserlocked );
-                sim_world().safe_mode_warning_logged = false;
-            }
+            ccb::domains::game::toggle_safe_mode_action( runtime() );
             break;
 
         case ACTION_TOGGLE_AUTOSAFE: {
@@ -590,38 +563,17 @@ bool game::do_regular_action( action_id &act, avatar &player_character,
         }
 
         case ACTION_IGNORE_ENEMY:
-            if( sim_world().safe_mode == SAFE_MODE_STOP ) {
-                add_msg( m_info, _( "Ignoring enemy!" ) );
-                for( auto &elem : ccb::domains::character::get_mon_visible( player_character ).new_seen_mon ) {
-                    monster &critter = *elem;
-                    critter.ignoring = rl_dist( player_character.pos_bub(), critter.pos_bub() );
-                }
-                set_safe_mode( SAFE_MODE_ON );
-            } else if( player_character.has_effect( effect_laserlocked ) ) {
-                if( player_character.has_trait( trait_PROF_CHURL ) ) {
-                    add_msg( m_warning, _( "You make the sign of the cross." ) );
-                } else {
-                    add_msg( m_info, _( "Ignoring laser targeting!" ) );
-                }
-                player_character.remove_effect( effect_laserlocked );
-                sim_world().safe_mode_warning_logged = false;
-            }
+            ccb::domains::game::ignore_enemy_or_laser_safe_mode( runtime() );
             break;
 
         case ACTION_WHITELIST_ENEMY:
-            if( sim_world().safe_mode == SAFE_MODE_STOP && !get_safemode().empty() ) {
-                get_safemode().add_rule( get_safemode().lastmon_whitelist, Creature::Attitude::ANY, 0,
-                                         rule_state::WHITELISTED );
-                add_msg( m_info, _( "Creature whitelisted: %s" ), get_safemode().lastmon_whitelist );
-                set_safe_mode( SAFE_MODE_ON );
-                sim_world().mostseen = 0;
-            } else {
+            if( !ccb::domains::game::try_whitelist_last_seen_enemy( runtime() ) ) {
                 ccb::sim::prompts::show_safemode_ui( get_safemode() );
             }
             break;
 
         case ACTION_WORKOUT:
-            player_character.assign_activity( workout_activity_actor( player_character.pos_bub() ) );
+            ccb::domains::game::start_workout_activity( player_character );
             break;
 
         case ACTION_ITEMACTION:

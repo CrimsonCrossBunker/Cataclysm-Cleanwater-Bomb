@@ -113,6 +113,7 @@ class craft_activity_actor : public activity_actor
         bool view_only = false;
         bool practice_choice_made = false;
         bool resume_planning = false;
+        bool pending_practice_stop_query_ = false; // NOLINT(cata-serialize)
         std::string view_progress;
         character_id owner_id;
         item_source owned_source;
@@ -496,6 +497,8 @@ class reload_activity_actor : public activity_actor
         item_location ammo_loc;
 
         bool can_reload() const;
+        void resolve_reload_overflow( Character &who );
+        bool awaiting_overflow_choice_ = false; // NOLINT(cata-serialize)
         static void make_reload_sound( Character &who, item &reloadable );
 
 };

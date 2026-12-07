@@ -297,7 +297,9 @@ void active_technique( avatar &you, map &m )
         return;
     }
     if( cata_mp::is_client_mode() ) {
-        cata_mp::client_request_melee( *target_pos, cata_mp::melee_action::technique, technique );
+        ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+            cata_mp::client_request_melee( *target_pos, cata_mp::melee_action::technique, technique );
+        } );
         return;
     }
     if( !ccb::domains::character::try_break_relax_gas(

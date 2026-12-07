@@ -195,6 +195,30 @@ item_source capture_item_source( const Character &who, item_location source )
     return intent;
 }
 
+ccb::protocol::ItemSourceRef to_protocol_item_source( const item_source &source )
+{
+    ccb::protocol::ItemSourceRef ref;
+    ref.kind = source.kind;
+    ref.position = ccb::protocol::world_coord{
+        source.position.x(), source.position.y(), source.position.z()
+    };
+    ref.path.assign( source.path.begin(), source.path.end() );
+    ref.vehicle = source.vehicle;
+    ref.cargo = source.cargo;
+    return ref;
+}
+
+item_source from_protocol_item_source( const ccb::protocol::ItemSourceRef &ref )
+{
+    item_source src;
+    src.kind = ref.kind;
+    src.position = tripoint_abs_ms( ref.position.x, ref.position.y, ref.position.z );
+    src.path.assign( ref.path.begin(), ref.path.end() );
+    src.vehicle = ref.vehicle;
+    src.cargo = ref.cargo;
+    return src;
+}
+
 bool can_remove_from_item_pockets( const Character &who, item_location source )
 {
     while( source.has_parent() ) {

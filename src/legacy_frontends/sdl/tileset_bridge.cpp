@@ -2,7 +2,7 @@
 
 #if defined(TILES)
     #include "legacy_frontends/sdl/cata_tiles.h"
-    #include "domains/systems/screen_shake.h"
+    #include "legacy_frontends/sdl/screen_shake.h"
     #include "legacy_frontends/sdl/sdltiles.h"
     #include "legacy_frontends/sdl/tile_category.h"
 #elif !(defined(WIN32) || defined(CYGWIN)) && !defined(HEADLESS)

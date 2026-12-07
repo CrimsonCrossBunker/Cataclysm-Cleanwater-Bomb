@@ -433,6 +433,8 @@ void talk_function::goto_location( npc &p )
     }
     const int tiles_to_travel = path.size();
     time_duration ETA = time_between_npc_OM_moves * tiles_to_travel;
+    const std::optional<ccb::sim::WorldRuntime::SimRandomEngine> saved_rng =
+        wr != nullptr ? std::make_optional( wr->rng_engine() ) : std::nullopt;
     ETA = ETA * rng_float( player_character.world(),  0.8, 1.2 ); // Add +-20% variance in our estimate
     const ccb::protocol::ChoiceAnswer *const confirm_ans = ccb::sim::ChoiceSession::query_active(
             wr,
@@ -441,7 +443,19 @@ void talk_function::goto_location( npc &p )
                 string_format(
                     _( "Estimated time to arrival: %1$s  \nTiles to travel: %2$d  \nIs this path and destination acceptable?" ),
                     to_string_approx( wr, ETA ), tiles_to_travel ) ) );
-    if( !confirm_ans || confirm_ans->cancelled || !confirm_ans->confirmed ) {
+    if( confirm_ans == nullptr ) {
+        if( saved_rng && wr != nullptr ) {
+            wr->rng_engine() = *saved_rng;
+        }
+        if( ccb::sim::active_choice_session( wr ) != nullptr &&
+            ccb::sim::active_choice_session( wr )->has_pending_choice() ) {
+            return;
+        }
+        p.goal = npc::no_goal_point;
+        p.mind().omt_path.clear();
+        return;
+    }
+    if( confirm_ans->cancelled || !confirm_ans->confirmed ) {
         p.goal = npc::no_goal_point;
         p.mind().omt_path.clear();
         return;

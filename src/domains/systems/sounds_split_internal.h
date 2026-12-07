@@ -3,6 +3,8 @@
 #define CATA_SRC_SOUNDS_SPLIT_INTERNAL_H
 
 #include <chrono>
+#include <cstdint>
+#include <optional>
 #include <string>
 #include <unordered_map>
 #include <utility>
@@ -11,6 +13,7 @@
 #include "domains/systems/calendar.h"
 #include "domains/systems/coordinates.h"
 #include "domains/systems/sounds.h"
+#include "domains/systems/type_id.h"
 #include "domains/map/map.h" // IWYU pragma: export
 #include "domains/npc/npc.h" // IWYU pragma: export
 #include "domains/vehicles/vehicle.h" // IWYU pragma: export
@@ -56,6 +59,17 @@ struct SoundWorldState {
     std::vector<std::pair<tripoint_abs_ms, sound_event>> sounds_since_last_turn;
     // The sound events currently displayed to the player.
     std::unordered_map<tripoint_bub_ms, sound_event> sound_markers;
+    int prev_hostiles = 0;
+    activity_id act;
+    std::uint64_t act_identity = 0;
+    int previous_speed = 0;
+    int previous_gear = 0;
+    bool audio_muted = false;
+    weather_type_id previous_weather;
+    std::optional<bool> previous_is_night;
+    std::chrono::high_resolution_clock::time_point start_sfx_timestamp =
+        std::chrono::high_resolution_clock::now();
+    std::pair<std::string, std::string> engine_external_id_and_variant;
 };
 
 SoundWorldState &ensure_sound_state( const ccb::sim::WorldRuntime &world );
@@ -67,9 +81,10 @@ std::vector<centroid> cluster_sounds(
     bool preview = false, const ccb::sim::WorldRuntime *world = nullptr );
 
 #if defined(SDL_SOUND)
-bool &audio_muted_flag();
-std::chrono::high_resolution_clock::duration sample_sfx_elapsed();
-void mark_sfx_timestamp();
+bool &audio_muted_flag( const ccb::sim::WorldRuntime &world );
+std::chrono::high_resolution_clock::duration sample_sfx_elapsed(
+    const ccb::sim::WorldRuntime &world );
+void mark_sfx_timestamp( const ccb::sim::WorldRuntime &world );
 #endif
 
 } // namespace ccb::internal::sounds_split

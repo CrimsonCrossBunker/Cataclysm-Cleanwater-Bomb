@@ -282,6 +282,7 @@ struct EquipItemCmd {
     std::string item_id;
     bool wear = true;
     std::string raw_intent_json;
+    std::optional<ItemSourceRef> source;
 
     bool operator==( const EquipItemCmd &other ) const noexcept;
     bool operator!=( const EquipItemCmd &other ) const noexcept;

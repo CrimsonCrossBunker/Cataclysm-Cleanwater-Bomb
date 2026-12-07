@@ -1,4 +1,4 @@
-#include "domains/combat/shockwave.h"
+#include "legacy_frontends/sdl/shockwave.h"
 
 #include <cmath>
 #include <utility>

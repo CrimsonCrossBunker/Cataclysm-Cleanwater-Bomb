@@ -4,6 +4,7 @@
 #include "domains/combat/combat_internal.h"
 #include "game.h"
 #include "legacy_frontends/legacy_world_globals.h"
+#include "legacy_frontends/menus/choice_spec_ui.h"
 #include "sim/prompts/session_prompt_port.h"
 #include "sim/session/viewport_presentation_port.h"
 #include "sim/prompts/inventory_prompt_port.h"
@@ -158,7 +159,16 @@ void action_wear()
             return;
         }
 #endif
-        player_character.wear( loc );
+        ccb::protocol::WorldCommand cmd;
+        cmd.actor = ccb::protocol::ActorRef::from_character(
+            player_character.getID().get_value() );
+        cmd.authority = ccb::protocol::command_authority::player;
+        cmd.payload = ccb::protocol::EquipItemCmd{
+            loc->typeId().str(), true, {},
+            to_protocol_item_source( capture_item_source( player_character, loc ) )
+        };
+        ccb::legacy_frontends::menus::dispatch_interactive_command(
+            g->runtime(), g->runtime().mutation_log(), std::move( cmd ) );
     } else {
         add_msg( _( "Never mind." ) );
     }
@@ -177,7 +187,16 @@ void action_takeoff()
             return;
         }
 #endif
-        player_character.takeoff( loc.obtain( player_character ) );
+        ccb::protocol::WorldCommand cmd;
+        cmd.actor = ccb::protocol::ActorRef::from_character(
+            player_character.getID().get_value() );
+        cmd.authority = ccb::protocol::command_authority::player;
+        cmd.payload = ccb::protocol::EquipItemCmd{
+            loc->typeId().str(), false, {},
+            to_protocol_item_source( capture_item_source( player_character, loc ) )
+        };
+        ccb::legacy_frontends::menus::dispatch_interactive_command(
+            g->runtime(), g->runtime().mutation_log(), std::move( cmd ) );
     } else {
         add_msg( _( "Never mind." ) );
     }
@@ -191,29 +210,31 @@ void action_read()
     ccb::sim::prompts::inv_read_into( player_character, loc );
 
     if( loc ) {
-        item the_book = *loc.get_item();
-        if( avatar_action::check_stealing( get_player_character(), the_book ) ) {
-            item_location parent_loc = loc.parent_item();
-            if( loc->type->can_use( "learn_spell" ) ) {
-                the_book.get_use( "learn_spell" )->call( &player_character, the_book, player_character.pos_bub() );
-            } else if( loc.is_efile() ) {
-                // obtain e-storage device if not allowed to use remotely
-                if( !parent_loc->has_flag( json_flag_ALLOWS_REMOTE_USE ) ) {
-                    parent_loc = parent_loc.obtain( player_character );
-                    item *newit = ccb::domains::items::get_item_with( *(parent_loc),  [&]( const item & it ) {
-                        return it.typeId() == the_book.typeId();
-                    } );
-                    loc = item_location( parent_loc, &*newit );
+        ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+            item the_book = *loc.get_item();
+            if( avatar_action::check_stealing( get_player_character(), the_book ) ) {
+                item_location parent_loc = loc.parent_item();
+                if( loc->type->can_use( "learn_spell" ) ) {
+                    the_book.get_use( "learn_spell" )->call( &player_character, the_book, player_character.pos_bub() );
+                } else if( loc.is_efile() ) {
+                    // obtain e-storage device if not allowed to use remotely
+                    if( !parent_loc->has_flag( json_flag_ALLOWS_REMOTE_USE ) ) {
+                        parent_loc = parent_loc.obtain( player_character );
+                        item *newit = ccb::domains::items::get_item_with( *(parent_loc),  [&]( const item & it ) {
+                            return it.typeId() == the_book.typeId();
+                        } );
+                        loc = item_location( parent_loc, &*newit );
+                    }
+                    ccb::domains::character::read_book( player_character, loc, parent_loc );
+                } else {
+                    if( ( parent_loc && parent_loc->has_flag( json_flag_NO_UNLOAD ) ) || loc.is_efile() ) {
+                        debugmsg( "tried to get an item you shouldn't obtain." );
+                    }
+                    loc = loc.obtain( player_character );
+                    ccb::domains::character::read_book( player_character, loc );
                 }
-                ccb::domains::character::read_book( player_character, loc, parent_loc );
-            } else {
-                if( ( parent_loc && parent_loc->has_flag( json_flag_NO_UNLOAD ) ) || loc.is_efile() ) {
-                    debugmsg( "tried to get an item you shouldn't obtain." );
-                }
-                loc = loc.obtain( player_character );
-                ccb::domains::character::read_book( player_character, loc );
             }
-        }
+        } );
     } else {
         add_msg( _( "Never mind." ) );
     }
@@ -280,7 +301,9 @@ void action_fire( bool sweeping )
         return;
     }
     if( reach && !sweeping ) {
-        reach_attack( you );
+        ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+            reach_attack( you );
+        } );
         return;
     }
     if( you.has_trait( trait_BRAWLER ) ) {
@@ -300,26 +323,36 @@ void action_fire( bool sweeping )
         return;
     }
     if( sweeping && weapon && weapon->is_gun() && select_full_auto_mode( *weapon ) ) {
-        avatar_action::fire_wielded_weapon( you, true );
+        ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+            avatar_action::fire_wielded_weapon( you, true );
+        } );
         return;
     }
     if( !sweeping && weapon && is_sling_launcher( *weapon ) ) {
-        avatar_action::fire_wielded_weapon( you );
+        ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+            avatar_action::fire_wielded_weapon( you );
+        } );
         return;
     }
     // try firing gun
     if( !sweeping && weapon && weapon->is_gun() && !ccb::domains::items::gun_current_mode( *(weapon) ).melee() ) {
-        avatar_action::fire_wielded_weapon( you );
+        ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+            avatar_action::fire_wielded_weapon( you );
+        } );
         return;
     }
     // try firing turrets
     if( const optional_vpart_position ovp = here.veh_at( you.pos_abs() ) ) {
         if( turret_data turret_here = ccb::domains::vehicles::interaction::turret_query( ovp->vehicle(),  you.pos_abs() ) ) {
-            if( avatar_action::fire_turret_manual( you, here, turret_here, sweeping ) ) {
+            if( ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+                    return avatar_action::fire_turret_manual( you, here, turret_here, sweeping );
+                } ) ) {
                 return;
             }
         } else if( !sweeping && ovp.part_with_feature( VPFLAG_CONTROLS, true ) ) {
-            if( ccb::domains::vehicles::interaction::turrets_aim_and_fire_all_manual( ovp->vehicle() ) ) {
+            if( ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+                    return ccb::domains::vehicles::interaction::turrets_aim_and_fire_all_manual( ovp->vehicle() );
+                } ) ) {
                 return;
             }
         }
@@ -336,7 +369,9 @@ void action_fire( bool sweeping )
         const int sel = ccb::sim::prompts::choose_combat_label(
                             "handle_action", _( "Draw what?" ), options, true );
         if( sel >= 0 && static_cast<size_t>( sel ) < actions.size() ) {
-            actions[sel]();
+            ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+                actions[sel]();
+            } );
 #ifdef MP_ENABLED
             cata_mp::mp_client_post_action();
 #endif
@@ -389,7 +424,9 @@ void action_open_movement_mode_menu()
 
 void action_cast_spell( bool recast_spell )
 {
-    if( cata_mp::client_query_spellbook( recast_spell ) ) {
+    if( ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+            return cata_mp::client_query_spellbook( recast_spell );
+        } ) ) {
         return;
     }
     Character &player_character = get_player_character();
@@ -435,7 +472,9 @@ void action_cast_spell( bool recast_spell )
     }
     spell &sp = *selected_sp;
     player_character.progression().magic->last_spell = sp.id();
-    player_character.cast_spell( sp, false, std::nullopt );
+    ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+        player_character.cast_spell( sp, false, std::nullopt );
+    } );
 }
 
 } // namespace ccb::internal::combat_split
@@ -458,7 +497,9 @@ void game::open_consume_item_menu()
         uistate.open_menu = [selected_comestype = selected_comestype]() {
             item_location eat_loc;
             ccb::sim::prompts::inv_consume_into( selected_comestype, nullptr, eat_loc );
-            avatar_action::eat_or_use( get_avatar(), eat_loc );
+            ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+                avatar_action::eat_or_use( get_avatar(), eat_loc );
+            } );
         };
     }
 }

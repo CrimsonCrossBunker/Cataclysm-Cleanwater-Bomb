@@ -386,6 +386,8 @@ void write_equip_payload( std::ostringstream &os, const EquipItemCmd &c )
     write_escaped( os, c.item_id );
     os << ",\"wear\":" << ( c.wear ? "true" : "false" ) << ",\"raw_intent_json\":";
     write_escaped( os, c.raw_intent_json );
+    os << ",\"source\":";
+    write_opt_source( os, c.source );
     os << '}';
 }
 

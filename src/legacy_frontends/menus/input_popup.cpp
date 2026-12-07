@@ -488,6 +488,7 @@ T number_input_popup<T>::query()
         }
     }
 
+    is_cancelled = true;
     return old_value;
 }
 

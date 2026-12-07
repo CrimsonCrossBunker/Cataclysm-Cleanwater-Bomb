@@ -14,6 +14,7 @@
 #include "domains/systems/json.h"
 #include "legacy_frontends/game.h"
 #include "legacy_frontends/legacy_world_globals.h"
+#include "legacy_frontends/menus/choice_spec_ui.h"
 #include "session/multiplayer/mp_client_conn.h"
 #include "domains/systems/path_info.h"
 #include "sim/prompts/inventory_prompt_port.h"
@@ -644,7 +645,9 @@ void flush_pending_world_ui_requests_to_uistate( ccb::sim::WorldRuntime &wr )
                 ccb::sim::prompts::inv_consume_into(
                     uistate.consume_uistate.consume_menu_comestype, nullptr, consume_loc );
                 if( g != nullptr && g->runtime().primary_avatar() != nullptr ) {
-                    avatar_action::eat_or_use( *g->runtime().primary_avatar(), consume_loc );
+                    ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+                        avatar_action::eat_or_use( *g->runtime().primary_avatar(), consume_loc );
+                    } );
                 }
             };
         }

@@ -12,6 +12,7 @@
 #include "session/multiplayer/mp_internal.h"
 #include "game.h"
 #include "legacy_frontends/legacy_world_globals.h"
+#include "legacy_frontends/menus/choice_spec_ui.h"
 #include "legacy_frontends/uistate.h"
 #include "domains/systems/get_version.h"
 #include "domains/items/item_location.h"
@@ -146,13 +147,17 @@ void client_request_melee( const tripoint_bub_ms &target, melee_action action,
                            const matec_id &technique )
 {
     if( g != nullptr ) {
-        client_request_melee( g->runtime(), target, action, technique );
+        ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+            client_request_melee( g->runtime(), target, action, technique );
+        } );
     }
 }
 void client_request_pickup( const Pickup::selection &selection )
 {
     if( g != nullptr ) {
-        client_request_pickup( g->runtime(), selection );
+        ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+            client_request_pickup( g->runtime(), selection );
+        } );
     }
 }
 void client_mark_action_sent()
@@ -412,7 +417,9 @@ std::string mp_menu_coop_status_text()
 void mp_handle_pass_item( character_id target )
 {
     if( g != nullptr ) {
-        mp_handle_pass_item( g->runtime(), target );
+        ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+            mp_handle_pass_item( g->runtime(), target );
+        } );
     }
 }
 void mp_high_five( character_id target )
@@ -551,7 +558,9 @@ bool client_start_blueprint_construction( const construction_str_id &id,
 void client_start_smash( const tripoint_bub_ms &position )
 {
     if( g != nullptr ) {
-        client_start_smash( g->runtime(), position );
+        ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+            client_start_smash( g->runtime(), position );
+        } );
     }
 }
 bool client_drive_radio_car( const point_rel_ms &direction )
@@ -588,7 +597,10 @@ bool client_activate_item( const item_location &source, std::string &method,
                            std::optional<tripoint_abs_ms> target,
                            const item_activation_choices *choices )
 {
-    return g != nullptr && client_activate_item( g->runtime(), source, method, target, choices );
+    return g != nullptr &&
+           ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+               return client_activate_item( g->runtime(), source, method, target, choices );
+           } );
 }
 bool client_auto_mine( const tripoint_abs_ms &target )
 {
@@ -620,7 +632,10 @@ bool client_walk( const tripoint_rel_ms &direction, const walk_move_choices &cho
 }
 bool client_query_vertical_move( int direction, const std::optional<tripoint_abs_ms> &ledge )
 {
-    return g != nullptr && client_query_vertical_move( g->runtime(), direction, ledge );
+    return g != nullptr &&
+           ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+               return client_query_vertical_move( g->runtime(), direction, ledge );
+           } );
 }
 bool client_query_ledge_move( const tripoint_abs_ms &ledge )
 {
@@ -691,7 +706,9 @@ void client_request_equipment( const equipment_intent &intent )
 void client_update_inventory_activity_view()
 {
     if( g != nullptr ) {
-        client_update_inventory_activity_view( g->runtime() );
+        ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+            client_update_inventory_activity_view( g->runtime() );
+        } );
         flush_pending_world_ui_requests_to_uistate( g->runtime() );
     }
 }

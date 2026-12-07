@@ -4,7 +4,6 @@
 
 #include "sim/prompts/camp_mission_prompt_port.h"
 #include "sim/prompts/combat_prompt_port.h"
-#include "sim/prompts/crafting_prompt_port.h"
 #include "sim/prompts/dialogue_prompt_port.h"
 #include "sim/prompts/gameplay_bridge_port.h"
 #include "sim/prompts/gameplay_prompt_port.h"
@@ -24,9 +23,6 @@ ICombatPromptPort *combat_prompt_port() noexcept;
 
 void register_movement_prompt_port( IMovementPromptPort *port ) noexcept;
 IMovementPromptPort *movement_prompt_port() noexcept;
-
-void register_crafting_prompt_port( ICraftingPromptPort *port ) noexcept;
-ICraftingPromptPort *crafting_prompt_port() noexcept;
 
 void register_item_prompt_port( IItemPromptPort *port ) noexcept;
 IItemPromptPort *item_prompt_port() noexcept;

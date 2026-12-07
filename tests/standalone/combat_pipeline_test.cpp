@@ -15,13 +15,6 @@ bool approx_eq( const double a, const double b, const double eps = 1e-6 )
     return std::fabs( a - b ) <= eps;
 }
 
-struct RecordingSubscriber final : public ICombatEventSubscriber {
-    std::vector<CombatEvent> events;
-    void on_combat_event( const CombatEvent &event ) override {
-        events.push_back( event );
-    }
-};
-
 void test_ballistics_trace_math()
 {
     assert( approx_eq( BallisticsTrace::effective_missed_by( 0.2, 0.1, 1 ), 0.2 ) );
@@ -96,29 +89,6 @@ void test_damage_plan_and_blast_math()
     assert( DamagePlan::emp_deactivation_chance( 1 ) == 3 );
     assert( DamagePlan::emp_deactivation_chance( 2 ) == 0 );
 }
-
-void test_combat_event_bus()
-{
-    CombatEventBus bus;
-    RecordingSubscriber sub;
-    {
-        ScopedCombatEventSubscriber guard( bus, &sub );
-        assert( bus.subscriber_count() == 1 );
-        CombatEvent ev;
-        ev.kind = CombatEventKind::attack_hit;
-        ev.hit = HitRoll::from_melee( 4, true );
-        ev.commit.kind = CombatKind::melee;
-        ev.commit.dealt_damage = 42;
-        ev.commit.target_killed = true;
-        ev.sound_variant = "whack";
-        bus.publish( ev );
-    }
-    assert( bus.subscriber_count() == 0 );
-    assert( sub.events.size() == 1 );
-    assert( sub.events[0].commit.dealt_damage == 42 );
-    assert( sub.events[0].hit.critical );
-}
-
 } // namespace
 
 int main()
@@ -126,7 +96,6 @@ int main()
     test_ballistics_trace_math();
     test_hit_roll_stages();
     test_damage_plan_and_blast_math();
-    test_combat_event_bus();
     std::cout << "combat_pipeline_test PASSED\n";
     return 0;
 }

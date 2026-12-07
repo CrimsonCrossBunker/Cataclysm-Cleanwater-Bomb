@@ -511,7 +511,8 @@ std::optional<npc_trade_choice> choose_npc_trade( ccb::sim::WorldRuntime *world,
             ccb::protocol::ChoiceSpec::integer_input(
                 "mp::npc_trade_quantity",
                 string_format( _( "%1$s: choose 0 to %2$d (0 removes it)." ),
-                               row.name, row.available ) ) );
+                               row.name, row.available ),
+                true, quantity ) );
         if( qty_ans == nullptr || qty_ans->cancelled || !qty_ans->int_value ||
             *qty_ans->int_value < 0 || *qty_ans->int_value > row.available ) {
             return std::nullopt;

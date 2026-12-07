@@ -194,6 +194,7 @@ class IViewportPresentationPort
         virtual void sync_music_volume() = 0;
         virtual void omap_force_quit() = 0;
         virtual void redraw_viewport() = 0;
+        virtual void trigger_screen_shake_from_sound( int /*heard_volume*/ ) {}
 };
 
 void register_viewport_presentation_port( IViewportPresentationPort *port ) noexcept;
@@ -312,6 +313,7 @@ void clear_mp_dialogue_view();
 void sync_music_volume();
 void omap_force_quit();
 void redraw_viewport();
+void trigger_screen_shake_from_sound( int heard_volume );
 
 // Audio / SFX / music presentation sub-port (registered cleanly via audio frontend).
 enum class SoundMusicId : int { mp3 = 0, instrument = 1, sound = 2, title = 3, last = 4 };

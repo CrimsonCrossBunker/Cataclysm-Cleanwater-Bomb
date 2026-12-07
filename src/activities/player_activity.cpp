@@ -434,14 +434,9 @@ bool finish_completed_activity( player_activity &act, Character &you,
                        act.id().c_str(), you.identity().name );
         const std::uint64_t finished_identity = act.identity_generation();
         ccb::sim::WorldRuntime *const wr = you.world();
-        if( !client_firearm_view( you, act.id() ) && wr != nullptr && wr->events() != nullptr ) {
-            wr->events()->send<event_type::character_finished_activity>( you.getID(), act.id(),
-                    false );
-        }
-        if( !character_reference ||
-            ( act && act.identity_generation() != finished_identity ) ) {
-            return true;
-        }
+        const activity_id finished_act_id = act.id();
+        const bool fire_finished_event = !client_firearm_view( you, finished_act_id ) &&
+                                         wr != nullptr && wr->events() != nullptr;
         if( wr != nullptr ) {
             ccb::domains::game::wait_popup_reset( *wr );
         }
@@ -449,6 +444,13 @@ bool finish_completed_activity( player_activity &act, Character &you,
             act.actor->finish( act, you );
         } else if( act ) {
             act.set_to_null();
+        }
+        const bool paused_for_choice = act && wr != nullptr &&
+                                       wr->choice_session() != nullptr &&
+                                       wr->choice_session()->has_pending_choice();
+        if( fire_finished_event && !paused_for_choice ) {
+            wr->events()->send<event_type::character_finished_activity>(
+                you.getID(), finished_act_id, false );
         }
         if( !character_reference ||
             ( act && act.identity_generation() != finished_identity ) ) {
@@ -503,10 +505,12 @@ void player_activity::do_turn( Character &you )
     // first to ensure sync with actor
     synchronize_type_with_actor();
     // Should happen before activity or it may fail due to 0 moves
-    if( *this && type->will_refuel_fires() && have_fire ) {
-        have_fire = try_fuel_fire( you );
+    if( you.get_moves() > 0 || moves_left > 0 ) {
+        if( *this && type->will_refuel_fires() && have_fire ) {
+            have_fire = try_fuel_fire( you );
+        }
+        handle_activity_auto_consume( *this, you );
     }
-    handle_activity_auto_consume( *this, you );
     advance_activity_moves( *this, you );
     int previous_stamina = you.get_stamina();
     if( !( ( you.world() != nullptr &&

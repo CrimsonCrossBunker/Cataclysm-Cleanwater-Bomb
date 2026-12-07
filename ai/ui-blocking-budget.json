@@ -942,10 +942,6 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/combat/shockwave.cpp": {
-      "max_legacy_calls": 0,
-      "min_headless_guards": 0
-    },
     "src/domains/combat/sling.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
@@ -3839,10 +3835,6 @@
       "min_headless_guards": 0
     },
     "src/domains/systems/scenario_split_checks_and_queries.cpp": {
-      "max_legacy_calls": 0,
-      "min_headless_guards": 0
-    },
-    "src/domains/systems/screen_shake.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },

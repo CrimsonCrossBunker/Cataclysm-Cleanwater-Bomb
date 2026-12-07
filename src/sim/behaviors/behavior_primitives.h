@@ -118,29 +118,6 @@ struct RiotbotActionPlan {
 
 RiotbotActionPlan evaluate_riotbot_plan( const RiotbotActionInput &input ) noexcept;
 
-struct ResurrectBudgetInput {
-    int monster_moves = 0;
-    int move_cost_per_revive = 0;
-    int nearby_corpse_count = 0;
-    bool blinded = false;
-};
-
-struct ResurrectBudgetPlan {
-    bool can_attempt = false;
-    int max_revives = 0;
-};
-
-ResurrectBudgetPlan evaluate_resurrect_budget( const ResurrectBudgetInput &input ) noexcept;
-
-struct CapabilityTagPolicy {
-    std::vector<std::string_view> required_all;
-    std::vector<std::string_view> required_any;
-    std::vector<std::string_view> forbidden_any;
-};
-
-bool matches_capability_tags( const std::vector<std::string_view> &present_tags,
-                              const CapabilityTagPolicy &policy ) noexcept;
-
 } // namespace ccb::sim::behaviors
 
 #endif // CATA_SRC_SIM_BEHAVIORS_BEHAVIOR_PRIMITIVES_H

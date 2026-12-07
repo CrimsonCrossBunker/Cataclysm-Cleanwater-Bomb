@@ -2,6 +2,7 @@
 
 
 #include "domains/combat/combat_internal.h"
+#include "domains/game/world_ops.h"
 #include "game.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "legacy_frontends/menus/choice_spec_ui.h"
@@ -134,7 +135,13 @@ namespace ccb::internal::combat_split
 void action_pldrive( const tripoint_rel_ms &p )
 {
     if( g->check_safe_mode_allowed() ) {
-        drive_vehicle( get_avatar(), get_map(), p );
+        ccb::protocol::WorldCommand cmd;
+        cmd.actor = ccb::protocol::ActorRef::from_character(
+            get_avatar().getID().get_value() );
+        cmd.authority = ccb::protocol::command_authority::player;
+        cmd.payload = ccb::protocol::DriveVehicleCmd{ "pldrive", p.x(), p.y(), p.z() };
+        ccb::legacy_frontends::menus::dispatch_interactive_command(
+            g->runtime(), g->runtime().mutation_log(), std::move( cmd ) );
     }
 }
 
@@ -159,7 +166,7 @@ void action_close( const std::optional<tripoint_bub_ms> &p )
     }
 
     if( pnt ) {
-        get_player_character().assign_activity( close_tile_activity_actor( *pnt ) );
+        ccb::domains::game::start_close_tile_activity( get_player_character(), *pnt );
     }
 }
 
@@ -364,7 +371,9 @@ void action_smash( const std::optional<tripoint_bub_ms> &p )
     }
     tripoint_bub_ms smashp = *smashp_;
     if( cata_mp::is_client_mode() ) {
-        cata_mp::client_start_smash( smashp );
+        ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+            cata_mp::client_start_smash( smashp );
+        } );
         return;
     }
 
@@ -377,11 +386,14 @@ void action_smash( const std::optional<tripoint_bub_ms> &p )
     }
 
     avatar &player_character = get_avatar();
-    Character::smash_result res = ccb::domains::character::smash( player_character,  here, smashp );
+    Character::smash_result res = ccb::legacy_frontends::menus::run_with_interactive_choices(
+        g->runtime(), [&]() {
+            return ccb::domains::character::smash( player_character, here, smashp );
+        } );
     if( res.did_smash && !res.success && res.can_smash ) {
         if( ccb::sim::prompts::confirm_combat_yn(
                 "handle_action", _( "Keep smashing until destroyed?" ) ) ) {
-            player_character.assign_activity( bash_activity_actor( smashp ) );
+            ccb::domains::game::start_bash_tile_activity( player_character, smashp );
         }
     }
 }

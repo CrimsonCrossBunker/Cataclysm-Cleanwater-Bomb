@@ -4596,11 +4596,16 @@ int game::inventory_item_menu( item_location locThisItem,
                 }
                 case 'E':
                     if( !locThisItem.get_item()->is_container() ) {
-                        avatar_action::eat( u, locThisItem );
+                        ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+                            avatar_action::eat( u, locThisItem );
+                        } );
                     } else {
                         uistate.open_menu = [locThisItem = locThisItem]() {
-                            avatar_action::eat_or_use( get_avatar(),
-                                                       game_menus::inv::consume( std::string(), locThisItem ) );
+                            const item_location consume_loc =
+                                game_menus::inv::consume( std::string(), locThisItem );
+                            ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+                                avatar_action::eat_or_use( get_avatar(), consume_loc );
+                            } );
                         };
                     }
                     break;
@@ -4672,16 +4677,24 @@ int game::inventory_item_menu( item_location locThisItem,
                     } );
                     break;
                 case 'r':
-                    reload( locThisItem );
+                    ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+                        reload( locThisItem );
+                    } );
                     break;
                 case 'p':
-                    reload( locThisItem, true );
+                    ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+                        reload( locThisItem, true );
+                    } );
                     break;
                 case 'm':
-                    avatar_action::mend( u, locThisItem );
+                    ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+                        avatar_action::mend( u, locThisItem );
+                    } );
                     break;
                 case 'R':
-                    ccb::domains::character::read_book( u, locThisItem );
+                    ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+                        ccb::domains::character::read_book( u, locThisItem );
+                    } );
                     break;
                 case 'D':
                     ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
@@ -5066,10 +5079,14 @@ void ccb::legacy_frontends::menus::open_item_action_menu( avatar &u, item_locati
 
     std::string method = action;
     if( it && u.has_item( *it ) &&
-        cata_mp::client_activate_item( form_loc_recursive<Character>( u, *it ), method ) ) {
+        ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+            return cata_mp::client_activate_item( form_loc_recursive<Character>( u, *it ), method );
+        } ) ) {
         return;
     }
-    u.invoke_item( it, method );
+    ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+        u.invoke_item( it, method );
+    } );
 
     u.inventory_state().inv->restack( u );
     u.inventory_state().inv->unsort();
@@ -6290,17 +6307,23 @@ class exosuit_interact
                     return to_moves<int>( 5_seconds );
                 } else if( ret == 2 ) {
                     if( !!loc_it ) {
-                        avatar_action::use_item( get_avatar(), loc_it );
+                        ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+                            avatar_action::use_item( get_avatar(), loc_it );
+                        } );
                     }
                     return 0;
                 } else if( ret == 3 ) {
                     if( !!loc_it ) {
-                        g->reload( loc_it );
+                        ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+                            g->reload( loc_it );
+                        } );
                     }
                     return 0;
                 } else if( ret == 4 ) {
                     if( !!loc_it ) {
-                        ccb::domains::character::unload( c,  loc_it );
+                        ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+                            ccb::domains::character::unload( c, loc_it );
+                        } );
                     }
                     return 0;
                 }

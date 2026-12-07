@@ -1,4 +1,4 @@
-#include "domains/systems/screen_shake.h"
+#include "legacy_frontends/sdl/screen_shake.h"
 
 #include <algorithm>
 #include <cmath>

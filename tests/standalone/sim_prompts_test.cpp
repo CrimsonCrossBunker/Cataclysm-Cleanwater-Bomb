@@ -665,7 +665,6 @@ void test_non_interactive_defaults()
     CHECK( !has_interactive_prompt_ports() );
     CHECK( combat_prompt_port() == nullptr );
     CHECK( movement_prompt_port() == nullptr );
-    CHECK( crafting_prompt_port() == nullptr );
     CHECK( item_prompt_port() == nullptr );
     CHECK( iexamine_prompt_port() == nullptr );
     CHECK( dialogue_prompt_port() == nullptr );
@@ -678,7 +677,6 @@ void test_non_interactive_defaults()
 
     CHECK( !confirm_combat_yn( "t", "q" ) );
     CHECK( !confirm_movement_yn( "t", "q" ) );
-    CHECK( !confirm_crafting_yn( "t", "q" ) );
     CHECK( !confirm_item_yn( "t", "q" ) );
     CHECK( !confirm_iexamine_yn( "t", "q" ) );
     CHECK( !confirm_dialogue_yn( "t", "q" ) );
@@ -687,7 +685,6 @@ void test_non_interactive_defaults()
     CHECK( confirm_gameplay_ynq( "t", "q" ) == 2 );
 
     notify_combat_popup( "t", "msg" );
-    notify_crafting_popup( "t", "msg", true );
     CHECK( notify_item_popup( "t", "msg", false ) );
     notify_iexamine_popup( "t", "msg", false, true );
     notify_dialogue_popup( "t", "msg", 0 );
@@ -720,8 +717,6 @@ void test_non_interactive_defaults()
 
     CHECK( choose_combat_menu( "t", cancel_cfg, opts ) == PROMPT_CANCEL );
     CHECK( choose_combat_menu( "t", required_cfg, opts ) == 9 );
-    CHECK( choose_crafting_menu( "t", cancel_cfg, opts ) == PROMPT_CANCEL );
-    CHECK( choose_crafting_menu( "t", required_cfg, opts ) == 9 );
     CHECK( choose_item_menu( "t", cancel_cfg, opts ) == PROMPT_CANCEL );
     CHECK( choose_item_menu( "t", required_cfg, opts ) == 9 );
     CHECK( choose_iexamine_menu( "t", cancel_cfg, opts ) == PROMPT_CANCEL );
@@ -840,7 +835,7 @@ void test_scripted_driver_and_scoping()
         pick_disabled_retval.accepted = true;
         pick_disabled_retval.selected_retval = 10;
         outer.enqueue_decision( pick_disabled_retval );
-        CHECK( choose_crafting_menu( "craft::pick", cfg, menu_opts ) == PROMPT_CANCEL );
+        CHECK( choose_iexamine_menu( "iex::pick", cfg, menu_opts ) == PROMPT_CANCEL );
 
         ScriptedPromptDecision pick_disabled_id;
         pick_disabled_id.accepted = true;
@@ -879,13 +874,11 @@ void test_scripted_driver_and_scoping()
             CHECK( confirm_dialogue_yn( "dlg::accept", "Proceed?" ) );
             CHECK( confirm_gameplay_ynq( "game::ynq", "Confirm?" ) == 0 );
             CHECK( choose_gameplay_menu( "game::pick", cfg, menu_opts ) == 20 );
-            CHECK( prompt_crafting_text( "craft::txt", 20, "fallback_txt", "Label" ) ==
-                   std::optional<std::string>( "fallback_txt" ) );
             CHECK( prompt_iexamine_query_int( "iex::int", "Number", 17 ) ==
                    std::optional<int>( 17 ) );
         }
         CHECK( active_scripted_prompt_driver() == &outer );
-        CHECK( inner.audit_log().size() == 5 );
+        CHECK( inner.audit_log().size() == 4 );
 
         // FallbackPolicy::first_enabled also selects first enabled option and default text/number.
         outer.set_fallback_policy( ScriptedFallbackPolicy::first_enabled );

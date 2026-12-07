@@ -190,8 +190,10 @@ void veh_interact::assign_activity( map &here )
     if( cata_mp::is_client_mode() ) {
         const tripoint_rel_ms mount = sel_cmd == VEHICLE_INSTALL ?
                                       tripoint_rel_ms( -cursor_vp_mount, cursor_level ) : pt->mount_pos3();
-        cata_mp::client_start_vehicle_work( here, sel_cmd, *veh, mount, *vp, pt, refill_target,
-                                            flight_loss_confirmed, fold_loss_confirmed );
+        ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+            cata_mp::client_start_vehicle_work( here, sel_cmd, *veh, mount, *vp, pt, refill_target,
+                                                flight_loss_confirmed, fold_loss_confirmed );
+        } );
         return;
     }
 
@@ -653,7 +655,10 @@ void veh_interact::do_main_loop( map &here )
             }
         } else if( action == "UNLOAD" ) {
             if( cata_mp::is_client_mode() || veh->handle_potential_theft( player_character ) ) {
-                finish = do_unload( here );
+                finish = ccb::legacy_frontends::menus::run_with_interactive_choices(
+                    g->runtime(), [&]() {
+                        return do_unload( here );
+                    } );
             }
         } else if( action == "CHANGE_SHAPE" ) {
             sel_cmd = VEHICLE_SHAPE;
@@ -4022,9 +4027,10 @@ void veh_app_interact::refill( )
         1 );
     if( target ) {
         if( cata_mp::is_client_mode() ) {
-            cata_mp::client_start_vehicle_work( get_map(), VEHICLE_REFILL, *veh, pt->mount_pos3(), pt->info(),
-                                                pt,
-                                                target );
+            ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+                cata_mp::client_start_vehicle_work( get_map(), VEHICLE_REFILL, *veh, pt->mount_pos3(),
+                                                    pt->info(), pt, target );
+            } );
             return;
         }
         const point_rel_ms q = ccb::domains::vehicles::topology::coord_translate( *(veh),  pt->mount );
@@ -4120,8 +4126,10 @@ void veh_app_interact::remove( map &here )
         popup( msg );
     } else if( query_yn( _( "Are you sure you want to take down the %s?" ), veh->name ) ) {
         if( cata_mp::is_client_mode() ) {
-            cata_mp::client_start_vehicle_work( here, VEHICLE_REMOVE_APPLIANCE, *veh, vp->mount_pos3(), vpinfo,
-                                                vp, item_location() );
+            ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+                cata_mp::client_start_vehicle_work( here, VEHICLE_REMOVE_APPLIANCE, *veh, vp->mount_pos3(),
+                                                    vpinfo, vp, item_location() );
+            } );
             return;
         }
         you.set_moves( 0 );

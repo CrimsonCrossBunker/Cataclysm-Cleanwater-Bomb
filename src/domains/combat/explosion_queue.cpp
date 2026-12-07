@@ -62,7 +62,7 @@
 #include "domains/map/point.h"
 #include "domains/combat/projectile.h"
 #include "domains/systems/rng.h"
-#include "domains/systems/screen_shake.h"
+#include "sim/session/viewport_presentation_port.h"
 #include "domains/map/shadowcasting.h"
 #include "domains/systems/sounds.h"
 #include "domains/systems/translations.h"
@@ -194,7 +194,7 @@ void _make_explosion( map *m, const Creature *source, const tripoint_bub_ms &p,
         if( m != nullptr && m->world() != nullptr ) {
             const Character &player_character = m->world()->player();
             const int heard = noise - rl_dist( player_character.pos_abs(), m->get_abs( p ) );
-            maybe_trigger_screen_shake_from_sound( heard );
+            ccb::sim::session::trigger_screen_shake_from_sound( heard );
         }
     }
 

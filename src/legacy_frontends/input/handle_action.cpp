@@ -29,6 +29,7 @@
 #include "domains/creatures/creature_tracker.h"
 #include "domains/systems/debug.h"
 #include "domains/game/do_turn.h"
+#include "domains/game/world_ops.h"
 #include "domains/systems/game_constants.h"
 #include "domains/items/game_inventory.h"
 #include "legacy_frontends/menus/game_ui.h"
@@ -499,14 +500,18 @@ bool game::handle_action()
             uistate.reopen_consume_menu = false;
             item_location consume_loc = game_menus::inv::consume(
                                             uistate.consume_uistate.consume_menu_comestype );
-            avatar_action::eat_or_use( player_character, consume_loc );
+            ccb::legacy_frontends::menus::run_with_interactive_choices( runtime(), [&]() {
+                avatar_action::eat_or_use( player_character, consume_loc );
+            } );
         }
         return false;
     } else if( uistate.reopen_consume_menu ) {
         uistate.reopen_consume_menu = false;
         item_location consume_loc = game_menus::inv::consume(
                                         uistate.consume_uistate.consume_menu_comestype );
-        avatar_action::eat_or_use( player_character, consume_loc );
+        ccb::legacy_frontends::menus::run_with_interactive_choices( runtime(), [&]() {
+            avatar_action::eat_or_use( player_character, consume_loc );
+        } );
         return false;
     } else if( uistate.reopen_gunmod_loc ) {
         item_location gun_loc = std::move( uistate.reopen_gunmod_loc );
@@ -552,7 +557,7 @@ bool game::handle_action()
     std::optional<tripoint_bub_ms> mouse_target;
 
     if( sim_world().uquit == QUIT_WATCH && action == "QUIT" ) {
-        sim_world().uquit = QUIT_DIED;
+        ccb::domains::game::finalize_avatar_quit( runtime(), QUIT_DIED, false );
         return false;
     }
 
@@ -732,20 +737,12 @@ bool game::handle_action()
             return false;
         }
     }
-    if( act != ACTION_TIMEOUT ) {
-        player_character.mod_moves( -current_turn.moves_elapsed() );
-    }
-    if( act != ACTION_PAUSE ) {
-        player_character.progression().magic->break_channeling( player_character );
-    }
-
-    sim_world().gamemode->post_action( act, &runtime() );
-
-    ccb::domains::character::movecounter( player_character ) = ( !player_character.is_dead_state() ?
-        ( before_action_moves - player_character.get_moves() ) : 0 );
+    const bool alive_after = ccb::domains::game::finalize_avatar_action_turn(
+        runtime(), act, before_action_moves,
+        act != ACTION_TIMEOUT ? current_turn.moves_elapsed() : 0 );
     dbg( D_INFO ) << string_format( "%s: [%d] %d - %d = %d", action_ident( act ),
                                     to_turn<int>( calendar::turn ), before_action_moves,
                                     ccb::domains::character::movecounter( player_character ),
                                     player_character.get_moves() );
-    return !player_character.is_dead_state();
+    return alive_after;
 }

@@ -190,6 +190,64 @@ static void test_pure_craft_progress_and_butchery_math()
     assert( apply_butchery_unusable_deduction( 1000, 1000, false, false, true, false, true ) == 600 );
 }
 
+static void test_container_item_stack_and_reservation_rollback()
+{
+    struct ContainerSlot {
+        std::string name;
+        int charges = 0;
+        bool sealed = false;
+    };
+    struct ContainerState {
+        std::vector<ContainerSlot> items;
+        int free_volume_ml = 1000;
+    };
+    ContainerState backpack{
+        { { "clean_water", 6, true }, { "rag", 2, false } },
+        400
+    };
+    std::vector<std::string> reservations;
+
+    const std::vector<ContainerSlot> orig_items = backpack.items;
+    const int orig_free_vol = backpack.free_volume_ml;
+
+    InventoryTransaction tx;
+    tx.add_reservation( { "craft_pool", 11, 2 }, [&]() {
+        reservations.push_back( "water:2@11" );
+        return true;
+    }, [&]() {
+        reservations.pop_back();
+    } );
+    tx.add_commit_step( "extract_liquid_charges", [&]() {
+        backpack.items[0].charges -= 2;
+        backpack.items[0].sealed = false;
+        backpack.free_volume_ml += 500;
+        return true;
+    }, [&]() {
+        backpack.items[0] = orig_items[0];
+        backpack.free_volume_ml = orig_free_vol;
+    } );
+    tx.add_commit_step( "remove_rag_from_pocket", [&]() {
+        backpack.items.pop_back();
+        return true;
+    }, [&]() {
+        backpack.items = orig_items;
+    } );
+    tx.add_commit_step( "overflow_destination_pocket", []() {
+        return false;
+    }, nullptr );
+
+    const TransactionResult res = tx.commit();
+    assert( !res.ok );
+    assert( res.state == TransactionState::RolledBack );
+    assert( res.failure_reason == "overflow_destination_pocket" );
+    assert( backpack.items.size() == 2 );
+    assert( backpack.items[0].name == "clean_water" && backpack.items[0].charges == 6 &&
+            backpack.items[0].sealed );
+    assert( backpack.items[1].name == "rag" && backpack.items[1].charges == 2 );
+    assert( backpack.free_volume_ml == 400 );
+    assert( reservations.empty() );
+}
+
 int main()
 {
     test_precheck_failure_halts_without_mutation();
@@ -197,6 +255,7 @@ int main()
     test_commit_failure_rolls_back_steps_and_reservations();
     test_raii_rollback_on_interruption_and_clean_commit();
     test_pure_craft_progress_and_butchery_math();
+    test_container_item_stack_and_reservation_rollback();
     std::cout << "inventory_transaction_test: all assertions passed.\n";
     return 0;
 }

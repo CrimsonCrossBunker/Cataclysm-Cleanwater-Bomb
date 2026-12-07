@@ -155,7 +155,9 @@ std::optional<bool> do_regular_action_items_and_combat( game &g_inst, action_id 
 #ifdef MP_ENABLED
             const int pre_use_moves = player_character.get_moves();
 #endif
-            ccb::domains::character::use_wielded( player_character );
+            ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+                ccb::domains::character::use_wielded( player_character );
+            } );
 #ifdef MP_ENABLED
             cata_mp::mp_client_post_action( pre_use_moves );
 #endif
@@ -171,11 +173,13 @@ std::optional<bool> do_regular_action_items_and_combat( game &g_inst, action_id 
             break;
 
         case ACTION_EAT:
-            if( !avatar_action::eat_here( player_character ) ) {
-                item_location eat_loc;
-                ccb::sim::prompts::inv_consume_into( {}, nullptr, eat_loc );
-                avatar_action::eat_or_use( player_character, eat_loc );
-            }
+            ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+                if( !avatar_action::eat_here( player_character ) ) {
+                    item_location eat_loc;
+                    ccb::sim::prompts::inv_consume_into( {}, nullptr, eat_loc );
+                    avatar_action::eat_or_use( player_character, eat_loc );
+                }
+            } );
             break;
 
         case ACTION_READ:
@@ -193,7 +197,16 @@ std::optional<bool> do_regular_action_items_and_combat( game &g_inst, action_id 
                     break;
                 }
 #endif
-                player_character.wield( loc );
+                ccb::protocol::WorldCommand cmd;
+                cmd.actor = ccb::protocol::ActorRef::from_character(
+                    player_character.getID().get_value() );
+                cmd.authority = ccb::protocol::command_authority::player;
+                cmd.payload = ccb::protocol::WieldItemCmd{
+                    loc->typeId().str(),
+                    to_protocol_item_source( capture_item_source( player_character, loc ) )
+                };
+                ccb::legacy_frontends::menus::dispatch_interactive_command(
+                    g->runtime(), g->runtime().mutation_log(), std::move( cmd ) );
 #ifdef MP_ENABLED
                 cata_mp::mp_client_post_action();
 #endif
@@ -248,7 +261,9 @@ std::optional<bool> do_regular_action_items_and_combat( game &g_inst, action_id 
 #ifdef MP_ENABLED
             const int pre_reload_moves = player_character.get_moves();
 #endif
-            g_inst.reload_weapon();
+            ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+                g_inst.reload_weapon();
+            } );
 #ifdef MP_ENABLED
             cata_mp::mp_client_post_action( pre_reload_moves );
 #endif
@@ -259,7 +274,9 @@ std::optional<bool> do_regular_action_items_and_combat( game &g_inst, action_id 
 #ifdef MP_ENABLED
             const int pre_reload_moves = player_character.get_moves();
 #endif
-            g_inst.reload_wielded();
+            ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+                g_inst.reload_wielded();
+            } );
 #ifdef MP_ENABLED
             cata_mp::mp_client_post_action( pre_reload_moves );
 #endif
@@ -270,7 +287,9 @@ std::optional<bool> do_regular_action_items_and_combat( game &g_inst, action_id 
 #ifdef MP_ENABLED
             const int pre_unload_moves = player_character.get_moves();
 #endif
-            ccb::legacy_frontends::input::unload( player_character );
+            ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+                ccb::legacy_frontends::input::unload( player_character );
+            } );
 #ifdef MP_ENABLED
             cata_mp::mp_client_post_action( pre_unload_moves );
 #endif
@@ -281,7 +300,9 @@ std::optional<bool> do_regular_action_items_and_combat( game &g_inst, action_id 
 #ifdef MP_ENABLED
             const int pre_mend_moves = player_character.get_moves();
 #endif
-            avatar_action::mend( player_character, item_location() );
+            ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+                avatar_action::mend( player_character, item_location() );
+            } );
 #ifdef MP_ENABLED
             cata_mp::mp_client_post_action( pre_mend_moves );
 #endif
@@ -303,7 +324,9 @@ std::optional<bool> do_regular_action_items_and_combat( game &g_inst, action_id 
 #ifdef MP_ENABLED
             const int pre_throw_moves = player_character.get_moves();
 #endif
-            avatar_action::plthrow_wielded( player_character );
+            ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+                avatar_action::plthrow_wielded( player_character );
+            } );
 #ifdef MP_ENABLED
             cata_mp::mp_client_post_action( pre_throw_moves );
 #endif
@@ -350,7 +373,9 @@ std::optional<bool> do_regular_action_items_and_combat( game &g_inst, action_id 
 #endif
             if( weapon ) {
                 if( ccb::domains::items::gun_set_mode( *(weapon),  gun_mode_BURST ) || ccb::domains::items::gun_set_mode( *(weapon),  gun_mode_AUTO ) ) {
-                    avatar_action::fire_wielded_weapon( player_character );
+                    ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+                        avatar_action::fire_wielded_weapon( player_character );
+                    } );
                 }
             }
 #ifdef MP_ENABLED

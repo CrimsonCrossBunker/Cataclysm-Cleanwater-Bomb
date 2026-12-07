@@ -40,7 +40,7 @@
 #include "legacy_frontends/sdl/sdl_geometry.h"
 #include "domains/systems/sct_effect.h"
 #include "legacy_frontends/sdl/sdl_wrappers.h"
-#include "domains/combat/shockwave.h"
+#include "legacy_frontends/sdl/shockwave.h"
 #include "domains/systems/transient_effect.h"
 #include "domains/systems/transient_visual_layer.h"
 #include "legacy_frontends/sdl/smooth_lighting.h"

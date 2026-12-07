@@ -1,6 +1,7 @@
 #include "domains/character/trait_group.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cstddef>
 #include <map>
 #include <string>
@@ -37,13 +38,14 @@ static Trait_group_tag get_unique_trait_group_id()
 {
     // This is just a hint what id to use next. Overflow of it is defined and if the group
     // name is already used, we simply go the next id.
-    static unsigned int next_id = 0;
+    static std::atomic<unsigned int> next_id{ 0 };
     // Prefixing with a character outside the ASCII range, so it is hopefully unique and
     // (if actually printed somewhere) stands out. Theoretically those auto-generated group
     // names should not be seen anywhere.
     static const std::string unique_prefix = "\u01F7 ";
     while( true ) {
-        Trait_group_tag new_group( unique_prefix + std::to_string( next_id++ ) );
+        Trait_group_tag new_group(
+            unique_prefix + std::to_string( next_id.fetch_add( 1, std::memory_order_relaxed ) ) );
         if( !new_group.is_valid() ) {
             return new_group;
         }

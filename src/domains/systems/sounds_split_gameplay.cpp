@@ -57,10 +57,6 @@
 #include "domains/vehicles/vehicle_fuel_solver.h"
 #include "domains/systems/sounds_split_internal.h"
 
-#if defined(SDL_SOUND)
-    static activity_id act;
-#endif
-
 static const bionic_id bio_sleep_shutdown( "bio_sleep_shutdown" );
 static const efftype_id effect_alarm_clock( "alarm_clock" );
 static const efftype_id effect_deaf( "deaf" );
@@ -543,20 +539,30 @@ void sfx::play_activity_sound( const ccb::sim::WorldRuntime *const world, std::s
     const bool night = is_night( rt, now );
     const std::string seas_str = season.empty() ? season_str( season_of_year( rt, now ) ) :
                                  std::string( season );
-    if( act != player_character.mind().activity.id() ) {
-        act = player_character.mind().activity.id();
+    ccb::internal::sounds_split::SoundWorldState &state =
+        ccb::internal::sounds_split::ensure_sound_state( rt );
+    const activity_id cur_act = player_character.mind().activity.id();
+    const std::uint64_t cur_identity = player_character.mind().activity.identity_generation();
+    if( state.act != cur_act || state.act_identity != cur_identity ) {
+        state.act = cur_act;
+        state.act_identity = cur_identity;
         ccb::sim::session::play_ambient_variant_sound(
             id, variant, seas_str, indoors, night,
             volume, static_cast<int>( channel::player_activities ), 0 );
     }
 }
 
-void sfx::end_activity_sounds()
+void sfx::end_activity_sounds( const ccb::sim::WorldRuntime *const world )
 {
     if( test_mode ) {
         return;
     }
-    act = activity_id::NULL_ID();
+    if( world != nullptr ) {
+        ccb::internal::sounds_split::SoundWorldState &state =
+            ccb::internal::sounds_split::ensure_sound_state( *world );
+        state.act = activity_id::NULL_ID();
+        state.act_identity = 0;
+    }
     fade_audio_channel( channel::player_activities, 2000 );
 }
 

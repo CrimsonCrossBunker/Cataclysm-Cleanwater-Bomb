@@ -3,9 +3,11 @@
 #define CATA_SRC_SIM_WORLD_WORLD_RUNTIME_H
 
 #include <atomic>
+#include <chrono>
 #include <cstdint>
 #include <memory>
 #include <random>
+#include <string>
 #include <utility>
 
 #include "core/world_services_fwd.h"
@@ -153,6 +155,7 @@ struct RuntimeTransientState {
     std::int64_t mon_info_previous_turn = -1;
     bool chargen_outfit_gender = true;
     int platform_event_dispatch_depth = 0;
+    std::string secondary_lang = "en";
 };
 
 /** Explicit service table bound to one WorldRuntime instance. */
@@ -243,6 +246,9 @@ class WorldRuntime
         }
         const ChoiceSession &activity_choices() const noexcept {
             return activity_choices_;
+        }
+        std::chrono::steady_clock::time_point &activity_interrupt_poll_time() const noexcept {
+            return activity_interrupt_poll_time_;
         }
 
         MessageSink &message_sink() noexcept {
@@ -551,6 +557,15 @@ class WorldRuntime
         std::shared_ptr<void> &ui_session_slot() const noexcept {
             return ui_session_slot_;
         }
+        std::shared_ptr<void> &display_overmap_cache_slot() const noexcept {
+            return display_overmap_cache_slot_;
+        }
+        std::shared_ptr<void> &display_bodygraph_cache_slot() const noexcept {
+            return display_bodygraph_cache_slot_;
+        }
+        std::shared_ptr<void> &zone_route_cache_slot() const noexcept {
+            return zone_route_cache_slot_;
+        }
 
     private:
         // Declared first so SimWorld outlives services_, regions_, and logs during teardown.
@@ -585,7 +600,12 @@ class WorldRuntime
         mutable std::shared_ptr<void> lightmap_cache_slot_;
         mutable std::shared_ptr<void> goes_bad_cache_slot_;
         mutable std::shared_ptr<void> ui_session_slot_;
+        mutable std::shared_ptr<void> display_overmap_cache_slot_;
+        mutable std::shared_ptr<void> display_bodygraph_cache_slot_;
+        mutable std::shared_ptr<void> zone_route_cache_slot_;
         ChoiceSession *choice_session_ = nullptr;
+        mutable std::chrono::steady_clock::time_point activity_interrupt_poll_time_ =
+            std::chrono::steady_clock::now();
         std::uint64_t owner_thread_token_ = 0;
         int user_action_counter_ = 0;
 };

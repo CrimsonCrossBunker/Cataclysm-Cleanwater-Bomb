@@ -125,25 +125,6 @@ void test_monster_special_and_tag_policy()
     ri.damaged = true;
     rp = evaluate_riotbot_plan( ri );
     require( rp.flash_spread_delta == 1, "damaged riotbot uses precision flash shot" );
-
-    ResurrectBudgetInput rbi;
-    rbi.monster_moves = 250;
-    rbi.move_cost_per_revive = 100;
-    rbi.nearby_corpse_count = 4;
-    ResurrectBudgetPlan rbp = evaluate_resurrect_budget( rbi );
-    require( rbp.can_attempt && rbp.max_revives == 2,
-             "resurrect budget clamps revives by moves" );
-
-    CapabilityTagPolicy policy;
-    policy.required_all = { "SEALED", "POWERED" };
-    policy.required_any = { "CUT", "LASER" };
-    policy.forbidden_any = { "BROKEN" };
-    require( matches_capability_tags( { "SEALED", "POWERED", "LASER" }, policy ),
-             "matching tags pass policy" );
-    require( !matches_capability_tags( { "SEALED", "POWERED", "LASER", "BROKEN" }, policy ),
-             "forbidden tag rejects policy" );
-    require( !matches_capability_tags( { "SEALED", "POWERED" }, policy ),
-             "missing required_any rejects policy" );
 }
 
 } // namespace

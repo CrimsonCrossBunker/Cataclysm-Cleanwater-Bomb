@@ -297,6 +297,9 @@ void Character::assign_activity( const player_activity &act )
     if( !lifetime ) {
         return;
     }
+    if( world() != nullptr && !world()->activity_choices().has_pending_choice() ) {
+        world()->activity_choices().clear();
+    }
     const bool authoritative = mind_.activity.execution() == activity_execution::authoritative ||
                                act.execution() == activity_execution::authoritative;
     bool resuming = false;
@@ -403,8 +406,11 @@ void Character::cancel_activity()
         // a parent multi-zone activity.
         mind_.backlog.front().auto_resume = false;
     }
-    sfx::end_activity_sounds(); // kill activity sounds when canceled
+    sfx::end_activity_sounds( world() ); // kill activity sounds when canceled
     mind_.activity = player_activity();
+    if( world() != nullptr ) {
+        world()->activity_choices().clear();
+    }
 }
 
 void Character::resume_backlog_activity()

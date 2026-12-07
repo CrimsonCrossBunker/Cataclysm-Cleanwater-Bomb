@@ -78,7 +78,6 @@ void verify_non_popup_defaults_without_frontends()
     assert( ccb::sim::prompts::choose_combat_label(
                 "probe", "title", { "a", "b" }, true ) == ccb::sim::prompts::PROMPT_CANCEL );
     assert( !ccb::sim::prompts::confirm_movement_yn( "probe", "step?" ) );
-    assert( !ccb::sim::prompts::confirm_crafting_yn( "probe", "craft?" ) );
     assert( !ccb::sim::prompts::confirm_item_yn( "probe", "use?" ) );
     assert( !ccb::sim::prompts::confirm_iexamine_yn( "probe", "examine?" ) );
     assert( !ccb::sim::prompts::confirm_dialogue_yn( "probe", "talk?" ) );

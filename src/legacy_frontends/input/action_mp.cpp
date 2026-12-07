@@ -2,6 +2,7 @@
 
 
 #include "domains/combat/combat_internal.h"
+#include "domains/game/world_ops.h"
 #include "legacy_frontends/input/action_dispatch.h"
 #include "game.h"
 #include "legacy_frontends/legacy_world_globals.h"
@@ -294,7 +295,7 @@ std::optional<bool> do_regular_action_client_mp_common( game &g_inst, action_id 
                              " json=" + json.substr( 0, 60 ) );
             if( had_grant && !cata_mp::is_client_waiting_for_ack() ) {
                 cata_mp::client_send( cata_mp::client_enrich_action( json ) );
-                player_character.set_moves( 0 );
+                ccb::domains::game::consume_avatar_moves_for_mp_dispatch( player_character );
                 cata_mp::client_mark_action_sent();
             }
         };
@@ -310,7 +311,9 @@ std::optional<bool> do_regular_action_client_mp_common( game &g_inst, action_id 
                 mp_dispatch( R"({"type":"action","action":"pldrive","dz":)" +
                              std::to_string( direction ) + "}" );
             } else {
-                cata_mp::client_query_vertical_move( direction );
+                ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+                    cata_mp::client_query_vertical_move( direction );
+                } );
             }
             return true;
         }
@@ -375,7 +378,9 @@ std::optional<bool> do_regular_action_client_mp_common( game &g_inst, action_id 
                         return avatar_action::confirm_non_hostile_melee_attack( player_character, *mon );
                     } );
                     if( attack_ok ) {
-                        cata_mp::client_request_melee( target_pos, cata_mp::melee_action::strike );
+                        ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+                            cata_mp::client_request_melee( target_pos, cata_mp::melee_action::strike );
+                        } );
                     }
                     return true;
                 }
@@ -547,76 +552,8 @@ bool run_avatar_walk_action( action_id &act, avatar &player_character, map &here
         return true;
     }
 
-    // QQ#183: while auto-moving (auto travel mode or destination
-    // travel), pace to the slowest following NPC so the party stays
-    // together.  If a follower slower than the avatar has fallen
-    // behind, spend the rest of the turn waiting for it to catch up
-    // instead of stepping away again.
-    if( player_character.is_auto_moving() && !player_character.body_state().in_vehicle ) {
-        npc *slowest_follower = nullptr;
-        int worst_lag = 0;
-        const int player_speed = player_character.get_speed();
-        for( npc *guy : g->get_npcs_if( []( const npc & n ) {
-        return n.is_walking_with() && n.can_follow_player_now();
-        } ) ) {
-            if( guy->get_speed() >= player_speed ) {
-                continue;
-            }
-            const int lag = rl_dist( guy->pos_bub(), player_character.pos_bub() );
-            if( lag > worst_lag ) {
-                worst_lag = lag;
-                slowest_follower = guy;
-            }
-        }
-        if( slowest_follower != nullptr ) {
-            const int threshold =
-                std::max( slowest_follower->desired_follow_radius() + 1, 4 );
-            // Only pace while the follower is still on the way; a far-away
-            // or stuck follower must not stop travel forever.
-            if( worst_lag > threshold && worst_lag < 20 ) {
-                player_character.set_moves( 0 );
-                add_msg( m_info, _( "You slow down to let %s catch up." ),
-                         slowest_follower->get_name() );
-            }
-        }
-    }
-
-    // if we changed move modes this action, refund half the cost of changing move mode
-    // if their move action was an easy movement to represent combining the two actions
-    if( desired_move_mode_cost > 0 ) {
-        const int moves_delta = pre_walk_moves - player_character.get_moves();
-        // add 10% to the easy movement threshold to allow for some minor encumbrance
-        // add 20% if going prone because it has an extra 20% crawling mod
-        const int easy_moves = 110 /
-                               ccb::domains::character::get_modifier( player_character,  character_modifier_move_mode_move_cost_mod ) *
-                               ( player_character.is_prone() ? 1.2 : 1 );
-
-        if( moves_delta > 0 && moves_delta <= easy_moves ) {
-            player_character.mod_moves( desired_move_mode_cost / 2 );
-        }
-    }
-
-    if( get_option<bool>( "AUTO_FEATURES" ) && get_option<bool>( "AUTO_MOPPING" ) &&
-        weapon && weapon->has_flag( json_flag_MOP ) ) {
-        const bool is_blind = player_character.is_blind();
-        for( const tripoint_bub_ms &point : here.points_in_radius( player_character.pos_bub(), 1 ) ) {
-            bool did_mop = false;
-            if( is_blind ) {
-                // blind character have a 1/3 chance of actually mopping
-                if( one_in( 3 ) ) {
-                    did_mop = ccb::domains::maps::mop_spills( here,  point );
-                } else {
-                    did_mop = ccb::domains::maps::terrain_moppable( here,  point );
-                }
-            } else {
-                did_mop = ccb::domains::maps::mop_spills( here,  point );
-            }
-            // iuse::mop costs 15 moves per use
-            if( did_mop ) {
-                player_character.mod_moves( -15 );
-            }
-        }
-    }
+    ccb::domains::game::post_avatar_walk_effects(
+        g->runtime(), pre_walk_moves, desired_move_mode_cost, weapon );
     return false;
 }
 

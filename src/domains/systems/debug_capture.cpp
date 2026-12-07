@@ -24,7 +24,7 @@ namespace debug_menu
 
 namespace
 {
-std::atomic<bool> g_initialized{ false };
+std::atomic<bool> capture_initialized{ false };
 
 class event_capture_sub : public event_subscriber
 {
@@ -215,12 +215,12 @@ debug_capture &debug_capture::instance()
 
 bool debug_capture::is_initialized()
 {
-    return g_initialized.load( std::memory_order_acquire );
+    return capture_initialized.load( std::memory_order_acquire );
 }
 
 debug_capture::debug_capture() : p( std::make_unique<impl>() )
 {
-    g_initialized.store( true, std::memory_order_release );
+    capture_initialized.store( true, std::memory_order_release );
 }
 
 // Defined out-of-line so unique_ptr<impl> sees a complete impl. The instance()
@@ -472,7 +472,7 @@ void debug_capture::tick_monitors()
 
 void debug_capture::tick_if_active()
 {
-    if( !g_initialized.load( std::memory_order_acquire ) ) {
+    if( !capture_initialized.load( std::memory_order_acquire ) ) {
         return;
     }
     // Skip the per-turn scan when nothing watches it. Eliminates work for
@@ -486,7 +486,7 @@ void debug_capture::tick_if_active()
 
 bool debug_capture::is_eoc_tracing()
 {
-    if( !g_initialized.load( std::memory_order_acquire ) ) {
+    if( !capture_initialized.load( std::memory_order_acquire ) ) {
         return false;
     }
     return instance().p->settings.eoc_trace_capture;

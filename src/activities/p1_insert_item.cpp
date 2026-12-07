@@ -386,6 +386,11 @@ void insert_item_activity_actor::finish( player_activity &act, Character &who )
             }
         }
 
+        if( !ret.success() &&
+            ccb::sim::active_choice_session( who.world() ) != nullptr &&
+            ccb::sim::active_choice_session( who.world() )->has_pending_choice() ) {
+            return;
+        }
         if( !ret.success() ) {
             success = false;
             std::string error = ret.str().empty() ?

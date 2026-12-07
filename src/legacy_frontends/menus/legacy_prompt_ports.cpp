@@ -155,45 +155,6 @@ class LegacyMovementPromptPort final : public sp::IMovementPromptPort
         }
 };
 
-class LegacyCraftingPromptPort final : public sp::ICraftingPromptPort
-{
-    public:
-        bool confirm_crafting_yn( const char *source, const std::string &msg ) override {
-            return menus::confirm_yn( source, msg );
-        }
-        void notify_crafting_popup(
-            const char *source, const std::string &msg, const bool pf_none ) override {
-            menus::notify_popup( source, msg, pf_none ? static_cast<int>( PF_NONE ) : 0,
-                                 /*headless_add_msg=*/true );
-        }
-        int choose_crafting_menu(
-            const char *source, const sp::PromptMenuConfig &config,
-            const std::vector<sp::PromptMenuOption> &options ) override {
-            return menus::choose_menu( source, config, options );
-        }
-        std::optional<std::string> prompt_crafting_text(
-            const char *source, const sp::PromptTextInputConfig &config ) override {
-            return menus::prompt_text_imgui(
-                       source, config.width, config.default_value, config.label,
-                       config.description, config.identifier );
-        }
-        const recipe *select_camp_crafting_recipe(
-            int &batch_size_out, Character *crafter,
-            temp_crafting_inventory *inventory_override ) override {
-            return select_crafter_and_crafting_recipe(
-                       batch_size_out, recipe_id(), crafter, "", true, inventory_override ).second;
-        }
-        std::pair<Character *, const recipe *> select_crafting_recipe_by_id(
-            int &batch_size_out, const std::string &goto_recipe_id,
-            Character *crafter, const std::string &filterstring ) override {
-            const recipe_id target = goto_recipe_id.empty()
-                                     ? recipe_id()
-                                     : recipe_id( goto_recipe_id );
-            return select_crafter_and_crafting_recipe(
-                       batch_size_out, target, crafter, filterstring );
-        }
-};
-
 class LegacyItemPromptPort final : public sp::IItemPromptPort
 {
     public:
@@ -682,7 +643,6 @@ class LegacyGameplayPromptPort final : public sp::IGameplayPromptPort
 
 LegacyCombatPromptPort combat_port_instance;
 LegacyMovementPromptPort movement_port_instance;
-LegacyCraftingPromptPort crafting_port_instance;
 LegacyItemPromptPort item_port_instance;
 LegacyIexaminePromptPort iexamine_port_instance;
 LegacyDialoguePromptPort dialogue_port_instance;
@@ -694,7 +654,6 @@ void register_legacy_prompt_ports() noexcept
 {
     sp::register_combat_prompt_port( &combat_port_instance );
     sp::register_movement_prompt_port( &movement_port_instance );
-    sp::register_crafting_prompt_port( &crafting_port_instance );
     sp::register_item_prompt_port( &item_port_instance );
     sp::register_iexamine_prompt_port( &iexamine_port_instance );
     sp::register_dialogue_prompt_port( &dialogue_port_instance );

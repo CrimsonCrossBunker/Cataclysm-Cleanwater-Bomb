@@ -52,8 +52,6 @@
 #include "domains/systems/sounds_split_internal.h"
 
 #if defined(SDL_SOUND)
-    static int prev_hostiles = 0;
-
 namespace
 {
 void set_sfx_volume_multiplier( const ccb::sim::WorldRuntime *const world,
@@ -150,10 +148,11 @@ void set_sfx_volume_multiplier( const ccb::sim::WorldRuntime *const world,
     static const ter_str_id ter_t_underbrush( "t_underbrush" );
     static const ter_str_id ter_t_underbrush_harvested( "t_underbrush_harvested" );
 
-using ccb::internal::sounds_split::audio_muted_flag;
+using ccb::internal::sounds_split::ensure_sound_state;
 using ccb::internal::sounds_split::mark_sfx_timestamp;
 using ccb::internal::sounds_split::sample_sfx_elapsed;
 using ccb::internal::sounds_split::season_str;
+using ccb::internal::sounds_split::SoundWorldState;
 
 void sfx::generate_melee_sound( const ccb::sim::WorldRuntime *const world, const item &weapon,
                                 const tripoint_bub_ms &source, const tripoint_bub_ms &target,
@@ -295,56 +294,57 @@ void sfx::do_danger_music( const ccb::sim::WorldRuntime *const world )
     Character &player_character = rt.player();
     const bool indoors = !is_creature_outside( player_character );
     const bool night = is_night( rt, now );
-    if( player_character.in_sleep_state() && !audio_muted_flag() ) {
+    SoundWorldState &state = ensure_sound_state( rt );
+    if( player_character.in_sleep_state() && !state.audio_muted ) {
         fade_audio_channel( channel::any, 100 );
-        audio_muted_flag() = true;
+        state.audio_muted = true;
         return;
-    } else if( ( player_character.in_sleep_state() && audio_muted_flag() ) ||
+    } else if( ( player_character.in_sleep_state() && state.audio_muted ) ||
                is_channel_playing( channel::chainsaw_theme ) ) {
         fade_audio_group( group::context_themes, 1000 );
         return;
     }
-    audio_muted_flag() = false;
+    state.audio_muted = false;
     int hostiles = 0;
     for( Creature *&critter : ccb::domains::character::get_visible_creatures( player_character,  40 ) ) {
         if( player_character.attitude_to( *critter ) == Creature::Attitude::HOSTILE ) {
             hostiles++;
         }
     }
-    if( hostiles == prev_hostiles ) {
+    if( hostiles == state.prev_hostiles ) {
         return;
     }
     if( hostiles <= 4 ) {
         fade_audio_group( group::context_themes, 1000 );
-        prev_hostiles = hostiles;
+        state.prev_hostiles = hostiles;
         return;
     } else if( hostiles >= 5 && hostiles <= 9 && !is_channel_playing( channel::danger_low_theme ) ) {
         fade_audio_group( group::context_themes, 1000 );
         play_ambient_variant_sound( "danger_low", "default", seas_str, indoors,
                                     night, 100, channel::danger_low_theme, 1000 );
-        prev_hostiles = hostiles;
+        state.prev_hostiles = hostiles;
         return;
     } else if( hostiles >= 10 && hostiles <= 14 &&
                !is_channel_playing( channel::danger_medium_theme ) ) {
         fade_audio_group( group::context_themes, 1000 );
         play_ambient_variant_sound( "danger_medium", "default", seas_str, indoors,
                                     night, 100, channel::danger_medium_theme, 1000 );
-        prev_hostiles = hostiles;
+        state.prev_hostiles = hostiles;
         return;
     } else if( hostiles >= 15 && hostiles <= 19 && !is_channel_playing( channel::danger_high_theme ) ) {
         fade_audio_group( group::context_themes, 1000 );
         play_ambient_variant_sound( "danger_high", "default", seas_str, indoors,
                                     night, 100, channel::danger_high_theme, 1000 );
-        prev_hostiles = hostiles;
+        state.prev_hostiles = hostiles;
         return;
     } else if( hostiles >= 20 && !is_channel_playing( channel::danger_extreme_theme ) ) {
         fade_audio_group( group::context_themes, 1000 );
         play_ambient_variant_sound( "danger_extreme", "default", seas_str, indoors,
                                     night, 100, channel::danger_extreme_theme, 1000 );
-        prev_hostiles = hostiles;
+        state.prev_hostiles = hostiles;
         return;
     }
-    prev_hostiles = hostiles;
+    state.prev_hostiles = hostiles;
 }
 
 
@@ -569,7 +569,7 @@ void sfx::do_footstep( const Character &ch )
     }
     const map &here = rt->current_map();
 
-    const auto sfx_time = sample_sfx_elapsed();
+    const auto sfx_time = sample_sfx_elapsed( *rt );
     if( std::chrono::duration_cast<std::chrono::milliseconds> ( sfx_time ).count() > 400 ) {
         int heard_volume = sfx::get_heard_volume( rt, ch.pos_bub() );
 
@@ -587,7 +587,7 @@ void sfx::do_footstep( const Character &ch )
         const std::optional<bool> &night ) {
             play_variant_sound( "plmove", variant, season, indoors, night,
                                 heard_volume, heard_angle, 0.8, 1.2 );
-            mark_sfx_timestamp();
+            mark_sfx_timestamp( *rt );
         };
 
         auto veh_displayed_part = here.veh_at( ch.pos_bub() ).part_displayed();
@@ -632,7 +632,7 @@ void sfx::do_obstacle( const ccb::sim::WorldRuntime *const world, std::string_vi
         return;
     }
 
-    const auto sfx_time = sample_sfx_elapsed();
+    const auto sfx_time = sample_sfx_elapsed( *world );
     if( std::chrono::duration_cast<std::chrono::milliseconds> ( sfx_time ).count() > 400 ) {
         const ccb::sim::WorldRuntime &rt = *world;
         const Character &player_character = rt.player();
@@ -655,7 +655,7 @@ void sfx::do_obstacle( const ccb::sim::WorldRuntime *const world, std::string_vi
                                 night, heard_volume, 0_degrees, 0.8, 1.2 );
         }
         // prevent footsteps from triggering
-        mark_sfx_timestamp();
+        mark_sfx_timestamp( *world );
     }
 }
 

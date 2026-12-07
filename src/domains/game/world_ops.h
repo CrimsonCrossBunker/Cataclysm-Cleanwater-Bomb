@@ -484,6 +484,24 @@ vehicle *place_vehicle_nearby( ccb::sim::WorldRuntime &wr, const vproto_id &id,
                                const point_abs_omt &origin, int min_distance, int max_distance,
                                const std::vector<std::string> &omt_search_types = {} );
 
+int apply_desired_move_mode_before_action( ccb::sim::WorldRuntime &wr, bool is_move_mode_action );
+void start_open_tile_activity( Character &who );
+void start_close_tile_activity( Character &who, const tripoint_bub_ms &pos );
+void start_bash_tile_activity( Character &who, const tripoint_bub_ms &pos );
+void start_workout_activity( Character &who );
+void toggle_auto_travel_mode( ccb::sim::WorldRuntime &wr );
+void toggle_safe_mode_action( ccb::sim::WorldRuntime &wr );
+void ignore_enemy_or_laser_safe_mode( ccb::sim::WorldRuntime &wr );
+bool try_whitelist_last_seen_enemy( ccb::sim::WorldRuntime &wr );
+void commit_avatar_suicide( ccb::sim::WorldRuntime &wr );
+void finalize_avatar_quit( ccb::sim::WorldRuntime &wr, quit_status status,
+                           bool use_local_memory );
+void consume_avatar_moves_for_mp_dispatch( Character &who );
+void post_avatar_walk_effects( ccb::sim::WorldRuntime &wr, int pre_walk_moves,
+                             int desired_move_mode_cost, const item_location &weapon );
+bool finalize_avatar_action_turn( ccb::sim::WorldRuntime &wr, action_id act,
+                                  int before_action_moves, int elapsed_timeout_moves );
+
 } // namespace ccb::domains::game
 
 namespace turn_handler

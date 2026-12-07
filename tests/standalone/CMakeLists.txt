@@ -152,7 +152,6 @@ add_test(NAME domain_script_port COMMAND domain_script_port_test)
 add_executable(sim_world_act_test
     sim_world_act_test.cpp
     "${CCB_ROOT}/src/sim/map/tile_ops.cpp"
-    "${CCB_ROOT}/src/sim/activities/activity_policy.cpp"
     "${CCB_ROOT}/src/sim/crafting/craft_ops.cpp"
     "${CCB_ROOT}/src/sim/control/prompt_queue.cpp")
 target_include_directories(sim_world_act_test PRIVATE "${CCB_ROOT}/src")

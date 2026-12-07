@@ -402,39 +402,6 @@ void render_projectile_flight_and_vfx( const ballistics_shot_context &ctx, map *
     }
 }
 
-void publish_projectile_combat_event( const ballistics_shot_context &ctx,
-                                      const dealt_projectile_attack &attack,
-                                      const map *here, const tripoint_bub_ms &source,
-                                      const tripoint_bub_ms &tp, const Creature *origin,
-                                      const weakpoint_attack &wp_attack )
-{
-    if( ccb::sim::combat::default_combat_event_bus().subscriber_count() == 0 ) {
-        return;
-    }
-    ccb::sim::combat::CombatEvent ev;
-    ev.kind = attack.last_hit_critter != nullptr
-              ? ccb::sim::combat::CombatEventKind::attack_hit
-              : ccb::sim::combat::CombatEventKind::projectile_impact;
-    ev.hit = ctx.hit_roll;
-    ev.commit.kind = wp_attack.is_thrown
-                     ? ccb::sim::combat::CombatKind::thrown
-                     : ccb::sim::combat::CombatKind::ranged;
-    if( origin != nullptr ) {
-        if( const std::optional<int> attacker_id = origin->character_stable_id() ) {
-            ev.commit.attacker = ccb::protocol::entity_ref::from_character( *attacker_id );
-        }
-    }
-    const tripoint_abs_ms src_abs = here->get_abs( source );
-    const tripoint_abs_ms imp_abs = here->get_abs( tp );
-    ev.commit.origin = { src_abs.x(), src_abs.y(), src_abs.z() };
-    ev.commit.impact_pos = { imp_abs.x(), imp_abs.y(), imp_abs.z() };
-    ev.commit.dealt_damage = attack.dealt_dam.total_damage();
-    ev.commit.headshot = attack.headshot;
-    ev.commit.target_killed = attack.last_hit_critter != nullptr &&
-                              attack.last_hit_critter->is_dead_state();
-    ccb::sim::combat::default_combat_event_bus().publish( ev );
-}
-
 bool step_pellet_tile_impact( const ballistics_shot_context &ctx, dealt_projectile_attack &attack,
                               projectile &proj, map *here, creature_tracker &creatures,
                               const tripoint_bub_ms &target_arg, const tripoint_bub_ms &target_c,
@@ -634,7 +601,6 @@ void run_single_pellet_trace( const ballistics_shot_context &ctx, const projecti
     if( expl.power > 0.0f ) {
         explosion_handler::explosion( ctx.null_source ? nullptr : origin, here, tp, expl );
     }
-    publish_projectile_combat_event( ctx, attack, here, source, tp, origin, wp_attack );
 }
 
 void handle_projectile_bounce( dealt_projectile_attack &attack, const projectile &proj,

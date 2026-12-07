@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cmath>
 #include <cstddef>
 #include <deque>
@@ -30,12 +31,12 @@
 
 namespace
 {
-bool g_sim_color_256_support = false;
+std::atomic<bool> sim_color_256_support{ false };
 } // namespace
 
 void ccb::domains::systems::set_sim_color_256_support( const bool supported ) noexcept
 {
-    g_sim_color_256_support = supported;
+    sim_color_256_support.store( supported, std::memory_order_release );
 }
 
 void nc_color::serialize( JsonOut &jsout ) const
@@ -395,7 +396,7 @@ void register_default_background_colors( AddColorFn &&add )
     add( def_c_light_cyan_cyan, "c_light_cyan_cyan", color_pair( 71 ).bold(), def_c_light_cyan_cyan );
 
     // Allow real dark gray for terminals that support it
-    if( g_sim_color_256_support ) {
+    if( sim_color_256_support.load( std::memory_order_acquire ) ) {
         add( def_c_dark_gray, "c_dark_gray", color_pair( 72 ), def_i_dark_gray );
         add( def_h_dark_gray, "h_dark_gray", color_pair( 75 ), def_c_light_blue );
         add( def_i_dark_gray, "i_dark_gray", color_pair( 79 ).blink(), def_c_dark_gray );

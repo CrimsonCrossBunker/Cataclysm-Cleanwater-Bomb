@@ -10,20 +10,23 @@ namespace ccb::sim::prompts
 namespace
 {
 
-IScriptedPromptDriver *g_scripted_driver = nullptr;
-ICombatPromptPort *g_combat_port = nullptr;
-IMovementPromptPort *g_movement_port = nullptr;
-ICraftingPromptPort *g_crafting_port = nullptr;
-IItemPromptPort *g_item_port = nullptr;
-IIexaminePromptPort *g_iexamine_port = nullptr;
-IDialoguePromptPort *g_dialogue_port = nullptr;
-IGameplayPromptPort *g_gameplay_port = nullptr;
-IGameplayBridgePort *g_gameplay_bridge_port = nullptr;
-ICampMissionPromptPort *g_camp_mission_port = nullptr;
-IScriptingPromptPort *g_scripting_port = nullptr;
-IInventoryPromptPort *g_inventory_port = nullptr;
-IVehicleMapPromptPort *g_vehicle_map_port = nullptr;
-ISessionPromptPort *g_session_port = nullptr;
+struct PromptPortRegistryTable {
+    IScriptedPromptDriver *scripted_driver = nullptr;
+    ICombatPromptPort *combat = nullptr;
+    IMovementPromptPort *movement = nullptr;
+    IItemPromptPort *item = nullptr;
+    IIexaminePromptPort *iexamine = nullptr;
+    IDialoguePromptPort *dialogue = nullptr;
+    IGameplayPromptPort *gameplay = nullptr;
+    IGameplayBridgePort *gameplay_bridge = nullptr;
+    ICampMissionPromptPort *camp_mission = nullptr;
+    IScriptingPromptPort *scripting = nullptr;
+    IInventoryPromptPort *inventory = nullptr;
+    IVehicleMapPromptPort *vehicle_map = nullptr;
+    ISessionPromptPort *session = nullptr;
+};
+
+PromptPortRegistryTable ports;
 
 ScriptedPromptDecision build_cancel_decision()
 {
@@ -178,183 +181,171 @@ ScriptedPromptDecision ScriptedPromptQueueDriver::handle_prompt( const ScriptedP
 }
 
 ScopedScriptedPromptDriver::ScopedScriptedPromptDriver( IScriptedPromptDriver *driver ) noexcept
-    : prev_( g_scripted_driver )
+    : prev_( ports.scripted_driver )
 {
-    g_scripted_driver = driver;
+    ports.scripted_driver = driver;
 }
 
 ScopedScriptedPromptDriver::~ScopedScriptedPromptDriver() noexcept
 {
-    g_scripted_driver = prev_;
+    ports.scripted_driver = prev_;
 }
 
 IScriptedPromptDriver *active_scripted_prompt_driver() noexcept
 {
-    return g_scripted_driver;
+    return ports.scripted_driver;
 }
 
 void register_combat_prompt_port( ICombatPromptPort *port ) noexcept
 {
-    g_combat_port = port;
+    ports.combat = port;
 }
 
 ICombatPromptPort *combat_prompt_port() noexcept
 {
-    return g_combat_port;
+    return ports.combat;
 }
 
 void register_movement_prompt_port( IMovementPromptPort *port ) noexcept
 {
-    g_movement_port = port;
+    ports.movement = port;
 }
 
 IMovementPromptPort *movement_prompt_port() noexcept
 {
-    return g_movement_port;
-}
-
-void register_crafting_prompt_port( ICraftingPromptPort *port ) noexcept
-{
-    g_crafting_port = port;
-}
-
-ICraftingPromptPort *crafting_prompt_port() noexcept
-{
-    return g_crafting_port;
+    return ports.movement;
 }
 
 void register_item_prompt_port( IItemPromptPort *port ) noexcept
 {
-    g_item_port = port;
+    ports.item = port;
 }
 
 IItemPromptPort *item_prompt_port() noexcept
 {
-    return g_item_port;
+    return ports.item;
 }
 
 void register_iexamine_prompt_port( IIexaminePromptPort *port ) noexcept
 {
-    g_iexamine_port = port;
+    ports.iexamine = port;
 }
 
 IIexaminePromptPort *iexamine_prompt_port() noexcept
 {
-    return g_iexamine_port;
+    return ports.iexamine;
 }
 
 void register_dialogue_prompt_port( IDialoguePromptPort *port ) noexcept
 {
-    g_dialogue_port = port;
+    ports.dialogue = port;
 }
 
 IDialoguePromptPort *dialogue_prompt_port() noexcept
 {
-    return g_dialogue_port;
+    return ports.dialogue;
 }
 
 void register_gameplay_prompt_port( IGameplayPromptPort *port ) noexcept
 {
-    g_gameplay_port = port;
+    ports.gameplay = port;
 }
 
 IGameplayPromptPort *gameplay_prompt_port() noexcept
 {
-    return g_gameplay_port;
+    return ports.gameplay;
 }
 
 void register_gameplay_bridge_port( IGameplayBridgePort *port ) noexcept
 {
-    g_gameplay_bridge_port = port;
+    ports.gameplay_bridge = port;
 }
 
 IGameplayBridgePort *gameplay_bridge_port() noexcept
 {
-    return g_gameplay_bridge_port;
+    return ports.gameplay_bridge;
 }
 
 void register_camp_mission_prompt_port( ICampMissionPromptPort *port ) noexcept
 {
-    g_camp_mission_port = port;
+    ports.camp_mission = port;
 }
 
 ICampMissionPromptPort *camp_mission_prompt_port() noexcept
 {
-    return g_camp_mission_port;
+    return ports.camp_mission;
 }
 
 void register_scripting_prompt_port( IScriptingPromptPort *port ) noexcept
 {
-    g_scripting_port = port;
+    ports.scripting = port;
 }
 
 IScriptingPromptPort *scripting_prompt_port() noexcept
 {
-    return g_scripting_port;
+    return ports.scripting;
 }
 
 void register_inventory_prompt_port( IInventoryPromptPort *port ) noexcept
 {
-    g_inventory_port = port;
+    ports.inventory = port;
 }
 
 IInventoryPromptPort *inventory_prompt_port() noexcept
 {
-    return g_inventory_port;
+    return ports.inventory;
 }
 
 void register_vehicle_map_prompt_port( IVehicleMapPromptPort *port ) noexcept
 {
-    g_vehicle_map_port = port;
+    ports.vehicle_map = port;
 }
 
 IVehicleMapPromptPort *vehicle_map_prompt_port() noexcept
 {
-    return g_vehicle_map_port;
+    return ports.vehicle_map;
 }
 
 void register_session_prompt_port( ISessionPromptPort *port ) noexcept
 {
-    g_session_port = port;
+    ports.session = port;
 }
 
 ISessionPromptPort *session_prompt_port() noexcept
 {
-    return g_session_port;
+    return ports.session;
 }
 
 void reset_all_prompt_ports() noexcept
 {
-    g_combat_port = nullptr;
-    g_movement_port = nullptr;
-    g_crafting_port = nullptr;
-    g_item_port = nullptr;
-    g_iexamine_port = nullptr;
-    g_dialogue_port = nullptr;
-    g_gameplay_port = nullptr;
-    g_gameplay_bridge_port = nullptr;
-    g_camp_mission_port = nullptr;
-    g_scripting_port = nullptr;
-    g_inventory_port = nullptr;
-    g_vehicle_map_port = nullptr;
-    g_session_port = nullptr;
+    ports.combat = nullptr;
+    ports.movement = nullptr;
+    ports.item = nullptr;
+    ports.iexamine = nullptr;
+    ports.dialogue = nullptr;
+    ports.gameplay = nullptr;
+    ports.gameplay_bridge = nullptr;
+    ports.camp_mission = nullptr;
+    ports.scripting = nullptr;
+    ports.inventory = nullptr;
+    ports.vehicle_map = nullptr;
+    ports.session = nullptr;
 }
 
 bool has_interactive_prompt_ports() noexcept
 {
-    return g_combat_port != nullptr ||
-           g_movement_port != nullptr ||
-           g_crafting_port != nullptr ||
-           g_item_port != nullptr ||
-           g_iexamine_port != nullptr ||
-           g_dialogue_port != nullptr ||
-           g_gameplay_port != nullptr ||
-           g_gameplay_bridge_port != nullptr ||
-           g_camp_mission_port != nullptr ||
-           g_scripting_port != nullptr ||
-           g_inventory_port != nullptr ||
-           g_vehicle_map_port != nullptr ||
-           g_session_port != nullptr;
+    return ports.combat != nullptr ||
+           ports.movement != nullptr ||
+           ports.item != nullptr ||
+           ports.iexamine != nullptr ||
+           ports.dialogue != nullptr ||
+           ports.gameplay != nullptr ||
+           ports.gameplay_bridge != nullptr ||
+           ports.camp_mission != nullptr ||
+           ports.scripting != nullptr ||
+           ports.inventory != nullptr ||
+           ports.vehicle_map != nullptr ||
+           ports.session != nullptr;
 }
 
 namespace detail

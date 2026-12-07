@@ -649,4 +649,11 @@ void redraw_viewport()
     }
 }
 
+void trigger_screen_shake_from_sound( const int heard_volume )
+{
+    if( viewport_port_storage() != nullptr ) {
+        viewport_port_storage()->trigger_screen_shake_from_sound( heard_volume );
+    }
+}
+
 } // namespace ccb::sim::session

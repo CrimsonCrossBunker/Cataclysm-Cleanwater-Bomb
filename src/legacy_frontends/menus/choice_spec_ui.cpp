@@ -262,15 +262,15 @@ protocol::ChoiceAnswer present_choice_spec( const protocol::ChoiceSpec &spec )
             return present_target_coord_spec( spec, prompt );
         }
         case protocol::ChoiceKind::integer_input: {
-            int val = spec.default_int.value_or( 0 );
-            number_input_popup<int> pop( 55, val, prompt );
-            pop.query();
+            const int default_val = spec.default_int.value_or( 0 );
+            number_input_popup<int> pop( 55, default_val, prompt );
+            const int entered_val = pop.query();
             if( pop.cancelled() ) {
                 ans.cancelled = true;
                 return ans;
             }
             ans.confirmed = true;
-            ans.int_value = val;
+            ans.int_value = entered_val;
             return ans;
         }
         case protocol::ChoiceKind::text_input: {

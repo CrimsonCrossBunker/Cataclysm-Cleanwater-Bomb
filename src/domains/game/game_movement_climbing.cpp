@@ -625,15 +625,6 @@ void climb_down_using( ccb::sim::WorldRuntime &wr, Character &you, const tripoin
 
     map &here = wr.current_map();
 
-    // If player is grabbed, trapped, or somehow otherwise movement-impeded, first try to break free
-    if( !you.move_effects( false ) ) {
-        // move_effects determined we could not move, waste all moves
-        if( lifetime ) {
-            you.set_moves( 0 );
-        }
-        return;
-    }
-
     if( !at_origin() || !can_climb_down_using( wr, you, examp, aid_id ) ) {
         // Can't move horizontally to the ledge
         return;
@@ -664,6 +655,14 @@ void climb_down_using( ccb::sim::WorldRuntime &wr, Character &you, const tripoin
                 return;
             }
         }
+    }
+    // If player is grabbed, trapped, or somehow otherwise movement-impeded, try to break free only after confirmation
+    if( !you.move_effects( false ) ) {
+        // move_effects determined we could not move, waste all moves
+        if( lifetime ) {
+            you.set_moves( 0 );
+        }
+        return;
     }
     if( !at_origin() || !can_climb_down_using( wr, you, examp, aid_id ) ) {
         return;

@@ -145,16 +145,18 @@ void bind_local_player_control( ccb::sim::WorldRuntime &wr )
     *sw.local_player_control_ptr = sw.player_controls_ptr->claim( pid, sw.u );
 }
 
-void toggle_language_to_en( ccb::sim::WorldRuntime & /*wr*/ )
+void toggle_language_to_en( ccb::sim::WorldRuntime &wr )
 {
     // No-op if we aren't complied with localization
 #if defined(LOCALIZE)
-    const std::string english = "en" ;
-    static std::string secondary_lang = english;
+    const std::string english = "en";
+    std::string &secondary_lang = wr.transient_state().secondary_lang;
     std::string current_lang = TranslationManager::GetInstance().GetCurrentLanguage();
     secondary_lang = current_lang != english ? current_lang : secondary_lang;
     std::string new_lang = current_lang != english ? english : secondary_lang;
     set_language( new_lang );
+#else
+    ( void )wr;
 #endif
 }
 /*

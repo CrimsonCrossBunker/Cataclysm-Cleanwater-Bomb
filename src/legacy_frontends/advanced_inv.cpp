@@ -40,6 +40,7 @@
 #include "imgui/imgui.h"
 #include "legacy_frontends/input/input.h"
 #include "legacy_frontends/input/input_context.h"
+#include "legacy_frontends/menus/choice_spec_ui.h"
 #include "legacy_frontends/map_draw_ui.h"
 #include "legacy_frontends/menus/creature_ui.h"
 #include "legacy_frontends/frontend_lifecycle.h"
@@ -1254,7 +1255,9 @@ bool advanced_inventory::move_all_items()
         do_return_entry();
 
         if( cata_mp::is_client_mode() ) {
-            cata_mp::client_request_pickup( { std::move( target_items ), std::move( quantities ), false } );
+            ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+                cata_mp::client_request_pickup( { std::move( target_items ), std::move( quantities ), false } );
+            } );
         } else {
             const pickup_activity_actor act( target_items, quantities, player_character.pos_bub(), false );
             player_character.assign_activity( act );
@@ -1578,7 +1581,9 @@ void advanced_inventory::start_activity(
                 ? std::nullopt
                 : std::optional<tripoint_bub_ms>( player_character.pos_bub() );
             if( cata_mp::is_client_mode() ) {
-                cata_mp::client_request_pickup( { std::move( target_items ), std::move( quantities ), false } );
+                ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+                    cata_mp::client_request_pickup( { std::move( target_items ), std::move( quantities ), false } );
+                } );
             } else {
                 const pickup_activity_actor act( target_items, quantities, starting_pos, false );
                 player_character.assign_activity( act );
@@ -1915,7 +1920,9 @@ bool advanced_inventory::action_unload( advanced_inv_listitem *sitem,
     do_return_entry();
     // always exit to proc do_return_entry, even when no activity was assigned
     exit = true;
-    return ccb::domains::character::unload( u,  src, false, dest );
+    return ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+        return ccb::domains::character::unload( u, src, false, dest );
+    } );
 }
 
 void advanced_inventory::process_action( const std::string &input_action )

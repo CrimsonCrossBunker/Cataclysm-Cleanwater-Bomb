@@ -191,17 +191,17 @@ struct zone_route_cache {
     }
 };
 
-zone_route_cache &world_zone_route_cache( const ccb::sim::WorldRuntime *const world )
+zone_route_cache &world_zone_route_cache( const ccb::sim::WorldRuntime *const world,
+        zone_route_cache &fallback )
 {
-    if( world != nullptr && world->sim_world() != nullptr ) {
-        ccb::sim::SimWorld *const sw = const_cast<ccb::sim::SimWorld *>( world->sim_world() );
-        if( !sw->zone_route_cache_ptr ) {
-            sw->zone_route_cache_ptr = std::make_shared<zone_route_cache>();
+    if( world != nullptr ) {
+        std::shared_ptr<void> &slot = world->zone_route_cache_slot();
+        if( !slot ) {
+            slot = std::make_shared<zone_route_cache>();
         }
-        return *std::static_pointer_cast<zone_route_cache>( sw->zone_route_cache_ptr );
+        return *std::static_pointer_cast<zone_route_cache>( slot );
     }
-    static zone_route_cache detached_cache;
-    return detached_cache;
+    return fallback;
 }
 } // namespace
 
@@ -212,7 +212,8 @@ bool route_to_destination( Character &you, player_activity &act,
         return false;
     }
     map &here = you.world()->current_map();
-    zone_route_cache &cache = world_zone_route_cache( here.world() );
+    zone_route_cache fallback_cache;
+    zone_route_cache &cache = world_zone_route_cache( here.world(), fallback_cache );
     std::vector<tripoint_bub_ms> route;
 
     // Check if route_length() already computed a path for this destination.
@@ -274,7 +275,8 @@ int route_length( const Character &you, const tripoint_bub_ms &dest )
         return 0;
     }
     map &here = you.world()->current_map();
-    zone_route_cache &cache = world_zone_route_cache( here.world() );
+    zone_route_cache fallback_cache;
+    zone_route_cache &cache = world_zone_route_cache( here.world(), fallback_cache );
     cache.ensure_valid( you, here );
 
     if( const std::vector<tripoint_bub_ms> *cached = cache.find( dest ) ) {
@@ -317,7 +319,8 @@ std::optional<tripoint_bub_ms> worst_drag_tile_on_route(
     if( rlen == INT_MAX || rlen == 0 ) {
         return std::nullopt;
     }
-    zone_route_cache &cache = world_zone_route_cache( here.world() );
+    zone_route_cache fallback_cache;
+    zone_route_cache &cache = world_zone_route_cache( here.world(), fallback_cache );
     cache.ensure_valid( who, here );
     const std::vector<tripoint_bub_ms> *route = cache.find( dest_bub );
     if( !route || route->empty() ) {

@@ -331,14 +331,21 @@ void client_start_vehicle_work( map &here, vehicle_action action, vehicle &targe
         }
         if( info.has_flag( VPFLAG_CONE_LIGHT ) || info.has_flag( VPFLAG_WIDE_CONE_LIGHT ) ||
             info.has_flag( VPFLAG_HALF_CIRCLE_LIGHT ) ) {
+            const int default_dir = static_cast<int>( units::to_degrees( target.face.dir() ) );
             const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( &rt,
                     ccb::protocol::ChoiceSpec::integer_input(
                         "mp::vehicle_part_direction_deg",
-                        _( "Choose direction in degrees (0-359):" ) ) );
+                        _( "Choose direction in degrees (0-359):" ),
+                        true, default_dir ) );
+            if( ans == nullptr &&
+                ccb::sim::active_choice_session( &rt ) != nullptr &&
+                ccb::sim::active_choice_session( &rt )->has_pending_choice() ) {
+                return;
+            }
             if( ans != nullptr && !ans->cancelled && ans->int_value ) {
                 selection.direction = *ans->int_value;
             } else {
-                selection.direction = static_cast<int>( units::to_degrees( target.face.dir() ) );
+                selection.direction = default_dir;
             }
         }
     }

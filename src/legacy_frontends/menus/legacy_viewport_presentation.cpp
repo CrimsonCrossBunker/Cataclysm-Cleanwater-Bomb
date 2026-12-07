@@ -33,6 +33,7 @@
 #include "legacy_frontends/output.h"
 #include "domains/worldgen/overmap_ui.h"
 #include "legacy_frontends/audio/sdlsound.h"
+#include "legacy_frontends/sdl/screen_shake.h"
 #include "domains/systems/debug.h"
 #include "sim/session/viewport_presentation_port.h"
 #include "domains/systems/string_formatter.h"
@@ -501,6 +502,9 @@ class LegacyViewportPresentationAdapter final : public ss::IViewportPresentation
         }
         void redraw_viewport() override {
             ui_manager::redraw();
+        }
+        void trigger_screen_shake_from_sound( const int heard_volume ) override {
+            maybe_trigger_screen_shake_from_sound( heard_volume );
         }
 };
 

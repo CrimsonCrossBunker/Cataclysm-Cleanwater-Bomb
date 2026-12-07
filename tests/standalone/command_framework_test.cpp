@@ -240,11 +240,98 @@ void test_dispatcher()
     assert( step2.status == CommandStatus::applied );
     assert( step2.moves_spent == 50 );
 
+    // 7b. Distinguish No (confirmed=false, cancelled=false) vs ESC (cancelled=true) & preserve defaults
+    rt.commands().register_handler<WaitCmd>(
+          []( WorldRuntime & handler_rt, WorldMutationLog &, const WorldCommand &,
+    const WaitCmd & ) -> CommandResult {
+        const ChoiceAnswer *const c_ans = ccb::sim::ChoiceSession::query_active(
+            &handler_rt, ChoiceSpec::confirm( "confirm_continue", "Keep waiting?", true ) );
+        if( c_ans == nullptr ) {
+            return CommandResult::rejected( "pending_choice" );
+        }
+        if( c_ans->cancelled ) {
+            return CommandResult::rejected( "esc_cancelled", "aborted by ESC" );
+        }
+        if( !c_ans->confirmed ) {
+            return CommandResult::applied( 10 );
+        }
+        const ChoiceAnswer *const n_ans = ccb::sim::ChoiceSession::query_active(
+            &handler_rt, ChoiceSpec::integer_input( "wait_turns", "Turns?", true, 7 ) );
+        if( n_ans == nullptr ) {
+            return CommandResult::rejected( "pending_choice" );
+        }
+        const ChoiceAnswer *const t_ans = ccb::sim::ChoiceSession::query_active(
+            &handler_rt, ChoiceSpec::text_input( "wait_note", "Note?", true, "rest" ) );
+        if( t_ans == nullptr ) {
+            return CommandResult::rejected( "pending_choice" );
+        }
+        return CommandResult::applied( n_ans->int_value.value_or( 0 ) +
+                                       static_cast<std::int64_t>( t_ans->text_value.size() ) );
+    } );
+
+    WorldCommand wait_no{
+        8, ActorRef::from_character( 3 ), command_authority::player, WaitCmd{ 1 }
+    };
+    const CommandResult wait_prompt = rt.commands().dispatch( rt, log, wait_no );
+    assert( wait_prompt.status == CommandStatus::need_choice );
+    assert( wait_prompt.choice && wait_prompt.choice->allow_cancel );
+
+    ChoiceAnswer no_choice;
+    no_choice.choice_id = "confirm_continue";
+    no_choice.confirmed = false;
+    no_choice.cancelled = false;
+    wait_no.choices.push_back( no_choice );
+    const CommandResult no_res = rt.commands().dispatch( rt, log, wait_no );
+    assert( no_res.status == CommandStatus::applied && no_res.moves_spent == 10 );
+
+    WorldCommand wait_esc = wait_no;
+    wait_esc.choices.back().cancelled = true;
+    const CommandResult esc_res = rt.commands().dispatch( rt, log, wait_esc );
+    assert( esc_res.status == CommandStatus::rejected && esc_res.reason_code == "esc_cancelled" );
+
+    WorldCommand wait_defaults = wait_no;
+    wait_defaults.choices.back().confirmed = true;
+    const CommandResult int_prompt = rt.commands().dispatch( rt, log, wait_defaults );
+    assert( int_prompt.status == CommandStatus::need_choice );
+    assert( int_prompt.choice && int_prompt.choice->default_int == 7 );
+    ChoiceAnswer int_ans;
+    int_ans.choice_id = "wait_turns";
+    int_ans.confirmed = true;
+    int_ans.int_value = 7;
+    wait_defaults.choices.push_back( int_ans );
+    const CommandResult text_prompt = rt.commands().dispatch( rt, log, wait_defaults );
+    assert( text_prompt.status == CommandStatus::need_choice );
+    assert( text_prompt.choice && text_prompt.choice->default_text == "rest" );
+
+    // 7c. Multi-prompt FIFO disambiguation for duplicate choice_ids in one pass
+    ChoiceSpec dup_spec = ChoiceSpec::select_one(
+        "crafting::select_tool_component", "Use which tool?",
+        { ChoiceOption{ "hammer", "hammer", true }, ChoiceOption{ "knife", "knife", true } }, true );
+    ChoiceAnswer ans0;
+    ans0.choice_id = "crafting::select_tool_component";
+    ans0.selected_index = 0;
+    ans0.selected_id = "hammer";
+    ChoiceAnswer ans1;
+    ans1.choice_id = "crafting::select_tool_component";
+    ans1.selected_index = 1;
+    ans1.selected_id = "knife";
+    std::vector<ChoiceAnswer> fifo_answers = { ans0, ans1 };
+    ccb::sim::ChoiceSession fifo_session( fifo_answers );
+    {
+        const ccb::sim::ScopedChoiceSession bind_fifo( rt, &fifo_session );
+        const ChoiceAnswer *first = ccb::sim::ChoiceSession::query_active( &rt, dup_spec );
+        const ChoiceAnswer *second = ccb::sim::ChoiceSession::query_active( &rt, dup_spec );
+        const ChoiceAnswer *third = ccb::sim::ChoiceSession::query_active( &rt, dup_spec );
+        assert( first != nullptr && first->selected_id == "hammer" );
+        assert( second != nullptr && second->selected_id == "knife" );
+        assert( third == nullptr && fifo_session.has_pending_choice() );
+    }
+
     // 8. Extended payload JSON roundtrips
     const std::vector<WorldCommandPayload> extra_payloads = {
         VerticalMoveCmd{ 1, false, false, true, false, world_coord{ 1, 0, 0 }, world_coord{ 5, 6, 1 } },
         DropItemCmd{ "crowbar", 2, std::nullopt },
-        EquipItemCmd{ "backpack", true, {} },
+        EquipItemCmd{ "backpack", true, {}, std::nullopt },
         WieldItemCmd{ "crowbar", std::nullopt },
         CraftRecipeCmd{ "bandages_makeshift", 2 },
         DialogueActionCmd{ 42, 1, 9, false, false },

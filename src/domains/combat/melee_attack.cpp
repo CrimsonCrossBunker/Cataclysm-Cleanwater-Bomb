@@ -582,7 +582,7 @@ ccb::sim::combat::DamageCommit resolve_melee_hit(
 
 void finalize_melee_attack_costs_and_events(
     Character &char_self, map &here, Creature &t, const item &cur_weap,
-    const ccb::sim::combat::HitRoll &hit_roll, ccb::sim::combat::DamageCommit &commit,
+    const ccb::sim::combat::HitRoll &hit_roll,
     const int forced_movecost, const int move_cost, const bool has_validated_technique )
 {
     const int deft_bonus = !hit_roll.hit && char_self.has_trait( trait_DEFT ) ? 50 : 0;
@@ -605,18 +605,6 @@ void finalize_melee_attack_costs_and_events(
     char_self.check_dead_state( &here );
     ccb::domains::character::did_hit( char_self, t );
     t.on_after_character_melee( here, char_self );
-
-    if( ccb::sim::combat::default_combat_event_bus().subscriber_count() > 0 ) {
-        ccb::sim::combat::CombatEvent ev;
-        ev.kind = hit_roll.hit ? ccb::sim::combat::CombatEventKind::attack_hit
-                  : ccb::sim::combat::CombatEventKind::attack_missed;
-        ev.hit = hit_roll;
-        commit.attacker = ccb::protocol::entity_ref::from_character( char_self.getID().get_value() );
-        commit.weapon_id = cur_weap.is_null() ? std::string() : cur_weap.typeId().str();
-        commit.moves_spent = move_cost;
-        ev.commit = commit;
-        ccb::sim::combat::default_combat_event_bus().publish( ev );
-    }
 
     ccb::sim::scripting::domain_script_port( char_self.world() ).dispatch_native_hook(
     "on_creature_melee_attacked", {
@@ -693,17 +681,16 @@ bool ccb::domains::character::melee_attack_abstract( Character &char_self, Creat
                               ccb::domains::character::scored_crit( char_self, t.dodge_roll(), cur_weap );
     const ccb::sim::combat::HitRoll hit_roll =
         ccb::sim::combat::HitRoll::from_melee( hit_spread, critical_hit );
-    ccb::sim::combat::DamageCommit commit;
     if( !hit_roll.hit ) {
         resolve_melee_miss( char_self, here, t, cur_weapon, cur_weap, can_train_melee,
                             skill_training_cap, validated_technique.has_value(), move_cost );
     } else {
-        commit = resolve_melee_hit( char_self, here, t, cur_weapon, cur_weap, hit_roll,
-                                    allow_special, force_technique, validated_technique,
-                                    can_train_melee, skill_training_cap, move_cost );
+        ( void )resolve_melee_hit( char_self, here, t, cur_weapon, cur_weap, hit_roll,
+                                   allow_special, force_technique, validated_technique,
+                                   can_train_melee, skill_training_cap, move_cost );
     }
 
-    finalize_melee_attack_costs_and_events( char_self, here, t, cur_weap, hit_roll, commit,
+    finalize_melee_attack_costs_and_events( char_self, here, t, cur_weap, hit_roll,
                                             forced_movecost, move_cost, validated_technique.has_value() );
     return true;
 }

@@ -22,6 +22,7 @@
 #endif
 #include "avatar.h"
 #include "domains/character/avatar_action.h"
+#include "legacy_frontends/menus/choice_spec_ui.h"
 #include "legacy_frontends/imgui/cata_imgui.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_utility.h"
@@ -579,7 +580,9 @@ bool monster_tab_data::fire_at_selected( avatar &you, int max_gun_range,
     you.mind().last_target = g->shared_from( *selected_entry->get_selected_entity() );
     you.body_state().recoil = MAX_RECOIL;
     you.mind().view_offset = stored_view_offset;
-    avatar_action::fire_wielded_weapon( you );
+    ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+        avatar_action::fire_wielded_weapon( you );
+    } );
 
     return true;
 }

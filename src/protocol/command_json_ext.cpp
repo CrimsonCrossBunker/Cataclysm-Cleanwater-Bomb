@@ -43,7 +43,8 @@ bool decode_item_payload( const std::string &kind_s, const JsonObject &p,
         EquipItemCmd c;
         const bool ok = read_opt_str( p, "item_id", c.item_id, err ) &&
                         read_opt_bool( p, "wear", c.wear, err ) &&
-                        read_opt_str( p, "raw_intent_json", c.raw_intent_json, err );
+                        read_opt_str( p, "raw_intent_json", c.raw_intent_json, err ) &&
+                        decode_opt_source( p, "source", c.source, err );
         out = std::move( c );
         return ok;
     }

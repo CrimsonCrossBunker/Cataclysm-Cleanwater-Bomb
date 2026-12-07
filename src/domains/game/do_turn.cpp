@@ -392,16 +392,17 @@ void process_avatar_activity( Character &u, ccb::sim::WorldRuntime &wr,
     // Poll between actor calls, never inside one: cancellation may destroy
     // the currently running actor.  Some zone stages do not consume moves,
     // so waiting until the whole move budget is spent can starve input.
-    static std::chrono::steady_clock::time_point last_poll = std::chrono::steady_clock::now();
     ccb::sim::WorldRuntime *const rt = u.world() != nullptr ? u.world() : &wr;
+    std::chrono::steady_clock::time_point &last_poll = rt->activity_interrupt_poll_time();
     ccb::sim::ChoiceSession *const choices = &rt->activity_choices();
-    std::optional<ccb::sim::ScopedChoiceSession> bind_choices;
-    bind_choices.emplace( *rt, choices );
-    while( u.get_moves() > 0 && u.mind().activity ) {
-        if( choices != nullptr && choices->has_pending_choice() ) {
-            break;
-        }
-        if( poll_interrupt ) {
+    int zero_move_steps = 0;
+    while( u.mind().activity &&
+           ( choices == nullptr || !choices->has_pending_choice() ) &&
+           ( u.get_moves() > 0 ||
+             ( ( u.mind().activity.moves_left <= 0 ||
+                 ( choices != nullptr && !choices->empty() ) ) &&
+               zero_move_steps++ < 16 ) ) ) {
+        if( poll_interrupt && u.get_moves() > 0 ) {
             const std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
             // A charge advances one tile per actor call.  Poll at every tile so a
             // fast mount cannot consume all four steps before cancellation input.
@@ -414,9 +415,15 @@ void process_avatar_activity( Character &u, ccb::sim::WorldRuntime &wr,
                 }
             }
         }
-        u.mind().activity.do_turn( u );
-        if( choices != nullptr && choices->has_pending_choice() ) {
-            break;
+        {
+            const ccb::sim::ScopedChoiceSession bind_choices( *rt, choices );
+            u.mind().activity.do_turn( u );
+        }
+        if( choices != nullptr ) {
+            if( choices->has_pending_choice() ) {
+                break;
+            }
+            choices->clear();
         }
     }
 }

@@ -511,6 +511,11 @@ std::optional<int> detach_gunmods_actor::use( Character *p, item &it,
             ccb::protocol::ChoiceSpec::select_one(
                 "iuse_actor::detach_gunmod_pick", _( "Remove which modification?" ),
                 std::move( mod_opts ) ) );
+        if( mod_ans == nullptr &&
+            ccb::sim::active_choice_session( p != nullptr ? p->world() : nullptr ) != nullptr &&
+            ccb::sim::active_choice_session( p != nullptr ? p->world() : nullptr )->has_pending_choice() ) {
+            return std::nullopt;
+        }
         if( mod_ans && !mod_ans->cancelled && mod_ans->selected_index &&
             *mod_ans->selected_index >= 0 &&
             static_cast<size_t>( *mod_ans->selected_index ) < mods.size() ) {
@@ -528,6 +533,11 @@ std::optional<int> detach_gunmods_actor::use( Character *p, item &it,
             const ccb::protocol::ChoiceAnswer *const skill_ans = ccb::sim::ChoiceSession::query_active(
                 p != nullptr ? p->world() : nullptr,
                 ccb::protocol::ChoiceSpec::confirm( "iuse_actor::detach_gunmod_skill", prompt_msg ) );
+            if( skill_ans == nullptr &&
+                ccb::sim::active_choice_session( p != nullptr ? p->world() : nullptr ) != nullptr &&
+                ccb::sim::active_choice_session( p != nullptr ? p->world() : nullptr )->has_pending_choice() ) {
+                return std::nullopt;
+            }
             confirmed = skill_ans && !skill_ans->cancelled && skill_ans->confirmed;
         }
         if( confirmed ) {
@@ -535,6 +545,11 @@ std::optional<int> detach_gunmods_actor::use( Character *p, item &it,
                 p != nullptr ? p->world() : nullptr,
                 ccb::protocol::ChoiceSpec::confirm(
                     "iuse_actor::detach_gunmod_confirm", _( "Remove modification?" ) ) );
+            if( rm_ans == nullptr &&
+                ccb::sim::active_choice_session( p != nullptr ? p->world() : nullptr ) != nullptr &&
+                ccb::sim::active_choice_session( p != nullptr ? p->world() : nullptr )->has_pending_choice() ) {
+                return std::nullopt;
+            }
             if( rm_ans && !rm_ans->cancelled && rm_ans->confirmed ) {
                 ccb::domains::character::gunmod_remove( *(p),  it, *mods[mod_index] );
                 return 0;

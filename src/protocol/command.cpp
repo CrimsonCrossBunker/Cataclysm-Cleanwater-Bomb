@@ -282,8 +282,8 @@ bool DropItemCmd::operator!=( const DropItemCmd &other ) const noexcept
 
 bool EquipItemCmd::operator==( const EquipItemCmd &other ) const noexcept
 {
-    return std::tie( item_id, wear, raw_intent_json ) ==
-           std::tie( other.item_id, other.wear, other.raw_intent_json );
+    return std::tie( item_id, wear, raw_intent_json, source ) ==
+           std::tie( other.item_id, other.wear, other.raw_intent_json, other.source );
 }
 
 bool EquipItemCmd::operator!=( const EquipItemCmd &other ) const noexcept

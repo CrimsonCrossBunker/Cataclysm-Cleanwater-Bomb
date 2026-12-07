@@ -233,7 +233,7 @@ void play_activity_sound( const ccb::sim::WorldRuntime *world, std::string_view 
                           std::string_view variant, int volume );
 void play_activity_sound( const ccb::sim::WorldRuntime *world, std::string_view id,
                           std::string_view variant, std::string_view season, int volume );
-void end_activity_sounds();
+void end_activity_sounds( const ccb::sim::WorldRuntime *world = nullptr );
 void generate_gun_sound( const ccb::sim::WorldRuntime *world, const Character &source_arg,
                          const item &firing, int rpm,
                          int shot_index, std::chrono::steady_clock::time_point burst_start );

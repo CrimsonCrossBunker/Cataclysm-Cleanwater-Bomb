@@ -161,12 +161,16 @@ bool game::do_turn()
     ccb::sim::session::drain_renderer_recovery();
 
     if( cata_mp::is_client_mode( multiplayer_session() ) ) {
-        cata_mp::process_session_turn( runtime() );
+        ccb::legacy_frontends::menus::run_with_interactive_choices( runtime(), [&]() {
+            cata_mp::process_session_turn( runtime() );
+        } );
         if( is_game_over() ) {
             return turn_handler::cleanup_at_end_for_runtime( runtime() );
         }
         cata_mp::client_finish_ready_firearm_activity( runtime() );
-        cata_mp::client_update_inventory_activity_view( runtime() );
+        ccb::legacy_frontends::menus::run_with_interactive_choices( runtime(), [&]() {
+            cata_mp::client_update_inventory_activity_view( runtime() );
+        } );
         flush_pending_world_ui_requests_to_uistate( runtime() );
         const bool advance_view = cata_mp::client_begin_simulation_turn( multiplayer_session() );
         map &here = runtime().current_map();
@@ -216,7 +220,9 @@ bool game::do_turn()
     simulate_turn_prefix();
 
     if( cata_mp::is_session_active( multiplayer_session() ) ) {
-        cata_mp::process_session_turn( runtime() );
+        ccb::legacy_frontends::menus::run_with_interactive_choices( runtime(), [&]() {
+            cata_mp::process_session_turn( runtime() );
+        } );
     }
 
     if( do_avatar_action_loop() ) {
@@ -237,10 +243,13 @@ bool game::do_avatar_action_loop()
     const int pre_act_moves = sim_world().u.get_moves();
     const bool pre_act_had_activity = static_cast<bool>( sim_world().u.mind().activity );
 
-    if( !sim_world().u.has_effect( effect_sleep ) || sim_world().uquit == QUIT_WATCH ) {
-        if( sim_world().u.get_moves() > 0 || sim_world().uquit == QUIT_WATCH ) {
+    if( !sim_world().u.has_effect( effect_sleep ) || sim_world().uquit == QUIT_WATCH ||
+        runtime().activity_choices().has_pending_choice() ) {
+        if( sim_world().u.get_moves() > 0 || sim_world().uquit == QUIT_WATCH ||
+            runtime().activity_choices().has_pending_choice() ) {
             tripoint_bub_ms last_memorized_pos = sim_world().u.pos_bub( m );
-            while( sim_world().u.get_moves() > 0 || sim_world().uquit == QUIT_WATCH ) {
+            while( sim_world().u.get_moves() > 0 || sim_world().uquit == QUIT_WATCH ||
+                   runtime().activity_choices().has_pending_choice() ) {
                 ccb::domains::maps::process_falling( m );
                 cleanup_dead();
 

@@ -15,6 +15,7 @@
 #include "legacy_frontends/input/input_context.h"
 #include "domains/systems/input_enums.h"
 #include "legacy_frontends/legacy_world_globals.h"
+#include "legacy_frontends/menus/choice_spec_ui.h"
 #include "legacy_frontends/menus/legacy_prompt_helpers.h"
 #include "domains/systems/localized_comparator.h"
 #include "domains/map/map.h"
@@ -206,9 +207,11 @@ void veh_shape::change_part_shape( vpart_reference vpr ) const
             const vehicle_part &selected = veh.part( index );
             if( !selected.removed && selected.get_base().uid().get_value() == uid &&
                 chosen_variant != selected.variant ) {
-                cata_mp::client_start_vehicle_work( here, VEHICLE_SHAPE, veh, selected.mount_pos3(),
-                                                    selected.info(), &selected, item_location(),
-                                                    false, false, chosen_variant );
+                ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+                    cata_mp::client_start_vehicle_work( here, VEHICLE_SHAPE, veh, selected.mount_pos3(),
+                                                        selected.info(), &selected, item_location(),
+                                                        false, false, chosen_variant );
+                } );
             }
         }
     } else {

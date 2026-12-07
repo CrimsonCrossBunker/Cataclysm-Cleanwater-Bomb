@@ -173,17 +173,20 @@ std::optional<int> iuse::ma_manual( Character *p, item *it, const tripoint_bub_m
 
 std::optional<int> iuse::view_recipes( Character *p, item *it, const tripoint_bub_ms & )
 {
-    p->mod_moves( -to_moves<int>( 1_seconds ) * 0.5 );
-
     const std::set<recipe_id> &saved = ccb::domains::items::get_saved_recipes( *(it) );
     std::vector<ccb::protocol::ChoiceOption> options;
     options.reserve( saved.size() );
     for( const recipe_id &rid : saved ) {
         options.push_back( { rid.str(), rid->result_name( /* decorated = */ true, p != nullptr ? p->world() : nullptr ), true } );
     }
-    ccb::sim::ChoiceSession::query_active( p != nullptr ? p->world() : nullptr,
-                                           ccb::protocol::ChoiceSpec::select_one(
-                                                   "iuse::view_recipes", _( "Recipe list:" ), std::move( options ) ) );
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+        p != nullptr ? p->world() : nullptr,
+        ccb::protocol::ChoiceSpec::select_one(
+            "iuse::view_recipes", _( "Recipe list:" ), std::move( options ) ) );
+    if( ans == nullptr ) {
+        return std::nullopt;
+    }
+    p->mod_moves( -to_moves<int>( 1_seconds ) * 0.5 );
     return std::nullopt;
 }
 

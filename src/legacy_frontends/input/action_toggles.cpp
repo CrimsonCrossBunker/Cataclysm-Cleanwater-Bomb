@@ -3,6 +3,7 @@
 
 
 #include "domains/combat/combat_internal.h"
+#include "domains/game/world_ops.h"
 #include "game.h"
 #include "legacy_frontends/input/action_dispatch.h"
 
@@ -149,9 +150,7 @@ std::optional<bool> do_regular_action_toggles_and_system( game &g_inst, action_i
                     "handle_action", _( "Abandon this character?" ) ) ) {
                 if( ccb::sim::prompts::confirm_combat_yn(
                         "handle_action", _( "This will kill your character.  Continue?" ) ) ) {
-                    player_character.set_moves( 0 );
-                    ccb::domains::character::place_corpse( player_character,  &here );
-                    g_inst.sim_world().uquit = QUIT_SUICIDE;
+                    ccb::domains::game::commit_avatar_suicide( g_inst.runtime() );
                 }
             }
             break;
@@ -163,9 +162,8 @@ std::optional<bool> do_regular_action_toggles_and_system( game &g_inst, action_i
                 if( ccb::sim::prompts::confirm_combat_yn(
                         "handle_action", _( "Disconnect from the co-op host?" ) ) ) {
                     if( g_inst.save() ) {
-                        ccb::domains::character::use_local_map_memory( player_character );
-                        player_character.set_moves( 0 );
-                        g_inst.sim_world().uquit = QUIT_NOSAVED;
+                        ccb::domains::game::finalize_avatar_quit(
+                            g_inst.runtime(), QUIT_NOSAVED, true );
                         cata_mp::mp_notify_session_ending();
                     } else {
                         add_msg( m_bad, _( "Could not save your exploration memory.  Retry before disconnecting." ) );
@@ -177,8 +175,8 @@ std::optional<bool> do_regular_action_toggles_and_system( game &g_inst, action_i
                     if( g_inst.save() ) {
                         g_inst.discard_dimension_rollback_snapshot();
                         cata_mp::mp_notify_session_ending();
-                        player_character.set_moves( 0 );
-                        g_inst.sim_world().uquit = QUIT_SAVED;
+                        ccb::domains::game::finalize_avatar_quit(
+                            g_inst.runtime(), QUIT_SAVED, false );
                         cata_mp::mp_log( "[mp-quit] HOST save&quit: saved + notified, g_inst.sim_world().uquit=QUIT_SAVED set" );
                     }
                 }
@@ -189,8 +187,8 @@ std::optional<bool> do_regular_action_toggles_and_system( game &g_inst, action_i
                         "handle_action", _( "Save and quit?" ) ) ) {
                     if( g_inst.save() ) {
                         g_inst.discard_dimension_rollback_snapshot();
-                        player_character.set_moves( 0 );
-                        g_inst.sim_world().uquit = QUIT_SAVED;
+                        ccb::domains::game::finalize_avatar_quit(
+                            g_inst.runtime(), QUIT_SAVED, false );
                     }
                 }
             }

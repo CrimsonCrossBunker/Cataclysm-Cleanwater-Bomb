@@ -134,7 +134,7 @@ static std::vector<buffered_prompt_info> &buffered_prompts()
 
 namespace
 {
-std::atomic<bool> g_debug_ui_screen_ready{ false };
+std::atomic<bool> debug_ui_screen_ready{ false };
 ccb::domains::systems::DevRecordDebugmsgFn &dev_record_debugmsg_fn_slot() noexcept
 {
     static ccb::domains::systems::DevRecordDebugmsgFn fn = nullptr;
@@ -149,7 +149,7 @@ ccb::domains::systems::DevSuppressErrorPopupsFn &dev_suppress_error_popups_fn_sl
 
 void ccb::domains::systems::set_debug_ui_screen_ready( const bool ready ) noexcept
 {
-    g_debug_ui_screen_ready.store( ready, std::memory_order_relaxed );
+    debug_ui_screen_ready.store( ready, std::memory_order_relaxed );
 }
 
 void ccb::domains::systems::register_dev_debug_hooks(
@@ -183,7 +183,7 @@ static void debug_error_prompt(
     const char *text,
     bool force )
 {
-    cata_assert( g_debug_ui_screen_ready.load( std::memory_order_relaxed ) );
+    cata_assert( debug_ui_screen_ready.load( std::memory_order_relaxed ) );
     cata_assert( filename != nullptr );
     cata_assert( line != nullptr );
     cata_assert( funcname != nullptr );
@@ -249,7 +249,7 @@ static void debug_error_prompt(
 
 void replay_buffered_debugmsg_prompts()
 {
-    if( buffered_prompts().empty() || !g_debug_ui_screen_ready.load( std::memory_order_relaxed ) ) {
+    if( buffered_prompts().empty() || !debug_ui_screen_ready.load( std::memory_order_relaxed ) ) {
         return;
     }
     for( const buffered_prompt_info &prompt : buffered_prompts() ) {
@@ -408,7 +408,7 @@ void realDebugmsg( const char *filename, const char *line, const char *funcname,
 
     // Show excessive repetition prompt once per excessive set
 
-    if( !g_debug_ui_screen_ready.load( std::memory_order_relaxed ) ) {
+    if( !debug_ui_screen_ready.load( std::memory_order_relaxed ) ) {
         buffered_prompts().push_back( {filename, line, funcname, contextual_text, false } );
         if( excess_repetition ) {
             // prepend excessive error repetition to original text then prompt

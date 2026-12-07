@@ -172,6 +172,42 @@ int main()
     w2.overmap_ui().overmap_debug_mongroup = true;
     w2.activity_ui().iexamine_atm_selected = 5;
     w2.transient_state().current_winddir = 270;
+    w2.transient_state().secondary_lang = "zh_CN";
+
+    auto register_wait_cmd = []( WorldRuntime & rt ) {
+        rt.commands().register_handler<ccb::protocol::WaitCmd>(
+            []( WorldRuntime & world, ccb::sim::WorldMutationLog & log,
+                const ccb::protocol::WorldCommand & cmd,
+        const ccb::protocol::WaitCmd & wait_cmd ) -> ccb::protocol::CommandResult {
+            const ccb::protocol::ChoiceAnswer *ans = ChoiceSession::query_active(
+                &world,
+                ccb::protocol::ChoiceSpec::confirm( "wait_confirm", "Confirm wait" ) );
+            if( ans == nullptr ) {
+                return ccb::protocol::CommandResult::need_choice(
+                    ccb::protocol::ChoiceSpec::confirm( "wait_confirm", "Confirm wait" ) );
+            }
+            if( ans->cancelled || !ans->confirmed ) {
+                return ccb::protocol::CommandResult::rejected( "cancelled", "Wait cancelled" );
+            }
+            world.transient_state().current_winddir += wait_cmd.moves;
+            log.emit( ccb::sim::DomainEvent{
+                cmd.sequence,
+                world.clock().current_turn(),
+                ccb::sim::DomainEventKind::custom,
+                cmd.actor.entity,
+                {},
+                {},
+                {},
+                "wait_wind_step",
+                wait_cmd.moves,
+                {}
+            } );
+            return ccb::protocol::CommandResult::applied( wait_cmd.moves );
+        } );
+    };
+    register_wait_cmd( w1 );
+    register_wait_cmd( w2 );
+    register_wait_cmd( w1_clone );
 
     auto make_step_hooks = []( const int tag ) {
         ccb::sim::TurnPhaseHooks hooks;
@@ -183,12 +219,60 @@ int main()
         };
         hooks.on_actor_turns = [tag]( WorldRuntime & rt ) {
             ( void )rt.assign_item_uid();
-            if( tag == 1 && ( rt.clock().current_turn() % 2 ) == 0 ) {
+            const std::int64_t t = rt.clock().current_turn();
+            if( tag == 1 && ( t % 2 ) == 0 ) {
                 rt.messages().push( "w1_even" );
-            } else if( tag == 2 && ( rt.clock().current_turn() % 3 ) == 0 ) {
+            } else if( tag == 2 && ( t % 3 ) == 0 ) {
                 rt.messages().push( "w2_mod3" );
                 ( void )rt.assign_monster_uid();
             }
+            // Exercise per-world activity_choices() independently with zero cross-talk
+            ccb::protocol::ChoiceAnswer act_ans;
+            act_ans.choice_id = "tick_act_step";
+            act_ans.confirmed = true;
+            act_ans.int_value = static_cast<int>( tag * 1000 + t );
+            rt.activity_choices().push_answer( act_ans );
+            {
+                const ScopedChoiceSession bind_act( rt, &rt.activity_choices() );
+                const std::optional<ccb::protocol::ChoiceAnswer> consumed =
+                    ChoiceSession::consume_active(
+                        &rt, ccb::protocol::ChoiceSpec::integer_input(
+                            "tick_act_step", "Tick activity step" ) );
+                assert( consumed.has_value() );
+                assert( consumed->int_value == static_cast<int>( tag * 1000 + t ) );
+            }
+            assert( rt.activity_choices().empty() );
+
+            // Exercise CommandDispatcher need_choice -> replay apply isolation
+            const int wind_before = rt.transient_state().current_winddir;
+            const ccb::protocol::ActorRef actor = ccb::protocol::ActorRef::from_character( tag );
+            const int move_delta = ( tag == 1 ) ? 1 : 3;
+            const ccb::protocol::WorldCommand probe_cmd(
+                static_cast<std::uint64_t>( t ),
+                actor,
+                ccb::protocol::command_authority::player,
+                ccb::protocol::WaitCmd{ move_delta } );
+            const ccb::protocol::CommandResult prompt_res =
+                rt.commands().dispatch( rt, rt.mutation_log(), probe_cmd );
+            assert( prompt_res.status == ccb::protocol::CommandStatus::need_choice );
+            assert( prompt_res.choice.has_value() );
+            assert( prompt_res.choice->choice_id == "wait_confirm" );
+            assert( rt.transient_state().current_winddir == wind_before );
+
+            ccb::protocol::ChoiceAnswer confirm_ans;
+            confirm_ans.choice_id = "wait_confirm";
+            confirm_ans.confirmed = true;
+            const ccb::protocol::WorldCommand replay_cmd(
+                static_cast<std::uint64_t>( t ),
+                actor,
+                ccb::protocol::command_authority::player,
+                ccb::protocol::WaitCmd{ move_delta },
+                { confirm_ans } );
+            const ccb::protocol::CommandResult applied_res =
+                rt.commands().dispatch( rt, rt.mutation_log(), replay_cmd );
+            assert( applied_res.status == ccb::protocol::CommandStatus::applied );
+            assert( applied_res.moves_spent == move_delta );
+            assert( rt.transient_state().current_winddir == wind_before + move_delta );
         };
         hooks.on_world_systems = []( WorldRuntime & rt ) {
             ( void )rt.random().range( 1, 1000 );
@@ -223,8 +307,12 @@ int main()
     assert( !w2.calendar_state().eternal_night && w2.calendar_state().eternal_day );
     assert( !w1.distractions().distraction_noise && w2.distractions().distraction_noise );
     assert( w1.distractions().distraction_pain && !w2.distractions().distraction_pain );
-    assert( w1.transient_state().current_winddir == 45 );
-    assert( w2.transient_state().current_winddir == 270 );
+    assert( w1.transient_state().current_winddir == 145 );
+    assert( w2.transient_state().current_winddir == 570 );
+    assert( w1.transient_state().secondary_lang == "en" );
+    assert( w2.transient_state().secondary_lang == "zh_CN" );
+    assert( w1.mutation_log().events().size() == 100 );
+    assert( w2.mutation_log().events().size() == 100 );
 
     // Field-by-field parity between interleaved w1 and identical-seed w1_clone:
     assert( w1.clock().current_turn() == w1_clone.clock().current_turn() );
@@ -241,8 +329,11 @@ int main()
     assert( w1.messages().size() == w1_clone.messages().size() );
     assert( w1.rng_engine() == w1_clone.rng_engine() );
     assert( w1.random().next_u64() == w1_clone.random().next_u64() );
+    assert( w1.transient_state().current_winddir == w1_clone.transient_state().current_winddir );
+    assert( w1.transient_state().secondary_lang == w1_clone.transient_state().secondary_lang );
     assert( w1.transient_state().mon_info_previous_turn ==
             w1_clone.transient_state().mon_info_previous_turn );
+    assert( w1.mutation_log().events().size() == w1_clone.mutation_log().events().size() );
 
     return 0;
 }

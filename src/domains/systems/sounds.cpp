@@ -507,7 +507,7 @@ void sfx::play_activity_sound( const ccb::sim::WorldRuntime *, std::string_view,
                                int ) { }
 void sfx::play_activity_sound( const ccb::sim::WorldRuntime *, std::string_view, std::string_view,
                                std::string_view, int ) { }
-void sfx::end_activity_sounds() { }
+void sfx::end_activity_sounds( const ccb::sim::WorldRuntime * ) { }
 void sfx::generate_gun_sound( const ccb::sim::WorldRuntime *, const Character &, const item &, int,
                               int, std::chrono::steady_clock::time_point ) { }
 void sfx::generate_melee_sound( const ccb::sim::WorldRuntime *, const item &,
