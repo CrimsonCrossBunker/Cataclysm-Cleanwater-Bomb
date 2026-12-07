@@ -27,6 +27,17 @@
     "fruit": "grapes",
     "seeds": false,
     "byproducts": [ "grape_leaves", "withered" ],
+    "crop_climate": {
+      "base_c": 10,
+      "optimum_c": 26,
+      "min_c": -2,
+      "max_c": 39,
+      "degree_days": 640,
+      "water_mm": 300,
+      "growing_days": 65,
+      "water_peak": 0.55,
+      "root_zone_water_mm": 180
+    },
     "required_terrain_flag": "CD_DELIGHT_TRELLIS",
     "growth_stages": [
       { "GROWTH_SEED": "14 days" },
@@ -182,6 +193,17 @@
     "fruit": "pumpkin",
     "seeds": false,
     "byproducts": [ "withered" ],
+    "crop_climate": {
+      "base_c": 7,
+      "optimum_c": 27,
+      "min_c": 0,
+      "max_c": 39,
+      "degree_days": 580,
+      "water_mm": 275,
+      "growing_days": 62,
+      "water_peak": 0.65,
+      "root_zone_water_mm": 150
+    },
     "required_terrain_flag": "CD_DELIGHT_TRELLIS",
     "growth_stages": [
       { "GROWTH_SEED": "14 days" },

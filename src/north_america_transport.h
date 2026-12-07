@@ -42,6 +42,7 @@ std::vector<unsigned char> wide_highway_footprint( point_abs_omt origin, int wid
         bool mapped, bool arterials );
 bool controlled_highway_at( point_abs_omt tile, bool city_streets );
 bool highway_service_connection_at( point_abs_omt tile, bool city_streets );
+bool dry_road_site( point_abs_omt position );
 
 struct wide_bridge_cell {
     bool present = false;
@@ -51,6 +52,7 @@ struct wide_bridge_cell {
     bool elevated_underpass = false;
     bool block_local_ns = false;
     bool block_local_ew = false;
+    std::size_t masked_diagonal_links = 0;
 };
 
 struct highway_service_site {
@@ -61,11 +63,22 @@ struct highway_service_site {
     std::array<point_abs_ms, 2> mouths;
 };
 
+struct highway_ramp_outlet {
+    point_abs_omt tile;
+    point_abs_ms terminal;
+    bool system_interchange = false;
+};
+
 std::vector<highway_service_site> highway_services( point_abs_omt origin, int width, int height,
+        bool city_streets );
+std::vector<highway_ramp_outlet> highway_ramp_outlets( point_abs_omt origin, int width, int height,
         bool city_streets );
 
 std::vector<wide_bridge_cell> wide_bridge_footprint( point_abs_omt origin, int width, int height,
         bool mapped, bool arterials, const std::vector<unsigned char> &roads );
+std::vector<unsigned char> building_blocked_road_footprint( point_abs_omt origin, int width,
+        int height, bool mapped, bool arterials );
+bool building_blocked_road_at( point_abs_omt tile, bool mapped, bool city_streets );
 oter_id wide_highway_flank( bool north_south );
 void place_wide_highway_surface( mapgendata &dat );
 void grade_water_crossing( mapgendata &dat );

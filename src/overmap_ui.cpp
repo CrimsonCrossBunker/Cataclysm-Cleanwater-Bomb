@@ -2167,6 +2167,68 @@ static void color_atlas_cell( atlas_chart_cell &cell, bool elevation )
         cell.color = cell.lanes >= 4 ? c_yellow : c_light_gray;
     }
 }
+
+struct chart_scale_bar {
+    int columns;
+    std::string label;
+    std::string per_column;
+};
+
+chart_scale_bar build_chart_scale_bar( double cell_width, int max_width )
+{
+    constexpr double metre_per_foot = 0.3048;
+    constexpr double metre_per_mile = 1609.344;
+    const bool metric = get_option<std::string>( "DISTANCE_UNITS" ) == "metric";
+    const std::string per_column = metric ?
+                                   ( cell_width >= 1000.0 ? string_format( _( "%.1f km/col" ), cell_width / 1000.0 ) :
+                                     string_format( _( "%.0f m/col" ), cell_width ) ) :
+                                   ( cell_width >= metre_per_mile * 0.5 ?
+                                     string_format( _( "%.2f mi/col" ), cell_width / metre_per_mile ) :
+                                     string_format( _( "%.0f ft/col" ), cell_width / metre_per_foot ) );
+
+    struct stop_spec {
+        double metres;
+        std::string label;
+    };
+    std::vector<stop_spec> stops;
+    if( metric ) {
+        for( const int m : { 100, 200, 500 } ) {
+            stops.push_back( { static_cast<double>( m ), string_format( _( "%d m" ), m ) } );
+        }
+        for( const int km : { 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000 } ) {
+            stops.push_back( { km * 1000.0, string_format( _( "%d km" ), km ) } );
+        }
+    } else {
+        for( const int ft : { 500, 1000, 2000 } ) {
+            stops.push_back( { ft * metre_per_foot, string_format( _( "%d ft" ), ft ) } );
+        }
+        stops.push_back( { 0.5 * metre_per_mile, _( "0.5 mi" ) } );
+        for( const int mi : { 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000 } ) {
+            stops.push_back( { mi * metre_per_mile, string_format( _( "%d mi" ), mi ) } );
+        }
+    }
+
+    const int max_cols = std::clamp( max_width / 4, 8, 22 );
+    const int min_cols = std::min( 6, max_cols );
+    const int target_cols = std::clamp( max_width / 6, min_cols, max_cols );
+    int best_cols = min_cols;
+    std::string best_label = stops.front().label;
+    double best_score = 1e9;
+    for( const stop_spec &stop : stops ) {
+        const int cols = static_cast<int>( std::lround( stop.metres / std::max( 1.0, cell_width ) ) );
+        if( cols < min_cols || cols > max_cols ) {
+            continue;
+        }
+        const double err = std::abs( cols * cell_width - stop.metres ) / stop.metres;
+        const double score = err + 0.015 * std::abs( cols - target_cols );
+        if( score < best_score ) {
+            best_score = score;
+            best_cols = cols;
+            best_label = stop.label;
+        }
+    }
+    return { best_cols, best_label, per_column };
+}
 } // namespace
 
 static void show_north_america_chart( point_abs_omt initial_center, bool reveal_all )
@@ -2356,8 +2418,26 @@ static void show_north_america_chart( point_abs_omt initial_center, bool reveal_
             }
         }
         mvwputch( chart, cursor + point::south, c_white, '+' );
-        mvwprintz( chart, point( 0, height + 1 ), c_light_gray, _( "%.1f km/column  %s" ),
-                   cell_width / 1000.0, location );
+        const chart_scale_bar scale = build_chart_scale_bar( cell_width, width );
+        int draw_x = 0;
+        if( scale.columns >= 4 && width >= scale.columns + utf8_width( scale.label ) + 4 ) {
+            const int mid = scale.columns / 2;
+            mvwputch( chart, point( draw_x, height + 1 ), c_white, '|' );
+            for( int col = 1; col < scale.columns; ++col ) {
+                const char glyph = col == mid ? '+' : ( col < mid ? '=' : '-' );
+                const nc_color col_color = col == mid ? c_white : ( col < mid ? c_yellow : c_light_gray );
+                mvwputch( chart, point( draw_x + col, height + 1 ), col_color, glyph );
+            }
+            mvwputch( chart, point( draw_x + scale.columns, height + 1 ), c_white, '|' );
+            draw_x += scale.columns + 2;
+            mvwprintz( chart, point( draw_x, height + 1 ), c_white, "%s", scale.label );
+            draw_x += utf8_width( scale.label ) + 2;
+        }
+        if( draw_x < width ) {
+            const std::string footer = string_format( _( "(%s)  %s" ), scale.per_column, location );
+            mvwprintz( chart, point( draw_x, height + 1 ), c_light_gray, "%s",
+                       trim_by_length( footer, std::max( 0, width - draw_x ) ) );
+        }
         mvwprintz( chart, point( 0, height + 2 ), c_light_gray,
                    elevation ? _( ": <0  . 0+  ; 250+  ^ 1000+  A 2500+ m  [%s] Overmap" ) :
                    _( "= Highway  - Road  ~ Water  o City  [%s] Elevation" ),
