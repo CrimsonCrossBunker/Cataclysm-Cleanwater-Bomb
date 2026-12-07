@@ -37,6 +37,7 @@ void fixed_overmap_special_data::finalize(
     for( overmap_special_terrain &t : terrains ) {
         if( t.locations.empty() ) {
             t.locations = default_locations;
+            t.allow_default_terrain = true;
         }
     }
 

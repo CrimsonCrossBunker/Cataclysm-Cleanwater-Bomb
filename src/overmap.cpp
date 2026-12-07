@@ -1493,7 +1493,8 @@ std::vector<tripoint_om_omt> overmap::place_atlas_start_special( const overmap_s
         const oter_id &terrain = ter( p );
         return terrain->is_road() || terrain->is_highway_reserved() ||
                ( !tile.can_be_placed_on( terrain ) &&
-                 ( p.z() == 0 || terrain != get_default_terrain( p.z() ) ) );
+                 ( !tile.allow_default_terrain || p.z() == 0 ||
+                   terrain != get_default_terrain( p.z() ) ) );
     };
     if( !inbounds( site, 2 ) || std::any_of( footprint.begin(), footprint.end(), blocks_placement ) ||
         special.score_rotation_at( *this, site, rotation ) < 0 ||
@@ -4621,7 +4622,11 @@ bool overmap::can_place_special( const overmap_special &special, const tripoint_
             return false;
         }
 
-        return elem.can_be_placed_on( tid ) || ( rp.z() != 0 && tid == get_default_terrain( rp.z() ) );
+        // Only fall back to default off-surface terrain when a fixed special tile inherited
+        // surface defaults rather than declaring an explicit z-level constraint (e.g. ocean_bed).
+        return elem.can_be_placed_on( tid ) ||
+               ( elem.allow_default_terrain && rp.z() != 0 &&
+                 tid == get_default_terrain( rp.z() ) );
     } );
 }
 
