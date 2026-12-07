@@ -70,12 +70,13 @@ float read_lua_fraction( const sol::table &table, const std::string &key,
         return 1.0f;
     }
     if( component.get_type() != sol::type::number ) {
-        throw std::invalid_argument( description + " " + key + " must be a number from 0 to 1" );
+        throw std::invalid_argument( std::string( description ).append( " " ).append( key ).append(
+                                         " must be a number from 0 to 1" ) );
     }
     const double number = component.as<double>();
     if( !std::isfinite( number ) || number < 0.0 || number > 1.0 ) {
-        throw std::invalid_argument( description + " " + key +
-                                     " must be a finite number from 0 to 1" );
+        throw std::invalid_argument( std::string( description ).append( " " ).append( key ).append(
+                                         " must be a finite number from 0 to 1" ) );
     }
     return static_cast<float>( number );
 }
@@ -96,7 +97,8 @@ std::optional<color_grading_mask> color_grading_mask_from_lua(
         }
         const std::string key = entry.first.as<std::string>();
         if( key != "color" && key != "intensity" && key != "opacity" ) {
-            throw std::invalid_argument( description + " has an unknown member: " + key );
+            throw std::invalid_argument( std::string( description ).append( " has an unknown member: " ).append(
+                                             key ) );
         }
     }
     color_grading_mask mask;
