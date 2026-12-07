@@ -844,7 +844,7 @@ std::shared_ptr<const std::vector<road_segment>> contour_road( std::size_t id, i
         return cached;
     }
     cached = std::make_shared<const std::vector<road_segment>>( contour_road_section( segment ) );
-    cache.insert( 2048, key, cached );
+    cache.insert( 16384, key, cached );
     return cached;
 }
 
@@ -1139,7 +1139,7 @@ bool controlled_highway_at( point_abs_omt tile, bool city_streets )
     if( !cells ) {
         cells = std::make_shared<const std::vector<unsigned char>>(
                     highway_footprint( point_abs_omt( bucket ), side, side, true, city_streets, true ) );
-        cache.insert( 128, key, cells );
+        cache.insert( 512, key, cells );
     }
     const point local = tile.raw() - bucket;
     return ( *cells )[local.y * side + local.x] != 0;
@@ -3293,7 +3293,7 @@ bridge_span_owner highway_plans_at( point_abs_omt bucket, bool city_streets )
         return divide_xy_round_to_minus_infinity( center, 64 ) * 64 != bucket.raw();
     } ), plans.end() );
     const bridge_span_owner result = std::make_shared<bridge_spans>( std::move( plans ) );
-    cache.insert( 128, key, result );
+    cache.insert( 512, key, result );
     return result;
 }
 
@@ -3317,7 +3317,7 @@ bridge_span_owner wide_bridge_spans_at( point_abs_omt tile,
         }
     }
     const bridge_span_owner result = std::make_shared<bridge_spans>( std::move( spans ) );
-    cache.insert( 32, key, result );
+    cache.insert( 256, key, result );
     return result;
 }
 
@@ -3932,7 +3932,7 @@ bool building_blocked_road_at( point_abs_omt tile, bool mapped, bool city_street
         cells = std::make_shared<const std::vector<unsigned char>>(
                     building_blocked_road_footprint( point_abs_omt( bucket ), side, side,
                             mapped, city_streets ) );
-        cache.insert( 128, key, cells );
+        cache.insert( 512, key, cells );
     }
     const point local = tile.raw() - bucket;
     return ( *cells )[local.y * side + local.x] != 0;

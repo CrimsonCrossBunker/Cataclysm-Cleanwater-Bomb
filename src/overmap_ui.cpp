@@ -2349,7 +2349,7 @@ static void show_north_america_chart( point_abs_omt initial_center, bool reveal_
                     const int index = source.y * source_width + source.x;
                     cell.surface = water[index];
                     if( elevation && cell.known && cell.surface == north_america::terrain::land ) {
-                        cell.metres = north_america::dem_elevation( cell.geo );
+                        cell.metres = north_america::land_elevation( cell.geo );
                     }
                 }
                 // Project thin lines forward as well, so pixel resampling does not break them up.

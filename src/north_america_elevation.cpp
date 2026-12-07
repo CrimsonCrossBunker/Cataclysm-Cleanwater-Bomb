@@ -27,6 +27,7 @@
 #include "coordinates.h"
 #include "debug.h"
 #include "filesystem.h"
+#include "lru_cache.h"
 #include "map.h"
 #include "map_scale_constants.h"
 #include "mapbuffer.h"
@@ -154,6 +155,73 @@ struct elevation_grid {
         const int raw = bytes[index] | ( bytes[index + 1] << 8 );
         return raw < 32768 ? raw : raw - 65536;
     }
+
+    int land_elevation_at( const point &position ) const {
+        const int raw = elevation_at( position );
+        if( raw >= 0 ) {
+            return raw;
+        }
+        static thread_local lru_cache<point, int> cache;
+        constexpr int uncached = std::numeric_limits<int>::min();
+        if( const int cached = cache.get( position, uncached ); cached != uncached ) {
+            return cached;
+        }
+        const auto node_is_ocean = []( const point &p ) {
+            return is_ocean_at( position_at( { south + p.y / samples_per_degree,
+                                               west + p.x / samples_per_degree } ) );
+        };
+        if( node_is_ocean( position ) ) {
+            cache.insert( 16384, position, 0 );
+            return 0;
+        }
+        constexpr std::size_t max_small_component = 12;
+        std::vector<point> comp{ position };
+        std::size_t head = 0;
+        bool touches_ocean = false;
+        bool exceeded = false;
+        std::optional<int> min_nonneg;
+        while( head < comp.size() && !exceeded ) {
+            const point cur = comp[head++];
+            for( int dy = -1; dy <= 1 && !exceeded; ++dy ) {
+                for( int dx = -1; dx <= 1; ++dx ) {
+                    if( dx == 0 && dy == 0 ) {
+                        continue;
+                    }
+                    const point nb( cur.x + dx, cur.y + dy );
+                    if( nb.x < 0 || nb.y < 0 || nb.x >= grid_width || nb.y >= grid_height ) {
+                        continue;
+                    }
+                    const int nb_val = elevation_at( nb );
+                    if( nb_val >= 0 ) {
+                        min_nonneg = min_nonneg ? std::min( *min_nonneg, nb_val ) : nb_val;
+                        continue;
+                    }
+                    if( node_is_ocean( nb ) ) {
+                        touches_ocean = true;
+                        continue;
+                    }
+                    if( std::find( comp.begin(), comp.end(), nb ) == comp.end() ) {
+                        comp.push_back( nb );
+                        if( comp.size() > max_small_component ) {
+                            exceeded = true;
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        if( exceeded || ( !touches_ocean && comp.size() > 6 ) ) {
+            for( const point &p : comp ) {
+                cache.insert( 16384, p, elevation_at( p ) );
+            }
+            return raw;
+        }
+        const int fixed = touches_ocean ? 0 : min_nonneg.value_or( 0 );
+        for( const point &p : comp ) {
+            cache.insert( 16384, p, fixed );
+        }
+        return fixed;
+    }
 };
 
 const elevation_grid &grid()
@@ -244,7 +312,9 @@ bool is_dirt_road_omt( const oter_id &omt )
     return tid == "dirt_road_farm_parking" || tid == "godco_enter";
 }
 
-std::optional<double> dem_elevation( regional_climate::coordinates location )
+template<typename SampleFn>
+static std::optional<double> interpolate_grid( regional_climate::coordinates location,
+        SampleFn &&sample )
 {
     const elevation_grid &data = grid();
     if( data.bytes.empty() || !std::isfinite( location.latitude ) ||
@@ -260,16 +330,35 @@ std::optional<double> dem_elevation( regional_climate::coordinates location )
     }
     const int column = std::min( static_cast<int>( x ), grid_width - 2 );
     const int row = std::min( static_cast<int>( y ), grid_height - 2 );
-    const double a = interpolate( data.elevation_at( point( column, row ) ),
-                                  data.elevation_at( point( column + 1, row ) ), x - column );
-    const double b = interpolate( data.elevation_at( point( column, row + 1 ) ),
-                                  data.elevation_at( point( column + 1, row + 1 ) ), x - column );
+    const double a = interpolate( sample( data, point( column, row ) ),
+                                  sample( data, point( column + 1, row ) ), x - column );
+    const double b = interpolate( sample( data, point( column, row + 1 ) ),
+                                  sample( data, point( column + 1, row + 1 ) ), x - column );
     return interpolate( a, b, y - row );
+}
+
+std::optional<double> dem_elevation( regional_climate::coordinates location )
+{
+    return interpolate_grid( location, []( const elevation_grid &data, const point &p ) {
+        return data.elevation_at( p );
+    } );
 }
 
 std::optional<double> dem_elevation( point_abs_ms position )
 {
     return dem_elevation( location( position ) );
+}
+
+std::optional<double> land_elevation( regional_climate::coordinates location )
+{
+    return interpolate_grid( location, []( const elevation_grid &data, const point &p ) {
+        return data.land_elevation_at( p );
+    } );
+}
+
+std::optional<double> land_elevation( point_abs_ms position )
+{
+    return land_elevation( location( position ) );
 }
 
 bool elevation_active()
@@ -280,17 +369,45 @@ bool elevation_active()
 static terrain water_terrain_at( point_abs_omt tile )
 {
     constexpr int width = 32;
-    static thread_local std::unordered_map<point, std::vector<terrain>> cache;
+    constexpr int set_count = 32;
+    constexpr int way_count = 4;
+    struct chunk_slot {
+        point key;
+        std::vector<terrain> tiles;
+        std::uint64_t stamp = 0;
+        bool valid = false;
+    };
+    static thread_local std::array<chunk_slot, set_count * way_count> cache;
+    static thread_local std::uint64_t tick = 0;
+    static thread_local chunk_slot *last_chunk = nullptr;
+
     const point bucket = divide_xy_round_to_minus_infinity( tile.raw(), width ) * width;
-    auto found = cache.find( bucket );
-    if( found == cache.end() ) {
-        if( cache.size() >= 32 ) {
-            cache.clear();
-        }
-        found = cache.emplace( bucket, raster( point_abs_omt( bucket ), width, width ) ).first;
-    }
     const point offset = tile.raw() - bucket;
-    return found->second[offset.y * width + offset.x];
+    if( last_chunk != nullptr && last_chunk->valid && last_chunk->key == bucket ) {
+        return last_chunk->tiles[offset.y * width + offset.x];
+    }
+    const std::size_t set_idx =
+        ( static_cast<unsigned int>( bucket.x ) * 73856093u ^
+          static_cast<unsigned int>( bucket.y ) * 19349663u ) & ( set_count - 1 );
+    const std::size_t base = set_idx * way_count;
+    chunk_slot *target = &cache[base];
+    for( int w = 0; w < way_count; ++w ) {
+        chunk_slot &slot = cache[base + w];
+        if( slot.valid && slot.key == bucket ) {
+            slot.stamp = ++tick;
+            last_chunk = &slot;
+            return slot.tiles[offset.y * width + offset.x];
+        }
+        if( !slot.valid || ( target->valid && slot.stamp < target->stamp ) ) {
+            target = &slot;
+        }
+    }
+    target->key = bucket;
+    target->tiles = raster( point_abs_omt( bucket ), width, width );
+    target->stamp = ++tick;
+    target->valid = true;
+    last_chunk = target;
+    return target->tiles[offset.y * width + offset.x];
 }
 
 static double surface_corner( point_abs_omt corner )
@@ -300,7 +417,7 @@ static double surface_corner( point_abs_omt corner )
         double height = 0;
         bool initialized = false;
     };
-    static thread_local std::array<corner_sample, 8192> cache;
+    static thread_local std::array<corner_sample, 65536> cache;
     corner_sample &sample = cache[std::hash<point_abs_omt> {}( corner ) % cache.size()];
     if( sample.initialized && sample.key == corner ) {
         return sample.height;
@@ -334,7 +451,7 @@ static double surface_corner( point_abs_omt corner )
             }
         }
     }
-    sample = { corner, water ? water->metres : dem_elevation( position ).value_or( 0.0 ), true };
+    sample = { corner, water ? water->metres : land_elevation( position ).value_or( 0.0 ), true };
     return sample.height;
 }
 
@@ -347,7 +464,7 @@ double surface_elevation( point_abs_ms position )
         std::array<double, 4> heights{};
         bool initialized = false;
     };
-    static thread_local std::array<terrain_cell, 8192> cache;
+    static thread_local std::array<terrain_cell, 65536> cache;
     const point_abs_omt tile = project_to<coords::omt>( position );
     terrain_cell &entry = cache[std::hash<point_abs_omt> {}( tile ) % cache.size()];
     const point_abs_ms start = project_to<coords::ms>( tile );
