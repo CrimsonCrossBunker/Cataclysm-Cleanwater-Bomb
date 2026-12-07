@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <string_view>
 
 #include "color.h"
 #include "hsv_color.h"
@@ -28,7 +29,7 @@ uint8_t read_rgb_channel( const JsonObject &jo, const JsonArray &rgb, size_t ind
     return static_cast<uint8_t>( value );
 }
 
-float read_unit_fraction( const JsonObject &jo, const std::string &name )
+float read_unit_fraction( const JsonObject &jo, std::string_view name )
 {
     const double value = jo.get_float( name, 1.0 );
     if( !std::isfinite( value ) || value < 0.0 || value > 1.0 ) {
