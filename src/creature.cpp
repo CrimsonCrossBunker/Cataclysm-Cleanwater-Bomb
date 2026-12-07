@@ -2,6 +2,7 @@
 
 #include <bodypart.h>
 #include <cata_lazy.h>
+#include <color_grading_mask.h>
 #include <compatibility.h>
 #include <coordinates.h>
 #include <effect_source.h>
@@ -223,6 +224,20 @@ Creature &Creature::operator=( const Creature & ) = default;
 Creature &Creature::operator=( Creature && ) noexcept = default;
 
 Creature::~Creature() = default;
+
+std::optional<color_grading_mask> Creature::get_color_grading_mask() const
+{
+    if( color_grading_override ) {
+        return color_grading_override;
+    }
+    const monster *mon = as_monster();
+    return mon ? mon->type->color_grading : std::nullopt;
+}
+
+void Creature::set_color_grading_mask( const std::optional<color_grading_mask> &mask )
+{
+    color_grading_override = mask;
+}
 
 safe_reference<Creature> Creature::get_safe_reference()
 {

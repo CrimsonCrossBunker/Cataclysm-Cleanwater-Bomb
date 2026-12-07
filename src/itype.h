@@ -2,6 +2,7 @@
 #ifndef CATA_SRC_ITYPE_H
 #define CATA_SRC_ITYPE_H
 
+#include <plant_climate.h>
 #include <cstddef>
 #include <cstdint>
 #include <map>
@@ -20,6 +21,7 @@
 #include "bodypart.h"
 #include "calendar.h"
 #include "color.h" // nc_color
+#include "color_grading_mask.h"
 #include "coords_fwd.h"
 #include "damage.h"
 #include "enums.h" // point
@@ -44,13 +46,12 @@
 #include "value_ptr.h"
 #include "weighted_list.h"
 
-// IWYU pragma: no_forward_declare std::hash
-struct item_activation_choices;
-
 class Character;
 class Item_factory;
 class Trait_group;
 class map;
+// IWYU pragma: no_forward_declare std::hash
+struct item_activation_choices;
 template <typename E> struct enum_traits;
 
 namespace cata::lua_platform
@@ -1766,6 +1767,7 @@ struct itype {
         unsigned light_emission = 0;   // Exactly the same as item_tags LIGHT_*, this is for lightmap.
 
         nc_color color = c_white; // Color on the map (color.h)
+        std::optional<color_grading_mask> color_grading;
 
         /**
         * How much insulation this item provides, as a vehicle base part.

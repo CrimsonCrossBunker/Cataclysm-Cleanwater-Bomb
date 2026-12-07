@@ -2,8 +2,11 @@
 #ifndef CATA_SRC_DYNAMIC_TILE_VIEW_H
 #define CATA_SRC_DYNAMIC_TILE_VIEW_H
 
+#include <optional>
 #include <string>
 #include <vector>
+
+#include "color_grading_mask.h"
 
 // Values captured by the world owner. Context metadata selection and sprite
 // submission can retain these without retaining a field, item or maptile.
@@ -31,6 +34,7 @@ struct item_layer_view {
     std::string variant;
     int seed = 0;
     bool same_type_as_uppermost = false;
+    std::optional<color_grading_mask> color_grading;
 };
 
 #endif // CATA_SRC_DYNAMIC_TILE_VIEW_H

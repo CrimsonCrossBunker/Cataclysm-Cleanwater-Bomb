@@ -20,6 +20,7 @@
 #include "calendar.h"
 #include "cata_lazy.h"
 #include "character_id.h"
+#include "color_grading_mask.h"
 #include "compatibility.h"
 #include "coordinates.h"
 #include "damage.h"
@@ -1340,6 +1341,9 @@ class Creature : public viewer
          *
          */
         std::string replace_with_npc_name( std::string input ) const;
+
+        std::optional<color_grading_mask> get_color_grading_mask() const;
+        void set_color_grading_mask( const std::optional<color_grading_mask> &mask );
         /**
          * Returns the location of the creature in map square coordinates (the most detailed
          * coordinate system), relative to a fixed global point of origin.
@@ -1386,6 +1390,7 @@ class Creature : public viewer
 
     private:
         int pain;
+        std::optional<color_grading_mask> color_grading_override;
         // calculate how well the projectile hits
         double accuracy_projectile_attack( const int &speed, const double &missed_by ) const;
         // what bodypart does the projectile hit

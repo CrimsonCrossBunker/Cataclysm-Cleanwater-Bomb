@@ -266,6 +266,14 @@ List of scenttype_id ignored by this monster. scent_types are defined in scent_t
 
 Symbol and color representing monster in-game. The symbol must be a UTF-8 string, that is exactly one console cell width (may be several Unicode characters). See [COLOR.md](/doc/user-guides/COLOR.md) for details.
 
+## "color_grading_mask"
+(object, optional)
+
+Optional sprite RGB grading and opacity mask. The console `color` above remains
+unchanged. See [Item and creature color grading](../TILESET.md#item-and-creature-color-grading)
+for accepted members, `copy-from` rules, Lua overrides, and frozen-monster
+fallback grading.
+
 ## "material"
 (array of strings, optional)
 

@@ -1,7 +1,11 @@
 #include "lua_platform_values.h"
+
 #include <algorithm>
 #include <optional>
 #include <vector>
+
+#include "color_grading_mask.h"
+#include "hsv_color.h"
 #include "lua_platform_bindings_coords.h"
 #include "math_parser_diag_value.h"
 
@@ -10,16 +14,18 @@ extern "C" {
 #include <lua.h>
 }
 #endif
-#include <lua_platform_state.h>
 #include <coordinates.h>
+#include <lua_platform_state.h>
 #include <point.h>
 #include <cmath>
 #include <cstdint>
+#include <locale>
 #include <map>
+#include <sstream>
 #include <stdexcept>
+#include <type_traits>
 #include <utility>
 #include <variant>
-#include <type_traits>
 
 namespace cata::lua_platform
 {
@@ -34,6 +40,130 @@ sol::optional<sol::table> read_optional_table(
         throw std::invalid_argument( description + " must be a table or nil" );
     }
     return value.as<sol::table>();
+}
+
+namespace
+{
+
+std::uint8_t read_lua_rgb_channel( const sol::table &rgb, int index,
+                                   const std::string &description )
+{
+    const sol::object component = rgb[index];
+    if( component.get_type() != sol::type::number ) {
+        throw std::invalid_argument( description +
+                                     " RGB channels must be integers from 0 to 255" );
+    }
+    const double number = component.as<double>();
+    if( !std::isfinite( number ) || number < 0.0 || number > 255.0 ||
+        std::floor( number ) != number ) {
+        throw std::invalid_argument( description +
+                                     " RGB channels must be integers from 0 to 255" );
+    }
+    return static_cast<std::uint8_t>( number );
+}
+
+float read_lua_fraction( const sol::table &table, const std::string &key,
+                         const std::string &description )
+{
+    const sol::object component = table[key];
+    if( !component.valid() || component.get_type() == sol::type::nil ) {
+        return 1.0f;
+    }
+    if( component.get_type() != sol::type::number ) {
+        throw std::invalid_argument( std::string( description ).append( " " ).append( key ).append(
+                                         " must be a number from 0 to 1" ) );
+    }
+    const double number = component.as<double>();
+    if( !std::isfinite( number ) || number < 0.0 || number > 1.0 ) {
+        throw std::invalid_argument( std::string( description ).append( " " ).append( key ).append(
+                                         " must be a finite number from 0 to 1" ) );
+    }
+    return static_cast<float>( number );
+}
+
+} // namespace
+
+std::optional<color_grading_mask> color_grading_mask_from_lua(
+    const sol::object &value, const std::string &description )
+{
+    const sol::optional<sol::table> input = read_optional_table( value, description );
+    if( !input ) {
+        return std::nullopt;
+    }
+    const sol::table &table = *input;
+    for( const auto &entry : table ) {
+        if( entry.first.get_type() != sol::type::string ) {
+            throw std::invalid_argument( description + " keys must be strings" );
+        }
+        const std::string key = entry.first.as<std::string>();
+        if( key != "color" && key != "intensity" && key != "opacity" ) {
+            throw std::invalid_argument( std::string( description ).append( " has an unknown member: " ).append(
+                                             key ) );
+        }
+    }
+    color_grading_mask mask;
+    const sol::object color = table["color"];
+    if( color.valid() && color.get_type() != sol::type::nil ) {
+        if( color.get_type() == sol::type::string ) {
+            mask.color = color_grading_mask::parse_color( color.as<std::string>() );
+            if( !mask.color ) {
+                throw std::invalid_argument( description + " color must be opaque RGB" );
+            }
+        } else if( color.get_type() == sol::type::table ) {
+            const sol::table rgb = color.as<sol::table>();
+            std::size_t entries = 0;
+            for( const auto &entry : rgb ) {
+                if( entry.first.get_type() != sol::type::number ) {
+                    throw std::invalid_argument( description + " color must have three RGB channels" );
+                }
+                const double key = entry.first.as<double>();
+                if( key != 1.0 && key != 2.0 && key != 3.0 ) {
+                    throw std::invalid_argument( description + " color must have three RGB channels" );
+                }
+                ++entries;
+            }
+            if( entries != 3 ) {
+                throw std::invalid_argument( description + " color must have three RGB channels" );
+            }
+            mask.color = RGBColor{
+                read_lua_rgb_channel( rgb, 1, description ),
+                read_lua_rgb_channel( rgb, 2, description ),
+                read_lua_rgb_channel( rgb, 3, description ),
+                255
+            };
+        } else {
+            throw std::invalid_argument( description + " color must be a color string or RGB array" );
+        }
+    }
+    mask.intensity = read_lua_fraction( table, "intensity", description );
+    mask.opacity = read_lua_fraction( table, "opacity", description );
+    return mask;
+}
+
+sol::object color_grading_mask_to_lua(
+    sol::state_view lua, const std::optional<color_grading_mask> &mask )
+{
+    if( !mask ) {
+        return sol::make_object( lua, sol::nil );
+    }
+    sol::table result = lua.create_table();
+    if( mask->color ) {
+        result["color"] = mask->color->to_hex();
+    }
+    result["intensity"] = mask->intensity;
+    result["opacity"] = mask->opacity;
+    return sol::make_object( lua, result );
+}
+
+std::string color_grading_mask_fingerprint( const color_grading_mask &mask )
+{
+    std::ostringstream value;
+    value.imbue( std::locale::classic() );
+    if( mask.color ) {
+        value << mask.color->to_hex();
+    }
+    value << ':' << std::hexfloat << mask.intensity << ':' << mask.opacity;
+    return value.str();
 }
 
 namespace

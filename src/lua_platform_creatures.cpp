@@ -1,13 +1,15 @@
 #if CATA_ENABLE_LUA_PLATFORM
 
 #include "lua_platform_creatures.h"
-#include "lua_platform_values.h"
 
 #include <character_attire.h>
 #include <character_id.h>
 #include <enum_traits.h>
 #include <enums.h>
 #include <item_location.h>
+
+#include "lua_platform_values.h"
+
 extern "C" {
 #include <lua.h>
 }
@@ -59,15 +61,15 @@ extern "C" {
 #include "lua_platform_items.h"
 #include "magic.h"
 #include "magic_enchantment.h"
-#include "martialarts.h"
 #include "map.h"
+#include "martialarts.h"
 #include "memory_fast.h"
 #include "mongroup.h"
 #include "monster.h"
-#include "npctalk.h"
 #include "move_mode.h"
 #include "mtype.h"
 #include "npc.h"
+#include "npctalk.h"
 #include "overmapbuffer.h"
 #include "profession.h"
 #include "rng.h"
@@ -76,10 +78,10 @@ extern "C" {
 #include "uilist.h"
 #include "units.h"
 #include "vehicle.h"
+#include "viewer.h"
 #include "vpart_position.h"
 #include "weather.h"
 #include "widget.h"
-#include "viewer.h"
 
 static const json_character_flag json_flag_MUTATION_THRESHOLD( "MUTATION_THRESHOLD" );
 static const json_character_flag json_flag_SEESLEEP( "SEESLEEP" );
@@ -288,6 +290,8 @@ sol::table snapshot_creature(
     result["kind"] = creature_kind( creature );
     result["name"] = creature.get_name();
     result["display_name"] = creature.disp_name();
+    result["color_grading_mask"] = color_grading_mask_to_lua( lua,
+                                   creature.get_color_grading_mask() );
     result["position"] = script_tripoint_coord::from_native(
                              coords::origin::abs, coords::scale::map_square,
                              position.raw() );
@@ -4408,6 +4412,36 @@ void install_creature_api(
         return creature_snapshot_result(
                    lua_state, handle, current_runtime_generation(),
                    current_world_generation() );
+    } );
+    creatures.set_function(
+        "get_color_grading_mask",
+        [current_runtime_generation, current_world_generation, require_read](
+    sol::this_state lua_state, const game_handle & handle ) {
+        require_read();
+        sol::state_view state( lua_state );
+        const native_handle_result<Creature> resolved = handle.resolve_creature(
+                    current_runtime_generation(), current_world_generation() );
+        if( !resolved ) {
+            return make_game_error_result( state, *resolved.error );
+        }
+        return make_game_value_result( state, color_grading_mask_to_lua(
+                                           state, resolved.value->get_color_grading_mask() ) );
+    } );
+    creatures.set_function(
+        "set_color_grading_mask",
+        [current_runtime_generation, current_world_generation, require_write](
+    sol::this_state lua_state, const game_handle & handle, const sol::object & mask ) {
+        require_write();
+        sol::state_view state( lua_state );
+        const native_handle_result<Creature> resolved = handle.resolve_creature(
+                    current_runtime_generation(), current_world_generation() );
+        if( !resolved ) {
+            return make_game_error_result( state, *resolved.error );
+        }
+        resolved.value->set_color_grading_mask( color_grading_mask_from_lua(
+                mask, "services.creatures.set_color_grading_mask" ) );
+        return make_game_value_result( state, color_grading_mask_to_lua(
+                                           state, resolved.value->get_color_grading_mask() ) );
     } );
     creatures.set_function(
         "nearby",

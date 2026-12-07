@@ -23,7 +23,7 @@ layout(set = 3, binding = 0) uniform FragUBO {
     vec4 nv_params;     // x = 1 in a night vision frame (v_color.a then carries
                         // the tile light), y = night floor, z = overexpose start
     vec4 cursor_params; // xy = cursor in top-left screen UV, z = mask enabled
-    vec4 effect_params; // xy = cursor ellipse radii, z = inverse full wall height
+    vec4 effect_params; // xy = cursor ellipse radii, z = inverse wall height
 };
 
 layout(location = 0) in vec4 v_color;
@@ -32,6 +32,7 @@ layout(location = 2) in float v_flags;
 layout(location = 3) in float v_shade;
 layout(location = 4) in vec3 v_world;
 layout(location = 5) in vec2 v_screen;
+layout(location = 6) in float v_opacity;
 
 layout(location = 0) out vec4 out_color;
 
@@ -107,6 +108,7 @@ void main()
 
     bool textured = ( flags & 1 ) != 0;
     bool no_discard = ( flags & 2 ) != 0;
+    bool translucent = ( flags & 16384 ) != 0;
     // Alpha is an internal composite mask, not visible transparency. Distant
     // structural LOD and creature relations use distinct, exactly representable
     // values in the R8 offscreen target; the composite restores full opacity.
@@ -120,10 +122,11 @@ void main()
     } else if( ( flags & 8192 ) != 0 ) {
         composite_alpha = 0.75;
     }
-    vec4 sampled = vec4( 1.0 );
+    vec4 sampled = vec4( 1.0, 1.0, 1.0, v_opacity );
     if( textured ) {
         sampled = texture( atlas_tex, v_uv );
-        if( !no_discard && sampled.a < 0.1 ) {
+        sampled.a *= v_opacity;
+        if( !no_discard && !translucent && sampled.a < 0.1 ) {
             discard;
         }
         // field layers: bit7 (128) renders translucent pixels as a screen-door
@@ -132,6 +135,12 @@ void main()
         if( ( flags & 128 ) != 0 && sampled.a < 0.9 && hash > sampled.a ) {
             discard;
         }
+    }
+    if( translucent ) {
+        if( sampled.a <= 0.0 ) {
+            discard;
+        }
+        composite_alpha = sampled.a;
     }
     vec3 rgb = v_color.rgb * sampled.rgb;
     // remembered terrain (bit6): 2D draws the map-memory overlay unlit, colored
@@ -150,7 +159,7 @@ void main()
     // face shade still shapes the surface. v_color.a carries the tile light in
     // an NV frame instead of the saturation
     if( nv_params.x > 0.5 ) {
-        vec3 base = textured ? sampled.rgb : v_color.rgb;
+        vec3 base = textured && ( flags & 32768 ) == 0 ? sampled.rgb : rgb;
         float light = clamp( v_color.a, 0.0, 1.0 );
         float av = ( base.r + base.g + base.b ) / 3.0;
         float night = min( av * ( av * 0.75 + 64.0 / 255.0 ) + 16.0 / 255.0, 1.0 );

@@ -87,6 +87,7 @@ class known_magic;
 class ma_technique;
 class map;
 class mission;
+struct color_grading_mask;
 struct item_activation_choices;
 
 namespace debug_menu
@@ -2716,7 +2717,8 @@ class Character : public Creature, public visitable
          *
          * Only required for rendering.
          */
-        std::vector < std::pair < std::string, std::string>> get_overlay_ids() const;
+        std::vector < std::pair < std::string, std::string>> get_overlay_ids(
+                    std::vector<std::optional<color_grading_mask>> *masks = nullptr ) const;
         /**
          * Returns a list of the IDs of overlays on this character if the character has override look mutations
          * sorted from "lowest" to "highest".

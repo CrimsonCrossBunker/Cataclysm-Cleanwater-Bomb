@@ -3,6 +3,7 @@
 #include <body_part_set.h>
 #include <bodypart.h>
 #include <color.h>
+#include <color_grading_mask.h>
 #include <item.h>
 #include <item_location.h>
 #include <ret_val.h>
@@ -1879,7 +1880,8 @@ bool outfit::can_pickVolume( const item &it, const bool ignore_pkt_settings,
 }
 
 static void add_overlay_id_or_override( const item &item,
-                                        std::vector<std::pair<std::string, std::string>> &overlay_ids )
+                                        std::vector<std::pair<std::string, std::string>> &overlay_ids,
+                                        std::vector<std::optional<color_grading_mask>> *masks )
 {
     if( item.has_var( "sprite_override" ) ) {
         overlay_ids.emplace_back( "worn_" + item.get_var( "sprite_override" ),
@@ -1888,18 +1890,22 @@ static void add_overlay_id_or_override( const item &item,
         const std::string variant = item.has_itype_variant() ? item.itype_variant().id : "";
         overlay_ids.emplace_back( "worn_" + item.typeId().str(), variant );
     }
+    if( masks ) {
+        masks->push_back( item.get_color_grading_mask() );
+    }
 }
 
-void outfit::get_overlay_ids( std::vector<std::pair<std::string, std::string>> &overlay_ids ) const
+void outfit::get_overlay_ids( std::vector<std::pair<std::string, std::string>> &overlay_ids,
+                              std::vector<std::optional<color_grading_mask>> *masks ) const
 {
     // TODO: worry about correct order of clothing overlays
     for( const item &worn_item : worn ) {
         if( worn_item.has_flag( json_flag_HIDDEN ) ) {
             continue;
         }
-        add_overlay_id_or_override( worn_item, overlay_ids );
+        add_overlay_id_or_override( worn_item, overlay_ids, masks );
         for( const item *ablative : worn_item.all_ablative_armor() ) {
-            add_overlay_id_or_override( *ablative, overlay_ids );
+            add_overlay_id_or_override( *ablative, overlay_ids, masks );
         }
     }
 }

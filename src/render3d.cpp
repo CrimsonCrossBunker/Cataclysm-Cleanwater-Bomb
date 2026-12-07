@@ -40,8 +40,10 @@
 #include "cata_tiles.h"
 #include "character.h"
 #include "color.h"
+#include "color_grading_mask.h"
 #include "coordinates.h"
 #include "creature.h"
+#include "creature_render_view.h"
 #include "creature_tracker.h"
 #include "current_map.h"
 #include "debug.h"
@@ -51,8 +53,10 @@
 #include "font_loader.h"
 #include "game.h"
 #include "game_constants.h"
+#include "hsv_color.h"
 #include "iexamine.h"
 #include "item.h"
+#include "itype.h"
 #include "level_cache.h"
 #include "lightmap.h"
 #include "line.h"
@@ -228,6 +232,9 @@ enum draw_mode : int {
     // this is mode 4.
     MODE_LINEQUAD_DECAL = 7
 };
+
+constexpr int INST_FLAG_TRANSLUCENT = 1 << 14;
+constexpr int INST_FLAG_SOURCE_RGB = 1 << 15;
 
 struct mat4 {
     // column-major, matching GLSL's default layout
@@ -606,6 +613,7 @@ struct context {
     // same pipeline with depth write OFF for MODE_FLATQUAD_DECAL (vehicle
     // decals): coplanar decals resolve by painter's order instead of z-fighting
     SDL_GPUGraphicsPipeline *pipeline_decal = nullptr;
+    SDL_GPUGraphicsPipeline *pipeline_translucent = nullptr;
     SDL_GPUGraphicsPipeline *sky_pipeline = nullptr; // far-depth background pass after the world
     cata_shader::shader tilt_shift_shader;
     cata_shader::render_state tilt_shift_state;
@@ -1030,6 +1038,10 @@ void context::teardown()
             SDL_ReleaseGPUGraphicsPipeline( device, pipeline_decal );
             pipeline_decal = nullptr;
         }
+        if( pipeline_translucent ) {
+            SDL_ReleaseGPUGraphicsPipeline( device, pipeline_translucent );
+            pipeline_translucent = nullptr;
+        }
         if( sky_pipeline ) {
             SDL_ReleaseGPUGraphicsPipeline( device, sky_pipeline );
             sky_pipeline = nullptr;
@@ -1341,9 +1353,20 @@ bool probe( SDL_Renderer *renderer )
     // draw order — painter's algorithm, exactly what 2D does
     pi.depth_stencil_state.enable_depth_write = false;
     g_ctx.pipeline_decal = SDL_CreateGPUGraphicsPipeline( device, &pi );
+    color_desc.blend_state.enable_color_write_mask = true;
+    color_desc.blend_state.color_write_mask = SDL_GPU_COLORCOMPONENT_R |
+            SDL_GPU_COLORCOMPONENT_G | SDL_GPU_COLORCOMPONENT_B;
+    color_desc.blend_state.enable_blend = true;
+    color_desc.blend_state.src_color_blendfactor = SDL_GPU_BLENDFACTOR_SRC_ALPHA;
+    color_desc.blend_state.dst_color_blendfactor = SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA;
+    color_desc.blend_state.color_blend_op = SDL_GPU_BLENDOP_ADD;
+    color_desc.blend_state.src_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE;
+    color_desc.blend_state.dst_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ZERO;
+    color_desc.blend_state.alpha_blend_op = SDL_GPU_BLENDOP_ADD;
+    g_ctx.pipeline_translucent = SDL_CreateGPUGraphicsPipeline( device, &pi );
     SDL_ReleaseGPUShader( device, vs );
     SDL_ReleaseGPUShader( device, fs );
-    if( !g_ctx.pipeline || !g_ctx.pipeline_decal ) {
+    if( !g_ctx.pipeline || !g_ctx.pipeline_decal || !g_ctx.pipeline_translucent ) {
         DebugLog( D_ERROR, DC_ALL ) << "render3d: pipeline creation failed: " << SDL_GetError();
         write_status( "unavailable: pipeline creation failed: " + std::string( SDL_GetError() ) );
         g_ctx.teardown();
@@ -1590,6 +1613,22 @@ void terrain_color( const int id, float &r, float &g, float &b )
     b = gray + ( bb - gray ) * 0.55f;
 }
 
+void grade_fallback_color( const std::optional<color_grading_mask> &mask,
+                           float &r, float &g, float &b )
+{
+    if( !mask || !mask->active() ) {
+        return;
+    }
+    const RGBColor graded = mask->apply( RGBColor{
+        static_cast<uint8_t>( std::lround( r * 255.0f ) ),
+        static_cast<uint8_t>( std::lround( g * 255.0f ) ),
+        static_cast<uint8_t>( std::lround( b * 255.0f ) ), 255
+    } );
+    r = graded.r / 255.0f;
+    g = graded.g / 255.0f;
+    b = graded.b / 255.0f;
+}
+
 // SDL_Texture -> its backing GPU texture (same pattern as cata_shader.cpp's
 // gpu_texture_of; valid because our renderer is always the GPU-backed one)
 SDL_GPUTexture *gpu_texture_of( SDL_Texture *texture )
@@ -1624,6 +1663,10 @@ struct sprite_info {
     // connection sub-sprites (road/roof corners and edges) have genuinely
     // transparent regions that must alpha-cutout instead of rendering black
     bool has_transparency = false;
+    bool translucent = false;
+    bool frozen_fallback = false;
+    float opacity = 1.0f;
+    bool vertex_color_is_source = false;
 };
 
 bool fill_sprite_info( const texture_draw_data &d, sprite_info &out )
@@ -1984,11 +2027,21 @@ void retain_frame_texture( const std::shared_ptr<SDL_Texture> &texture )
 bool lookup_sprite_layers_3d( cata_tiles *tiles, const std::string &id,
                               const TILE_CATEGORY cat, const tripoint_bub_ms &p,
                               const int subtile, const int rota, const bool force_rota,
-                              sprite_lookup_3d &out, const std::string &variant = "" )
+                              sprite_lookup_3d &out, const std::string &variant = "",
+                              const std::optional<color_grading_mask> &requested_mask = std::nullopt,
+                              bool frozen_fallback = false )
 {
     out = sprite_lookup_3d{};
     if( !tiles ) {
         return false;
+    }
+    std::optional<color_grading_mask> mask = requested_mask;
+    if( cat == TILE_CATEGORY::TERRAIN ) {
+        const ter_str_id type( id );
+        mask = type.is_valid() ? type->color_grading : std::nullopt;
+    } else if( cat == TILE_CATEGORY::FURNITURE ) {
+        const furn_str_id type( id );
+        mask = type.is_valid() ? type->color_grading : std::nullopt;
     }
 
     const std::shared_ptr<const tileset> &current_tileset = tiles->get_tileset_3d();
@@ -2001,7 +2054,8 @@ bool lookup_sprite_layers_3d( cata_tiles *tiles, const std::string &id,
                            static_cast<int>( season_of_year( calendar::turn ) ) +
                            season_type::NUM_SEASONS *static_cast<int>( foliage_season_of_year( calendar::turn ) ) };
     sprite_lookup_cache &cache = sprite_cache();
-    if( const auto it = cache.find( key ); it != cache.end() ) {
+    const bool graded = ( mask && mask->active() ) || frozen_fallback || variant == "frozen";
+    if( const auto it = cache.find( key ); !graded && it != cache.end() ) {
         cached_sprite_lookup_3d &cached = *it->second;
         out = cached.value;
         if( g_recording_slot && cached.retained_serial != g_recording_slot->serial ) {
@@ -2015,7 +2069,7 @@ bool lookup_sprite_layers_3d( cata_tiles *tiles, const std::string &id,
 
     sprite_layers_3d layers;
     tiles->resolve_sprite_layers_3d( id, cat, p, subtile, rota, force_rota, layers,
-                                     variant );
+                                     variant, mask, frozen_fallback );
     retain_frame_texture( layers.fg_owner );
     retain_frame_texture( layers.bg_owner );
     out.multitile = layers.multitile;
@@ -2034,7 +2088,9 @@ bool lookup_sprite_layers_3d( cata_tiles *tiles, const std::string &id,
     if( layers.bg ) {
         out.bg_tex = fill_sprite_info( *layers.bg, out.bg );
     }
-    if( ( layers.fg_found || layers.bg_found ) && layers.fg_variant_count <= 1 &&
+    out.fg.translucent = out.bg.translucent = mask && mask->opacity < 1.0f;
+    out.fg.frozen_fallback = out.bg.frozen_fallback = layers.frozen_fallback;
+    if( !graded && ( layers.fg_found || layers.bg_found ) && layers.fg_variant_count <= 1 &&
         layers.bg_variant_count <= 1 ) {
         constexpr size_t max_entries = 65536;
         if( cache.size() >= max_entries ) {
@@ -2057,10 +2113,12 @@ bool lookup_sprite_layers_3d( cata_tiles *tiles, const std::string &id,
 // fg-only convenience: furniture, items, creatures, cursors, wall flanks
 bool lookup_sprite( cata_tiles *tiles, const std::string &id, const TILE_CATEGORY cat,
                     const tripoint_bub_ms &p, sprite_info &out, const int rot = 0,
-                    int *rot4_out = nullptr )
+                    int *rot4_out = nullptr, const std::string &variant = "",
+                    const std::optional<color_grading_mask> &mask = std::nullopt,
+                    bool frozen_fallback = false )
 {
     sprite_lookup_3d l;
-    lookup_sprite_layers_3d( tiles, id, cat, p, -1, rot, true, l );
+    lookup_sprite_layers_3d( tiles, id, cat, p, -1, rot, true, l, variant, mask, frozen_fallback );
     out = l.fg;
     out.offset = l.offset;
     if( rot4_out ) {
@@ -2166,13 +2224,17 @@ void push_instance( instance_sink out, const float dx, const float dy,
     // the offscreen alpha channel so tilt-shift never blurs detailed terrain
     // bit10: same-level wall — solid lower third, dithered fade, transparent top
     // bit11-13: hostile / neutral / friendly creature outline for the composite
-    // pad: side-strip v, or the run direction for MODE_LINEQUAD (0 = E-W)
+    // bit14: sprite alpha is visible opacity, drawn in the transparent pass
+    // bit15: vertex RGB is part of the source color (glyph fallback)
+    // pad: translucent billboard opacity, side-strip v, or MODE_LINEQUAD direction
     out.data[14] = ( spr.atlas ? 1.0f : 0.0f ) + ( no_discard ? 2.0f : 0.0f ) +
                    static_cast<float>( ( rota4 & 3 ) << 2 ) + ( side_strip ? 16.0f : 0.0f ) +
                    ( ghost ? 32.0f : 0.0f ) + ( memory ? 64.0f : 0.0f ) +
                    ( soft_alpha ? 128.0f : 0.0f ) + ( edge_skirt ? 256.0f : 0.0f ) +
-                   static_cast<float>( creature_relation );
-    out.data[15] = pad_value >= 0.0f ? pad_value
+                   static_cast<float>( creature_relation ) +
+                   ( spr.translucent ? static_cast<float>( INST_FLAG_TRANSLUCENT ) : 0.0f ) +
+                   ( spr.vertex_color_is_source ? static_cast<float>( INST_FLAG_SOURCE_RGB ) : 0.0f );
+    out.data[15] = pad_value >= 0.0f ? pad_value : spr.translucent ? spr.opacity
                    : ( side_strip ? spr.v1 - 0.02f * ( spr.v1 - spr.v0 ) : 0.0f );
 }
 
@@ -2433,9 +2495,9 @@ std::optional<std::pair<tripoint_bub_ms, point>> subtile_at_pixel( const point &
     const float ty = std::floor( wy );
     const tripoint_bub_ms tile = g_center + tripoint( static_cast<int>( tx ),
                                  static_cast<int>( ty ), 0 );
-    const int sx = std::clamp( static_cast<int>( std::floor( ( wx - tx ) * 8.0f ) ), 0, 7 );
-    const int sy = std::clamp( static_cast<int>( std::floor( ( wy - ty ) * 8.0f ) ), 0, 7 );
-    return std::make_pair( tile, point( sx, sy ) );
+    const point subtile( std::clamp( static_cast<int>( std::floor( ( wx - tx ) * 8.0f ) ), 0, 7 ),
+                         std::clamp( static_cast<int>( std::floor( ( wy - ty ) * 8.0f ) ), 0, 7 ) );
+    return std::make_pair( tile, subtile );
 }
 
 // 2D's nv_color_active: night vision devices worn and the green overlay not
@@ -2830,10 +2892,14 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
         traits.ground_sprite.u1 = traits.ground_sprite.gu1;
         traits.ground_sprite.v1 = traits.ground_sprite.gv1;
         traits.object_sprite = layers.fg;
-        const auto color_for = []( const sprite_info & spr )
+        const auto color_for = [&t]( const sprite_info & spr )
         {
             const float base = spr.atlas ? 1.0f : 0.45f;
-            return std::array<float, 3> { base * 0.78f, base * 0.88f, base };
+            std::array<float, 3> color{ base * 0.78f, base * 0.88f, base };
+            if( !spr.atlas ) {
+                grade_fallback_color( t.color_grading, color[0], color[1], color[2] );
+            }
+            return color;
         };
         traits.ground_color = color_for( traits.ground_sprite );
         traits.object_color = color_for( traits.object_sprite );
@@ -3071,6 +3137,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
             float fb = 1.0f;
             if( !ftex ) {
                 terrain_color( furn_id( fid ).to_i() * 31 + 7, fr, fg, fb );
+                grade_fallback_color( fid->color_grading, fr, fg, fb );
             }
             const float fw = FURN_QUAD_HEIGHT * std::clamp( fspr.aspect, 0.5f, 2.0f );
             const bool flat = flat_furniture( fid.obj() );
@@ -3220,6 +3287,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
         if( !ground_tex )
         {
             terrain_color( ter_int, gr, gg, gb );
+            grade_fallback_color( t.color_grading, gr, gg, gb );
         }
         if( plain_floor && !btex && !dtex && ground_spr.has_transparency )
         {
@@ -3254,6 +3322,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
         if( !ftex )
         {
             terrain_color( ter_int, or_, og, ob );
+            grade_fallback_color( t.color_grading, or_, og, ob );
         }
         // the wall sprite clamping a panel or backing a doorway's lintel:
         // consecutive doors/windows/openings are one run, scanned along the
@@ -3787,6 +3856,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                 float gb = tone.shade;
                 if( !ground_tex ) {
                     terrain_color( t.to_i(), gr, gg, gb );
+                    grade_fallback_color( t->color_grading, gr, gg, gb );
                     gr *= tone.shade;
                     gg *= tone.shade;
                     gb *= tone.shade;
@@ -3796,6 +3866,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                 float ob = tone.shade;
                 if( !ftex ) {
                     terrain_color( t.to_i(), or_, og, ob );
+                    grade_fallback_color( t->color_grading, or_, og, ob );
                     or_ *= tone.shade;
                     og *= tone.shade;
                     ob *= tone.shade;
@@ -4289,6 +4360,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                     float fb = tone.shade;
                     if( !ftex ) {
                         terrain_color( f.to_i() * 31 + 7, fr, fg, fb );
+                        grade_fallback_color( f->color_grading, fr, fg, fb );
                         fr *= tone.shade;
                         fg *= tone.shade;
                         fb *= tone.shade;
@@ -4331,39 +4403,54 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                     if( mt.get_item_count() > 0 ) {
                         const item &itm = mt.get_uppermost_item();
                         sprite_info ispr;
+                        const std::string variant = itm.has_itype_variant() ? itm.itype_variant().id : "";
+                        const std::optional<color_grading_mask> mask = itm.get_color_grading_mask();
                         bool itex = lookup_sprite( tiles, itm.typeId().str(), TILE_CATEGORY::ITEM,
-                                                   p, ispr );
+                                                   p, ispr, 0, nullptr, variant, mask );
                         float ir = tone.shade;
                         float ig = tone.shade;
                         float ib = tone.shade;
-                        if( !itex && g_ctx.glyph_tex ) {
-                            // sprite-less item: its ASCII symbol tinted with the
-                            // item's own color (curses-style fallback) instead of
-                            // a white blob
-                            const std::string &sym = itm.symbol();
-                            const uint32_t cp = sym.empty() ? '?'
-                                                : static_cast<unsigned char>( sym[0] );
-                            const int gc = ( cp > 32 && cp <= 126 ) ? static_cast<int>( cp ) - 32
-                                           : '?' - 32;
-                            ispr.atlas = g_ctx.glyph_tex;
-                            ispr.u0 = ( gc % 16 ) * g_ctx.glyph_cell_w /
-                                      static_cast<float>( g_ctx.glyph_atlas_w );
-                            const int glyph_row = gc / 16;
-                            ispr.v0 = glyph_row * g_ctx.glyph_cell_h /
-                                      static_cast<float>( g_ctx.glyph_atlas_h );
-                            ispr.u1 = ispr.u0 + g_ctx.glyph_cell_w /
-                                      static_cast<float>( g_ctx.glyph_atlas_w );
-                            ispr.v1 = ispr.v0 + g_ctx.glyph_cell_h /
-                                      static_cast<float>( g_ctx.glyph_atlas_h );
-                            ispr.aspect = g_ctx.glyph_cell_h > 0
-                                          ? static_cast<float>( g_ctx.glyph_cell_w ) / g_ctx.glyph_cell_h
-                                          : 1.0f;
-                            ispr.base_drop = 0.0f;
-                            itex = true;
-                            const ImVec4 ic = itm.color();
-                            ir = ic.x * tone.shade;
-                            ig = ic.y * tone.shade;
-                            ib = ic.z * tone.shade;
+                        if( !itex ) {
+                            ispr.opacity = mask ? mask->opacity : 1.0f;
+                            ispr.translucent = ispr.opacity < 1.0f;
+                            ispr.vertex_color_is_source = true;
+                            ImVec4 ic( 1.0f, 1.0f, 1.0f, 1.0f );
+                            if( g_ctx.glyph_tex ) {
+                                const std::string &sym = itm.symbol();
+                                const uint32_t cp = sym.empty() ? '?'
+                                                    : static_cast<unsigned char>( sym[0] );
+                                const int gc = ( cp > 32 && cp <= 126 ) ? static_cast<int>( cp ) - 32
+                                               : '?' - 32;
+                                ispr.atlas = g_ctx.glyph_tex;
+                                ispr.u0 = ( gc % 16 ) * g_ctx.glyph_cell_w /
+                                          static_cast<float>( g_ctx.glyph_atlas_w );
+                                const int glyph_row = gc / 16;
+                                ispr.v0 = glyph_row * g_ctx.glyph_cell_h /
+                                          static_cast<float>( g_ctx.glyph_atlas_h );
+                                ispr.u1 = ispr.u0 + g_ctx.glyph_cell_w /
+                                          static_cast<float>( g_ctx.glyph_atlas_w );
+                                ispr.v1 = ispr.v0 + g_ctx.glyph_cell_h /
+                                          static_cast<float>( g_ctx.glyph_atlas_h );
+                                ispr.aspect = g_ctx.glyph_cell_h > 0
+                                              ? static_cast<float>( g_ctx.glyph_cell_w ) / g_ctx.glyph_cell_h
+                                              : 1.0f;
+                                ispr.base_drop = 0.0f;
+                                itex = true;
+                                ic = itm.color();
+                            }
+                            if( mask ) {
+                                const RGBColor source{ static_cast<uint8_t>( std::lround( ic.x * 255.0f ) ),
+                                                       static_cast<uint8_t>( std::lround( ic.y * 255.0f ) ),
+                                                       static_cast<uint8_t>( std::lround( ic.z * 255.0f ) ), 255 };
+                                const RGBColor graded = mask->apply( source );
+                                ic.x = graded.r / 255.0f;
+                                ic.y = graded.g / 255.0f;
+                                ic.z = graded.b / 255.0f;
+                            }
+                            const float shade = nv_tint ? 1.0f : tone.shade;
+                            ir = ic.x * shade;
+                            ig = ic.y * shade;
+                            ib = ic.z * shade;
                         }
                         const float iw = ITEM_HEIGHT * std::clamp( ispr.aspect, 0.5f, 2.0f );
                         // separate co-tile quads along the camera axis so items,
@@ -5190,6 +5277,9 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
         TILE_CATEGORY cat = TILE_CATEGORY::NONE;
         float size_scale = 1.0f;
         bool male = true;
+        std::string variant;
+        std::vector<std::optional<color_grading_mask>> overlay_masks;
+        const std::optional<color_grading_mask> mask = critter.get_color_grading_mask();
         std::vector<std::pair<std::string, std::string>> overlays;
         if( const monster *m = critter.as_monster() ) {
             sprite_id = m->type->id.str();
@@ -5200,7 +5290,10 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
             if( m->type->id.str() == "mon_skitterbot" ) {
                 size_scale = creature_size_scale( creature_size::small );
             }
-            overlays = m->get_overlay_ids();
+            overlays = m->get_overlay_ids( &overlay_masks );
+            if( m->is_weather_frozen() ) {
+                variant = "frozen";
+            }
         } else if( const Character *ch = critter.as_character() ) {
             size_scale = CHARACTER_SIZE_SCALE;
             male = ch->get_gender();
@@ -5211,7 +5304,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
             if( look_muts.empty() ) {
                 sprite_id = ch->is_npc() ? ( male ? "npc_male" : "npc_female" )
                             : ( male ? "player_male" : "player_female" );
-                overlays = ch->get_overlay_ids();
+                overlays = ch->get_overlay_ids( &overlay_masks );
             } else {
                 // 2D draws the mutation's override tile instead of a body and
                 // keeps only effect/move-mode overlays
@@ -5226,7 +5319,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
             return;
         }
         sprite_info cspr;
-        const bool ctex = lookup_sprite( tiles, sprite_id, cat, p, cspr );
+        const bool ctex = lookup_sprite( tiles, sprite_id, cat, p, cspr, 0, nullptr, variant, mask );
         const float ch = CREATURE_BASE_HEIGHT * size_scale;
         const float cw = ch * std::clamp( cspr.aspect, 0.4f, 2.5f );
         // canvas bottom of the body sprite, as the single-billboard path placed it
@@ -5262,7 +5355,8 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
         int layer = 0;
         int resolved = 0;
         std::string resolved_ids;
-        for( const std::pair<std::string, std::string> &overlay : overlays ) {
+        for( size_t i = 0; i < overlays.size(); ++i ) {
+            const std::pair<std::string, std::string> &overlay = overlays[i];
             if( count >= MAX_DRAW_INSTANCES ) {
                 return;
             }
@@ -5271,7 +5365,11 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                 continue;
             }
             sprite_info ospr;
-            if( !lookup_sprite( tiles, draw_id, TILE_CATEGORY::NONE, p, ospr ) ||
+            const bool icon = is_creature_overlay_icon( overlay.first );
+            const std::optional<color_grading_mask> overlay_mask = icon ? std::nullopt :
+                    i < overlay_masks.size() && overlay_masks[i] ? overlay_masks[i] : mask;
+            if( !lookup_sprite( tiles, draw_id, TILE_CATEGORY::NONE, p, ospr,
+                                0, nullptr, "", overlay_mask, !icon && cspr.frozen_fallback ) ||
                 ospr.px_h <= 0 || ospr.px_w <= 0 ) {
                 continue;
             }
@@ -5853,7 +5951,8 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
     // also skipped where the movement marker already sits: two slabs at the same
     // spot would z-fight, and the movement meaning wins there.
     if( !g_mouse_captured && g_game_cursors.empty() ) {
-        if( const std::optional<std::pair<tripoint_bub_ms, point>> hov = subtile_at_pixel( g_last_mouse ) ) {
+        if( const std::optional<std::pair<tripoint_bub_ms, point>> hov = subtile_at_pixel(
+                    g_last_mouse ) ) {
             if( !move_marker || *move_marker != hov->first ) {
                 std::optional<point> hov_sub;
                 const optional_vpart_position vp = here.veh_at( hov->first );
@@ -6171,6 +6270,9 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
     }
     frame_slot &slot = g_ctx.slots[slot_index];
     slot.texture_owners.clear();
+    if( tiles && tiles->get_tileset_3d() ) {
+        tiles->get_tileset_3d()->trim_tinted_tiles();
+    }
     g_recording_slot = &slot;
 
     // Main-thread frame workspace: clear logical contents but retain capacity.
@@ -6200,10 +6302,13 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
         SDL_Texture *atlas;
         int first_instance;
         int num_instances;
+        bool translucent = false;
     };
     static std::vector<draw_segment> segments;
+    static std::vector<decal_instance> translucent;
     static std::vector<float> inst;
     segments.clear();
+    translucent.clear();
     inst.clear();
     inst.reserve( count * INSTANCE_STRIDE / sizeof( float ) );
     for( size_t bucket_index = 0; bucket_index < bucket_count; ++bucket_index ) {
@@ -6211,10 +6316,26 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
         if( b.data.empty() ) {
             continue;
         }
-        segments.push_back( draw_segment{ b.mode, b.atlas,
-                                          static_cast<int>( inst.size() / ( INSTANCE_STRIDE / sizeof( float ) ) ),
-                                          static_cast<int>( b.data.size() / ( INSTANCE_STRIDE / sizeof( float ) ) ) } );
-        inst.insert( inst.end(), b.data.begin(), b.data.end() );
+        const int first = static_cast<int>( inst.size() / ( INSTANCE_STRIDE / sizeof( float ) ) );
+        constexpr size_t stride = INSTANCE_STRIDE / sizeof( float );
+        for( size_t offset = 0; offset < b.data.size(); offset += stride ) {
+            const float *const entry = b.data.data() + offset;
+            if( ( static_cast<int>( entry[14] ) & INST_FLAG_TRANSLUCENT ) != 0 ) {
+                decal_instance sprite;
+                sprite.mode = b.mode;
+                sprite.atlas = b.atlas;
+                std::copy_n( entry, stride, sprite.f );
+                sprite.sort_key = ( entry[0] - eye.x ) * g_basis_f.x +
+                                  ( entry[1] - eye.y ) * g_basis_f.y;
+                translucent.push_back( sprite );
+            } else {
+                inst.insert( inst.end(), entry, entry + stride );
+            }
+        }
+        const int size = static_cast<int>( inst.size() / stride ) - first;
+        if( size > 0 ) {
+            segments.push_back( draw_segment{ b.mode, b.atlas, first, size } );
+        }
     }
     // decals draw after every bucket segment, as one segment per run of
     // consecutive same-(mode, atlas) instances — the stream's push order is the
@@ -6254,6 +6375,25 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
                                           static_cast<int>( j - i ) } );
         for( size_t k = i; k < j; ++k ) {
             inst.insert( inst.end(), panels[k].f, panels[k].f + stride_floats );
+        }
+        i = j;
+    }
+
+    std::stable_sort( translucent.begin(), translucent.end(),
+    []( const decal_instance & a, const decal_instance & b ) {
+        return a.sort_key > b.sort_key;
+    } );
+    for( size_t i = 0; i < translucent.size(); ) {
+        size_t j = i + 1;
+        while( j < translucent.size() && translucent[j].atlas == translucent[i].atlas &&
+               translucent[j].mode == translucent[i].mode ) {
+            ++j;
+        }
+        segments.push_back( draw_segment{ translucent[i].mode, translucent[i].atlas,
+                                          static_cast<int>( inst.size() / stride_floats ),
+                                          static_cast<int>( j - i ), true } );
+        for( size_t k = i; k < j; ++k ) {
+            inst.insert( inst.end(), translucent[k].f, translucent[k].f + stride_floats );
         }
         i = j;
     }
@@ -6512,7 +6652,8 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
     SDL_GPUDepthStencilTargetInfo depth_target{};
     depth_target.texture = slot.depth_tex;
     depth_target.load_op = SDL_GPU_LOADOP_CLEAR;
-    depth_target.store_op = g_ctx.sky_pipeline ? SDL_GPU_STOREOP_STORE : SDL_GPU_STOREOP_DONT_CARE;
+    depth_target.store_op = g_ctx.sky_pipeline || !translucent.empty() ?
+                            SDL_GPU_STOREOP_STORE : SDL_GPU_STOREOP_DONT_CARE;
     depth_target.clear_depth = 1.0f;
 
     SDL_GPURenderPass *pass = SDL_BeginGPURenderPass( cmd, &color_target, 1, &depth_target );
@@ -6522,6 +6663,9 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
     inst_bind.offset = 0;
     SDL_GPUGraphicsPipeline *bound_pipeline = g_ctx.pipeline;
     for( const draw_segment &seg : segments ) {
+        if( seg.translucent ) {
+            continue;
+        }
         // decals draw with the depth-write-off pipeline: painter's order
         // (instance order = 2D's row order) resolves decal-vs-decal overlaps,
         // so coplanar vehicle part sprites can never z-fight
@@ -6583,12 +6727,39 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
         SDL_GPUDepthStencilTargetInfo sky_depth{};
         sky_depth.texture = slot.depth_tex;
         sky_depth.load_op = SDL_GPU_LOADOP_LOAD;
-        sky_depth.store_op = SDL_GPU_STOREOP_DONT_CARE;
+        sky_depth.store_op = translucent.empty() ? SDL_GPU_STOREOP_DONT_CARE : SDL_GPU_STOREOP_STORE;
         SDL_GPURenderPass *sky_pass = SDL_BeginGPURenderPass( cmd, &sky_target, 1, &sky_depth );
         SDL_BindGPUGraphicsPipeline( sky_pass, g_ctx.sky_pipeline );
         SDL_PushGPUFragmentUniformData( cmd, 0, &sky_ub, sizeof( sky_ub ) );
         SDL_DrawGPUPrimitives( sky_pass, 3, 1, 0, 0 );
         SDL_EndGPURenderPass( sky_pass );
+    }
+
+    if( !translucent.empty() && upload_ok ) {
+        color_target.load_op = SDL_GPU_LOADOP_LOAD;
+        depth_target.load_op = SDL_GPU_LOADOP_LOAD;
+        depth_target.store_op = SDL_GPU_STOREOP_DONT_CARE;
+        SDL_GPURenderPass *transparent_pass = SDL_BeginGPURenderPass( cmd, &color_target, 1,
+                                              &depth_target );
+        SDL_BindGPUGraphicsPipeline( transparent_pass, g_ctx.pipeline_translucent );
+        const SDL_GPUBufferBinding vbs[2] = { { g_ctx.quad_vb, 0 }, inst_bind };
+        SDL_BindGPUVertexBuffers( transparent_pass, 0, vbs, 2 );
+        uniforms.params = { static_cast<float>( MODE_BILLBOARD ), 0.0f, 0.0f, 0.0f };
+        SDL_PushGPUVertexUniformData( cmd, 0, &uniforms, sizeof( uniforms ) );
+        frag_ub.mask_params[3] = 0.0f;
+        SDL_PushGPUFragmentUniformData( cmd, 0, &frag_ub, sizeof( frag_ub ) );
+        for( const draw_segment &seg : segments ) {
+            if( !seg.translucent ) {
+                continue;
+            }
+            SDL_GPUTextureSamplerBinding binding{};
+            SDL_GPUTexture *const atlas_gpu = seg.atlas ? gpu_texture_of( seg.atlas ) : nullptr;
+            binding.texture = atlas_gpu ? atlas_gpu : g_ctx.fallback_tex;
+            binding.sampler = g_ctx.sampler;
+            SDL_BindGPUFragmentSamplers( transparent_pass, 0, &binding, 1 );
+            SDL_DrawGPUPrimitives( transparent_pass, 6, seg.num_instances, 0, seg.first_instance );
+        }
+        SDL_EndGPURenderPass( transparent_pass );
     }
 
     if( profile ) {

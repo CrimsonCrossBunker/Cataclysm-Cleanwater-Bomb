@@ -946,18 +946,135 @@ decompose.py creates a sufficient directory hierarchy and file names for a tiles
 It shouldn't be necessary to run decompose.py very often.  Legacy tilesets should only need to be converted to composite tilesets one time.
 
 
+## Item and creature color grading
+
+Item and monster definitions accept an optional `color_grading_mask` object to
+recolor their sprites and scale sprite alpha in the 2D and experimental 3D
+renderers. Grading runs on the source sprite before scene lighting, night
+vision, and map-memory shaders.
+
+```json
+"color_grading_mask": {
+  "color": "#64A0EB",
+  "intensity": 0.35,
+  "opacity": 0.8
+}
+```
+
+| Member | Default | Meaning |
+| --- | --- | --- |
+| `color` | Omitted | Opaque hex or named RGB color, or a three-channel `0..255` integer array such as `[100, 160, 235]`. Uses the vehicle-paint HSV recoloring pass to preserve source shading. Omitting `color` leaves RGB unchanged and applies only `opacity`. |
+| `intensity` | `1.0` | Finite number in `0..1` that blends the source RGB toward the recolored RGB (`0` keeps the source RGB). |
+| `opacity` | `1.0` | Finite number in `0..1` multiplied into each source pixel's alpha (`0` makes the sprite fully transparent). |
+
+Unknown members, out-of-range numbers, alpha-bearing colors, random `!` color
+selectors, and console color names such as `c_blue` fail validation; specify
+transparency via `opacity`. Each layer of a multi-layer sprite is graded
+separately rather than pre-composited before alpha scaling. In the experimental
+3D renderer, sprites with `opacity < 1` draw back-to-front in a color-only
+translucent pass, leaving the composite target's relation-outline and
+structural-LOD alpha tags untouched. When an item has no tile sprite, the 3D
+ASCII glyph fallback applies the same mask to its console glyph color and
+opacity.
+
+With `copy-from`, omitting `color_grading_mask` inherits the parent mask, `{}`
+sets an identity mask, `null` clears any inherited mask, and a new object
+replaces the inherited mask as a whole:
+
+- Items keep their own mask on the ground and when worn or wielded; equipment
+  without an explicit mask inherits its wearer's mask unless given `{}` to opt
+  out.
+- Mutation and bionic overlays inherit the creature's mask, whereas status
+  effect and movement-mode icons stay ungraded (including during frozen-monster
+  fallback).
+- When a creature copies another creature's appearance, the copying creature
+  keeps its own mask while copied equipment retains any masks defined on those
+  items.
+- Characters have no JSON type mask and receive masks only as runtime instance
+  overrides.
+
+Lua definitions built with `ccb.content.Item` and `ccb.content.Monster` accept
+the same mask as a table. For example, inside a content registration callback:
+
+```lua
+local ccb = require("ccb")
+ccb.content.add(ccb.content.Item {
+    id = "example_blue_rock",
+    copy_from = "rock",
+    name = "blue rock",
+    color_grading_mask = { color = "#64A0EB", intensity = 0.35, opacity = 0.8 },
+})
+```
+
+An item with `copy_from` inherits the parent mask if the option is omitted or
+`nil`. A supplied table replaces the whole mask; use `{}` for an identity mask.
+Monster registration and override use complete definitions, so omission
+leaves the type without a mask.
+
+For live instances, `ccb.services.items` and `ccb.services.creatures` provide
+`get_color_grading_mask(handle)` and `set_color_grading_mask(handle, mask)`,
+returning a `GameResult` with a detached table copy of the effective mask or
+`nil` (also exposed on item and creature snapshots when present). Setters accept
+the same fields as JSON; `nil` clears the instance override back to the type
+default, and `{}` sets an identity override. Instance overrides persist across
+save/load and prevent items with different overrides from stacking together.
+
+## Terrain and furniture color grading
+
+Terrain and furniture definitions accept `color_grading_mask` for type-level
+recoloring in the 2D and experimental 3D renderers:
+
+```json
+"color_grading_mask": { "color": "#64A0EB", "intensity": 0.35 }
+```
+
+`color` and `intensity` use the same validation and HSV recoloring as
+[item and creature masks](#item-and-creature-color-grading). `opacity` must be
+omitted or `1`; other values fail validation. The mask applies to the type's
+foreground and background sprites before lighting, night vision, and memory
+filtering, including when a sprite comes from `looks_like` or a subtile.
+Map-memory rendering uses the remembered type's mask. The 3D renderer also
+grades its untextured fallback colors and structural LOD materials.
+
+JSON `copy-from` follows the same mask inheritance rules: omission inherits,
+`null` clears the inherited mask, `{}` sets an identity mask, and an object
+replaces the whole mask. Opening, closing, or otherwise transforming a map tile
+selects the new type's mask.
+
+Lua definitions use the same option on `ccb.content.Furniture` and
+`ccb.content.Terrain`. For example, inside a content registration callback:
+
+```lua
+local ccb = require("ccb")
+local chair = ccb.content.Furniture {
+    id = "example_blue_chair",
+    name = "blue chair",
+    color = "blue",
+    symbol = "#",
+    move_cost_mod = 2,
+    color_grading_mask = { color = "#64A0EB", intensity = 0.35 },
+}
+ccb.content.add(chair)
+```
+
+`Terrain` takes the same mask option. Because Lua registration and override
+replace the complete type definition, an omitted or `nil` mask leaves that
+definition ungraded, and `{}` sets an explicit identity mask.
+
 ## Frozen monster variants
 
-A weather-frozen flesh zombie requests the existing tile variant named
-`frozen`. For example, supply a `mon_zombie_var_frozen` tile to replace
-`mon_zombie` while it is frozen. Mounted monster sprites can similarly provide
-`rid_<monster_id>_var_frozen`.
+A weather-frozen flesh zombie requests the `frozen` tile variant, such as
+`mon_zombie_var_frozen` for `mon_zombie` or `rid_<monster_id>_var_frozen` when
+mounted:
 
 ```json
 { "id": "mon_zombie_var_frozen", "fg": 1234 }
 ```
 
-Use an actual sprite index from your tileset in place of `1234`. The ordinary
-variant lookup and `looks_like` fallback remain in effect: an omitted frozen
-variant uses the normal monster tile. No duplicate base sprites are required.
-Living-animal hibernation and cold torpor do not request the frozen variant.
+Replace `1234` with a sprite index from your tileset. Standard variant lookup
+and `looks_like` fallback apply: when no dedicated `_var_frozen` tile resolves,
+the renderer reuses the normal monster sprite and applies a `#64A0EB` color
+grading mask at `0.35` intensity after any explicit creature or equipment-overlay
+mask. A resolved `_var_frozen` tile uses its own artwork without that fallback
+tint. Living-animal hibernation and cold torpor do not request the `frozen`
+variant.

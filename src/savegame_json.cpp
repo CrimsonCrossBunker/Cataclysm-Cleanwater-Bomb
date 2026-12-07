@@ -4423,6 +4423,8 @@ void item::io( Archive &archive, item_load_context context )
         return iv->id;
     };
     archive.io( "variant", _itype_variant, ivload, ivsave, false );
+    archive.io( "color_grading_mask", color_grading_override,
+                std::optional<color_grading_mask>() );
     archive.io( "light", light.luminance, nolight.luminance );
     archive.io( "light_width", light.width, nolight.width );
     archive.io( "light_dir", light.direction, nolight.direction );
@@ -5491,6 +5493,9 @@ void faction::serialize( JsonOut &json ) const
 void Creature::store( JsonOut &jsout ) const
 {
     jsout.member( "location", location );
+    if( color_grading_override ) {
+        jsout.member( "color_grading_mask", *color_grading_override );
+    }
 
     jsout.member( "moves", moves );
     jsout.member( "pain", pain );
@@ -5538,6 +5543,8 @@ void Creature::load( const JsonObject &jsin )
 {
     jsin.allow_omitted_members();
     jsin.read( "location", location );
+    color_grading_override.reset();
+    load_color_grading_mask( jsin, color_grading_override );
     jsin.read( "moves", moves );
     jsin.read( "pain", pain );
 

@@ -1,6 +1,7 @@
 ﻿#include "item.h"
 
 #include <cata_lazy.h>
+#include <color_grading_mask.h>
 #include <crafting_enums.h>
 #include <global_vars.h>
 #include <item_components.h>
@@ -38,8 +39,8 @@
 #include "character_martial_arts.h"
 #include "color.h"
 #include "coordinates.h"
-#include "craft_reservation.h"
 #include "craft_command.h"
+#include "craft_reservation.h"
 #include "creature.h"
 #include "debug.h"
 #include "effect.h" // for weed_msg
@@ -52,9 +53,6 @@
 #include "flat_set.h"
 #include "game.h"
 #include "game_constants.h"
-#include "iexamine.h"
-#include "smoking_rack.h"
-#include "mill.h"
 #include "item_category.h"
 #include "item_factory.h"
 #include "item_group.h"
@@ -73,6 +71,7 @@
 #include "martialarts.h"
 #include "material.h"
 #include "messages.h"
+#include "mill.h"
 #include "monster.h"
 #include "mtype.h"
 #include "mutation.h"
@@ -91,6 +90,7 @@
 #include "ret_val.h"
 #include "rng.h"
 #include "skill.h"
+#include "smoking_rack.h"
 #include "stomach.h"
 #include "string_formatter.h"
 #include "subbodypart.h"
@@ -107,6 +107,8 @@
 #include "weather_gen.h"
 #include "weather_type.h"
 #include "weighted_list.h"
+
+struct craft_result_state;
 
 namespace
 {
@@ -925,6 +927,10 @@ stacking_info item::stacks_with( const item &rhs, bool check_components, bool co
     }
     if( count_by_charges() && ( !container_type_pockets_empty() ||
                                 !rhs.container_type_pockets_empty() ) ) {
+        return {};
+    }
+
+    if( color_grading_override != rhs.color_grading_override ) {
         return {};
     }
 
@@ -3254,6 +3260,16 @@ bool item::has_itype_variant( bool check_option ) const
 const itype_variant_data &item::itype_variant() const
 {
     return *_itype_variant;
+}
+
+std::optional<color_grading_mask> item::get_color_grading_mask() const
+{
+    return color_grading_override ? color_grading_override : type->color_grading;
+}
+
+void item::set_color_grading_mask( const std::optional<color_grading_mask> &mask )
+{
+    color_grading_override = mask;
 }
 
 void item::set_itype_variant( const std::string &variant )

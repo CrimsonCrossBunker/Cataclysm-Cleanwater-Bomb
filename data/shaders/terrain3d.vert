@@ -12,7 +12,7 @@ layout(location = 4) in vec2 a_inst_uv0;    // atlas uv, top-left
 layout(location = 5) in vec2 a_inst_uv1;    // atlas uv, bottom-right
 layout(location = 6) in vec4 a_inst_color;  // rgb = light tint
 layout(location = 7) in float a_inst_flags; // bit0: textured; bit1: no cutout; bit2-3: top uv rotation; bit4: side strip; bit8: silhouette side
-layout(location = 8) in float a_inst_pad;   // bit4 mode: strip v coordinate (sprite bottom edge)
+layout(location = 8) in float a_inst_pad;   // strip v coordinate, fence axis, or translucent billboard opacity
 
 layout(set = 1, binding = 0) uniform UBO {
     mat4 mvp;
@@ -28,6 +28,7 @@ layout(location = 2) out float v_flags;
 layout(location = 3) out float v_shade;
 layout(location = 4) out vec3 v_world;
 layout(location = 5) out vec2 v_screen;
+layout(location = 6) out float v_opacity;
 
 void main()
 {
@@ -144,4 +145,6 @@ void main()
     v_uv = mix( a_inst_uv0, a_inst_uv1, uv_local );
     v_flags = a_inst_flags;
     v_shade = shade;
+    v_opacity = ( mode == 2 || mode == 3 ) && ( int( a_inst_flags + 0.5 ) & 16384 ) != 0
+                ? a_inst_pad : 1.0;
 }

@@ -14,6 +14,7 @@
 #include "behavior.h"
 #include "calendar.h"
 #include "color.h"
+#include "color_grading_mask.h"
 #include "damage.h"
 #include "enum_bitset.h"
 #include "magic.h"
@@ -568,6 +569,7 @@ struct mtype {
         int melee_training_cap;
 
         nc_color color = c_white;
+        std::optional<color_grading_mask> color_grading;
 
         std::optional<int> upgrade_multi_range;
 

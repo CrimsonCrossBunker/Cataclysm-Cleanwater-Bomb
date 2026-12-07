@@ -19,6 +19,7 @@
 #include "calendar.h"
 #include "cata_utility.h"
 #include "color.h"
+#include "color_grading_mask.h"
 #include "condition.h"
 #include "creature.h"
 #include "damage.h"
@@ -54,6 +55,8 @@ static const damage_type_id damage_bash( "bash" );
 static const harvest_id harvest_list_human( "human" );
 
 static const material_id material_flesh( "flesh" );
+
+static const species_id species_ZOMBIE( "ZOMBIE" );
 
 static const speed_description_id speed_description_DEFAULT( "DEFAULT" );
 
@@ -750,7 +753,6 @@ void MonsterGenerator::apply_species_attributes( mtype &mon )
 
 void MonsterGenerator::finalize_pathfinding_settings( mtype &mon )
 {
-    static const species_id species_ZOMBIE( "ZOMBIE" );
     mon.path_settings.allow_climb_vehicle_windows = mon.in_species( species_ZOMBIE ) &&
             mon.size <= creature_size::medium;
 
@@ -1042,6 +1044,7 @@ void mtype::load( const JsonObject &jo, const std::string_view src )
 
     optional( jo, was_loaded, "bodytype", bodytype );
     optional( jo, was_loaded, "color", color, nc_color_reader{}, c_white );
+    load_color_grading_mask( jo, color_grading );
     optional( jo, was_loaded, "volume", volume, units_bound_reader<units::volume> { 0_ml }, 62499_ml );
     optional( jo, was_loaded, "weight", weight, units_bound_reader<units::mass> { 0_gram },
               81499_gram );

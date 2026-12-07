@@ -6,15 +6,16 @@
 
 #include "avatar.h"
 #include "character.h"
+#include "color_grading_mask.h"
 #include "coordinates.h"
+#include "creature.h"
 #include "creature_tracker.h"
 #include "dialogue.h"
 #include "magic_enchantment.h"
 #include "map.h"
 #include "mapdata.h"
-#include "mtype.h"
-#include "creature.h"
 #include "monster.h"
+#include "mtype.h"
 #include "mutation.h"
 #include "npc.h"
 #include "pimpl.h"
@@ -32,11 +33,17 @@ int rotation_for( FacingDirection facing )
 }
 } // namespace
 
+bool is_creature_overlay_icon( const std::string &id )
+{
+    return id.compare( 0, 7, "effect_" ) == 0 || move_mode_id( id ).is_valid();
+}
+
 entity_render_view capture_character_render_view( const Character &ch,
         FacingDirection facing_override )
 {
     entity_render_view view;
     view.male = ch.get_gender();
+    view.color_grading = ch.get_color_grading_mask();
     view.rotation = rotation_for( facing_override == FacingDirection::NONE ? ch.facing :
                                   facing_override );
     const std::vector<trait_id> mutations = ch.get_functioning_mutations( true,
@@ -47,7 +54,7 @@ entity_render_view capture_character_render_view( const Character &ch,
         view.body = ch.is_npc() ? ( ch.get_gender() ? "npc_male" : "npc_female" ) :
                     ( ch.get_gender() ? "player_male" : "player_female" );
         view.category = "none";
-        view.overlays = ch.get_overlay_ids();
+        view.overlays = ch.get_overlay_ids( &view.overlay_masks );
     } else {
         const mutation_branch::OverrideLook &look = *mutations.front().obj().override_look;
         view.body = look.id;
@@ -62,7 +69,8 @@ entity_render_view capture_monster_overlay_view( const monster &mon )
     entity_render_view view;
     view.rotation = rotation_for( mon.facing );
     view.stack_overlays = true;
-    view.overlays = mon.get_overlay_ids();
+    view.color_grading = mon.get_color_grading_mask();
+    view.overlays = mon.get_overlay_ids( &view.overlay_masks );
     return view;
 }
 
@@ -77,6 +85,7 @@ std::optional<creature_render_view> capture_creature_render_view( const map &her
     if( !critter ) {
         return std::nullopt;
     }
+    view.color_grading = critter->get_color_grading_mask();
     const bool always_visible = critter->has_flag( mon_flag_ALWAYS_VISIBLE );
     const bool visible_branch = !invisible || always_visible;
     if( !visible_branch || !you.sees( here, *critter ) ) {
@@ -113,6 +122,7 @@ std::optional<creature_render_view> capture_creature_render_view( const map &her
             view.body.clear();
             if( const Character *ch = summoner->as_character() ) {
                 view.character = capture_character_render_view( *ch, mon->facing );
+                view.character->color_grading = view.color_grading;
                 view.character_result = true;
             }
             if( const monster *other = summoner->as_monster() ) {
@@ -123,6 +133,7 @@ std::optional<creature_render_view> capture_creature_render_view( const map &her
             view.body.clear();
             view.ridden_body.clear();
             view.character = capture_character_render_view( *get_avatar().as_character(), mon->facing );
+            view.character->color_grading = view.color_grading;
             // Retain the legacy copy-avatar branch's false result after drawing.
         }
         view.monster_overlays = capture_monster_overlay_view( *mon );
