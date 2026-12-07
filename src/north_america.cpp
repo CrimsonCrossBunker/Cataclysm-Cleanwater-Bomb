@@ -47,6 +47,9 @@
 
 static const dimension_id dimension_world_default( "default" );
 
+static const furn_str_id furn_f_region_water_plant( "f_region_water_plant" );
+static const furn_str_id furn_f_street_light( "f_street_light" );
+
 static const mtype_id mon_zombie_marine( "mon_zombie_marine" );
 static const mtype_id mon_zombie_marine_ca( "mon_zombie_marine_ca" );
 static const mtype_id mon_zombie_marine_mx( "mon_zombie_marine_mx" );
@@ -56,6 +59,19 @@ static const mtype_id mon_zombie_marine_upgrade_mx( "mon_zombie_marine_upgrade_m
 static const mtype_id mon_zombie_swat( "mon_zombie_swat" );
 static const mtype_id mon_zombie_swat_ca( "mon_zombie_swat_ca" );
 static const mtype_id mon_zombie_swat_mx( "mon_zombie_swat_mx" );
+
+static const oter_str_id oter_deep_rock( "deep_rock" );
+
+static const ter_str_id ter_t_grass( "t_grass" );
+static const ter_str_id ter_t_guardrail( "t_guardrail" );
+static const ter_str_id ter_t_rock( "t_rock" );
+static const ter_str_id ter_t_sidewalk( "t_sidewalk" );
+static const ter_str_id ter_t_swater_dp( "t_swater_dp" );
+static const ter_str_id ter_t_swater_sh( "t_swater_sh" );
+static const ter_str_id ter_t_water_dp( "t_water_dp" );
+static const ter_str_id ter_t_water_moving_dp( "t_water_moving_dp" );
+static const ter_str_id ter_t_water_moving_sh( "t_water_moving_sh" );
+static const ter_str_id ter_t_water_sh( "t_water_sh" );
 
 namespace north_america
 {
@@ -182,9 +198,8 @@ struct feature_index {
         const bounds expanded{ query.min - padding, query.max + padding };
         const point lo = atlas_cell( expanded.min );
         const point hi = atlas_cell( expanded.max );
-        const std::int64_t nx = static_cast<std::int64_t>( hi.x ) - lo.x + 1;
-        const std::int64_t ny = static_cast<std::int64_t>( hi.y ) - lo.y + 1;
-        if( nx > 64 || ny > 64 || nx * ny > 64 ) {
+        const point extent = hi - lo + point::south_east;
+        if( extent.x > 64 || extent.y > 64 || static_cast<std::int64_t>( extent.x ) * extent.y > 64 ) {
             for( const feature &f : items ) {
                 if( !fn( f ) ) {
                     return;
@@ -630,7 +645,7 @@ std::string jurisdiction_name_at( point_abs_ms position )
             if( city.region.empty() || known_regions.count( region_key ) ) {
                 continue;
             }
-            const auto code = jurisdiction_at( project_to<coords::ms>( city.position ) );
+            const std::string_view code = jurisdiction_at( project_to<coords::ms>( city.position ) );
             if( !code.empty() ) {
                 result.emplace( std::string( code ), city.region );
                 known_regions.insert( region_key );
@@ -1244,7 +1259,7 @@ std::optional<oter_id> underwater_terrain( const tripoint_abs_omt &position )
         return std::nullopt;
     }
     if( position.z() < *bed ) {
-        return oter_str_id( "deep_rock" ).id();
+        return oter_deep_rock.id();
     }
     const bool ocean = kind == terrain::ocean;
     return oter_str_id( position.z() == *bed ? ( ocean ? "ocean_bed" : "lake_bed" ) :
@@ -1283,7 +1298,7 @@ void grade_water_column( mapgendata &dat )
             const double bed = std::max( -altitude_limit_m, *level->bed_metres );
             const int bed_layer = bed_layer_from_metres( bed, level->metres );
             if( dat.zlevel() < bed_layer ) {
-                dat.m.ter_set( p, ter_str_id( "t_rock" ) );
+                dat.m.ter_set( p, ter_t_rock );
                 continue;
             }
             const bool bottom = dat.zlevel() == bed_layer;
@@ -1367,7 +1382,7 @@ std::vector<point> nearest_water( const std::vector<terrain> &mask, int width, i
             }
         }
     }
-    std::vector<point> result( width * height, point( -1, -1 ) );
+    std::vector<point> result( width * height, point::north_west );
     std::vector<int> sites( height );
     std::vector<double> borders( height + 1 );
     for( int x = 0; x < width; ++x ) {
@@ -1562,8 +1577,7 @@ bool all_land_halo( point_abs_omt position )
     constexpr int set_count = 128;
     constexpr int way_count = 4;
     struct land_bucket {
-        int bx = 0;
-        int by = 0;
+        point position;
         unsigned long long stamp = 0;
         bool valid = false;
         std::array<unsigned char, bucket_size * bucket_size> dry{};
@@ -1572,29 +1586,27 @@ bool all_land_halo( point_abs_omt position )
     static unsigned long long tick = 0;
     static const land_bucket *last_bucket = nullptr;
 
-    const int bx = position.x() >= 0 ? position.x() / bucket_size :
-                   ( position.x() - bucket_size + 1 ) / bucket_size;
-    const int by = position.y() >= 0 ? position.y() / bucket_size :
-                   ( position.y() - bucket_size + 1 ) / bucket_size;
-    const int lx = position.x() - bx * bucket_size;
-    const int ly = position.y() - by * bucket_size;
+    const point bucket(
+        position.x() >= 0 ? position.x() / bucket_size : ( position.x() - bucket_size + 1 ) / bucket_size,
+        position.y() >= 0 ? position.y() / bucket_size : ( position.y() - bucket_size + 1 ) / bucket_size );
+    const point local = position.raw() - bucket * bucket_size;
+    const int index = local.y * bucket_size + local.x;
 
-    if( last_bucket != nullptr && last_bucket->valid &&
-        last_bucket->bx == bx && last_bucket->by == by ) {
-        return last_bucket->dry[ly * bucket_size + lx] != 0;
+    if( last_bucket != nullptr && last_bucket->valid && last_bucket->position == bucket ) {
+        return last_bucket->dry[index] != 0;
     }
 
     const std::size_t set_idx =
-        ( static_cast<unsigned int>( bx ) * 73856093u ^
-          static_cast<unsigned int>( by ) * 19349663u ) & ( set_count - 1 );
+        ( static_cast<unsigned int>( bucket.x ) * 73856093u ^
+          static_cast<unsigned int>( bucket.y ) * 19349663u ) & ( set_count - 1 );
     const std::size_t base = set_idx * way_count;
     land_bucket *target = &buckets[base];
     for( int w = 0; w < way_count; ++w ) {
         land_bucket &slot = buckets[base + w];
-        if( slot.valid && slot.bx == bx && slot.by == by ) {
+        if( slot.valid && slot.position == bucket ) {
             slot.stamp = ++tick;
             last_bucket = &slot;
-            return slot.dry[ly * bucket_size + lx] != 0;
+            return slot.dry[index] != 0;
         }
         if( !slot.valid || ( target->valid && slot.stamp < target->stamp ) ) {
             target = &slot;
@@ -1604,7 +1616,7 @@ bool all_land_halo( point_abs_omt position )
     // Check a 5x5 OMT halo so smoothed river/lake corners inside shore_plan_at never slip between
     // 24 m OMT center samples.
     constexpr int grid_side = bucket_size + margin * 2;
-    const point_abs_omt bucket_origin( bx * bucket_size, by * bucket_size );
+    const point_abs_omt bucket_origin( bucket * bucket_size );
     const std::vector<terrain> grid = raster( bucket_origin - point( margin, margin ),
                                               grid_side, grid_side );
     for( int gy = 0; gy < bucket_size; ++gy ) {
@@ -1622,12 +1634,11 @@ bool all_land_halo( point_abs_omt position )
             target->dry[gy * bucket_size + gx] = dry ? 1 : 0;
         }
     }
-    target->bx = bx;
-    target->by = by;
+    target->position = bucket;
     target->stamp = ++tick;
     target->valid = true;
     last_bucket = target;
-    return target->dry[ly * bucket_size + lx] != 0;
+    return target->dry[index] != 0;
 }
 
 template<typename Predicate>
@@ -1710,24 +1721,13 @@ void shape_shoreline( mapgendata &dat )
     }
     const auto saved = saved_submaps( dat );
     const point_abs_ms origin = project_to<coords::ms>( dat.pos().xy() );
-    static const furn_str_id water_plant( "f_region_water_plant" );
     const weighted_int_list<furn_id> *water_plants = nullptr;
     for( const auto &mapping : dat.region.get_settings_terrain_furniture().ter_furn ) {
-        if( mapping->replaced_furn_id == water_plant.id() ) {
+        if( mapping->replaced_furn_id == furn_f_region_water_plant.id() ) {
             water_plants = &mapping->furniture;
             break;
         }
     }
-    static const ter_str_id grass( "t_grass" );
-    static const ter_str_id sidewalk( "t_sidewalk" );
-    static const ter_str_id guardrail( "t_guardrail" );
-    static const furn_str_id street_light( "f_street_light" );
-    static const ter_str_id water_shallow( "t_water_sh" );
-    static const ter_str_id water_deep( "t_water_dp" );
-    static const ter_str_id river_shallow( "t_water_moving_sh" );
-    static const ter_str_id river_deep( "t_water_moving_dp" );
-    static const ter_str_id ocean_shallow( "t_swater_sh" );
-    static const ter_str_id ocean_deep( "t_swater_dp" );
     if( !bridgehead && dat.terrain_type()->is_road() &&
         !dat.terrain_type()->has_flag( oter_flags::bridge ) ) {
         // Road mapgen runs before shoreline smoothing and can spawn cars on tiles
@@ -1758,12 +1758,12 @@ void shape_shoreline( mapgendata &dat )
                                  current->has_flag( ter_furn_flag::TFLAG_SHRUB );
             const bool road_apron = !bridgehead &&
                                     ( current->has_flag( ter_furn_flag::TFLAG_ROAD ) ||
-                                      current == sidewalk.id() || current == guardrail.id() );
+                                      current == ter_t_sidewalk.id() || current == ter_t_guardrail.id() );
             const terrain target = square.kind;
             const graded_surface *grade = dat.m.get_surface_grade( p );
             const furn_id furniture = dat.m.furn( p );
             const bool clear_furn = !furniture || natural_shore_furniture( furniture ) ||
-                                    ( road_apron && furniture == street_light.id() );
+                                    ( road_apron && furniture == furn_f_street_light.id() );
             const bool reclaim_water = target != terrain::land && ( natural || road_apron );
             const bool shape_bank = target == terrain::land && natural;
             if( saved[y / SEEY * 2 + x / SEEX] ||
@@ -1781,7 +1781,7 @@ void shape_shoreline( mapgendata &dat )
             }
             if( target == terrain::land ) {
                 if( water ) {
-                    dat.m.ter_set( p, grass );
+                    dat.m.ter_set( p, ter_t_grass );
                     dat.m.furn_set( p, furn_str_id::NULL_ID() );
                 }
                 if( elevation_active() && square.distance <= bank_radius && square.distance > 0 ) {
@@ -1809,9 +1809,9 @@ void shape_shoreline( mapgendata &dat )
             }
             const bool shallow = square.shallow;
             const ter_str_id &id = target == terrain::ocean ?
-                                   ( shallow ? ocean_shallow : ocean_deep ) :
-                                   target == terrain::river ? ( shallow ? river_shallow : river_deep ) :
-                                   ( shallow ? water_shallow : water_deep );
+                                   ( shallow ? ter_t_swater_sh : ter_t_swater_dp ) :
+                                   target == terrain::river ? ( shallow ? ter_t_water_moving_sh : ter_t_water_moving_dp ) :
+                                   ( shallow ? ter_t_water_sh : ter_t_water_dp );
             dat.m.ter_set( p, id );
             dat.m.furn_set( p, furn_str_id::NULL_ID() );
             if( shallow && target != terrain::ocean && water_plants ) {

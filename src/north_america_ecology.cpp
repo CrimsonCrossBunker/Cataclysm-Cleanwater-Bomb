@@ -41,6 +41,22 @@ static const ter_str_id ter_t_dirt( "t_dirt" );
 static const ter_str_id ter_t_grass( "t_grass" );
 static const ter_str_id ter_t_grass_long( "t_grass_long" );
 static const ter_str_id ter_t_grass_tall( "t_grass_tall" );
+static const ter_str_id ter_t_rock_floor( "t_rock_floor" );
+static const ter_str_id ter_t_tree_blue_oak( "t_tree_blue_oak" );
+static const ter_str_id ter_t_tree_bur_oak( "t_tree_bur_oak" );
+static const ter_str_id ter_t_tree_gumbo_limbo( "t_tree_gumbo_limbo" );
+static const ter_str_id ter_t_tree_montezuma_pine( "t_tree_montezuma_pine" );
+static const ter_str_id ter_t_tree_netleaf_oak( "t_tree_netleaf_oak" );
+static const ter_str_id ter_t_tree_oregon_white_oak( "t_tree_oregon_white_oak" );
+static const ter_str_id ter_t_tree_pacific_madrone( "t_tree_pacific_madrone" );
+static const ter_str_id ter_t_tree_paper_birch( "t_tree_paper_birch" );
+static const ter_str_id ter_t_tree_ponderosa_pine( "t_tree_ponderosa_pine" );
+static const ter_str_id ter_t_tree_shagbark_hickory( "t_tree_shagbark_hickory" );
+static const ter_str_id ter_t_tree_southern_live_oak( "t_tree_southern_live_oak" );
+static const ter_str_id ter_t_tree_spanish_cedar( "t_tree_spanish_cedar" );
+static const ter_str_id ter_t_tree_texas_mesquite( "t_tree_texas_mesquite" );
+static const ter_str_id ter_t_tree_white_spruce( "t_tree_white_spruce" );
+static const ter_str_id ter_t_water_sh( "t_water_sh" );
 
 namespace north_america
 {
@@ -374,13 +390,11 @@ void draw_habitat_cover( mapgendata &dat, const habitat &entry, habitat_surface 
                     replacement = shrub;
                 }
             } else if( surface == habitat_surface::wilderness && x_in_y( entry.water_percent * patch, 100 ) ) {
-                static const ter_str_id water( "t_water_sh" );
                 replacement = nullptr;
-                dat.m.ter_set( pos, water.id() );
+                dat.m.ter_set( pos, ter_t_water_sh.id() );
             } else if( x_in_y( entry.rock_percent * patch, 100 ) ) {
-                static const ter_str_id rock( "t_rock_floor" );
                 replacement = nullptr;
-                dat.m.ter_set( pos, rock.id() );
+                dat.m.ter_set( pos, ter_t_rock_floor.id() );
             }
             if( replacement ) {
                 dat.m.ter_set( pos, *replacement );
@@ -831,13 +845,13 @@ ter_id street_tree_at( point_abs_omt pos )
     }
 
     static const std::unordered_set<ter_str_id> street_species = {
-        ter_str_id( "t_tree_paper_birch" ), ter_str_id( "t_tree_oregon_white_oak" ),
-        ter_str_id( "t_tree_blue_oak" ), ter_str_id( "t_tree_southern_live_oak" ),
-        ter_str_id( "t_tree_bur_oak" ), ter_str_id( "t_tree_shagbark_hickory" ),
-        ter_str_id( "t_tree_pacific_madrone" ), ter_str_id( "t_tree_netleaf_oak" ),
-        ter_str_id( "t_tree_texas_mesquite" ), ter_str_id( "t_tree_gumbo_limbo" ),
-        ter_str_id( "t_tree_spanish_cedar" ), ter_str_id( "t_tree_montezuma_pine" ),
-        ter_str_id( "t_tree_white_spruce" ), ter_str_id( "t_tree_ponderosa_pine" )
+        ter_t_tree_paper_birch, ter_t_tree_oregon_white_oak,
+        ter_t_tree_blue_oak, ter_t_tree_southern_live_oak,
+        ter_t_tree_bur_oak, ter_t_tree_shagbark_hickory,
+        ter_t_tree_pacific_madrone, ter_t_tree_netleaf_oak,
+        ter_t_tree_texas_mesquite, ter_t_tree_gumbo_limbo,
+        ter_t_tree_spanish_cedar, ter_t_tree_montezuma_pine,
+        ter_t_tree_white_spruce, ter_t_tree_ponderosa_pine
     };
     weighted_int_list<ter_id> trees;
     for( const plant &species : profile->plants ) {
