@@ -263,7 +263,7 @@ bool overmap::place_north_american_water( std::vector<north_america::terrain> &t
     using north_america::terrain;
     constexpr int width = OMAPX + 2;
     tiles = north_america::raster( global_base_point() - point::south_east, width, OMAPY + 2 );
-    const auto at = [&]( const point &p ) {
+    const auto at = [&]( const point & p ) {
         return tiles[( p.y + 1 ) * width + p.x + 1];
     };
     const region_settings_lake &lake = settings->get_settings_lake();

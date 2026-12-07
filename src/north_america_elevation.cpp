@@ -175,7 +175,7 @@ struct elevation_grid {
         if( const int cached = cache.get( position, uncached ); cached != uncached ) {
             return cached;
         }
-        const auto node_is_ocean = []( const point &p ) {
+        const auto node_is_ocean = []( const point & p ) {
             return is_ocean_at( position_at( { south + p.y / samples_per_degree,
                                                west + p.x / samples_per_degree } ) );
         };
@@ -343,7 +343,7 @@ static std::optional<double> interpolate_grid( regional_climate::coordinates loc
 
 std::optional<double> dem_elevation( regional_climate::coordinates location )
 {
-    return interpolate_grid( location, []( const elevation_grid &data, const point &p ) {
+    return interpolate_grid( location, []( const elevation_grid & data, const point & p ) {
         return data.elevation_at( p );
     } );
 }
@@ -355,7 +355,7 @@ std::optional<double> dem_elevation( point_abs_ms position )
 
 std::optional<double> land_elevation( regional_climate::coordinates location )
 {
-    return interpolate_grid( location, []( const elevation_grid &data, const point &p ) {
+    return interpolate_grid( location, []( const elevation_grid & data, const point & p ) {
         return data.land_elevation_at( p );
     } );
 }
@@ -381,7 +381,7 @@ static terrain water_terrain_at( point_abs_omt tile )
         std::uint64_t stamp = 0;
         bool valid = false;
     };
-    static thread_local std::array<chunk_slot, set_count * way_count> cache;
+    static thread_local std::array<chunk_slot, set_count *way_count> cache;
     static thread_local std::uint64_t tick = 0;
     static thread_local chunk_slot *last_chunk = nullptr;
 
@@ -1156,7 +1156,7 @@ void grade_generated_surface( mapgendata &dat )
     };
     std::array<bool, pad_w *pad_h> skirt_terrace{};
     std::array<double, pad_w *pad_h> skirt_height{};
-    const auto pad_key = []( const point &p ) {
+    const auto pad_key = []( const point & p ) {
         return ( p.y + halo_pad ) * pad_w + ( p.x + halo_pad );
     };
     bool any_local_skirt_source = !comp_height_m.empty();
@@ -1212,7 +1212,8 @@ void grade_generated_surface( mapgendata &dat )
     }
     const auto compute_skirt_grade = [&]( point p ) -> std::optional<double> {
         // Reproduce a terrace's own height without a zero-distance interpolation weight.
-        if( skirt_terrace[pad_key( p )] ) {
+        if( skirt_terrace[pad_key( p )] )
+        {
             return skirt_height[pad_key( p )];
         }
         double min_d = static_cast<double>( skirt_r + 1 );

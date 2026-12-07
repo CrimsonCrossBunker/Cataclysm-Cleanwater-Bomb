@@ -1580,7 +1580,7 @@ bool all_land_halo( point_abs_omt position )
         point position;
         unsigned long long stamp = 0;
         bool valid = false;
-        std::array<unsigned char, bucket_size * bucket_size> dry{};
+        std::array<unsigned char, bucket_size *bucket_size> dry{};
     };
     static std::vector<land_bucket> buckets( set_count * way_count );
     static unsigned long long tick = 0;
@@ -1618,7 +1618,7 @@ bool all_land_halo( point_abs_omt position )
     constexpr int grid_side = bucket_size + margin * 2;
     const point_abs_omt bucket_origin( bucket * bucket_size );
     const std::vector<terrain> grid = raster( bucket_origin - point( margin, margin ),
-                                              grid_side, grid_side );
+                                      grid_side, grid_side );
     for( int gy = 0; gy < bucket_size; ++gy ) {
         for( int gx = 0; gx < bucket_size; ++gx ) {
             bool dry = true;

@@ -123,7 +123,8 @@ static const overmap_connection_id overmap_connection_local_road( "local_road" )
 static const overmap_location_id overmap_location_wilderness( "wilderness" );
 
 static const overmap_special_id overmap_special_Evac_Shelter( "Evac Shelter" );
-static const overmap_special_id overmap_special_atlas_public_university( "atlas_public_university" );
+static const overmap_special_id
+overmap_special_atlas_public_university( "atlas_public_university" );
 static const overmap_special_id overmap_special_mil_base( "mil_base" );
 
 static const trait_id trait_HAS_NEMESIS( "HAS_NEMESIS" );
@@ -1570,7 +1571,7 @@ tripoint_om_omt overmap::place_outskirts_shelter()
                            ( check_road_overlap && tile.p.z() == 0 &&
                              north_america::building_blocked_road_at( base + tp.xy().raw(),
                                      mapped_roads, city_streets ) );
-                } ) && can_place_special( shelter, p, dir, true );
+                } ) &&can_place_special( shelter, p, dir, true );
             };
             om_direction::type best = om_direction::type::invalid;
             int best_score = -1;
@@ -2812,7 +2813,8 @@ void overmap::place_atlas_roads( const std::vector<north_america::road_cell> &ne
                                    bridge_blocks_local( ahead, forward_dir ) ) ) {
             return true;
         }
-        if( inbounds( ahead ) && !has_street_ahead( ahead ) && !overmap_special_placements.count( ahead ) ) {
+        if( inbounds( ahead ) && !has_street_ahead( ahead ) &&
+            !overmap_special_placements.count( ahead ) ) {
             const point_rel_omt lateral = om_direction::displace( om_direction::turn_right( forward_dir ) );
             const tripoint_om_omt ahead2 = ahead + fwd;
             if( shore_wet_at( ahead2 ) || shore_wet_at( ahead + lateral ) ||
@@ -3290,7 +3292,7 @@ void overmap::place_roads( const std::vector<const overmap *> &neighbor_overmaps
             for( std::size_t i = 0; i < max_scan && attempts < 8; ++i ) {
                 const point_om_omt dst = ranked[i].second;
                 if( std::any_of( failed_dsts.begin(), failed_dsts.end(), [&]( const point_om_omt & prev ) {
-                    return manhattan_dist( prev, dst ) < 6;
+                return manhattan_dist( prev, dst ) < 6;
                 } ) ) {
                     continue;
                 }
@@ -3788,18 +3790,21 @@ pf::directed_path<point_om_omt> overmap::lay_out_connection(
     }
     const auto get_road_cell = [&]( const point_om_omt & pt ) -> const road_cell_info & {
         road_cell_info &cell = road_cells[pt.y() * OMAPX + pt.x()];
-        if( cell.state != 0 ) {
+        if( cell.state != 0 )
+        {
             return cell;
         }
         const oter_id id = ter( tripoint_om_omt( pt, z ) );
         const bool is_bridge = id->has_flag( oter_flags::bridge );
         if( protect_highway && !is_bridge &&
-            north_america::controlled_highway_at( origin + pt.raw(), city_streets ) ) {
+            north_america::controlled_highway_at( origin + pt.raw(), city_streets ) )
+        {
             cell.state = 1;
             return cell;
         }
         const overmap_connection::subtype *subtype = connection.pick_subtype_for( id );
-        if( !subtype ) {
+        if( !subtype )
+        {
             cell.state = 1;
             return cell;
         }
@@ -3807,12 +3812,14 @@ pf::directed_path<point_om_omt> overmap::lay_out_connection(
         const bool is_water = id->is_river() || id->is_water();
         if( avoid_wet_shore && !existing_connection && pt != source && pt != dest &&
             !id->is_water() && !is_bridge &&
-            !north_america::dry_road_site( origin + pt.raw() ) ) {
+            !north_america::dry_road_site( origin + pt.raw() ) )
+        {
             cell.state = 1;
             return cell;
         }
         if( must_be_unexplored && !existing_connection &&
-            is_omt_generated( tripoint_om_omt( pt, z ) ) ) {
+            is_omt_generated( tripoint_om_omt( pt, z ) ) )
+        {
             cell.state = 1;
             return cell;
         }
@@ -3854,7 +3861,7 @@ pf::directed_path<point_om_omt> overmap::lay_out_connection(
         }
         return false;
     };
-    const auto lay_out_with_grade = [&]( double max_grade, bool enforce_grade, bool &grade_blocked ) {
+    const auto lay_out_with_grade = [&]( double max_grade, bool enforce_grade, bool & grade_blocked ) {
         const pf::two_node_scoring_fn<point_om_omt> estimate =
         [&]( pf::directed_node<point_om_omt> cur, std::optional<pf::directed_node<point_om_omt >> prev ) {
             oter_id id;
@@ -4088,7 +4095,8 @@ void overmap::build_connection(
         z, initial_dir );
 }
 
-void overmap::reconcile_road_links( const std::vector<north_america::road_cell> *precomputed_streets )
+void overmap::reconcile_road_links( const std::vector<north_america::road_cell>
+                                    *precomputed_streets )
 {
     const bool atlas = north_america::active();
     const bool mapped = settings->place_roads || settings->overmap_highway.has_value();
@@ -4201,7 +4209,7 @@ void overmap::build_special_connection( const point_om_omt &target,
                 continue;
             }
             if( std::any_of( failed_roads.begin(), failed_roads.end(), [&]( const point_om_omt & prev ) {
-                return manhattan_dist( prev, cand ) < 6;
+            return manhattan_dist( prev, cand ) < 6;
             } ) ) {
                 continue;
             }
@@ -4637,7 +4645,7 @@ om_direction::type overmap::random_special_rotation( const overmap_special &spec
     const auto rotation = std::find_if( first, last, [&]( om_direction::type elem ) {
         if( check_road_overlap && std::any_of( fixed.begin(), fixed.end(),
         [&]( const overmap_special_locations & loc ) {
-            if( loc.p.z() != 0 || loc.can_be_placed_on( sample_road ) ) {
+        if( loc.p.z() != 0 || loc.can_be_placed_on( sample_road ) ) {
                 return false;
             }
             const tripoint_om_omt tile = p + om_direction::rotate( loc.p, elem );
