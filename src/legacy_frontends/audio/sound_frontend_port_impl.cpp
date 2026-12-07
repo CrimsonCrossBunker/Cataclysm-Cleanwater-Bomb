@@ -1,4 +1,4 @@
-#include "sim/session/sound_frontend_port.h"
+#include "sim/session/viewport_presentation_port.h"
 
 #include <chrono>
 #include <cstdint>
@@ -101,7 +101,7 @@ sfx::queued_sound to_native_queued_sound( ss::QueuedSoundSpec spec )
 
 #endif // defined(SDL_SOUND)
 
-class LegacySoundFrontendPort final : public ss::ISoundFrontendPort
+class LegacySoundFrontendPort final : public ss::IAudioPresentationPort
 {
     public:
         bool is_sound_initialized() const override {
@@ -441,11 +441,11 @@ LegacySoundFrontendPort legacy_sound_frontend_port;
 
 struct SoundFrontendPortAutoRegistrar {
     SoundFrontendPortAutoRegistrar() noexcept {
-        ss::register_sound_frontend_port( &legacy_sound_frontend_port );
+        ss::register_audio_presentation_port( &legacy_sound_frontend_port );
     }
     ~SoundFrontendPortAutoRegistrar() noexcept {
-        if( ss::sound_frontend_port() == &legacy_sound_frontend_port ) {
-            ss::register_sound_frontend_port( nullptr );
+        if( ss::audio_presentation_port() == &legacy_sound_frontend_port ) {
+            ss::register_audio_presentation_port( nullptr );
         }
     }
 };
@@ -461,7 +461,7 @@ void register_legacy_sound_frontend_port() noexcept;
 
 void register_legacy_sound_frontend_port() noexcept
 {
-    ss::register_sound_frontend_port( &legacy_sound_frontend_port );
+    ss::register_audio_presentation_port( &legacy_sound_frontend_port );
 }
 
 } // namespace ccb::legacy_frontends::audio

@@ -17,7 +17,6 @@
 #include "domains/systems/input_enums.h"
 #include "domains/character/player_identity.h"
 #include "domains/map/point.h"
-#include "sim/session/legacy_runtime_bridge.h"
 
 #define XXH_INLINE_ALL
 #include <zstd/common/xxhash.h>
@@ -495,11 +494,11 @@ namespace
 
 struct ReplayProfileProviderRegistrar {
     ReplayProfileProviderRegistrar() noexcept {
-        ccb::sim::session::register_replay_profile_identity_provider(
+        ccb::domains::character::register_replay_profile_identity_provider(
             &input_replay::next_profile_identity );
     }
     ~ReplayProfileProviderRegistrar() noexcept {
-        ccb::sim::session::register_replay_profile_identity_provider( nullptr );
+        ccb::domains::character::register_replay_profile_identity_provider( nullptr );
     }
 };
 

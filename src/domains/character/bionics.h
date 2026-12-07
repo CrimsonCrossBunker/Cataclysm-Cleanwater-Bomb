@@ -27,6 +27,11 @@ class Character;
 class JsonObject;
 class JsonOut;
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 struct bionic_data {
     bionic_data();
 
@@ -249,7 +254,7 @@ struct bionic {
         std::vector<const item *> get_available_pseudo_items( bool include_weapon = true ) const;
 
         bool is_this_fuel_powered( const material_id &this_fuel ) const;
-        void toggle_safe_fuel_mod();
+        void toggle_safe_fuel_mod( ccb::sim::WorldRuntime *world = nullptr );
 
         void set_safe_fuel_thresh( float val );
         float get_safe_fuel_thresh() const;

@@ -36,7 +36,8 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_crafting_ops.h"
-#include "sim/prompts/gameplay_prompt_port.h"
+#include "protocol/command.h"
+#include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
 
 static const furn_str_id furn_f_plant_seed( "f_plant_seed" );
@@ -64,8 +65,7 @@ void talk_function::field_plant( npc &p, const std::string &place )
         return itm->typeId() != itype_marloss_seed && itm->typeId() != itype_fungal_seeds;
     } );
     if( seed_inv.empty() ) {
-        ccb::sim::prompts::notify_gameplay_popup(
-            "talk_function::field_plant", _( "You have no seeds to plant." ) );
+        ccb::sim::messages::push( rt, m_info, "%s", _( "You have no seeds to plant." ) );
         return;
     }
 
@@ -81,13 +81,36 @@ void talk_function::field_plant( npc &p, const std::string &place )
         }
     }
     // Choose seed if applicable
-    const int seed_index = ccb::sim::prompts::choose_gameplay_label(
-                               "talk_function::field_plant",
-                               _( "Which seeds do you wish to have planted?" ), seed_names );
+    std::vector<ccb::protocol::ChoiceOption> seed_opts;
+    seed_opts.reserve( seed_types.size() );
+    for( size_t idx = 0; idx < seed_types.size(); ++idx ) {
+        seed_opts.push_back( { seed_types[idx].str(), seed_names[idx], true } );
+    }
+    const ccb::protocol::ChoiceAnswer *const seed_ans = ccb::sim::ChoiceSession::query_active(
+                rt,
+                ccb::protocol::ChoiceSpec::select_one(
+                    "talk_function::field_plant::seed",
+                    _( "Which seeds do you wish to have planted?" ), std::move( seed_opts ) ) );
+    if( seed_ans == nullptr ) {
+        return;
+    }
+    int seed_index = -1;
+    if( !seed_ans->cancelled ) {
+        if( seed_ans->selected_index && *seed_ans->selected_index >= 0 &&
+            static_cast<size_t>( *seed_ans->selected_index ) < seed_types.size() ) {
+            seed_index = *seed_ans->selected_index;
+        } else if( !seed_ans->selected_id.empty() ) {
+            for( size_t idx = 0; idx < seed_types.size(); ++idx ) {
+                if( seed_types[idx].str() == seed_ans->selected_id ) {
+                    seed_index = static_cast<int>( idx );
+                    break;
+                }
+            }
+        }
+    }
     // Did we cancel?
     if( seed_index < 0 || static_cast<size_t>( seed_index ) >= seed_types.size() ) {
-        ccb::sim::prompts::notify_gameplay_popup(
-            "talk_function::field_plant", _( "You saved your seeds for later." ) );
+        ccb::sim::messages::push( rt, m_info, "%s", _( "You saved your seeds for later." ) );
         return;
     }
 
@@ -95,8 +118,7 @@ void talk_function::field_plant( npc &p, const std::string &place )
     ret_val<void>can_plant = warm_enough_to_plant( *rt->weather(),
         player_character.pos_bub(), seed_id );
     if( !can_plant.success() ) {
-        ccb::sim::prompts::notify_gameplay_popup( "talk_function::field_plant",
-                can_plant.str() );
+        ccb::sim::messages::push( rt, m_info, "%s", can_plant.str() );
         return;
     }
     if( item::count_by_charges( seed_id ) ) {
@@ -121,8 +143,7 @@ void talk_function::field_plant( npc &p, const std::string &place )
     }
 
     if( empty_plots == 0 ) {
-        ccb::sim::prompts::notify_gameplay_popup(
-            "talk_function::field_plant", _( "You have no room to plant seeds…" ) );
+        ccb::sim::messages::push( rt, m_info, "%s", _( "You have no room to plant seeds…" ) );
         return;
     }
 
@@ -133,27 +154,32 @@ void talk_function::field_plant( npc &p, const std::string &place )
 
     int player_merch = player_character.amount_of( itype_FMCNote );
     if( player_merch == 0 ) {
-        ccb::sim::prompts::notify_gameplay_popup(
-            "talk_function::field_plant",
-            _( "I'm sorry, you don't have any money to plant those seeds…" ) );
+        ccb::sim::messages::push( rt, m_info, "%s",
+                                  _( "I'm sorry, you don't have any money to plant those seeds…" ) );
         return;
     }
 
     if( player_merch < limiting_number ) {
         limiting_number = player_merch;
-        if( !ccb::sim::prompts::confirm_gameplay_yn(
-                "talk_function::field_plant",
-                string_format(
-                    _( "You only have enough money to plant %d plants.  Do you wish to have %d %s planted here for %d merch?" ),
-                    limiting_number, limiting_number,
-                    seed_names[seed_index], limiting_number ) ) ) {
+        const ccb::protocol::ChoiceAnswer *const confirm_ans = ccb::sim::ChoiceSession::query_active(
+                    rt,
+                    ccb::protocol::ChoiceSpec::confirm(
+                        "talk_function::field_plant::confirm_partial",
+                        string_format(
+                            _( "You only have enough money to plant %d plants.  Do you wish to have %d %s planted here for %d merch?" ),
+                            limiting_number, limiting_number,
+                            seed_names[seed_index], limiting_number ) ) );
+        if( confirm_ans == nullptr || confirm_ans->cancelled || !confirm_ans->confirmed ) {
             return;
         }
     } else {
-        if( !ccb::sim::prompts::confirm_gameplay_yn(
-                "talk_function::field_plant",
-                string_format( _( "Do you wish to have %d %s planted here for %d merch?" ), limiting_number,
-                               seed_names[seed_index], limiting_number ) ) ) {
+        const ccb::protocol::ChoiceAnswer *const confirm_ans = ccb::sim::ChoiceSession::query_active(
+                    rt,
+                    ccb::protocol::ChoiceSpec::confirm(
+                        "talk_function::field_plant::confirm",
+                        string_format( _( "Do you wish to have %d %s planted here for %d merch?" ),
+                                       limiting_number, seed_names[seed_index], limiting_number ) ) );
+        if( confirm_ans == nullptr || confirm_ans->cancelled || !confirm_ans->confirmed ) {
             return;
         }
     }
@@ -178,11 +204,10 @@ void talk_function::field_plant( npc &p, const std::string &place )
     }
 
     bay.save();
-    ccb::sim::prompts::notify_gameplay_popup(
-        "talk_function::field_plant",
-        string_format(
-            _( "After counting your money and collecting your seeds, %s calls forth a labor party "
-               "to plant your field." ), p.get_name() ) );
+    ccb::sim::messages::push( rt, m_info, "%s",
+                              string_format(
+                                  _( "After counting your money and collecting your seeds, %s calls forth a labor party "
+                                     "to plant your field." ), p.get_name() ) );
 }
 
 namespace
@@ -222,10 +247,41 @@ void collect_harvestable_plants( tinymap &bay, std::vector<itype_id> &plant_type
     }
 }
 
+void estimate_harvest_crop_plots( npc &p, tinymap &bay, const itype_id &selected_plant,
+                                  int skill_level, int &number_plots, int &est_plants )
+{
+    for( const tripoint_omt_ms &plot : bay.points_on_zlevel() ) {
+        map *bay_map = bay.cast_to_map();
+        if( iexamine::is_plant_harvestable( *bay_map, ccb::domains::maps::get_bub( *bay_map,
+                                             bay.get_abs( plot ) ) ) ) {
+            map_stack items = bay.i_at( plot );
+            map_stack::iterator seed = std::find_if( items.begin(), items.end(), []( const item & it ) {
+                return it.is_seed();
+            } );
+            if( seed != items.end() ) {
+                const islot_seed &seed_data = *seed->type->seed;
+                item tmp( seed_data.fruit_id, calendar::now( p.world() ) );
+                if( tmp.typeId() == selected_plant ) {
+                    number_plots++;
+                    const ccb::sim::WorldRuntime *const rt = p.world();
+                    int plant_count = ( skill_level / 2 + skill_level ) / 2;
+                    plant_count *= bay.furn( plot )->plant->harvest_multiplier *
+                                   options_manager::get_option<float>(
+                                       rt != nullptr ? rt->options() : nullptr,
+                                       "CROP_HARVEST_MULTIPLIER" );
+                    plant_count = std::max( plant_count, 1 );
+                    est_plants += plant_count * tmp.charges;
+                }
+            }
+        }
+    }
+}
+
 void harvest_selected_crop_plots( npc &p, tinymap &bay, const itype_id &selected_plant,
                                   int skill_level, int &number_plots, int &number_plants,
                                   int &number_seeds )
 {
+    number_plots = 0;
     for( const tripoint_omt_ms &plot : bay.points_on_zlevel() ) {
         bay.grow_plant( plot );
         map *bay_map = bay.cast_to_map();
@@ -309,20 +365,41 @@ void talk_function::field_harvest( npc &p, const std::string &place )
 
     collect_harvestable_plants( bay, plant_types, plant_names, seed_types );
     if( plant_names.empty() ) {
-        ccb::sim::prompts::notify_gameplay_popup(
-            "talk_function::field_harvest",
-            _( "There aren't any plants that are ready to harvest…" ) );
+        ccb::sim::messages::push( rt, m_info, "%s",
+                                  _( "There aren't any plants that are ready to harvest…" ) );
         return;
     }
     // Choose the crop to harvest
-    const int plant_index = ccb::sim::prompts::choose_gameplay_label(
-                                "talk_function::field_harvest",
-                                _( "Which plants do you want to have harvested?" ),
-                                plant_names );
+    std::vector<ccb::protocol::ChoiceOption> plant_opts;
+    plant_opts.reserve( plant_types.size() );
+    for( size_t idx = 0; idx < plant_types.size(); ++idx ) {
+        plant_opts.push_back( { plant_types[idx].str(), plant_names[idx], true } );
+    }
+    const ccb::protocol::ChoiceAnswer *const plant_ans = ccb::sim::ChoiceSession::query_active(
+                rt,
+                ccb::protocol::ChoiceSpec::select_one(
+                    "talk_function::field_harvest::plant",
+                    _( "Which plants do you want to have harvested?" ), std::move( plant_opts ) ) );
+    if( plant_ans == nullptr ) {
+        return;
+    }
+    int plant_index = -1;
+    if( !plant_ans->cancelled ) {
+        if( plant_ans->selected_index && *plant_ans->selected_index >= 0 &&
+            static_cast<size_t>( *plant_ans->selected_index ) < plant_types.size() ) {
+            plant_index = *plant_ans->selected_index;
+        } else if( !plant_ans->selected_id.empty() ) {
+            for( size_t idx = 0; idx < plant_types.size(); ++idx ) {
+                if( plant_types[idx].str() == plant_ans->selected_id ) {
+                    plant_index = static_cast<int>( idx );
+                    break;
+                }
+            }
+        }
+    }
     // Did we cancel?
     if( plant_index < 0 || static_cast<size_t>( plant_index ) >= plant_types.size() ) {
-        ccb::sim::prompts::notify_gameplay_popup(
-            "talk_function::field_harvest", _( "You decided to hold off for now…" ) );
+        ccb::sim::messages::push( rt, m_info, "%s", _( "You decided to hold off for now…" ) );
         return;
     }
 
@@ -335,26 +412,41 @@ void talk_function::field_harvest( npc &p, const std::string &place )
         skillLevel += 2;
     }
 
+    item tmp( plant_types[plant_index], calendar::now( p.world() ) );
+    int est_plots = 0;
+    int est_plants = 0;
+    estimate_harvest_crop_plots( p, bay, plant_types[plant_index], skillLevel, est_plots,
+                                 est_plants );
+    const int est_merch = std::max( 0, ( est_plants * ccb::domains::items::price( tmp,
+                                         true ) / 250 ) - est_plots );
+
+    bool liquidate = false;
+    if( player_character.has_amount( itype_FMCNote, est_plots ) ) {
+        const ccb::protocol::ChoiceAnswer *const sell_ans = ccb::sim::ChoiceSession::query_active(
+                    rt,
+                    ccb::protocol::ChoiceSpec::confirm(
+                        "talk_function::field_harvest::liquidate",
+                        string_format(
+                            _( "Do you wish to sell the crop of %1$d %2$s for a profit of %3$d merch?" ),
+                            est_plants, plant_names[plant_index], est_merch ),
+                        false ) );
+        if( sell_ans == nullptr || sell_ans->cancelled ) {
+            return;
+        }
+        liquidate = sell_ans->confirmed;
+    }
+
     harvest_selected_crop_plots( p, bay, plant_types[plant_index], skillLevel,
                                  number_plots, number_plants, number_seeds );
     bay.save();
-    item tmp( plant_types[plant_index], calendar::now( p.world() ) );
-    int merch_amount = std::max( 0, ( number_plants * ccb::domains::items::price( tmp,
-                                      true ) / 250 ) - number_plots );
-    bool liquidate = false;
+    const int merch_amount = std::max( 0, ( number_plants * ccb::domains::items::price( tmp,
+                                            true ) / 250 ) - number_plots );
 
     if( !player_character.has_amount( itype_FMCNote, number_plots ) ) {
         liquidate = true;
-        ccb::sim::prompts::notify_gameplay_popup(
-            "talk_function::field_harvest",
-            _( "You don't have enough to pay the workers to harvest the crop, so you are forced "
-               "to sell…" ) );
-    } else {
-        liquidate = ccb::sim::prompts::confirm_gameplay_yn(
-                        "talk_function::field_harvest",
-                        string_format(
-                            _( "Do you wish to sell the crop of %1$d %2$s for a profit of %3$d merch?" ),
-                            number_plants, plant_names[plant_index], merch_amount ) );
+        ccb::sim::messages::push( rt, m_info, "%s",
+                                  _( "You don't have enough to pay the workers to harvest the crop, so you are forced "
+                                     "to sell…" ) );
     }
 
     //Add fruit

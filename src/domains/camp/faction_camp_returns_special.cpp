@@ -29,9 +29,11 @@
 #include "domains/missions/mission_companion.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/game/world_ops.h"
+#include "domains/systems/messages.h"
+#include "protocol/command.h"
 #include "sim/prompts/camp_mission_prompt_port.h"
-#include "sim/prompts/gameplay_prompt_port.h"
 #include "sim/prompts/vehicle_map_prompt_port.h"
+#include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
 
 static const oter_str_id oter_field( "field" );
@@ -61,6 +63,33 @@ update_mapgen_faction_expansion_salt_water_pipe_swamp_NE( "faction_expansion_sal
 
 using namespace ccb::internal::camp_split;
 
+namespace
+{
+
+enum class SurveyConfirmResult {
+    Pending,
+    Finish,
+    Continue,
+};
+
+SurveyConfirmResult query_survey_finish(
+    ccb::sim::WorldRuntime *const world,
+    const std::string &choice_id,
+    const std::string &prompt )
+{
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                world, ccb::protocol::ChoiceSpec::confirm( choice_id, prompt ) );
+    if( ans == nullptr ) {
+        return SurveyConfirmResult::Pending;
+    }
+    if( !ans->cancelled && ans->confirmed ) {
+        return SurveyConfirmResult::Finish;
+    }
+    return SurveyConfirmResult::Continue;
+}
+
+} // namespace
+
 bool basecamp::salt_water_pipe_swamp_return( const mission_id &miss_id,
         const comp_list &npc_list )
 {
@@ -78,8 +107,8 @@ bool basecamp::salt_water_pipe_swamp_return( const mission_id &miss_id,
     }
 
     if( !found ) {
-        ccb::sim::prompts::notify_gameplay_popup(
-            "basecamp::salt_water_pipe_swamp_return",
+        ccb::sim::messages::push(
+            world(), m_info, "%s",
             _( "Error: Failed to find the pipe task that was to be constructed" ) );
         return false;
     }
@@ -175,8 +204,8 @@ bool basecamp::salt_water_pipe_return( const mission_id &miss_id,
     }
 
     if( !found ) {
-        ccb::sim::prompts::notify_gameplay_popup(
-            "basecamp::salt_water_pipe_swamp_return",
+        ccb::sim::messages::push(
+            world(), m_info, "%s",
             _( "Error: Failed to find the pipe task that was to be constructed" ) );
         return false;
     }
@@ -301,12 +330,12 @@ void basecamp::recruit_return( const mission_id &miss_id, int score )
         recruit->bind_world( world() );
         recruit->normalize();
         recruit->randomize();
-        ccb::sim::prompts::notify_gameplay_popup(
-            "basecamp::recruit_return",
+        ccb::sim::messages::push(
+            world(), m_info, "%s",
             string_format( _( "%s encountered %s…" ), comp->get_name(), recruit->get_name() ) );
     } else {
-        ccb::sim::prompts::notify_gameplay_popup(
-            "basecamp::recruit_return",
+        ccb::sim::messages::push(
+            world(), m_info, "%s",
             string_format( _( "%s didn't find anyone to recruit…" ), comp->get_name() ) );
         return;
     }
@@ -314,13 +343,13 @@ void basecamp::recruit_return( const mission_id &miss_id, int score )
     skill = ( 100 * comp->get_skill_level( skill_speech ) + score ) / 100;
     if( ccb::sim::random::range( ( comp != nullptr ? comp->world() : nullptr ),  1,
                                  20 ) + skill  > 19 ) {
-        ccb::sim::prompts::notify_gameplay_popup(
-            "basecamp::recruit_return",
+        ccb::sim::messages::push(
+            world(), m_info, "%s",
             string_format( _( "%s convinced %s to hear a recruitment offer from you…" ), comp->get_name(),
                            recruit->get_name() ) );
     } else {
-        ccb::sim::prompts::notify_gameplay_popup(
-            "basecamp::recruit_return",
+        ccb::sim::messages::push(
+            world(), m_info, "%s",
             string_format( _( "%s wasn't interested in anything %s had to offer…" ), recruit->get_name(),
                            comp->get_name() ) );
         return;
@@ -336,12 +365,12 @@ void basecamp::recruit_return( const mission_id &miss_id, int score )
     // Roll for recruitment
     if( ccb::sim::random::range( ( comp != nullptr ? comp->world() : nullptr ),  1,
                                  20 ) + appeal >= 10 ) {
-        ccb::sim::prompts::notify_gameplay_popup(
-            "basecamp::recruit_return",
+        ccb::sim::messages::push(
+            world(), m_info, "%s",
             string_format( _( "%s has been convinced to join!" ), recruit->get_name() ) );
     } else {
-        ccb::sim::prompts::notify_gameplay_popup(
-            "basecamp::recruit_return",
+        ccb::sim::messages::push(
+            world(), m_info, "%s",
             string_format( _( "%s wasn't interested…" ), recruit->get_name() ) );
         // nullptr;
         return;
@@ -371,7 +400,7 @@ void basecamp::combat_mission_return( const mission_id &miss_id )
     if( comp != nullptr ) {
         bool patrolling = miss_id.id == Camp_Combat_Patrol;
         comp_list patrol;
-        const ccb::sim::WorldRuntime *const rt = world();
+        ccb::sim::WorldRuntime *const rt = world();
         cata_assert( rt != nullptr && rt->overmaps() != nullptr );
         overmapbuffer &omb = *rt->overmaps();
         npc_ptr guy = omb.find_npc( comp->getID() );
@@ -399,8 +428,8 @@ void basecamp::combat_mission_return( const mission_id &miss_id )
             if( outcome ) {
                 omb.reveal( pt, 2 );
             } else if( comp->is_dead() ) {
-                ccb::sim::prompts::notify_gameplay_popup(
-                    "basecamp::combat_mission_return",
+                ccb::sim::messages::push(
+                    rt, m_info, "%s",
                     string_format( _( "%s didn't return from patrol…" ), comp->get_name() ) );
                 ccb::domains::character::place_corpse( *(comp),  pt );
                 omb.add_note( pt, "DEAD NPC" );
@@ -421,12 +450,11 @@ bool basecamp::survey_field_return( const mission_id &miss_id )
         return false;
     }
 
-
-    const ccb::sim::WorldRuntime *const rt = world();
+    ccb::sim::WorldRuntime *const rt = world();
     cata_assert( rt != nullptr && rt->primary_character() != nullptr && rt->overmaps() != nullptr );
     tripoint_abs_omt where( rt->player().pos_abs_omt() );
 
-    while( true ) {
+    for( int step = 0; ; ++step ) {
         const std::optional<ccb::protocol::world_coord> where_wc =
             ccb::sim::prompts::omap_choose_point(
                 string_format( _( "Select a tile up to %d tiles away." ), 1 ), false, INT_MAX );
@@ -437,39 +465,45 @@ bool basecamp::survey_field_return( const mission_id &miss_id )
 
         int dist = rl_dist( where.xy(), omt_pos.xy() );
         if( dist != 1 ) {
-            ccb::sim::prompts::notify_gameplay_popup(
-                "basecamp::survey_field_return",
+            ccb::sim::messages::push(
+                rt, m_info, "%s",
                 string_format( _( "You must select a tile within %d range of the camp" ), 1 ) );
             continue;
         }
         if( omt_pos.z() != where.z() ) {
-            ccb::sim::prompts::notify_gameplay_popup(
-                "basecamp::survey_field_return",
+            ccb::sim::messages::push(
+                rt, m_info, "%s",
                 _( "Expansions must be on the same level as the camp" ) );
             continue;
         }
         const point_rel_omt dir = talk_function::om_simple_dir( omt_pos, where );
         if( expansions.find( dir ) != expansions.end() ) {
-            if( ccb::sim::prompts::confirm_gameplay_yn(
-                    "basecamp::survey_field_return",
-                    _( "You already have an expansion at that location.  Do you want to finish this mission?  If not, another tile can be checked." ) ) ) {
+            const SurveyConfirmResult res = query_survey_finish(
+                rt, "basecamp::survey_field_return::existing_" + std::to_string( step ),
+                _( "You already have an expansion at that location.  Do you want to finish this mission?  If not, another tile can be checked." ) );
+            if( res == SurveyConfirmResult::Pending ) {
+                return false;
+            }
+            if( res == SurveyConfirmResult::Finish ) {
                 finish_return( *comp, true, abort_msg, skill_construction.str(), 0 );
                 return true;
-            } else {
-                continue;
             }
+            continue;
         }
 
         overmapbuffer &omb = *rt->overmaps();
         if( omb.ter_existing( where ) == oter_field ) {
-            if( ccb::sim::prompts::confirm_gameplay_yn(
-                    "basecamp::survey_field_return",
-                    _( "This location is already a field.  Do you want to finish this mission?  If not, another tile can be checked." ) ) ) {
+            const SurveyConfirmResult res = query_survey_finish(
+                rt, "basecamp::survey_field_return::already_field_" + std::to_string( step ),
+                _( "This location is already a field.  Do you want to finish this mission?  If not, another tile can be checked." ) );
+            if( res == SurveyConfirmResult::Pending ) {
+                return false;
+            }
+            if( res == SurveyConfirmResult::Finish ) {
                 finish_return( *comp, true, abort_msg, skill_construction.str(), 0 );
                 return true;
-            } else {
-                continue;
             }
+            continue;
         }
 
         tinymap target( world() );
@@ -485,27 +519,33 @@ bool basecamp::survey_field_return( const mission_id &miss_id )
         }
 
         if( mismatch_tiles > 0 ) {
-            if( ccb::sim::prompts::confirm_gameplay_yn(
-                    "basecamp::survey_field_return",
-                    string_format(
-                        _( "This location has %d tiles blocking it from being converted.  Do you want to finish this mission?  If not, another tile can be checked." ),
-                        mismatch_tiles ) ) ) {
+            const SurveyConfirmResult res = query_survey_finish(
+                rt, "basecamp::survey_field_return::blocked_" + std::to_string( step ),
+                string_format(
+                    _( "This location has %d tiles blocking it from being converted.  Do you want to finish this mission?  If not, another tile can be checked." ),
+                    mismatch_tiles ) );
+            if( res == SurveyConfirmResult::Pending ) {
+                return false;
+            }
+            if( res == SurveyConfirmResult::Finish ) {
                 finish_return( *comp, true, abort_msg, skill_construction.str(), 0 );
                 return true;
-            } else {
-                continue;
             }
-        }
-
-        omb.ter_set( where, oter_field );
-        if( ccb::sim::prompts::confirm_gameplay_yn(
-                "basecamp::survey_field_return",
-                _( "This location has now been converted into a field!  Do you want to finish the mission?  If not, another tile can be checked." ) ) ) {
-            finish_return( *comp, true, abort_msg, skill_construction.str(), 0 );
-            return true;
-        } else {
             continue;
         }
+
+        const SurveyConfirmResult res = query_survey_finish(
+            rt, "basecamp::survey_field_return::converted_" + std::to_string( step ),
+            _( "This location has now been converted into a field!  Do you want to finish the mission?  If not, another tile can be checked." ) );
+        if( res == SurveyConfirmResult::Pending ) {
+            return false;
+        }
+        omb.ter_set( where, oter_field );
+        if( res == SurveyConfirmResult::Finish ) {
+            finish_return( *comp, true, abort_msg, skill_construction.str(), 0 );
+            return true;
+        }
+        continue;
     }
 }
 
@@ -517,12 +557,11 @@ bool basecamp::survey_return( const mission_id &miss_id )
         return false;
     }
 
-
-    const ccb::sim::WorldRuntime *const rt = world();
+    ccb::sim::WorldRuntime *const rt = world();
     cata_assert( rt != nullptr && rt->primary_character() != nullptr && rt->overmaps() != nullptr );
     tripoint_abs_omt where( rt->player().pos_abs_omt() );
 
-    while( true ) {
+    for( int step = 0; ; ++step ) {
         const std::optional<ccb::protocol::world_coord> where_wc =
             ccb::sim::prompts::omap_choose_point(
                 string_format( _( "Select a tile up to %d tiles away." ), 1 ), false, INT_MAX );
@@ -533,27 +572,30 @@ bool basecamp::survey_return( const mission_id &miss_id )
 
         int dist = rl_dist( where.xy(), omt_pos.xy() );
         if( dist != 1 ) {
-            ccb::sim::prompts::notify_gameplay_popup(
-                "basecamp::survey_return",
+            ccb::sim::messages::push(
+                rt, m_info, "%s",
                 string_format( _( "You must select a tile within %d range of the camp" ), 1 ) );
             continue;
         }
         if( omt_pos.z() != where.z() ) {
-            ccb::sim::prompts::notify_gameplay_popup(
-                "basecamp::survey_return",
+            ccb::sim::messages::push(
+                rt, m_info, "%s",
                 _( "Expansions must be on the same level as the camp" ) );
             continue;
         }
         const point_rel_omt dir = talk_function::om_simple_dir( omt_pos, where );
         if( expansions.find( dir ) != expansions.end() ) {
-            if( ccb::sim::prompts::confirm_gameplay_yn(
-                    "basecamp::survey_return",
-                    _( "You already have an expansion at that location.  Do you want to finish this mission?  If not, another tile can be checked." ) ) ) {
+            const SurveyConfirmResult res = query_survey_finish(
+                rt, "basecamp::survey_return::existing_" + std::to_string( step ),
+                _( "You already have an expansion at that location.  Do you want to finish this mission?  If not, another tile can be checked." ) );
+            if( res == SurveyConfirmResult::Pending ) {
+                return false;
+            }
+            if( res == SurveyConfirmResult::Finish ) {
                 finish_return( *comp, true, abort_msg, skill_construction.str(), 0 );
                 return true;
-            } else {
-                continue;
             }
+            continue;
         }
 
         overmapbuffer &omb = *rt->overmaps();
@@ -562,16 +604,19 @@ bool basecamp::survey_return( const mission_id &miss_id )
         const auto &pos_expansions = recipe_group::get_recipes_by_id( "all_faction_base_expansions",
             omt_ref, maybe_args );
         if( pos_expansions.empty() ) {
-            if( ccb::sim::prompts::confirm_gameplay_yn(
-                    "basecamp::survey_return",
-                    string_format(
-                        _( "You can't build any expansion in a %s.  Do you want to finish this mission?  If not, another tile can be checked." ),
-                        omt_ref.id().c_str() ) ) ) {
+            const SurveyConfirmResult res = query_survey_finish(
+                rt, "basecamp::survey_return::unsupported_" + std::to_string( step ),
+                string_format(
+                    _( "You can't build any expansion in a %s.  Do you want to finish this mission?  If not, another tile can be checked." ),
+                    omt_ref.id().c_str() ) );
+            if( res == SurveyConfirmResult::Pending ) {
+                return false;
+            }
+            if( res == SurveyConfirmResult::Finish ) {
                 finish_return( *comp, true, abort_msg, skill_construction.str(), 0 );
                 return true;
-            } else {
-                continue;
             }
+            continue;
         }
 
         std::vector<std::pair<std::string, std::string>> exp_option_pairs;
@@ -579,8 +624,13 @@ bool basecamp::survey_return( const mission_id &miss_id )
         for( const auto &entry : pos_expansions ) {
             exp_option_pairs.emplace_back( entry.first.str(), entry.second.translated() );
         }
-        const std::string chosen_exp_id = ccb::sim::prompts::select_camp_option_by_id(
-                                              exp_option_pairs, _( "Select an expansion:" ) );
+        bool exp_pending = false;
+        const std::string chosen_exp_id = select_camp_option_choice(
+            rt, exp_option_pairs, _( "Select an expansion:" ),
+            "basecamp::survey_return::expansion_" + std::to_string( step ), &exp_pending );
+        if( exp_pending ) {
+            return false;
+        }
         const recipe_id expansion_type = chosen_exp_id.empty() ? recipe_id::NULL_ID()
                                          : recipe_id( chosen_exp_id );
 
@@ -601,35 +651,41 @@ bool basecamp::survey_return( const mission_id &miss_id )
                     rotation,
                     "%s failed to build the %s expansion",
                     comp->disp_name() ) ) {
-            if( ccb::sim::prompts::confirm_gameplay_yn(
-                    "basecamp::survey_return",
-                    _( "Do you want to finish this mission?  If not, another tile can be checked." ) ) ) {
+            const SurveyConfirmResult res = query_survey_finish(
+                rt, "basecamp::survey_return::invalid_" + std::to_string( step ),
+                _( "Do you want to finish this mission?  If not, another tile can be checked." ) );
+            if( res == SurveyConfirmResult::Pending ) {
+                return false;
+            }
+            if( res == SurveyConfirmResult::Finish ) {
                 finish_return( *comp, true, abort_msg, skill_construction.str(), 0 );
                 return true;
-            } else {
-                continue;
             }
+            continue;
         }
 
         const ret_val<void> has_vehicle_collision = run_mapgen_update_func( world(),
             update_mapgen_id( expansion_type.str() ), where, {}, nullptr, true,
             mirror_horizontal, mirror_vertical, rotation );
         if( !has_vehicle_collision.success() ) {
-            ccb::sim::prompts::notify_gameplay_popup(
-                "basecamp::survey_return",
-                string_format(
-                    _( "%1$s failed to add the %2$s expansion, %3$s vehicle/appliance seems to be in the way." ),
-                    comp->disp_name(),
-                    expansion_type->blueprint_name(),
-                    has_vehicle_collision.str() ) );
-            if( ccb::sim::prompts::confirm_gameplay_yn(
-                    "basecamp::survey_return",
-                    _( "Do you want to finish this mission?  If not, another tile can be checked, or you can try again after clearing away the obstacle." ) ) ) {
+            const std::string collision_msg = string_format(
+                _( "%1$s failed to add the %2$s expansion, %3$s vehicle/appliance seems to be in the way." ),
+                comp->disp_name(),
+                expansion_type->blueprint_name(),
+                has_vehicle_collision.str() );
+            const SurveyConfirmResult res = query_survey_finish(
+                rt, "basecamp::survey_return::collision_" + std::to_string( step ),
+                collision_msg + "\n\n" +
+                _( "Do you want to finish this mission?  If not, another tile can be checked, or you can try again after clearing away the obstacle." ) );
+            if( res == SurveyConfirmResult::Pending ) {
+                return false;
+            }
+            ccb::sim::messages::push( rt, m_info, "%s", collision_msg );
+            if( res == SurveyConfirmResult::Finish ) {
                 finish_return( *comp, true, abort_msg, skill_construction.str(), 0 );
                 return true;
-            } else {
-                continue;
             }
+            continue;
         }
         omb.ter_set( where, oter_id( expansion_type.str() ) );
         add_expansion( expansion_type.str(), where, dir );

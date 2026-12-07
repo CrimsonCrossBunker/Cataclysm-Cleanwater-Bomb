@@ -37,8 +37,6 @@
 #include "domains/systems/get_version.h"
 #include "domains/game/init.h"
 #include "sim/prompts/gameplay_bridge_port.h"
-#include "sim/session/frontend_hooks.h"
-#include "sim/session/legacy_runtime_bridge.h"
 #include "sim/world/opaque_sync.h"
 #include "sim/world/world_runtime.h"
 #include "domains/systems/mod_manager.h"
@@ -137,11 +135,45 @@ static std::vector<buffered_prompt_info> &buffered_prompts()
 namespace
 {
 std::atomic<bool> g_debug_ui_screen_ready{ false };
+ccb::domains::systems::DevRecordDebugmsgFn &dev_record_debugmsg_fn_slot() noexcept
+{
+    static ccb::domains::systems::DevRecordDebugmsgFn fn = nullptr;
+    return fn;
+}
+ccb::domains::systems::DevSuppressErrorPopupsFn &dev_suppress_error_popups_fn_slot() noexcept
+{
+    static ccb::domains::systems::DevSuppressErrorPopupsFn fn = nullptr;
+    return fn;
+}
 } // namespace
 
-void ccb::sim::session::set_debug_ui_screen_ready( const bool ready ) noexcept
+void ccb::domains::systems::set_debug_ui_screen_ready( const bool ready ) noexcept
 {
     g_debug_ui_screen_ready.store( ready, std::memory_order_relaxed );
+}
+
+void ccb::domains::systems::register_dev_debug_hooks(
+    const DevRecordDebugmsgFn record_fn, const DevSuppressErrorPopupsFn suppress_fn ) noexcept
+{
+    dev_record_debugmsg_fn_slot() = record_fn;
+    dev_suppress_error_popups_fn_slot() = suppress_fn;
+}
+
+void ccb::domains::systems::record_dev_debugmsg(
+    const char *const filename, const char *const line, const char *const funcname,
+    const std::string &text )
+{
+    if( const DevRecordDebugmsgFn fn = dev_record_debugmsg_fn_slot() ) {
+        fn( filename, line, funcname, text );
+    }
+}
+
+bool ccb::domains::systems::suppress_dev_error_popups()
+{
+    if( const DevSuppressErrorPopupsFn fn = dev_suppress_error_popups_fn_slot() ) {
+        return fn();
+    }
+    return false;
 }
 
 static void debug_error_prompt(
@@ -347,7 +379,7 @@ void realDebugmsg( const char *filename, const char *line, const char *funcname,
 
         excess_repetition = ccb::internal::debug_split::record_or_fold_debugmsg(
                                 filename, line, funcname, contextual_text );
-        ccb::sim::session::record_dev_debugmsg( filename, line, funcname, contextual_text );
+        ccb::domains::systems::record_dev_debugmsg( filename, line, funcname, contextual_text );
     }
 
     if( test_mode ) {
@@ -370,7 +402,7 @@ void realDebugmsg( const char *filename, const char *line, const char *funcname,
                                            "NO_ERROR_POPUP" ) ) {
         return;
     }
-    if( ccb::sim::session::suppress_dev_error_popups() ) {
+    if( ccb::domains::systems::suppress_dev_error_popups() ) {
         return;
     }
 

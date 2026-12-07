@@ -43,6 +43,8 @@
 #include "domains/character/character_action_guard.h"
 #include "domains/character/character_attire.h"
 #include "domains/character/character_martial_arts.h"
+#include "legacy_frontends/menus/choice_spec_ui.h"
+#include "legacy_frontends/menus/character_ui.h"
 #include "domains/map/clzones.h"
 #include "domains/systems/color.h"
 #include "domains/crafting/construction.h"
@@ -211,7 +213,9 @@ std::optional<bool> do_regular_action_toggles_and_system( game &g_inst, action_i
             return false;
 
         case ACTION_QUIT_TO_SNAPSHOT:
-            g_inst.quit_to_last_snapshot();
+            ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+                g_inst.quit_to_last_snapshot();
+            } );
             return false;
 
         case ACTION_PL_INFO:
@@ -250,7 +254,7 @@ std::optional<bool> do_regular_action_toggles_and_system( game &g_inst, action_i
             break;
 
         case ACTION_MORALE:
-            ccb::domains::character::disp_morale( player_character );
+            character_ui::disp_morale( player_character );
             break;
 
         case ACTION_MEDICAL:

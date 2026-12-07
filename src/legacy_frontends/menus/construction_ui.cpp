@@ -38,6 +38,7 @@
 #include "domains/systems/event_bus.h"
 #include "domains/map/finite_water.h"
 #include "legacy_frontends/game_windows.h"
+#include "legacy_frontends/menus/choice_spec_ui.h"
 #include "legacy_frontends/map_draw_ui.h"
 #include "domains/items/flag.h"
 #include "domains/systems/flexbuffer_json.h"
@@ -156,7 +157,9 @@ std::optional<construction_id> construction_menu_headless_choose(
         add_msg( m_info, _( "It is too dark to construct right now." ) );
         return construction_id( -1 );
     }
-    if( g->warn_player_maybe_anger_local_faction( true ) ) {
+    if( ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+        return g->warn_player_maybe_anger_local_faction( true );
+    } ) ) {
         place_construction( { selected_group } );
         uistate.last_construction = selected_group;
     }
@@ -688,7 +691,10 @@ construction_id construction_menu( const bool blueprint )
                     if( constructs[select] != construction_group_deconstruct_simple_furniture &&
                         !player_can_see_to_build( player_character, constructs[select] ) ) {
                         add_msg( m_info, _( "It is too dark to construct right now." ) );
-                    } else if( !g->warn_player_maybe_anger_local_faction( true ) ) {
+                    } else if( !ccb::legacy_frontends::menus::run_with_interactive_choices(
+                        g->runtime(), [&]() {
+                            return g->warn_player_maybe_anger_local_faction( true );
+                        } ) ) {
                         continue; // player declined to mess with faction's stuff
                     } else {
                         draw_preview.reset();

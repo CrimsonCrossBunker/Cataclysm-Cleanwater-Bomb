@@ -31,7 +31,8 @@
 #include "domains/systems/event_bus.h"
 #include "domains/map/field_type.h"
 #include "domains/items/itype.h"
-#include "sim/prompts/gameplay_prompt_port.h"
+#include "protocol/command.h"
+#include "sim/world/choice_session.h"
 #include "domains/systems/magic.h"
 #include "domains/systems/magic_enchantment.h"
 #include "domains/map/mapdata.h"
@@ -309,6 +310,8 @@ void Character::mutate( const int &true_random_chance, bool use_vitamins )
     bool select_mutation = world() != nullptr && this == &world()->player() &&
                            ( options_manager::get_option<bool>( world()->options(), "SHOW_MUTATION_SELECTOR" ) ||
                              calculate_by_enchantment( 0, enchant_vals::mod::MUT_ADDITIONAL_OPTIONS ) >= 1 );
+    const bool has_choice_session = ccb::sim::active_choice_session( world() ) != nullptr;
+    const auto saved_rng = ccb::sim::random::engine( world() );
 
     bool allow_good = false;
     bool allow_bad = false;
@@ -379,6 +382,10 @@ void Character::mutate( const int &true_random_chance, bool use_vitamins )
 
         if( try_mutate_upgrades_or_dummies( *this, cat, use_vitamins, select_mutation, valid, upgrades,
                                             dummies ) ) {
+            if( select_mutation && has_choice_session &&
+                ccb::sim::active_choice_session( world() )->has_pending_choice() ) {
+                ccb::sim::random::engine( world() ) = saved_rng;
+            }
             return;
         }
 
@@ -435,6 +442,8 @@ void Character::mutate_category( const mutation_category_id &cat, const bool use
     bool select_mutation = world() != nullptr && this == &world()->player() &&
                            ( options_manager::get_option<bool>( world()->options(), "SHOW_MUTATION_SELECTOR" ) ||
                              calculate_by_enchantment( 0, enchant_vals::mod::MUT_ADDITIONAL_OPTIONS ) >= 1 );
+    const bool has_choice_session = ccb::sim::active_choice_session( world() ) != nullptr;
+    const auto saved_rng = ccb::sim::random::engine( world() );
 
     bool allow_good = false;
     bool allow_bad = false;
@@ -471,6 +480,10 @@ void Character::mutate_category( const mutation_category_id &cat, const bool use
 
     add_msg_debug( debugmode::DF_MUTATION, "mutate_category: mutate_towards category %s", cat.c_str() );
     if( select_mutation && ccb::domains::character::mutation_selector( *this,  valid, cat, use_vitamins ) ) {
+        if( has_choice_session &&
+            ccb::sim::active_choice_session( world() )->has_pending_choice() ) {
+            ccb::sim::random::engine( world() ) = saved_rng;
+        }
         // Stop if mutation properly handled by mutation selector
         return;
     }
@@ -624,17 +637,13 @@ bool ccb::domains::character::mutation_selector( Character &char_self,  const st
     }
 
     // Setup menu
-    ccb::sim::prompts::PromptMenuConfig cfg;
-    cfg.text =
+    const std::string prompt_text =
         _( "As your body transforms, you realize that by asserting your willpower, you can guide these changes to an extent." );
-    std::vector<ccb::sim::prompts::PromptMenuOption> menu_opts;
+    std::vector<ccb::protocol::ChoiceOption> menu_opts;
     auto make_entries = [&char_self, &menu_opts]( const std::vector<trait_id> &traits ) {
-        const size_t iterations = traits.size();
-        menu_opts.reserve( iterations );
-        for( int i = 0; i < static_cast<int>( iterations ); ++i ) {
-            const trait_id &trait = traits[i];
-            const std::string &entry_name = char_self.mutation_name( trait );
-            menu_opts.push_back( { i, trait.str(), entry_name, true, -1 } );
+        menu_opts.reserve( traits.size() );
+        for( const trait_id &trait : traits ) {
+            menu_opts.push_back( { trait.str(), char_self.mutation_name( trait ), true } );
         }
     };
 
@@ -648,11 +657,16 @@ bool ccb::domains::character::mutation_selector( Character &char_self,  const st
 
     }
 
+    if( traits.empty() ) {
+        return false;
+    }
+
     // positive traits at start of list, negative traits at end.  Required for additional options if block.
     std::sort( traits.begin(), traits.end(), []( const trait_id a, const trait_id b ) {
         return a.obj().points > b.obj().points;
     } );
 
+    const auto saved_rng = ccb::sim::random::engine( char_self.world() );
     int additional_options = char_self.calculate_by_enchantment( 0,
         enchant_vals::mod::MUT_ADDITIONAL_OPTIONS );
     int traits_size = traits.size();
@@ -667,13 +681,25 @@ bool ccb::domains::character::mutation_selector( Character &char_self,  const st
     make_entries( traits );
 
     // Display menu and handle selection
-    const int ret = ccb::sim::prompts::choose_gameplay_menu(
-                        "mutation::mutate", cfg, menu_opts );
-    if( ret >= 0 && static_cast<size_t>( ret ) < traits.size() ) {
-        if( traits[ret]->threshold ) {
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                char_self.world(),
+                ccb::protocol::ChoiceSpec::select_one(
+                    "mutation::mutate", prompt_text, std::move( menu_opts ), true ) );
+    if( ans == nullptr ) {
+        if( ccb::sim::active_choice_session( char_self.world() ) != nullptr &&
+            ccb::sim::active_choice_session( char_self.world() )->has_pending_choice() ) {
+            ccb::sim::random::engine( char_self.world() ) = saved_rng;
+            return true;
+        }
+        return false;
+    }
+    if( !ans->cancelled && ans->selected_index && *ans->selected_index >= 0 &&
+        static_cast<size_t>( *ans->selected_index ) < traits.size() ) {
+        const trait_id &chosen = traits[*ans->selected_index];
+        if( chosen->threshold ) {
             ccb::domains::character::cross_threshold( char_self,  cat );
         } else {
-            if( char_self.mutate_towards( traits[ret], cat, nullptr, use_vitamins ) ) {
+            if( char_self.mutate_towards( chosen, cat, nullptr, use_vitamins ) ) {
                 char_self.add_msg_if_player( m_mixed, mutation_category_trait::get_category( cat ).mutagen_message() );
             }
         }

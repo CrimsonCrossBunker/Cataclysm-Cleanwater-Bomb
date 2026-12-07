@@ -125,7 +125,8 @@ bool query_vertical_move_options(
     const std::function<bool( const std::string & )> &char_confirm,
     const std::function<bool()> &resolve_unwield,
     ccb::sim::prompts::VerticalPromptDecision &out_decision );
-std::optional<tripoint_rel_ms> prompt_push_direction( const std::string &msg );
+std::optional<tripoint_rel_ms> prompt_push_direction( const std::string &msg,
+        bool allow_vertical = false );
 bool run_autopeek_prompt( const std::function<bool()> &look_around_fn );
 
 int choose_spellbook_spell( const char *source, const std::string &title,

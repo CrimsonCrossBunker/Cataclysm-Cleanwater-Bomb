@@ -17,8 +17,6 @@
 #include "domains/items/item_location.h"
 #include "domains/items/item_uid.h"
 #include "domains/systems/json.h"
-#include "sim/prompts/item_prompt_port.h"
-#include "sim/prompts/movement_prompt_port.h"
 #include "domains/map/map_iterator.h"
 #include "domains/map/mapdata.h"
 #include "domains/creatures/monster.h"

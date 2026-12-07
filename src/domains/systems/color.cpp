@@ -21,7 +21,6 @@
 #include "domains/systems/flexbuffer_json-inl.h"
 #include "domains/systems/flexbuffer_json.h"
 #include "domains/systems/json.h"
-#include "sim/session/frontend_hooks.h"
 #include "domains/systems/output_text.h"
 #include "domains/systems/path_info.h"
 #include "domains/map/point.h"
@@ -34,7 +33,7 @@ namespace
 bool g_sim_color_256_support = false;
 } // namespace
 
-void ccb::sim::session::set_sim_color_256_support( const bool supported ) noexcept
+void ccb::domains::systems::set_sim_color_256_support( const bool supported ) noexcept
 {
     g_sim_color_256_support = supported;
 }
@@ -431,7 +430,7 @@ void color_manager::load_default()
     register_default_background_colors( add );
 }
 
-void ccb::sim::session::init_sim_color_tables()
+void ccb::domains::systems::init_sim_color_tables()
 {
     all_colors.load_default();
     all_colors.load_custom( {} );

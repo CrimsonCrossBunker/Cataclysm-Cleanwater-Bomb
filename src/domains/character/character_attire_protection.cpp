@@ -1,5 +1,4 @@
 #include "domains/character/character_attire.h"
-#include "sim/prompts/inventory_prompt_port.h"
 
 #include "domains/character/body_part_set.h"
 #include "domains/character/bodypart.h"

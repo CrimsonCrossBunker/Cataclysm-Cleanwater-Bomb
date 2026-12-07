@@ -14,7 +14,6 @@
 #include "domains/systems/debug.h"
 #include "domains/systems/enums.h"
 #include "domains/items/flag.h"
-#include "sim/prompts/item_prompt_port.h"
 #include "domains/items/item_components.h"
 #include "domains/items/item_contents.h"
 #include "domains/items/item_stack.h"

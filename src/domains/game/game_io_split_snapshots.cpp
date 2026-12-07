@@ -63,7 +63,9 @@
 #include "domains/systems/magic_enchantment.h"
 #include "domains/game/game_io_split_internal.h"
 #include "domains/map/mapbuffer.h"
+#include "protocol/command.h"
 #include "sim/prompts/gameplay_prompt_port.h"
+#include "sim/world/choice_session.h"
 #include "domains/systems/memorial_logger.h"
 #include "domains/systems/messages.h"
 #include "domains/systems/mod_id_compat.h"
@@ -234,7 +236,7 @@ void quicksave( ccb::sim::WorldRuntime &wr, bool automatic )
     ccb::sim::prompts::with_gameplay_static_popup(
         _( "Saving game, this may take a while." ),
     [&]() {
-        ccb::sim::prompts::redraw_gameplay_ui();
+        ccb::sim::session::redraw_viewport();
         ccb::sim::session::refresh_display();
         saved = save( wr );
     } );
@@ -264,8 +266,7 @@ void quickload( ccb::sim::WorldRuntime &wr )
     const save_t save_file = save_t::from_save_id( save_id );
 
     if( !cur->save_exists( save_file ) ) {
-        ccb::sim::prompts::prompt_gameplay_getkey(
-            "game_io::quickload_missing", _( "No saves for current character yet." ) );
+        ccb::sim::messages::push( &wr, m_info, "%s", _( "No saves for current character yet." ) );
         return;
     }
 
@@ -283,8 +284,7 @@ void quickload( ccb::sim::WorldRuntime &wr )
         wr.overmaps()->clear();
         sw.m = map();
         if( !save_snapshot::restore_dimension_rollback( world_dir ) ) {
-            ccb::sim::prompts::prompt_gameplay_getkey(
-                "game_io::quickload_rollback_failed", _( "Failed to restore the pre-travel save." ) );
+            ccb::sim::messages::push( &wr, m_info, "%s", _( "Failed to restore the pre-travel save." ) );
             reload_active_save( wr, save_file );
             return;
         }
@@ -296,8 +296,7 @@ void quickload( ccb::sim::WorldRuntime &wr )
         sw.moves_since_last_save = 0;
         sw.last_save_timestamp = std::time( nullptr );
     } else {
-        ccb::sim::prompts::prompt_gameplay_getkey(
-            "game_io::quickload_failed", _( "Quick load failed!" ) );
+        ccb::sim::messages::push( &wr, m_info, "%s", _( "Quick load failed!" ) );
     }
 }
 
@@ -305,8 +304,8 @@ void snapshot_menu( ccb::sim::WorldRuntime &wr )
 {
     ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
     if( wr.mp_hooks() != nullptr && wr.mp_hooks()->is_client_mode( wr ) ) {
-        ccb::sim::prompts::notify_gameplay_popup(
-            "game_io::snapshot_host_only", _( "Only the co-op host can manage world snapshots." ) );
+        ccb::sim::messages::push( &wr, m_info, "%s",
+                                  _( "Only the co-op host can manage world snapshots." ) );
         return;
     }
     WORLD *cur = wr.current_world();
@@ -327,8 +326,9 @@ void snapshot_menu( ccb::sim::WorldRuntime &wr )
         if( sel.action == save_snapshot::menu_action::create ) {
             // Persist current progress, then snapshot the whole world directory.
             if( !save( wr ) ) {
-                ccb::sim::prompts::prompt_gameplay_getkey(
-                    "game_io::snapshot_save_failed", _( "Could not save the game before taking a snapshot." ) );
+                ccb::sim::messages::push(
+                    &wr, m_info, "%s",
+                    _( "Could not save the game before taking a snapshot." ) );
                 continue;
             }
             discard_dimension_rollback_snapshot( wr );
@@ -336,8 +336,8 @@ void snapshot_menu( ccb::sim::WorldRuntime &wr )
                                               to_turn<int>( calendar::now( wr ) ) ) ) {
                 ccb::sim::messages::push( &wr,  _( "Snapshot \"%s\" saved." ), sel.new_name );
             } else {
-                ccb::sim::prompts::prompt_gameplay_getkey(
-                    "game_io::snapshot_create_failed", _( "Failed to create the snapshot." ) );
+                ccb::sim::messages::push( &wr, m_info, "%s",
+                                          _( "Failed to create the snapshot." ) );
             }
             continue;
         }
@@ -367,8 +367,7 @@ void snapshot_menu( ccb::sim::WorldRuntime &wr )
         sw.m = map();
 
         if( !save_snapshot::restore_snapshot( world_dir, sel.chosen.dir_name ) ) {
-            ccb::sim::prompts::prompt_gameplay_getkey(
-                "game_io::snapshot_restore_failed", _( "Failed to restore the snapshot." ) );
+            ccb::sim::messages::push( &wr, m_info, "%s", _( "Failed to restore the snapshot." ) );
             return;
         }
         // The on-disk compression state may differ from before; force a re-probe
@@ -379,8 +378,8 @@ void snapshot_menu( ccb::sim::WorldRuntime &wr )
         if( reload_active_save( wr, save_file ) ) {
             ccb::sim::messages::push( &wr,  _( "Snapshot \"%s\" loaded." ), sel.chosen.name );
         } else {
-            ccb::sim::prompts::prompt_gameplay_getkey(
-                "game_io::snapshot_reload_failed", _( "Snapshot restored on disk, but reloading failed." ) );
+            ccb::sim::messages::push( &wr, m_info, "%s",
+                                      _( "Snapshot restored on disk, but reloading failed." ) );
         }
         return; // game state reloaded (or bailed to menu); leave the menu
     }
@@ -390,8 +389,8 @@ void quit_to_last_snapshot( ccb::sim::WorldRuntime &wr )
 {
     ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
     if( wr.mp_hooks() != nullptr && wr.mp_hooks()->is_client_mode( wr ) ) {
-        ccb::sim::prompts::notify_gameplay_popup(
-            "game_io::quit_snapshot_host_only", _( "Only the co-op host can restore a world snapshot." ) );
+        ccb::sim::messages::push( &wr, m_info, "%s",
+                                  _( "Only the co-op host can restore a world snapshot." ) );
         return;
     }
     WORLD *cur = wr.current_world();
@@ -403,19 +402,21 @@ void quit_to_last_snapshot( ccb::sim::WorldRuntime &wr )
     const std::vector<save_snapshot::snapshot_info> snaps =
         save_snapshot::list_snapshots( world_dir );
     if( snaps.empty() ) {
-        ccb::sim::prompts::prompt_gameplay_getkey(
-            "game_io::quit_snapshot_none", _( "There are no snapshots to return to." ) );
+        ccb::sim::messages::push( &wr, m_info, "%s", _( "There are no snapshots to return to." ) );
         return;
     }
 
     // list_snapshots() is sorted newest-first.
     const save_snapshot::snapshot_info &latest = snaps.front();
 
-    if( !ccb::sim::prompts::confirm_gameplay_yn(
-            "game_io::quit_snapshot_confirm",
-            string_format(
-                _( "Quit to the most recent snapshot \"%s\"?  Progress since then will be lost." ),
-                latest.name ) ) ) {
+    const ccb::protocol::ChoiceAnswer *const confirm_ans = ccb::sim::ChoiceSession::query_active(
+            &wr,
+            ccb::protocol::ChoiceSpec::confirm(
+                "game_io::quit_snapshot_confirm",
+                string_format(
+                    _( "Quit to the most recent snapshot \"%s\"?  Progress since then will be lost." ),
+                    latest.name ), false ) );
+    if( confirm_ans == nullptr || confirm_ans->cancelled || !confirm_ans->confirmed ) {
         return;
     }
 
@@ -434,8 +435,7 @@ void quit_to_last_snapshot( ccb::sim::WorldRuntime &wr )
     // world is rolled back intact, but our in-memory state is already torn down,
     // so quit to the main menu regardless.
     if( !save_snapshot::restore_snapshot( world_dir, latest.dir_name ) ) {
-        ccb::sim::prompts::prompt_gameplay_getkey(
-            "game_io::quit_snapshot_restore_failed", _( "Failed to restore the snapshot." ) );
+        ccb::sim::messages::push( &wr, m_info, "%s", _( "Failed to restore the snapshot." ) );
     }
     cur->invalidate_compression_cache();
 

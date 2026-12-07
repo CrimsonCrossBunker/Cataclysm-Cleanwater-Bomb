@@ -96,7 +96,7 @@
 #include "domains/creatures/monster.h"
 #include "domains/creatures/mtype.h"
 #include "domains/character/mutation.h"
-#include "sim/session/sound_frontend_port.h"
+#include "sim/session/viewport_presentation_port.h"
 #include "domains/worldgen/omdata.h"
 #include "domains/systems/options.h"
 #include "domains/systems/output_text.h"

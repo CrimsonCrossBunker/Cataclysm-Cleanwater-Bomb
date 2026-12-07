@@ -15,7 +15,8 @@
 #include "domains/items/itype.h"
 #include "domains/iuse/iuse_actor.h"
 #include "domains/systems/json.h"
-#include "sim/prompts/item_prompt_port.h"
+#include "protocol/command.h"
+#include "sim/world/choice_session.h"
 #include "domains/map/map_query_ops.h"
 #include "sim/world/world_session_hooks.h"
 #include "activities/player_activity.h"
@@ -205,9 +206,14 @@ bool confirm_target_ownership( Character &who, const item_location &target,
             const std::string prompt_msg = string_format(
                                                _( "This vehicle belongs to: %s, there may be consequences if you are observed interacting with it, continue?" ),
                                                veh.get_owner_name() );
-            if( !ccb::sim::prompts::confirm_actor_item_yn(
-                    who, "item_repair::vehicle_theft", prompt_msg ) ) {
-                return false;
+            if( who.triggers_grab_theft_prompt() ) {
+                const ccb::protocol::ChoiceAnswer *const theft_ans = ccb::sim::ChoiceSession::query_active(
+                            wr,
+                            ccb::protocol::ChoiceSpec::confirm(
+                                "item_repair::vehicle_theft", prompt_msg ) );
+                if( !theft_ans || theft_ans->cancelled || !theft_ans->confirmed ) {
+                    return false;
+                }
             }
             selection.allow_theft = true;
         }

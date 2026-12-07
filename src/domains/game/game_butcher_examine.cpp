@@ -89,7 +89,8 @@
 #include "domains/dialogue/talker.h"
 #include "domains/crafting/temp_crafting_inventory.h"
 #include "activities/tool_activity_target.h"
-#include "sim/prompts/crafting_prompt_port.h"
+#include "protocol/command.h"
+#include "sim/world/choice_session.h"
 #include "domains/systems/translations.h"
 #include "domains/map/trap.h"
 #include "domains/systems/units.h"
@@ -376,21 +377,30 @@ std::optional<butcher_menu_choice> prompt_butcher_menu_choice(
         } );
     }
 
-    std::vector<ccb::sim::prompts::PromptMenuOption> options;
+    std::vector<ccb::protocol::ChoiceOption> options;
     options.reserve( entries.size() );
     for( const butcher_menu_entry &entry : entries ) {
-        options.emplace_back(
-            entry.retval, std::to_string( entry.retval ), entry.label,
-            true, entry.char_hotkey, std::string{}, entry.col );
-        options.back().action_hotkey =
-            entry.char_hotkey < 0 && entry.use_butcher_hotkey
-            ? static_cast<int>( ACTION_BUTCHER ) : -1;
-        options.back().use_empty_input_event =
-            entry.char_hotkey < 0 && !entry.use_butcher_hotkey;
+        options.push_back( { std::to_string( entry.retval ), entry.label, true } );
     }
-    ccb::sim::prompts::PromptMenuConfig cfg;
-    cfg.text = _( "Choose corpse to butcher / item to disassemble" );
-    const int chosen_ret = ccb::sim::prompts::choose_crafting_menu( "game::butcher", cfg, options );
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+            u.world(),
+            ccb::protocol::ChoiceSpec::select_one(
+                "game::butcher", _( "Choose corpse to butcher / item to disassemble" ),
+                std::move( options ) ) );
+    int chosen_ret = -1;
+    if( ans != nullptr && !ans->cancelled ) {
+        if( ans->selected_index && *ans->selected_index >= 0 &&
+            static_cast<size_t>( *ans->selected_index ) < entries.size() ) {
+            chosen_ret = entries[*ans->selected_index].retval;
+        } else if( !ans->selected_id.empty() ) {
+            for( const butcher_menu_entry &entry : entries ) {
+                if( std::to_string( entry.retval ) == ans->selected_id ) {
+                    chosen_ret = entry.retval;
+                    break;
+                }
+            }
+        }
+    }
     if( chosen_ret < 0 || chosen_ret >= NUM_BUTCHER_ACTIONS ) {
         return std::nullopt;
     }
@@ -548,9 +558,14 @@ void butcher( ccb::sim::WorldRuntime &wr, const std::optional<tripoint_bub_ms> &
     }
 
     if( Creature *hostile_critter = is_hostile_very_close( wr, true ); hostile_critter != nullptr ) {
-        if( !ccb::sim::prompts::confirm_crafting_yn( "game::butcher_hostile",
-                string_format( _( "You see %s nearby!  Start butchering anyway?" ),
-                               hostile_critter->disp_name() ) ) ) {
+        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                &wr,
+                ccb::protocol::ChoiceSpec::confirm(
+                    "game::butcher_hostile",
+                    string_format( _( "You see %s nearby!  Start butchering anyway?" ),
+                                   hostile_critter->disp_name() ),
+                    false ) );
+        if( ans == nullptr || ans->cancelled || !ans->confirmed ) {
             return;
         }
     }

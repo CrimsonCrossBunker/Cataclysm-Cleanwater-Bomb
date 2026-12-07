@@ -116,6 +116,16 @@ void test_json_roundtrips()
         assert( decoded_choice.has_value() );
         assert( *decoded_choice == r_choice );
 
+        const ChoiceSpec int_def = ChoiceSpec::integer_input( "qty", "How many?", true, 7 );
+        const auto dec_int = command_result_from_json( to_json( CommandResult::need_choice( int_def ) ) );
+        assert( dec_int.has_value() && dec_int->choice && *dec_int->choice == int_def );
+        assert( dec_int->choice->default_int == 7 );
+
+        const ChoiceSpec txt_def = ChoiceSpec::text_input( "name", "Rename?", true, "DefaultTag" );
+        const auto dec_txt = command_result_from_json( to_json( CommandResult::need_choice( txt_def ) ) );
+        assert( dec_txt.has_value() && dec_txt->choice && *dec_txt->choice == txt_def );
+        assert( dec_txt->choice->default_text == "DefaultTag" );
+
         const CommandResult r_applied = CommandResult::applied( 125 );
         assert( *command_result_from_json( to_json( r_applied ) ) == r_applied );
 

@@ -32,7 +32,7 @@
 #include "domains/game/init.h"
 #include "domains/items/item_factory.h"
 #include "domains/items/itype.h"
-#include "sim/prompts/gameplay_prompt_port.h"
+#include "domains/systems/messages.h"
 #include "sim/session/viewport_presentation_port.h"
 #include "domains/worldgen/mapgen.h"
 #include "domains/systems/math_parser_type.h"
@@ -204,7 +204,7 @@ struct recipe_search_scratch {
 template<typename Unit, size_t N>
 static Unit can_contain_filter( std::string_view hint, std::string_view txt, Unit max,
                                 const std::array<std::pair<std::string_view, Unit>, N> &units,
-                                recipe_search_scratch &scratch )
+                                recipe_search_scratch &scratch, const ccb::sim::WorldRuntime *wr )
 {
     // TODO: LAMBDA_NORETURN_CLANG21x1 can be replaced with [[noreturn]] once we switch to C++23 on all compilers
     auto const error = [hint, txt]( char const *, size_t /* offset */ ) LAMBDA_NORETURN_CLANG21x1 {
@@ -215,8 +215,7 @@ static Unit can_contain_filter( std::string_view hint, std::string_view txt, Uni
     try {
         uni = detail::read_from_json_string_common<Unit>( txt, units, error );
     } catch( math::runtime_error &err ) {
-        ccb::sim::prompts::notify_gameplay_popup(
-            "recipe_dictionary::item_search", err.what() );
+        ccb::sim::messages::push( wr, m_info, "%s", err.what() );
     }
     // copy the debug item template (itype)
     scratch.filtered_fake_itype = itype( *item_controller->find_template( itype_debug_item_search ) );
@@ -412,13 +411,13 @@ bool recipe_matches_search( const recipe *r, std::string_view txt,
 }
 
 void prepare_recipe_search_filters( std::string_view txt, const recipe_subset::search_type key,
-                                  recipe_search_scratch &scratch )
+                                  recipe_search_scratch &scratch, const ccb::sim::WorldRuntime *wr )
 {
     switch( key ) {
         case recipe_subset::search_type::length: {
             units::length len = can_contain_filter(
                                     "Failed to convert '%s' to length.\nValid examples:\n122 cm\n1101mm\n2   meter",
-                                    txt, units::length::max(), units::length_units, scratch );
+                                    txt, units::length::max(), units::length_units, scratch, wr );
 
             scratch.filtered_fake_itype.longest_side = len;
             scratch.filtered_fake_item = item( &scratch.filtered_fake_itype );
@@ -429,7 +428,7 @@ void prepare_recipe_search_filters( std::string_view txt, const recipe_subset::s
         case recipe_subset::search_type::volume: {
             units::volume vol = can_contain_filter(
                                     "Failed to convert '%s' to volume.\nValid examples:\n750 ml\n4L",
-                                    txt, units::volume::max(), units::volume_units, scratch );
+                                    txt, units::volume::max(), units::volume_units, scratch, wr );
 
             scratch.filtered_fake_itype.volume = vol;
             scratch.filtered_fake_item = item( &scratch.filtered_fake_itype );
@@ -438,7 +437,7 @@ void prepare_recipe_search_filters( std::string_view txt, const recipe_subset::s
         case recipe_subset::search_type::mass: {
             units::mass mas = can_contain_filter(
                                   "Failed to convert '%s' to mass.\nValid examples:\n12 mg\n400g\n25  kg",
-                                  txt, units::mass::max(), units::mass_units, scratch );
+                                  txt, units::mass::max(), units::mass_units, scratch, wr );
 
             scratch.filtered_fake_itype.weight = mas;
             scratch.filtered_fake_item = item( &scratch.filtered_fake_itype );
@@ -484,7 +483,8 @@ std::vector<const recipe *> recipe_subset::search(
     const std::function<void( size_t, size_t )> &progress_callback ) const
 {
     recipe_search_scratch scratch;
-    prepare_recipe_search_filters( txt, key, scratch );
+    prepare_recipe_search_filters( txt, key, scratch,
+                                   crafter != nullptr ? crafter->world() : nullptr );
 
     // search
     std::vector<const recipe *> res;

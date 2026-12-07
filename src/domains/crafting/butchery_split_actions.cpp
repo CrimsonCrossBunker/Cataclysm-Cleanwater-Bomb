@@ -49,8 +49,8 @@
 #include "domains/systems/text_snippets.h"
 #include "domains/systems/translation.h"
 #include "domains/systems/translations.h"
-#include "sim/prompts/crafting_prompt_port.h"
-#include "sim/prompts/item_prompt_port.h"
+#include "protocol/command.h"
+#include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
 #include "domains/systems/units.h"
 #include "domains/combat/weakpoint.h"
@@ -508,32 +508,6 @@ std::optional<butcher_type> butcher_submenu( Character &player_character,
         return result.empty() ? "" : ( " " + colorize( result, c_dark_gray ) );
     };
     const bool enough_light = player_character.fine_detail_vision_mod() <= 4;
-    const int factor = player_character.max_quality( qual_BUTCHER, pickup_range );
-    const std::string msgFactor = factor > INT_MIN
-                                  ? string_format( _( "Your best tool has <color_cyan>%d butchering</color>." ), factor )
-                                  : _( "You have no butchering tool." );
-    const int factorD = player_character.max_quality( qual_CUT_FINE, pickup_range );
-    const std::string msgFactorD = factorD > INT_MIN
-                                   ? string_format( _( "Your best tool has <color_cyan>%d fine cutting</color>." ), factorD )
-                                   : _( "You have no fine cutting tool." );
-
-    std::string dissect_wp_hint;
-    if( index != -1 ) {
-        if( const mtype *dead_mon = ccb::domains::items::get_mtype( *corpses[index] );
-            dead_mon && !dead_mon->families.families.empty() ) {
-            dissect_wp_hint += std::string( "\n\n" ) + _( "Dissecting may yield knowledge of:" );
-            for( const weakpoint_family &wf : dead_mon->families.families ) {
-                std::string prof_status;
-                if( !player_character.has_prof_prereqs( wf.proficiency ) ) {
-                    prof_status += colorize( string_format( " (%s)", _( "missing proficiencies" ) ), c_red );
-                } else if( player_character.has_proficiency( wf.proficiency ) ) {
-                    prof_status += colorize( string_format( " (%s)", _( "already known" ) ), c_dark_gray );
-                }
-                dissect_wp_hint += string_format( "\n  %s%s", wf.proficiency->name(), prof_status );
-            }
-        }
-    }
-
     const std::string cannot_see = colorize( _( "can't see!" ), c_red );
     const auto time_or_disabled = [&]( butcher_type bt ) {
         if( bt == butcher_type::DISMEMBER ) {
@@ -546,28 +520,31 @@ std::optional<butcher_type> butcher_submenu( Character &player_character,
         return cut_time( bt );
     };
 
-    ccb::sim::prompts::PromptMenuConfig menu_cfg;
-    menu_cfg.desc_enabled = true;
-    menu_cfg.title = _( "Choose type of butchery:" );
-
-    std::vector<ccb::sim::prompts::PromptMenuOption> menu_opts;
+    std::vector<ccb::protocol::ChoiceOption> menu_opts;
     menu_opts.reserve( butcher_menu_descriptors().size() );
     for( const butcher_menu_descriptor &d : butcher_menu_descriptors() ) {
         const bool enabled = eligible_counts[static_cast<int>( d.type )] > 0 &&
                              ( d.type == butcher_type::DISMEMBER || enough_light );
-        const std::string desc_text = d.use_fine_tool
-                                      ? wrap60( string_format( "%s  %s%s", _( d.desc ), msgFactorD, dissect_wp_hint ) )
-                                      : wrap60( string_format( "%s  %s", _( d.desc ), msgFactor ) );
-        menu_opts.push_back( {
-            static_cast<int>( d.type ), d.id, _( d.title ) + progress_str( d.type ),
-            enabled, d.hotkey, desc_text, time_or_disabled( d.type )
-        } );
+        const std::string label = string_format( "%s (%s)", _( d.title ) + progress_str( d.type ),
+                                  time_or_disabled( d.type ) );
+        menu_opts.push_back( { d.id, label, enabled } );
     }
 
-    const int smenu_ret = ccb::sim::prompts::choose_crafting_menu(
-                              "butchery::choose_type", menu_cfg, menu_opts );
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                player_character.world(),
+                ccb::protocol::ChoiceSpec::select_one(
+                    "butchery::choose_type", _( "Choose type of butchery:" ), std::move( menu_opts ) ) );
+    if( !ans || ans->cancelled ) {
+        return std::nullopt;
+    }
+    std::string chosen_id = ans->selected_id;
+    if( chosen_id.empty() && ans->selected_index &&
+        *ans->selected_index >= 0 &&
+        static_cast<size_t>( *ans->selected_index ) < butcher_menu_descriptors().size() ) {
+        chosen_id = butcher_menu_descriptors()[*ans->selected_index].id;
+    }
     for( const butcher_menu_descriptor &d : butcher_menu_descriptors() ) {
-        if( smenu_ret == static_cast<int>( d.type ) ) {
+        if( chosen_id == d.id ) {
             return d.type;
         }
     }

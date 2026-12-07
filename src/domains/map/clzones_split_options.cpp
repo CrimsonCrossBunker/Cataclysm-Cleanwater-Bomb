@@ -60,6 +60,8 @@
 #include "domains/systems/translations.h"
 #include "domains/systems/value_ptr.h"
 #include "domains/items/visitable.h"
+#include "sim/world/choice_session.h"
+#include "protocol/command.h"
 #include "sim/world/world_runtime.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/character/char_inventory_ops.h"
@@ -266,57 +268,104 @@ blueprint_options::query_con_result blueprint_options::query_con()
     }
 }
 
-ignorable_options::query_ignorable_result ignorable_options::query_ignorable()
+ignorable_options::query_ignorable_result ignorable_options::query_ignorable(
+    ccb::sim::WorldRuntime *const world )
 {
-    ignore_contents = ccb::sim::prompts::confirm_gameplay_yn(
-                          "clzones::query_ignorable",
-                          _( "Ignore items in this area when sorting?" ) );
-    return changed;
-}
-
-loot_options::query_loot_result loot_options::query_loot()
-{
-    const std::optional<std::string> input =
-        ccb::sim::prompts::prompt_gameplay_text_imgui(
-            "clzones::query_loot", 55, mark, _( "Filter:" ),
-            item_filter_rule_string( item_filter_type::FILTER ) + "\n\n",
-            "item_filter", 0, false, true );
-    if( !input.has_value() ) {
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+            world,
+            ccb::protocol::ChoiceSpec::confirm(
+                "clzones::query_ignorable",
+                _( "Ignore items in this area when sorting?" ), false ) );
+    if( ans == nullptr || ans->cancelled ) {
         return canceled;
     }
-    mark = *input;
+    ignore_contents = ans->confirmed;
     return changed;
 }
 
-unload_options::query_unload_result unload_options::query_unload()
+loot_options::query_loot_result loot_options::query_loot( ccb::sim::WorldRuntime *const world )
 {
-    molle = ccb::sim::prompts::confirm_gameplay_yn(
+    const std::string prompt = _( "Filter:" ) + std::string( "\n" ) +
+                               item_filter_rule_string( item_filter_type::FILTER );
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+            world,
+            ccb::protocol::ChoiceSpec::text_input(
+                "clzones::query_loot", prompt, true, mark ) );
+    if( ans == nullptr || ans->cancelled ) {
+        return canceled;
+    }
+    mark = ans->text_value;
+    return changed;
+}
+
+unload_options::query_unload_result unload_options::query_unload(
+    ccb::sim::WorldRuntime *const world )
+{
+    const ccb::protocol::ChoiceAnswer *const molle_ans = ccb::sim::ChoiceSession::query_active(
+            world,
+            ccb::protocol::ChoiceSpec::confirm(
                 "clzones::unload_molle",
-                _( "Detach MOLLE attached pouches?" ) );
-    mods = ccb::sim::prompts::confirm_gameplay_yn(
-               "clzones::unload_mods",
-               _( "Detach mods from weapons?  (Be careful as you may not have the skills to reattach them)" ) );
-    sparse_only = ccb::sim::prompts::confirm_gameplay_yn(
-                      "clzones::unload_sparse",
-                      _( "Avoid unloading items stacks (not charges) greater than a certain amount?  (Amount defined in next window)" ) );
-    if( sparse_only ) {
-        int threshold = 20;
+                _( "Detach MOLLE attached pouches?" ), false ) );
+    if( molle_ans == nullptr || molle_ans->cancelled ) {
+        return canceled;
+    }
+    const bool next_molle = molle_ans->confirmed;
+
+    const ccb::protocol::ChoiceAnswer *const mods_ans = ccb::sim::ChoiceSession::query_active(
+            world,
+            ccb::protocol::ChoiceSpec::confirm(
+                "clzones::unload_mods",
+                _( "Detach mods from weapons?  (Be careful as you may not have the skills to reattach them)" ),
+                false ) );
+    if( mods_ans == nullptr || mods_ans->cancelled ) {
+        return canceled;
+    }
+    const bool next_mods = mods_ans->confirmed;
+
+    const ccb::protocol::ChoiceAnswer *const sparse_ans = ccb::sim::ChoiceSession::query_active(
+            world,
+            ccb::protocol::ChoiceSpec::confirm(
+                "clzones::unload_sparse",
+                _( "Avoid unloading items stacks (not charges) greater than a certain amount?  (Amount defined in next window)" ),
+                false ) );
+    if( sparse_ans == nullptr || sparse_ans->cancelled ) {
+        return canceled;
+    }
+    const bool next_sparse_only = sparse_ans->confirmed;
+
+    int next_sparse_threshold = sparse_threshold;
+    if( next_sparse_only ) {
+        const int threshold = 20;
         const std::string threshold_msg = _( "What is the maximum stack size to unload?" );
-        const std::optional<int> val = ccb::sim::prompts::prompt_gameplay_int(
-                                           "clzones::unload_sparse_threshold", threshold_msg, threshold );
-        if( val.has_value() ) {
-            if( sparse_threshold < 1 ) {
-                sparse_threshold = 1;
-            } else {
-                sparse_threshold = *val;
-            }
-        } else {
+        const ccb::protocol::ChoiceAnswer *const val_ans = ccb::sim::ChoiceSession::query_active(
+                world,
+                ccb::protocol::ChoiceSpec::integer_input(
+                    "clzones::unload_sparse_threshold", threshold_msg, true, threshold ) );
+        if( val_ans == nullptr || val_ans->cancelled || !val_ans->int_value ) {
             return canceled;
         }
+        if( next_sparse_threshold < 1 ) {
+            next_sparse_threshold = 1;
+        } else {
+            next_sparse_threshold = *val_ans->int_value;
+        }
     }
-    always_unload = ccb::sim::prompts::confirm_gameplay_yn(
-                        "clzones::unload_always",
-                        _( "Always unload?  (Unload even if the container has a valid sorting location)" ) );
+
+    const ccb::protocol::ChoiceAnswer *const always_ans = ccb::sim::ChoiceSession::query_active(
+            world,
+            ccb::protocol::ChoiceSpec::confirm(
+                "clzones::unload_always",
+                _( "Always unload?  (Unload even if the container has a valid sorting location)" ),
+                false ) );
+    if( always_ans == nullptr || always_ans->cancelled ) {
+        return canceled;
+    }
+
+    molle = next_molle;
+    mods = next_mods;
+    sparse_only = next_sparse_only;
+    sparse_threshold = next_sparse_threshold;
+    always_unload = always_ans->confirmed;
     return changed;
 }
 
@@ -397,14 +446,14 @@ bool blueprint_options::query_at_creation( zone_manager &, Character & )
     return query_con() != canceled;
 }
 
-bool ignorable_options::query_at_creation( zone_manager &, Character & )
+bool ignorable_options::query_at_creation( zone_manager &mgr, Character & )
 {
-    return query_ignorable() != canceled;
+    return query_ignorable( mgr.world() ) != canceled;
 }
 
-bool loot_options::query_at_creation( zone_manager &, Character & )
+bool loot_options::query_at_creation( zone_manager &mgr, Character & )
 {
-    return query_loot() != canceled;
+    return query_loot( mgr.world() ) != canceled;
 }
 
 bool plot_options::query_at_creation( zone_manager &mgr, Character &player_character )
@@ -414,9 +463,9 @@ bool plot_options::query_at_creation( zone_manager &mgr, Character &player_chara
     return query_seed_result;
 }
 
-bool unload_options::query_at_creation( zone_manager &, Character & )
+bool unload_options::query_at_creation( zone_manager &mgr, Character & )
 {
-    return query_unload() != canceled;
+    return query_unload( mgr.world() ) != canceled;
 }
 
 bool blueprint_options::query( zone_manager &, Character & )
@@ -424,14 +473,14 @@ bool blueprint_options::query( zone_manager &, Character & )
     return query_con() == changed;
 }
 
-bool ignorable_options::query( zone_manager &, Character & )
+bool ignorable_options::query( zone_manager &mgr, Character & )
 {
-    return query_ignorable() == changed;
+    return query_ignorable( mgr.world() ) == changed;
 }
 
-bool loot_options::query( zone_manager &, Character & )
+bool loot_options::query( zone_manager &mgr, Character & )
 {
-    return query_loot() == changed;
+    return query_loot( mgr.world() ) == changed;
 }
 
 bool plot_options::query( zone_manager &mgr, Character &player_character )
@@ -441,9 +490,9 @@ bool plot_options::query( zone_manager &mgr, Character &player_character )
     return query_seed_result == changed || query_fertilizer_result;
 }
 
-bool unload_options::query( zone_manager &, Character & )
+bool unload_options::query( zone_manager &mgr, Character & )
 {
-    return query_unload() == changed;
+    return query_unload( mgr.world() ) == changed;
 }
 
 std::string blueprint_options::get_zone_name_suggestion() const

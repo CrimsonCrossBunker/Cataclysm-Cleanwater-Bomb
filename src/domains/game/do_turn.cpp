@@ -198,8 +198,7 @@ void handle_world_end_after_death( ccb::sim::WorldRuntime &wr, const Character &
         }
         const std::string retained_msg = string_format( _( "World retained.  Characters remaining:%s" ),
                                          tmpmessage );
-        ccb::sim::prompts::notify_gameplay_popup(
-            "turn_handler::cleanup_at_end", retained_msg );
+        ccb::sim::messages::push( &wr, m_info, "%s", retained_msg );
     }
 }
 
@@ -216,8 +215,7 @@ bool cleanup_at_end_for_runtime( ccb::sim::WorldRuntime &wr )
     if( hooks != nullptr && hooks->is_client_mode( wr ) ) {
         const std::string client_exit_reason = hooks->client_exit_reason( wr );
         if( !client_exit_reason.empty() ) {
-            ccb::sim::prompts::notify_gameplay_popup(
-                "turn_handler::cleanup_at_end", client_exit_reason );
+            ccb::sim::messages::push( &wr, m_info, "%s", client_exit_reason );
         }
     }
     ccb::sim::SimWorld &sw = *wr.sim_world();

@@ -7,8 +7,10 @@
 #include <cmath>
 #include <cstddef>
 #include <memory>
+#include <optional>
 #include <set>
 #include <utility>
+#include <vector>
 
 #include "domains/items/ammo_effect.h"
 #include "domains/systems/cached_options.h"
@@ -32,10 +34,11 @@
 #include "domains/items/item_location.h"
 #include "domains/items/itype.h"
 #include "domains/systems/json.h"
+#include "domains/iexamine/iexamine_internal.h"
 #include "domains/map/line.h"
+#include "protocol/command.h"
 #include "sim/scripting/domain_script_port.h"
-#include "sim/prompts/gameplay_prompt_port.h"
-#include "sim/prompts/iexamine_prompt_port.h"
+#include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
 #include "domains/map/map.h"
 #include "domains/map/map_iterator.h"
@@ -57,6 +60,7 @@
 #include "domains/systems/timed_event.h"
 #include "domains/systems/translations.h"
 #include "domains/systems/units.h"
+#include "domains/systems/units_utility.h"
 #include "domains/systems/value_ptr.h"
 #include "domains/vehicles/veh_appliance.h"
 #include "sim/prompts/vehicle_map_prompt_port.h"
@@ -117,17 +121,29 @@ void appliance_convert_examine_actor::call( Character &you, const tripoint_bub_m
     const auto still_there = [&]() {
         return lifetime && context && you.pos_abs() == choice.origin && choice.target.matches( here );
     };
-    if( !ccb::sim::prompts::confirm_gameplay_yn(
-            "iexamine_actors::connect_appliance",
-            string_format( _( "Connect %s to grid?" ), item::nname( appliance_item ) ) ) ||
-        !still_there() ) {
+    const std::optional<bool> connect_ans = ccb::internal::iexamine_split::query_confirm(
+            you.world(), "iexamine_actors::connect_appliance",
+            string_format( _( "Connect %s to grid?" ), item::nname( appliance_item ) ) );
+    if( !connect_ans || !*connect_ans || !still_there() ) {
         return;
     }
     const vpart_id part = vpart_appliance_from_item( appliance_item );
     if( part.is_valid() && part->has_flag( "HALF_CIRCLE_LIGHT" ) ) {
-        const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( you.world() ) );
-        choice.direction = ccb::sim::prompts::query_vehicle_part_direction_at_pos_deg(
-                               here, { examp.x(), examp.y(), examp.z() }, part.obj(), 0.0 );
+        ccb::protocol::ChoiceSpec dir_spec = ccb::protocol::ChoiceSpec::target_coord(
+                "iexamine_actors::appliance_direction",
+                _( "Select facing direction:" ), {}, true );
+        dir_spec.prompt_key = "relative_dir";
+        dir_spec.suggested_target = ccb::protocol::world_coord{ 1, 0, 0 };
+        const ccb::protocol::ChoiceAnswer *const dir_ans = ccb::sim::ChoiceSession::query_active(
+                you.world(), std::move( dir_spec ) );
+        if( dir_ans == nullptr || dir_ans->cancelled || !dir_ans->target_coord ||
+            ( dir_ans->target_coord->x == 0 && dir_ans->target_coord->y == 0 ) ||
+            !still_there() ) {
+            return;
+        }
+        const units::angle dir = normalize( atan2(
+                                                point( dir_ans->target_coord->x, dir_ans->target_coord->y ) ) );
+        choice.direction = units::to_degrees( dir );
     }
     ccb::sim::WorldRuntime *const wr = you.world();
     if( still_there() &&
@@ -227,10 +243,11 @@ std::unique_ptr<iexamine_actor> appliance_convert_examine_actor::clone() const
     return std::make_unique<appliance_convert_examine_actor>( *this );
 }
 
-void cardreader_examine_actor::consume_card( const std::vector<item_location> &cards ) const
+std::optional<item_location> cardreader_examine_actor::select_card_to_consume(
+    ccb::sim::WorldRuntime *rt, const std::vector<item_location> &cards ) const
 {
-    if( !consume ) {
-        return;
+    if( !consume || cards.empty() ) {
+        return std::nullopt;
     }
     std::vector<item_location> opts;
     for( const item_location &it : cards ) {
@@ -244,23 +261,21 @@ void cardreader_examine_actor::consume_card( const std::vector<item_location> &c
     }
 
     if( opts.size() == 1 ) {
-        opts[0].remove_item();
-        return;
+        return opts[0];
     }
 
-    std::vector<ccb::sim::prompts::PromptMenuOption> options;
+    std::vector<ccb::protocol::ChoiceOption> options;
     options.reserve( opts.size() );
     for( size_t i = 0; i < opts.size(); ++i ) {
-        options.emplace_back( static_cast<int>( i ), std::to_string( i ), opts[i]->tname() );
+        options.push_back( { std::to_string( i ), opts[i]->tname(), true } );
     }
-    ccb::sim::prompts::PromptMenuConfig cfg;
-    cfg.text = _( "Use which item?" );
-    cfg.allow_cancel = false;
-    const int chosen = ccb::sim::prompts::choose_gameplay_menu(
-                           "iexamine_actors::consume_card", cfg, options );
+    const int chosen = ccb::internal::iexamine_split::query_menu_index(
+                           rt, "iexamine_actors::consume_card", _( "Use which item?" ),
+                           std::move( options ), false );
     if( chosen >= 0 && static_cast<size_t>( chosen ) < opts.size() ) {
-        opts[chosen].remove_item();
+        return opts[chosen];
     }
+    return std::nullopt;
 }
 
 std::vector<item_location> cardreader_examine_actor::get_cards( Character &you,
@@ -305,9 +320,35 @@ void cardreader_examine_actor::call( Character &you, const tripoint_bub_ms &exam
     map &here = target_map( you );
 
     std::vector<item_location> cards = get_cards( you, examp );
+    std::optional<bool> card_ans = false;
+    if( !cards.empty() ) {
+        card_ans = ccb::internal::iexamine_split::query_confirm(
+                       you.world(), "iexamine_actors::cardreader", _( query_msg ) );
+        if( !card_ans ) {
+            return;
+        }
+    }
 
-    if( !cards.empty() && ccb::sim::prompts::confirm_gameplay_yn(
-            "iexamine_actors::cardreader", _( query_msg ) ) ) {
+    if( !cards.empty() && *card_ans ) {
+        bool would_open = map_regen;
+        if( !would_open ) {
+            const tripoint_range<tripoint_bub_ms> points = here.points_in_radius( examp, radius );
+            for( const tripoint_bub_ms &tmp : points ) {
+                if( terrain_changes.count( here.ter( tmp ).id() ) > 0 ||
+                    furn_changes.count( here.furn( tmp ).id() ) > 0 ) {
+                    would_open = true;
+                    break;
+                }
+            }
+        }
+        std::optional<item_location> card_to_consume;
+        if( would_open && consume ) {
+            card_to_consume = select_card_to_consume( you.world(), cards );
+            if( !card_to_consume ) {
+                return;
+            }
+        }
+
         you.mod_moves( -to_moves<int>( 1_seconds ) );
         if( map_regen ) {
             open = true;
@@ -355,17 +396,22 @@ void cardreader_examine_actor::call( Character &you, const tripoint_bub_ms &exam
             }
         }
         if( open ) {
-            ccb::sim::messages::push( you.world(),  _( success_msg ) );
-            consume_card( cards );
+            ccb::sim::messages::push( you.world(), m_info, "%s", _( success_msg ) );
+            if( card_to_consume ) {
+                card_to_consume->remove_item();
+            }
         } else {
-            ccb::sim::messages::push( you.world(),  _( redundant_msg ) );
+            ccb::sim::messages::push( you.world(), m_info, "%s", _( redundant_msg ) );
         }
-    } else if( allow_hacking && iexamine::can_hack( you ) &&
-               ccb::sim::prompts::confirm_gameplay_yn(
-                   "iexamine_actors::cardreader_hack", _( "Attempt to hack this card-reader?" ) ) ) {
-        iexamine::try_start_hacking( you, examp );
+    } else if( allow_hacking && iexamine::can_hack( you ) ) {
+        const std::optional<bool> hack_ans = ccb::internal::iexamine_split::query_confirm(
+                you.world(), "iexamine_actors::cardreader_hack",
+                _( "Attempt to hack this card-reader?" ) );
+        if( hack_ans && *hack_ans ) {
+            iexamine::try_start_hacking( you, examp );
+        }
     } else if( !allow_hacking && iexamine::can_hack( you ) ) {
-        ccb::sim::messages::push( you.world(),  _( "This card-reader cannot be hacked." ) );
+        ccb::sim::messages::push( you.world(), m_info, "%s", _( "This card-reader cannot be hacked." ) );
     }
 }
 
@@ -498,13 +544,14 @@ void mortar_examine_actor::call( Character &you, const tripoint_bub_ms &examp ) 
         return;
     }
 
-    std::vector<std::string> ammo_type_ids;
-    ammo_type_ids.reserve( ammo_type.size() );
-    for( const ammotype &at : ammo_type ) {
-        ammo_type_ids.push_back( at.str() );
-    }
-    item_location loc;
-    ccb::sim::prompts::pick_mortar_projectile_into( you, pickup_range, ammo_type_ids, loc );
+    item_location loc = ccb::internal::iexamine_split::query_nearby_or_inv_item(
+            you, here, "iexamine_actors::mortar_projectile", _( "Fire what?" ),
+            pickup_range, _( "You have no valid ammunition to fire!" ),
+    [&]( const item_location & cand ) {
+        return cand->is_ammo() &&
+               std::find( ammo_type.begin(), ammo_type.end(), cand->ammo_type() ) != ammo_type.end();
+    },
+    true );
     if( !loc ) {
         return;
     }

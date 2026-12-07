@@ -11,7 +11,8 @@
 #include "domains/items/flag.h"
 #include "domains/items/item_uid.h"
 #include "domains/systems/json.h"
-#include "sim/prompts/item_prompt_port.h"
+#include "protocol/command.h"
+#include "sim/world/choice_session.h"
 #include "domains/map/line.h"
 #include "domains/map/mapdata.h"
 #include "domains/map/pathfinding.h"
@@ -261,6 +262,23 @@ std::optional<grab_selection> query_grab( Character &who, map &here,
         return std::nullopt;
     }
     choice.position = here.get_abs( *position );
+    ccb::sim::WorldRuntime *const wr = who.world() != nullptr ? who.world() : here.world();
+    const bool is_local_actor = wr != nullptr && wr->primary_character() == &who;
+    const auto confirm_actor_choice = [&]( const char *const choice_id, const std::string & msg,
+    bool & out_pending ) {
+        out_pending = false;
+        if( !is_local_actor ) {
+            return false;
+        }
+        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                    wr, ccb::protocol::ChoiceSpec::confirm( choice_id, msg, false ) );
+        if( ans == nullptr ) {
+            out_pending = ccb::sim::active_choice_session( wr ) != nullptr &&
+                          ccb::sim::active_choice_session( wr )->has_pending_choice();
+            return false;
+        }
+        return ans->confirmed;
+    };
     if( const auto vp = here.veh_at( *position ) ) {
         vehicle &veh = vp->vehicle();
         choice.vehicle_id = veh.uid().get_value();
@@ -280,43 +298,53 @@ std::optional<grab_selection> query_grab( Character &who, map &here,
         const int64_t tiedown_id = tiedown ? tiedown->part().get_base().uid().get_value() : 0;
         // Keep values across modal UI, never a vehicle/part reference that a
         // network refresh may replace while the player is choosing.
+        bool pending = false;
         if( foreign_owner ) {
-            choice.allow_theft = ccb::sim::prompts::confirm_actor_yn_or_decline(
-                                     who, "grab::foreign_vehicle",
+            choice.allow_theft = confirm_actor_choice(
+                                     "grab::foreign_vehicle",
                                      string_format(
                                          _( "This vehicle belongs to: %s, there may be consequences if you are observed interacting with it, continue?" ),
-                                         owner_name ) );
+                                         owner_name ),
+                                     pending );
             if( !lifetime || !choice.allow_theft ) {
                 return std::nullopt;
             }
         }
         if( needs_split ) {
-            choice.separate_grid = ccb::sim::prompts::confirm_actor_yn_or_decline(
-                                       who, "grab::separate_grid",
-                                       _( "That's part of a power grid.  Separate it from the grid so you can move it?" ) );
+            choice.separate_grid = confirm_actor_choice(
+                                       "grab::separate_grid",
+                                       _( "That's part of a power grid.  Separate it from the grid so you can move it?" ),
+                                       pending );
             if( !lifetime || !choice.separate_grid ) {
                 return std::nullopt;
             }
         }
-        if( loaded.is_valid() && ccb::sim::prompts::confirm_actor_yn_or_decline(
-                who, "grab::loaded_furniture",
-                string_format( _( "Grab %1$s on %2$s?" ),
-                               loaded->name(), vehicle_name ) ) ) {
-            choice.loaded_furniture = true;
-            choice.furniture = loaded;
-            choice.part_id = tiedown_id;
+        if( loaded.is_valid() ) {
+            const bool grab_loaded = confirm_actor_choice(
+                                         "grab::loaded_furniture",
+                                         string_format( _( "Grab %1$s on %2$s?" ),
+                                                 loaded->name(), vehicle_name ),
+                                         pending );
+            if( pending || !lifetime ) {
+                return std::nullopt;
+            }
+            if( grab_loaded ) {
+                choice.loaded_furniture = true;
+                choice.furniture = loaded;
+                choice.part_id = tiedown_id;
+            }
         }
         if( !lifetime ) {
             return std::nullopt;
         }
     } else if( here.has_furn( *position ) && here.furn( *position ).obj().is_movable() ) {
         choice.furniture = here.furn( *position ).id();
-        ccb::sim::WorldRuntime *const wr = who.world() != nullptr ? who.world() : here.world();
         const std::string warning = wr != nullptr ?
                                     ccb::domains::game::local_faction_action_warning( *wr, who ) : std::string();
         if( !warning.empty() ) {
-            choice.allow_theft = ccb::sim::prompts::confirm_actor_yn_or_decline(
-                                     who, "grab::faction_warning", warning );
+            bool pending = false;
+            choice.allow_theft = confirm_actor_choice(
+                                     "grab::faction_warning", warning, pending );
             if( !lifetime || !choice.allow_theft ) {
                 return std::nullopt;
             }

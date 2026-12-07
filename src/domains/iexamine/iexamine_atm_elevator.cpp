@@ -14,9 +14,11 @@
 #include <iterator>
 #include <map>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "activities/activity_actor_definitions.h"
 #include "domains/items/ammo.h"
@@ -73,7 +75,8 @@
 #include "domains/items/item_source.h"
 #include "domains/items/item_unload.h"
 #include "domains/items/itype.h"
-#include "sim/prompts/iexamine_prompt_port.h"
+#include "protocol/command.h"
+#include "sim/world/choice_session.h"
 #include "activities/tool_activity_target.h"
 #include "domains/iexamine/terrain_examine.h"
 #include "domains/iuse/iuse.h"
@@ -177,6 +180,12 @@ class atm_menu
                 default:
                     return;
             }
+            const ccb::sim::ChoiceSession *const session = ccb::sim::active_choice_session(
+                        you.world() );
+            if( chosen_menu_idx_ >= 0 && you.world() != nullptr &&
+                ( session == nullptr || !session->has_pending_choice() ) ) {
+                you.world()->activity_ui().iexamine_atm_selected = chosen_menu_idx_;
+            }
         }
     private:
         struct menu_entry {
@@ -193,22 +202,18 @@ class atm_menu
         }
 
         atm_options choose_option() {
-            std::vector<ccb::sim::prompts::PromptMenuOption> options;
+            std::vector<ccb::protocol::ChoiceOption> options;
             options.reserve( entries.size() );
             for( const menu_entry &entry : entries ) {
-                options.emplace_back(
-                    entry.retval, std::to_string( entry.retval ), entry.label, entry.enabled );
+                options.push_back( { std::to_string( entry.retval ), entry.label, entry.enabled } );
             }
-            ccb::sim::prompts::PromptMenuConfig menu_cfg;
-            menu_cfg.text = menu_text;
-            menu_cfg.initial_selected = menu_selected;
-            int new_selected = menu_selected;
-            const int ret = ccb::sim::prompts::choose_iexamine_menu(
-                                "iexamine::atm", menu_cfg, options, &new_selected );
-            if( you.world() != nullptr ) {
-                you.world()->activity_ui().iexamine_atm_selected = new_selected;
+            const int chosen = ccb::internal::iexamine_split::query_menu_index(
+                                   you.world(), "iexamine::atm", menu_text, std::move( options ), true );
+            chosen_menu_idx_ = chosen;
+            if( chosen < 0 || static_cast<size_t>( chosen ) >= entries.size() ) {
+                return cancel;
             }
-            return ret < 0 ? cancel : static_cast<atm_options>( ret );
+            return static_cast<atm_options>( entries[chosen].retval );
         }
 
         //! Reset and repopulate the menu; with a fair bit of work this could be more efficient.
@@ -220,8 +225,6 @@ class atm_menu
                 entries.clear();
             }
 
-            menu_selected = you.world() != nullptr ?
-                            you.world()->activity_ui().iexamine_atm_selected : 0;
             menu_text = string_format( _( "Welcome to the C.C.B.o.t.T. ATM.  What would you like to do?\n"
                                           "Your current balance is: %s" ),
                                        format_money( you.identity().cash ) );
@@ -261,15 +264,15 @@ class atm_menu
         }
 
         //! Prompt for an integral value clamped to [0, max].
-        static int prompt_for_amount( const char *const msg, const int max ) {
+        int prompt_for_amount( const char *const msg, const int max ) const {
             const std::string prompt_msg = string_format( msg, max );
-            const std::optional<int> val =
-                ccb::sim::prompts::prompt_iexamine_query_int(
-                    "iexamine::atm_amount", prompt_msg, max, true );
-            if( !val ) {
+            const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                    you.world(), ccb::protocol::ChoiceSpec::integer_input(
+                        "iexamine::atm_amount", prompt_msg, true, max ) );
+            if( ans == nullptr || ans->cancelled || !ans->int_value ) {
                 return 0;
             }
-            return clamp( *val, 0, max );
+            return clamp( *ans->int_value, 0, max );
         }
 
         //!Get a new cash card. $10.00 fine.
@@ -277,8 +280,9 @@ class atm_menu
             const char *prompt =
                 _( "This will automatically deduct $10.00 from your bank account.  Continue?" );
 
-            if( !ccb::sim::prompts::confirm_iexamine_yn(
-                    "iexamine::atm_purchase_card", prompt ) ) {
+            const std::optional<bool> ans = ccb::internal::iexamine_split::query_confirm(
+                                                you.world(), "iexamine::atm_purchase_card", prompt );
+            if( !ans || !*ans ) {
                 return false;
             }
 
@@ -292,7 +296,7 @@ class atm_menu
 
             if( !money ) {
                 const std::string msg = _( "You can only deposit money from charged cash cards!" );
-                ccb::sim::prompts::notify_iexamine_popup( "iexamine::atm_deposit_no_card", msg );
+                ccb::sim::messages::push( you.world(), m_info, "%s", msg );
                 return false;
             }
 
@@ -325,8 +329,9 @@ class atm_menu
         //!Deposit pre-Cataclysm currency and receive equivalent amount minus fees on a card.
         bool do_exchange_cash() {
             const std::string prompt_msg = _( "Exchange all paper bills and coins in inventory?" );
-            if( !ccb::sim::prompts::confirm_iexamine_yn(
-                    "iexamine::atm_exchange_cash", prompt_msg ) ) {
+            const std::optional<bool> ans = ccb::internal::iexamine_split::query_confirm(
+                                                you.world(), "iexamine::atm_exchange_cash", prompt_msg );
+            if( !ans || !*ans ) {
                 return false;
             }
             you.assign_activity( atm_activity_actor( exchange_cash ) );
@@ -342,7 +347,7 @@ class atm_menu
         Character &you;
         std::vector<menu_entry> entries;
         std::string menu_text;
-        int menu_selected = 0;
+        int chosen_menu_idx_ = -1;
 };
 } //namespace
 
@@ -403,19 +408,19 @@ int _choose_elevator_destz( map &here, tripoint_bub_ms const &examp,
         }
     }
     const std::string title = _( "Select destination floor" );
-    std::vector<ccb::sim::prompts::PromptMenuOption> options;
+    std::vector<ccb::protocol::ChoiceOption> options;
     options.reserve( entries.size() );
     for( const floor_entry &entry : entries ) {
-        options.emplace_back(
-            entry.retval,
-            std::to_string( entry.retval - floor_retval_offset ),
-            entry.name,
-            entry.enabled );
+        options.push_back( {
+            std::to_string( entry.retval - floor_retval_offset ), entry.name, entry.enabled
+        } );
     }
-    ccb::sim::prompts::PromptMenuConfig menu_cfg;
-    menu_cfg.title = title;
-    return ccb::sim::prompts::choose_iexamine_menu(
-               "iexamine::elevator_floor", menu_cfg, options );
+    const int chosen = ccb::internal::iexamine_split::query_menu_index(
+                           here.world(), "iexamine::elevator_floor", title, std::move( options ), true );
+    if( chosen < 0 || static_cast<size_t>( chosen ) >= entries.size() ) {
+        return -1;
+    }
+    return entries[chosen].retval;
 }
 
 struct elevator_vehicles {
@@ -472,7 +477,7 @@ void iexamine::elevator( Character &you, const tripoint_bub_ms &examp )
     auto const uit = std::find( this_elevator.cbegin(), this_elevator.cend(), you.pos_bub() );
     if( uit == this_elevator.cend() ) {
         const std::string msg = _( "You must stand inside the elevator to use it." );
-        ccb::sim::prompts::notify_iexamine_popup( "iexamine::elevator_stand_inside", msg );
+        ccb::sim::messages::push( you.world(), m_info, "%s", msg );
         return;
     }
 
@@ -480,7 +485,7 @@ void iexamine::elevator( Character &you, const tripoint_bub_ms &examp )
     if( vehs.blocking ) {
         const std::string msg = string_format( _( "The %s is blocking the elevator" ),
                                                vehs.v.front()->name );
-        ccb::sim::prompts::notify_iexamine_popup( "iexamine::elevator_blocked", msg );
+        ccb::sim::messages::push( you.world(), m_info, "%s", msg );
         return;
     }
 

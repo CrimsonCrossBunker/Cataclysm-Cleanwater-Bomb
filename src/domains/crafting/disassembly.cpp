@@ -15,8 +15,8 @@
 #include "item.h"
 #include "domains/items/item_location.h"
 #include "domains/systems/json.h"
-#include "sim/prompts/gameplay_prompt_port.h"
-#include "sim/prompts/item_prompt_port.h"
+#include "protocol/command.h"
+#include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
 #include "domains/map/map_query_ops.h"
 #include "sim/world/world_session_hooks.h"
@@ -168,24 +168,45 @@ std::optional<disassembly_selection> query_disassembly_selection( Character &who
         target->count_by_charges() ? target->charges : 1 );
     ccb::sim::WorldRuntime *const wr = who.world();
     const bool player = wr != nullptr && wr->primary_character() != nullptr && &who == &wr->player();
-    if( target->is_favorite && ( !player ||
-                                 !ccb::sim::prompts::confirm_actor_yn_or_decline(
-                                     who, "disassembly::favorite",
-                                     _( "You're going to disassemble favorited item.\nAre you sure?" ) ) ) ) {
-        return std::nullopt;
+    if( target->is_favorite ) {
+        if( !player ) {
+            return std::nullopt;
+        }
+        const ccb::protocol::ChoiceAnswer *const fav_ans = ccb::sim::ChoiceSession::query_active(
+                    wr,
+                    ccb::protocol::ChoiceSpec::confirm(
+                        "disassembly::favorite",
+                        _( "You're going to disassemble favorited item.\nAre you sure?" ) ) );
+        if( !fav_ans || fav_ans->cancelled || !fav_ans->confirmed ) {
+            return std::nullopt;
+        }
     }
-    if( who.is_worn( *target ) && ( !player ||
-                                    !ccb::sim::prompts::confirm_actor_yn_or_decline(
-                                        who, "disassembly::worn",
-                                        _( "You're going to disassemble worn item.\nAre you sure?" ) ) ) ) {
-        return std::nullopt;
+    if( who.is_worn( *target ) ) {
+        if( !player ) {
+            return std::nullopt;
+        }
+        const ccb::protocol::ChoiceAnswer *const worn_ans = ccb::sim::ChoiceSession::query_active(
+                    wr,
+                    ccb::protocol::ChoiceSpec::confirm(
+                        "disassembly::worn",
+                        _( "You're going to disassemble worn item.\nAre you sure?" ) ) );
+        if( !worn_ans || worn_ans->cancelled || !worn_ans->confirmed ) {
+            return std::nullopt;
+        }
     }
-    if( !target->is_owned_by( who, true ) && ( !player ||
-            !ccb::sim::prompts::confirm_actor_yn_or_decline(
-                who, "disassembly::theft",
-                string_format( _( "Disassembling the %s may anger the people who own it, continue?" ),
-                               target->tname() ) ) ) ) {
-        return std::nullopt;
+    if( !target->is_owned_by( who, true ) ) {
+        if( !player ) {
+            return std::nullopt;
+        }
+        const ccb::protocol::ChoiceAnswer *const theft_ans = ccb::sim::ChoiceSession::query_active(
+                    wr,
+                    ccb::protocol::ChoiceSpec::confirm(
+                        "disassembly::theft",
+                        string_format( _( "Disassembling the %s may anger the people who own it, continue?" ),
+                                       target->tname() ) ) );
+        if( !theft_ans || theft_ans->cancelled || !theft_ans->confirmed ) {
+            return std::nullopt;
+        }
     }
     selected.allow_favorite = target->is_favorite;
     selected.allow_worn = who.is_worn( *target );
@@ -203,23 +224,30 @@ std::optional<disassembly_selection> query_disassembly_selection( Character &who
             ccb::domains::character::can_decomp_learn( who,  rec ) ) {
             list += _( "You feel you may be able to understand this object's construction.\n" );
         }
-        if( !ccb::sim::prompts::confirm_actor_yn_or_decline(
-                who, "disassembly::confirm",
-                string_format( _( "Disassembling the %s may yield:\n%s\nReally disassemble?" ),
-                               target->tname(), list ) ) ) {
+        const ccb::protocol::ChoiceAnswer *const confirm_ans = ccb::sim::ChoiceSession::query_active(
+                    wr,
+                    ccb::protocol::ChoiceSpec::confirm(
+                        "disassembly::confirm",
+                        string_format( _( "Disassembling the %s may yield:\n%s\nReally disassemble?" ),
+                                       target->tname(), list ) ) );
+        if( !confirm_ans || confirm_ans->cancelled || !confirm_ans->confirmed ) {
             return std::nullopt;
         }
     }
     if( player && target->typeId() != itype_disassembly && target->count_by_charges() &&
         !all_charges && target->charges > 1 ) {
-        const std::optional<int> qty = ccb::sim::prompts::prompt_gameplay_int_labeled(
-                                           "disassembly::quantity", 0, target->charges,
-                                           string_format( _( "Disassemble how many %s [MAX: %d]: " ),
-                                                   target->type_name( 1 ), target->charges ) );
-        if( !qty ) {
+        const ccb::protocol::ChoiceAnswer *const qty_ans = ccb::sim::ChoiceSession::query_active(
+                    wr,
+                    ccb::protocol::ChoiceSpec::integer_input(
+                        "disassembly::quantity",
+                        string_format( _( "Disassemble how many %s [MAX: %d]: " ),
+                                       target->type_name( 1 ), target->charges ),
+                        true, target->charges ) );
+        if( !qty_ans || qty_ans->cancelled || !qty_ans->int_value ||
+            *qty_ans->int_value <= 0 || *qty_ans->int_value > target->charges ) {
             return std::nullopt;
         }
-        selected.quantity = *qty;
+        selected.quantity = *qty_ans->int_value;
     }
     return resolve_disassembly( who, selected ) ? std::make_optional( selected ) : std::nullopt;
 }

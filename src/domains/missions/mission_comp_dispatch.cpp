@@ -5,14 +5,20 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <unordered_set>
 #include <vector>
 
+#include "domains/camp/basecamp.h"
 #include "domains/character/bodypart.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_assert.h"
 #include "domains/systems/coordinates.h"
+#include "domains/map/map.h"
 #include "domains/map/map_query_ops.h"
+#include "domains/map/map_scale_constants.h"
+#include "domains/systems/messages.h"
 #include "domains/npc/npc.h"
+#include "domains/systems/output_text.h"
 #include "domains/systems/overmapbuffer.h"
 #include "domains/map/point.h"
 #include "domains/systems/rng.h"
@@ -24,8 +30,8 @@
 #include "domains/game/world_ops.h"
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/character/character_id.h"
-#include "sim/prompts/camp_mission_prompt_port.h"
-#include "sim/prompts/gameplay_prompt_port.h"
+#include "protocol/command.h"
+#include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
 
 static const efftype_id effect_riding( "riding" );
@@ -40,6 +46,159 @@ static const string_id<class npc_template> npc_template_thug( "thug" );
 
 static const trait_id trait_DEBUG_HS( "DEBUG_HS" );
 
+npc_ptr ccb::internal::mission_split::companion_choose_choice(
+    ccb::sim::WorldRuntime *const world,
+    const std::map<skill_id, int> &required_skills,
+    const bool silent_failure,
+    const std::string &choice_id,
+    const std::unordered_set<int> &excluded_npc_ids )
+{
+    if( world == nullptr || world->primary_character() == nullptr ||
+        world->overmaps() == nullptr || world->active_map_context() == nullptr ) {
+        return nullptr;
+    }
+    const map &here = world->current_map();
+    Character &player_character = world->player();
+    overmapbuffer &omb = *world->overmaps();
+    std::vector<npc_ptr> available;
+    const std::optional<basecamp *> bcp = omb.find_camp( player_character.pos_abs_omt().xy() );
+
+    for( const character_id &elem : ccb::domains::game::get_follower_list( *world ) ) {
+        if( excluded_npc_ids.count( elem.get_value() ) > 0 ) {
+            continue;
+        }
+        npc_ptr guy = omb.find_npc( elem );
+        if( !guy || guy->is_hallucination() ) {
+            continue;
+        }
+        if( player_character.posz() == guy->posz() && !guy->has_companion_mission() &&
+            !guy->is_travelling() &&
+            ( rl_dist( player_character.pos_abs(), guy->pos_abs() ) <= SEEX * 2 ) &&
+            player_character.sees( here, guy->pos_bub( here ) ) ) {
+            available.push_back( guy );
+        } else if( bcp ) {
+            basecamp *player_camp = *bcp;
+            const std::vector<npc_ptr> camp_npcs = player_camp->get_npcs_assigned();
+            if( std::any_of( camp_npcs.begin(), camp_npcs.end(),
+            [&guy]( const npc_ptr & i ) {
+            return i == guy && !guy->has_companion_mission();
+            } ) ) {
+                available.push_back( guy );
+            }
+        } else {
+            const tripoint_abs_omt guy_omt_pos = guy->pos_abs_omt();
+            const std::optional<basecamp *> guy_camp = omb.find_camp( guy_omt_pos.xy() );
+            if( guy_camp ) {
+                basecamp *temp_camp = *guy_camp;
+                const std::vector<npc_ptr> assigned_npcs = temp_camp->get_npcs_assigned();
+                if( std::any_of( assigned_npcs.begin(), assigned_npcs.end(),
+                [&guy]( const npc_ptr & i ) {
+                return i == guy && !guy->has_companion_mission();
+                } ) ) {
+                    available.push_back( guy );
+                }
+            }
+        }
+    }
+    if( available.empty() ) {
+        if( !silent_failure ) {
+            ccb::sim::messages::push( world, m_info, "%s",
+                                      _( "You don't have any companions to send out…" ) );
+        }
+        return nullptr;
+    }
+
+    available = talk_function::companion_sort( available, required_skills );
+    const std::vector<comp_rank> rankings = talk_function::companion_rank( available );
+
+    std::string menu_header = silent_failure
+                              ? left_justify( _( "Do you want to send someone else?" ), 51 )
+                              : left_justify( _( "Who do you want to send?" ), 51 );
+    if( required_skills.empty() ) {
+        menu_header += _( "[ COMBAT : SURVIVAL : INDUSTRY ]" );
+    }
+
+    std::vector<ccb::protocol::ChoiceOption> options;
+    std::vector<bool> can_do_list;
+    options.reserve( available.size() );
+    can_do_list.reserve( available.size() );
+    for( std::size_t idx = 0; idx < available.size(); ++idx ) {
+        const npc_ptr &e = available[idx];
+        std::string npc_desc;
+        bool can_do = true;
+        if( e->mission == NPC_MISSION_CAMP_RESIDENT ) {
+            npc_desc = string_format( pgettext( "companion", "%1$s (Camp resident)" ), e->get_name() );
+        } else if( e->mission == NPC_MISSION_GUARD_ALLY ) {
+            npc_desc = string_format( pgettext( "companion", "%1$s (Guarding)" ), e->get_name() );
+        } else {
+            npc_desc = e->get_name();
+        }
+        if( required_skills.empty() ) {
+            npc_desc = string_format( pgettext( "companion ranking", "%s [ %4d : %4d : %4d ]" ),
+                                      left_justify( npc_desc, 51 ), rankings[idx].combat,
+                                      rankings[idx].survival, rankings[idx].industry );
+        } else {
+            npc_desc = left_justify( npc_desc, 51 );
+            bool first = true;
+            for( const std::pair<const skill_id, int> &skill_tested : required_skills ) {
+                if( first ) {
+                    first = false;
+                } else {
+                    npc_desc += ", ";
+                }
+                const skill_id skill_tested_id = skill_tested.first;
+                const int skill_level = skill_tested.second;
+                if( skill_level == 0 ) {
+                    npc_desc += string_format( pgettext( "companion skill", "%1$s %2$d" ),
+                                               skill_tested_id.obj().name(),
+                                               e->get_knowledge_level( skill_tested_id ) );
+                } else {
+                    npc_desc += string_format( pgettext( "companion skill", "%1$s %2$d/%3$d" ),
+                                               skill_tested_id.obj().name(),
+                                               e->get_knowledge_level( skill_tested_id ),
+                                               skill_level );
+                    can_do &= e->get_knowledge_level( skill_tested_id ) >= skill_level;
+                }
+            }
+        }
+        options.push_back( { std::to_string( e->getID().get_value() ), npc_desc, can_do } );
+        can_do_list.push_back( can_do );
+    }
+
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                world,
+                ccb::protocol::ChoiceSpec::select_one( choice_id, menu_header, std::move( options ) ) );
+    if( ans == nullptr ) {
+        return nullptr;
+    }
+    if( ans->cancelled ) {
+        if( !silent_failure ) {
+            ccb::sim::messages::push( world, m_info, "%s", _( "You choose to send no one…" ) );
+        }
+        return nullptr;
+    }
+
+    std::optional<std::size_t> picked_idx;
+    if( ans->selected_index && *ans->selected_index >= 0 &&
+        static_cast<std::size_t>( *ans->selected_index ) < available.size() ) {
+        picked_idx = static_cast<std::size_t>( *ans->selected_index );
+    } else if( !ans->selected_id.empty() ) {
+        for( std::size_t idx = 0; idx < available.size(); ++idx ) {
+            if( std::to_string( available[idx]->getID().get_value() ) == ans->selected_id ) {
+                picked_idx = idx;
+                break;
+            }
+        }
+    }
+    if( !picked_idx || !can_do_list[*picked_idx] ) {
+        if( !silent_failure ) {
+            ccb::sim::messages::push( world, m_info, "%s", _( "You choose to send no one…" ) );
+        }
+        return nullptr;
+    }
+    return available[*picked_idx];
+}
+
 npc_ptr ccb::internal::mission_split::individual_mission( ccb::sim::WorldRuntime *const world,
         const tripoint_abs_omt &omt_pos, const std::string &role_id, const std::string &desc,
         const mission_id &miss_id, bool group, const std::vector<item *> &equipment,
@@ -49,15 +208,7 @@ npc_ptr ccb::internal::mission_split::individual_mission( ccb::sim::WorldRuntime
     cata_assert( world != nullptr && world->overmaps() != nullptr );
     npc_ptr comp = preselected_choice;
     if( !comp ) {
-        std::vector<std::pair<std::string, int>> req_skill_ids;
-        req_skill_ids.reserve( required_skills.size() );
-        for( const auto &entry : required_skills ) {
-            req_skill_ids.emplace_back( entry.first.str(), entry.second );
-        }
-        if( const std::optional<int> chosen_id =
-                ccb::sim::prompts::companion_choose_by_skills( req_skill_ids, silent_failure ) ) {
-            comp = world->overmaps()->find_npc( character_id( *chosen_id ) );
-        }
+        comp = companion_choose_choice( world, required_skills, silent_failure );
     }
     if( comp == nullptr ) {
         return comp;
@@ -82,9 +233,7 @@ npc_ptr ccb::internal::mission_split::individual_mission( ccb::sim::WorldRuntime
         map &comp_map = comp_rt->current_map();
         ccb::domains::maps::unboard_vehicle( comp_map, comp->pos_bub() );
     }
-    ccb::sim::prompts::notify_gameplay_popup(
-        "talk_function::individual_mission",
-        string_format( "%s %s", comp->get_name(), desc ) );
+    ccb::sim::messages::push( world, m_info, "%s", string_format( "%s %s", comp->get_name(), desc ) );
     comp->set_companion_mission( omt_pos, role_id, miss_id );
     if( group ) {
         comp->companion_mission_time = calendar::before_time_starts;
@@ -127,11 +276,11 @@ void talk_function::caravan_depart( npc &p, const std::string &dest, const missi
     int distance = ccb::internal::mission_split::caravan_dist( p.world(), dest );
     time_duration time = 20_minutes + distance * 10_minutes;
     const int hours = to_hours<int>( time );
-    ccb::sim::prompts::notify_gameplay_popup(
-        "talk_function::caravan_depart",
-        string_format( n_gettext( "The caravan departs with an estimated total travel time of %d hour…",
-                                  "The caravan departs with an estimated total travel time of %d hours…", hours ),
-                       hours ) );
+    ccb::sim::messages::push( p.world(), m_info, "%s",
+                              string_format( n_gettext(
+                                      "The caravan departs with an estimated total travel time of %d hour…",
+                                      "The caravan departs with an estimated total travel time of %d hours…", hours ),
+                                      hours ) );
 
     const double uncertainty_multiplier = rng_float( p.world(),  0.9, 1.1 );
     //  The caravan's duration has an uncertainty, but all members are part of the same caravan...
@@ -172,9 +321,8 @@ void talk_function::caravan_return( npc &p, const std::string &dest, const missi
         return;
     }
     if( comp->companion_mission_time == calendar::before_time_starts ) {
-        ccb::sim::prompts::notify_gameplay_popup(
-            "talk_function::caravan_return",
-            string_format( _( "%s returns to your party." ), comp->get_name() ) );
+        ccb::sim::messages::push( p.world(), m_info, "%s",
+                                  string_format( _( "%s returns to your party." ), comp->get_name() ) );
         companion_return( *comp );
         return;
     }
@@ -209,19 +357,16 @@ void talk_function::caravan_return( npc &p, const std::string &dest, const missi
 
     if( ccb::sim::random::chance( p.world(),  3 ) ) {
         if( ccb::sim::random::chance( p.world(),  2 ) ) {
-            ccb::sim::prompts::notify_gameplay_popup(
-                "talk_function::caravan_return",
-                _( "A bandit party approaches the caravan in the open!" ) );
+            ccb::sim::messages::push( p.world(), m_info, "%s",
+                                      _( "A bandit party approaches the caravan in the open!" ) );
             force_on_force( caravan_party, "caravan", bandit_party, "band", 1 );
         } else if( ccb::sim::random::chance( p.world(),  3 ) ) {
-            ccb::sim::prompts::notify_gameplay_popup(
-                "talk_function::caravan_return",
-                _( "A bandit party attacks the caravan while it's camped!" ) );
+            ccb::sim::messages::push( p.world(), m_info, "%s",
+                                      _( "A bandit party attacks the caravan while it's camped!" ) );
             force_on_force( caravan_party, "caravan", bandit_party, "band", 2 );
         } else {
-            ccb::sim::prompts::notify_gameplay_popup(
-                "talk_function::caravan_return",
-                _( "The caravan walks into a bandit ambush!" ) );
+            ccb::sim::messages::push( p.world(), m_info, "%s",
+                                      _( "The caravan walks into a bandit ambush!" ) );
             force_on_force( caravan_party, "caravan", bandit_party, "band", -1 );
         }
     }
@@ -245,14 +390,13 @@ void talk_function::caravan_return( npc &p, const std::string &dest, const missi
     if( merch_amount != 0 ) {
         item merch = item( itype_FMCNote );
         rt->player().i_add_or_drop( merch, merch_amount );
-        ccb::sim::prompts::notify_gameplay_popup(
-            "talk_function::caravan_return",
-            string_format( _( "The caravan party has returned.  Your share of the profits are %d merch!" ),
-                           merch_amount ) );
+        ccb::sim::messages::push( rt, m_info, "%s",
+                                  string_format(
+                                      _( "The caravan party has returned.  Your share of the profits are %d merch!" ),
+                                      merch_amount ) );
     } else {
-        ccb::sim::prompts::notify_gameplay_popup(
-            "talk_function::caravan_return",
-            _( "The caravan was a disaster and your companions never made it home…" ) );
+        ccb::sim::messages::push( rt, m_info, "%s",
+                                  _( "The caravan was a disaster and your companions never made it home…" ) );
     }
 }
 
@@ -476,7 +620,7 @@ npc_ptr ccb::internal::mission_split::companion_choose_return(
         }
     }
 
-    return talk_function::companion_choose_return( available );
+    return companion_choose_return_from_list( world, available );
 }
 
 npc_ptr talk_function::companion_choose_return( const npc &p, const mission_id &miss_id,
@@ -501,12 +645,15 @@ npc_ptr talk_function::companion_choose_return( const ccb::sim::WorldRuntime *co
                by_mission, ignore_parameters );
 }
 
-npc_ptr talk_function::companion_choose_return( comp_list &npc_list )
+npc_ptr ccb::internal::mission_split::companion_choose_return_from_list(
+    const ccb::sim::WorldRuntime *const world, comp_list &npc_list )
 {
+    const ccb::sim::WorldRuntime *const effective_world =
+        world != nullptr ? world : ( !npc_list.empty() && npc_list.front() != nullptr ?
+                                     npc_list.front()->world() : nullptr );
     if( npc_list.empty() ) {
-        ccb::sim::prompts::notify_gameplay_popup(
-            "talk_function::companion_choose_return",
-            _( "You don't have any companions ready to return…" ) );
+        ccb::sim::messages::push( effective_world, m_info, "%s",
+                                  _( "You don't have any companions ready to return…" ) );
         return nullptr;
     }
 
@@ -514,18 +661,40 @@ npc_ptr talk_function::companion_choose_return( comp_list &npc_list )
         return npc_list[0];
     }
 
-    std::vector<std::string> npcs;
-    npcs.reserve( npc_list.size() );
-    for( auto &elem : npc_list ) {
-        npcs.push_back( elem->get_name() );
+    std::vector<ccb::protocol::ChoiceOption> options;
+    options.reserve( npc_list.size() );
+    for( const npc_ptr &elem : npc_list ) {
+        options.push_back( {
+            std::to_string( elem->getID().get_value() ), elem->get_name(), true
+        } );
     }
-    const int npc_choice = ccb::sim::prompts::choose_gameplay_label(
-                               "talk_function::companion_choose_return",
-                               _( "Who should return?" ), npcs );
-    if( npc_choice >= 0 && static_cast<size_t>( npc_choice ) < npc_list.size() ) {
-        return npc_list[npc_choice];
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                const_cast<ccb::sim::WorldRuntime *>( effective_world ),
+                ccb::protocol::ChoiceSpec::select_one(
+                    "talk_function::companion_choose_return",
+                    _( "Who should return?" ), std::move( options ) ) );
+    if( ans == nullptr ) {
+        return nullptr;
     }
-    ccb::sim::prompts::notify_gameplay_popup(
-        "talk_function::companion_choose_return", _( "No one returns to your party…" ) );
+    if( !ans->cancelled ) {
+        if( ans->selected_index && *ans->selected_index >= 0 &&
+            static_cast<std::size_t>( *ans->selected_index ) < npc_list.size() ) {
+            return npc_list[static_cast<std::size_t>( *ans->selected_index )];
+        }
+        if( !ans->selected_id.empty() ) {
+            for( const npc_ptr &elem : npc_list ) {
+                if( std::to_string( elem->getID().get_value() ) == ans->selected_id ) {
+                    return elem;
+                }
+            }
+        }
+    }
+    ccb::sim::messages::push( effective_world, m_info, "%s",
+                              _( "No one returns to your party…" ) );
     return nullptr;
+}
+
+npc_ptr talk_function::companion_choose_return( comp_list &npc_list )
+{
+    return ccb::internal::mission_split::companion_choose_return_from_list( nullptr, npc_list );
 }

@@ -93,7 +93,8 @@
 #include "domains/items/item_stack.h"
 #include "domains/items/itype.h"
 #include "domains/iuse/iuse_actor.h"
-#include "sim/prompts/gameplay_prompt_port.h"
+#include "protocol/command.h"
+#include "sim/world/choice_session.h"
 #include "domains/map/lightmap.h"
 #include "domains/map/line.h"
 #include "domains/systems/magic.h"
@@ -109,7 +110,6 @@
 #include "domains/systems/messages.h"
 #include "domains/creatures/monster.h"
 #include "domains/character/morale.h"
-#include "sim/prompts/prompt_port_registry.h"
 #include "sim/world/world_runtime.h"
 #include "domains/movement/move_mode.h"
 #include "domains/creatures/mtype.h"
@@ -344,26 +344,47 @@ std::list < item > Character::use_amount( const itype_id &it, int quantity,
 {
     std::list < item > ret;
     if( select_ind && !it->count_by_charges() ) {
-        std::vector < item * > tmp = items_with( [&it, &filter]( const item & itm ) -> bool {
+        std::vector<item *> tmp = items_with( [&it, &filter]( const item & itm ) -> bool {
             return filter( itm ) && itm.typeId() == it;
         } );
-        while( quantity != static_cast < int >( tmp.size() ) && quantity > 0 && !tmp.empty() ) {
+        std::vector<item *> picked;
+        int remaining = quantity;
+        size_t step = 0;
+        while( remaining != static_cast<int>( tmp.size() ) && remaining > 0 && !tmp.empty() ) {
             //~ Select components from inventory to consume. %d = number of components left to consume.
-            const std::string title = string_format( _( "Select which component to use (%d left)" ), quantity );
-            std::vector<std::string> labels;
-            labels.reserve( tmp.size() );
-            for( const item *itm : tmp ) {
-                labels.push_back( itm->display_name() );
+            const std::string title = string_format( _( "Select which component to use (%d left)" ), remaining );
+            std::vector<ccb::protocol::ChoiceOption> opts;
+            opts.reserve( tmp.size() );
+            for( size_t i = 0; i < tmp.size(); ++i ) {
+                opts.push_back( { std::to_string( i ), tmp[i]->display_name(), true } );
             }
-            const int choice = ccb::sim::prompts::choose_gameplay_label(
-                                   "character::use_amount", title, labels );
-            if( choice < 0 || static_cast < size_t>( choice ) >= tmp.size() ) {
+            const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                        world(),
+                        ccb::protocol::ChoiceSpec::select_one(
+                            "character::use_amount_" + std::to_string( step++ ), title,
+                            std::move( opts ), true ) );
+            if( ans == nullptr ) {
+                if( ccb::sim::active_choice_session( world() ) != nullptr &&
+                    ccb::sim::active_choice_session( world() )->has_pending_choice() ) {
+                    return ret;
+                }
                 break;
             }
-            if( tmp[choice]->use_amount( it, quantity, ret, filter ) ) {
-                remove_item( *tmp[choice] );
+            if( ans->cancelled || !ans->selected_index || *ans->selected_index < 0 ||
+                static_cast<size_t>( *ans->selected_index ) >= tmp.size() ) {
+                break;
             }
-            tmp.erase( tmp.begin() + choice );
+            item *const chosen = tmp[*ans->selected_index];
+            picked.push_back( chosen );
+            item sim_copy = *chosen;
+            std::list<item> sim_ret;
+            sim_copy.use_amount( it, remaining, sim_ret, filter );
+            tmp.erase( tmp.begin() + *ans->selected_index );
+        }
+        for( item *chosen : picked ) {
+            if( chosen->use_amount( it, quantity, ret, filter ) ) {
+                remove_item( *chosen );
+            }
         }
     }
     if( quantity > 0 && !craft_reservation::contains_reserved( world(), inventory_.weapon ) &&
@@ -415,8 +436,10 @@ bool query_crush_frozen_liquid( Character &who, item_location loc )
                                 _( "Do you want to crush up %1$s with your %2$s?\n"
                                    "<color_red>Be wary of fragile items nearby!</color>" ),
                                 loc->display_name(), ccb::domains::character::best_item_with_quality( who,  qual_HAMMER ).tname() );
-    return ccb::sim::prompts::confirm_gameplay_yn(
-               "character::crush_frozen_liquid", msg );
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                who.world(),
+                ccb::protocol::ChoiceSpec::confirm( "character::crush_frozen_liquid", msg, false ) );
+    return ans != nullptr && ans->confirmed;
 }
 
 bool execute_crush_frozen_liquid( Character &who, item_location loc, bool allow_hammer )

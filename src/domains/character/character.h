@@ -411,8 +411,6 @@ class Character : public Creature, public visitable
         void set_mut_variant( const trait_id &, const mutation_variant * );
         void unset_mutation( const trait_id & );
         bool can_power_mutation( const trait_id &mut ) const;
-        virtual void power_bionics();
-        virtual void power_mutations();
         void activate_mutation( const trait_id &mut );
         void deactivate_mutation( const trait_id &mut );
         bool can_mount( const monster &critter ) const;

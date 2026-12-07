@@ -9,7 +9,7 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/player_session_state.h"
 #include "domains/map/map_world_ops.h"
-#include "sim/session/frontend_hooks.h"
+#include "domains/systems/debug.h"
 
 #if defined(TILES)
 
@@ -8070,7 +8070,7 @@ void catacurses::init_interface()
         fl.overmap_fontheight,
         windowsPalette, fl.overmap_typeface, fl.overmap_fontsize, fl.fontblending );
     stdscr = newwin( get_terminal_height(), get_terminal_width(), point::zero );
-    ccb::sim::session::set_debug_ui_screen_ready( static_cast<bool>( stdscr ) );
+    ccb::domains::systems::set_debug_ui_screen_ready( static_cast<bool>( stdscr ) );
     //newwin calls `new WINDOW`, and that will throw, but not return nullptr.
     imclient->load_fonts( gui_font, font, windowsPalette, fl.gui_typeface, fl.typeface );
 #if defined(__ANDROID__)

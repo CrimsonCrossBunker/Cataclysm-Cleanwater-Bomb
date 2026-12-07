@@ -2,15 +2,27 @@
 #ifndef CATA_SRC_DOMAINS_IEXAMINE_IEXAMINE_INTERNAL_H
 #define CATA_SRC_DOMAINS_IEXAMINE_IEXAMINE_INTERNAL_H
 
+#include <functional>
 #include <map>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
+#include <vector>
 
 #include "domains/systems/coordinates.h"
+#include "domains/items/item_location.h"
+#include "domains/items/item_types.h"
 #include "domains/iuse/iuse_actor.h"
 #include "domains/systems/safe_reference.h"
 #include "domains/crafting/smoking_rack.h"
 #include "domains/systems/string_formatter.h"
+#include "protocol/command.h"
+
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
 
 class Character;
 class item;
@@ -43,6 +55,31 @@ Character &operator_present( Character &you, const tripoint_bub_ms &autodoc_loc,
                              Character &null_patient );
 item &cyborg_on_couch( map &here, const tripoint_bub_ms &couch_pos, item &null_cyborg );
 Character &best_installer( Character &you, Character &null_player, int difficulty );
+
+bool has_choice_answer( const ccb::sim::WorldRuntime *rt, std::string_view choice_id ) noexcept;
+std::optional<bool> query_confirm( ccb::sim::WorldRuntime *rt, std::string choice_id,
+                                   std::string prompt, bool cancelable = true );
+std::optional<bool> query_actor_confirm( const Character &actor, std::string choice_id,
+        std::string prompt, bool cancelable = true );
+int query_menu_index( ccb::sim::WorldRuntime *rt, std::string choice_id,
+                      std::string prompt, std::vector<ccb::protocol::ChoiceOption> options,
+                      bool cancelable = true );
+std::string query_menu_id( ccb::sim::WorldRuntime *rt, std::string choice_id,
+                           std::string prompt, std::vector<ccb::protocol::ChoiceOption> options,
+                           bool cancelable = true );
+item_location query_nearby_or_inv_item(
+    Character &you, map &here, const std::string &choice_id, const std::string &title,
+    int radius, const std::string &none_message,
+    const std::function<bool( const item_location & )> &filter,
+    bool auto_pick_single = false,
+    const std::function<bool( const item_location & )> &enabled_filter = {},
+    std::vector<Character *> extra_chars = {} );
+drop_locations query_nearby_or_inv_items_multi(
+    Character &you, map &here, const std::string &choice_id, const std::string &title,
+    int radius, const std::string &none_message,
+    const std::function<bool( const item_location & )> &filter );
+ccb::domains::items::ItemReloadOption query_select_ammo(
+    Character &you, const item_location &target, const std::string &choice_id );
 
 } // namespace ccb::internal::iexamine_split
 

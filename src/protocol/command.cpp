@@ -62,22 +62,26 @@ ChoiceSpec ChoiceSpec::target_coord( std::string id, std::string prompt,
     return spec;
 }
 
-ChoiceSpec ChoiceSpec::integer_input( std::string id, std::string prompt, const bool cancelable )
+ChoiceSpec ChoiceSpec::integer_input( std::string id, std::string prompt, const bool cancelable,
+                                    const std::optional<int> default_val )
 {
     ChoiceSpec spec;
     spec.choice_id = std::move( id );
     spec.kind = ChoiceKind::integer_input;
     spec.prompt_fallback = std::move( prompt );
+    spec.default_int = default_val;
     spec.allow_cancel = cancelable;
     return spec;
 }
 
-ChoiceSpec ChoiceSpec::text_input( std::string id, std::string prompt, const bool cancelable )
+ChoiceSpec ChoiceSpec::text_input( std::string id, std::string prompt, const bool cancelable,
+                                 std::string default_val )
 {
     ChoiceSpec spec;
     spec.choice_id = std::move( id );
     spec.kind = ChoiceKind::text_input;
     spec.prompt_fallback = std::move( prompt );
+    spec.default_text = std::move( default_val );
     spec.allow_cancel = cancelable;
     return spec;
 }
@@ -87,6 +91,7 @@ bool ChoiceSpec::operator==( const ChoiceSpec &other ) const noexcept
     return choice_id == other.choice_id && kind == other.kind &&
            prompt_key == other.prompt_key && prompt_fallback == other.prompt_fallback &&
            options == other.options && suggested_target == other.suggested_target &&
+           default_int == other.default_int && default_text == other.default_text &&
            allow_cancel == other.allow_cancel;
 }
 

@@ -1,5 +1,7 @@
 #include "domains/game/game_internal.h"
 #include "domains/game/world_ops.h"
+#include "protocol/command.h"
+#include "sim/world/choice_session.h"
 
 #include <array>
 #include <optional>
@@ -602,6 +604,20 @@ point_rel_sm place_character( ccb::sim::WorldRuntime &wr, Character &who,
     }
     const tripoint_abs_ms original_position = who.pos_abs();
     const optional_vpart_position vp1 = here.veh_at( dest_loc );
+    if( &who == &sw.u && who.has_destination() && who.is_hauling() &&
+        ( !here.can_put_items( dest_loc ) ||
+          here.has_flag( ter_furn_flag::TFLAG_DEEP_WATER, dest_loc ) || vp1 ) &&
+        ccb::sim::active_choice_session( &wr ) != nullptr ) {
+        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                &wr,
+                ccb::protocol::ChoiceSpec::confirm(
+                    "game::cancel_auto_move",
+                    string_format( _( "%s Cancel auto move?" ), _( "You're about to stop hauling!" ) ),
+                    false ) );
+        if( ans == nullptr ) {
+            return point_rel_sm::zero;
+        }
+    }
     if( !apply_destination_markings_and_hazards( here, who, dest_loc, vp1, lifetime, original_position ) ) {
         return point_rel_sm::zero;
     }
@@ -626,9 +642,14 @@ point_rel_sm place_character( ccb::sim::WorldRuntime &wr, Character &who,
     }
     if( who.is_hauling() && ( !here.can_put_items( dest_loc ) ||
                               here.has_flag( ter_furn_flag::TFLAG_DEEP_WATER, dest_loc ) || vp1 ) ) {
-        if( &who == &sw.u &&
-            ccb::internal::game_split::cancel_auto_move( who, _( "You're about to stop hauling!" ) ) ) {
-            return point_rel_sm::zero;
+        if( &who == &sw.u ) {
+            if( ccb::internal::game_split::cancel_auto_move( who, _( "You're about to stop hauling!" ) ) ) {
+                return point_rel_sm::zero;
+            }
+            const ccb::sim::ChoiceSession *const session = ccb::sim::active_choice_session( &wr );
+            if( session != nullptr && session->has_pending_choice() ) {
+                return point_rel_sm::zero;
+            }
         }
         ccb::domains::character::stop_hauling( who );
     }

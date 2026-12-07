@@ -33,8 +33,8 @@
 #include "domains/items/item_pocket.h"
 #include "domains/items/itype.h"
 #include "domains/systems/json.h"
-#include "sim/prompts/gameplay_prompt_port.h"
-#include "sim/prompts/item_prompt_port.h"
+#include "protocol/command.h"
+#include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
 #include "domains/map/line.h"
 #include "domains/map/map_iterator.h"
@@ -224,11 +224,18 @@ bool validate_craft_preview_placement(
         return false;
     }
     if( spoilage_msg != nullptr ) {
-        if( placement ? !allow_spoilage :
-            ( crafter_is_u &&
-              !ccb::sim::prompts::confirm_actor_yn_or_decline(
-                  crafter, "craft_command::spoilage_after", spoilage_msg ) ) ) {
-            return false;
+        if( placement ) {
+            if( !allow_spoilage ) {
+                return false;
+            }
+        } else if( crafter_is_u ) {
+            const ccb::protocol::ChoiceAnswer *const spoilage_ans = ccb::sim::ChoiceSession::query_active(
+                        crafter.world(),
+                        ccb::protocol::ChoiceSpec::confirm(
+                            "craft_command::spoilage_after", spoilage_msg ) );
+            if( !spoilage_ans || spoilage_ans->cancelled || !spoilage_ans->confirmed ) {
+                return false;
+            }
         }
     }
     return true;

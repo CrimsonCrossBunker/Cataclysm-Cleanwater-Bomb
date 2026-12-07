@@ -1,5 +1,4 @@
 #include "domains/systems/cata_scope_helpers.h"
-#include "sim/prompts/inventory_prompt_port.h"
 #include "domains/items/item_uid.h"
 #include "domains/systems/ret_val.h"
 #include "domains/systems/safe_reference.h"
@@ -15,9 +14,11 @@
 #include <iterator>
 #include <map>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "activities/activity_actor_definitions.h"
 #include "domains/items/ammo.h"
@@ -71,10 +72,11 @@
 #include "domains/items/item_components.h"
 #include "domains/items/item_consumption.h"
 #include "domains/items/item_location.h"
+#include "domains/items/item_reload.h"
 #include "domains/items/item_source.h"
 #include "domains/items/item_unload.h"
 #include "domains/items/itype.h"
-#include "sim/prompts/iexamine_prompt_port.h"
+#include "protocol/command.h"
 #include "activities/tool_activity_target.h"
 #include "domains/iexamine/terrain_examine.h"
 #include "domains/iuse/iuse.h"
@@ -202,6 +204,7 @@ void populate_autodoc_patient_context( map &here, Character &you, const tripoint
 }
 
 ccb::domains::iexamine::autodoc_step_result run_autodoc_fsm_prompts(
+    ccb::sim::WorldRuntime *rt,
     const ccb::domains::iexamine::autodoc_context &ctx )
 {
     ccb::domains::iexamine::autodoc_state fsm_state;
@@ -210,31 +213,20 @@ ccb::domains::iexamine::autodoc_step_result run_autodoc_fsm_prompts(
     while( step.kind == ccb::domains::iexamine::autodoc_step_kind::choose_menu ||
            step.kind == ccb::domains::iexamine::autodoc_step_kind::choose_label ) {
         std::optional<int> chosen;
-        if( step.kind == ccb::domains::iexamine::autodoc_step_kind::choose_menu ) {
-            ccb::sim::prompts::PromptMenuConfig cfg;
-            cfg.text = step.text;
-            std::vector<ccb::sim::prompts::PromptMenuOption> opts;
-            opts.reserve( step.options.size() );
-            for( const auto &opt : step.options ) {
-                opts.emplace_back( opt.retval, opt.id, opt.label, opt.enabled, opt.hotkey );
-            }
-            const int ret = ccb::sim::prompts::choose_iexamine_menu(
-                                step.source_id.c_str(), cfg, opts );
-            if( ret != ccb::sim::prompts::PROMPT_CANCEL ) {
-                chosen = ret;
-            }
-        } else {
-            std::vector<std::string> labels;
-            std::vector<std::string> ids;
-            labels.reserve( step.options.size() );
-            ids.reserve( step.options.size() );
-            for( const auto &opt : step.options ) {
-                labels.push_back( opt.label );
-                ids.push_back( opt.id );
-            }
-            const int ret = ccb::sim::prompts::choose_iexamine_label(
-                                step.source_id.c_str(), step.text, labels, ids );
-            if( ret != ccb::sim::prompts::PROMPT_CANCEL ) {
+        std::vector<ccb::protocol::ChoiceOption> opts;
+        opts.reserve( step.options.size() );
+        for( size_t i = 0; i < step.options.size(); ++i ) {
+            const auto &opt = step.options[i];
+            opts.push_back( {
+                opt.id.empty() ? std::to_string( i ) : opt.id, opt.label, opt.enabled
+            } );
+        }
+        const int ret = ccb::internal::iexamine_split::query_menu_index(
+                            rt, step.source_id, step.text, std::move( opts ), true );
+        if( ret >= 0 && static_cast<size_t>( ret ) < step.options.size() ) {
+            if( step.kind == ccb::domains::iexamine::autodoc_step_kind::choose_menu ) {
+                chosen = step.options[ret].retval;
+            } else {
                 chosen = ret;
             }
         }
@@ -243,11 +235,16 @@ ccb::domains::iexamine::autodoc_step_result run_autodoc_fsm_prompts(
     return step;
 }
 
-void autodoc_execute_install_cbm( Character &you, Character &patient, Character &null_player,
-                                  const bool needs_anesthesia )
+void autodoc_execute_install_cbm( map &here, Character &you, Character &patient,
+                                  Character &null_player, const bool needs_anesthesia )
 {
-    item_location bionic;
-    ccb::sim::prompts::inv_install_bionic_into( you, you, patient, false, bionic );
+    item_location bionic = ccb::internal::iexamine_split::query_nearby_or_inv_item(
+            you, here, "iexamine::autodoc_install_bionic",
+            _( "Install which bionic?" ), 5, _( "You have no bionics to install." ),
+    []( const item_location & cand ) {
+        return ccb::domains::items::is_bionic( *cand ) && cand->type->bionic != nullptr;
+    },
+    false, {}, { &patient } );
     if( !bionic ) {
         return;
     }
@@ -363,9 +360,8 @@ void autodoc_execute_bonesetting( map &here, Character &patient, const tripoint_
                     patient.wear_item( it, false );
                 }
             } else {
-                ccb::sim::prompts::notify_iexamine_popup(
-                    "iexamine::autodoc_no_arm_splints",
-                    _( "Internal supply of arm splints exhausted.  Splinting broken arms impossible.  Exiting." ) );
+                ccb::sim::messages::push( patient.world(), m_info, "%s",
+                                          _( "Internal supply of arm splints exhausted.  Splinting broken arms impossible.  Exiting." ) );
                 continue;
             }
         } else if( part == bodypart_id( "leg_l" ) || part == bodypart_id( "leg_r" ) ) {
@@ -374,9 +370,8 @@ void autodoc_execute_bonesetting( map &here, Character &patient, const tripoint_
                     patient.wear_item( it, false );
                 }
             } else {
-                ccb::sim::prompts::notify_iexamine_popup(
-                    "iexamine::autodoc_no_leg_splints",
-                    _( "Internal supply of leg splints exhausted.  Splinting broken legs impossible.  Exiting." ) );
+                ccb::sim::messages::push( patient.world(), m_info, "%s",
+                                          _( "Internal supply of leg splints exhausted.  Splinting broken legs impossible.  Exiting." ) );
                 continue;
             }
         }
@@ -394,7 +389,7 @@ void autodoc_execute_bonesetting( map &here, Character &patient, const tripoint_
         const std::string notice = ( patient.world() != nullptr && &patient == &patient.world()->player() )
                                    ? _( "You have no limbs that require splinting." )
                                    : patient.replace_with_npc_name( _( "<npcname> doesn't have limbs that require splinting." ) );
-        ccb::sim::prompts::notify_iexamine_popup( "iexamine::autodoc_notice", notice );
+        ccb::sim::messages::push( patient.world(), m_info, "%s", notice );
     }
 }
 
@@ -485,7 +480,7 @@ void autodoc_execute_rad_away( Character &patient )
         const std::string msg = string_format(
                                     _( "Warning!  Autodoc detected a radiation leak of %d mSv from items in patient's possession.  Urgent decontamination procedures highly recommended." ),
                                     static_cast<int>( ccb::domains::character::get_leak_level( patient ) ) );
-        ccb::sim::prompts::notify_iexamine_popup( "iexamine::autodoc_rad_leak", msg, false, true );
+        ccb::sim::messages::push( patient.world(), m_warning, "%s", msg );
     }
 }
 
@@ -527,9 +522,10 @@ void iexamine::autodoc( Character &you, const tripoint_bub_ms &examp )
                                           arm_splints, leg_splints, bio_list, bionics );
     }
 
-    const ccb::domains::iexamine::autodoc_step_result step = run_autodoc_fsm_prompts( ctx );
+    const ccb::domains::iexamine::autodoc_step_result step =
+        run_autodoc_fsm_prompts( you.world(), ctx );
     if( step.kind == ccb::domains::iexamine::autodoc_step_kind::notify_and_exit ) {
-        ccb::sim::prompts::notify_iexamine_popup( step.source_id.c_str(), step.text );
+        ccb::sim::messages::push( you.world(), m_info, "%s", step.text );
         if( step.log_busy ) {
             you.add_msg_if_player( m_info, _( "The Autodoc is working on %s." ), patient.disp_name() );
         }
@@ -567,7 +563,7 @@ void iexamine::autodoc( Character &you, const tripoint_bub_ms &examp )
 
     switch( step.action ) {
         case ccb::domains::iexamine::autodoc_action::install_cbm:
-            autodoc_execute_install_cbm( you, patient, null_player, needs_anesthesia );
+            autodoc_execute_install_cbm( here, you, patient, null_player, needs_anesthesia );
             break;
         case ccb::domains::iexamine::autodoc_action::uninstall_cbm:
             autodoc_execute_uninstall_cbm( you, patient, null_player, step.selected_index,

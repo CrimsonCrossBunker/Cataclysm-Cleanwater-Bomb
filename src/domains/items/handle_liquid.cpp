@@ -1,5 +1,4 @@
 #include "domains/items/item_consumption.h"
-#include "sim/prompts/inventory_prompt_port.h"
 #include "domains/items/handle_liquid.h"
 
 #include <algorithm>
@@ -26,12 +25,12 @@
 #include "domains/systems/debug.h"
 #include "domains/systems/enums.h"
 #include "domains/map/finite_water.h"
-#include "domains/items/game_inventory.h"
 #include "domains/iexamine/iexamine.h"
 #include "item.h"
 #include "domains/items/item_location.h"
 #include "domains/items/itype.h"
-#include "sim/prompts/gameplay_prompt_port.h"
+#include "protocol/command.h"
+#include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
 #include "domains/map/line.h"
 #include "domains/items/liquid_transfer.h"
@@ -46,7 +45,7 @@
 #include "domains/systems/translations.h"
 #include "domains/systems/type_id.h"
 #include "domains/systems/units.h"
-#include "sim/prompts/vehicle_map_prompt_port.h"
+#include "domains/map/map_pathfinding_ops.h"
 #include "domains/vehicles/vehicle.h"
 #include "domains/vehicles/vehicle_selector.h"
 #include "domains/vehicles/vpart_position.h"
@@ -79,7 +78,9 @@ void handle_all_liquid( item liquid, const int radius, const item *const avoid,
         // set charges to 0. This allows terminating the loop.
         // The result of handle_liquid is ignored, the player *has* to handle all the liquid.
         liquid_dest_opt liquid_target;
-        handle_liquid( who, liquid, liquid_target, avoid, radius );
+        if( !handle_liquid( who, liquid, liquid_target, avoid, radius ) ) {
+            break;
+        }
     }
 }
 
@@ -240,61 +241,45 @@ static std::string build_liquid_prompt_text( map &here, const std::string &liqui
         const vehicle *const source_veh, const monster *const source_mon )
 {
     if( source_pos != nullptr ) {
-        //~ %1$s: liquid name, %2$s: terrain name
-        return string_format( pgettext( "liquid", "What to do with the %1$s from %2$s?" ),
-                              liquid_name, here.name( *source_pos ) );
+        return string_format( pgettext( "liquid", "What to do with the %1$s from %2$s?" ), liquid_name, here.name( *source_pos ) );
     }
     if( source_veh != nullptr ) {
-        //~ %1$s: liquid name, %2$s: vehicle name
-        return string_format( pgettext( "liquid", "What to do with the %1$s from %2$s?" ),
-                              liquid_name, source_veh->disp_name() );
+        return string_format( pgettext( "liquid", "What to do with the %1$s from %2$s?" ), liquid_name, source_veh->disp_name() );
     }
     if( source_mon != nullptr ) {
-        //~ %1$s: liquid name, %2$s: monster name
-        return string_format( pgettext( "liquid", "What to do with the %1$s from the %2$s?" ),
-                              liquid_name, source_mon->get_name() );
+        return string_format( pgettext( "liquid", "What to do with the %1$s from the %2$s?" ), liquid_name, source_mon->get_name() );
     }
     if( source != nullptr ) {
         if( ccb::domains::items::is_bucket_nonempty( *source ) ) {
-            //~ %1$s: liquid name, %2$s: container name
-            return string_format( pgettext( "liquid",
-                                            "The %1$s would spill.\nWhat to do with the %2$s inside it?" ),
+            return string_format( pgettext( "liquid", "The %1$s would spill.\nWhat to do with the %2$s inside it?" ),
                                   source->display_name(), liquid_name );
         }
-        //~ %1$s: liquid name, %2$s: container name
-        return string_format( pgettext( "liquid", "What to do with the %1$s in the %2$s?" ),
-                              liquid_name, source->display_name() );
+        return string_format( pgettext( "liquid", "What to do with the %1$s in the %2$s?" ), liquid_name, source->display_name() );
     }
-    //~ %s: liquid name
     return string_format( pgettext( "liquid", "What to do with the %s?" ), liquid_name );
 }
 
-using menu_opt_vec = std::vector<ccb::sim::prompts::PromptMenuOption>;
+using menu_opt_vec = std::vector<ccb::protocol::ChoiceOption>;
 using menu_action_vec = std::vector<std::function<void()>>;
 
 static void add_menu_action( menu_opt_vec &menu_opts, menu_action_vec &actions,
-                             std::string key, std::string text, int hotkey,
-                             std::function<void()> action )
+                             std::string key, std::string text, int /*hotkey*/, std::function<void()> action )
 {
-    const int idx = static_cast<int>( menu_opts.size() );
-    menu_opts.push_back( { idx, key.empty() ? std::to_string( idx ) : std::move( key ),
-                           std::move( text ), true, hotkey } );
+    const size_t idx = menu_opts.size();
+    menu_opts.push_back( { key.empty() ? std::to_string( idx ) : std::move( key ), std::move( text ), true } );
     actions.emplace_back( std::move( action ) );
 }
 
 static void append_keg_options( const map &here, const Character &who,
                                 const tripoint_bub_ms *const source_pos, const char *const fmt,
-                                liquid_dest_opt &target, menu_opt_vec &menu_opts,
-                                menu_action_vec &actions )
+                                liquid_dest_opt &target, menu_opt_vec &menu_opts, menu_action_vec &actions )
 {
     for( const tripoint_bub_ms &target_pos : here.points_in_radius( who.pos_bub(), 1 ) ) {
-        if( !iexamine::has_keg( here, target_pos ) ||
-            ( source_pos != nullptr && *source_pos == target_pos ) ) {
+        if( !iexamine::has_keg( here, target_pos ) || ( source_pos != nullptr && *source_pos == target_pos ) ) {
             continue;
         }
         const std::string dir = direction_name( direction_from( who.pos_bub(), target_pos ) );
-        add_menu_action( menu_opts, actions, "", string_format( fmt, dir ), -1,
-        [&target, target_pos]() {
+        add_menu_action( menu_opts, actions, "", string_format( fmt, dir ), -1, [&target, target_pos]() {
             target.pos = target_pos;
             target.dest_opt = LD_KEG;
         } );
@@ -306,15 +291,11 @@ static void append_nearby_liquid_vehicle_and_keg_options(
     const tripoint_bub_ms *const source_pos, const vehicle *const source_veh,
     liquid_dest_opt &target, menu_opt_vec &menu_opts, menu_action_vec &actions )
 {
-    // This handles liquids stored in vehicle parts directly (e.g. tanks).
     std::set<vehicle *> opts;
     for( const tripoint_bub_ms &e : here.points_in_radius( player_character.pos_bub(), 1 ) ) {
-        vehicle *veh = veh_pointer_or_null( here.veh_at( e ) );
-        if( veh != nullptr ) {
-            vehicle_part_range vpr = veh->get_all_parts();
-            if( std::any_of( vpr.begin(), vpr.end(), [&liquid]( const vpart_reference & pt ) {
-            return pt.part().can_reload( liquid );
-            } ) ) {
+        if( vehicle *veh = veh_pointer_or_null( here.veh_at( e ) ) ) {
+            const vehicle_part_range vpr = veh->get_all_parts();
+            if( std::any_of( vpr.begin(), vpr.end(), [&liquid]( const vpart_reference & pt ) { return pt.part().can_reload( liquid ); } ) ) {
                 opts.insert( veh );
             }
         }
@@ -332,22 +313,111 @@ static void append_nearby_liquid_vehicle_and_keg_options(
                 }
             }
         } else {
-            add_menu_action( menu_opts, actions, "",
-                             string_format( _( "Fill nearby vehicle %s" ), veh->name ), -1, pick_veh );
+            add_menu_action( menu_opts, actions, "", string_format( _( "Fill nearby vehicle %s" ), veh->name ), -1, pick_veh );
         }
     }
-    append_keg_options( here, player_character, source_pos, _( "Pour into an adjacent keg (%s)" ),
-                        target, menu_opts, actions );
+    append_keg_options( here, player_character, source_pos, _( "Pour into an adjacent keg (%s)" ), target, menu_opts, actions );
 }
 
-// todo: remove in favor of the item_location version
+static void append_liquid_containers_from(
+    const item_location &loc, const item &liquid, const item *avoid, bool allow_buckets,
+    std::vector<item_location> &out )
+{
+    const item *const ptr = loc.get_item();
+    if( ptr == nullptr || ptr == avoid ) {
+        return;
+    }
+    if( ccb::domains::items::get_remaining_capacity_for_liquid( *ptr, liquid, allow_buckets ) > 0 ) {
+        out.push_back( loc );
+    }
+    for( item *nested : const_cast<item *>( ptr )->all_items_top() ) {
+        append_liquid_containers_from( item_location( loc, nested ), liquid, avoid, false, out );
+    }
+}
+
+static item_location select_liquid_container_choice(
+    Character &who, const item &liquid, int radius, const item *avoid,
+    const std::string &choice_id, bool &cancelled_or_empty )
+{
+    cancelled_or_empty = false;
+    std::vector<item_location> cands;
+    for( const item_location &loc : who.all_items_loc() ) {
+        if( loc.get_item() != avoid &&
+            ccb::domains::items::get_remaining_capacity_for_liquid( *loc, liquid, who ) > 0 ) {
+            cands.push_back( loc );
+        }
+    }
+    if( radius >= 0 && who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
+        map &here = who.world()->current_map();
+        const tripoint_bub_ms origin = who.pos_bub();
+        for( const tripoint_bub_ms &pos : closest_points_first( origin, radius ) ) {
+            if( origin != pos && !here.clear_path( origin, pos, rl_dist( origin, pos ), 1, 100 ) ) {
+                continue;
+            }
+            if( ccb::domains::maps::accessible_items( here, pos ) ) {
+                for( item &it : here.i_at( pos ) ) {
+                    append_liquid_containers_from(
+                        item_location( map_cursor( here, pos ), &it ), liquid, avoid, true, cands );
+                }
+            }
+            if( const std::optional<vpart_reference> ovp = here.veh_at( pos ).cargo() ) {
+                for( item &it : ovp->items() ) {
+                    append_liquid_containers_from(
+                        item_location( vehicle_cursor( ovp->vehicle(), ovp->part_index() ), &it ),
+                        liquid, avoid, false, cands );
+                }
+            }
+        }
+    }
+    if( cands.empty() ) {
+        cancelled_or_empty = true;
+        return item_location();
+    }
+    std::vector<ccb::protocol::ChoiceOption> opts;
+    opts.reserve( cands.size() );
+    for( size_t i = 0; i < cands.size(); ++i ) {
+        opts.push_back( { std::to_string( i ), cands[i]->tname(), true } );
+    }
+    const std::string title = string_format( _( "Pour %s into:" ), liquid.display_name( liquid.charges ) );
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                who.world(), ccb::protocol::ChoiceSpec::select_one( choice_id, title, std::move( opts ) ) );
+    if( !ans ) {
+        return item_location();
+    }
+    if( ans->cancelled || !ans->selected_index || *ans->selected_index < 0 ||
+        static_cast<size_t>( *ans->selected_index ) >= cands.size() ) {
+        cancelled_or_empty = true;
+        return item_location();
+    }
+    return cands[*ans->selected_index];
+}
+
+static void run_liquid_target_menu(
+    ccb::sim::WorldRuntime *wr, const Character &who, const std::string &choice_id,
+    const std::string &prompt, menu_opt_vec &menu_opts, const menu_action_vec &actions )
+{
+    if( menu_opts.empty() ) {
+        return;
+    }
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                wr, ccb::protocol::ChoiceSpec::select_one( choice_id, prompt, std::move( menu_opts ) ) );
+    if( !ans ) {
+        return;
+    }
+    if( ans->cancelled || !ans->selected_index || *ans->selected_index < 0 ||
+        static_cast<size_t>( *ans->selected_index ) >= actions.size() ) {
+        ccb::sim::messages::push( who.world(), _( "Never mind." ) );
+        return;
+    }
+    actions[*ans->selected_index]();
+}
+
 static bool get_liquid_target_for_world( const ccb::sim::WorldRuntime *const world_rt,
         item &liquid, const item *const source, const int radius,
         const tripoint_bub_ms *const source_pos, const vehicle *const source_veh,
         const monster *const source_mon, liquid_dest_opt &target, bool allow_consume = true )
 {
-    if( !check_liquid( liquid ) || world_rt == nullptr ||
-        world_rt->active_map_context() == nullptr ) {
+    if( !check_liquid( liquid ) || world_rt == nullptr || world_rt->active_map_context() == nullptr ) {
         return false;
     }
     Character &player_character = const_cast<ccb::sim::WorldRuntime *>( world_rt )->player();
@@ -359,91 +429,63 @@ static bool get_liquid_target_for_world( const ccb::sim::WorldRuntime *const wor
         }
         return false;
     }
-    ccb::sim::prompts::PromptMenuConfig cfg;
     map &here = const_cast<ccb::sim::WorldRuntime *>( world_rt )->current_map();
     const std::string liquid_name = liquid.display_name( liquid.charges );
-    cfg.text = build_liquid_prompt_text( here, liquid_name, source, source_pos, source_veh,
-                                         source_mon );
-
+    const std::string prompt_text = build_liquid_prompt_text(
+                                        here, liquid_name, source, source_pos, source_veh, source_mon );
     menu_opt_vec menu_opts;
     menu_action_vec actions;
-    // Allow consuming freshly crafted liquids (no vehicle/map source), matching CBN;
-    // still exclude liquids obtained from monsters.
     if( allow_consume && ccb::domains::character::can_consume_as_is( player_character, liquid ) &&
         !source_mon ) {
-        add_menu_action( menu_opts, actions, "consume", _( "Consume it" ), 'e', [&]() {
-            target.dest_opt = LD_CONSUME;
-        } );
+        add_menu_action( menu_opts, actions, "consume", _( "Consume it" ), 'e', [&]() { target.dest_opt = LD_CONSUME; } );
     }
-    // This handles containers found anywhere near the player, including on the map and in vehicle storage.
     add_menu_action( menu_opts, actions, "container", _( "Pour into a container" ), 'c', [&]() {
-        target.item_loc = item_location();
-        ccb::sim::prompts::inv_container_for_into( player_character, liquid, radius, /*avoid=*/source,
-                target.item_loc );
+        bool cancelled_or_empty = false;
+        target.item_loc = select_liquid_container_choice(
+                              player_character, liquid, radius, source,
+                              "handle_liquid::select_container", cancelled_or_empty );
         item *const cont = target.item_loc.get_item();
         if( cont == nullptr || cont->is_null() ) {
-            ccb::sim::messages::push( player_character.world(),  _( "Never mind." ) );
+            if( cancelled_or_empty ) { ccb::sim::messages::push( player_character.world(), _( "Never mind." ) ); }
             return;
         }
-        // Sometimes the cont parameter is omitted, but the liquid is still within a container that counts
-        // as valid target for the liquid. So check for that.
         if( cont == source || ( !cont->empty() && cont->has_item( liquid ) ) ) {
-            ccb::sim::messages::push( player_character.world(),  m_info, _( "That's the same container!" ) );
-            return; // The user has intended to do something, but mistyped.
+            ccb::sim::messages::push( player_character.world(), m_info, _( "That's the same container!" ) );
+            return;
         }
         target.dest_opt = LD_ITEM;
     } );
-
     append_nearby_liquid_vehicle_and_keg_options( here, player_character, liquid, source_pos,
             source_veh, target, menu_opts, actions );
-
     add_menu_action( menu_opts, actions, "ground", _( "Pour on the ground" ), 'g', [&]() {
-        // From infinite source to the ground somewhere else. The target has
-        // infinite space and the liquid can not be used from there anyway.
         if( ccb::domains::items::has_infinite_charges( liquid ) && source_pos != nullptr ) {
-            ccb::sim::messages::push( player_character.world(),  m_info,
+            ccb::sim::messages::push( player_character.world(), m_info,
                                       _( "Clearing out the %s would take forever." ), here.name( *source_pos ) );
             return;
         }
-        const std::optional<ccb::protocol::world_coord> target_pos_ =
-            ccb::sim::prompts::choose_adjacent_tile( string_format( _( "Pour %s where?" ), liquid_name ) );
-        if( !target_pos_ ) {
+        const ccb::protocol::ChoiceAnswer *const target_ans = ccb::sim::ChoiceSession::query_active(
+                    const_cast<ccb::sim::WorldRuntime *>( world_rt ),
+                    ccb::protocol::ChoiceSpec::target_coord(
+                        "handle_liquid::pour_where", string_format( _( "Pour %s where?" ), liquid_name ) ) );
+        if( !target_ans || target_ans->cancelled || !target_ans->target_coord ) {
             return;
         }
-        target.pos = tripoint_bub_ms( target_pos_->x, target_pos_->y, target_pos_->z );
+        target.pos = here.get_bub( tripoint_abs_ms(
+                                       target_ans->target_coord->x, target_ans->target_coord->y,
+                                       target_ans->target_coord->z ) );
         if( source_pos != nullptr && *source_pos == target.pos ) {
-            ccb::sim::messages::push( player_character.world(),  m_info,
-                                      _( "That's where you took it from!" ) );
+            ccb::sim::messages::push( player_character.world(), m_info, _( "That's where you took it from!" ) );
             return;
         }
         if( !here.can_put_items_ter_furn( target.pos ) ) {
-            ccb::sim::messages::push( player_character.world(),  m_info, _( "You can't pour there!" ) );
+            ccb::sim::messages::push( player_character.world(), m_info, _( "You can't pour there!" ) );
             return;
         }
         target.dest_opt = LD_GROUND;
     } );
-
-    if( ccb::domains::items::rotten( liquid ) && !menu_opts.empty() ) {
-        // Pre-select this one as it is the most likely one for rotten liquids
-        cfg.initial_selected = static_cast<int>( menu_opts.size() ) - 1;
-    }
-
-    if( menu_opts.empty() ) {
-        return false;
-    }
-
-    while( target.dest_opt == LD_NULL ) {
-        const int ret = ccb::sim::prompts::choose_gameplay_menu(
-                            "handle_liquid::handle_liquid", cfg, menu_opts );
-        if( ret < 0 || static_cast<size_t>( ret ) >= actions.size() ) {
-            ccb::sim::messages::push( player_character.world(),  _( "Never mind." ) );
-            // Explicitly canceled all options (container, drink, pour).
-            return false;
-        }
-
-        actions[ret]();
-    }
-    return true;
+    run_liquid_target_menu( const_cast<ccb::sim::WorldRuntime *>( world_rt ), player_character,
+                            "handle_liquid::handle_liquid", prompt_text, menu_opts, actions );
+    return target.dest_opt != LD_NULL;
 }
 
 static bool get_liquid_target( item_location &liquid, const item *const source, const int radius,
@@ -495,12 +537,28 @@ static bool prepare_liquid_transfer( const ccb::sim::WorldRuntime &wr, Character
                                       _( "Select target tank for <color_%s>%.1fL %s</color>" ),
                                       get_all_colors().get_name( liquid.color() ),
                                       round_up( to_liter( liquid.charges * stack ), 1 ), liquid.tname() );
-        if( const std::optional<int> idx = ccb::sim::prompts::select_vehicle_part_index(
-                who.world()->current_map(), *target.veh,
-                [&liquid]( const map &, const vehicle_part & part ) {
-                    return part.is_tank() && part.can_reload( liquid );
-                }, title ) ) {
-            tank = vpart_reference( *target.veh, static_cast<size_t>( *idx ) );
+        std::vector<vpart_reference> tank_parts;
+        for( const vpart_reference &vp : target.veh->get_all_parts() ) {
+            if( vp.part().is_tank() && vp.part().can_reload( liquid ) ) {
+                tank_parts.push_back( vp );
+            }
+        }
+        if( tank_parts.size() == 1 ) {
+            tank = tank_parts.front();
+        } else if( tank_parts.size() > 1 ) {
+            std::vector<ccb::protocol::ChoiceOption> opts;
+            opts.reserve( tank_parts.size() );
+            for( size_t i = 0; i < tank_parts.size(); ++i ) {
+                opts.push_back( { std::to_string( i ), tank_parts[i].part().name(), true } );
+            }
+            const ccb::protocol::ChoiceAnswer *const tank_ans = ccb::sim::ChoiceSession::query_active(
+                        who.world(),
+                        ccb::protocol::ChoiceSpec::select_one( "handle_liquid::select_tank", title, std::move( opts ) ) );
+            if( tank_ans && !tank_ans->cancelled && tank_ans->selected_index &&
+                *tank_ans->selected_index >= 0 &&
+                static_cast<size_t>( *tank_ans->selected_index ) < tank_parts.size() ) {
+                tank = tank_parts[*tank_ans->selected_index];
+            }
         }
         if( !tank ) {
             return false;
@@ -708,33 +766,29 @@ liquid_dest_opt select_liquid_target( Character &who, item &liquid, const int ra
         who.world()->active_map_context() == nullptr ) {
         return target;
     }
-    ccb::sim::prompts::PromptMenuConfig cfg;
     //~ %s: liquid name
-    cfg.text = string_format( pgettext( "liquid", "What to do with the %s?" ),
-                              liquid.display_name( liquid.charges ) );
+    const std::string prompt_text = string_format( pgettext( "liquid", "What to do with the %s?" ),
+                                    liquid.display_name( liquid.charges ) );
     menu_opt_vec menu_opts;
     menu_action_vec actions;
     // This handles containers found anywhere near the player, including on the map and in vehicle storage.
     add_menu_action( menu_opts, actions, "container", _( "Select a container" ), 'c', [&]() {
-        target.item_loc = item_location();
-        ccb::sim::prompts::inv_container_for_into( who, liquid, radius, nullptr, target.item_loc );
+        bool cancelled_or_empty = false;
+        target.item_loc = select_liquid_container_choice(
+                              who, liquid, radius, nullptr,
+                              "handle_liquid::select_target_container", cancelled_or_empty );
         if( target.item_loc.get_item() == nullptr || target.item_loc.get_item()->is_null() ) {
-            ccb::sim::messages::push( who.world(), _( "Never mind." ) );
+            if( cancelled_or_empty ) {
+                ccb::sim::messages::push( who.world(), _( "Never mind." ) );
+            }
             return;
         }
         target.dest_opt = LD_ITEM;
     } );
     append_keg_options( who.world()->current_map(), who, nullptr, _( "Select an adjacent keg (%s)" ),
                         target, menu_opts, actions );
-    while( !menu_opts.empty() && target.dest_opt == LD_NULL ) {
-        const int ret = ccb::sim::prompts::choose_gameplay_menu(
-                            "handle_liquid::select_liquid_target", cfg, menu_opts );
-        if( ret < 0 || static_cast<size_t>( ret ) >= actions.size() ) {
-            ccb::sim::messages::push( who.world(), _( "Never mind." ) );
-            return target;
-        }
-        actions[ret]();
-    }
+    run_liquid_target_menu( who.world(), who, "handle_liquid::select_liquid_target", prompt_text,
+                            menu_opts, actions );
     return target;
 }
 

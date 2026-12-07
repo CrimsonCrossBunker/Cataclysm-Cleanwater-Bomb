@@ -10,7 +10,10 @@
 #include "domains/systems/catacharset.h"
 #include "domains/systems/debug.h"
 #include "domains/dialogue/dialogue.h"
+#include "game.h"
 #include "legacy_frontends/input/input_context.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "legacy_frontends/menus/choice_spec_ui.h"
 #include "legacy_frontends/menus/legacy_prompt_helpers.h"
 #include "legacy_frontends/menus/ui_manager.h"
 #include "legacy_frontends/output_ui.h"
@@ -253,7 +256,13 @@ talk_topic dialogue::opt( dialogue_window &d_win, const talk_topic &topic )
     ui.on_screen_resize( resize_cb );
     resize_cb( ui );
 
-    if( !prepare_topic() ) {
+    const bool topic_ready = g != nullptr
+                             ? ccb::legacy_frontends::menus::run_with_interactive_choices(
+        g->runtime(), [&]() {
+            return prepare_topic();
+        } )
+                             : prepare_topic();
+    if( !topic_ready ) {
         return talk_topic( "TALK_DONE" );
     }
     std::string challenge = prepared_challenge();
@@ -417,8 +426,11 @@ talk_topic dialogue::opt( dialogue_window &d_win, const talk_topic &topic )
             }
         } while( !okay );
 
-        const std::optional < talk_topic > selected = select_response(
-                response_ind, response_revision(), debug_mode );
+        const std::optional < talk_topic > selected = g != nullptr
+                ? ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+                    return select_response( response_ind, response_revision(), debug_mode );
+                } )
+                : select_response( response_ind, response_revision(), debug_mode );
         if( selected ) {
             d_win.add_history_separator();
             d_win.add_to_history( response_lines[response_ind].text, _( "You" ), c_light_blue );

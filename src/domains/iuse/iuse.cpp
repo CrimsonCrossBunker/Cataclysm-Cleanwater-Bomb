@@ -83,7 +83,6 @@
 #include "domains/items/itype.h"
 #include "domains/systems/json.h"
 #include "domains/systems/json_loader.h"
-#include "sim/prompts/item_prompt_port.h"
 #include "domains/map/line.h"
 #include "domains/systems/magic_enchantment.h"
 #include "domains/map/map.h"
@@ -126,7 +125,6 @@
 #include "domains/systems/translations.h"
 #include "domains/map/trap.h"
 #include "domains/systems/try_parse_integer.h"
-#include "sim/prompts/item_prompt_port.h"
 #include "domains/systems/type_id.h"
 #include "domains/systems/units.h"
 #include "domains/systems/units_utility.h"
@@ -142,7 +140,12 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/map/map_world_ops.h"
-#include "sim/prompts/vehicle_map_prompt_port.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_progression_social_ops.h"
+#include "domains/game/world_ops.h"
+#include "domains/items/item_reload.h"
+#include "protocol/command.h"
+#include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
 
 namespace
@@ -153,64 +156,46 @@ map &target_map( const Character *who )
     cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
     return wr->current_map();
 }
-} // namespace
 
-static const flag_id json_flag_NO_MANUAL_ACTIVATION( "NO_MANUAL_ACTIVATION" );
-static const ter_str_id ter_t_grave_new( "t_grave_new" );
-
-std::optional<int> iuse::manage_exosuit( Character *p, item *it, const tripoint_bub_ms & )
+std::string exosuit_pocket_name( const item_pocket *pkt )
 {
-    ccb::sim::WorldRuntime *const wr = p != nullptr ? p->world() : nullptr;
-    if( p == nullptr || wr == nullptr || wr->primary_avatar() == nullptr || p != &wr->u() ) {
-        return std::nullopt;
+    if( !pkt->get_pocket_data()->pocket_name.empty() ) {
+        return pkt->get_pocket_data()->pocket_name.translated();
     }
-    if( ccb::domains::items::get_container_pockets( *( it ) ).empty() ) {
-        ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_warning,
-                                  _( "Your %s does not have any pockets to contain modules." ), it->tname() );
-        return std::nullopt;
-    }
-    p->mod_moves( -ccb::sim::prompts::run_exosuit_interact_ui( it ) );
-    return 0;
+    const pocket_data::FlagsSetType &flags = pkt->get_pocket_data()->get_flag_restrictions();
+    return enumerate_as_string( flags, []( const flag_id & fid ) {
+        return fid->name().empty() ? fid.str() : fid->name();
+    } );
 }
 
-std::optional<int> iuse::spray_can( Character *p, item *it, const tripoint_bub_ms & )
+item_location resolve_exosuit_mod_loc( Character &c, item *mod_it )
 {
-    map &here = target_map( p );
-
-    const std::optional<ccb::protocol::world_coord> dest_ =
-        ccb::sim::prompts::choose_adjacent_tile( _( "Spray where?" ) );
-    if( !dest_ ) {
-        return std::nullopt;
+    item_location held = c.get_wielded_item();
+    if( !!held && held->has_item( *mod_it ) ) {
+        return item_location( held, mod_it );
     }
-
-    if( !ccb::domains::items::activation_success( *( it ), ( p != nullptr ? p->world() : nullptr ) ) ) {
-        p->add_msg_if_player( m_bad,
-                              _( "Your attempt to perform a test spray with your %s is unsuccessful.  Nothing happens." ),
-                              it->tname() );
-        return std::nullopt;
+    for( const item_location &loc : ccb::domains::character::top_items_loc( c ) ) {
+        if( loc->has_item( *mod_it ) ) {
+            return item_location( loc, mod_it );
+        }
     }
-
-    return handle_ground_graffiti( *p, it, _( "Spray what?" ), &here, tripoint_bub_ms( dest_->x, dest_->y, dest_->z ) );
+    return item_location();
 }
 
-std::optional<int> iuse::handle_ground_graffiti( Character &p, item *it, const std::string &prefix,
-        map *here, const tripoint_bub_ms &where )
+std::string graffiti_prompt_text( const std::string &prefix )
 {
-    const std::string default_text = ccb::domains::maps::has_graffiti_at( *(here),  where ) ? ccb::domains::maps::graffiti_at( *(here), 
-                                         where ) : std::string();
-    const std::optional<std::string> input = ccb::sim::prompts::prompt_item_text(
-            "iuse::graffiti", 50, default_text, {},
-            prefix + " " + _( "(To delete, clear the text and confirm)" ), "graffiti" );
-    if( !input ) {
-        return std::nullopt;
-    }
-    const std::string &message = *input;
+    return prefix + " " + _( "(To delete, clear the text and confirm)" );
+}
 
-    bool grave = here->ter( where ) == ter_t_grave_new;
-    int move_cost;
+std::optional<int> apply_ground_graffiti( Character &p, item *it, map *here,
+        const tripoint_bub_ms &where, const std::string &message,
+        const ter_str_id &grave_ter )
+{
+    const bool grave = here->ter( where ) == grave_ter;
+    int move_cost = 0;
     if( message.empty() ) {
-        if( ccb::domains::maps::has_graffiti_at( *(here),  where ) ) {
-            move_cost = 3 * ccb::domains::maps::graffiti_at( *(here),  where ).length();
+        if( ccb::domains::maps::has_graffiti_at( *( here ), where ) ) {
+            move_cost = 3 * ccb::domains::maps::graffiti_at( *( here ), where ).length();
             here->delete_graffiti( where );
             if( grave ) {
                 p.add_msg_if_player( m_info, _( "You blur the inscription on the grave." ) );
@@ -230,11 +215,215 @@ std::optional<int> iuse::handle_ground_graffiti( Character &p, item *it, const s
         move_cost = 2 * message.length();
     }
     p.mod_moves( -move_cost );
-    if( it != nullptr ) {
-        return 1;
-    } else {
+    return it != nullptr ? 1 : 0;
+}
+} // namespace
+
+static const flag_id json_flag_NO_MANUAL_ACTIVATION( "NO_MANUAL_ACTIVATION" );
+static const ter_str_id ter_t_grave_new( "t_grave_new" );
+
+std::optional<int> iuse::manage_exosuit( Character *p, item *it, const tripoint_bub_ms & )
+{
+    ccb::sim::WorldRuntime *const wr = p != nullptr ? p->world() : nullptr;
+    if( p == nullptr || wr == nullptr || wr->primary_avatar() == nullptr || p != &wr->u() ) {
+        return std::nullopt;
+    }
+    std::vector<item_pocket *> pockets = ccb::domains::items::get_container_pockets( *( it ) );
+    if( pockets.empty() ) {
+        ccb::sim::messages::push( wr, m_warning,
+                                  _( "Your %s does not have any pockets to contain modules." ), it->tname() );
+        return std::nullopt;
+    }
+    std::vector<ccb::protocol::ChoiceOption> pocket_opts;
+    pocket_opts.reserve( pockets.size() );
+    for( size_t i = 0; i < pockets.size(); ++i ) {
+        std::string label = exosuit_pocket_name( pockets[i] );
+        if( !pockets[i]->empty() ) {
+            label += " [" + pockets[i]->all_items_top().front()->tname() + "]";
+        }
+        pocket_opts.push_back( { std::to_string( i ), std::move( label ), true } );
+    }
+    const ccb::protocol::ChoiceAnswer *const pkt_ans = ccb::sim::ChoiceSession::query_active(
+                wr,
+                ccb::protocol::ChoiceSpec::select_one(
+                    "iuse::exosuit_pocket", it->tname(), std::move( pocket_opts ) ) );
+    if( !pkt_ans || pkt_ans->cancelled || !pkt_ans->selected_index ||
+        *pkt_ans->selected_index < 0 ||
+        static_cast<size_t>( *pkt_ans->selected_index ) >= pockets.size() ) {
+        return std::nullopt;
+    }
+
+    item_pocket *const pkt = pockets[*pkt_ans->selected_index];
+    const std::string pkt_name = exosuit_pocket_name( pkt );
+    const pocket_data::FlagsSetType &flags = pkt->get_pocket_data()->get_flag_restrictions();
+    if( flags.empty() ) {
+        ccb::sim::messages::push(
+            wr, m_info, "%s",
+            string_format( _( "%s doesn't define any restrictions for modules!" ), pkt_name ) );
         return 0;
     }
+
+    map &here = target_map( p );
+    const bool not_empty = !pkt->empty();
+    if( not_empty ) {
+        item *const mod_it = pkt->all_items_top().front();
+        const std::string mod_name = mod_it->tname();
+        const bool can_activate = ( ccb::domains::items::has_relic_activation( *mod_it ) &&
+                                    ccb::domains::items::can_use_relic( *mod_it, *p ) ) ||
+                                  mod_it->type->has_use();
+        const bool can_reload_mod = ccb::domains::items::is_reloadable( *mod_it ) &&
+                                    ccb::domains::character::can_reload( *p, *mod_it );
+        const bool can_unload_mod = !ccb::domains::items::is_container_empty( *mod_it );
+        const std::vector<ccb::protocol::ChoiceOption> options = {
+            { "unload_all", string_format( _( "Unload everything from this %s" ), pkt_name ), true },
+            { "replace", string_format( _( "Replace the %s" ), mod_name ), true },
+            { "toggle_activate", string_format( mod_it->active ? _( "Deactivate the %s" ) : _( "Activate the %s" ), mod_name ), can_activate },
+            { "reload", string_format( _( "Reload the %s" ), mod_name ), can_reload_mod },
+            { "unload_mod", string_format( _( "Unload the %s" ), mod_name ), can_unload_mod },
+        };
+        const ccb::protocol::ChoiceAnswer *const mod_ans = ccb::sim::ChoiceSession::query_active(
+                    wr,
+                    ccb::protocol::ChoiceSpec::select_one(
+                        "iuse::exosuit_existing_mod",
+                        _( "What to do with the existing module?" ), options ) );
+        if( !mod_ans || mod_ans->cancelled || !mod_ans->selected_index ||
+            *mod_ans->selected_index < 0 ||
+            static_cast<size_t>( *mod_ans->selected_index ) >= options.size() ||
+            !options[*mod_ans->selected_index].enabled ) {
+            return std::nullopt;
+        }
+        const int action_idx = *mod_ans->selected_index;
+        item_location loc_it = resolve_exosuit_mod_loc( *p, mod_it );
+        if( action_idx == 0 ) {
+            pkt->remove_items_if( [&p, &here]( const item & i ) {
+                here.add_item_or_charges( p->pos_bub(), i );
+                return true;
+            } );
+            p->mod_moves( -to_moves<int>( 5_seconds ) );
+            return 0;
+        } else if( action_idx == 2 ) {
+            if( !!loc_it ) {
+                avatar_action::use_item( *p, loc_it );
+            }
+            return 0;
+        } else if( action_idx == 3 ) {
+            if( !!loc_it ) {
+                ccb::domains::game::reload( *wr, loc_it );
+            }
+            return 0;
+        } else if( action_idx == 4 ) {
+            if( !!loc_it ) {
+                ccb::domains::character::unload( *p, loc_it );
+            }
+            return 0;
+        }
+    }
+
+    const item_filter filter = [&flags, pkt, it]( const item & i ) {
+        return i.has_any_flag( flags ) && ( pkt->empty() || !it->has_item( i ) ) &&
+               pkt->can_contain( i ).success();
+    };
+    std::vector<item_location> candidates;
+    for( item *i : p->items_with( filter ) ) {
+        candidates.emplace_back( *p, i );
+    }
+    for( const tripoint_bub_ms &pt : here.points_in_radius( p->pos_bub(), pickup_range ) ) {
+        for( item &i : here.i_at( pt ) ) {
+            if( filter( i ) ) {
+                candidates.emplace_back( map_cursor( here, pt ), &i );
+            }
+        }
+    }
+    if( candidates.empty() ) {
+        ccb::sim::messages::push(
+            wr, m_info, "%s", _( "You don't have anything compatible with this module!" ) );
+        return 0;
+    }
+    std::vector<ccb::protocol::ChoiceOption> cand_opts;
+    cand_opts.reserve( candidates.size() );
+    for( size_t i = 0; i < candidates.size(); ++i ) {
+        cand_opts.push_back( { std::to_string( i ), candidates[i]->tname(), true } );
+    }
+    const ccb::protocol::ChoiceAnswer *const attach_ans = ccb::sim::ChoiceSession::query_active(
+                wr,
+                ccb::protocol::ChoiceSpec::select_one(
+                    "iuse::exosuit_attach_module",
+                    string_format( _( "Which module to attach to the %s?" ), pkt_name ),
+                    std::move( cand_opts ) ) );
+    if( !attach_ans || attach_ans->cancelled || !attach_ans->selected_index ||
+        *attach_ans->selected_index < 0 ||
+        static_cast<size_t>( *attach_ans->selected_index ) >= candidates.size() ) {
+        return std::nullopt;
+    }
+
+    int moves = 0;
+    if( not_empty ) {
+        pkt->remove_items_if( [&p, &here]( const item & i ) {
+            here.add_item_or_charges( p->pos_bub(), i );
+            return true;
+        } );
+        moves += to_moves<int>( 5_seconds );
+    }
+    item_location &chosen_cand = candidates[*attach_ans->selected_index];
+    ret_val<item *> rval = pkt->insert_item( *chosen_cand );
+    if( rval.success() ) {
+        chosen_cand.remove_item();
+        moves += to_moves<int>( 5_seconds );
+    } else {
+        debugmsg( "Could not insert item \"%s\" into pocket \"%s\": %s",
+                  chosen_cand->type_name(), pkt_name, rval.str() );
+    }
+    p->mod_moves( -moves );
+    return 0;
+}
+
+std::optional<int> iuse::spray_can( Character *p, item *it, const tripoint_bub_ms & )
+{
+    map &here = target_map( p );
+
+    const ccb::protocol::ChoiceAnswer *const dest_ans = ccb::sim::ChoiceSession::query_active(
+                p != nullptr ? p->world() : nullptr,
+                ccb::protocol::ChoiceSpec::target_coord( "iuse::spray_can", _( "Spray where?" ) ) );
+    if( !dest_ans || dest_ans->cancelled || !dest_ans->target_coord ) {
+        return std::nullopt;
+    }
+    const tripoint_bub_ms where = here.get_bub( tripoint_abs_ms(
+                                      dest_ans->target_coord->x,
+                                      dest_ans->target_coord->y,
+                                      dest_ans->target_coord->z ) );
+    const std::string default_text = ccb::domains::maps::has_graffiti_at( here, where ) ?
+                                     ccb::domains::maps::graffiti_at( here, where ) : std::string();
+    const ccb::protocol::ChoiceAnswer *const text_ans = ccb::sim::ChoiceSession::query_active(
+                p != nullptr ? p->world() : nullptr,
+                ccb::protocol::ChoiceSpec::text_input(
+                    "iuse::graffiti", graffiti_prompt_text( _( "Spray what?" ) ), true, default_text ) );
+    if( !text_ans || text_ans->cancelled ) {
+        return std::nullopt;
+    }
+
+    if( !ccb::domains::items::activation_success( *( it ), ( p != nullptr ? p->world() : nullptr ) ) ) {
+        p->add_msg_if_player( m_bad,
+                              _( "Your attempt to perform a test spray with your %s is unsuccessful.  Nothing happens." ),
+                              it->tname() );
+        return std::nullopt;
+    }
+
+    return apply_ground_graffiti( *p, it, &here, where, text_ans->text_value, ter_t_grave_new );
+}
+
+std::optional<int> iuse::handle_ground_graffiti( Character &p, item *it, const std::string &prefix,
+        map *here, const tripoint_bub_ms &where )
+{
+    const std::string default_text = ccb::domains::maps::has_graffiti_at( *( here ), where ) ?
+                                     ccb::domains::maps::graffiti_at( *( here ), where ) : std::string();
+    const ccb::protocol::ChoiceAnswer *const input_ans = ccb::sim::ChoiceSession::query_active(
+                p.world(),
+                ccb::protocol::ChoiceSpec::text_input(
+                    "iuse::graffiti", graffiti_prompt_text( prefix ), true, default_text ) );
+    if( !input_ans || input_ans->cancelled ) {
+        return std::nullopt;
+    }
+    return apply_ground_graffiti( p, it, here, where, input_ans->text_value, ter_t_grave_new );
 }
 
 void use_function::dump_info( const item &it, std::vector<iteminfo> &dump,

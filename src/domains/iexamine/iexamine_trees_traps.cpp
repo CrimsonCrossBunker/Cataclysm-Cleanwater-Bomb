@@ -1,5 +1,4 @@
 #include "domains/systems/cata_scope_helpers.h"
-#include "sim/prompts/session_prompt_port.h"
 #include "domains/items/item_uid.h"
 #include "domains/systems/ret_val.h"
 #include "domains/systems/safe_reference.h"
@@ -16,9 +15,11 @@
 #include <iterator>
 #include <map>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "activities/activity_actor_definitions.h"
 #include "domains/items/ammo.h"
@@ -37,7 +38,8 @@
 #include "domains/dialogue/condition.h"
 #include "domains/crafting/construction.h"
 #include "domains/systems/coordinates.h"
-#include "sim/prompts/iexamine_prompt_port.h"
+#include "protocol/command.h"
+#include "sim/world/choice_session.h"
 #include "domains/crafting/craft_command.h"
 #include "domains/crafting/craft_reservation.h"
 #include "domains/crafting/crafting.h"
@@ -183,8 +185,12 @@ void query_marloss_harvest( Character &who, const tripoint_bub_ms &position )
     if( who.world() != nullptr && &who == &who.world()->player() && !offering &&
         !automatic ) {
         const std::string prompt_msg = string_format( _( "Harvest the %s?" ), here.tername( position ) );
-        if( !ccb::sim::prompts::confirm_iexamine_yn(
-                "iexamine::marloss_harvest", prompt_msg ) ) {
+        const std::optional<bool> harvest_ans = ccb::internal::iexamine_split::query_confirm(
+                who.world(), "iexamine::marloss_harvest", prompt_msg );
+        if( !harvest_ans ) {
+            return;
+        }
+        if( !*harvest_ans ) {
             if( lifetime && context ) {
                 iexamine::none( who, position );
             }
@@ -217,8 +223,12 @@ void iexamine::tree_hickory( Character &you, const tripoint_bub_ms &examp )
         you.has_quality( qual_DIG ) ) {
         const std::string prompt_msg = string_format(
                                            _( "Dig up %s?  This kills the tree!" ), here.tername( examp ) );
-        if( ccb::sim::prompts::confirm_iexamine_yn(
-                "iexamine::tree_hickory_dig", prompt_msg ) ) {
+        const std::optional<bool> dig_ans = ccb::internal::iexamine_split::query_confirm(
+                you.world(), "iexamine::tree_hickory_dig", prompt_msg );
+        if( !dig_ans ) {
+            return;
+        }
+        if( *dig_ans ) {
             choice.action = farming_action::hickory_roots;
             if( lifetime && context ) {
                 submit_farming_choice( you, choice );
@@ -230,7 +240,10 @@ void iexamine::tree_hickory( Character &you, const tripoint_bub_ms &examp )
         return;
     }
     if( !automatic ) {
-        you.add_msg_if_player( _( "You could dig this tree up for roots…" ) );
+        if( !ccb::internal::iexamine_split::has_choice_answer(
+                you.world(), "iexamine::query_pick" ) ) {
+            you.add_msg_if_player( _( "You could dig this tree up for roots…" ) );
+        }
         if( !query_pick( you, examp ) ) {
             return;
         }
@@ -242,15 +255,16 @@ void iexamine::tree_hickory( Character &you, const tripoint_bub_ms &examp )
 
 namespace
 {
-item_location maple_tree_sap_container()
+item_location maple_tree_sap_container( Character &you, map &here )
 {
     const item maple_sap( itype_maple_sap, calendar::turn_zero );
-    item_location selected;
-    ccb::sim::prompts::inv_map_splice_item_into( [&]( const item & it ) {
-        return ccb::domains::items::get_remaining_capacity_for_liquid( it, maple_sap, true ) > 0;
-    }, _( "Use which container to collect sap?" ), pickup_range,
-    _( "You don't have a container at hand." ), selected );
-    return selected;
+    return ccb::internal::iexamine_split::query_nearby_or_inv_item(
+               you, here, "iexamine::maple_sap_container",
+               _( "Use which container to collect sap?" ), pickup_range,
+               _( "You don't have a container at hand." ),
+    [&]( const item_location & cand ) {
+        return ccb::domains::items::get_remaining_capacity_for_liquid( *cand, maple_sap, true ) > 0;
+    } );
 }
 
 std::optional<farming_command> query_maple_work( Character &who,
@@ -283,18 +297,21 @@ std::optional<farming_command> query_maple_work( Character &who,
                                    _( "You need a tool to hammer the spile into the crust to tap this maple tree." ) );
             return std::nullopt;
         }
-        item_location tap;
-        ccb::sim::prompts::inv_map_splice_loc_into( [&here]( const item_location & it ) {
+        const item_location tap = ccb::internal::iexamine_split::query_nearby_or_inv_item(
+                                      who, here, "iexamine::maple_tap_tool",
+                                      _( "Use which tapping tool?" ), pickup_range,
+                                      _( "You don't have a tapping tool at hand." ),
+        [&here]( const item_location & it ) {
             return ccb::domains::items::get_quality_nonrecursive( *( it ), qual_TREE_TAP ) > 0 &&
                    !( here.ter( it.pos_bub( here ) ) == ter_t_tree_maple_tapped );
-        }, _( "Use which tapping tool?" ), pickup_range,
-        _( "You don't have a tapping tool at hand." ), tap );
+        } );
         if( !valid() || !tap ) {
             return std::nullopt;
         }
         choice.tap = capture_item_source( who, tap );
-        const item_location container = maple_tree_sap_container();
-        if( !valid() ) {
+        const item_location container = maple_tree_sap_container( who, here );
+        const ccb::sim::ChoiceSession *const session = ccb::sim::active_choice_session( who.world() );
+        if( !valid() || ( session != nullptr && session->has_pending_choice() ) ) {
             return std::nullopt;
         }
         if( container ) {
@@ -318,29 +335,28 @@ std::optional<farming_command> query_maple_work( Character &who,
     const std::string opt_sap = string_format(
                                     _( "Harvest current %s (%d)" ), sap_name, items.sap ? items.sap->charges : 0 );
     const std::string opt_remove_container = _( "Remove container" );
-    const std::vector<ccb::sim::prompts::PromptMenuOption> options = {
-        { static_cast<int>( farming_action::maple_untap ), "maple_untap", opt_untap, true },
-        {
-            static_cast<int>( farming_action::maple_add_container ), "maple_add_container",
-            opt_add_container, !items.container
-        },
-        {
-            static_cast<int>( farming_action::maple_sap ), "maple_sap",
-            opt_sap, static_cast<bool>( items.sap )
-        },
-        {
-            static_cast<int>( farming_action::maple_remove_container ), "maple_remove_container",
-            opt_remove_container, static_cast<bool>( items.container )
-        },
+    std::vector<ccb::protocol::ChoiceOption> options = {
+        { "maple_untap", opt_untap, true },
+        { "maple_add_container", opt_add_container, !items.container },
+        { "maple_sap", opt_sap, static_cast<bool>( items.sap ) },
+        { "maple_remove_container", opt_remove_container, static_cast<bool>( items.container ) },
     };
-    ccb::sim::prompts::PromptMenuConfig menu_cfg;
-    menu_cfg.text = menu_title;
-    const int ret = ccb::sim::prompts::choose_iexamine_menu(
-                        "iexamine::maple_tree", menu_cfg, options );
+    const std::string chosen = ccb::internal::iexamine_split::query_menu_id(
+                                   who.world(), "iexamine::maple_tree", menu_title, std::move( options ), true );
     if( !valid() ) {
         return std::nullopt;
     }
-    choice.action = static_cast<farming_action>( ret );
+    if( chosen == "maple_untap" ) {
+        choice.action = farming_action::maple_untap;
+    } else if( chosen == "maple_add_container" ) {
+        choice.action = farming_action::maple_add_container;
+    } else if( chosen == "maple_sap" ) {
+        choice.action = farming_action::maple_sap;
+    } else if( chosen == "maple_remove_container" ) {
+        choice.action = farming_action::maple_remove_container;
+    } else {
+        return std::nullopt;
+    }
     switch( choice.action ) {
         case farming_action::maple_untap:
             if( !items.tap ) {
@@ -352,7 +368,7 @@ std::optional<farming_command> query_maple_work( Character &who,
             }
             break;
         case farming_action::maple_add_container: {
-            const item_location container = maple_tree_sap_container();
+            const item_location container = maple_tree_sap_container( who, here );
             if( !valid() || !container ) {
                 return std::nullopt;
             }
@@ -434,8 +450,12 @@ void iexamine::shrub_wildveggies( Character &you, const tripoint_bub_ms &examp )
           ( you.world()->creatures() != nullptr &&
             you.world()->creatures()->creature_at( examp ) != nullptr ) ) ) {
         const std::string prompt_msg = string_format( _( "Forage through %s?" ), here.tername( examp ) );
-        if( !ccb::sim::prompts::confirm_iexamine_yn(
-                "iexamine::shrub_wildveggies", prompt_msg ) ) {
+        const std::optional<bool> forage_ans = ccb::internal::iexamine_split::query_confirm(
+                you.world(), "iexamine::shrub_wildveggies", prompt_msg );
+        if( !forage_ans ) {
+            return;
+        }
+        if( !*forage_ans ) {
             none( you, examp );
             return;
         }
@@ -474,8 +494,9 @@ void trap::examine( Character &you, const tripoint_bub_ms &examp ) const
                                   flag_DIMENSIONAL_ANCHOR ) ) ) { // Separated so saying no doesn't trigger the other query.
         const std::string takedown_prompt = string_format( _( "There is a %s there.  Take down?" ),
             name() );
-        if( !ccb::sim::prompts::confirm_iexamine_yn(
-                "iexamine::trap_takedown", takedown_prompt ) ) {
+        const std::optional<bool> take_ans = ccb::internal::iexamine_split::query_confirm(
+                you.world(), "iexamine::trap_takedown", takedown_prompt );
+        if( !take_ans || !*take_ans ) {
             return;
         }
         ccb::sim::messages::push( you.world(),  _( "The %s is taken down." ), name() );
@@ -484,8 +505,9 @@ void trap::examine( Character &you, const tripoint_bub_ms &examp ) const
     }
 
     const std::string disarm_prompt = string_format( _( "There is a %s there.  Disarm?" ), name() );
-    if( ccb::sim::prompts::confirm_iexamine_yn(
-            "iexamine::trap_disarm", disarm_prompt ) ) {
+    const std::optional<bool> disarm_ans = ccb::internal::iexamine_split::query_confirm(
+            you.world(), "iexamine::trap_disarm", disarm_prompt );
+    if( disarm_ans && *disarm_ans ) {
         const float traps_skill_level = you.get_skill_level( skill_traps );
         const float traps_knowledge_level = you.get_knowledge_level( skill_traps );
         const float weighted_stat_average = ( 2.0f * you.get_per() + 3.0f *

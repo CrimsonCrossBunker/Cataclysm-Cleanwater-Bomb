@@ -44,6 +44,8 @@
 #include "domains/systems/event_bus.h"
 #include "domains/npc/faction.h"
 #include "domains/items/fault.h"
+#include "protocol/command.h"
+#include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
 #include "domains/map/field.h"
 #include "domains/map/field_type.h"
@@ -308,13 +310,21 @@ bool disable_robot( ccb::sim::WorldRuntime &wr, const tripoint_bub_ms &p )
     ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
     const mtype_id mid = critter.type->id;
     const itype_id mon_item_id = critter.type->revert_to_itype;
-    if( !mon_item_id.is_empty() &&
-        ccb::sim::prompts::confirm_movement_yn( "game::disable_robot",
-                string_format( _( "Deactivate the %s?" ), critter.name() ) ) ) {
-        const disable_activity_actor actor( p,
-                                            disable_activity_actor::get_disable_turns( sw.u ), false );
-        sw.u.assign_activity( actor );
-        return true;
+    if( !mon_item_id.is_empty() ) {
+        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                &wr,
+                ccb::protocol::ChoiceSpec::confirm(
+                    "game::disable_robot",
+                    string_format( _( "Deactivate the %s?" ), critter.name() ), false ) );
+        if( ans == nullptr ) {
+            return false;
+        }
+        if( !ans->cancelled && ans->confirmed ) {
+            const disable_activity_actor actor( p,
+                                                disable_activity_actor::get_disable_turns( sw.u ), false );
+            sw.u.assign_activity( actor );
+            return true;
+        }
     }
     // Manhacks are special, they have their own menu here.
     if( mid == mon_manhack ) {
@@ -322,7 +332,13 @@ bool disable_robot( ccb::sim::WorldRuntime &wr, const tripoint_bub_ms &p )
         const std::string opt_label = critter.has_effect( effect_docile )
                                       ? _( "Engage targets." )
                                       : _( "Follow me." );
-        if( ccb::sim::prompts::query_reprogram_manhack_menu( title, opt_label ) ) {
+        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                &wr,
+                ccb::protocol::ChoiceSpec::select_one(
+                    "game::reprogram_manhack", title,
+                    { ccb::protocol::ChoiceOption{ "0", opt_label, true } }, true ) );
+        if( ans != nullptr && !ans->cancelled &&
+            ( ans->selected_id == "0" || ( ans->selected_index && *ans->selected_index == 0 ) ) ) {
             sw.u.assign_activity( disable_activity_actor(
                                      p, disable_activity_actor::get_disable_turns( sw.u ), true ) );
         }
@@ -371,13 +387,20 @@ bool prompt_dangerous_tile( const ccb::sim::WorldRuntime &wr, Character &who,
         skip_confirmation = true;
     }
 
-    if( !harmful_stuff->empty() && !skip_confirmation &&
-        ( &who != &ccb::internal::game_split::sim_world_ref( wr ).u ||
-          !ccb::sim::prompts::confirm_movement_yn(
-              "game::prompt_dangerous_tile",
-              string_format( _( "Really step into %s?" ),
-                             enumerate_as_string( *harmful_stuff ) ) ) ) ) {
-        return false;
+    if( !harmful_stuff->empty() && !skip_confirmation ) {
+        bool proceed = ( &who != &ccb::internal::game_split::sim_world_ref( wr ).u );
+        if( !proceed ) {
+            const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                    who.world(),
+                    ccb::protocol::ChoiceSpec::confirm(
+                        "game::prompt_dangerous_tile",
+                        string_format( _( "Really step into %s?" ),
+                                       enumerate_as_string( *harmful_stuff ) ), false ) );
+            proceed = ans != nullptr && !ans->cancelled && ans->confirmed;
+        }
+        if( !proceed ) {
+            return false;
+        }
     }
     if( !harmful_stuff->empty() && who.is_mounted() && ccb::domains::maps::is_open_air( here,  dest_loc ) ) {
         who.add_msg_if_player( m_warning, _( "Your %s refuses to move over that ledge!" ),

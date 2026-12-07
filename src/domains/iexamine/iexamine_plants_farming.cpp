@@ -15,9 +15,11 @@
 #include <iterator>
 #include <map>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "activities/activity_actor_definitions.h"
 #include "activities/activity_helpers.h"
@@ -37,7 +39,9 @@
 #include "domains/dialogue/condition.h"
 #include "domains/crafting/construction.h"
 #include "domains/systems/coordinates.h"
+#include "protocol/command.h"
 #include "sim/prompts/iexamine_prompt_port.h"
+#include "sim/world/choice_session.h"
 #include "domains/crafting/craft_command.h"
 #include "domains/crafting/craft_reservation.h"
 #include "domains/crafting/crafting.h"
@@ -215,6 +219,25 @@ int iexamine::query_seed( const std::vector<seed_tuple> &seed_entries )
     return chosen >= 0 ? chosen : static_cast<int>( seed_entries.size() );
 }
 
+int iexamine::query_seed( ccb::sim::WorldRuntime *rt, const std::vector<seed_tuple> &seed_entries )
+{
+    const std::string title = _( "Use which seed?" );
+    std::vector<ccb::protocol::ChoiceOption> options;
+    options.reserve( seed_entries.size() );
+    for( const auto &entry : seed_entries ) {
+        const std::string &seed_name = std::get<1>( entry );
+        const int seed_count = std::get<2>( entry );
+        options.push_back( {
+            std::get<0>( entry ).str(),
+            seed_count > 0 ? string_format( "%s (%d)", seed_name, seed_count ) : seed_name,
+            true
+        } );
+    }
+    const int chosen = ccb::internal::iexamine_split::query_menu_index(
+                           rt, "iexamine::query_seed", title, std::move( options ), true );
+    return chosen >= 0 ? chosen : static_cast<int>( seed_entries.size() );
+}
+
 /**
  *  Actual planting of selected seed
  */
@@ -250,14 +273,17 @@ void iexamine::dirtmound( Character &you, const tripoint_bub_ms &examp )
 
     auto seed_entries = get_seed_entries( seed_inv );
 
-    int seed_index = query_seed( seed_entries );
+    int seed_index = query_seed( you.world(), seed_entries );
     if( !lifetime || !context ) {
         return;
     }
 
     // Did we cancel?
     if( seed_index < 0 || seed_index >= static_cast<int>( seed_entries.size() ) ) {
-        ccb::sim::messages::push( you.world(),  _( "You saved your seeds for later." ) );
+        const ccb::sim::ChoiceSession *const session = ccb::sim::active_choice_session( you.world() );
+        if( session == nullptr || !session->has_pending_choice() ) {
+            ccb::sim::messages::push( you.world(), _( "You saved your seeds for later." ) );
+        }
         return;
     }
     const itype_id &seed_id = std::get<0>( seed_entries[seed_index] );
@@ -592,8 +618,9 @@ itype_id iexamine::choose_fertilizer( Character &you, const std::string &pname,
 
     if( ask_player ) {
         const std::string prompt_msg = string_format( _( "Fertilize the %s?" ), pname );
-        if( !ccb::sim::prompts::confirm_iexamine_yn(
-                "iexamine::choose_fertilizer", prompt_msg ) ) {
+        const std::optional<bool> fert_ans = ccb::internal::iexamine_split::query_confirm(
+                you.world(), "iexamine::choose_fertilizer", prompt_msg );
+        if( !fert_ans || !*fert_ans ) {
             return itype_id();
         }
     }
@@ -627,33 +654,31 @@ void iexamine::aggie_plant( Character &you, const tripoint_bub_ms &examp )
     farming_command choice = capture_farming_command( you, here, here.get_abs( examp ),
         farming_action::harvest );
     const std::string menu_title = string_format( _( "What to do with the %s?" ), pname );
-    std::vector<ccb::sim::prompts::PromptMenuOption> options;
+    std::vector<ccb::protocol::ChoiceOption> options;
     if( can_harvest ) {
-        options.emplace_back( 0, "harvest", _( "Harvest" ), true, 'h' );
+        options.push_back( { "harvest", _( "Harvest" ), true } );
     }
     if( can_fertilize ) {
-        options.emplace_back( 1, "fertilize", _( "Fertilize" ), true, 'f' );
+        options.push_back( { "fertilize", _( "Fertilize" ), true } );
     }
     if( can_water ) {
-        options.emplace_back( 2, "water", _( "Pour water" ), true, 'w' );
+        options.push_back( { "water", _( "Pour water" ), true } );
     }
-    options.emplace_back( 3, "cancel", _( "Cancel" ), true, 'q' );
-    ccb::sim::prompts::PromptMenuConfig menu_cfg;
-    menu_cfg.text = menu_title;
-    const int ret = ccb::sim::prompts::choose_iexamine_menu(
-                        "iexamine::aggie_plant", menu_cfg, options );
+    options.push_back( { "cancel", _( "Cancel" ), true } );
+    const std::string chosen = ccb::internal::iexamine_split::query_menu_id(
+                                   you.world(), "iexamine::aggie_plant", menu_title, std::move( options ), true );
     if( !lifetime || !context ) {
         return;
     }
-    if( ret == 0 && can_harvest ) {
+    if( chosen == "harvest" && can_harvest ) {
         choice.action = farming_action::harvest;
-    } else if( ret == 1 && can_fertilize ) {
+    } else if( chosen == "fertilize" && can_fertilize ) {
         choice.action = farming_action::fertilize;
         choice.material = choose_fertilizer( you, pname, true );
         if( !lifetime || !context || choice.material.is_empty() ) {
             return;
         }
-    } else if( ret == 2 && can_water ) {
+    } else if( chosen == "water" && can_water ) {
         choice.action = farming_action::water;
     } else {
         return;

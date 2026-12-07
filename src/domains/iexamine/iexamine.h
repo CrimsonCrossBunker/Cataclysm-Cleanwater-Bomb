@@ -32,6 +32,11 @@ struct furn_t;
 struct islot_seed;
 struct itype;
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 using seed_tuple = std::tuple<itype_id, std::string, int>;
 
 struct iexamine_actor {
@@ -188,6 +193,7 @@ std::list<item> get_harvest_items( const itype &type, int plant_count,
 // Planting functions
 std::vector<seed_tuple> get_seed_entries( const std::vector<item_location> &seed_inv );
 int query_seed( const std::vector<seed_tuple> &seed_entries );
+int query_seed( ccb::sim::WorldRuntime *rt, const std::vector<seed_tuple> &seed_entries );
 void plant_seed( Character &you, const tripoint_bub_ms &examp, const itype_id &seed_id );
 void clear_overgrown( Character &you, const tripoint_bub_ms &examp );
 void harvest_plant_ex( Character &you, const tripoint_bub_ms &examp );

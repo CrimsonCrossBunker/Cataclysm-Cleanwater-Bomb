@@ -36,7 +36,6 @@
 
 #include "domains/items/item_location.h"
 #include "domains/items/itype.h"
-#include "sim/prompts/gameplay_prompt_port.h"
 #include "domains/systems/magic.h"
 #include "domains/systems/magic_enchantment.h"
 #include "core/map_fwd.h"
@@ -498,8 +497,8 @@ bool talker_character::buy_monster( talker &seller, const mtype_id &mtype, int c
     npc *seller_guy = seller.get_npc();
     if( !seller_guy ) {
         if( local_avatar ) {
-            ccb::sim::prompts::notify_gameplay_popup(
-                "talker_character::buy_monster_invalid",
+            ccb::sim::messages::push(
+                wr, m_info, "%s",
                 string_format( _( "%s can't sell you any %s" ), seller.disp_name(), mtype.obj().nname( 2 ) ) );
         }
         return false;
@@ -509,8 +508,7 @@ bool talker_character::buy_monster( talker &seller, const mtype_id &mtype, int c
                         : npc_trading::pay_npc( *seller_guy, *me_chr, cost ) );
     if( !paid ) {
         if( local_avatar ) {
-            ccb::sim::prompts::notify_gameplay_popup(
-                "talker_character::buy_monster_afford", _( "You can't afford it!" ) );
+            ccb::sim::messages::push( wr, m_info, "%s", _( "You can't afford it!" ) );
         }
         return false;
     }
@@ -539,13 +537,13 @@ bool talker_character::buy_monster( talker &seller, const mtype_id &mtype, int c
 
     if( local_avatar ) {
         if( name.empty() ) {
-            ccb::sim::prompts::notify_gameplay_popup(
-                "talker_character::buy_monster_count",
+            ccb::sim::messages::push(
+                wr, m_info, "%s",
                 string_format( _( "%1$s gives you %2$d %3$s." ), seller_guy->get_name(),
                                count, mtype.obj().nname( count ) ) );
         } else {
-            ccb::sim::prompts::notify_gameplay_popup(
-                "talker_character::buy_monster_named",
+            ccb::sim::messages::push(
+                wr, m_info, "%s",
                 string_format( _( "%1$s gives you %2$s." ), seller_guy->get_name(), name ) );
         }
     }

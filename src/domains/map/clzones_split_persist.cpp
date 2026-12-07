@@ -57,6 +57,8 @@
 #include "domains/systems/translations.h"
 #include "domains/systems/value_ptr.h"
 #include "domains/items/visitable.h"
+#include "protocol/command.h"
+#include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/character/char_inventory_ops.h"
@@ -71,8 +73,14 @@ static const faction_id faction_your_followers( "your_followers" );
 
 std::optional<std::string> zone_manager::query_name( const std::string &default_name ) const
 {
-    return ccb::sim::prompts::prompt_gameplay_text_imgui(
-               "clzones::query_name", 55, default_name, _( "Zone name:" ) );
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+            world(),
+            ccb::protocol::ChoiceSpec::text_input(
+                "clzones::query_name", _( "Zone name:" ), true, default_name ) );
+    if( ans == nullptr || ans->cancelled ) {
+        return std::nullopt;
+    }
+    return ans->text_value;
 }
 
 std::optional<zone_type_id> zone_manager::query_type( bool personal ) const
@@ -99,28 +107,30 @@ std::optional<zone_type_id> zone_manager::query_type( bool personal ) const
         return localized_compare( lhs.second.name(), rhs.second.name() );
     } );
 
-    std::vector<ccb::sim::prompts::PromptMenuOption> options;
+    std::vector<ccb::protocol::ChoiceOption> options;
     options.reserve( types_vec.size() );
-    for( size_t i = 0; i < types_vec.size(); ++i ) {
-        const zone_type &type = types_vec[i].second;
-        options.emplace_back(
-            static_cast<int>( i ), types_vec[i].first.str(),
-            type.name(), true, -1, wrap60( type.desc() ) );
+    for( const auto &entry : types_vec ) {
+        options.push_back( { entry.first.str(), entry.second.name(), true } );
     }
-    ccb::sim::prompts::PromptMenuConfig cfg;
-    cfg.title = _( "Select zone type:" );
-    cfg.desc_enabled = true;
-    const int selected_ret = ccb::sim::prompts::choose_gameplay_menu(
-                                 "clzones::query_type", cfg, options );
-    if( selected_ret < 0 || static_cast<size_t>( selected_ret ) >= types_vec.size() ) {
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+            world(),
+            ccb::protocol::ChoiceSpec::select_one(
+                "clzones::query_type", _( "Select zone type:" ), options ) );
+    if( ans == nullptr || ans->cancelled ) {
         return {};
     }
-    size_t index = selected_ret;
-
-    auto iter = types_vec.begin();
-    std::advance( iter, index );
-
-    return iter->first;
+    if( ans->selected_index && *ans->selected_index >= 0 &&
+        static_cast<size_t>( *ans->selected_index ) < types_vec.size() ) {
+        return types_vec[*ans->selected_index].first;
+    }
+    if( !ans->selected_id.empty() ) {
+        for( const auto &entry : types_vec ) {
+            if( entry.first.str() == ans->selected_id ) {
+                return entry.first;
+            }
+        }
+    }
+    return {};
 }
 
 void zone_manager::serialize( JsonOut &json ) const

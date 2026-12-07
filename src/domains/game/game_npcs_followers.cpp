@@ -58,7 +58,9 @@
 #include "sim/prompts/gameplay_prompt_port.h"
 #include "domains/map/level_cache.h"
 #include "domains/map/line.h"
+#include "protocol/command.h"
 #include "sim/scripting/domain_script_port.h"
+#include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
 #include "domains/systems/magic.h"
 #include "domains/systems/magic_enchantment.h"
@@ -573,9 +575,18 @@ bool warn_character_maybe_anger_local_faction( const ccb::sim::WorldRuntime &wr,
     if( !owner ) {
         return true;
     }
-    if( !( consent ? *consent : ccb::sim::prompts::confirm_actor_yn_or_decline( who,
-            "game::warn_local_faction",
-            local_faction_action_warning( wr, who, public_goods ) ) ) ) {
+    bool confirmed = false;
+    if( consent ) {
+        confirmed = *consent;
+    } else if( wr.primary_character() == &who ) {
+        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                who.world(),
+                ccb::protocol::ChoiceSpec::confirm(
+                    "game::warn_local_faction",
+                    local_faction_action_warning( wr, who, public_goods ), false ) );
+        confirmed = ans != nullptr && !ans->cancelled && ans->confirmed;
+    }
+    if( !confirmed ) {
         return false;
     }
     owner->likes_u -= really_bad_offense ? 20 : 5;

@@ -61,6 +61,7 @@
 #include "domains/creatures/creature_tracker.h"
 #include "domains/map/current_map.h"
 #include "legacy_frontends/curses/cursesdef.h"
+#include "legacy_frontends/menus/choice_spec_ui.h"
 #include "domains/systems/debug.h"
 #include "domains/dialogue/dialogue.h"
 #include "domains/dialogue/dialogue_chatbin.h"
@@ -1555,7 +1556,9 @@ static void spawn_nested_mapgen()
 
 static void control_npc_menu()
 {
-    ccb::domains::character::control_npc_menu( get_avatar(), true );
+    ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+        ccb::domains::character::control_npc_menu( get_avatar(), true );
+    } );
 }
 
 static void character_edit_stats_menu( Character &you )
@@ -2123,7 +2126,9 @@ static void character_edit_menu()
             you.remove_weapon();
             break;
         case D_DROP_ITEMS:
-            you.drop( game_menus::inv::multidrop( you ), you.pos_bub() );
+            ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+                you.drop( game_menus::inv::multidrop( you ), you.pos_bub() );
+            } );
             break;
         case D_ITEM_WORN: {
             item_location loc = game_menus::inv::titled_menu( player_character, _( "Make target equip" ) );
@@ -3060,8 +3065,10 @@ static void display_talk_topic()
             talk_topic_menu.query();
             if( talk_topic_menu.ret >= 0 && talk_topic_menu.ret < static_cast<int>( dialogue_ids.size() ) ) {
                 const std::string &selected_topic = dialogue_ids[talk_topic_menu.ret];
-                ccb::domains::character::talk_to( a, get_talker_for( selected_npc ), false, false, false,
-                                                  selected_topic );
+                ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+                    ccb::domains::character::talk_to( a, get_talker_for( selected_npc ), false, false, false,
+                                                      selected_topic );
+                } );
             }
         }
     } else {
@@ -4372,7 +4379,37 @@ const std::vector<debug_action_entry> &all_actions()
         {
             debug_menu_index::TRAIT_GROUP, translate_marker( "Test trait group" ), "test trait group", "Data", []()
             {
-                trait_group::debug_spawn();
+                std::vector<trait_group::Trait_group_tag> groups = mutation_branch::get_all_group_names();
+                uilist menu;
+                menu.text = _( "Test which group?" );
+                for( size_t i = 0; i < groups.size(); ++i ) {
+                    menu.addentry( static_cast<int>( i ), true, MENU_AUTOASSIGN, groups[i].str() );
+                }
+                while( true ) {
+                    menu.query();
+                    const int index = menu.ret;
+                    if( index < 0 || index >= static_cast<int>( groups.size() ) ) {
+                        break;
+                    }
+                    std::map<std::string, int> traitnames;
+                    for( size_t a = 0; a < 100; ++a ) {
+                        const trait_group::Trait_list traits = trait_group::traits_from( groups[index] );
+                        for( const trait_and_var &tr : traits ) {
+                            traitnames[tr.name()]++;
+                        }
+                    }
+                    std::multimap<int, std::string> traitnames2;
+                    for( const auto &e : traitnames ) {
+                        traitnames2.insert( std::pair<int, std::string>( e.second, e.first ) );
+                    }
+                    uilist results_menu;
+                    results_menu.text = _( "Result of 100 spawns:" );
+                    for( const auto &e : traitnames2 ) {
+                        results_menu.addentry( static_cast<int>( results_menu.entries.size() ), true,
+                                               MENU_AUTOASSIGN, string_format( _( "%d x %s" ), e.first, e.second ) );
+                    }
+                    results_menu.query();
+                }
             },
             translate_marker( "Sample a trait group and print contents" )
         },
@@ -4470,13 +4507,17 @@ const std::vector<debug_action_entry> &all_actions()
         {
             debug_menu_index::DISPLAY_VISIBILITY, translate_marker( "Display visibility" ), "display visibility vision", "Overlays", []()
             {
-                g->display_visibility();
+                ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+                    g->display_visibility();
+                } );
             }
         },
         {
             debug_menu_index::DISPLAY_LIGHTING, translate_marker( "Display lighting" ), "display light", "Overlays", []()
             {
-                g->display_lighting();
+                ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+                    g->display_lighting();
+                } );
             }
         },
         {

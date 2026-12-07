@@ -32,8 +32,9 @@
 #include "domains/items/item_pocket.h"
 #include "domains/items/itype.h"
 #include "domains/systems/json.h"
-#include "sim/prompts/gameplay_prompt_port.h"
-#include "sim/prompts/item_prompt_port.h"
+#include "domains/systems/messages.h"
+#include "protocol/command.h"
+#include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
 #include "domains/map/line.h"
 #include "core/map_fwd.h"
@@ -178,15 +179,18 @@ bool craft_command::select_components( bool only_cache_comps )
     if( need_selections ) {
         if( !crafter->can_make( rec, batch_size ) ) {
             if( crafter->can_start_craft( rec, recipe_filter_flags::none, batch_size ) ) {
-                if( !ccb::sim::prompts::confirm_gameplay_yn(
-                        "craft_command::insufficient_charges",
-                        string_format( _( "You don't have enough charges to complete the %s.\n"
-                                          "Start crafting anyway?" ), rec->result_name() ) ) ) {
+                const ccb::protocol::ChoiceAnswer *const charges_ans = ccb::sim::ChoiceSession::query_active(
+                            crafter->world(),
+                            ccb::protocol::ChoiceSpec::confirm(
+                                "craft_command::insufficient_charges",
+                                string_format( _( "You don't have enough charges to complete the %s.\n"
+                                                  "Start crafting anyway?" ), rec->result_name() ) ) );
+                if( !charges_ans || charges_ans->cancelled || !charges_ans->confirmed ) {
                     return false;
                 }
             } else if( !rec->character_has_required_proficiencies( *crafter ) ) {
-                ccb::sim::prompts::notify_gameplay_popup(
-                    "craft_command::missing_proficiencies",
+                ccb::sim::messages::push(
+                    crafter->world(), m_info, "%s",
                     _( "You don't have the required proficiencies to craft this!" ) );
                 return false;
             } else {
@@ -198,10 +202,13 @@ bool craft_command::select_components( bool only_cache_comps )
         flags = recipe_filter_flags::no_rotten;
 
         if( !crafter->can_start_craft( rec, flags, batch_size ) ) {
-            if( !ccb::sim::prompts::confirm_gameplay_yn(
-                    "craft_command::rotten_components",
-                    _( "This craft will use rotten components.\n"
-                       "Start crafting anyway?" ) ) ) {
+            const ccb::protocol::ChoiceAnswer *const rotten_ans = ccb::sim::ChoiceSession::query_active(
+                        crafter->world(),
+                        ccb::protocol::ChoiceSpec::confirm(
+                            "craft_command::rotten_components",
+                            _( "This craft will use rotten components.\n"
+                               "Start crafting anyway?" ) ) );
+            if( !rotten_ans || rotten_ans->cancelled || !rotten_ans->confirmed ) {
                 return false;
             }
             flags = recipe_filter_flags::none;
@@ -209,10 +216,13 @@ bool craft_command::select_components( bool only_cache_comps )
 
         flags |= recipe_filter_flags::no_favorite;
         if( !crafter->can_start_craft( rec, flags, batch_size ) ) {
-            if( !ccb::sim::prompts::confirm_gameplay_yn(
-                    "craft_command::favorite_components",
-                    _( "This craft will use favorited components.\n"
-                       "Start crafting anyway?" ) ) ) {
+            const ccb::protocol::ChoiceAnswer *const fav_ans = ccb::sim::ChoiceSession::query_active(
+                        crafter->world(),
+                        ccb::protocol::ChoiceSpec::confirm(
+                            "craft_command::favorite_components",
+                            _( "This craft will use favorited components.\n"
+                               "Start crafting anyway?" ) ) );
+            if( !fav_ans || fav_ans->cancelled || !fav_ans->confirmed ) {
                 return false;
             }
             flags = flags & recipe_filter_flags::no_rotten ? recipe_filter_flags::no_rotten :
@@ -350,8 +360,10 @@ bool craft_command::prepare_owned_start()
         allow_nonempty = true;
     }
     if( const char *warning = spoilage_warning( preview ) ) {
-        if( !ccb::sim::prompts::confirm_actor_yn_or_decline(
-                *crafter, "craft_command::spoilage", warning ) ) {
+        const ccb::protocol::ChoiceAnswer *const spoilage_ans = ccb::sim::ChoiceSession::query_active(
+                    crafter != nullptr ? crafter->world() : nullptr,
+                    ccb::protocol::ChoiceSpec::confirm( "craft_command::spoilage", warning ) );
+        if( !spoilage_ans || spoilage_ans->cancelled || !spoilage_ans->confirmed ) {
             return false;
         }
         allow_spoilage = true;
@@ -476,7 +488,10 @@ bool craft_command::query_continue( const std::vector<comp_selection<item_comp>>
         ss += component_list_string( missing_tools );
     }
 
-    return ccb::sim::prompts::confirm_gameplay_yn( "craft_command::query_continue", ss );
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                crafter != nullptr ? crafter->world() : nullptr,
+                ccb::protocol::ChoiceSpec::confirm( "craft_command::query_continue", ss ) );
+    return ans != nullptr && !ans->cancelled && ans->confirmed;
 }
 
 bool craft_command::continue_prompt_liquids( const std::function<bool( const item & )> &filter,
@@ -499,14 +514,23 @@ bool craft_command::continue_prompt_liquids( const std::function<bool( const ite
     if( !preview ) {
         return false;
     }
+    size_t container_idx = 0;
     for( const item_components::type_vector_pair &group : *preview ) {
         for( const item &container : group.second ) {
-            if( !ccb::domains::items::empty_container( container ) &&
-                ( no_prompt || !ccb::sim::prompts::confirm_gameplay_yn(
-                      "craft_command::nonempty_liquid_container",
-                      string_format( _( "%1$s is not empty.  Continue anyway?" ),
-                                     container.tname( 1U, true ) ) ) ) ) {
-                return false;
+            if( !ccb::domains::items::empty_container( container ) ) {
+                if( no_prompt ) {
+                    return false;
+                }
+                const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                            crafter != nullptr ? crafter->world() : nullptr,
+                            ccb::protocol::ChoiceSpec::confirm(
+                                "craft_command::nonempty_liquid_container#" +
+                                std::to_string( container_idx++ ),
+                                string_format( _( "%1$s is not empty.  Continue anyway?" ),
+                                               container.tname( 1U, true ) ) ) );
+                if( !ans || ans->cancelled || !ans->confirmed ) {
+                    return false;
+                }
             }
         }
     }

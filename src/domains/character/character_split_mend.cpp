@@ -93,7 +93,8 @@
 #include "domains/items/item_stack.h"
 #include "domains/items/itype.h"
 #include "domains/iuse/iuse_actor.h"
-#include "sim/prompts/gameplay_prompt_port.h"
+#include "protocol/command.h"
+#include "sim/world/choice_session.h"
 #include "domains/map/lightmap.h"
 #include "domains/map/line.h"
 #include "domains/systems/magic.h"
@@ -109,7 +110,6 @@
 #include "domains/systems/messages.h"
 #include "domains/creatures/monster.h"
 #include "domains/character/morale.h"
-#include "sim/prompts/prompt_port_registry.h"
 #include "sim/world/world_runtime.h"
 #include "sim/world/world_session_hooks.h"
 #include "domains/movement/move_mode.h"
@@ -185,16 +185,19 @@ void debug_toggle_item_fault( Character &char_self, item_location &obj, bool rem
                                   _( "The %s doesn't have any faults to toggle." ), obj->tname() );
         return;
     }
-    std::vector<ccb::sim::prompts::PromptMenuOption> prompt_opts;
+    std::vector<ccb::protocol::ChoiceOption> prompt_opts;
     prompt_opts.reserve( opts.size() );
     for( size_t i = 0; i < opts.size(); ++i ) {
-        prompt_opts.emplace_back( static_cast<int>( i ), opts[i].first.str(), labels[i], true );
+        prompt_opts.push_back( { opts[i].first.str(), labels[i], true } );
     }
-    ccb::sim::prompts::PromptMenuConfig cfg;
-    cfg.text = _( "Toggle which fault?" );
-    const int chosen = ccb::sim::prompts::choose_gameplay_menu(
-                           "character::mend_item_debug", cfg, prompt_opts );
-    if( chosen >= 0 && static_cast<size_t>( chosen ) < opts.size() && obj ) {
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                char_self.world(),
+                ccb::protocol::ChoiceSpec::select_one(
+                    "character::mend_item_debug", _( "Toggle which fault?" ),
+                    std::move( prompt_opts ), true ) );
+    if( ans != nullptr && !ans->cancelled && ans->selected_index && *ans->selected_index >= 0 &&
+        static_cast<size_t>( *ans->selected_index ) < opts.size() && obj ) {
+        const size_t chosen = static_cast<size_t>( *ans->selected_index );
         if( remote && char_self.world() != nullptr && char_self.world()->mp_hooks() != nullptr ) {
             item_repair::mending_selection selection{ item_repair::capture_target( char_self, obj ),
                     opts[chosen].first, fault_fix_id() };
@@ -212,101 +215,25 @@ void debug_toggle_item_fault( Character &char_self, item_location &obj, bool rem
     }
 }
 
-std::vector<ccb::sim::prompts::PromptMenuOption> build_mend_item_prompt_options(
+std::vector<ccb::protocol::ChoiceOption> build_mend_item_prompt_options(
     Character &char_self, item_location &obj, const temp_crafting_inventory &inv,
     std::vector<mend_item_option> &mending_options,
     const std::vector<item_repair::tool_option> &repair_options )
 {
-    std::vector<ccb::sim::prompts::PromptMenuOption> prompt_opts;
+    (void)inv;
+    std::vector<ccb::protocol::ChoiceOption> prompt_opts;
     prompt_opts.reserve( mending_options.size() + repair_options.size() );
-    int idx = 0;
-    constexpr int fold_width = 80;
     for( mend_item_option &opt : mending_options ) {
         const fault_fix &fix = opt.fix;
         opt.time_to_fix = item_repair::fault_repair_time( char_self, *obj, fix );
-        const nc_color col = opt.doable ? c_white : c_light_gray;
-        const requirement_data &reqs = fix.get_requirements();
-        auto tools = reqs.get_folded_tools_list( ( &char_self ), fold_width, col, inv );
-        auto comps = reqs.get_folded_components_list( ( &char_self ), fold_width, col, inv,
-                     is_crafting_component );
-
-        std::string descr = word_rewrap( ccb::domains::items::get_fault_description( *( obj.get_item() ),
-                                         opt.fault ), 80 ) + "\n\n";
-        for( const fault_id &fid : fix.faults_removed ) {
-            if( ccb::domains::items::has_fault( *( obj ), fid ) ) {
-                descr += string_format( _( "Removes fault: <color_green>%s</color>\n" ), fid->name() );
-            } else {
-                descr += string_format( _( "Removes fault: <color_light_gray>%s</color>\n" ), fid->name() );
-            }
-        }
-        for( const fault_id &fid : fix.faults_added ) {
-            descr += string_format( _( "Adds fault: <color_yellow>%s</color>\n" ), fid->name() );
-        }
-        if( fix.mod_damage < 0 ) {
-            descr += string_format( _( "<color_green>Repairs</color> %d damage.\n" ),
-                                    -fix.mod_damage / itype::damage_scale );
-        } else if( fix.mod_damage > 0 ) {
-            descr += string_format( _( "<color_red>Applies</color> %d damage.\n" ),
-                                    fix.mod_damage / itype::damage_scale );
-        }
-
-        descr += string_format( _( "Time required: <color_cyan>%s</color>\n" ),
-                                to_string_approx( char_self.world(), opt.time_to_fix ) );
-        if( fix.skills.empty() ) {
-            descr += string_format( _( "Skills: <color_cyan>none</color>\n" ) );
-        } else {
-            descr += string_format( _( "Skills: %s\n" ), enumerate_as_string(
-            fix.skills.begin(), fix.skills.end(), [&char_self]( const std::pair<skill_id, int> &sk ) {
-                if( ccb::domains::character::get_greater_skill_or_knowledge_level( char_self, sk.first ) >= sk.second ) {
-                    return string_format( pgettext( "skill requirement",
-                                                    //~ %1$s: skill name, %2$s: current skill level, %3$s: required skill level
-                                                    "<color_cyan>%1$s</color> <color_green>(%2$d/%3$d)</color>" ),
-                                          sk.first->name(),
-                                          static_cast<int>( ccb::domains::character::get_greater_skill_or_knowledge_level( char_self, sk.first ) ),
-                                          sk.second );
-                } else {
-                    return string_format( pgettext( "skill requirement",
-                                                    //~ %1$s: skill name, %2$s: current skill level, %3$s: required skill level
-                                                    "<color_cyan>%1$s</color> <color_red>(%2$d/%3$d)</color>" ),
-                                          sk.first->name(),
-                                          static_cast<int>( ccb::domains::character::get_greater_skill_or_knowledge_level( char_self, sk.first ) ),
-                                          sk.second );
-                }
-            } ) );
-        }
-
-        for( const std::string &line : tools ) {
-            descr += line + "\n";
-        }
-        for( const std::string &line : comps ) {
-            descr += line + "\n";
-        }
-        prompt_opts.emplace_back(
-            idx++, fix.id.str(), fix.name.translated(), true, -1,
-            colorize( descr, col ) );
+        prompt_opts.push_back( { fix.id.str(), fix.name.translated(), true } );
     }
     for( const item_repair::tool_option &opt : repair_options ) {
-        const auto [success, damage] = opt.actor->repair_chance( char_self, *obj,
-                                       repair_item_actor::RT_REPAIR );
-        std::string descr = string_format( _( "Repair ordinary damage; no fault is required.\n"
-                                              "Skill: %s\nTime per attempt: %s\n"
-                                              "Success chance: %.1f%%\nDamage chance: %.1f%%\n" ),
-                                           opt.actor->used_skill->name(),
-                                           to_string_approx( char_self.world(),
-                                               time_duration::from_moves( opt.actor->move_cost ) ),
-                                           success * 100, damage * 100 );
-        descr += string_format( _( "Repair materials: %s\n" ), enumerate_as_string(
-        opt.actor->get_valid_repair_materials( *obj ), []( const itype_id & id ) {
-            return item::nname( id );
-        }, enumeration_conjunction::or_ ) );
-        if( !opt.available ) {
-            descr += _( "The tool or required materials are currently unavailable.\n" );
-        }
-        prompt_opts.emplace_back(
-            idx++,
+        prompt_opts.push_back( {
             opt.tool ? opt.tool->typeId().str() : std::string( "repair" ),
             string_format( _( "Repair damage using %s" ), opt.tool->tname() ),
-            true, -1, colorize( descr, opt.available ? c_white : c_light_gray ) );
+            true
+        } );
     }
     return prompt_opts;
 }
@@ -368,18 +295,20 @@ void ccb::domains::character::mend_item( Character &char_self,  item_location &&
     if( interactive ) {
         const std::string title = string_format( _( "Repair: %s" ), obj->tname() );
         const size_t total_opts = mending_options.size() + repair_options.size();
-        const std::vector<ccb::sim::prompts::PromptMenuOption> prompt_opts =
+        std::vector<ccb::protocol::ChoiceOption> prompt_opts =
             build_mend_item_prompt_options( char_self, obj, inv, mending_options, repair_options );
-        ccb::sim::prompts::PromptMenuConfig cfg;
-        cfg.title = title;
-        cfg.desc_enabled = true;
-        const int chosen = ccb::sim::prompts::choose_gameplay_menu(
-                               "character::mend_item", cfg, prompt_opts );
-        if( chosen < 0 || static_cast<size_t>( chosen ) >= total_opts ) {
-            ccb::sim::messages::push( char_self.world(),  _( "Never mind." ) );
+        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                    char_self.world(),
+                    ccb::protocol::ChoiceSpec::select_one(
+                        "character::mend_item", title, std::move( prompt_opts ), true ) );
+        if( ans == nullptr || ans->cancelled || !ans->selected_index || *ans->selected_index < 0 ||
+            static_cast<size_t>( *ans->selected_index ) >= total_opts ) {
+            if( ans != nullptr || ccb::sim::active_choice_session( char_self.world() ) == nullptr ) {
+                ccb::sim::messages::push( char_self.world(), _( "Never mind." ) );
+            }
             return;
         }
-        sel = chosen;
+        sel = *ans->selected_index;
     } else if( mending_options.empty() ) {
         const auto available = std::find_if( repair_options.begin(), repair_options.end(),
         []( const item_repair::tool_option & opt ) {

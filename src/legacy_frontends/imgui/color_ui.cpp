@@ -33,7 +33,6 @@
 #include "legacy_frontends/menus/ui_manager.h"
 #include "legacy_frontends/menus/ui_profile.h"
 #include "legacy_frontends/menus/uilist.h"
-#include "sim/session/frontend_hooks.h"
 
 nc_color::operator ImVec4() const
 {
@@ -959,7 +958,7 @@ void init_colors()
 {
     ccb::legacy_frontends::menus::init_curses_color_pairs_bridge();
     const bool has_256 = ccb::legacy_frontends::menus::supports_256_colors_bridge();
-    ccb::sim::session::set_sim_color_256_support( has_256 );
+    ccb::domains::systems::set_sim_color_256_support( has_256 );
     ccb::legacy_frontends::menus::set_imgui_alloced_pair_count_bridge( has_256 ? 79 : 71 );
-    ccb::sim::session::init_sim_color_tables();
+    ccb::domains::systems::init_sim_color_tables();
 }

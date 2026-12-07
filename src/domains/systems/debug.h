@@ -342,6 +342,24 @@ std::string filter_name( debug_filter value );
 // running under the debugger or has a debugger attached post facto).
 bool isDebuggerActive();
 
+namespace ccb::domains::systems
+{
+
+void set_debug_ui_screen_ready( bool ready ) noexcept;
+
+using DevRecordDebugmsgFn =
+    void ( * )( const char *filename, const char *line, const char *funcname,
+                const std::string &text );
+using DevSuppressErrorPopupsFn = bool ( * )();
+
+void register_dev_debug_hooks(
+    DevRecordDebugmsgFn record_fn, DevSuppressErrorPopupsFn suppress_fn ) noexcept;
+void record_dev_debugmsg(
+    const char *filename, const char *line, const char *funcname, const std::string &text );
+bool suppress_dev_error_popups();
+
+} // namespace ccb::domains::systems
+
 #if defined(BACKTRACE)
     /**
     * Write a stack backtrace to the given ostream

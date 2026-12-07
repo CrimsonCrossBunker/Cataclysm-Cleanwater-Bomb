@@ -7,7 +7,6 @@
 */
 
 #include "domains/systems/string_formatter.h"
-#include "sim/prompts/inventory_prompt_port.h"
 #include "domains/systems/translations.h"
 #include <algorithm>
 #include <cmath>
@@ -676,12 +675,6 @@ item &ccb::domains::items::legacy_front( item &item_self )
 const item &ccb::domains::items::legacy_front( const item &item_self )
 {
     return item_self.get_contents().legacy_front();
-}
-
-void ccb::domains::items::favorite_settings_menu( item &item_self,  item_location il )
-{
-    ( void )item_self;
-    ccb::sim::prompts::favorite_settings_menu( il );
 }
 
 void ccb::domains::items::combine( item &item_self,  const item_contents &read_input, bool convert )

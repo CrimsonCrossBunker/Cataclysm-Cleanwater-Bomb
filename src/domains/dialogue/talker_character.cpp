@@ -36,7 +36,6 @@
 
 #include "domains/items/item_location.h"
 #include "domains/items/itype.h"
-#include "sim/prompts/gameplay_prompt_port.h"
 #include "domains/systems/magic.h"
 #include "domains/systems/magic_enchantment.h"
 #include "core/map_fwd.h"

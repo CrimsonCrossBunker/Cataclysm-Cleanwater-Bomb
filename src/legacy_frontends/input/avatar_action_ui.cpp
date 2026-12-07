@@ -158,7 +158,9 @@ std::optional<walk_move_choices> query_walk( avatar &you, map &m, const tripoint
                 return std::nullopt;
             }
             choices.allow_danger = policy == "NEVER" ||
-                                   g->prompt_dangerous_tile( you, destination, &dangers );
+                                   menus::run_with_interactive_choices( g->runtime(), [&]() {
+                                       return g->prompt_dangerous_tile( you, destination, &dangers );
+                                   } );
             if( !choices.allow_danger ) {
                 return std::nullopt;
             }
@@ -318,9 +320,13 @@ void unload( avatar &you )
 
     if( ret.second || !ret.first->is_container() ) {
         if( cata_mp::is_client_mode() ) {
-            cata_mp::client_select_unload( ret.first );
+            menus::run_with_interactive_choices( g->runtime(), [&]() {
+                cata_mp::client_select_unload( ret.first );
+            } );
         } else {
-            ccb::domains::character::unload( you, ret.first );
+            menus::run_with_interactive_choices( g->runtime(), [&]() {
+                ccb::domains::character::unload( you, ret.first );
+            } );
         }
     } else {
         item_location new_container = g->inv_map_splice(
@@ -334,9 +340,13 @@ void unload( avatar &you )
             return;
         }
         if( cata_mp::is_client_mode() ) {
-            cata_mp::client_select_unload( ret.first, new_container );
+            menus::run_with_interactive_choices( g->runtime(), [&]() {
+                cata_mp::client_select_unload( ret.first, new_container );
+            } );
         } else {
-            ccb::domains::character::unload( you, ret.first, false, new_container );
+            menus::run_with_interactive_choices( g->runtime(), [&]() {
+                ccb::domains::character::unload( you, ret.first, false, new_container );
+            } );
         }
     }
 }

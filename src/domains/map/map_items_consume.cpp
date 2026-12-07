@@ -1,5 +1,6 @@
 #include "map_internal.h"
-#include "sim/prompts/item_prompt_port.h"
+#include "protocol/command.h"
+#include "sim/world/choice_session.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 
@@ -156,22 +157,59 @@ std::list<item> map::use_amount( const std::vector<tripoint_bub_ms> &reachable_p
             } );
             locs.insert( locs.end(), tmp.begin(), tmp.end() );
         }
-        while( quantity != static_cast<int>( locs.size() ) && quantity > 0 && !locs.empty() ) {
+        std::vector<item_location> picked;
+        int remaining = quantity;
+        size_t step = 0;
+        while( remaining != static_cast<int>( locs.size() ) && remaining > 0 && !locs.empty() ) {
             //~ Select components from the map to consume. %d = number of components left to consume.
-            const std::string title = string_format( _( "Select which component to use (%d left)" ), quantity );
-            std::vector<std::string> labels;
-            labels.reserve( locs.size() );
-            for( const item_location &loc : locs ) {
-                labels.push_back( loc->display_name() + " (" + loc.describe() + ")" );
+            const std::string title = string_format( _( "Select which component to use (%d left)" ), remaining );
+            std::vector<ccb::protocol::ChoiceOption> opts;
+            opts.reserve( locs.size() );
+            for( size_t i = 0; i < locs.size(); ++i ) {
+                opts.push_back( {
+                    std::to_string( i ),
+                    locs[i]->display_name() + " (" + locs[i].describe() + ")",
+                    true
+                } );
             }
-            const int choice = ccb::sim::prompts::choose_item_label(
-                                   "map::use_amount", title, labels, true );
+            const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                        world(),
+                        ccb::protocol::ChoiceSpec::select_one(
+                            "map::use_amount_" + std::to_string( step++ ), title,
+                            std::move( opts ), true ) );
+            if( ans == nullptr ) {
+                if( ccb::sim::active_choice_session( world() ) != nullptr &&
+                    ccb::sim::active_choice_session( world() )->has_pending_choice() ) {
+                    return ret;
+                }
+                break;
+            }
+            int choice = -1;
+            if( !ans->cancelled ) {
+                if( ans->selected_index && *ans->selected_index >= 0 &&
+                    static_cast<size_t>( *ans->selected_index ) < locs.size() ) {
+                    choice = *ans->selected_index;
+                } else if( !ans->selected_id.empty() ) {
+                    for( size_t i = 0; i < locs.size(); ++i ) {
+                        if( std::to_string( i ) == ans->selected_id ) {
+                            choice = static_cast<int>( i );
+                            break;
+                        }
+                    }
+                }
+            }
             if( choice < 0 || static_cast<size_t>( choice ) >= locs.size() ) {
                 break;
             }
-            locs[choice]->use_amount( type, quantity, ret, filter );
-            locs[choice].remove_item();
+            picked.push_back( locs[choice] );
+            item sim_copy = *locs[choice];
+            std::list<item> sim_ret;
+            sim_copy.use_amount( type, remaining, sim_ret, filter );
             locs.erase( locs.begin() + choice );
+        }
+        for( item_location &chosen : picked ) {
+            chosen->use_amount( type, quantity, ret, filter );
+            chosen.remove_item();
         }
     }
     for( const tripoint_bub_ms &p : reachable_pts ) {

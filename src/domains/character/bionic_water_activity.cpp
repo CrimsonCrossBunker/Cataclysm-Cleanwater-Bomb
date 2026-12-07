@@ -16,7 +16,8 @@
 #include "domains/items/item_uid.h"
 #include "domains/items/item_unload.h"
 #include "domains/systems/json.h"
-#include "sim/prompts/item_prompt_port.h"
+#include "protocol/command.h"
+#include "sim/world/choice_session.h"
 #include "domains/map/map_query_ops.h"
 #include "domains/map/map_selector.h"
 #include "activities/player_activity.h"
@@ -74,17 +75,33 @@ std::optional<item_source> query_bionic_water_source( Character &who )
     if( sources.empty() ) {
         who.add_msg_if_player( m_bad, _( "There is no suitable corpse on this tile." ) );
     }
-    for( const item_source &source : sources ) {
+    const bool is_local_actor = wr != nullptr && wr->primary_character() == &who;
+    for( size_t idx = 0; idx < sources.size(); ++idx ) {
+        const item_source &source = sources[idx];
         item_location target = resolve_bionic_water_source( who, source );
-        if( target && ccb::sim::prompts::confirm_actor_yn_or_decline(
-                who, "bionic_water_activity::extract",
-                string_format( _( "Extract water from the %s" ),
-                               colorize( target->tname(), ccb::domains::items::color_in_inventory( *target, &who ) ) ) ) ) {
-            return lifetime && resolve_bionic_water_source( who, source ) ?
-                   std::make_optional( source ) : std::nullopt;
+        if( !target || !is_local_actor ) {
+            continue;
+        }
+        const std::string choice_id = "bionic_water_activity::extract_" + std::to_string( idx );
+        const std::string msg = string_format(
+                                    _( "Extract water from the %s" ),
+                                    colorize( target->tname(),
+                                              ccb::domains::items::color_in_inventory( *target, &who ) ) );
+        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                    wr, ccb::protocol::ChoiceSpec::confirm( choice_id, msg, false ) );
+        if( ans == nullptr ) {
+            if( ccb::sim::active_choice_session( wr ) != nullptr &&
+                ccb::sim::active_choice_session( wr )->has_pending_choice() ) {
+                return std::nullopt;
+            }
+            continue;
         }
         if( !lifetime ) {
             return std::nullopt;
+        }
+        if( ans->confirmed ) {
+            return resolve_bionic_water_source( who, source ) ?
+                   std::make_optional( source ) : std::nullopt;
         }
     }
     return std::nullopt;

@@ -12,6 +12,7 @@
 
 #include "avatar.h"
 #include "domains/character/bionics.h"
+#include "legacy_frontends/menus/choice_spec_ui.h"
 #include "domains/character/bodypart.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_utility.h"
@@ -818,7 +819,13 @@ static void show_bionics_menu( Character &actor )
             if( !current_bionic_list->empty() ) {
                 tmp = bio_list[cursor];
                 if( !tmp->info().fuel_opts.empty() || tmp->info().is_remote_fueled ) {
-                    tmp->toggle_safe_fuel_mod();
+                    if( actor.world() != nullptr ) {
+                        ccb::legacy_frontends::menus::run_with_interactive_choices( *actor.world(), [&]() {
+                            tmp->toggle_safe_fuel_mod( actor.world() );
+                        } );
+                    } else {
+                        tmp->toggle_safe_fuel_mod( nullptr );
+                    }
                     g->invalidate_main_ui_adaptor();
                 } else {
                     popup( _( "You can't toggle fuel saving mode on a non-fueled CBM." ) );

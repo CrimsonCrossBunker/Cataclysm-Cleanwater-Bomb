@@ -2010,7 +2010,12 @@ void advanced_inventory::process_action( const std::string &input_action )
             get_auto_pickup().remove_rule( &*sitem->items.front() );
             sitem->autopickup = false;
         } else {
-            get_auto_pickup().add_rule( get_options(), &*sitem->items.front(), true );
+            get_auto_pickup().add_rule( &*sitem->items.front(), true );
+            if( !get_options().get_option( "AUTO_PICKUP" ).value_as<bool>() &&
+                query_yn( _( "Auto pickup is not enabled in the options.  Enable it now?" ) ) ) {
+                get_options().get_option( "AUTO_PICKUP" ).setNext();
+                get_options().save();
+            }
             sitem->autopickup = true;
         }
         recalc = true;

@@ -29,8 +29,6 @@
 #include "domains/items/item_stack.h"
 #include "domains/items/itype.h"
 #include "domains/systems/json.h"
-#include "sim/prompts/gameplay_bridge_port.h"
-#include "sim/prompts/gameplay_prompt_port.h"
 #include "sim/world/world_runtime.h"
 #include "domains/map/map.h"
 #include "domains/map/map_selector.h"
@@ -46,7 +44,6 @@
 #include "domains/game/worldfactory.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
-#include "sim/prompts/prompt_port_registry.h"
 
 using namespace auto_pickup;
 
@@ -280,26 +277,21 @@ drop_locations auto_pickup::select_items(
     return select_items_on_map( here, from, location );
 }
 
-void rule::test_pattern() const
+std::vector<std::string> rule::matching_item_names() const
 {
-    std::vector<std::string> vMatchingItems;
-
+    std::vector<std::string> matches;
     if( sRule.empty() ) {
-        return;
+        return matches;
     }
 
-    //Loop through all itemfactory items
-    //APU now ignores prefixes, bottled items and suffix combinations still not generated
     for( const itype *e : item_controller->all() ) {
         const std::string sItemName = e->nname( 1 );
         if( !check_special_rule( e->materials, sRule ) && !wildcard_match( sItemName, sRule ) ) {
             continue;
         }
-
-        vMatchingItems.push_back( sItemName );
+        matches.push_back( sItemName );
     }
-
-    ccb::sim::prompts::show_auto_pickup_rule_matches_ui( sRule, vMatchingItems );
+    return matches;
 }
 
 bool player_settings::has_rule( const item *it )
@@ -313,19 +305,10 @@ bool player_settings::has_rule( const item *it )
     return false;
 }
 
-void player_settings::add_rule( options_manager &opts, const item *it, bool include )
+void player_settings::add_rule( const item *it, bool include )
 {
     character_rules.push_back( rule( it->tname( 1, false ), true, !include ) );
     create_rule( it );
-
-    if( !opts.get_option( "AUTO_PICKUP" ).value_as<bool>() ) {
-        const std::string enable_msg = _( "Auto pickup is not enabled in the options.  Enable it now?" );
-        if( ccb::sim::prompts::confirm_gameplay_yn(
-                "auto_pickup::enable_option", enable_msg ) ) {
-            opts.get_option( "AUTO_PICKUP" ).setNext();
-            opts.save();
-        }
-    }
 }
 
 void player_settings::remove_rule( const item *it )

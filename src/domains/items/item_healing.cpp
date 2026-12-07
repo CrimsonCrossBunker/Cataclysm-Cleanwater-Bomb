@@ -15,7 +15,8 @@
 #include "domains/items/itype.h"
 #include "domains/iuse/iuse.h"
 #include "domains/iuse/iuse_actor.h"
-#include "sim/prompts/item_prompt_port.h"
+#include "protocol/command.h"
+#include "sim/world/choice_session.h"
 #include "domains/map/map_query_ops.h"
 #include "domains/map/line.h"
 #include "sim/world/world_session_hooks.h"
@@ -159,13 +160,22 @@ void select_client_healing( Character &healer, const item_location &source,
             }
         }
         if( candidates.size() > 1 ) {
-            const int picked = ccb::sim::prompts::choose_item_label(
-                                   "item_healing::treat_whom", _( "Treat whom?" ), labels, true );
-            if( picked < 0 || static_cast<size_t>( picked ) >= candidates.size() ||
-                !candidates[picked] ) {
+            std::vector<ccb::protocol::ChoiceOption> options;
+            options.reserve( labels.size() );
+            for( size_t i = 0; i < labels.size(); ++i ) {
+                options.push_back( { std::to_string( i ), labels[i], true } );
+            }
+            const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                        wr,
+                        ccb::protocol::ChoiceSpec::select_one(
+                            "item_healing::treat_whom", _( "Treat whom?" ), std::move( options ) ) );
+            if( !ans || ans->cancelled || !ans->selected_index ||
+                *ans->selected_index < 0 ||
+                static_cast<size_t>( *ans->selected_index ) >= candidates.size() ||
+                !candidates[*ans->selected_index] ) {
                 return;
             }
-            patient = candidates[picked]->as_character();
+            patient = candidates[*ans->selected_index]->as_character();
         } else {
             patient = &healer;
         }

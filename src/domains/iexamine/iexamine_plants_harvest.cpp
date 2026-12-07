@@ -15,6 +15,7 @@
 #include <iterator>
 #include <map>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <utility>
@@ -36,7 +37,6 @@
 #include "domains/dialogue/condition.h"
 #include "domains/crafting/construction.h"
 #include "domains/systems/coordinates.h"
-#include "sim/prompts/iexamine_prompt_port.h"
 #include "domains/crafting/craft_command.h"
 #include "domains/crafting/craft_reservation.h"
 #include "domains/crafting/crafting.h"
@@ -298,7 +298,9 @@ void query_special_flower( Character &who, const tripoint_bub_ms &position )
         return;
     }
     const ccb::sim::WorldRuntime *const wr = who.world() != nullptr ? who.world() : here.world();
-    if( marloss && season_of_year( wr, calendar::now( wr ) ) == WINTER ) {
+    if( marloss && season_of_year( wr, calendar::now( wr ) ) == WINTER &&
+        !ccb::internal::iexamine_split::has_choice_answer( who.world(), "iexamine::flower_drink" ) &&
+        !ccb::internal::iexamine_split::has_choice_answer( who.world(), "iexamine::flower_pick" ) ) {
         who.add_msg_if_player( m_info, _( "This flower is still alive, despite the harsh conditions…" ) );
     }
     const std::string name = here.furnname( position );
@@ -309,8 +311,9 @@ void query_special_flower( Character &who, const tripoint_bub_ms &position )
         const std::string drink_prompt = string_format(
                                              marloss ? _( "You feel out of place as you explore the %s. Drink?" ) :
                                              _( "You feel woozy as you explore the %s. Drink?" ), name );
-        if( !ccb::sim::prompts::confirm_iexamine_yn(
-                "iexamine::flower_drink", drink_prompt ) ) {
+        const std::optional<bool> drink_ans = ccb::internal::iexamine_split::query_confirm(
+                who.world(), "iexamine::flower_drink", drink_prompt );
+        if( !drink_ans || !*drink_ans ) {
             return;
         }
     }
@@ -326,8 +329,12 @@ void query_special_flower( Character &who, const tripoint_bub_ms &position )
                                             missing_roots ?
                                             _( "You don't have a digging tool to dig up roots.  Pick %s anyway?" ) :
                                             _( "Pick %s?" ), name );
-        choice.pick = ccb::sim::prompts::confirm_iexamine_yn(
-                          "iexamine::flower_pick", pick_prompt );
+        const std::optional<bool> pick_ans = ccb::internal::iexamine_split::query_confirm(
+                who.world(), "iexamine::flower_pick", pick_prompt );
+        if( !pick_ans ) {
+            return;
+        }
+        choice.pick = *pick_ans;
     }
     if( !lifetime || !context ) {
         return;

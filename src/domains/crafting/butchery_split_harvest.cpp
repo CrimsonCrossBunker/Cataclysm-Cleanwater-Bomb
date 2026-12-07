@@ -49,8 +49,6 @@
 #include "domains/systems/text_snippets.h"
 #include "domains/systems/translation.h"
 #include "domains/systems/translations.h"
-#include "sim/prompts/crafting_prompt_port.h"
-#include "sim/prompts/item_prompt_port.h"
 #include "sim/world/world_runtime.h"
 #include "domains/systems/units.h"
 #include "domains/combat/weakpoint.h"

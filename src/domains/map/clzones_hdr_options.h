@@ -232,7 +232,7 @@ class ignorable_options : public zone_options
             changed,
         };
 
-        query_ignorable_result query_ignorable();
+        query_ignorable_result query_ignorable( ccb::sim::WorldRuntime *world );
 
     public:
         zone_options_kind options_kind() const override {
@@ -271,7 +271,7 @@ class loot_options : public zone_options, public mark_option
             changed,
         };
 
-        query_loot_result query_loot();
+        query_loot_result query_loot( ccb::sim::WorldRuntime *world );
 
     public:
         zone_options_kind options_kind() const override {
@@ -327,7 +327,7 @@ class unload_options : public zone_options, public mark_option
             changed,
         };
 
-        query_unload_result query_unload();
+        query_unload_result query_unload( ccb::sim::WorldRuntime *world );
 
     public:
         zone_options_kind options_kind() const override {

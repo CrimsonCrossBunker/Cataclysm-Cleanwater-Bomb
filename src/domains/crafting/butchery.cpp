@@ -52,8 +52,8 @@
 #include "domains/systems/text_snippets.h"
 #include "domains/systems/translation.h"
 #include "domains/systems/translations.h"
-#include "sim/prompts/crafting_prompt_port.h"
-#include "sim/prompts/item_prompt_port.h"
+#include "protocol/command.h"
+#include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
 #include "domains/systems/units.h"
 #include "domains/combat/weakpoint.h"
@@ -197,10 +197,19 @@ static bool check_anger_empathetic_npcs_with_cannibalism( const Character &you,
         return true;
     }
     const std::string prompt = butchery_empathy_prompt( you, monster );
-    if( !prompt.empty() && !( consent ? *consent :
-                              ccb::sim::prompts::confirm_actor_yn_or_decline(
-                                  you, "butchery::empathy", prompt ) ) ) {
-        return false;
+    if( !prompt.empty() ) {
+        bool allowed = false;
+        if( consent ) {
+            allowed = *consent;
+        } else {
+            const ccb::protocol::ChoiceAnswer *const empathy_ans = ccb::sim::ChoiceSession::query_active(
+                        you.world(),
+                        ccb::protocol::ChoiceSpec::confirm( "butchery::empathy", prompt ) );
+            allowed = empathy_ans != nullptr && !empathy_ans->cancelled && empathy_ans->confirmed;
+        }
+        if( !allowed ) {
+            return false;
+        }
     }
     const ccb::sim::WorldRuntime *const wr = you.world();
     if( wr == nullptr || wr->primary_avatar() == nullptr || &you != &wr->u() ) {
@@ -275,8 +284,12 @@ bool query_butchery_selection( Character &who, const std::vector<item_location> 
     if( action < butcher_type::BLEED || action >= butcher_type::NUM_TYPES || corpses.empty() ) {
         return false;
     }
+    const bool controlled = who.world() != nullptr && who.world()->controls() != nullptr ?
+                            who.world()->controls()->controlled( who ) : who.has_native_player_control();
     std::set<mtype_id> confirmed;
+    size_t corpse_idx = 0;
     for( const item_location &corpse : corpses ) {
+        const size_t current_idx = corpse_idx++;
         if( !accessible_butchery_corpse( who, corpse ) ||
             !butcher_action_applicable( who, *corpse, action ) ) {
             continue;
@@ -286,20 +299,36 @@ bool query_butchery_selection( Character &who, const std::vector<item_location> 
         selection.type = ccb::domains::items::get_mtype( *(corpse) )->id;
         selection.action = action;
         selection.allow_theft = !corpse->is_owned_by( who, true );
-        if( selection.allow_theft && !ccb::sim::prompts::confirm_actor_yn_or_decline(
-                who, "butchery::theft",
-                string_format( _( "Butchering the %s may anger the people who own it, continue?" ),
-                               corpse->tname() ) ) ) {
-            return false;
+        if( selection.allow_theft ) {
+            if( !controlled ) {
+                return false;
+            }
+            const ccb::protocol::ChoiceAnswer *const theft_ans = ccb::sim::ChoiceSession::query_active(
+                        who.world(),
+                        ccb::protocol::ChoiceSpec::confirm(
+                            "butchery::theft#" + std::to_string( current_idx ),
+                            string_format( _( "Butchering the %s may anger the people who own it, continue?" ),
+                                           corpse->tname() ) ) );
+            if( !theft_ans || theft_ans->cancelled || !theft_ans->confirmed ) {
+                return false;
+            }
         }
         if( !lifetime || !context || who.pos_abs() != origin || !corpse ) {
             return false;
         }
         if( butchery_needs_empathy_check( who, action ) && confirmed.insert( selection.type ).second ) {
             const std::string prompt = butchery_empathy_prompt( who, selection.type );
-            if( !prompt.empty() && !ccb::sim::prompts::confirm_actor_yn_or_decline(
-                    who, "butchery::empathy", prompt ) ) {
-                return false;
+            if( !prompt.empty() ) {
+                if( !controlled ) {
+                    return false;
+                }
+                const ccb::protocol::ChoiceAnswer *const empathy_ans = ccb::sim::ChoiceSession::query_active(
+                            who.world(),
+                            ccb::protocol::ChoiceSpec::confirm(
+                                "butchery::empathy#" + selection.type.str(), prompt ) );
+                if( !empathy_ans || empathy_ans->cancelled || !empathy_ans->confirmed ) {
+                    return false;
+                }
             }
         }
         if( !lifetime || !context || who.pos_abs() != origin || !corpse ||
@@ -404,31 +433,12 @@ bool set_up_butchery( Character &you, const butchery_data &bd )
             you.add_msg_if_player( m_info,
                                    _( "None of your cutting tools are suitable for butchering." ) );
             return false;
-        } else if( factor < 10 && ccb::sim::random::chance( you.world(),  3 ) ) {
-            you.add_msg_if_player( m_bad,
-                                   _( "You don't trust the quality of your tools, but carry on anyway." ) );
         }
     }
 
-    if( bd.b_type == butcher_type::DISSECT ) {
-        switch( factor ) {
-            case 0:
-                you.add_msg_if_player( m_info, _( "None of your tools are sharp and precise enough to do that." ) );
-                return false;
-            case 1:
-                you.add_msg_if_player( m_info, _( "You could use a better tool, but this will do." ) );
-                break;
-            case 2:
-                you.add_msg_if_player( m_info, _( "This tool is great, but you still would like a scalpel." ) );
-                break;
-            case 3:
-                you.add_msg_if_player( m_info, _( "You dissect the corpse with a trusty scalpel." ) );
-                break;
-            case 5:
-                you.add_msg_if_player( m_info,
-                                       _( "You dissect the corpse with a sophisticated system of surgical grade scalpels." ) );
-                break;
-        }
+    if( bd.b_type == butcher_type::DISSECT && factor == 0 ) {
+        you.add_msg_if_player( m_info, _( "None of your tools are sharp and precise enough to do that." ) );
+        return false;
     }
 
     const requirement_id butchery_requirement = bd.req;
@@ -446,7 +456,7 @@ bool set_up_butchery( Character &you, const butchery_data &bd )
         }
         const ccb::sim::WorldRuntime *const wr = you.world();
         if( wr != nullptr && wr->primary_avatar() != nullptr && &you == &wr->u() ) {
-            ccb::sim::prompts::notify_crafting_popup( "butchery::missing_tools", popup_output );
+            ccb::sim::messages::push( wr, m_info, "%s", popup_output );
         } else {
             you.add_msg_if_player( m_info, "%s", popup_output );
         }
@@ -493,7 +503,33 @@ bool set_up_butchery( Character &you, const butchery_data &bd )
         }
     }
 
-    return check_butchery_empathy_and_morale( you, corpse, action, bd.allow_desecration );
+    if( !check_butchery_empathy_and_morale( you, corpse, action, bd.allow_desecration ) ) {
+        return false;
+    }
+
+    if( bd.b_type != butcher_type::DISSECT && factor < 10 &&
+        ccb::sim::random::chance( you.world(), 3 ) ) {
+        you.add_msg_if_player( m_bad,
+                               _( "You don't trust the quality of your tools, but carry on anyway." ) );
+    } else if( bd.b_type == butcher_type::DISSECT ) {
+        switch( factor ) {
+            case 1:
+                you.add_msg_if_player( m_info, _( "You could use a better tool, but this will do." ) );
+                break;
+            case 2:
+                you.add_msg_if_player( m_info, _( "This tool is great, but you still would like a scalpel." ) );
+                break;
+            case 3:
+                you.add_msg_if_player( m_info, _( "You dissect the corpse with a trusty scalpel." ) );
+                break;
+            case 5:
+                you.add_msg_if_player( m_info,
+                                       _( "You dissect the corpse with a sophisticated system of surgical grade scalpels." ) );
+                break;
+        }
+    }
+
+    return true;
 }
 
 int butcher_time_to_cut( Character &you, const item &corpse_item, const butcher_type action )

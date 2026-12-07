@@ -2,11 +2,14 @@
 #ifndef CATA_SRC_MONEXAMINE_SPLIT_INTERNAL_H
 #define CATA_SRC_MONEXAMINE_SPLIT_INTERNAL_H
 
+#include <functional>
 #include <string>
 #include <vector>
 
 #include "domains/systems/cata_assert.h"
 #include "domains/creatures/creature.h"
+#include "domains/items/item_location.h"
+#include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
 #include "domains/character/character.h" // IWYU pragma: export
 #include "item.h" // IWYU pragma: export
@@ -31,9 +34,19 @@ struct menu_entry_spec {
     std::string label;
 };
 
-int choose_monexamine_menu( const char *source, const std::string &title,
+inline bool is_choice_pending( const ccb::sim::WorldRuntime *const rt ) noexcept
+{
+    const ccb::sim::ChoiceSession *const session = ccb::sim::active_choice_session( rt );
+    return session != nullptr && session->has_pending_choice();
+}
+
+int choose_monexamine_menu( ccb::sim::WorldRuntime *world, const char *source,
+                            const std::string &title,
                             const std::vector<menu_entry_spec> &entries,
                             int default_selected = 0 );
+item_location pick_character_item_loc( ccb::sim::WorldRuntime *world, Character &who,
+                                       const char *choice_id, const std::string &title,
+                                       const std::function<bool( const item & )> &filter );
 void attach_saddle_to( monster &z );
 void bandage_animal( monster &z );
 void remove_saddle_from( monster &z );

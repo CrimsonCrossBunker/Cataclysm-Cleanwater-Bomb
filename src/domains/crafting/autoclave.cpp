@@ -13,8 +13,8 @@
 #include "item.h"
 #include "domains/items/item_uid.h"
 #include "domains/systems/json.h"
-#include "sim/prompts/gameplay_prompt_port.h"
-#include "sim/prompts/item_prompt_port.h"
+#include "protocol/command.h"
+#include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
 #include "domains/map/line.h"
 #include "domains/map/map.h"
@@ -190,12 +190,13 @@ bool confirm_start( Character &who, command &choice )
     const requirement_data &requirements = *sterilization;
     if( !requirements.can_make_with_inventory( &who, who.crafting_inventory(),
             is_crafting_component ) ) {
-        ccb::sim::prompts::notify_gameplay_popup(
-            "autoclave::missing_requirements", requirements.list_missing() );
+        ccb::sim::messages::push( who.world(), m_info, "%s", requirements.list_missing() );
         return false;
     }
-    if( !ccb::sim::prompts::confirm_actor_yn_or_decline(
-            who, "autoclave::start", _( "Start the autoclave?" ) ) ||
+    const ccb::protocol::ChoiceAnswer *const start_ans = ccb::sim::ChoiceSession::query_active(
+                who.world(),
+                ccb::protocol::ChoiceSpec::confirm( "autoclave::start", _( "Start the autoclave?" ) ) );
+    if( !start_ans || start_ans->cancelled || !start_ans->confirmed ||
         !lifetime || !context ||
         who.pos_abs() != choice.origin ) {
         return false;

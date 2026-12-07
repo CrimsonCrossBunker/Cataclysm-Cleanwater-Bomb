@@ -22,6 +22,7 @@
 #include "domains/systems/catacharset.h"
 #include "domains/character/character.h"
 #include "legacy_frontends/menus/character_ui.h"
+#include "legacy_frontends/menus/choice_spec_ui.h"
 #include "domains/character/character_modifier.h"
 #include "domains/systems/color.h"
 #include "domains/systems/coordinates.h"
@@ -1380,7 +1381,14 @@ static bool handle_player_display_action( Character &you, unsigned int &line,
         ui_info.invalidate_ui();
     } else if( action == "SELECT_TRAIT_VARIANT" ) {
         if( curtab == player_display_tab::traits ) {
-            const mutation_variant *var = traitslist[line].trait->pick_variant_menu();
+            const mutation_variant *var = nullptr;
+            if( you.world() != nullptr ) {
+                var = ccb::legacy_frontends::menus::run_with_interactive_choices( *you.world(), [&]() {
+                    return traitslist[line].trait->pick_variant_menu( you.world() );
+                } );
+            } else {
+                var = traitslist[line].trait->pick_variant_menu( nullptr );
+            }
             you.set_mut_variant( traitslist[line].trait, var );
             const std::string &varid = var == nullptr ? "" : var->id;
             traitslist[line].variant = varid;
@@ -1410,7 +1418,7 @@ static bool handle_player_display_action( Character &you, unsigned int &line,
                         }
                         break;
                     case 1:
-                        ccb::domains::character::disp_morale( you );
+                        character_ui::disp_morale( you );
                         break;
                     case 2:
                         ctxt.display_menu();
@@ -1455,7 +1463,7 @@ static bool handle_player_display_action( Character &you, unsigned int &line,
         show_proficiencies_window( you );
 
     } else if( action == "morale" ) {
-        ccb::domains::character::disp_morale( you  );
+        character_ui::disp_morale( you );
     } else if( action == "VIEW_BODYSTAT" ) {
         display_bodygraph( you );
     } else if( customize_character && action == "SWITCH_GENDER" ) {

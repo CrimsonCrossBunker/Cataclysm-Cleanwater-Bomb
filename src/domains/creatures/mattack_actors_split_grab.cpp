@@ -288,7 +288,7 @@ void pump_grab_animation_frame()
 {
     ccb::sim::session::invalidate_main_ui();
     ccb::sim::session::pump_input_events();
-    ccb::sim::prompts::redraw_invalidated_gameplay_ui();
+    ccb::sim::session::redraw_viewport();
     ccb::sim::session::refresh_display();
 }
 

@@ -53,6 +53,8 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
 #include "sim/prompts/prompt_port_registry.h"
+#include "sim/world/choice_session.h"
+#include "protocol/command.h"
 #include "sim/world/world_runtime.h"
 #include "domains/creatures/monexamine_split_internal.h"
 
@@ -76,12 +78,9 @@ static item_location pet_armor_loc( monster &z )
                z.get_volume() <= ccb::domains::items::get_pet_armor_max_vol( it );
     };
 
-    item_location selected;
-    const ccb::sim::WorldRuntime *const rt = z.world();
+    ccb::sim::WorldRuntime *const rt = z.world();
     cata_assert( rt != nullptr && rt->primary_avatar() != nullptr );
-    ccb::sim::prompts::inv_titled_filter_item_into( filter,
-            rt->u(), _( "Pet armor" ), -1, {}, selected );
-    return selected;
+    return pick_character_item_loc( rt, rt->u(), "monexamine::pet_armor", _( "Pet armor" ), filter );
 }
 
 bool add_armor( monster &z )
@@ -90,7 +89,9 @@ bool add_armor( monster &z )
     item_location loc = pet_armor_loc( z );
 
     if( !loc ) {
-        ccb::sim::messages::push( z.world(),  _( "Never mind." ) );
+        if( !is_choice_pending( z.world() ) ) {
+            ccb::sim::messages::push( z.world(),  _( "Never mind." ) );
+        }
         return true;
     }
 
@@ -184,12 +185,12 @@ void add_leash( monster &z )
         entries.push_back( { i++, true, -1, string_format( _( "Use %s" ), iter->tname() ) } );
     }
     const int index = choose_monexamine_menu(
+                          z.world(),
                           "monexamine::add_leash",
                           string_format( _( "Select an item to leash your %s with." ), z.get_name() ),
                           entries,
                           1 );
-    if( index == 0 || index == ccb::sim::prompts::PROMPT_CANCEL || index < 0 ||
-        index > static_cast<int>( rope_inv.size() ) ) {
+    if( index <= 0 || index > static_cast<int>( rope_inv.size() ) ) {
         return;
     }
     item_location rope_item = rope_inv[index - 1];
@@ -392,12 +393,12 @@ void insert_battery( monster &z )
         entries.push_back( { i++, true, -1, string_format( _( "Use %s" ), iter->tname() ) } );
     }
     const int index = choose_monexamine_menu(
+                          z.world(),
                           "monexamine::insert_battery",
                           string_format( _( "Select an battery to insert into your %s." ), z.get_name() ),
                           entries,
                           1 );
-    if( index == 0 || index == ccb::sim::prompts::PROMPT_CANCEL || index < 0 ||
-        index > static_cast<int>( bat_inv.size() ) ) {
+    if( index <= 0 || index > static_cast<int>( bat_inv.size() ) ) {
         return;
     }
     item_location &bat_item = bat_inv[index - 1];

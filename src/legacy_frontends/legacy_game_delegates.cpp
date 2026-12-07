@@ -1,4 +1,5 @@
 #include "legacy_frontends/game.h"
+#include "legacy_frontends/menus/choice_spec_ui.h"
 
 #include "domains/game/world_ops.h"
 #include "domains/savegame/savegame.h"
@@ -257,7 +258,12 @@ bool game::try_get_right_click_action( action_id &act, tripoint_bub_ms &mouse_ta
 bool game::try_get_left_click_action( action_id &act, const tripoint_bub_ms &mouse_target ) { return dgame::try_get_left_click_action( runtime(), act, mouse_target ); }
 bool game::is_game_over() { return dgame::is_game_over( runtime() ); }
 void game::bury_screen() const { dgame::bury_screen( runtime() ); }
-void game::death_screen() { dgame::death_screen( runtime() ); }
+void game::death_screen()
+{
+    ccb::legacy_frontends::menus::run_with_interactive_choices( runtime(), [&]() {
+        dgame::death_screen( runtime() );
+    } );
+}
 #if defined(__ANDROID__)
 void game::load_shortcuts( const cata_path &path ) { dgame::load_shortcuts( runtime(), path ); }
 void game::save_shortcuts( std::ostream &fout ) { dgame::save_shortcuts( runtime(), fout ); }

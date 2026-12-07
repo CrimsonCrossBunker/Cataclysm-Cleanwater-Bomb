@@ -32,7 +32,8 @@
 #include "domains/systems/json.h"
 #include "domains/systems/localized_comparator.h"
 #include "sim/scripting/domain_content_registries.h"
-#include "sim/prompts/gameplay_prompt_port.h"
+#include "protocol/command.h"
+#include "sim/world/choice_session.h"
 #include "sim/scripting/domain_script_port.h"
 #include "domains/systems/magic_enchantment.h"
 #include "domains/systems/memory_fast.h"
@@ -624,34 +625,40 @@ const mutation_variant *mutation_branch::variant( const std::string &id ) const
     return &iter->second;
 }
 
-const mutation_variant *mutation_branch::pick_variant_menu() const
+const mutation_variant *mutation_branch::pick_variant_menu(
+    ccb::sim::WorldRuntime *const world ) const
 {
     if( variants.empty() ) {
         return nullptr;
     }
-    ccb::sim::prompts::PromptMenuConfig cfg;
-    cfg.allow_cancel = false;
-    cfg.desc_enabled = true;
-    cfg.text = string_format( _( "Pick variant for: %s" ), name() );
     std::vector<const mutation_variant *> options;
     options.reserve( variants.size() );
     for( const std::pair<const std::string, mutation_variant> &var : variants ) {
         options.emplace_back( &var.second );
     }
-    std::vector<ccb::sim::prompts::PromptMenuOption> menu_opts;
+    std::vector<ccb::protocol::ChoiceOption> menu_opts;
     menu_opts.reserve( options.size() );
-    for( size_t i = 0; i < options.size(); ++i ) {
-        menu_opts.push_back( { static_cast<int>( i ), options[i]->id,
-                               name( options[i]->id ), true, -1,
-                               desc( options[i]->id ) } );
+    for( const mutation_variant *var : options ) {
+        menu_opts.push_back( { var->id, name( var->id ), true } );
     }
-    const int ret = ccb::sim::prompts::choose_gameplay_menu(
-                        "mutation_branch::pick_variant_menu", cfg, menu_opts );
-    if( ret < 0 || static_cast<size_t>( ret ) >= options.size() ) {
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                world,
+                ccb::protocol::ChoiceSpec::select_one(
+                    "mutation_branch::pick_variant_menu",
+                    string_format( _( "Pick variant for: %s" ), name() ),
+                    std::move( menu_opts ), false ) );
+    if( ans == nullptr ) {
+        if( world != nullptr && ccb::sim::active_choice_session( world ) != nullptr ) {
+            return nullptr;
+        }
+        return options.front();
+    }
+    if( ans->cancelled || !ans->selected_index || *ans->selected_index < 0 ||
+        static_cast<size_t>( *ans->selected_index ) >= options.size() ) {
         return options.front();
     }
 
-    return options[ret];
+    return options[*ans->selected_index];
 }
 
 const std::vector<mutation_branch> &mutation_branch::get_all()

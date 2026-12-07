@@ -1,6 +1,7 @@
 #include "domains/combat/sling.h"
 #include "sim/session/viewport_presentation_port.h"
-#include "sim/prompts/inventory_prompt_port.h"
+#include "protocol/command.h"
+#include "sim/world/choice_session.h"
 
 #include <algorithm>
 #include <cmath>
@@ -248,8 +249,9 @@ void aim_sling( Character &who )
             *wr, ccb::protocol::world_coord{ pos.x(), pos.y(), pos.z() }, "prepare" );
         return;
     }
+    bool awaiting_choice = false;
     const on_out_of_scope cancel_preparation( [&]() {
-        if( client_mode &&
+        if( !awaiting_choice && client_mode &&
             mp_hooks->client_firearm_phase( *wr ) == ccb::sim::session::FirearmViewPhase::aiming ) {
             mp_hooks->client_cancel_firearm_activity( *wr, false );
             mp_hooks->client_finish_firearm_activity( *wr );
@@ -276,8 +278,30 @@ void aim_sling( Character &who )
         return loc->typeId() != ammo->typeId();
     } );
     if( multiple_types ) {
-        ammo = item_location();
-        ccb::sim::prompts::inv_titled_filter_item_into( is_sling_ammunition, who, _( "Select sling ammunition" ), -1, {}, ammo );
+        std::vector<ccb::protocol::ChoiceOption> opts;
+        opts.reserve( candidates.size() );
+        for( size_t i = 0; i < candidates.size(); ++i ) {
+            opts.push_back( {
+                std::to_string( i ),
+                candidates[i]->display_name(),
+                true
+            } );
+        }
+        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                    wr, ccb::protocol::ChoiceSpec::select_one(
+                        "combat::sling_ammo", _( "Select sling ammunition" ), std::move( opts ), true ) );
+        if( ans == nullptr ) {
+            if( ccb::sim::active_choice_session( wr ) != nullptr &&
+                ccb::sim::active_choice_session( wr )->has_pending_choice() ) {
+                awaiting_choice = true;
+            }
+            return;
+        }
+        if( ans->cancelled || !ans->selected_index || *ans->selected_index < 0 ||
+            static_cast<size_t>( *ans->selected_index ) >= candidates.size() ) {
+            return;
+        }
+        ammo = candidates[static_cast<size_t>( *ans->selected_index )];
     }
     if( !ammo ) {
         return;
@@ -294,7 +318,10 @@ void aim_sling( Character &who )
     ccb::sim::session::temp_exit_fullscreen();
     const target_handler::trajectory trajectory = target_handler::mode_sling( who, round,
             sling_launch_moves( who, ammo ) );
-    if( client_mode ) {
+    if( ccb::sim::active_choice_session( wr ) != nullptr &&
+        ccb::sim::active_choice_session( wr )->has_pending_choice() ) {
+        awaiting_choice = true;
+    } else if( client_mode ) {
         if( !trajectory.empty() ) {
             cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
             const map &here = wr->current_map();

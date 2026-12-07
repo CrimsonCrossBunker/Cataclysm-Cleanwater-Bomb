@@ -97,8 +97,7 @@ void achievement_attained( const ccb::sim::WorldRuntime *const rt,
             message += "\n";
             message += colorize( _( "Achievement completion popups can be\nconfigured via the "
                                     "Interface options" ), c_dark_gray );
-            ( void )ccb::sim::prompts::notify_gameplay_popup( "game::achievement_attained",
-                    message );
+            ccb::sim::messages::push( rt, m_good, "%s", message );
         }
     }
     if( rt != nullptr && rt->events() != nullptr ) {

@@ -29,6 +29,8 @@
 #include "domains/creatures/creature_tracker.h"
 #include "domains/map/current_map.h"
 #include "sim/prompts/vehicle_map_prompt_port.h"
+#include "protocol/command.h"
+#include "sim/world/choice_session.h"
 #include "domains/systems/enums.h"
 #include "domains/systems/event_bus.h"
 #include "domains/systems/flexbuffer_json-inl.h"
@@ -209,12 +211,17 @@ void peek( ccb::sim::WorldRuntime &wr )
     ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
     map &here = wr.current_map();
     const tripoint_abs_ms origin = sw.u.pos_abs();
-    const std::optional<ccb::protocol::world_coord> p_wc =
-        ccb::sim::prompts::choose_direction_delta( _( "Peek where?" ), true );
-    if( !p_wc || sw.u.pos_abs() != origin ) {
+    ccb::protocol::ChoiceSpec peek_spec = ccb::protocol::ChoiceSpec::target_coord(
+                                              "game::peek_dir", _( "Peek where?" ) );
+    peek_spec.prompt_key = "relative_dir";
+    const ccb::protocol::ChoiceAnswer *const peek_ans = ccb::sim::ChoiceSession::query_active(
+            &wr, std::move( peek_spec ) );
+    if( peek_ans == nullptr || peek_ans->cancelled || !peek_ans->target_coord ||
+        sw.u.pos_abs() != origin ) {
         return;
     }
-    const std::optional<tripoint_rel_ms> p( tripoint_rel_ms( p_wc->x, p_wc->y, p_wc->z ) );
+    const std::optional<tripoint_rel_ms> p( tripoint_rel_ms(
+            peek_ans->target_coord->x, peek_ans->target_coord->y, peek_ans->target_coord->z ) );
     if( p->z() != 0 ) {
         if( wr.mp_hooks() != nullptr &&
             wr.mp_hooks()->client_query_peek( wr, p->z() ) ) {
@@ -332,67 +339,68 @@ void display_toggle_overlay( ccb::sim::WorldRuntime &wr, const action_id action 
 void display_visibility( ccb::sim::WorldRuntime &wr )
 {
     ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
-    if( use_tiles ) {
+    if( display_overlay_state( wr, ACTION_DISPLAY_VISIBILITY ) ) {
         display_toggle_overlay( wr, ACTION_DISPLAY_VISIBILITY );
-        if( display_overlay_state( wr, ACTION_DISPLAY_VISIBILITY ) ) {
-            std::vector< tripoint_bub_ms > locations;
-            std::vector<std::string> labels;
-            labels.emplace_back( _( "You" ) );
-            locations.emplace_back( sw.u.pos_bub() ); // add player first.
-            for( const Creature &critter : all_creatures( wr ) ) {
-                if( &critter == &sw.u ) {
-                    continue;
-                }
-                labels.emplace_back( critter.disp_name() );
-                locations.emplace_back( critter.pos_bub() );
+        return;
+    }
+    if( use_tiles ) {
+        std::vector<tripoint_bub_ms> locations;
+        std::vector<ccb::protocol::ChoiceOption> opts;
+        opts.push_back( { "0", _( "You" ), true } );
+        locations.emplace_back( sw.u.pos_bub() ); // add player first.
+        for( const Creature &critter : all_creatures( wr ) ) {
+            if( &critter == &sw.u ) {
+                continue;
             }
-
-            std::vector<ccb::protocol::world_coord> loc_coords;
-            loc_coords.reserve( locations.size() );
-            for( const tripoint_bub_ms &pt : locations ) {
-                loc_coords.push_back( { pt.x(), pt.y(), pt.z() } );
-            }
-            const int chosen_ret = ccb::sim::prompts::choose_gameplay_point_menu(
-                                       "game::display_visibility", _( "Display visibility" ),
-                                       labels, loc_coords );
-            if( chosen_ret >= 0 && static_cast<size_t>( chosen_ret ) < locations.size() ) {
-                Creature *creature = wr.creatures()->creature_at<Creature>( locations[chosen_ret] );
-                sw.displaying_visibility_creature = creature;
-            }
-        } else {
-            const std::string msg = _( "No support for curses mode" );
-            if( ccb::sim::prompts::notify_gameplay_popup( "game::display_visibility_curses",
-                    msg ) ) {
-                ccb::sim::messages::push( &wr,  m_info, "%s", msg );
-            }
-            sw.displaying_visibility_creature = nullptr;
+            opts.push_back( { std::to_string( locations.size() ), critter.disp_name(), true } );
+            locations.emplace_back( critter.pos_bub() );
         }
+
+        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                &wr,
+                ccb::protocol::ChoiceSpec::select_one(
+                    "game::display_visibility", _( "Display visibility" ), std::move( opts ) ) );
+        if( ans == nullptr ) {
+            return;
+        }
+        display_toggle_overlay( wr, ACTION_DISPLAY_VISIBILITY );
+        if( !ans->cancelled && ans->selected_index && *ans->selected_index >= 0 &&
+            static_cast<size_t>( *ans->selected_index ) < locations.size() ) {
+            Creature *creature = wr.creatures()->creature_at<Creature>(
+                                     locations[*ans->selected_index] );
+            sw.displaying_visibility_creature = creature;
+        }
+    } else {
+        display_toggle_overlay( wr, ACTION_DISPLAY_VISIBILITY );
+        ccb::sim::messages::push( &wr, m_info, "%s", _( "No support for curses mode" ) );
+        sw.displaying_visibility_creature = nullptr;
     }
 }
 void display_lighting( ccb::sim::WorldRuntime &wr )
 {
     ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
-    if( use_tiles ) {
+    if( display_overlay_state( wr, ACTION_DISPLAY_LIGHTING ) ) {
         display_toggle_overlay( wr, ACTION_DISPLAY_LIGHTING );
-        if( !display_overlay_state( wr, ACTION_DISPLAY_LIGHTING ) ) {
+        return;
+    }
+    if( use_tiles ) {
+        std::vector<ccb::protocol::ChoiceOption> opts = {
+            { "0", "Global lighting conditions", true }
+        };
+        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                &wr,
+                ccb::protocol::ChoiceSpec::select_one(
+                    "game::display_lighting", _( "Display lighting" ), std::move( opts ), true ) );
+        if( ans == nullptr ) {
             return;
         }
-        std::vector<std::string> lighting_menu_strings{
-            "Global lighting conditions"
-        };
-
-        const int chosen_ret = ccb::sim::prompts::choose_gameplay_label(
-                                   "game::display_lighting", _( "Display lighting" ),
-                                   lighting_menu_strings, {}, true );
-        if( ( chosen_ret >= 0 ) &&
-            ( static_cast<size_t>( chosen_ret ) < lighting_menu_strings.size() ) ) {
-            sw.displaying_lighting_condition = chosen_ret;
+        display_toggle_overlay( wr, ACTION_DISPLAY_LIGHTING );
+        if( !ans->cancelled && ans->selected_index && *ans->selected_index == 0 ) {
+            sw.displaying_lighting_condition = 0;
         }
     } else {
-        const std::string msg = _( "No support for curses mode" );
-        if( ccb::sim::prompts::notify_gameplay_popup( "game::display_lighting_curses", msg ) ) {
-            ccb::sim::messages::push( &wr,  m_info, "%s", msg );
-        }
+        display_toggle_overlay( wr, ACTION_DISPLAY_LIGHTING );
+        ccb::sim::messages::push( &wr, m_info, "%s", _( "No support for curses mode" ) );
     }
 }
 

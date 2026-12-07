@@ -211,8 +211,8 @@ bool load( ccb::sim::WorldRuntime &wr, const save_t &name )
     const bool recovering_transition = save_snapshot::dimension_transition_pending( worldpath );
     if( recovering_transition ) {
         if( wr.mp_hooks() != nullptr && wr.mp_hooks()->is_client_mode( wr ) ) {
-            ccb::sim::prompts::notify_gameplay_popup(
-                "game_io::dimension_transition",
+            ccb::sim::messages::push(
+                &wr, m_info, "%s",
                 _( "Load this character in single-player first to recover an interrupted dimension transition." ) );
             return false;
         }
@@ -373,8 +373,8 @@ bool save_maps( ccb::sim::WorldRuntime &wr )
         wr.submaps()->save( false, resident ); // can throw
         return true;
     } catch( const std::exception &err ) {
-        ccb::sim::prompts::notify_gameplay_popup(
-            "game_io::save_maps_failed",
+        ccb::sim::messages::push(
+            &wr, m_info, "%s",
             string_format( _( "Failed to save the maps: %s" ), err.what() ) );
         return false;
     }
@@ -627,8 +627,7 @@ bool save( ccb::sim::WorldRuntime &wr )
         if( script_port.is_enabled() ) {
             script_port.after_save( false, "I/O failure while saving game" );
         }
-        ccb::sim::prompts::notify_gameplay_popup(
-            "game_io::save_player_data_failed", _( "Failed to save game data" ) );
+        ccb::sim::messages::push( &wr, m_info, "%s", _( "Failed to save game data" ) );
         return false;
     }
 }

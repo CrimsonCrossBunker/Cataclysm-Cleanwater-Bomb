@@ -48,9 +48,12 @@
 #include "domains/map/map_iterator.h"
 #include "domains/map/map_selector.h"
 #include "domains/systems/memory_fast.h"
+#include "domains/systems/messages.h"
 #include "domains/systems/output_text.h"
 #include "domains/systems/path_info.h"
 #include "domains/character/player_control.h"
+#include "protocol/command.h"
+#include "sim/world/choice_session.h"
 #include "domains/systems/string_formatter.h"
 #include "domains/systems/study_zone_ui.h"
 #include "domains/dialogue/talker.h"
@@ -221,20 +224,31 @@ zone_data *zone_manager::add( const std::string &name, const zone_type_id &type,
         optional_vpart_position const vp = here->veh_at( here->get_bub( start ) );
         if( vp && vp->vehicle().get_owner() == fac && vp.cargo() ) {
             // TODO:Allow for loot zones on vehicles to be larger than 1x1
-            if( start == end &&
-                ( silent || ccb::sim::prompts::confirm_gameplay_yn(
-                      "clzones::bind_vehicle_cargo",
-                      _( "Bind this zone to the cargo part here?" ) ) ) ) {
-                // TODO: refactor zone options for proper validation code
-                if( !silent &&
-                    ( type == zone_type_FARM_PLOT || type == zone_type_CONSTRUCTION_BLUEPRINT ) ) {
-                    ccb::sim::prompts::notify_gameplay_popup(
-                        "clzones::invalid_vehicle_zone",
-                        _( "You cannot add that type of zone to a vehicle." ) );
-                    return nullptr;
+            if( start == end ) {
+                bool bind_vehicle = silent;
+                if( !silent ) {
+                    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                            world(),
+                            ccb::protocol::ChoiceSpec::confirm(
+                                "clzones::bind_vehicle_cargo",
+                                _( "Bind this zone to the cargo part here?" ), false ) );
+                    if( ans == nullptr ) {
+                        return nullptr;
+                    }
+                    bind_vehicle = !ans->cancelled && ans->confirmed;
                 }
+                if( bind_vehicle ) {
+                    // TODO: refactor zone options for proper validation code
+                    if( !silent &&
+                        ( type == zone_type_FARM_PLOT || type == zone_type_CONSTRUCTION_BLUEPRINT ) ) {
+                        ccb::sim::messages::push(
+                            world(), m_info, "%s",
+                            _( "You cannot add that type of zone to a vehicle." ) );
+                        return nullptr;
+                    }
 
-                return create_vehicle_loot_zone( vp->vehicle(), vp->mount_pos3(), new_zone, pmap );
+                    return create_vehicle_loot_zone( vp->vehicle(), vp->mount_pos3(), new_zone, pmap );
+                }
             }
         }
     }
@@ -339,8 +353,8 @@ void zone_manager::swap( zone_data &a, zone_data &b )
     if( a.get_is_vehicle() || b.get_is_vehicle() ) {
         //Current swap mechanic will change which vehicle the zone is on
         // TODO: track and update vehicle zone priorities?
-        ccb::sim::prompts::notify_gameplay_popup(
-            "clzones::swap_vehicle_zone",
+        ccb::sim::messages::push(
+            world(), m_info, "%s",
             _( "You cannot change the order of vehicle loot zones." ) );
         return;
     }

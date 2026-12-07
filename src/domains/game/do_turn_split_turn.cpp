@@ -3,7 +3,7 @@
 #include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
 
-#include "sim/session/sound_frontend_port.h"
+#include "sim/session/viewport_presentation_port.h"
 #include "sim/world/world_session_hooks.h"
 #include "domains/systems/translation.h"
 

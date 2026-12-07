@@ -83,6 +83,7 @@
 #include "domains/systems/ret_val.h"
 #include "domains/systems/rng.h"
 #include "domains/systems/safe_reference.h"
+#include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
 #include "domains/systems/sounds.h"
 #include "domains/systems/string_formatter.h"
@@ -571,12 +572,19 @@ bool activate_remote_and_other_bionic( const bionic_activation_ctx &ctx, bionic 
                               get_local_windchill( weatherPoint.temperature, weatherPoint.humidity, windpower ) ) );
         ch.add_msg_if_player( m_info, _( "Wind Direction: From the %s." ), get_dirstring( weather.winddirection ) );
     } else if( bio.id == bio_remote ) {
-        ctx.add_msg_activate( bio );
         if( ctx.choices ) {
+            ctx.add_msg_activate( bio );
             const bool executed = execute_bionic_remote_choices( ch, ctx.activation_uid, *ctx.choices );
             return ctx.finish_activation() && executed;
         }
-        int choice = ccb::internal::bionics_split::prompt_bio_remote_choice();
+        const int choice = ccb::internal::bionics_split::prompt_bio_remote_choice( ch.world() );
+        if( ch.world() != nullptr && ccb::sim::active_choice_session( ch.world() ) != nullptr &&
+            ccb::sim::active_choice_session( ch.world() )->has_pending_choice() ) {
+            ctx.refund_power();
+            bio.powered = false;
+            return false;
+        }
+        ctx.add_msg_activate( bio );
         if( choice >= 0 && choice <= 1 ) {
             item ctr = item( choice == 0 ? itype_remotevehcontrol : itype_radiocontrol, calendar::turn_zero );
             ctr.charges = units::to_kilojoule( ch.get_power_level() );

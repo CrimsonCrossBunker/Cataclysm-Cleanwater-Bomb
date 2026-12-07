@@ -6,6 +6,7 @@
 #include "game.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "legacy_frontends/input/avatar_action_ui.h"
+#include "legacy_frontends/menus/character_ui.h"
 #include "legacy_frontends/menus/choice_spec_ui.h"
 #include "sim/session/viewport_presentation_port.h"
 #include "sim/prompts/session_prompt_port.h"
@@ -236,7 +237,7 @@ std::optional<bool> do_regular_action_client_mp_common( game &g_inst, action_id 
             return std::nullopt;
         }
         if( act == ACTION_MORALE ) {
-            ccb::domains::character::disp_morale( player_character );
+            character_ui::disp_morale( player_character );
             return false;
         }
 
@@ -355,7 +356,9 @@ std::optional<bool> do_regular_action_client_mp_common( game &g_inst, action_id 
                     return true;
                 }
                 if( person != nullptr && !person->is_enemy() ) {
-                    g_inst.npc_menu( *person );
+                    ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+                        g_inst.npc_menu( *person );
+                    } );
                     return true;
                 }
                 const monster *mon = target->as_monster();
@@ -393,7 +396,9 @@ std::optional<bool> do_regular_action_client_mp_common( game &g_inst, action_id 
         }
         if( act == ACTION_PAUSE ) {
             if( player_character.mind().activity && player_character.mind().activity.is_interruptible_with_kb() ) {
-                g->cancel_activity_query( _( "Confirm:" ) );
+                ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+                    g->cancel_activity_query( _( "Confirm:" ) );
+                } );
                 return true;
             }
             mp_dispatch( R"({"type":"action","action":"wait"})" );

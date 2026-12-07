@@ -1,5 +1,4 @@
 #include "domains/systems/type_id.h"
-#include "sim/prompts/inventory_prompt_port.h"
 #include <algorithm>
 #include <cmath>
 #include <memory>
@@ -23,7 +22,6 @@
 #include "domains/npc/faction.h"
 #include "domains/items/game_inventory.h"
 #include "domains/dialogue/talker_npc_split_internal.h"
-#include "sim/prompts/gameplay_prompt_port.h"
 #include "domains/items/item_location.h"
 #include "domains/items/item_source.h"
 #include "domains/items/itype.h"

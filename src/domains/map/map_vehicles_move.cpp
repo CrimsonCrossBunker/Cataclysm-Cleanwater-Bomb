@@ -650,7 +650,7 @@ void finalize_vehicle_move( map &map_self, vehicle &veh, Character *player_chara
     if( player_character != nullptr && !player_character->mind().activity &&
         ( seen || sees_veh( *player_character, veh, true ) ) ) {
         ccb::sim::session::invalidate_main_ui();
-        ccb::sim::prompts::redraw_invalidated_gameplay_ui();
+        ccb::sim::session::redraw_viewport();
         handle_key_blocking_activity();
     }
 }

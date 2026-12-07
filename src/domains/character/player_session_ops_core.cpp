@@ -34,11 +34,9 @@
 #include "domains/systems/overmapbuffer.h"
 #include "domains/character/player_control.h"
 #include "domains/character/player_identity.h"
-#include "sim/prompts/gameplay_prompt_port.h"
-#include "sim/prompts/inventory_prompt_port.h"
-#include "sim/prompts/session_prompt_port.h"
+#include "protocol/command.h"
+#include "sim/world/choice_session.h"
 #include "sim/scripting/domain_script_port.h"
-#include "sim/session/legacy_runtime_bridge.h"
 #include "sim/world/world_runtime.h"
 #include "domains/systems/string_formatter.h"
 #include "domains/dialogue/talker.h"
@@ -153,7 +151,7 @@ const player_id &get_player_id( const Character &who )
 
 void assign_new_player_id( Character &who )
 {
-    const auto replay_identity = ccb::sim::session::next_replay_profile_identity( get_save_id( who ) );
+    const auto replay_identity = ccb::domains::character::next_replay_profile_identity( get_save_id( who ) );
     player_session( who ).local_player_id =
         replay_identity ? player_id( *replay_identity ) : create_player_id();
 }
@@ -235,30 +233,29 @@ void control_npc_menu( Character &who, const bool debug )
         }
     }
     if( followers.empty() ) {
-        const std::string msg = _( "There's no one to take control of!" );
-        if( ccb::sim::prompts::notify_gameplay_popup( "avatar::control_npc_menu", msg ) ) {
-            ccb::sim::messages::push( who.world(), m_info, "%s", msg );
-        }
+        ccb::sim::messages::push( who.world(), m_info, "%s",
+                                  _( "There's no one to take control of!" ) );
         return;
     }
-    std::vector<ccb::sim::prompts::PromptMenuOption> options;
+    std::vector<ccb::protocol::ChoiceOption> options;
     options.reserve( followers.size() );
     for( size_t i = 0; i < followers.size(); ++i ) {
-        options.emplace_back(
-            static_cast<int>( i ),
+        options.push_back( {
             std::to_string( followers[i]->getID().get_value() ),
             followers[i]->get_name(),
             true
-        );
+        } );
     }
-    ccb::sim::prompts::PromptMenuConfig cfg;
-    cfg.title = _( "Take control of follower" );
-    const int choice = ccb::sim::prompts::choose_gameplay_menu(
-                           "avatar::control_npc_menu", cfg, options );
-    if( choice < 0 || static_cast<size_t>( choice ) >= followers.size() ) {
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                who.world(),
+                ccb::protocol::ChoiceSpec::select_one(
+                    "avatar::control_npc_menu", _( "Take control of follower" ),
+                    std::move( options ), true ) );
+    if( ans == nullptr || ans->cancelled || !ans->selected_index || *ans->selected_index < 0 ||
+        static_cast<size_t>( *ans->selected_index ) >= followers.size() ) {
         return;
     }
-    control_npc( who, *followers[choice], debug );
+    control_npc( who, *followers[*ans->selected_index], debug );
 }
 
 diary *get_avatar_diary( Character &who )
@@ -400,6 +397,8 @@ bool &aim_cache_dirty( const Character &who )
 
 std::optional<item::reload_option> select_unambiguous_ammo( Character &you,
         const item_location &loc, bool empty );
+item::reload_option select_ammo_via_choice_session( Character &you,
+        const item_location &loc, bool prompt, bool empty );
 
 } // namespace ccb::domains::character
 
@@ -489,20 +488,6 @@ void Character::translocate( const std::set<tripoint_bub_ms> &targets )
     ps->translocators.translocate( *wr, targets );
 }
 
-void Character::power_bionics()
-{
-    if( mind_.player_session != nullptr ) {
-        ccb::sim::prompts::show_power_bionics( *this );
-    }
-}
-
-void Character::power_mutations()
-{
-    if( mind_.player_session != nullptr ) {
-        ccb::sim::prompts::show_power_mutations( *this );
-    }
-}
-
 void Character::register_follower( const character_id &id )
 {
     if( auto *const ps = mind_.player_session_ptr() ) {
@@ -565,9 +550,7 @@ item::reload_option Character::select_ammo( const item_location &base, bool prom
             return *unambiguous;
         }
     }
-    item::reload_option selected;
-    ccb::sim::prompts::inv_select_ammo_into( *this, base, prompt, empty, selected );
-    return selected;
+    return ccb::domains::character::select_ammo_via_choice_session( *this, base, prompt, empty );
 }
 
 namespace
@@ -632,39 +615,33 @@ bool Character::invoke_item( item *used, const tripoint_bub_ms &pt,
     }
 
     const std::string prompt_text = string_format( _( "What to do with your %s?" ), used->tname() );
-    std::vector<ccb::sim::prompts::PromptMenuOption> options;
+    std::vector<ccb::protocol::ChoiceOption> options;
     options.reserve( num_methods + ( lua_only ? 1 : 0 ) + ( has_relic ? 1 : 0 ) );
-    int idx = 0;
-    bool any_desc = false;
     for( const auto &e : use_methods ) {
         const auto res = e.second.can_call( *this, *used, pt );
-        any_desc = any_desc || !res.str().empty();
-        options.emplace_back( idx++, e.first, e.second.get_name(), res.success(), -1, res.str() );
+        options.push_back( { e.first, e.second.get_name(), res.success() } );
     }
     if( lua_only ) {
-        any_desc = true;
-        options.emplace_back(
-            idx++, "lua_scripted", _( "Use scripted action" ), true, -1,
-            _( "Run the Lua action registered for this item." ) );
+        options.push_back( { "lua_scripted", _( "Use scripted action" ), true } );
     }
     if( has_relic ) {
-        any_desc = true;
-        options.emplace_back( idx++, "use_relic", _( "Use relic" ), true, -1,
-                              _( "Activate this relic." ) );
+        options.push_back( { "use_relic", _( "Use relic" ), true } );
     }
-    ccb::sim::prompts::PromptMenuConfig cfg;
-    cfg.text = prompt_text;
-    cfg.hilight_disabled = true;
-    cfg.desc_enabled = any_desc;
-    const int choice = ccb::sim::prompts::choose_gameplay_menu(
-                           "Character::invoke_item", cfg, options );
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                world(),
+                ccb::protocol::ChoiceSpec::select_one(
+                    "Character::invoke_item", prompt_text, std::move( options ), true ) );
+    if( ans == nullptr || ans->cancelled || !ans->selected_index || *ans->selected_index < 0 ) {
+        return false;
+    }
+    const int choice = *ans->selected_index;
     if( has_relic && choice == num_methods + ( lua_only ? 1 : 0 ) ) {
         return ccb::domains::items::use_relic( *used, *this, pt );
     }
     if( lua_only && choice == num_methods ) {
         return invoke_lua_item_use( *this, used, pt, pre_obtain_moves );
     }
-    if( choice < 0 || choice >= num_methods ) {
+    if( choice >= num_methods ) {
         return false;
     }
 

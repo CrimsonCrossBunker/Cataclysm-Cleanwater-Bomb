@@ -1,5 +1,7 @@
 #include "domains/character/bionic_activation.h"
-#include "sim/prompts/session_prompt_port.h"
+#include "domains/character/martial_style_selection.h"
+#include "protocol/command.h"
+#include "sim/world/choice_session.h"
 
 #include <utility>
 
@@ -10,7 +12,6 @@
 #include "domains/character/bionic_water_activity.h"
 #include "activities/remote_vehicle_activity.h"
 #include "domains/iuse/iuse.h"
-#include "sim/prompts/gameplay_prompt_port.h"
 #include "domains/systems/rng.h"
 #include "domains/systems/units.h"
 #include "domains/systems/cata_assert.h"
@@ -30,7 +31,6 @@
 #include "domains/systems/translations.h"
 #include "domains/character/char_bionics_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
-#include "sim/prompts/vehicle_map_prompt_port.h"
 
 bool bionic_requires_adjacent_target( const bionic_id &id )
 {
@@ -120,12 +120,19 @@ std::optional<bionic_activation_choices> query_bionic_activation_choices(
 {
     if( bio.id == bionic_id( "bio_remote" ) ) {
         const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( who.world() ) );
-        const int function = ccb::sim::prompts::choose_gameplay_label(
-                                 "bionic_activation::bio_remote", _( "Perform which function:" ),
-        { _( "Control vehicle" ), _( "RC radio" ) } );
-        if( function < 0 || function > 1 ) {
+        const std::vector<ccb::protocol::ChoiceOption> opts = {
+            { "0", _( "Control vehicle" ), true },
+            { "1", _( "RC radio" ), true }
+        };
+        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                    who.world(),
+                    ccb::protocol::ChoiceSpec::select_one(
+                        "bionic_activation::bio_remote", _( "Perform which function:" ), opts, true ) );
+        if( ans == nullptr || ans->cancelled || !ans->selected_index || *ans->selected_index < 0 ||
+            *ans->selected_index > 1 ) {
             return std::nullopt;
         }
+        const int function = *ans->selected_index;
         bionic_activation_choices result;
         item controller( itype_id( function == 0 ? "remotevehcontrol" : "radiocontrol" ),
                          calendar::turn_zero );
@@ -166,12 +173,16 @@ std::optional<bionic_activation_choices> query_bionic_activation_choices(
     }
     if( bio.id == bionic_id( "bio_cqb" ) ) {
         bionic_activation_choices result;
-        const std::optional<ccb::sim::prompts::MartialStyleChoiceDto> dto =
-            ccb::sim::prompts::query_martial_style_choice_dto( who, bio.get_uid() );
-        result.martial_style = dto.has_value()
-                               ? martial_style_choice{
-                                     static_cast<martial_style_action>( dto->action ),
-                                     matype_id( dto->style_id ) }
+        bool cancelled = false;
+        const std::optional<martial_style_choice> picked =
+            query_martial_style_choice_session( who, bio.get_uid(), &cancelled );
+        if( !picked.has_value() && !cancelled &&
+            ccb::sim::active_choice_session( who.world() ) != nullptr &&
+            ccb::sim::active_choice_session( who.world() )->has_pending_choice() ) {
+            return std::nullopt;
+        }
+        result.martial_style = picked.has_value()
+                               ? *picked
                                : martial_style_choice{ martial_style_action::cancel, matype_id() };
         return result;
     }
@@ -182,18 +193,22 @@ std::optional<bionic_activation_choices> query_bionic_activation_choices(
     ccb::sim::WorldRuntime *const wr = who.world();
     cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
     map &here = wr->current_map();
-    const auto target = type == bionic_id( "bio_lockpick" ) ?
-                        query_adjacent_tool_target( adjacent_tool_action::lockpick, who, here,
-                                null_item_reference() ) :
-    [&]() -> std::optional<tripoint_abs_ms> {
-        const tripoint_bub_ms origin = who.pos_bub();
-        const std::optional<ccb::protocol::world_coord> selected =
-            ccb::sim::prompts::choose_adjacent_tile_from(
-                { origin.x(), origin.y(), origin.z() },
-                type == bionic_id( "bio_lighter" ) ? _( "Start a fire where?" ) : _( "Create an EMP where?" ) );
-        return selected ? std::make_optional( here.get_abs( tripoint_bub_ms( selected->x, selected->y,
-                                              selected->z ) ) ) : std::nullopt;
-    }();
+    std::optional<tripoint_abs_ms> target;
+    if( type == bionic_id( "bio_lockpick" ) ) {
+        target = query_adjacent_tool_target( adjacent_tool_action::lockpick, who, here,
+                                             null_item_reference() );
+    } else {
+        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                    wr, ccb::protocol::ChoiceSpec::target_coord(
+                        type == bionic_id( "bio_lighter" ) ? "bionic_activation::bio_lighter" :
+                        "bionic_activation::bio_emp",
+                        type == bionic_id( "bio_lighter" ) ? _( "Start a fire where?" ) :
+                        _( "Create an EMP where?" ),
+                        {}, true ) );
+        if( ans != nullptr && !ans->cancelled && ans->confirmed && ans->target_coord.has_value() ) {
+            target = tripoint_abs_ms( ans->target_coord->x, ans->target_coord->y, ans->target_coord->z );
+        }
+    }
     return target ? std::make_optional( bionic_activation_choices{ target } ) : std::nullopt;
 }
 

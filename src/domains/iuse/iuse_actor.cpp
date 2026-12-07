@@ -1,5 +1,6 @@
 #include "domains/iuse/iuse_actor.h"
-#include "sim/prompts/inventory_prompt_port.h"
+#include "protocol/command.h"
+#include "sim/world/choice_session.h"
 
 #include <cstdint>
 
@@ -67,7 +68,6 @@
 #include "domains/items/item_pocket.h"
 #include "domains/items/item_transformation.h"
 #include "domains/items/itype.h"
-#include "sim/prompts/item_prompt_port.h"
 #include "domains/systems/localized_comparator.h"
 #include "domains/systems/magic.h"
 #include "domains/systems/magic_enchantment.h"
@@ -116,7 +116,6 @@
 #include "domains/worldgen/weather.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_combat_ops.h"
-#include "sim/prompts/vehicle_map_prompt_port.h"
 #include "sim/world/world_runtime.h"
 
 static const material_id material_bone( "bone" );
@@ -189,16 +188,22 @@ bool inscribe_actor::item_inscription( item &tool, item &cut,
     };
 
     const std::string meaning_title = string_format( _( "%s meaning?" ), verb );
-    const std::vector<ccb::sim::prompts::PromptMenuOption> meaning_options = {
-        { INSCRIPTION_LABEL, "label", _( "It's a label" ), true },
-        { INSCRIPTION_NOTE, "note", _( "It's a note" ), true },
+    const std::vector<ccb::protocol::ChoiceOption> meaning_options = {
+        { "label", _( "It's a label" ), true },
+        { "note", _( "It's a note" ), true },
     };
-    const int inscription_ret = ccb::sim::prompts::choose_item_menu(
-                                    "iuse_actor::inscribe_meaning", meaning_title, meaning_options, true );
+    ccb::sim::WorldRuntime *const wr = const_cast<ccb::sim::WorldRuntime *>( world );
+    const ccb::protocol::ChoiceAnswer *const meaning_ans = ccb::sim::ChoiceSession::query_active(
+                wr,
+                ccb::protocol::ChoiceSpec::select_one(
+                    "iuse_actor::inscribe_meaning", meaning_title, meaning_options ) );
+    if( !meaning_ans || meaning_ans->cancelled || !meaning_ans->selected_index ) {
+        return false;
+    }
 
     std::string carving;
     std::string carving_tool;
-    switch( inscription_ret ) {
+    switch( *meaning_ans->selected_index ) {
         case INSCRIPTION_LABEL:
             carving = "item_label";
             carving_tool = "item_label_tool";
@@ -219,13 +224,14 @@ bool inscribe_actor::item_inscription( item &tool, item &cut,
 
     const std::string default_text = hasnote ? cut.get_var( carving ) : std::string();
     const std::string prompt_label = string_format( _( "%s what?" ), verb );
-    const std::optional<std::string> input = ccb::sim::prompts::prompt_item_text(
-                "iuse_actor::inscribe_item", 50, default_text, prompt_label,
-                messageprefix, "inscribe_item" );
-    if( !input.has_value() ) {
+    const ccb::protocol::ChoiceAnswer *const input_ans = ccb::sim::ChoiceSession::query_active(
+                wr,
+                ccb::protocol::ChoiceSpec::text_input(
+                    "iuse_actor::inscribe_item", messageprefix + prompt_label, true, default_text ) );
+    if( !input_ans || input_ans->cancelled ) {
         return false;
     }
-    const std::string &message = *input;
+    const std::string &message = input_ans->text_value;
     if( message.empty() ) {
         cut.erase_var( carving );
         cut.erase_var( carving_tool );
@@ -255,12 +261,18 @@ std::optional<int> inscribe_actor::use( Character *p, item &it, map *here,
     int choice = INT_MAX;
     if( on_terrain && on_items ) {
         const std::string target_title = string_format( _( "%s on what?" ), verb );
-        const std::vector<ccb::sim::prompts::PromptMenuOption> target_options = {
-            { 0, "terrain", _( "The terrain" ), true },
-            { 1, "item", _( "An item" ), true },
+        const std::vector<ccb::protocol::ChoiceOption> target_options = {
+            { "terrain", _( "The terrain" ), true },
+            { "item", _( "An item" ), true },
         };
-        choice = ccb::sim::prompts::choose_item_menu(
-                     "iuse_actor::inscribe_target", target_title, target_options, true );
+        const ccb::protocol::ChoiceAnswer *const target_ans = ccb::sim::ChoiceSession::query_active(
+                    p->world(),
+                    ccb::protocol::ChoiceSpec::select_one(
+                        "iuse_actor::inscribe_target", target_title, target_options ) );
+        if( !target_ans || target_ans->cancelled || !target_ans->selected_index ) {
+            return std::nullopt;
+        }
+        choice = *target_ans->selected_index;
     } else if( on_terrain ) {
         choice = 0;
     } else {
@@ -272,21 +284,46 @@ std::optional<int> inscribe_actor::use( Character *p, item &it, map *here,
     }
 
     if( choice == 0 ) {
-        const std::optional<ccb::protocol::world_coord> dest_ =
-            ccb::sim::prompts::choose_adjacent_tile( _( "Write where?" ) );
-        if( !dest_ ) {
+        const ccb::protocol::ChoiceAnswer *const dest_ans = ccb::sim::ChoiceSession::query_active(
+                    p->world(),
+                    ccb::protocol::ChoiceSpec::target_coord(
+                        "iuse_actor::inscribe_where", _( "Write where?" ) ) );
+        if( !dest_ans || dest_ans->cancelled || !dest_ans->target_coord ) {
             return std::nullopt;
         }
+        const tripoint_bub_ms dest = here->get_bub( tripoint_abs_ms(
+                                         dest_ans->target_coord->x,
+                                         dest_ans->target_coord->y,
+                                         dest_ans->target_coord->z ) );
         return iuse::handle_ground_graffiti( *p, &it, string_format( _( "%s what?" ), verb ),
-                                             here, tripoint_bub_ms( dest_->x, dest_->y, dest_->z ) );
+                                             here, dest );
     }
 
-    item_location loc;
-    ccb::sim::prompts::inv_titled_menu_into( *p, _( "Inscribe which item?" ), {}, loc );
-    if( !loc ) {
+    std::vector<item_location> candidates = p->all_items_loc();
+    if( candidates.empty() ) {
         p->add_msg_if_player( m_info, _( "Never mind." ) );
         return std::nullopt;
     }
+    std::vector<ccb::protocol::ChoiceOption> item_options;
+    item_options.reserve( candidates.size() );
+    for( size_t i = 0; i < candidates.size(); ++i ) {
+        item_options.push_back( { std::to_string( i ), candidates[i]->tname(), true } );
+    }
+    const ccb::protocol::ChoiceAnswer *const item_ans = ccb::sim::ChoiceSession::query_active(
+                p->world(),
+                ccb::protocol::ChoiceSpec::select_one(
+                    "iuse_actor::inscribe_which_item", _( "Inscribe which item?" ),
+                    std::move( item_options ) ) );
+    if( !item_ans ) {
+        return std::nullopt;
+    }
+    if( item_ans->cancelled || !item_ans->selected_index ||
+        *item_ans->selected_index < 0 ||
+        static_cast<size_t>( *item_ans->selected_index ) >= candidates.size() ) {
+        p->add_msg_if_player( m_info, _( "Never mind." ) );
+        return std::nullopt;
+    }
+    item_location loc = std::move( candidates[*item_ans->selected_index] );
     item &cut = *loc;
     if( &cut == &it ) {
         p->add_msg_if_player( _( "You try to bend your %s, but fail." ), it.tname() );
@@ -378,36 +415,38 @@ std::optional<int> learn_spell_actor::use( Character *p, item &, map *,
         p->add_msg_if_player( m_bad, _( "What's the point of studying?  (Your morale is too low!)" ) );
         return std::nullopt;
     }
-    std::vector<ccb::sim::prompts::PromptMenuOption> spell_options;
+    std::vector<ccb::protocol::ChoiceOption> spell_options;
     spell_options.reserve( spells.size() );
     bool know_it_all = true;
     for( size_t i = 0; i < spells.size(); ++i ) {
         const std::string &sp_id_str = spells[i];
         const spell_id sp_id( sp_id_str );
-        ccb::sim::prompts::PromptMenuOption opt;
-        opt.retval = static_cast<int>( i );
-        opt.id = sp_id_str;
-        opt.label = sp_id.obj().name.translated();
+        std::string ctxt;
+        bool enabled = true;
         if( p->progression().magic->knows_spell( sp_id ) ) {
             const spell sp = p->progression().magic->get_spell( sp_id );
-            opt.ctxt = string_format( _( "Level %u" ), sp.get_level( p->world() ) );
+            ctxt = string_format( _( "Level %u" ), sp.get_level( p->world() ) );
             if( sp.is_max_level( *p ) || ( sp.max_book_level().has_value() &&
                                            sp.get_level( p->world() ) >= sp.max_book_level() ) ) {
-                opt.ctxt += _( " (Max)" );
-                opt.enabled = false;
+                ctxt += _( " (Max)" );
+                enabled = false;
             } else {
                 know_it_all = false;
             }
         } else {
             if( p->progression().magic->can_learn_spell( *p, sp_id ) ) {
-                opt.ctxt = _( "Study to Learn" );
+                ctxt = _( "Study to Learn" );
                 know_it_all = false;
             } else {
-                opt.ctxt = _( "Can't learn!" );
-                opt.enabled = false;
+                ctxt = _( "Can't learn!" );
+                enabled = false;
             }
         }
-        spell_options.emplace_back( std::move( opt ) );
+        spell_options.push_back( {
+            sp_id_str,
+            string_format( "%s [%s]", sp_id.obj().name.translated(), ctxt ),
+            enabled
+        } );
     }
 
     if( know_it_all ) {
@@ -416,13 +455,17 @@ std::optional<int> learn_spell_actor::use( Character *p, item &, map *,
         return std::nullopt;
     }
 
-    const int action = ccb::sim::prompts::choose_spellbook_spell(
-                           "iuse_actor::learn_spell", _( "Study a spell:" ), spells, spell_options );
-    if( action < 0 || static_cast<size_t>( action ) >= spells.size() ||
-        !spell_options[action].enabled ) {
+    const ccb::protocol::ChoiceAnswer *const spell_ans = ccb::sim::ChoiceSession::query_active(
+                p->world(),
+                ccb::protocol::ChoiceSpec::select_one(
+                    "iuse_actor::learn_spell", _( "Study a spell:" ), spell_options ) );
+    if( !spell_ans || spell_ans->cancelled || !spell_ans->selected_index ||
+        *spell_ans->selected_index < 0 ||
+        static_cast<size_t>( *spell_ans->selected_index ) >= spells.size() ||
+        !spell_options[*spell_ans->selected_index].enabled ) {
         return std::nullopt;
     }
-    const spell_id selected_spell( spells[action] );
+    const spell_id selected_spell( spells[*spell_ans->selected_index] );
 
     if( p->progression().magic->knows_spell( selected_spell ) ) {
         const std::array<time_duration, 5> ui_times =
@@ -435,12 +478,22 @@ std::optional<int> learn_spell_actor::use( Character *p, item &, map *,
             to_string( p->world(), ui_times[4] ),
             _( "Until you gain a spell level" )
         };
-        const int ui_index = ccb::sim::prompts::choose_item_label(
-                                 "iuse_actor::learn_spell_duration", _( "Spend how long studying?" ),
-                                 ui_entries, true );
-        if( ui_index < 0 || static_cast<size_t>( ui_index ) >= ui_entries.size() ) {
+        std::vector<ccb::protocol::ChoiceOption> duration_options;
+        duration_options.reserve( ui_entries.size() );
+        for( size_t i = 0; i < ui_entries.size(); ++i ) {
+            duration_options.push_back( { std::to_string( i ), ui_entries[i], true } );
+        }
+        const ccb::protocol::ChoiceAnswer *const dur_ans = ccb::sim::ChoiceSession::query_active(
+                    p->world(),
+                    ccb::protocol::ChoiceSpec::select_one(
+                        "iuse_actor::learn_spell_duration", _( "Spend how long studying?" ),
+                        std::move( duration_options ) ) );
+        if( !dur_ans || dur_ans->cancelled || !dur_ans->selected_index ||
+            *dur_ans->selected_index < 0 ||
+            static_cast<size_t>( *dur_ans->selected_index ) >= ui_entries.size() ) {
             return std::nullopt;
         }
+        const int ui_index = *dur_ans->selected_index;
         if( ui_index == 5 ) {
             p->assign_activity( study_spell_activity_actor( selected_spell,
                     p->progression().magic->get_spell( selected_spell ).get_level( p->world() ) + 1 ) );

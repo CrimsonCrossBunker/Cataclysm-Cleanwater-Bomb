@@ -93,7 +93,6 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/vehicles/vehicle_fuel_solver.h"
 #include "domains/vehicles/vehicle_power_grid_solver.h"
-#include "sim/prompts/gameplay_bridge_port.h"
 
 
 static const bionic_id bio_sleep_shutdown( "bio_sleep_shutdown" );
@@ -320,26 +319,13 @@ void Character::conduct_blood_analysis()
         colors.emplace_back( elem.first->get_rating() == m_good ? c_green : c_red );
     }
 
-    ccb::sim::WorldRuntime *const wr = world();
-    if( wr == nullptr || wr->primary_avatar() == nullptr || this != &wr->u() ) {
-        // A controlled body reports to its owner without opening a modal on
-        // the host. The player's message log keeps the full result readable.
-        add_msg_if_player( m_info, _( "Blood Test Results" ) );
-        if( effect_descriptions.empty() ) {
-            add_msg_if_player( m_info, _( "No effects." ) );
-        }
-        for( size_t i = 0; i < effect_descriptions.size(); ++i ) {
-            add_msg_if_player( colors[i] == c_green ? m_good : m_bad, effect_descriptions[i] );
-        }
-        return;
+    add_msg_if_player( m_info, _( "Blood Test Results" ) );
+    if( effect_descriptions.empty() ) {
+        add_msg_if_player( m_info, _( "No effects." ) );
     }
-
-    std::vector<ccb::sim::prompts::ColorAttrView> color_views;
-    color_views.reserve( colors.size() );
-    for( const nc_color &c : colors ) {
-        color_views.push_back( { c.to_color_pair_index(), c.is_bold(), c.is_blink() } );
+    for( size_t i = 0; i < effect_descriptions.size(); ++i ) {
+        add_msg_if_player( colors[i] == c_green ? m_good : m_bad, "%s", effect_descriptions[i] );
     }
-    ccb::sim::prompts::show_blood_test_results( effect_descriptions, color_views );
 }
 
 int ccb::domains::character::get_standard_stamina_cost( const Character &char_self,  const item *thrown_item )

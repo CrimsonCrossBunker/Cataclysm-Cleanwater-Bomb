@@ -615,9 +615,10 @@ bool query_vertical_move_options(
     return true;
 }
 
-std::optional<tripoint_rel_ms> prompt_push_direction( const std::string &msg )
+std::optional<tripoint_rel_ms> prompt_push_direction( const std::string &msg,
+        const bool allow_vertical )
 {
-    return choose_direction( msg );
+    return choose_direction( msg, allow_vertical );
 }
 
 bool run_autopeek_prompt( const std::function<bool()> &look_around_fn )

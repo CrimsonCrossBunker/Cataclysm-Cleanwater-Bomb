@@ -17,6 +17,7 @@ struct character_ui {
         int line = -1, const item *selected_clothing = nullptr );
     static void show_power_bionics( Character &who );
     static void show_power_mutations( Character &who );
+    static void disp_morale( Character &who );
 };
 
 #endif // CATA_SRC_LEGACY_FRONTENDS_MENUS_CHARACTER_UI_H

@@ -76,7 +76,8 @@
 #include "domains/worldgen/weather.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/items/item_pockets_ops.h"
-#include "sim/prompts/gameplay_prompt_port.h"
+#include "protocol/command.h"
+#include "sim/world/choice_session.h"
 #ifdef MP_ENABLED
 #include "domains/game/sim_world.h"
 #endif
@@ -89,8 +90,12 @@ bool cancel_auto_move( Character &you, const std::string &text )
         return false;
     }
     ccb::sim::session::invalidate_main_ui();
-    if( ccb::sim::prompts::confirm_gameplay_yn( "game::cancel_auto_move",
-                                string_format( _( "%s Cancel auto move?" ), text ) ) ) {
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+            you.world(),
+            ccb::protocol::ChoiceSpec::confirm(
+                "game::cancel_auto_move",
+                string_format( _( "%s Cancel auto move?" ), text ), false ) );
+    if( ans != nullptr && !ans->cancelled && ans->confirmed ) {
         ccb::sim::messages::push( you.world(),  m_warning, _( "%s Auto move canceled." ), text );
         ccb::domains::character::abort_automove( you );
         return true;

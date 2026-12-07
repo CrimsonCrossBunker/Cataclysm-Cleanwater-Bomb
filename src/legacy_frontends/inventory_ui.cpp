@@ -3779,7 +3779,8 @@ item_location inventory_pick_selector::execute()
                 on_input( input );
             }
         } else if( input.action == "ORGANIZE_MENU" ) {
-            u.inventory_state().worn.organize_items_menu( u );
+            pocket_management_menu( _( "Inventory Organization" ),
+                                    ccb::domains::character::top_items_loc( u ) );
             return item_location();
         } else if( input.action == "QUIT" ) {
             return item_location();

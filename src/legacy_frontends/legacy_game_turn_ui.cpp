@@ -26,6 +26,7 @@
 #include "domains/combat/explosion.h"
 #include "session/input_replay.h"
 #include "legacy_frontends/input/input.h"
+#include "legacy_frontends/menus/choice_spec_ui.h"
 #include "domains/map/map.h"
 #include "domains/map/map_scale_constants.h"
 #include "session/multiplayer/mp_client_conn.h"
@@ -344,7 +345,10 @@ bool game::do_avatar_action_loop()
             if( sim_world().u.mind().activity ) {
                 for( std::pair<const distraction_type, std::string> &dist :
                      sim_world().u.mind().activity.get_distractions( sim_world().u ) ) {
-                    if( cancel_activity_or_ignore_query( dist.first, dist.second ) ) {
+                    if( ccb::legacy_frontends::menus::run_with_interactive_choices(
+                        runtime(), [&]() {
+                            return cancel_activity_or_ignore_query( dist.first, dist.second );
+                        } ) ) {
                         break;
                     }
                 }

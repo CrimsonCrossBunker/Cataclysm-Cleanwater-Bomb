@@ -91,6 +91,8 @@
 #include "domains/systems/scenario.h"
 #include "domains/creatures/scent_map.h"
 #include "sim/world/content_database.h"
+#include "protocol/command.h"
+#include "sim/world/choice_session.h"
 #include "sim/world/sim_config.h"
 #include "sim/world/simulation_region.h"
 #include "sim/world/world_runtime.h"
@@ -456,7 +458,25 @@ void death_screen( ccb::sim::WorldRuntime &wr )
     ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
     sw.gamemode->game_over( &wr );
     ccb::sim::messages::display( &wr );
-    ccb::domains::character::get_avatar_diary( sw.u )->death_entry();
+    diary *const av_diary = ccb::domains::character::get_avatar_diary( sw.u );
+    bool open_diary = false;
+    if( wr.choice_session() != nullptr ) {
+        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+            &wr, ccb::protocol::ChoiceSpec::confirm(
+                "diary::death_entry", _( "Open diary for the last time?" ), false ) );
+        if( ans == nullptr && ccb::sim::active_choice_session( &wr ) != nullptr &&
+            ccb::sim::active_choice_session( &wr )->has_pending_choice() ) {
+            return;
+        }
+        open_diary = ans != nullptr && ans->confirmed;
+    } else {
+        open_diary = ccb::sim::prompts::confirm_gameplay_yn(
+            "diary::death_entry", _( "Open diary for the last time?" ) );
+    }
+    if( open_diary ) {
+        ccb::sim::prompts::show_diary_ui( av_diary );
+    }
+    av_diary->export_death_entry( &wr );
     ccb::sim::prompts::show_scores_ui();
     disp_NPC_epilogues( wr );
     display_faction_epilogues( wr );

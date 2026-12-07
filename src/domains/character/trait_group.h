@@ -61,11 +61,6 @@ void load_trait_group( const JsonObject &jsobj, const Trait_group_tag &gid,
  */
 Trait_group_tag load_trait_group( const JsonValue &value, const std::string &default_subtype );
 
-/**
- * Show a debug menu for testing trait groups.
- */
-void debug_spawn();
-
 } // namespace trait_group
 
 /**

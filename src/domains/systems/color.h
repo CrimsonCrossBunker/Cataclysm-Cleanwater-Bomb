@@ -557,4 +557,10 @@ std::string get_note_string_from_color( const nc_color &color );
 nc_color get_note_color( std::string_view note_id );
 const std::unordered_map<std::string, note_color> &get_note_color_names();
 
+namespace ccb::domains::systems
+{
+void set_sim_color_256_support( bool supported ) noexcept;
+void init_sim_color_tables();
+} // namespace ccb::domains::systems
+
 #endif // CATA_SRC_COLOR_H

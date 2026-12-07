@@ -1,7 +1,8 @@
 #include "domains/game/game_internal.h"
 #include "domains/game/world_ops.h"
 #include "domains/character/player_session_state.h"
-#include "sim/prompts/inventory_prompt_port.h"
+#include "protocol/command.h"
+#include "sim/world/choice_session.h"
 
 #include <algorithm>
 #include <optional>
@@ -15,6 +16,7 @@
 #include "domains/character/avatar_action.h"
 #include "domains/camp/basecamp.h"
 #include "domains/character/bodygraph.h"
+#include "sim/prompts/inventory_prompt_port.h"
 #include "sim/prompts/session_prompt_port.h"
 #include "domains/crafting/butchery.h"
 #include "domains/systems/cata_utility.h"
@@ -142,16 +144,16 @@ enum npc_menu_choices : int {
     npc_choice_trade
 };
 
-std::vector<ccb::sim::prompts::PromptMenuOption> build_npc_menu_options(
+struct npc_menu_entry {
+    int retval;
+    bool enabled;
+    std::string id;
+    std::string label;
+};
+
+std::vector<npc_menu_entry> build_npc_menu_options(
     const Character &u, const npc &who, const bool obeys )
 {
-    struct npc_menu_entry {
-        int retval;
-        bool enabled;
-        int hotkey;
-        std::string id;
-        std::string label;
-    };
     std::vector<npc_menu_entry> entries;
     const ccb::sim::WorldRuntime *const world = u.world();
     const ccb::sim::session::IMpSessionHooks *const hooks =
@@ -159,45 +161,40 @@ std::vector<ccb::sim::prompts::PromptMenuOption> build_npc_menu_options(
     const bool partner_npc = hooks != nullptr &&
                              hooks->is_partner_npc( *world, who.getID().get_value() );
     if( !partner_npc ) {
-        entries.push_back( { npc_choice_talk, true, 't', "talk", _( "Talk" ) } );
+        entries.push_back( { npc_choice_talk, true, "talk", _( "Talk" ) } );
     }
-    entries.push_back( { npc_choice_swap_pos, obeys && !who.is_mounted() && !u.is_mounted(), 's', "swap_pos", _( "Swap positions" ) } );
-    entries.push_back( { npc_choice_push, ( debug_mode || ( !who.is_enemy() && !who.in_sleep_state() ) ) && !who.is_mounted(), 'p', "push", _( "Push away" ) } );
+    entries.push_back( { npc_choice_swap_pos, obeys && !who.is_mounted() && !u.is_mounted(), "swap_pos", _( "Swap positions" ) } );
+    entries.push_back( { npc_choice_push, ( debug_mode || ( !who.is_enemy() && !who.in_sleep_state() ) ) && !who.is_mounted(), "push", _( "Push away" ) } );
     const bool mp_active = hooks != nullptr &&
                            ( hooks->is_client_mode( *world ) || hooks->is_hosting( *world ) );
     if( mp_active && partner_npc &&
         hooks->is_partner_in_wait_activity( *world, who.getID().get_value() ) ) {
-        entries.push_back( { npc_choice_tap_shoulder, true, 't', "tap_shoulder", _( "Tap on shoulder" ) } );
+        entries.push_back( { npc_choice_tap_shoulder, true, "tap_shoulder", _( "Tap on shoulder" ) } );
     }
     if( mp_active && partner_npc &&
         hooks->partner_activity_accepts_help( *world, who.getID().get_value() ) &&
         !u.mind().activity ) {
-        entries.push_back( { npc_choice_help_with_task, true, 'h', "help_with_task", _( "Help with task" ) } );
+        entries.push_back( { npc_choice_help_with_task, true, "help_with_task", _( "Help with task" ) } );
     }
     if( mp_active && partner_npc ) {
-        entries.push_back( { npc_choice_pass_item, true, 'g', "pass_item", _( "Pass item" ) } );
-        entries.push_back( { npc_choice_high_five, true, 'f', "high_five", _( "High five" ) } );
+        entries.push_back( { npc_choice_pass_item, true, "pass_item", _( "Pass item" ) } );
+        entries.push_back( { npc_choice_high_five, true, "high_five", _( "High five" ) } );
     }
-    entries.push_back( { npc_choice_examine_wounds, true, 'w', "examine_wounds", _( "Examine wounds" ) } );
-    entries.push_back( { npc_choice_examine_status, true, 'e', "examine_status", _( "Examine status" ) } );
-    entries.push_back( { npc_choice_use_item, true, 'i', "use_item", _( "Use item on" ) } );
+    entries.push_back( { npc_choice_examine_wounds, true, "examine_wounds", _( "Examine wounds" ) } );
+    entries.push_back( { npc_choice_examine_status, true, "examine_status", _( "Examine status" ) } );
+    entries.push_back( { npc_choice_use_item, true, "use_item", _( "Use item on" ) } );
     if( !partner_npc ) {
-        entries.push_back( { npc_choice_sort_armor, true, 'r', "sort_armor", _( "Sort armor" ) } );
-        entries.push_back( { npc_choice_attack, true, 'a', "attack", _( "Attack" ) } );
+        entries.push_back( { npc_choice_sort_armor, true, "sort_armor", _( "Sort armor" ) } );
+        entries.push_back( { npc_choice_attack, true, "attack", _( "Attack" ) } );
     }
     if( !who.is_player_ally() ) {
-        entries.push_back( { npc_choice_disarm, who.is_armed(), 'd', "disarm", _( "Disarm" ) } );
-        entries.push_back( { npc_choice_steal, !who.is_enemy(), 'S', "steal", _( "Steal" ) } );
+        entries.push_back( { npc_choice_disarm, who.is_armed(), "disarm", _( "Disarm" ) } );
+        entries.push_back( { npc_choice_steal, !who.is_enemy(), "steal", _( "Steal" ) } );
     } else {
-        entries.push_back( { npc_choice_trade, true, 'b', "trade", _( "Trade" ) } );
+        entries.push_back( { npc_choice_trade, true, "trade", _( "Trade" ) } );
     }
 
-    std::vector<ccb::sim::prompts::PromptMenuOption> options;
-    options.reserve( entries.size() );
-    for( const npc_menu_entry &entry : entries ) {
-        options.emplace_back( entry.retval, entry.id, entry.label, entry.enabled, entry.hotkey );
-    }
-    return options;
+    return entries;
 }
 
 void handle_npc_menu_displacement( ccb::sim::WorldRuntime &wr, npc &who, const int choice,
@@ -231,8 +228,13 @@ void handle_npc_menu_displacement( ccb::sim::WorldRuntime &wr, npc &who, const i
         return;
     }
     if( !obeys ) {
-        if( !ccb::sim::prompts::confirm_gameplay_yn( "game::npc_push",
-                string_format( _( "%s may be upset by this.  Continue?" ), who.identity().name ) ) ) {
+        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                u.world(),
+                ccb::protocol::ChoiceSpec::confirm(
+                    "game::npc_push",
+                    string_format( _( "%s may be upset by this.  Continue?" ), who.identity().name ),
+                    false ) );
+        if( ans == nullptr || ans->cancelled || !ans->confirmed ) {
             return;
         }
         npc_opinion &attitude = who.op_of_u;
@@ -279,9 +281,37 @@ bool handle_npc_menu_use_item( Character &u, npc &who )
                actor->healing_head_power() >= 0 &&
                actor->healing_torso_power() >= 0;
     };
+    std::vector<item_location> candidates;
+    std::vector<ccb::protocol::ChoiceOption> opts;
+    for( const item_location &cand : u.all_items_loc() ) {
+        if( cand && will_accept( *cand ) ) {
+            opts.push_back( { std::to_string( candidates.size() ), cand->tname(), true } );
+            candidates.push_back( cand );
+        }
+    }
     item_location loc;
-    ccb::sim::prompts::inv_titled_filter_item_into( will_accept, u, _( "Use which item?" ), -1, {},
-            loc );
+    if( !candidates.empty() ) {
+        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                u.world(),
+                ccb::protocol::ChoiceSpec::select_one(
+                    "game::npc_use_item", _( "Use which item?" ), std::move( opts ) ) );
+        if( ans == nullptr ) {
+            return false;
+        }
+        if( !ans->cancelled ) {
+            if( ans->selected_index && *ans->selected_index >= 0 &&
+                static_cast<size_t>( *ans->selected_index ) < candidates.size() ) {
+                loc = candidates[*ans->selected_index];
+            } else if( !ans->selected_id.empty() ) {
+                for( size_t i = 0; i < opts.size(); ++i ) {
+                    if( opts[i].id == ans->selected_id ) {
+                        loc = candidates[i];
+                        break;
+                    }
+                }
+            }
+        }
+    }
     if( !loc ) {
         ccb::sim::messages::push( u.world(),  _( "Never mind" ) );
         return false;
@@ -324,8 +354,15 @@ void handle_npc_menu_examine_and_combat( Character &u, npc &who, const int choic
             u.mod_moves( -100 );
         }
     } else if( choice == npc_choice_attack ) {
-        if( who.is_enemy() || ccb::sim::prompts::confirm_gameplay_yn( "game::npc_attack",
-                _( "You may be attacked!  Proceed?" ) ) ) {
+        bool proceed = who.is_enemy();
+        if( !proceed ) {
+            const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                    u.world(),
+                    ccb::protocol::ChoiceSpec::confirm(
+                        "game::npc_attack", _( "You may be attacked!  Proceed?" ), false ) );
+            proceed = ans != nullptr && !ans->cancelled && ans->confirmed;
+        }
+        if( proceed ) {
             if( u.world() != nullptr && u.world()->mp_hooks() != nullptr &&
                 u.world()->mp_hooks()->is_client_mode( *u.world() ) ) {
                 const tripoint_bub_ms target_bub = who.pos_bub();
@@ -339,13 +376,25 @@ void handle_npc_menu_examine_and_combat( Character &u, npc &who, const int choic
             }
         }
     } else if( choice == npc_choice_disarm ) {
-        if( who.is_enemy() || ccb::sim::prompts::confirm_gameplay_yn( "game::npc_disarm",
-                _( "You may be attacked!  Proceed?" ) ) ) {
+        bool proceed = who.is_enemy();
+        if( !proceed ) {
+            const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                    u.world(),
+                    ccb::protocol::ChoiceSpec::confirm(
+                        "game::npc_disarm", _( "You may be attacked!  Proceed?" ), false ) );
+            proceed = ans != nullptr && !ans->cancelled && ans->confirmed;
+        }
+        if( proceed ) {
             ccb::domains::character::disarm_npc( u, who );
         }
-    } else if( choice == npc_choice_steal && ccb::sim::prompts::confirm_gameplay_yn( "game::npc_steal",
-               _( "You may be attacked!  Proceed?" ) ) ) {
-        ccb::domains::character::steal_from_npc( u, who );
+    } else if( choice == npc_choice_steal ) {
+        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                u.world(),
+                ccb::protocol::ChoiceSpec::confirm(
+                    "game::npc_steal", _( "You may be attacked!  Proceed?" ), false ) );
+        if( ans != nullptr && !ans->cancelled && ans->confirmed ) {
+            ccb::domains::character::steal_from_npc( u, who );
+        }
     } else if( choice == npc_choice_trade ) {
         if( who.is_hallucination() ) {
             who.say( SNIPPET.random_from_category( "<hallu_dont_trade>", u.world() ).value_or(
@@ -370,13 +419,36 @@ bool npc_menu( ccb::sim::WorldRuntime &wr, npc &who )
     }
 
     const bool obeys = debug_mode || ( who.is_friendly( sw.u ) && !who.in_sleep_state() );
-    std::vector<ccb::sim::prompts::PromptMenuOption> options =
-        build_npc_menu_options( sw.u, who, obeys );
-    ccb::sim::prompts::PromptMenuConfig cfg;
-    cfg.text = string_format( _( "What to do with %s?" ), who.disp_name() );
-    cfg.allow_cancel = true;
-    const int choice = ccb::sim::prompts::choose_gameplay_menu(
-                           "game::npc_menu", cfg, options );
+    const std::vector<npc_menu_entry> entries = build_npc_menu_options( sw.u, who, obeys );
+    std::vector<ccb::protocol::ChoiceOption> options;
+    options.reserve( entries.size() );
+    for( const npc_menu_entry &entry : entries ) {
+        options.push_back( { entry.id, entry.label, entry.enabled } );
+    }
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+            &wr,
+            ccb::protocol::ChoiceSpec::select_one(
+                "game::npc_menu", string_format( _( "What to do with %s?" ), who.disp_name() ),
+                std::move( options ), true ) );
+    if( ans == nullptr || ans->cancelled ) {
+        return true;
+    }
+    int choice = -1;
+    if( ans->selected_index && *ans->selected_index >= 0 &&
+        static_cast<size_t>( *ans->selected_index ) < entries.size() &&
+        entries[*ans->selected_index].enabled ) {
+        choice = entries[*ans->selected_index].retval;
+    } else if( !ans->selected_id.empty() ) {
+        for( const npc_menu_entry &entry : entries ) {
+            if( entry.enabled && entry.id == ans->selected_id ) {
+                choice = entry.retval;
+                break;
+            }
+        }
+    }
+    if( choice < 0 ) {
+        return true;
+    }
     const ccb::sim::session::IMpSessionHooks *const hooks = wr.mp_hooks();
     const bool mp_partner = hooks != nullptr && hooks->is_client_mode( wr ) &&
                             hooks->is_partner_npc( wr, who.getID().get_value() );

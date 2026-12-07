@@ -1,5 +1,4 @@
 #include "domains/character/diary.h"
-#include "sim/prompts/session_prompt_port.h"
 
 #include <algorithm>
 #include <array>
@@ -22,7 +21,6 @@
 #include "domains/systems/flexbuffer_json.h"
 #include "domains/systems/json.h"
 #include "domains/combat/kill_tracker.h"
-#include "sim/prompts/gameplay_prompt_port.h"
 #include "domains/systems/magic.h"
 #include "domains/missions/mission.h"
 #include "domains/creatures/mtype.h"
@@ -540,15 +538,10 @@ std::string diary::get_head_text( bool is_summary )
     return "";
 }
 
-void diary::death_entry( ccb::sim::WorldRuntime *const world )
+void diary::export_death_entry( ccb::sim::WorldRuntime *const world )
 {
     if( world != nullptr ) {
         bind_world( world );
-    }
-    bool lasttime = ccb::sim::prompts::confirm_gameplay_yn(
-                        "diary::death_entry", _( "Open diary for the last time?" ) );
-    if( lasttime ) {
-        ccb::sim::prompts::show_diary_ui( this );
     }
     export_to_txt( world, true );
 }

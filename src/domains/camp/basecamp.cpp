@@ -11,6 +11,7 @@
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -29,21 +30,25 @@
 #include "domains/systems/game_constants.h"
 #include "item.h"
 #include "domains/items/item_components.h"
+#include "domains/items/item_location.h"
+#include "domains/items/visitable.h"
+#include "domains/systems/localized_comparator.h"
 #include "domains/map/map.h"
 #include "domains/systems/messages.h"
 #include "domains/npc/npc.h"
 #include "domains/systems/output_text.h"
 #include "domains/systems/overmapbuffer.h"
 #include "domains/crafting/recipe.h"
+#include "domains/crafting/recipe_dictionary.h"
 #include "domains/crafting/recipe_groups.h"
 #include "domains/crafting/requirements.h"
-#include "sim/prompts/gameplay_prompt_port.h"
-#include "sim/prompts/prompt_port_registry.h"
 #include "domains/character/stomach.h"
 #include "domains/systems/string_formatter.h"
 #include "domains/systems/translations.h"
 #include "domains/character/char_crafting_ops.h"
+#include "protocol/command.h"
 #include "sim/scripting/domain_script_port.h"
+#include "sim/world/choice_session.h"
 
 namespace
 {
@@ -237,31 +242,22 @@ safe_reference<basecamp> basecamp::get_safe_reference()
 
 void basecamp::query_new_name( bool force )
 {
-    bool done = false;
-    bool need_input = true;
-    std::string text;
-    do {
-        const std::optional<std::string> res =
-            ccb::sim::prompts::prompt_gameplay_text_imgui(
-                "basecamp::query_new_name", 40, name, "", _( "Name this camp" ), "", 25 );
-        if( !res.has_value() || res->empty() ) {
-            if( name.empty() || force ) {
-                if( ccb::sim::prompts::notify_gameplay_popup(
-                        "basecamp::query_new_name", _( "You need to input the base camp name." ) ) ) {
-                    ccb::sim::messages::push( world(),  m_info, "%s", _( "You need to input the base camp name." ) );
-                    return;
-                }
-            } else {
-                need_input = false;
-            }
-        } else {
-            text = *res;
-            done = true;
-        }
-    } while( !done && need_input );
-    if( done ) {
-        name = text;
+    ccb::sim::WorldRuntime *const wr = world();
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                wr,
+                ccb::protocol::ChoiceSpec::text_input(
+                    "basecamp::query_new_name", _( "Name this camp" ), !( name.empty() || force ), name ) );
+    if( ans == nullptr ) {
+        return;
     }
+    if( ans->cancelled || ans->text_value.empty() ) {
+        if( name.empty() || force ) {
+            ccb::sim::messages::push( wr, m_info, "%s",
+                                      _( "You need to input the base camp name." ) );
+        }
+        return;
+    }
+    name = ans->text_value;
 }
 
 void basecamp::set_name( const std::string &new_name )
@@ -383,11 +379,10 @@ void basecamp::handle_takeover_by( faction_id new_owner, bool violent_takeover )
                        name );
     }
     if( pc.get_faction() != nullptr && new_owner == pc.get_faction()->id ) {
-        ccb::sim::prompts::notify_gameplay_popup(
-            "basecamp",
-            string_format(
-                _( "Through your looting of %s you found %d days worth of food and other resources." ),
-                name, camp_food_supply_days( MODERATE_EXERCISE ) - previous_days_of_food ) );
+        ccb::sim::messages::push( wr, m_info, "%s",
+                                  string_format(
+                                      _( "Through your looting of %s you found %d days worth of food and other resources." ),
+                                      name, camp_food_supply_days( MODERATE_EXERCISE ) - previous_days_of_food ) );
     }
 }
 
@@ -533,3 +528,190 @@ void basecamp_action_components::consume_components()
     }
     target_map.save();
 }
+
+namespace ccb::internal::camp_split
+{
+
+std::string select_camp_option_choice(
+    ccb::sim::WorldRuntime *const world,
+    const std::vector<std::pair<std::string, std::string>> &id_and_labels,
+    const std::string &option,
+    const std::string &choice_id,
+    bool *const out_pending )
+{
+    if( out_pending != nullptr ) {
+        *out_pending = false;
+    }
+    std::vector<std::pair<std::string, std::string>> sorted = id_and_labels;
+    std::sort( sorted.begin(), sorted.end(),
+    []( const std::pair<std::string, std::string> &lhs,
+    const std::pair<std::string, std::string> &rhs ) {
+        return localized_compare( lhs.second, rhs.second );
+    } );
+    std::vector<ccb::protocol::ChoiceOption> options;
+    options.reserve( sorted.size() );
+    for( const auto &entry : sorted ) {
+        const size_t p = entry.second.find( "  " );
+        const std::string label = p == std::string::npos ? entry.second : entry.second.substr( 0, p );
+        options.push_back( { entry.first, label, true } );
+    }
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                world, ccb::protocol::ChoiceSpec::select_one( choice_id, option, std::move( options ) ) );
+    if( ans == nullptr ) {
+        if( out_pending != nullptr ) {
+            *out_pending = true;
+        }
+        return std::string();
+    }
+    if( !ans->cancelled ) {
+        if( !ans->selected_id.empty() ) {
+            for( const auto &entry : sorted ) {
+                if( entry.first == ans->selected_id ) {
+                    return entry.first;
+                }
+            }
+        }
+        if( ans->selected_index && *ans->selected_index >= 0 &&
+            static_cast<size_t>( *ans->selected_index ) < sorted.size() ) {
+            return sorted[static_cast<size_t>( *ans->selected_index )].first;
+        }
+    }
+    ccb::sim::messages::push( world, m_info, "%s", _( "You choose to wait…" ) );
+    return std::string();
+}
+
+const recipe *select_camp_recipe_choice(
+    basecamp &camp, int &batch_size_out, Character &dummy, temp_crafting_inventory &inv )
+{
+    struct candidate_recipe {
+        const recipe *rec;
+        bool can_craft;
+    };
+    std::vector<candidate_recipe> candidates;
+    for( const recipe *const rec : dummy.get_learned_recipes() ) {
+        if( rec == nullptr || rec->is_null() || rec->obsolete || rec->is_nested() ||
+            rec->has_steps() ) {
+            continue;
+        }
+        const bool has_skills = rec->skill_used.is_null() ||
+                                dummy.get_skill_level( rec->skill_used ) >= rec->get_difficulty( dummy );
+        const bool can_craft = ( !rec->is_practice() || has_skills ) &&
+                               rec->character_has_required_proficiencies( dummy ) &&
+                               rec->character_meets_requirements( dummy ) &&
+                               rec->deduped_requirements().can_make_with_inventory(
+                                   &dummy, inv, rec->get_component_filter( recipe_filter_flags::none ),
+                                   1, craft_flags::none );
+        candidates.push_back( { rec, can_craft } );
+    }
+    std::sort( candidates.begin(), candidates.end(),
+    []( const candidate_recipe &lhs, const candidate_recipe &rhs ) {
+        if( lhs.can_craft != rhs.can_craft ) {
+            return lhs.can_craft > rhs.can_craft;
+        }
+        return localized_compare( lhs.rec->result_name(), rhs.rec->result_name() );
+    } );
+    std::vector<ccb::protocol::ChoiceOption> opts;
+    opts.reserve( candidates.size() );
+    for( const candidate_recipe &cand : candidates ) {
+        opts.push_back( { cand.rec->ident().str(), cand.rec->result_name(), cand.can_craft } );
+    }
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                camp.world(),
+                ccb::protocol::ChoiceSpec::select_one(
+                    "basecamp::start_crafting::recipe", _( "Choose recipe" ), std::move( opts ) ) );
+    if( ans == nullptr || ans->cancelled ) {
+        return nullptr;
+    }
+    batch_size_out = std::max( 1, ans->int_value.value_or( 1 ) );
+    if( !ans->selected_id.empty() ) {
+        const recipe &by_id = recipe_id( ans->selected_id ).obj();
+        if( !by_id.is_null() ) {
+            return &by_id;
+        }
+    }
+    if( ans->selected_index && *ans->selected_index >= 0 &&
+        static_cast<size_t>( *ans->selected_index ) < candidates.size() ) {
+        return candidates[static_cast<size_t>( *ans->selected_index )].rec;
+    }
+    return nullptr;
+}
+
+int choose_camp_crafter_choice(
+    ccb::sim::WorldRuntime *const world,
+    const std::vector<const npc *> &assigned_npcs,
+    const recipe &making )
+{
+    std::vector<ccb::protocol::ChoiceOption> options;
+    std::vector<size_t> orig_indices;
+    std::vector<bool> can_pick_list;
+    options.reserve( assigned_npcs.size() );
+    orig_indices.reserve( assigned_npcs.size() );
+    can_pick_list.reserve( assigned_npcs.size() );
+    for( size_t idx = 0; idx < assigned_npcs.size(); ++idx ) {
+        const npc *const guy = assigned_npcs[idx];
+        if( guy == nullptr ) {
+            continue;
+        }
+        const bool has_skills = making.skill_used.is_null() ||
+                                guy->get_skill_level( making.skill_used ) >= making.get_difficulty( *guy );
+        const bool has_profs = making.character_has_required_proficiencies( *guy );
+        const bool is_available_for_work = !guy->has_companion_mission();
+        const bool can_be_picked = has_skills && has_profs && is_available_for_work;
+        std::string label = guy->disp_name();
+        if( !has_skills ) {
+            label += string_format( " (%s)", _( "lacks necessary skills" ) );
+        } else if( !has_profs ) {
+            label += string_format( " (%s)", _( "lacks necessary proficiencies" ) );
+        } else if( !is_available_for_work ) {
+            label += string_format( " (%s)", _( "already working on something else" ) );
+        }
+        options.push_back( { std::to_string( idx ), label, can_be_picked } );
+        orig_indices.push_back( idx );
+        can_pick_list.push_back( can_be_picked );
+    }
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                world,
+                ccb::protocol::ChoiceSpec::select_one(
+                    "basecamp::start_crafting::crafter",
+                    _( "Choose a companion to craft" ), std::move( options ) ) );
+    if( ans == nullptr || ans->cancelled ) {
+        return -1;
+    }
+    if( ans->selected_index && *ans->selected_index >= 0 &&
+        static_cast<size_t>( *ans->selected_index ) < orig_indices.size() &&
+        can_pick_list[static_cast<size_t>( *ans->selected_index )] ) {
+        return static_cast<int>( orig_indices[static_cast<size_t>( *ans->selected_index )] );
+    }
+    if( !ans->selected_id.empty() ) {
+        for( size_t opt_idx = 0; opt_idx < orig_indices.size(); ++opt_idx ) {
+            if( std::to_string( orig_indices[opt_idx] ) == ans->selected_id &&
+                can_pick_list[opt_idx] ) {
+                return static_cast<int>( orig_indices[opt_idx] );
+            }
+        }
+    }
+    return -1;
+}
+
+void collect_item_tree_choice(
+    const item_location &loc,
+    const std::function<bool( const item_location & )> &filter,
+    std::unordered_set<const item *> &seen,
+    std::vector<item_location> &out )
+{
+    if( !loc ) {
+        return;
+    }
+    if( filter( loc ) && seen.insert( loc.get_item() ).second ) {
+        out.push_back( loc );
+    }
+    loc->visit_items( [&]( item *content, item *parent ) {
+        if( parent == nullptr ) {
+            return VisitResponse::NEXT;
+        }
+        collect_item_tree_choice( item_location( loc, content ), filter, seen, out );
+        return VisitResponse::SKIP;
+    } );
+}
+
+} // namespace ccb::internal::camp_split

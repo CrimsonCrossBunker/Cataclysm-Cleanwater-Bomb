@@ -15,9 +15,11 @@
 #include <iterator>
 #include <map>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "activities/activity_actor_definitions.h"
 #include "domains/items/ammo.h"
@@ -74,8 +76,8 @@
 #include "domains/items/item_source.h"
 #include "domains/items/item_unload.h"
 #include "domains/items/itype.h"
-#include "sim/prompts/iexamine_prompt_port.h"
-#include "sim/prompts/item_prompt_port.h"
+#include "protocol/command.h"
+#include "sim/world/choice_session.h"
 #include "activities/tool_activity_target.h"
 #include "domains/iexamine/terrain_examine.h"
 #include "domains/iuse/iuse.h"
@@ -240,12 +242,16 @@ void iexamine::arcfurnace_empty( Character &you, const tripoint_bub_ms &examp )
                                   _( "This furnace is ready to be turned on, but you lack a UPS with sufficient power." ) );
         return;
     } else {
-        ccb::sim::messages::push( you.world(),
-                                  _( "This furnace contains %s %s of material, and is ready to be turned on." ),
-                                  format_volume( total_volume ), volume_units_abbr() );
+        if( !ccb::internal::iexamine_split::has_choice_answer(
+                you.world(), "iexamine::arcfurnace_turn_on" ) ) {
+            ccb::sim::messages::push( you.world(),
+                                      _( "This furnace contains %s %s of material, and is ready to be turned on." ),
+                                      format_volume( total_volume ), volume_units_abbr() );
+        }
         const std::string prompt_msg = _( "Turn on the furnace?" );
-        if( !ccb::sim::prompts::confirm_iexamine_yn(
-                "iexamine::arcfurnace_turn_on", prompt_msg ) ) {
+        const std::optional<bool> turn_on_ans = ccb::internal::iexamine_split::query_confirm(
+                you.world(), "iexamine::arcfurnace_turn_on", prompt_msg );
+        if( !turn_on_ans || !*turn_on_ans ) {
             return;
         }
     }
@@ -282,8 +288,9 @@ static void examine_stook( Character &who, const tripoint_bub_ms &tile, stook::o
     const auto context = here.get_context_reference();
     if( action == stook::operation::stand ) {
         const std::string prompt_msg = _( "Stand the grain up to dry?" );
-        if( !ccb::sim::prompts::confirm_actor_yn_or_decline(
-                who, "iexamine::stook_stand", prompt_msg ) ) {
+        const std::optional<bool> stand_ans = ccb::internal::iexamine_split::query_actor_confirm(
+                who, "iexamine::stook_stand", prompt_msg );
+        if( !stand_ans || !*stand_ans ) {
             return;
         }
     }
@@ -358,70 +365,67 @@ void iexamine::fireplace( Character &you, const tripoint_bub_ms &examp )
     const std::string opt_pack = can_pack ?
                                  string_format( _( "Take down the %s" ), here.furnname( examp ) ) :
                                  std::string();
-    std::vector<ccb::sim::prompts::PromptMenuOption> options;
+    std::vector<ccb::protocol::ChoiceOption> options;
     if( has_items ) {
-        options.emplace_back( 0, "get_items", opt_get, true, 'g' );
+        options.push_back( { "get_items", opt_get, true } );
     }
     if( !hot ) {
-        options.emplace_back( 1, "start_fire", opt_fire, !!tool, 'f' );
+        options.push_back( { "start_fire", opt_fire, !!tool } );
         if( can_bionic ) {
-            options.emplace_back( 2, "bionic_fire", opt_bionic, true, 'b' );
+            options.push_back( { "bionic_fire", opt_bionic, true } );
         }
     } else if( burning ) {
-        options.emplace_back( 4, "extinguish", opt_extinguish, can_quench, 'e' );
+        options.push_back( { "extinguish", opt_extinguish, can_quench } );
     }
     if( can_pack ) {
-        options.emplace_back( 3, "take_down", opt_pack, true, 't' );
+        options.push_back( { "take_down", opt_pack, true } );
     }
-    ccb::sim::prompts::PromptMenuConfig menu_cfg;
-    menu_cfg.text = menu_title;
-    const int ret = ccb::sim::prompts::choose_iexamine_menu(
-                        "iexamine::fireplace", menu_cfg, options );
+    const std::string chosen = ccb::internal::iexamine_split::query_menu_id(
+                                   you.world(), "iexamine::fireplace", menu_title, std::move( options ), true );
     if( !lifetime || !context || you.pos_abs() != choice.origin || !choice.target.matches( here ) ) {
         return;
     }
-    switch( ret ) {
-        case 0:
-            none( you, examp );
-            if( you.world() != nullptr ) {
-                ccb::domains::game::pickup( *you.world(), examp );
-            }
-            return;
-        case 1:
-            if( !query_fireplace_ignition( you, here, tool, choice ) ) {
-                return;
-            }
-            break;
-        case 2:
-            choice.action = fireplace_action::light_with_bionic;
-            break;
-        case 3: {
-            const bool burning_now = here.get_field( examp, fd_fire ) != nullptr;
-            if( burning_now ) {
-                const std::string prompt_msg = string_format(
-                                                   _( "Really take down the %s while it's on fire?" ),
-                                                   here.furnname( examp ) );
-                if( !ccb::sim::prompts::confirm_iexamine_yn(
-                        "iexamine::fireplace_teardown_burning", prompt_msg ) ) {
-                    return;
-                }
-            }
-            const deployed_furniture_selection teardown{ choice.origin, choice.target.position,
-                    choice.target.furniture, burning_now };
-            if( lifetime && context && can_take_down_deployed_furniture( you, here, teardown ) &&
-                ( !( you.world() != nullptr && &you == &you.world()->player() &&
-                     you.world()->mp_hooks() != nullptr ) ||
-                  !you.world()->mp_hooks()->client_take_down_furniture( *you.world(), teardown ) ) ) {
-                take_down_deployed_furniture( you, here, teardown );
-            }
+    if( chosen == "get_items" ) {
+        none( you, examp );
+        if( you.world() != nullptr ) {
+            ccb::domains::game::pickup( *you.world(), examp );
+        }
+        return;
+    } else if( chosen == "start_fire" ) {
+        if( !query_fireplace_ignition( you, here, tool, choice ) ) {
             return;
         }
-        case 4:
-            choice.action = fireplace_action::extinguish;
-            break;
-        default:
+    } else if( chosen == "bionic_fire" ) {
+        choice.action = fireplace_action::light_with_bionic;
+    } else if( chosen == "take_down" ) {
+        const bool burning_now = here.get_field( examp, fd_fire ) != nullptr;
+        if( burning_now ) {
+            const std::string prompt_msg = string_format(
+                                               _( "Really take down the %s while it's on fire?" ),
+                                               here.furnname( examp ) );
+            const std::optional<bool> burn_ans = ccb::internal::iexamine_split::query_confirm(
+                    you.world(), "iexamine::fireplace_teardown_burning", prompt_msg );
+            if( !burn_ans || !*burn_ans ) {
+                return;
+            }
+        }
+        const deployed_furniture_selection teardown{ choice.origin, choice.target.position,
+                choice.target.furniture, burning_now };
+        if( lifetime && context && can_take_down_deployed_furniture( you, here, teardown ) &&
+            ( !( you.world() != nullptr && &you == &you.world()->player() &&
+                 you.world()->mp_hooks() != nullptr ) ||
+              !you.world()->mp_hooks()->client_take_down_furniture( *you.world(), teardown ) ) ) {
+            take_down_deployed_furniture( you, here, teardown );
+        }
+        return;
+    } else if( chosen == "extinguish" ) {
+        choice.action = fireplace_action::extinguish;
+    } else {
+        const ccb::sim::ChoiceSession *const session = ccb::sim::active_choice_session( you.world() );
+        if( session == nullptr || !session->has_pending_choice() ) {
             none( you, examp );
-            return;
+        }
+        return;
     }
     if( !( you.world() != nullptr && &you == &you.world()->player() &&
            you.world()->mp_hooks() != nullptr ) ||

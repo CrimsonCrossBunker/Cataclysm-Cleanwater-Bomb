@@ -444,11 +444,6 @@ int item_location::get_quality( const std::string &quality, bool strict_boiling 
             tool.world() != nullptr ? tool.world() : tool->runtime_state().world );
 }
 
-void item_location::favorite_settings_menu()
-{
-    ccb::domains::items::favorite_settings_menu( *(( *this )),  *this );
-}
-
 namespace
 {
 

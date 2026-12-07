@@ -32,7 +32,6 @@
 #include "domains/game/action.h"
 #include "activities/activity_actor_definitions.h"
 #include "sim/prompts/inventory_prompt_port.h"
-#include "sim/session/legacy_runtime_bridge.h"
 #include "core/android_ui_mode.h" // IWYU pragma: keep
 #include "domains/systems/auto_note.h"
 #include "domains/items/auto_pickup.h"
@@ -168,11 +167,13 @@ bool game::do_regular_action( action_id &act, avatar &player_character,
             return false;
         }
         if( act == ACTION_PICKUP || act == ACTION_PICKUP_ALL ) {
-            if( act == ACTION_PICKUP_ALL ) {
-                pickup_all();
-            } else {
-                pickup();
-            }
+            ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+                if( act == ACTION_PICKUP_ALL ) {
+                    pickup_all();
+                } else {
+                    pickup();
+                }
+            } );
             return true;
         }
         if( act == ACTION_DROP || act == ACTION_DIR_DROP ) {
@@ -185,7 +186,9 @@ bool game::do_regular_action( action_id &act, avatar &player_character,
                 }
                 drop_pos = tripoint_bub_ms( pnt->x, pnt->y, pnt->z );
             }
-            drop_in_direction( drop_pos );
+            ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+                drop_in_direction( drop_pos );
+            } );
             if( player_character.mind().activity ) {
                 add_msg( m_info, _( "Now dropping items, %s to interrupt." ),
                          press_x( ACTION_PAUSE ) );
@@ -347,7 +350,10 @@ bool game::do_regular_action( action_id &act, avatar &player_character,
                     player_character.pos_abs() + tripoint_rel_ms( 0, 0, direction ) );
                 const character_action_guard mover( player_character );
                 const auto move_context = here.get_context_reference();
-                const auto choice = query_vertical_move( player_character, here, direction );
+                const auto choice = ccb::legacy_frontends::menus::run_with_interactive_choices(
+                g->runtime(), [&]() {
+                    return query_vertical_move( player_character, here, direction );
+                } );
                 if( choice && mover && move_context ) {
                     execute_vertical_move( player_character, here, *choice );
                 }
@@ -389,12 +395,14 @@ bool game::do_regular_action( action_id &act, avatar &player_character,
 
         case ACTION_EXAMINE:
         case ACTION_EXAMINE_AND_PICKUP:
-            if( mouse_target ) {
-                // Examine including item pickup if ACTION_EXAMINE_AND_PICKUP is used
-                examine( *mouse_target, act == ACTION_EXAMINE_AND_PICKUP );
-            } else {
-                examine( act == ACTION_EXAMINE_AND_PICKUP );
-            }
+            ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+                if( mouse_target ) {
+                    // Examine including item pickup if ACTION_EXAMINE_AND_PICKUP is used
+                    examine( *mouse_target, act == ACTION_EXAMINE_AND_PICKUP );
+                } else {
+                    examine( act == ACTION_EXAMINE_AND_PICKUP );
+                }
+            } );
             break;
 
         case ACTION_ADVANCEDINV:
@@ -403,15 +411,17 @@ bool game::do_regular_action( action_id &act, avatar &player_character,
 
         case ACTION_PICKUP:
         case ACTION_PICKUP_ALL:
-            if( mouse_target ) {
-                pickup( *mouse_target );
-            } else {
-                if( act == ACTION_PICKUP_ALL ) {
-                    pickup_all();
+            ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+                if( mouse_target ) {
+                    pickup( *mouse_target );
                 } else {
-                    pickup();
+                    if( act == ACTION_PICKUP_ALL ) {
+                        pickup_all();
+                    } else {
+                        pickup();
+                    }
                 }
-            }
+            } );
             break;
 
         case ACTION_GRAB:
@@ -425,7 +435,9 @@ bool game::do_regular_action( action_id &act, avatar &player_character,
             break;
 
         case ACTION_BUTCHER:
-            butcher( mouse_target );
+            ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+                butcher( mouse_target );
+            } );
             break;
 
         case ACTION_CHAT: {
@@ -442,11 +454,13 @@ bool game::do_regular_action( action_id &act, avatar &player_character,
         }
 
         case ACTION_PEEK:
-            if( mouse_target ) {
-                peek( *mouse_target );
-            } else {
-                peek();
-            }
+            ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+                if( mouse_target ) {
+                    peek( *mouse_target );
+                } else {
+                    peek();
+                }
+            } );
             break;
 
         case ACTION_LIST_ITEMS:
@@ -486,7 +500,9 @@ bool game::do_regular_action( action_id &act, avatar &player_character,
 #ifdef MP_ENABLED
             const int pre_unload_moves = player_character.get_moves();
 #endif
-            unload_container( mouse_target );
+            ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+                unload_container( mouse_target );
+            } );
 #ifdef MP_ENABLED
             cata_mp::mp_client_post_action( pre_unload_moves );
 #endif
@@ -497,7 +513,9 @@ bool game::do_regular_action( action_id &act, avatar &player_character,
 #ifdef MP_ENABLED
             const int pre_drop_moves = player_character.get_moves();
 #endif
-            drop_in_direction( player_character.pos_bub() );
+            ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+                drop_in_direction( player_character.pos_bub() );
+            } );
 #ifdef MP_ENABLED
             cata_mp::mp_client_post_action( pre_drop_moves );
 #endif
@@ -519,7 +537,9 @@ bool game::do_regular_action( action_id &act, avatar &player_character,
 #ifdef MP_ENABLED
                     const int pre_drop_moves = player_character.get_moves();
 #endif
-                    drop_in_direction( *pnt );
+                    ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+                        drop_in_direction( *pnt );
+                    } );
 #ifdef MP_ENABLED
                     cata_mp::mp_client_post_action( pre_drop_moves );
 #endif
@@ -535,7 +555,9 @@ bool game::do_regular_action( action_id &act, avatar &player_character,
             } else if( player_character.has_trait( trait_WAYFARER ) ) {
                 add_msg( m_info, _( "You refuse to take control of this vehicle." ) );
             } else {
-                control_vehicle( mouse_target );
+                ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+                    control_vehicle( mouse_target );
+                } );
             }
             break;
 

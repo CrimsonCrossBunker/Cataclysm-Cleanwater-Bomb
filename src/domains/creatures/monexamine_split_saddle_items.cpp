@@ -53,6 +53,8 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
 #include "sim/prompts/prompt_port_registry.h"
+#include "sim/world/choice_session.h"
+#include "protocol/command.h"
 #include "sim/world/world_runtime.h"
 #include "domains/creatures/monexamine_split_internal.h"
 
@@ -66,40 +68,92 @@ static const pet_slot_id pet_slot_storage( "storage" );
 
 namespace monexamine_detail
 {
-int choose_monexamine_menu( const char *source, const std::string &title,
+int choose_monexamine_menu( ccb::sim::WorldRuntime *const world,
+                            const char *const source, const std::string &title,
                             const std::vector<menu_entry_spec> &entries,
-                            const int default_selected )
+                            const int /*default_selected*/ )
 {
-    std::vector<ccb::sim::prompts::PromptMenuOption> options;
+    std::vector<ccb::protocol::ChoiceOption> options;
+    std::vector<int> retvals;
     options.reserve( entries.size() );
+    retvals.reserve( entries.size() );
+    std::set<std::string> used_ids;
     for( size_t i = 0; i < entries.size(); ++i ) {
         const int effective_retval = ( entries[i].enabled && entries[i].retval == -1 )
                                      ? static_cast<int>( i )
                                      : entries[i].retval;
-        options.emplace_back(
-            effective_retval,
-            std::to_string( effective_retval ),
-            entries[i].label,
-            entries[i].enabled,
-            entries[i].hotkey );
+        std::string opt_id = entries[i].enabled
+                             ? std::to_string( effective_retval )
+                             : string_format( "disabled_%zu", i );
+        if( !used_ids.insert( opt_id ).second ) {
+            opt_id = string_format( "%d_%zu", effective_retval, i );
+            used_ids.insert( opt_id );
+        }
+        options.push_back( { std::move( opt_id ), entries[i].label, entries[i].enabled } );
+        retvals.push_back( effective_retval );
     }
-    ccb::sim::prompts::PromptMenuConfig cfg;
-    cfg.text = title;
-    cfg.initial_selected = default_selected;
-    return ccb::sim::prompts::choose_gameplay_menu( source, cfg, options );
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+            world, ccb::protocol::ChoiceSpec::select_one( source, title, options ) );
+    if( ans == nullptr || ans->cancelled ) {
+        return -1;
+    }
+    if( ans->selected_index && *ans->selected_index >= 0 &&
+        static_cast<size_t>( *ans->selected_index ) < retvals.size() &&
+        options[*ans->selected_index].enabled ) {
+        return retvals[*ans->selected_index];
+    }
+    if( !ans->selected_id.empty() ) {
+        for( size_t i = 0; i < options.size(); ++i ) {
+            if( options[i].enabled && options[i].id == ans->selected_id ) {
+                return retvals[i];
+            }
+        }
+    }
+    return -1;
 }
 
-static item_location tack_loc( const ccb::sim::WorldRuntime *world )
+item_location pick_character_item_loc( ccb::sim::WorldRuntime *const world, Character &who,
+                                       const char *const choice_id, const std::string &title,
+                                       const std::function<bool( const item & )> &filter )
+{
+    std::vector<item_location> candidates;
+    std::vector<ccb::protocol::ChoiceOption> opts;
+    for( const item_location &cand : who.all_items_loc() ) {
+        if( cand && filter( *cand ) ) {
+            opts.push_back( { std::to_string( candidates.size() ), cand->tname(), true } );
+            candidates.push_back( cand );
+        }
+    }
+    if( candidates.empty() ) {
+        return item_location();
+    }
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+            world, ccb::protocol::ChoiceSpec::select_one( choice_id, title, opts ) );
+    if( ans == nullptr || ans->cancelled ) {
+        return item_location();
+    }
+    if( ans->selected_index && *ans->selected_index >= 0 &&
+        static_cast<size_t>( *ans->selected_index ) < candidates.size() ) {
+        return candidates[*ans->selected_index];
+    }
+    if( !ans->selected_id.empty() ) {
+        for( size_t i = 0; i < opts.size(); ++i ) {
+            if( opts[i].id == ans->selected_id ) {
+                return candidates[i];
+            }
+        }
+    }
+    return item_location();
+}
+
+static item_location tack_loc( ccb::sim::WorldRuntime *const world )
 {
     cata_assert( world != nullptr && world->primary_avatar() != nullptr );
     auto filter = []( const item & it ) {
         return it.has_flag( json_flag_TACK );
     };
 
-    item_location selected;
-    ccb::sim::prompts::inv_titled_filter_item_into( filter, world->u(), _( "Tack" ), -1, {},
-            selected );
-    return selected;
+    return pick_character_item_loc( world, world->u(), "monexamine::tack", _( "Tack" ), filter );
 }
 
 void attach_saddle_to( monster &z )
@@ -109,7 +163,9 @@ void attach_saddle_to( monster &z )
     }
     item_location loc = tack_loc( z.world() );
     if( !loc ) {
-        ccb::sim::messages::push( z.world(),  _( "Never mind." ) );
+        if( !is_choice_pending( z.world() ) ) {
+            ccb::sim::messages::push( z.world(),  _( "Never mind." ) );
+        }
         return;
     }
     if( z.equip_pet_equipment( pet_slot_saddle, *loc.get_item() ) ) {
@@ -229,10 +285,12 @@ void push( monster &z )
 
 void rename_pet( monster &z )
 {
-    if( const std::optional<std::string> unique_name =
-            ccb::sim::prompts::prompt_gameplay_text_imgui(
-                "monexamine::rename_pet", 55, z.unique_name, _( "Enter new pet name:" ) ) ) {
-        z.unique_name = *unique_name;
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+            z.world(),
+            ccb::protocol::ChoiceSpec::text_input(
+                "monexamine::rename_pet", _( "Enter new pet name:" ), true, z.unique_name ) );
+    if( ans != nullptr && !ans->cancelled ) {
+        z.unique_name = ans->text_value;
     }
 }
 
@@ -244,14 +302,16 @@ void attach_bag_to( monster &z )
         return it.is_armor() && ccb::domains::items::get_volume_capacity( it ) > 0_ml && !it.has_flag( flag_INTEGRATED );
     };
 
-    const ccb::sim::WorldRuntime *const rt = z.world();
+    ccb::sim::WorldRuntime *const rt = z.world();
     cata_assert( rt != nullptr && rt->primary_avatar() != nullptr );
     Character &player_character = rt->u();
-    item_location loc;
-    ccb::sim::prompts::inv_titled_filter_item_into( filter, player_character, _( "Bag item" ), -1, {}, loc );
+    item_location loc = pick_character_item_loc( rt, player_character, "monexamine::attach_bag",
+                        _( "Bag item" ), filter );
 
     if( !loc ) {
-        ccb::sim::messages::push( player_character.world(),  _( "Never mind." ) );
+        if( !is_choice_pending( rt ) ) {
+            ccb::sim::messages::push( player_character.world(),  _( "Never mind." ) );
+        }
         return;
     }
 
@@ -338,11 +398,34 @@ bool give_items_to( monster &z )
     units::mass max_weight = z.weight_capacity() - z.get_carried_weight();
     units::volume max_volume = ccb::domains::items::get_volume_capacity( storage ) - z.get_carried_volume();
     units::length max_length = ccb::domains::items::max_containable_length( storage );
-    const ccb::sim::WorldRuntime *const rt = z.world();
+    ccb::sim::WorldRuntime *const rt = z.world();
     cata_assert( rt != nullptr && rt->primary_avatar() != nullptr );
     Character &player_character = rt->u();
+    std::vector<item_location> candidates;
+    std::vector<ccb::protocol::ChoiceOption> opts;
+    for( const item_location &cand : player_character.all_items_loc() ) {
+        if( cand ) {
+            opts.push_back( { std::to_string( candidates.size() ), cand->tname(), true } );
+            candidates.push_back( cand );
+        }
+    }
     drop_locations items;
-    ccb::sim::prompts::inv_multidrop_into( player_character, [&items]( const item_location & loc, const int qty ) { items.emplace_back( loc, qty ); } );
+    if( !candidates.empty() ) {
+        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                rt, ccb::protocol::ChoiceSpec::select_many(
+                    "monexamine::give_items", _( "Drop what?" ), std::move( opts ) ) );
+        if( ans == nullptr ) {
+            return false;
+        }
+        if( !ans->cancelled ) {
+            for( const int idx : ans->selected_indices ) {
+                if( idx >= 0 && static_cast<size_t>( idx ) < candidates.size() ) {
+                    const item_location &cand = candidates[idx];
+                    items.emplace_back( cand, cand->count_by_charges() ? cand->charges : 1 );
+                }
+            }
+        }
+    }
     drop_locations to_move;
     for( const drop_location &itq : items ) {
         const item &it = *itq.first;

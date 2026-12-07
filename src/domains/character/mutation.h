@@ -404,7 +404,8 @@ struct mutation_branch {
          * Return a pointer to the variant
          * Returns nullptr and does not open a menu if there are no variants.
          */
-        const mutation_variant *pick_variant_menu() const;
+        const mutation_variant *pick_variant_menu(
+            ccb::sim::WorldRuntime *world = nullptr ) const;
         /**
          * Returns true if a character with this mutation shouldn't be able to wear given item.
          */

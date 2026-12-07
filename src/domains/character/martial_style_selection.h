@@ -32,6 +32,9 @@ bool valid_martial_style_choice( const Character &who, const martial_style_choic
                                  std::optional<unsigned int> activating_bionic = std::nullopt );
 std::optional<martial_style_choice> query_martial_style_choice( const Character &who,
         std::optional<unsigned int> activating_bionic = std::nullopt );
+std::optional<martial_style_choice> query_martial_style_choice_session( const Character &who,
+        std::optional<unsigned int> activating_bionic = std::nullopt,
+        bool *was_cancelled = nullptr );
 // Native effects only; no UI, supplied effects, or client-computed costs.
 bool execute_martial_style_choice( Character &who, const martial_style_choice &choice );
 

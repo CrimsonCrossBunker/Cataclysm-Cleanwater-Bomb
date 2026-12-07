@@ -567,6 +567,13 @@ std::string to_json( const CommandResult &result )
         } else {
             os << "null";
         }
+        if( c.default_int ) {
+            os << ",\"default_int\":" << *c.default_int;
+        }
+        if( !c.default_text.empty() ) {
+            os << ",\"default_text\":";
+            write_escaped( os, c.default_text );
+        }
         os << ",\"allow_cancel\":" << ( c.allow_cancel ? "true" : "false" ) << ",\"options\":[";
         for( std::size_t i = 0; i < c.options.size(); ++i ) {
             if( i > 0 ) {

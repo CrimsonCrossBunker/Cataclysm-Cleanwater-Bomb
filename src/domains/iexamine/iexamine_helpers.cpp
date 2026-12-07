@@ -15,9 +15,13 @@
 #include <iterator>
 #include <map>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
+#include <string_view>
+#include <unordered_set>
 #include <utility>
+#include <vector>
 
 #include "activities/activity_actor_definitions.h"
 #include "domains/items/ammo.h"
@@ -31,6 +35,7 @@
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_utility.h"
 #include "domains/crafting/charcoal_kiln.h"
+#include "domains/character/character.h"
 #include "domains/character/character_action_guard.h"
 #include "domains/systems/color.h"
 #include "domains/dialogue/condition.h"
@@ -74,8 +79,6 @@
 #include "domains/items/item_source.h"
 #include "domains/items/item_unload.h"
 #include "domains/items/itype.h"
-#include "sim/prompts/iexamine_prompt_port.h"
-#include "sim/prompts/item_prompt_port.h"
 #include "activities/tool_activity_target.h"
 #include "domains/iexamine/terrain_examine.h"
 #include "domains/iuse/iuse.h"
@@ -83,6 +86,7 @@
 #include "domains/crafting/keg.h"
 #include "domains/items/liquid_transfer.h"
 #include "domains/systems/magic_teleporter_list.h"
+#include "domains/map/map.h"
 #include "domains/map/map_iterator.h"
 #include "domains/map/map_scale_constants.h"
 #include "domains/map/map_selector.h"
@@ -121,6 +125,7 @@
 #include "domains/systems/units.h"
 #include "domains/systems/units_utility.h"
 #include "domains/systems/value_ptr.h"
+#include "domains/vehicles/vehicle.h"
 #include "domains/vehicles/vehicle_selector.h"
 #include "domains/movement/vertical_movement.h"
 #include "domains/items/visitable.h"
@@ -134,6 +139,8 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/game/world_ops.h"
 #include "domains/map/map_world_ops.h"
+#include "protocol/command.h"
+#include "sim/world/choice_session.h"
 #include "sim/world/world_session_hooks.h"
 #include "sim/world/world_runtime.h"
 
@@ -145,6 +152,66 @@ map &target_map( const Character &who )
         return who.world()->current_map();
     }
     throw std::logic_error( "iexamine character has no bound WorldRuntime map context" );
+}
+
+void collect_item_locs_recursive( const item_location &loc,
+                                  const std::function<bool( const item_location & )> &filter,
+                                  std::vector<item_location> &out,
+                                  std::unordered_set<const item *> &seen )
+{
+    if( !loc ) {
+        return;
+    }
+    item_location cur( loc );
+    if( cur->is_null() ) {
+        return;
+    }
+    const item *const ptr = &*cur;
+    if( !seen.insert( ptr ).second ) {
+        return;
+    }
+    if( !filter || filter( cur ) ) {
+        out.push_back( cur );
+    }
+    for( item *child : cur->all_items_top() ) {
+        if( child != nullptr && !child->is_null() ) {
+            collect_item_locs_recursive( item_location( cur, child ), filter, out, seen );
+        }
+    }
+}
+
+std::vector<item_location> collect_nearby_item_locations(
+    Character &you, map &here, int radius,
+    const std::function<bool( const item_location & )> &filter,
+    const std::vector<Character *> &extra_chars = {} )
+{
+    std::vector<item_location> out;
+    std::unordered_set<const item *> seen;
+    for( const item_location &loc : you.all_items_loc() ) {
+        collect_item_locs_recursive( loc, filter, out, seen );
+    }
+    for( Character *extra : extra_chars ) {
+        if( extra == nullptr || extra == &you ) {
+            continue;
+        }
+        for( const item_location &loc : extra->all_items_loc() ) {
+            collect_item_locs_recursive( loc, filter, out, seen );
+        }
+    }
+    if( radius >= 0 ) {
+        const tripoint_bub_ms origin = you.pos_bub( here );
+        for( const map_cursor &mc : map_selector( here, origin, radius, true ) ) {
+            for( item &it : here.i_at( mc.pos_bub() ) ) {
+                collect_item_locs_recursive( item_location( mc, &it ), filter, out, seen );
+            }
+        }
+        for( const vehicle_cursor &vc : vehicle_selector( here, origin, radius, true ) ) {
+            for( item &it : vc.veh.get_items( vc.veh.part( vc.part ) ) ) {
+                collect_item_locs_recursive( item_location( vc, &it ), filter, out, seen );
+            }
+        }
+    }
+    return out;
 }
 } // namespace
 
@@ -212,8 +279,12 @@ bool query_pick( Character &who, const tripoint_bub_ms &target )
         query_string = string_format( _( "Pick %1$s?" ), here.tername( target ) );
     }
 
-    if( !ccb::sim::prompts::confirm_iexamine_yn(
-            "iexamine::query_pick", query_string ) ) {
+    const std::optional<bool> pick_ans = query_confirm(
+            who.world(), "iexamine::query_pick", query_string );
+    if( !pick_ans ) {
+        return false;
+    }
+    if( !*pick_ans ) {
         iexamine::none( who, target );
         return false;
     }
@@ -262,8 +333,9 @@ void pick_firestarter_and_fire( Character &you, const tripoint_bub_ms &examp,
         return;
     } else {
         const std::string fire_prompt = string_format( _( "Fire the %s?" ), f_name );
-        if( !ccb::sim::prompts::confirm_iexamine_yn(
-                "iexamine::firestarter_fire", fire_prompt ) || !still_at_station() ) {
+        const std::optional<bool> fire_ans = query_confirm(
+                you.world(), "iexamine::firestarter_fire", fire_prompt );
+        if( !fire_ans || !*fire_ans || !still_at_station() ) {
             return;
         }
     }
@@ -287,8 +359,12 @@ void pick_firestarter_and_fire( Character &you, const tripoint_bub_ms &examp,
     // Query to use a CBM over another firestarter only if the firestarters list isn't empty.
     if( has_bionic_firestarter && !firestarters.empty() ) {
         const std::string cbm_prompt = _( "Use a CBM to start a fire" );
-        use_cbm = ccb::sim::prompts::confirm_iexamine_yn(
-                      "iexamine::firestarter_cbm", cbm_prompt );
+        const std::optional<bool> cbm_ans = query_confirm(
+                you.world(), "iexamine::firestarter_cbm", cbm_prompt );
+        if( !cbm_ans ) {
+            return;
+        }
+        use_cbm = *cbm_ans;
     } else if( has_bionic_firestarter ) {
         use_cbm = true;
     }
@@ -432,8 +508,9 @@ Character &best_installer( Character &you, Character &null_player, int difficult
                                                      //~ %1$s is the name of the ally
                                                      _( "<color_white>%1$s is asleep, but has a <color_green>%2$d<color_white> chance of success compared to your <color_red>%3$d<color_white> chance of success.  Continue with a higher risk of failure?</color>" ),
                                                      ally.disp_name(), ally_chances[i].first, player_cos );
-                if( !ccb::sim::prompts::confirm_actor_yn_or_decline(
-                        player_character, "iexamine::autodoc_asleep_operator", sleep_prompt ) ) {
+                const std::optional<bool> sleep_ans = query_actor_confirm(
+                        player_character, "iexamine::autodoc_asleep_operator", sleep_prompt );
+                if( !sleep_ans || !*sleep_ans ) {
                     return null_player;
                 } else {
                     continue;
@@ -450,6 +527,173 @@ Character &best_installer( Character &you, Character &null_player, int difficult
     }
 
     return you;
+}
+
+bool has_choice_answer( const ccb::sim::WorldRuntime *rt, std::string_view choice_id ) noexcept
+{
+    const ccb::sim::ChoiceSession *const session = ccb::sim::active_choice_session( rt );
+    return session != nullptr && session->find_answer( choice_id ) != nullptr;
+}
+
+std::optional<bool> query_confirm( ccb::sim::WorldRuntime *rt, std::string choice_id,
+                                   std::string prompt, bool cancelable )
+{
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+            rt, ccb::protocol::ChoiceSpec::confirm(
+                std::move( choice_id ), std::move( prompt ), cancelable ) );
+    if( ans == nullptr || ans->cancelled ) {
+        return std::nullopt;
+    }
+    return ans->confirmed;
+}
+
+std::optional<bool> query_actor_confirm( const Character &actor, std::string choice_id,
+        std::string prompt, bool cancelable )
+{
+    ccb::sim::WorldRuntime *const rt = actor.world();
+    if( rt == nullptr || rt->primary_character() != &actor ) {
+        return false;
+    }
+    return query_confirm( rt, std::move( choice_id ), std::move( prompt ), cancelable );
+}
+
+int query_menu_index( ccb::sim::WorldRuntime *rt, std::string choice_id,
+                      std::string prompt, std::vector<ccb::protocol::ChoiceOption> options,
+                      bool cancelable )
+{
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+            rt, ccb::protocol::ChoiceSpec::select_one(
+                std::move( choice_id ), std::move( prompt ), options, cancelable ) );
+    if( ans == nullptr || ans->cancelled ) {
+        return -1;
+    }
+    if( ans->selected_index.has_value() ) {
+        const int idx = *ans->selected_index;
+        if( idx >= 0 && static_cast<size_t>( idx ) < options.size() && options[idx].enabled ) {
+            return idx;
+        }
+    }
+    if( !ans->selected_id.empty() ) {
+        for( size_t i = 0; i < options.size(); ++i ) {
+            if( options[i].id == ans->selected_id && options[i].enabled ) {
+                return static_cast<int>( i );
+            }
+        }
+    }
+    return -1;
+}
+
+std::string query_menu_id( ccb::sim::WorldRuntime *rt, std::string choice_id,
+                           std::string prompt, std::vector<ccb::protocol::ChoiceOption> options,
+                           bool cancelable )
+{
+    const int idx = query_menu_index( rt, std::move( choice_id ), std::move( prompt ),
+                                      std::move( options ), cancelable );
+    return idx >= 0 ? options[idx].id : std::string();
+}
+
+item_location query_nearby_or_inv_item(
+    Character &you, map &here, const std::string &choice_id, const std::string &title,
+    int radius, const std::string &none_message,
+    const std::function<bool( const item_location & )> &filter,
+    bool auto_pick_single,
+    const std::function<bool( const item_location & )> &enabled_filter,
+    std::vector<Character *> extra_chars )
+{
+    const std::vector<item_location> candidates = collect_nearby_item_locations(
+                you, here, radius, filter, extra_chars );
+    if( candidates.empty() ) {
+        if( !none_message.empty() ) {
+            ccb::sim::messages::push( you.world(), m_info, "%s", none_message );
+        }
+        return {};
+    }
+    if( auto_pick_single && candidates.size() == 1 &&
+        ( !enabled_filter || enabled_filter( candidates.front() ) ) ) {
+        return candidates.front();
+    }
+    std::vector<ccb::protocol::ChoiceOption> options;
+    options.reserve( candidates.size() );
+    for( size_t i = 0; i < candidates.size(); ++i ) {
+        const item_location &cand = candidates[i];
+        const bool enabled = !enabled_filter || enabled_filter( cand );
+        const std::string label = string_format( "%s (%s)", cand->tname(), cand.describe( &you ) );
+        options.push_back( { std::to_string( i ), label, enabled } );
+    }
+    const int idx = query_menu_index( you.world(), choice_id, title, std::move( options ), true );
+    if( idx < 0 || static_cast<size_t>( idx ) >= candidates.size() ) {
+        return {};
+    }
+    return candidates[idx];
+}
+
+drop_locations query_nearby_or_inv_items_multi(
+    Character &you, map &here, const std::string &choice_id, const std::string &title,
+    int radius, const std::string &none_message,
+    const std::function<bool( const item_location & )> &filter )
+{
+    const std::vector<item_location> candidates = collect_nearby_item_locations(
+                you, here, radius, filter );
+    if( candidates.empty() ) {
+        if( !none_message.empty() ) {
+            ccb::sim::messages::push( you.world(), m_info, "%s", none_message );
+        }
+        return {};
+    }
+    std::vector<ccb::protocol::ChoiceOption> options;
+    options.reserve( candidates.size() );
+    for( size_t i = 0; i < candidates.size(); ++i ) {
+        const item_location &cand = candidates[i];
+        const std::string label = string_format( "%s (%s)", cand->tname(), cand.describe( &you ) );
+        options.push_back( { std::to_string( i ), label, true } );
+    }
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+            you.world(), ccb::protocol::ChoiceSpec::select_many(
+                choice_id, title, std::move( options ), true ) );
+    if( ans == nullptr || ans->cancelled ) {
+        return {};
+    }
+    drop_locations out;
+    std::unordered_set<int> picked;
+    for( const int idx : ans->selected_indices ) {
+        if( idx < 0 || static_cast<size_t>( idx ) >= candidates.size() ) {
+            continue;
+        }
+        if( !picked.insert( idx ).second ) {
+            continue;
+        }
+        const item_location &cand = candidates[idx];
+        const int qty = cand->count_by_charges() ? cand->count() : 1;
+        out.emplace_back( cand, qty );
+    }
+    return out;
+}
+
+ccb::domains::items::ItemReloadOption query_select_ammo(
+    Character &you, const item_location &target, const std::string &choice_id )
+{
+    std::vector<item::reload_option> ammo_list;
+    you.list_ammo( target, ammo_list, false );
+    if( ammo_list.empty() ) {
+        ccb::sim::messages::push( you.world(), m_info, "%s",
+                                  _( "You have nothing valid to reload with." ) );
+        return {};
+    }
+    std::vector<ccb::protocol::ChoiceOption> options;
+    options.reserve( ammo_list.size() );
+    for( size_t i = 0; i < ammo_list.size(); ++i ) {
+        const item::reload_option &opt = ammo_list[i];
+        const std::string label = opt.ammo
+                                  ? string_format( "%s (%s)", opt.ammo->tname(), opt.ammo.describe( &you ) )
+                                  : std::string();
+        options.push_back( { std::to_string( i ), label, static_cast<bool>( opt ) } );
+    }
+    const int idx = query_menu_index( you.world(), choice_id, _( "Reload with" ),
+                                      std::move( options ), true );
+    if( idx < 0 || static_cast<size_t>( idx ) >= ammo_list.size() ) {
+        return {};
+    }
+    return ammo_list[idx];
 }
 
 } // namespace ccb::internal::iexamine_split

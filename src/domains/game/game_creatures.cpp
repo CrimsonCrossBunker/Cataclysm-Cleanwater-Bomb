@@ -71,6 +71,8 @@
 #include "domains/npc/npctrade.h"
 #include "domains/worldgen/overmap.h"
 #include "domains/systems/overmapbuffer.h"
+#include "protocol/command.h"
+#include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
 #include "domains/map/pathfinding.h"
 #include "domains/items/pickup.h"
@@ -367,30 +369,29 @@ void save_cyborg( ccb::sim::WorldRuntime &wr, item *cyborg, const tripoint_bub_m
 
     int damage = cyborg->damage();
     int dmg_lvl = cyborg->damage_level();
-    int difficulty = 12;
+    int difficulty = 12 + ( damage != 0 ? dmg_lvl : 0 );
+    int chance_of_success = bionic_success_chance( true, -1, difficulty, installer );
+
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+            &wr,
+            ccb::protocol::ChoiceSpec::confirm(
+                "game::save_cyborg",
+                string_format(
+                    _( "WARNING: %i percent chance of SEVERE damage to all body parts!  Continue anyway?" ),
+                    100 - static_cast<int>( chance_of_success ) ),
+                false ) );
+    if( ans == nullptr || ans->cancelled || !ans->confirmed ) {
+        return;
+    }
 
     if( damage != 0 ) {
         const std::string warn_msg = string_format(
                                          _( "WARNING: Patient's body is damaged.  Difficulty of the procedure is increased by %s." ),
                                          dmg_lvl );
-        if( ccb::sim::prompts::notify_gameplay_popup( "game::save_cyborg_damage", warn_msg ) ) {
-            ccb::sim::messages::push( here.world(),  m_warning, "%s", warn_msg );
-        }
-
-        // Damage of the cyborg increases difficulty
-        difficulty += dmg_lvl;
+        ccb::sim::messages::push( here.world(),  m_warning, "%s", warn_msg );
     }
 
-    int chance_of_success = bionic_success_chance( true, -1, difficulty, installer );
     int success = chance_of_success - ccb::sim::random::range( here.world(),  1, 100 );
-
-    if( !ccb::sim::prompts::confirm_gameplay_yn(
-            "game::save_cyborg",
-            string_format(
-                _( "WARNING: %i percent chance of SEVERE damage to all body parts!  Continue anyway?" ),
-                100 - static_cast<int>( chance_of_success ) ) ) ) {
-        return;
-    }
 
     if( success > 0 ) {
         ccb::sim::messages::push( here.world(),  m_good,

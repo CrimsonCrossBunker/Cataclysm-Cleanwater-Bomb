@@ -16,6 +16,7 @@
 #include "domains/systems/loading_ui.h"
 #include "domains/map/map.h"
 #include "domains/map/map_iterator.h"
+#include "domains/systems/messages.h"
 #include "domains/worldgen/omdata.h"
 #include "domains/systems/output_text.h"
 #include "domains/worldgen/overmap.h"
@@ -295,8 +296,8 @@ void tutorial_game::pre_action( action_id &act, ccb::sim::WorldRuntime *const rt
     switch( act ) {
         case ACTION_SAVE:
         case ACTION_QUICKSAVE:
-            ccb::sim::prompts::notify_gameplay_popup(
-                "gamemode_tutorial::save_warning",
+            ccb::sim::messages::push(
+                rt, m_info, "%s",
                 _( "You're saving a tutorial - the tutorial world lacks certain features of normal worlds.  "
                    "Weird things might happen when you load this save.  You have been warned." ) );
             break;
@@ -411,6 +412,5 @@ void tutorial_game::add_message( ccb::sim::WorldRuntime *const rt, tut_lesson le
                                         io::enum_to_string<tut_lesson>( lesson ) ) ).value_or( translation() ).translated();
     Character &player_character = rt->player();
     parse_tags( translated_lesson, player_character, player_character );
-    ccb::sim::prompts::notify_gameplay_popup_ontop(
-        "gamemode_tutorial::lesson", translated_lesson );
+    ccb::sim::messages::push( rt, m_info, "%s", translated_lesson );
 }

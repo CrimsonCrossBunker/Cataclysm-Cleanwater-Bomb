@@ -26,7 +26,8 @@
 #include "domains/items/item_location.h"
 #include "domains/items/item_pocket.h"
 #include "domains/items/itype.h"
-#include "sim/prompts/gameplay_prompt_port.h"
+#include "protocol/command.h"
+#include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
 #include "domains/map/map_query_ops.h"
 #include "domains/map/map_iterator.h"
@@ -172,204 +173,6 @@ std::vector<item_location> ccb::domains::character::find_ammo( const Character &
     return res;
 }
 
-namespace
-{
-
-struct sim_reload_target {
-    enum class kind_t { well, loaded_mag, integral_magazine };
-    item_location target;
-    item_location owner;
-    int pocket_index = -1;
-    kind_t kind = kind_t::loaded_mag;
-};
-
-void append_sim_reload_targets( std::vector<sim_reload_target> &opts, const item_location &owner )
-{
-    static const auto pocket_filter = []( const item_pocket & ) {
-        return true;
-    };
-    const bool multimag = ccb::domains::items::uses_firing_requirements( *owner );
-    const size_t before = opts.size();
-    int idx = 0;
-    for( const item_pocket *p : ccb::domains::items::get_pockets( *owner, pocket_filter ) ) {
-        if( p->is_type( pocket_type::MAGAZINE_WELL ) ) {
-            opts.push_back( { owner, owner, idx, sim_reload_target::kind_t::well } );
-            if( const item *mag = p->magazine_current() ) {
-                opts.push_back( { item_location( owner, const_cast<item *>( mag ) ), owner, -1,
-                                  sim_reload_target::kind_t::loaded_mag } );
-            }
-        } else if( multimag && p->is_type( pocket_type::MAGAZINE ) &&
-                   p->get_pocket_data() != nullptr &&
-                   !p->get_pocket_data()->ammo_restriction.empty() ) {
-            opts.push_back( { owner, owner, idx, sim_reload_target::kind_t::integral_magazine } );
-        }
-        ++idx;
-    }
-    if( opts.size() == before ) {
-        opts.push_back( { owner, owner, -1, sim_reload_target::kind_t::loaded_mag } );
-    }
-}
-
-bool sim_reload_target_accepts( const sim_reload_target &rt, const item_location &ammo )
-{
-    if( rt.kind == sim_reload_target::kind_t::well ||
-        rt.kind == sim_reload_target::kind_t::integral_magazine ) {
-        if( !rt.owner.can_reload_with( ammo, true ) ) {
-            return false;
-        }
-        int idx = 0;
-        for( const item_pocket *p : ccb::domains::items::get_pockets( *rt.owner,
-        []( const item_pocket & ) {
-            return true;
-        } ) ) {
-            if( idx == rt.pocket_index ) {
-                if( rt.kind == sim_reload_target::kind_t::well ) {
-                    return p->is_type( pocket_type::MAGAZINE_WELL ) &&
-                           p->can_reload_with( *ammo, true );
-                }
-                return p->is_type( pocket_type::MAGAZINE ) &&
-                       p->can_reload_with( *ammo, true );
-            }
-            ++idx;
-        }
-        return false;
-    }
-    return rt.target.can_reload_with( ammo, true );
-}
-
-bool sim_is_reload_candidate( const map &here, const item_location &target,
-                              const std::vector<sim_reload_target> &targets,
-                              const item_location &loc, const bool empty )
-{
-    if( !loc || loc.get_item() == target.get_item() || loc.parent_item() == target ) {
-        return false;
-    }
-    if( loc->made_of( phase_id::LIQUID ) && loc.where() == item_location::type::map &&
-        !ccb::domains::maps::has_flag_ter_or_furn( here, ter_furn_flag::TFLAG_LIQUIDCONT, loc.pos_bub( here ) ) ) {
-        return false;
-    }
-    if( ccb::domains::items::is_frozen_liquid( *loc ) ) {
-        return false;
-    }
-    if( !empty && loc->is_magazine() && !loc->ammo_remaining() ) {
-        return false;
-    }
-    for( const sim_reload_target &rt : targets ) {
-        if( loc->has_flag( flag_SPEEDLOADER ) &&
-            ccb::domains::items::allows_speedloader( *rt.target, loc->typeId() ) &&
-            loc->ammo_remaining() > 1 && rt.target->ammo_remaining() < 1 &&
-            rt.target.can_reload_with( loc, true ) ) {
-            return true;
-        }
-        if( sim_reload_target_accepts( rt, loc ) ) {
-            return true;
-        }
-    }
-    return false;
-}
-
-void collect_sim_reload_candidates( const map &here, const item_location &target,
-                                    const std::vector<sim_reload_target> &targets,
-                                    item_location loc, const bool empty,
-                                    std::vector<item_location> &out )
-{
-    if( !loc ) {
-        return;
-    }
-    if( sim_is_reload_candidate( here, target, targets, loc, empty ) ) {
-        out.push_back( loc );
-    }
-    if( !loc->has_flag( flag_NO_UNLOAD ) ) {
-        for( item *child : loc->all_items_top( pocket_type::CONTAINER ) ) {
-            collect_sim_reload_candidates( here, target, targets, item_location( loc, child ),
-                                           empty, out );
-        }
-    }
-}
-
-} // namespace
-
-namespace ccb::domains::character
-{
-
-std::optional<item::reload_option> select_unambiguous_ammo( Character &you,
-        const item_location &loc, bool empty );
-
-std::optional<item::reload_option> select_unambiguous_ammo( Character &you,
-        const item_location &loc, const bool empty )
-{
-    if( !loc ) {
-        return std::nullopt;
-    }
-    std::vector<sim_reload_target> targets;
-    append_sim_reload_targets( targets, loc );
-    for( const item *mod : ccb::domains::items::gunmods( *loc ) ) {
-        append_sim_reload_targets( targets, item_location( loc, const_cast<item *>( mod ) ) );
-    }
-
-    ccb::sim::WorldRuntime *const wr = you.world();
-    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
-    map &here = wr->current_map();
-    std::vector<item_location> candidates;
-    if( item_location weapon = you.get_wielded_item() ) {
-        collect_sim_reload_candidates( here, loc, targets, weapon, empty, candidates );
-    }
-    for( item_location &worn_item : ccb::domains::character::top_items_loc( you ) ) {
-        collect_sim_reload_candidates( here, loc, targets, worn_item, empty, candidates );
-    }
-    for( const tripoint_bub_ms &pos : closest_points_first( you.pos_bub(), 1 ) ) {
-        if( you.pos_bub() != pos &&
-            !ccb::domains::maps::clear_path( here, you.pos_bub(), pos, rl_dist( you.pos_bub(), pos ), 1, 100 ) ) {
-            continue;
-        }
-        if( ccb::domains::maps::accessible_items( here, pos ) ) {
-            for( item *it : ccb::domains::maps::items_at( here, pos ) ) {
-                collect_sim_reload_candidates( here, loc, targets,
-                                               item_location( map_cursor( here, pos ), it ), empty,
-                                               candidates );
-            }
-        }
-    }
-    for( vehicle_cursor &cursor : vehicle_selector( here, you.pos_bub( here ), 1 ) ) {
-        cursor.visit_items( [&]( item * node, item * parent ) {
-            if( parent == nullptr ) {
-                collect_sim_reload_candidates( here, loc, targets, item_location( cursor, node ),
-                                               empty, candidates );
-            }
-            return VisitResponse::SKIP;
-        } );
-    }
-    if( candidates.empty() ) {
-        return std::nullopt;
-    }
-    const item_location &selected = candidates.front();
-    for( size_t i = 1; i < candidates.size(); ++i ) {
-        if( candidates[i].where() != selected.where() ||
-            candidates[i].parent_item() != selected.parent_item() ||
-            !candidates[i]->stacks_with( *selected ) ) {
-            return std::nullopt;
-        }
-    }
-    std::vector<const sim_reload_target *> matches;
-    for( const sim_reload_target &rt : targets ) {
-        if( sim_reload_target_accepts( rt, selected ) ) {
-            matches.push_back( &rt );
-        }
-    }
-    if( matches.size() != 1 ) {
-        return std::nullopt;
-    }
-    item::reload_option opt( &you, matches.front()->target, selected, matches.front()->pocket_index );
-    int count = selected->count_by_charges() ? selected->charges : 1;
-    if( selected->has_flag( flag_SPEEDLOADER ) || selected->has_flag( flag_SPEEDLOADER_CLIP ) ) {
-        count = selected->ammo_remaining();
-    }
-    opt.qty( count );
-    return opt;
-}
-
-} // namespace ccb::domains::character
-
 std::pair<int, int> ccb::domains::character::gunmod_installation_odds( const Character &char_self,  const item_location &gun,
         const item &mod )
 {
@@ -422,11 +225,13 @@ void ccb::domains::character::gunmod_add( Character &char_self,  item &gun, item
     }
 
     item_location selected_mod( char_self, &mod );
+    item_location initial_gun( char_self, &gun );
     std::string mod_name = mod.tname();
 
     const item_location wielded = char_self.get_wielded_item();
-    if( !char_self.is_wielding( gun ) && ( char_self.is_wielding( mod ) ||
-                                 ( wielded && wielded->has_item( mod ) ) || gun.has_item( mod ) ) ) {
+    const bool needs_stow = !char_self.is_wielding( gun ) && ( char_self.is_wielding( mod ) ||
+                            ( wielded && wielded->has_item( mod ) ) || gun.has_item( mod ) );
+    if( needs_stow ) {
         if( char_self.is_wielding( mod ) ) {
             const ret_val<void> can_stow = char_self.can_unwield( mod );
             if( !can_stow.success() ) {
@@ -434,6 +239,87 @@ void ccb::domains::character::gunmod_add( Character &char_self,  item &gun, item
                 return;
             }
         }
+        std::pair<item_location, item_pocket *> destination;
+        char_self.inventory_state().worn.best_pocket( char_self, mod, &gun, destination );
+        if( !destination.second ) {
+            char_self.add_msg_if_player( _( "You have no room to store the %s." ), mod_name );
+            return;
+        }
+    }
+    if( !char_self.is_wielding( gun ) ) {
+        const ret_val<void> can_wield_gun = char_self.can_wield( gun );
+        if( !can_wield_gun.success() ) {
+            char_self.add_msg_if_player( m_info, "%s", can_wield_gun.c_str() );
+            return;
+        }
+    }
+
+    // any (optional) tool charges that are used during installation
+    const auto options = gunmod_ui::installation_options( char_self, initial_gun, mod );
+    int option_index = 0;
+
+    std::string tool;
+    int qty = 0;
+
+    if( ccb::domains::items::is_irremovable( mod ) ) {
+        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                    char_self.world(),
+                    ccb::protocol::ChoiceSpec::confirm(
+                        "character_guns::gunmod_add",
+                        string_format( _( "Permanently install your %1$s in your %2$s?" ),
+                                       colorize( mod.tname(), ccb::domains::items::color_in_inventory( mod, &char_self ) ),
+                                       colorize( gun.tname(), ccb::domains::items::color_in_inventory( gun, &char_self ) ) ),
+                        false ) );
+        if( ans == nullptr || !ans->confirmed ) {
+            if( ans != nullptr || ccb::sim::active_choice_session( char_self.world() ) == nullptr ) {
+                char_self.add_msg_if_player( _( "Never mind." ) );
+            }
+            return; // player canceled installation
+        }
+    }
+
+    // if chance of success <100% prompt user to continue
+    if( selected_tool ) {
+        const auto found = std::find_if( options.begin(), options.end(),
+        [&selected_tool]( const gunmod_ui::installation_option & option ) {
+            return option.tool == *selected_tool;
+        } );
+        if( found == options.end() || !found->available ) {
+            char_self.add_msg_if_player( _( "The selected installation tool is no longer available." ) );
+            return;
+        }
+        option_index = std::distance( options.begin(), found );
+    } else if( options.size() > 1 ) {
+        std::vector<ccb::protocol::ChoiceOption> menu_opts;
+        menu_opts.reserve( options.size() );
+        for( size_t index = 0; index < options.size(); ++index ) {
+            const gunmod_ui::installation_option &option = options[index];
+            menu_opts.push_back( {
+                std::to_string( index ),
+                string_format( _( "%1$s (%2$d charges): %3$d%% success, %4$d%% damage on failure" ),
+                               option.name(), option.charges, option.success, option.damage ),
+                option.available
+            } );
+        }
+
+        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                    char_self.world(),
+                    ccb::protocol::ChoiceSpec::select_one(
+                        "character_guns::gunmod_add_tool",
+                        string_format( _( "Attach your %1$s to your %2$s?" ), mod.tname(), gun.tname() ),
+                        std::move( menu_opts ), true ) );
+        if( ans == nullptr || ans->cancelled || !ans->selected_index || *ans->selected_index < 0 ||
+            static_cast<size_t>( *ans->selected_index ) >= options.size() ||
+            !options[*ans->selected_index].available ) {
+            if( ans != nullptr || ccb::sim::active_choice_session( char_self.world() ) == nullptr ) {
+                char_self.add_msg_if_player( _( "Never mind." ) );
+            }
+            return; // player canceled installation
+        }
+        option_index = *ans->selected_index;
+    }
+
+    if( needs_stow ) {
         std::pair<item_location, item_pocket *> destination;
         char_self.inventory_state().worn.best_pocket( char_self, mod, &gun, destination );
         if( !destination.second ) {
@@ -468,61 +354,6 @@ void ccb::domains::character::gunmod_add( Character &char_self,  item &gun, item
     }
 
     item &moved_mod = *selected_mod;
-    // any (optional) tool charges that are used during installation
-    const auto options = gunmod_ui::installation_options( char_self, wielded_gun, moved_mod );
-    int option_index = 0;
-
-    std::string tool;
-    int qty = 0;
-
-    if( ccb::domains::items::is_irremovable( moved_mod ) ) {
-        if( !ccb::sim::prompts::confirm_gameplay_yn(
-                "character_guns::gunmod_add",
-                string_format( _( "Permanently install your %1$s in your %2$s?" ),
-                               colorize( moved_mod.tname(), ccb::domains::items::color_in_inventory( moved_mod, &char_self ) ),
-                               colorize( wielded_gun->tname(), ccb::domains::items::color_in_inventory( *wielded_gun, &char_self ) ) ) ) ) {
-            char_self.add_msg_if_player( _( "Never mind." ) );
-            return; // player canceled installation
-        }
-    }
-
-    // if chance of success <100% prompt user to continue
-    if( selected_tool ) {
-        const auto found = std::find_if( options.begin(), options.end(),
-        [&selected_tool]( const gunmod_ui::installation_option & option ) {
-            return option.tool == *selected_tool;
-        } );
-        if( found == options.end() || !found->available ) {
-            char_self.add_msg_if_player( _( "The selected installation tool is no longer available." ) );
-            return;
-        }
-        option_index = std::distance( options.begin(), found );
-    } else if( options.size() > 1 ) {
-        ccb::sim::prompts::PromptMenuConfig cfg;
-        cfg.text = string_format( _( "Attach your %1$s to your %2$s?" ), moved_mod.tname(),
-                                  wielded_gun->tname() );
-
-        const std::vector<int> hotkeys = { 'w', 'f', 'g' };
-        std::vector<ccb::sim::prompts::PromptMenuOption> menu_opts;
-        menu_opts.reserve( options.size() );
-        for( size_t index = 0; index < options.size(); ++index ) {
-            const gunmod_ui::installation_option &option = options[index];
-            menu_opts.push_back( {
-                static_cast<int>( index ), std::to_string( index ),
-                string_format( _( "%1$s (%2$d charges): %3$d%% success, %4$d%% damage on failure" ),
-                               option.name(), option.charges, option.success, option.damage ),
-                option.available, index < hotkeys.size() ? hotkeys[index] : -1
-            } );
-        }
-
-        const int ret = ccb::sim::prompts::choose_gameplay_menu(
-                            "character_guns::gunmod_add_tool", cfg, menu_opts );
-        if( ret < 0 || static_cast<size_t>( ret ) >= options.size() ) {
-            char_self.add_msg_if_player( _( "Never mind." ) );
-            return; // player canceled installation
-        }
-        option_index = ret;
-    }
 
     const gunmod_ui::installation_option &option = options[option_index];
     tool = option.tool.is_null() ? "" : option.tool.str();

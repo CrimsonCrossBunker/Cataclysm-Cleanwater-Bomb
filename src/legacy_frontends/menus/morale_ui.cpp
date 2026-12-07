@@ -1,4 +1,8 @@
 #include "domains/character/morale.h"
+#include "domains/character/character.h"
+#include "domains/character/char_progression_social_ops.h"
+#include "domains/character/pimpl.h"
+#include "legacy_frontends/menus/character_ui.h"
 
 #include <algorithm>
 #include <numeric>
@@ -327,4 +331,14 @@ void player_morale::display( int focus_eq, int pain_penalty, int sleepiness_pena
             offset--;
         }
     } while( action != "CONFIRM" && action != "QUIT" );
+}
+
+void character_ui::disp_morale( Character &who )
+{
+    int equilibrium = 0;
+    int pain_penalty = 0;
+    int sleepiness_penalty = 0;
+    ccb::domains::character::calc_morale_focus_breakdown(
+        who, equilibrium, pain_penalty, sleepiness_penalty );
+    who.mind().morale->display( equilibrium, pain_penalty, sleepiness_penalty );
 }

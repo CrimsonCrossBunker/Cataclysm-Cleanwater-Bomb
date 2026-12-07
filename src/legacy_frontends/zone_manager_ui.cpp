@@ -15,6 +15,7 @@
 #include "domains/systems/debug.h"
 #include "game.h"
 #include "legacy_frontends/game_windows.h"
+#include "legacy_frontends/menus/choice_spec_ui.h"
 #include "legacy_frontends/input/input_context.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "domains/map/line.h"
@@ -573,7 +574,10 @@ void zone_manager_ui::display_zone_manager( const std::shared_ptr<zone_edit_sess
 
         if( action == "ADD_ZONE" ) {
             do { // not a loop, just for quick bailing out if canceled
-                const auto maybe_id = mgr.query_type();
+                const auto maybe_id = ccb::legacy_frontends::menus::run_with_interactive_choices(
+                g->runtime(), [&]() {
+                    return mgr.query_type();
+                } );
                 if( !maybe_id.has_value() ) {
                     break;
                 }
@@ -581,7 +585,10 @@ void zone_manager_ui::display_zone_manager( const std::shared_ptr<zone_edit_sess
                 const zone_type_id &id = maybe_id.value();
                 auto options = zone_options::create( id );
 
-                if( !options->query_at_creation( mgr, u ) ) {
+                if( !ccb::legacy_frontends::menus::run_with_interactive_choices(
+                    g->runtime(), [&]() {
+                        return options->query_at_creation( mgr, u );
+                    } ) ) {
                     break;
                 }
 
@@ -589,7 +596,10 @@ void zone_manager_ui::display_zone_manager( const std::shared_ptr<zone_edit_sess
                 if( default_name.empty() ) {
                     default_name = mgr.get_name_from_type( id );
                 }
-                const auto maybe_name = mgr.query_name( default_name );
+                const auto maybe_name = ccb::legacy_frontends::menus::run_with_interactive_choices(
+                g->runtime(), [&]() {
+                    return mgr.query_name( default_name );
+                } );
                 if( !maybe_name.has_value() ) {
                     break;
                 }
@@ -643,7 +653,10 @@ void zone_manager_ui::display_zone_manager( const std::shared_ptr<zone_edit_sess
             blink = false;
         } else if( action == "ADD_PERSONAL_ZONE" ) {
             do { // not a loop, just for quick bailing out if canceled
-                const auto maybe_id = mgr.query_type( true );
+                const auto maybe_id = ccb::legacy_frontends::menus::run_with_interactive_choices(
+                g->runtime(), [&]() {
+                    return mgr.query_type( true );
+                } );
                 if( !maybe_id.has_value() ) {
                     break;
                 }
@@ -651,7 +664,10 @@ void zone_manager_ui::display_zone_manager( const std::shared_ptr<zone_edit_sess
                 const zone_type_id &id = maybe_id.value();
                 auto options = zone_options::create( id );
 
-                if( !options->query_at_creation( mgr, u ) ) {
+                if( !ccb::legacy_frontends::menus::run_with_interactive_choices(
+                    g->runtime(), [&]() {
+                        return options->query_at_creation( mgr, u );
+                    } ) ) {
                     break;
                 }
 
@@ -659,7 +675,10 @@ void zone_manager_ui::display_zone_manager( const std::shared_ptr<zone_edit_sess
                 if( default_name.empty() ) {
                     default_name = mgr.get_name_from_type( id );
                 }
-                const auto maybe_name = mgr.query_name( default_name );
+                const auto maybe_name = ccb::legacy_frontends::menus::run_with_interactive_choices(
+                g->runtime(), [&]() {
+                    return mgr.query_name( default_name );
+                } );
                 if( !maybe_name.has_value() ) {
                     break;
                 }
@@ -754,17 +773,26 @@ void zone_manager_ui::display_zone_manager( const std::shared_ptr<zone_edit_sess
 
                 switch( as_m.ret ) {
                     case 1:
-                        if( zone.set_name( mgr ) ) {
+                        if( ccb::legacy_frontends::menus::run_with_interactive_choices(
+                            g->runtime(), [&]() {
+                                return zone.set_name( mgr );
+                            } ) ) {
                             stuff_changed = true;
                         }
                         break;
                     case 2:
-                        if( zone.set_type( mgr, u ) ) {
+                        if( ccb::legacy_frontends::menus::run_with_interactive_choices(
+                            g->runtime(), [&]() {
+                                return zone.set_type( mgr, u );
+                            } ) ) {
                             stuff_changed = true;
                         }
                         break;
                     case 3:
-                        if( zone.options().query( mgr, u ) ) {
+                        if( ccb::legacy_frontends::menus::run_with_interactive_choices(
+                            g->runtime(), [&]() {
+                                return zone.options().query( mgr, u );
+                            } ) ) {
                             stuff_changed = true;
                         }
                         break;

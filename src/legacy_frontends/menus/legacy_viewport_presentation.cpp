@@ -33,7 +33,7 @@
 #include "legacy_frontends/output.h"
 #include "domains/worldgen/overmap_ui.h"
 #include "legacy_frontends/audio/sdlsound.h"
-#include "sim/session/frontend_hooks.h"
+#include "domains/systems/debug.h"
 #include "sim/session/viewport_presentation_port.h"
 #include "domains/systems/string_formatter.h"
 #include "domains/systems/translations.h"
@@ -179,7 +179,7 @@ class LegacyViewportPresentationAdapter final : public ss::IViewportPresentation
             return true;
         }
         void shutdown_curses_on_crash() override {
-            ccb::sim::session::set_debug_ui_screen_ready( false );
+            ccb::domains::systems::set_debug_ui_screen_ready( false );
             ccb::legacy_frontends::shutdown_curses_on_crash();
         }
 

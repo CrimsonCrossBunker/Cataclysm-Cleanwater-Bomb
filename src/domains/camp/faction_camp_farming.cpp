@@ -7,6 +7,7 @@
 #include <memory>
 #include <set>
 #include <string>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 #include <cmath>
@@ -21,7 +22,11 @@
 #include "domains/items/inventory.h"
 #include "domains/items/item_location.h"
 #include "domains/items/itype.h"
-#include "sim/prompts/camp_mission_prompt_port.h"
+#include "domains/systems/messages.h"
+#include "domains/npc/faction.h"
+#include "domains/map/map_pathfinding_ops.h"
+#include "protocol/command.h"
+#include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
 #include "domains/map/map_query_ops.h"
 #include "domains/map/map.h"
@@ -331,22 +336,73 @@ void basecamp::start_farm_op( const point_rel_omt &dir, const mission_id &miss_i
                            _( "begins to harvest the field…" ), false, {}, skill_survival, 1, exertion_level );
             break;
         case farm_ops::plant: {
-            drop_locations seed_selection;
-            ccb::sim::prompts::select_basecamp_equipment_into(
-                *this,
-            []( const item_location & loc ) {
+            std::vector<item_location> candidates;
+            std::unordered_set<const item *> seen;
+            const auto seed_filter = []( const item_location & loc ) {
                 return loc->is_seed() && loc->typeId() != itype_marloss_seed &&
                        loc->typeId() != itype_fungal_seeds;
-            },
-            _( "Which seeds do you wish to have planted?" ), _( "Selected seeds" ),
-            _( "You have no additional seeds to give your companions…" ),
-            [&seed_selection]( const item_location & loc, const int count ) {
-                seed_selection.emplace_back( loc, count );
-            } );
+            };
+            for( const tripoint_abs_ms &tile : get_storage_tiles() ) {
+                const tripoint_bub_ms pos = here.get_bub( tile );
+                if( here.inbounds( pos ) && ccb::domains::maps::accessible_items( here, pos ) ) {
+                    for( item &it : here.i_at( pos ) ) {
+                        collect_item_tree_choice( item_location( map_cursor( here, pos ), &it ),
+                                                  seed_filter, seen, candidates );
+                    }
+                }
+            }
+            if( candidates.empty() ) {
+                ccb::sim::messages::push(
+                    world(), m_info, "%s",
+                    _( "You have no additional seeds to give your companions…" ) );
+                return;
+            }
+            std::vector<ccb::protocol::ChoiceOption> seed_opts;
+            seed_opts.reserve( candidates.size() );
+            for( size_t idx = 0; idx < candidates.size(); ++idx ) {
+                seed_opts.push_back( { std::to_string( idx ), candidates[idx]->tname(), true } );
+            }
+            const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                        world(),
+                        ccb::protocol::ChoiceSpec::select_many(
+                            "basecamp::start_farm_op::seeds",
+                            _( "Which seeds do you wish to have planted?" ),
+                            std::move( seed_opts ) ) );
+            if( ans == nullptr || ans->cancelled ) {
+                return;
+            }
+            std::vector<bool> picked( candidates.size(), false );
+            drop_locations seed_selection;
+            for( const int idx : ans->selected_indices ) {
+                if( idx >= 0 && static_cast<size_t>( idx ) < candidates.size() &&
+                    !picked[static_cast<size_t>( idx )] ) {
+                    picked[static_cast<size_t>( idx )] = true;
+                    const item_location &loc = candidates[static_cast<size_t>( idx )];
+                    seed_selection.emplace_back( loc, loc->count() );
+                }
+            }
             if( seed_selection.empty() ) {
                 return;
             }
             size_t seed_cnt = 0;
+            for( const std::pair<item_location, int> &seeds : seed_selection ) {
+                seed_cnt += seeds.second;
+            }
+            if( !seed_cnt ) {
+                return;
+            }
+            work += 1_minutes * seed_cnt;
+            if( fac()->food_supply().kcal() < time_to_food( work, exertion_level ) ) {
+                ccb::sim::messages::push(
+                    world(), m_info, "%s",
+                    _( "You don't have enough food stored to feed your companion." ) );
+                return;
+            }
+            const npc_ptr comp = ccb::internal::mission_split::companion_choose_choice(
+                                     world(), { { skill_survival, 1 } }, false );
+            if( comp == nullptr ) {
+                return;
+            }
             std::vector<item *> to_plant;
             for( std::pair<item_location, int> &seeds : seed_selection ) {
                 size_t num_seeds = seeds.second;
@@ -356,16 +412,10 @@ void basecamp::start_farm_op( const point_rel_omt &dir, const mission_id &miss_i
                     seed->charges = num_seeds;
                 }
                 to_plant.push_back( &*seed );
-                seed_cnt += num_seeds;
             }
-
-            if( !seed_cnt ) {
-                return;
-            }
-            work += 1_minutes * seed_cnt;
             start_mission( miss_id, work, true,
                            _( "begins planting the field…" ), false, to_plant,
-                           skill_survival, 1, exertion_level );
+                           { { skill_survival, 1 } }, exertion_level, 0_hours, comp );
             break;
         }
         case farm_ops::plow:

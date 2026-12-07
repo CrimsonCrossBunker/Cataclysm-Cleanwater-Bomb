@@ -22,10 +22,10 @@
 #include "domains/crafting/recipe_groups.h"
 #include "domains/systems/ret_val.h"
 #include "domains/systems/rng.h"
+#include "domains/systems/messages.h"
 #include "domains/systems/string_formatter.h"
 #include "domains/systems/translations.h"
 #include "domains/npc/npctalk.h"
-#include "sim/prompts/gameplay_prompt_port.h"
 #include "sim/world/world_runtime.h"
 
 static const item_group_id
@@ -88,14 +88,15 @@ npc_ptr basecamp::companion_crafting_choose_return( const mission_id &miss_id )
         }
     }
 
-    return talk_function::companion_choose_return( npc_list );
+    return ccb::internal::mission_split::companion_choose_return_from_list( world(), npc_list );
 }
 
 void basecamp::finish_return( npc &comp, const bool fixed_time, const std::string &return_msg,
                               const std::string &skill, int difficulty, const bool cancel )
 {
-    ccb::sim::prompts::notify_gameplay_popup(
-        "basecamp::finish_return",
+    ccb::sim::WorldRuntime *const msg_world = comp.world() != nullptr ? comp.world() : world();
+    ccb::sim::messages::push(
+        msg_world, m_info, "%s",
         string_format( "%s %s", comp.get_name(), return_msg ) );
     // this is the time the mission was expected to take, or did take for fixed time missions
     time_duration reserve_time = comp.companion_mission_time_ret - comp.companion_mission_time;
@@ -115,8 +116,8 @@ void basecamp::finish_return( npc &comp, const bool fixed_time, const std::strin
                                   comp.companion_mission_travel_time );
     }
     if( fac()->food_supply().kcal() < need_food ) {
-        ccb::sim::prompts::notify_gameplay_popup(
-            "basecamp::finish_return",
+        ccb::sim::messages::push(
+            msg_world, m_info, "%s",
             _( "Your companion seems disappointed that your pantry is empty…" ) );
     }
     // movng all the logic from talk_function::companion return here instead of polluting
@@ -263,8 +264,8 @@ bool basecamp::upgrade_return( const mission_id &miss_id )
         world(), making.get_blueprint(), upos, miss_id.mapgen_args, nullptr, true,
         mirror_horizontal, mirror_vertical, rotation );
     if( !has_vehicle_collision.success() ) {
-        ccb::sim::prompts::notify_gameplay_popup(
-            "basecamp::upgrade_return",
+        ccb::sim::messages::push(
+            world(), m_info, "%s",
             string_format(
                 _( "%1$s failed to build the %2$s upgrade, %3$s vehicle/appliance seems to be in the way." ),
                 companion_list,
@@ -467,32 +468,33 @@ void basecamp::make_corpse_from_group( const std::vector<MonsterGroupResult> &gr
 // this entire system is stupid
 bool survive_random_encounter( npc &comp, std::string &situation, int favor, int threat )
 {
-    ccb::sim::prompts::notify_gameplay_popup(
-        "survive_random_encounter",
+    ccb::sim::WorldRuntime *const rt = comp.world();
+    ccb::sim::messages::push(
+        rt, m_info, "%s",
         string_format( _( "While %s, a silent specter approaches %s…" ), situation, comp.get_name() ) );
     float skill_1 = comp.get_skill_level( skill_survival );
     float skill_2 = comp.get_skill_level( skill_speech );
-    if( skill_1 + favor > ccb::sim::random::range( comp.world(),  0, 10 ) ) {
-        ccb::sim::prompts::notify_gameplay_popup(
-            "survive_random_encounter",
+    if( skill_1 + favor > ccb::sim::random::range( rt, 0, 10 ) ) {
+        ccb::sim::messages::push(
+            rt, m_info, "%s",
             string_format( _( "%s notices the antlered horror and slips away before it gets too close." ),
                            comp.get_name() ) );
         talk_function::companion_skill_trainer( comp, "gathering", 10_minutes, 10 - favor );
-    } else if( skill_2 + favor > ccb::sim::random::range( comp.world(),  0, 10 ) ) {
-        ccb::sim::prompts::notify_gameplay_popup(
-            "survive_random_encounter",
+    } else if( skill_2 + favor > ccb::sim::random::range( rt, 0, 10 ) ) {
+        ccb::sim::messages::push(
+            rt, m_info, "%s",
             string_format( _( "Another survivor approaches %s asking for directions." ), comp.get_name() ) );
-        ccb::sim::prompts::notify_gameplay_popup(
-            "survive_random_encounter",
+        ccb::sim::messages::push(
+            rt, m_info, "%s",
             string_format( _( "Fearful that he may be an agent of some hostile faction, "
                               "%s doesn't mention the camp." ), comp.get_name() ) );
-        ccb::sim::prompts::notify_gameplay_popup(
-            "survive_random_encounter",
+        ccb::sim::messages::push(
+            rt, m_info, "%s",
             _( "The two part on friendly terms and the survivor isn't seen again." ) );
         talk_function::companion_skill_trainer( comp, skill_recruiting, 10_minutes, 10 - favor );
     } else {
-        ccb::sim::prompts::notify_gameplay_popup(
-            "survive_random_encounter",
+        ccb::sim::messages::push(
+            rt, m_info, "%s",
             string_format( _( "%s didn't detect the ambush until it was too late!" ), comp.get_name() ) );
         float skill = comp.get_skill_level( skill_melee ) +
                       0.5 * comp.get_skill_level( skill_survival ) +
@@ -500,53 +502,52 @@ bool survive_random_encounter( npc &comp, std::string &situation, int favor, int
                       comp.get_skill_level( skill_cutting ) +
                       comp.get_skill_level( skill_stabbing ) +
                       comp.get_skill_level( skill_unarmed ) + comp.get_skill_level( skill_dodge );
-        int monsters = ccb::sim::random::range( comp.world(),  0, threat );
-        if( skill * ccb::sim::random::range( comp.world(),  8,
-                                             12 ) > ( monsters * ccb::sim::random::range( comp.world(),  8, 12 ) ) ) {
-            if( ccb::sim::random::chance( comp.world(),  2 ) ) {
-                ccb::sim::prompts::notify_gameplay_popup(
-                    "survive_random_encounter",
+        int monsters = ccb::sim::random::range( rt, 0, threat );
+        if( skill * ccb::sim::random::range( rt, 8,
+                                             12 ) > ( monsters * ccb::sim::random::range( rt, 8, 12 ) ) ) {
+            if( ccb::sim::random::chance( rt, 2 ) ) {
+                ccb::sim::messages::push(
+                    rt, m_info, "%s",
                     string_format( _( "The bull moose charged %s from the tree line…" ), comp.get_name() ) );
-                ccb::sim::prompts::notify_gameplay_popup(
-                    "survive_random_encounter",
+                ccb::sim::messages::push(
+                    rt, m_info, "%s",
                     string_format( _( "Despite being caught off guard %s was able to run away until the "
                                       "moose gave up pursuit." ), comp.get_name() ) );
             } else {
-                ccb::sim::prompts::notify_gameplay_popup(
-                    "survive_random_encounter",
+                ccb::sim::messages::push(
+                    rt, m_info, "%s",
                     string_format( _( "The jabberwock grabbed %s by the arm from behind and "
                                       "began to scream." ), comp.get_name() ) );
-                ccb::sim::prompts::notify_gameplay_popup(
-                    "survive_random_encounter",
+                ccb::sim::messages::push(
+                    rt, m_info, "%s",
                     string_format( _( "Terrified, %s spun around and delivered a massive kick "
                                       "to the creature's torso…" ), comp.get_name() ) );
-                ccb::sim::prompts::notify_gameplay_popup(
-                    "survive_random_encounter",
+                ccb::sim::messages::push(
+                    rt, m_info, "%s",
                     string_format( _( "Collapsing into a pile of gore, %s walked away unscathed…" ),
                                    comp.get_name() ) );
-                ccb::sim::prompts::notify_gameplay_popup(
-                    "survive_random_encounter",
+                ccb::sim::messages::push(
+                    rt, m_info, "%s",
                     _( "(Sounds like bullshit, you wonder what really happened.)" ) );
             }
             talk_function::companion_skill_trainer( comp, skill_combat, 10_minutes, 10 - favor );
         } else {
-            if( ccb::sim::random::chance( comp.world(),  2 ) ) {
-                ccb::sim::prompts::notify_gameplay_popup(
-                    "survive_random_encounter",
+            if( ccb::sim::random::chance( rt, 2 ) ) {
+                ccb::sim::messages::push(
+                    rt, m_info, "%s",
                     string_format( _( "%s turned to find the hideous black eyes of a giant wasp "
                                       "staring back from only a few feet away…" ), comp.get_name() ) );
-                ccb::sim::prompts::notify_gameplay_popup(
-                    "survive_random_encounter",
+                ccb::sim::messages::push(
+                    rt, m_info, "%s",
                     _( "The screams were terrifying, there was nothing anyone could do." ) );
             } else {
-                ccb::sim::prompts::notify_gameplay_popup(
-                    "survive_random_encounter",
+                ccb::sim::messages::push(
+                    rt, m_info, "%s",
                     string_format( _( "Pieces of %s were found strewn across a few bushes." ), comp.get_name() ) );
-                ccb::sim::prompts::notify_gameplay_popup(
-                    "survive_random_encounter",
+                ccb::sim::messages::push(
+                    rt, m_info, "%s",
                     _( "(You wonder if your companions are fit to work on their own…)" ) );
             }
-            ccb::sim::WorldRuntime *const rt = comp.world();
             if( rt != nullptr && rt->overmaps() != nullptr ) {
                 rt->overmaps()->remove_npc( comp.getID() );
             }

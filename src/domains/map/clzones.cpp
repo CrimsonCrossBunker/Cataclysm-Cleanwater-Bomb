@@ -47,6 +47,7 @@
 #include "sim/scripting/domain_content_registries.h"
 #include "domains/map/map_iterator.h"
 #include "domains/map/map_selector.h"
+#include "domains/systems/messages.h"
 #include "domains/systems/memory_fast.h"
 #include "domains/systems/output_text.h"
 #include "domains/systems/path_info.h"
@@ -419,8 +420,8 @@ void zone_data::refresh_display( ccb::sim::WorldRuntime *const world ) const
         return;
     }
     if( this->is_vehicle ) {
-        ccb::sim::prompts::notify_gameplay_popup(
-            "clzones::refresh_display_vehicle",
+        ccb::sim::messages::push(
+            world, m_info, "%s",
             colorize( _( "Zones tied to vehicles cannot be displayed" ), c_magenta ) );
         return;
     }
@@ -482,8 +483,8 @@ void zone_data::refresh_display( ccb::sim::WorldRuntime *const world ) const
 void zone_data::toggle_display( zone_manager &mgr )
 {
     if( this->is_vehicle ) {
-        ccb::sim::prompts::notify_gameplay_popup(
-            "clzones::toggle_display_vehicle",
+        ccb::sim::messages::push(
+            mgr.world(), m_info, "%s",
             colorize( _( "Zones tied to vehicles cannot be displayed" ), c_magenta ) );
         return;
     }

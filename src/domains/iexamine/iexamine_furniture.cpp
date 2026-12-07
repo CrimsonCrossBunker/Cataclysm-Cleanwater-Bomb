@@ -1,5 +1,4 @@
 #include "domains/systems/cata_scope_helpers.h"
-#include "sim/prompts/inventory_prompt_port.h"
 #include "domains/items/item_uid.h"
 #include "domains/systems/ret_val.h"
 #include "domains/systems/safe_reference.h"
@@ -16,9 +15,11 @@
 #include <iterator>
 #include <map>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "activities/activity_actor_definitions.h"
 #include "domains/items/ammo.h"
@@ -37,7 +38,8 @@
 #include "domains/dialogue/condition.h"
 #include "domains/crafting/construction.h"
 #include "domains/systems/coordinates.h"
-#include "sim/prompts/iexamine_prompt_port.h"
+#include "protocol/command.h"
+#include "sim/world/choice_session.h"
 #include "domains/crafting/craft_command.h"
 #include "domains/crafting/craft_reservation.h"
 #include "domains/crafting/crafting.h"
@@ -249,20 +251,18 @@ void iexamine::reload_furniture( Character &you, const tripoint_bub_ms &examp )
     }
     const auto loaded = furniture_reload::loaded_ammo( here, examp );
     if( !loaded.empty() ) {
-        std::vector<ccb::sim::prompts::PromptMenuOption> options;
+        std::vector<ccb::protocol::ChoiceOption> options;
         options.reserve( loaded.size() + 1 );
-        options.emplace_back( 0, "reload", _( "Reload" ), true );
+        options.push_back( { "reload", _( "Reload" ), true } );
         for( size_t i = 0; i < loaded.size(); ++i ) {
-            options.emplace_back(
-                static_cast<int>( i ) + 1,
-                loaded[i]->typeId().str(),
+            options.push_back( {
+                "unload_" + std::to_string( i ),
                 string_format( _( "Unload %s" ), loaded[i]->tname() ),
-                true );
+                true
+            } );
         }
-        ccb::sim::prompts::PromptMenuConfig menu_cfg;
-        menu_cfg.text = name;
-        const int ret = ccb::sim::prompts::choose_iexamine_menu(
-                            "iexamine::reload_furniture", menu_cfg, options );
+        const int ret = ccb::internal::iexamine_split::query_menu_index(
+                            you.world(), "iexamine::reload_furniture", name, std::move( options ), true );
         if( ret < 0 || static_cast<size_t>( ret ) > loaded.size() || !still_there() ) {
             return;
         }
@@ -286,8 +286,8 @@ void iexamine::reload_furniture( Character &you, const tripoint_bub_ms &examp )
         }
     }
     const item_location pseudo( map_cursor( here, choice.target.position ), &tool );
-    item::reload_option selected;
-    ccb::sim::prompts::inv_select_ammo_into( you, pseudo, true, false, selected );
+    const item::reload_option selected = ccb::internal::iexamine_split::query_select_ammo(
+            you, pseudo, "iexamine::reload_furniture_ammo" );
     if( !selected || !still_there() ) {
         return;
     }
@@ -302,11 +302,12 @@ void iexamine::reload_furniture( Character &you, const tripoint_bub_ms &examp )
     choice.quantity = limit;
     const std::string qty_prompt = string_format( _( "Put how many of the %s into the %s?" ),
         item::nname( choice.type, limit ), name );
-    const std::optional<int> got_qty =
-        ccb::sim::prompts::prompt_iexamine_query_int(
-            "iexamine::reload_furniture_qty", qty_prompt, choice.quantity, true );
-    if( got_qty && *got_qty > 0 && *got_qty <= limit ) {
-        choice.quantity = *got_qty;
+    const ccb::protocol::ChoiceAnswer *const got_qty = ccb::sim::ChoiceSession::query_active(
+            you.world(), ccb::protocol::ChoiceSpec::integer_input(
+                "iexamine::reload_furniture_qty", qty_prompt, true, choice.quantity ) );
+    if( got_qty != nullptr && !got_qty->cancelled && got_qty->int_value &&
+        *got_qty->int_value > 0 && *got_qty->int_value <= limit ) {
+        choice.quantity = *got_qty->int_value;
         submit();
     }
 }
@@ -333,14 +334,12 @@ void iexamine::curtains( Character &you, const tripoint_bub_ms &examp )
     const bool can_peek = !ter.obj().close && closed_window_with_curtains;
     const std::string opt_peek = _( "Peek through the closed curtains." );
     const std::string opt_tear = _( "Tear down the curtains." );
-    const std::vector<ccb::sim::prompts::PromptMenuOption> options = {
-        { 0, "peek", opt_peek, can_peek, 'p' },
-        { 1, "tear_down", opt_tear, true, 't' },
+    const std::vector<ccb::protocol::ChoiceOption> options = {
+        { "peek", opt_peek, can_peek },
+        { "tear_down", opt_tear, true },
     };
-    ccb::sim::prompts::PromptMenuConfig menu_cfg;
-    menu_cfg.text = menu_title;
-    const int choice = ccb::sim::prompts::choose_iexamine_menu(
-                           "iexamine::curtains", menu_cfg, options );
+    const int choice = ccb::internal::iexamine_split::query_menu_index(
+                           you.world(), "iexamine::curtains", menu_title, options, true );
     if( !lifetime || !context || you.pos_abs() != teardown.origin ) {
         return;
     }
@@ -354,7 +353,10 @@ void iexamine::curtains( Character &you, const tripoint_bub_ms &examp )
     } else if( choice == 1 ) {
         submit_terrain_examine( you, here, teardown );
     } else {
-        you.add_msg_if_player( _( "Never mind." ) );
+        const ccb::sim::ChoiceSession *const session = ccb::sim::active_choice_session( you.world() );
+        if( session == nullptr || !session->has_pending_choice() ) {
+            you.add_msg_if_player( _( "Never mind." ) );
+        }
     }
 }
 
@@ -366,15 +368,6 @@ void iexamine::sign( Character &you, const tripoint_bub_ms &examp )
 
     // Display existing message, or lack thereof.
     if( here.furn( examp )->has_flag( ter_furn_flag::TFLAG_SIGN_ALWAYS ) || previous_signage_exists ) {
-        if( you.has_trait( trait_ILLITERATE ) ) {
-            const std::string msg = _( "You can't make sense of the message on the sign." );
-            ccb::sim::prompts::notify_iexamine_popup( "iexamine::sign_illiterate", msg );
-        } else if( previous_signage_exists ) {
-            ccb::sim::prompts::notify_iexamine_popup( "iexamine::sign_read", existing_signage );
-        } else {
-            you.add_msg_if_player( m_neutral, _( "Nothing legible on the sign." ) );
-        }
-
         // Allow chance to modify message.
         std::vector<tool_comp> tools;
         std::vector<const item *> filter = you.crafting_inventory().items_with( []( const item & it ) {
@@ -384,31 +377,55 @@ void iexamine::sign( Character &you, const tripoint_bub_ms &examp )
         for( const item *writing_item : filter ) {
             tools.emplace_back( writing_item->typeId(), 1 );
         }
+
+        if( tools.empty() || !ccb::internal::iexamine_split::has_choice_answer(
+                you.world(), "iexamine::sign_write_confirm" ) ) {
+            if( you.has_trait( trait_ILLITERATE ) ) {
+                const std::string msg = _( "You can't make sense of the message on the sign." );
+                ccb::sim::messages::push( you.world(), m_info, "%s", msg );
+            } else if( previous_signage_exists ) {
+                ccb::sim::messages::push( you.world(), m_info, "%s", existing_signage );
+            } else {
+                you.add_msg_if_player( m_neutral, _( "Nothing legible on the sign." ) );
+            }
+        }
+
         if( !tools.empty() ) {
             // Different messages if the sign already has writing associated with it.
             std::string query_message = previous_signage_exists ?
                                         _( "Overwrite the existing message on the sign?" ) :
                                         _( "Add a message to the sign?" );
             std::string ignore_message = _( "You leave the sign alone." );
-            if( ccb::sim::prompts::confirm_iexamine_yn(
-                    "iexamine::sign_write_confirm", query_message ) ) {
+            const std::optional<bool> write_ans = ccb::internal::iexamine_split::query_confirm(
+                    you.world(), "iexamine::sign_write_confirm", query_message );
+            if( !write_ans ) {
+                return;
+            }
+            if( *write_ans ) {
                 const std::string write_label = _( "Write what?" );
-                const std::string signage =
-                    ccb::sim::prompts::prompt_iexamine_text(
-                        "iexamine::sign_write", 50, "", write_label, "signage" ).value_or( "" );
+                const ccb::protocol::ChoiceAnswer *const text_ans = ccb::sim::ChoiceSession::query_active(
+                        you.world(), ccb::protocol::ChoiceSpec::text_input(
+                            "iexamine::sign_write", write_label, true, "" ) );
+                if( text_ans == nullptr ) {
+                    return;
+                }
+                std::string signage = text_ans->cancelled ? std::string() : text_ans->text_value;
+                if( signage.size() > 50 ) {
+                    signage.resize( 50 );
+                }
                 if( signage.empty() ) {
-                    you.add_msg_if_player( m_neutral, ignore_message );
+                    you.add_msg_if_player( m_neutral, "%s", ignore_message );
                 } else {
                     std::string spray_painted_message = previous_signage_exists ?
                                                         _( "You overwrite the previous message on the sign with your graffiti." ) :
                                                         _( "You graffiti a message onto the sign." );
                     here.set_signage( examp, signage );
-                    you.add_msg_if_player( m_info, spray_painted_message );
+                    you.add_msg_if_player( m_info, "%s", spray_painted_message );
                     you.mod_moves( - 20 * signage.length() );
                     ccb::domains::character::consume_tools( you,  tools, 1 );
                 }
             } else {
-                you.add_msg_if_player( m_neutral, ignore_message );
+                you.add_msg_if_player( m_neutral, "%s", ignore_message );
             }
         }
     }

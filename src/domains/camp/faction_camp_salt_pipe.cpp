@@ -11,10 +11,12 @@
 #include "domains/worldgen/overmap.h"
 #include "domains/systems/overmapbuffer.h"
 #include "domains/crafting/recipe.h"
+#include "domains/systems/messages.h"
 #include "domains/systems/string_formatter.h"
 #include "domains/systems/translations.h"
 #include "domains/systems/cata_assert.h"
-#include "sim/prompts/gameplay_prompt_port.h"
+#include "protocol/command.h"
+#include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
 
 static const oter_type_str_id oter_type_field( "field" );
@@ -110,9 +112,11 @@ static point_rel_omt check_salt_pipe_neighbors( PathMap &path_map, point_rel_omt
 //  The operation (ab)uses the conditional rotation/mirror flags of a recipe that uses a blueprint that isn't
 //  actually going to be used as a blueprint for something constructed in the expansion itself to determine
 //  the direction of the tile to connect to.
-static point_rel_omt connection_direction_of( const point_rel_omt &dir, const recipe &making );
+static point_rel_omt connection_direction_of(
+    const ccb::sim::WorldRuntime *const world, const point_rel_omt &dir, const recipe &making );
 
-point_rel_omt connection_direction_of( const point_rel_omt &dir, const recipe &making )
+point_rel_omt connection_direction_of(
+    const ccb::sim::WorldRuntime *const world, const point_rel_omt &dir, const recipe &making )
 {
     point_rel_omt connection_dir = point_rel_omt::north;
     const std::string suffix = base_camps::all_directions.at( dir ).id.substr( 1,
@@ -132,8 +136,8 @@ point_rel_omt connection_direction_of( const point_rel_omt &dir, const recipe &m
         count++;
     }
     if( count > 1 ) {
-        ccb::sim::prompts::notify_gameplay_popup(
-            "connection_direction_of",
+        ccb::sim::messages::push(
+            world, m_info, "%s",
             _( "Bug, Incorrect recipe: More than one rotation per orientation isn't valid" ) );
         return point_rel_omt::invalid;
     }
@@ -157,9 +161,13 @@ bool basecamp::common_salt_water_pipe_construction(
     int remaining_segments = pipe->segments.size() - 1;
 
     if( segment_number == 0 ) {
-        if( !ccb::sim::prompts::confirm_gameplay_yn(
-                "basecamp::common_salt_water_pipe_construction",
-                string_format( _( "Number of additional sessions required: %i" ), remaining_segments ) ) ) {
+        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                    world(),
+                    ccb::protocol::ChoiceSpec::confirm(
+                        "basecamp::common_salt_water_pipe_construction",
+                        string_format( _( "Number of additional sessions required: %i" ),
+                                       remaining_segments ) ) );
+        if( ans == nullptr || ans->cancelled || !ans->confirmed ) {
             return false;
         }
     }
@@ -176,6 +184,9 @@ bool basecamp::common_salt_water_pipe_construction(
         comp = start_multi_mission( miss_id, true,
                                     _( "Start constructing salt water pipes…" ),
                                     making.required_skills );
+        if( comp.empty() ) {
+            return false;
+        }
 
         point_rel_omt connection_dir = pipe->connection_direction;
         const int segment_number = 0;
@@ -214,6 +225,9 @@ bool basecamp::common_salt_water_pipe_construction(
         comp = start_multi_mission( miss_id, true,
                                     _( "Continue constructing salt water pipes…" ),
                                     making.required_skills );
+        if( comp.empty() ) {
+            return false;
+        }
 
         point_rel_omt connection_dir = pipe->connection_direction;
 
@@ -412,7 +426,7 @@ void basecamp::start_salt_water_pipe( const mission_id &miss_id )
 {
     const point_rel_omt dir = miss_id.dir.value(); // Will always have a value
     const recipe &making = recipe_id( miss_id.parameters ).obj();
-    point_rel_omt connection_dir = connection_direction_of( dir, making );
+    point_rel_omt connection_dir = connection_direction_of( world(), dir, making );
 
     if( connection_dir.is_invalid() ) {
         return;
@@ -435,8 +449,8 @@ void basecamp::start_salt_water_pipe( const mission_id &miss_id )
         auto e = expansions.find( dir );
         basecamp::update_provides( miss_id.parameters, e->second );
 
-        ccb::sim::prompts::notify_gameplay_popup(
-            "basecamp::start_salt_water_pipe",
+        ccb::sim::messages::push(
+            world(), m_info, "%s",
             _( "This functionality cannot be constructed as the tile directly adjacent to "
                "this expansion is not of a type a pipe can be constructed through.  Supported "
                "terrain is forest, field, road, and swamp.  This recipe will now be "
@@ -449,8 +463,8 @@ void basecamp::start_salt_water_pipe( const mission_id &miss_id )
         auto e = expansions.find( dir );
         basecamp::update_provides( miss_id.parameters, e->second );
 
-        ccb::sim::prompts::notify_gameplay_popup(
-            "basecamp::start_salt_water_pipe",
+        ccb::sim::messages::push(
+            world(), m_info, "%s",
             _( "This functionality cannot be constructed as no valid path to a swamp has "
                "been found with a maximum length (20 tiles) at a maximum range of 10 tiles.  "
                "Supported terrain is forest, field, and road.  This recipe will now be "

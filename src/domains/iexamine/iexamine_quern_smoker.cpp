@@ -1,5 +1,4 @@
 #include "domains/systems/cata_scope_helpers.h"
-#include "sim/prompts/inventory_prompt_port.h"
 #include "domains/items/item_uid.h"
 #include "domains/systems/ret_val.h"
 #include "domains/systems/safe_reference.h"
@@ -16,9 +15,11 @@
 #include <iterator>
 #include <map>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "activities/activity_actor_definitions.h"
 #include "domains/items/ammo.h"
@@ -37,7 +38,9 @@
 #include "domains/dialogue/condition.h"
 #include "domains/crafting/construction.h"
 #include "domains/systems/coordinates.h"
-#include "sim/prompts/iexamine_prompt_port.h"
+#include "domains/items/item_thermal_ops.h"
+#include "protocol/command.h"
+#include "sim/world/choice_session.h"
 #include "domains/crafting/craft_command.h"
 #include "domains/crafting/craft_reservation.h"
 #include "domains/crafting/crafting.h"
@@ -190,19 +193,17 @@ static std::optional<comp_selection<item_comp>> choose_mill_input(
         who.add_msg_if_player( _( "You don't have any products that can be milled." ) );
         return std::nullopt;
     }
-    std::vector<ccb::sim::prompts::PromptMenuOption> options;
+    std::vector<ccb::protocol::ChoiceOption> options;
     options.reserve( choices.size() );
     for( size_t i = 0; i < choices.size(); ++i ) {
-        options.emplace_back(
-            static_cast<int>( i ),
+        options.push_back( {
             choices[i].type.str(),
             choice_labels[i],
-            choices[i].count > 0 );
+            choices[i].count > 0
+        } );
     }
-    ccb::sim::prompts::PromptMenuConfig menu_cfg;
-    menu_cfg.text = menu_title;
-    const int menu_ret = ccb::sim::prompts::choose_iexamine_menu(
-                             "iexamine::mill_input", menu_cfg, options );
+    const int menu_ret = ccb::internal::iexamine_split::query_menu_index(
+                             who.world(), "iexamine::mill_input", menu_title, std::move( options ), true );
     if( !lifetime || !context || who.pos_abs() != origin ||
         menu_ret < 0 || static_cast<size_t>( menu_ret ) >= choices.size() ) {
         return std::nullopt;
@@ -211,14 +212,14 @@ static std::optional<comp_selection<item_comp>> choose_mill_input(
     int amount = choice.count;
     const std::string qty_prompt = string_format( _( "Insert how many %s into the mill?" ),
         item::nname( choice.type, choice.count ) );
-    const std::optional<int> got_amount =
-        ccb::sim::prompts::prompt_iexamine_query_int(
-            "iexamine::mill_amount", qty_prompt, amount, true );
-    if( !got_amount || !lifetime || !context ||
-        who.pos_abs() != origin || *got_amount <= 0 ) {
+    const ccb::protocol::ChoiceAnswer *const got_amount = ccb::sim::ChoiceSession::query_active(
+            who.world(), ccb::protocol::ChoiceSpec::integer_input(
+                "iexamine::mill_amount", qty_prompt, true, amount ) );
+    if( got_amount == nullptr || got_amount->cancelled || !got_amount->int_value ||
+        !lifetime || !context || who.pos_abs() != origin || *got_amount->int_value <= 0 ) {
         return std::nullopt;
     }
-    amount = *got_amount;
+    amount = *got_amount->int_value;
     if( amount > choice.count ) {
         who.add_msg_if_player( m_info, _( "You can't place that many." ) );
         return std::nullopt;
@@ -299,60 +300,50 @@ void iexamine::quern_examine( Character &who, const tripoint_bub_ms &tile )
     }
     const character_action_guard lifetime( who );
     const auto context = here.get_context_reference();
-    std::vector<ccb::sim::prompts::PromptMenuOption> options;
+    std::vector<ccb::protocol::ChoiceOption> options;
     options.reserve( entries.size() );
     for( const quern_entry &entry : entries ) {
-        options.emplace_back(
-            entry.retval, entry.id, entry.label, entry.enabled, entry.hotkey, entry.desc );
+        options.push_back( { entry.id, entry.label, entry.enabled } );
     }
-    ccb::sim::prompts::PromptMenuConfig menu_cfg;
-    menu_cfg.text = menu_title;
-    menu_cfg.desc_enabled = true;
-    const int ret = ccb::sim::prompts::choose_iexamine_menu(
-                        "iexamine::quern", menu_cfg, options );
+    const std::string chosen = ccb::internal::iexamine_split::query_menu_id(
+                                   who.world(), "iexamine::quern", menu_title, std::move( options ), true );
     if( !lifetime || !context || who.pos_abs() != choice.origin ) {
         return;
     }
-    switch( ret ) {
-        case 0: {
-            const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( who.world() ) );
-            std::string details = colorize( active ? _( "There's a mill here.  It is turning and milling." ) :
-                                            _( "There's a mill here." ), c_green ) + "\n";
-            if( active && time_left > 0_turns ) {
-                details += string_format( _( "It should take about %s to finish milling." ),
-                                          to_string_clipped( who.world(), time_left ) ) + "\n";
+    if( chosen == "inspect" ) {
+        const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( who.world() ) );
+        std::string details = colorize( active ? _( "There's a mill here.  It is turning and milling." ) :
+                                        _( "There's a mill here." ), c_green ) + "\n";
+        if( active && time_left > 0_turns ) {
+            details += string_format( _( "It should take about %s to finish milling." ),
+                                      to_string_clipped( who.world(), time_left ) ) + "\n";
+        }
+        details += colorize( _( "You inspect its contents and find: " ), c_green ) + "\n\n";
+        const map_stack contents = here.i_at( tile );
+        if( contents.empty() ) {
+            details += _( "…that it is empty." );
+        }
+        for( const item &entry : contents ) {
+            if( entry.typeId() != mill::clock_type ) {
+                details += "-> " + entry.display_name() + "\n";
             }
-            details += colorize( _( "You inspect its contents and find: " ), c_green ) + "\n\n";
-            const map_stack contents = here.i_at( tile );
-            if( contents.empty() ) {
-                details += _( "…that it is empty." );
-            }
-            for( const item &entry : contents ) {
-                if( entry.typeId() != mill::clock_type ) {
-                    details += "-> " + entry.display_name() + "\n";
-                }
-            }
-            ccb::sim::prompts::notify_iexamine_popup( "iexamine::quern_inspect", details, true );
+        }
+        ccb::sim::messages::push( who.world(), m_info, "%s", details );
+        return;
+    } else if( chosen == "start" ) {
+        choice.action = mill::operation::start;
+    } else if( chosen == "load" ) {
+        choice.action = mill::operation::load;
+        choice.input = choose_mill_input( who, here, remaining );
+        if( !choice.input ) {
             return;
         }
-        case 1:
-            choice.action = mill::operation::start;
-            break;
-        case 2:
-            choice.action = mill::operation::load;
-            choice.input = choose_mill_input( who, here, remaining );
-            if( !choice.input ) {
-                return;
-            }
-            break;
-        case 3:
-            choice.action = mill::operation::unload;
-            break;
-        case 4:
-            choice.action = mill::operation::stop;
-            break;
-        default:
-            return;
+    } else if( chosen == "unload" ) {
+        choice.action = mill::operation::unload;
+    } else if( chosen == "stop" ) {
+        choice.action = mill::operation::stop;
+    } else {
+        return;
     }
     dispatch();
 }
@@ -360,14 +351,14 @@ void iexamine::quern_examine( Character &who, const tripoint_bub_ms &tile )
 namespace
 {
 
-std::vector<ccb::sim::prompts::PromptMenuOption> build_smoker_menu_options(
+std::vector<ccb::protocol::ChoiceOption> build_smoker_menu_options(
     const bool active, const bool portable, const bool empty, const bool full,
     const bool f_check, const bool has_coal, const bool has_enough_coal,
     const bool has_coal_in_inventory, const int coal_charges, const int need_charges,
     const int max_charges, const units::volume remaining_capacity )
 {
-    std::vector<ccb::sim::prompts::PromptMenuOption> options;
-    options.emplace_back( 0, "inspect", _( "Inspect smoking rack" ), true, 'i' );
+    std::vector<ccb::protocol::ChoiceOption> options;
+    options.push_back( { "inspect", _( "Inspect smoking rack" ), true } );
 
     if( !active ) {
         const std::string light_label =
@@ -376,52 +367,45 @@ std::vector<ccb::sim::prompts::PromptMenuOption> build_smoker_menu_options(
                 _( "Light up and smoke food… need extra %d charges of charcoal" ),
                 need_charges - coal_charges ) :
             _( "Light up and smoke food" );
-        options.emplace_back(
-            1, "light", light_label, !empty && has_enough_coal, 'l',
-            _( "Light up the smoking rack and start smoking.  Smoking will take about 6 hours." ) );
+        options.push_back( { "light", light_label, !empty && has_enough_coal } );
 
         const std::string load_label =
             full ? _( "Insert food for smoking… smoking rack is full" ) :
             string_format( _( "Insert food for smoking… remaining capacity is %s %s" ),
                            format_volume( remaining_capacity ), volume_units_abbr() );
-        options.emplace_back(
-            2, "load_food", load_label, !full, 'f',
-            _( "Fill the smoking rack with raw meat, fish or sausages for smoking or fruit or vegetable or smoked meat for drying." ) );
+        options.push_back( { "load_food", load_label, !full } );
 
         if( portable ) {
-            options.emplace_back( 8, "disassemble", _( "Disassemble the smoking rack" ), true, 'z' );
+            options.push_back( { "disassemble", _( "Disassemble the smoking rack" ), true } );
         }
         if( f_check ) {
-            options.emplace_back( 4, "remove_food", _( "Remove food from smoking rack" ), true, 'e' );
+            options.push_back( { "remove_food", _( "Remove food from smoking rack" ), true } );
         }
         const std::string fuel_label =
             !has_coal_in_inventory ? _( "Reload with charcoal… you don't have any" ) :
             ( coal_charges >= max_charges ? _( "Reload with charcoal… at maximum capacity" ) :
               _( "Reload with charcoal" ) );
-        options.emplace_back(
-            3, "load_fuel", fuel_label, has_coal_in_inventory && coal_charges < max_charges, 'r',
-            string_format(
-                _( "You need %d charges of charcoal for %s %s of food.  Minimal amount of charcoal is %d charges." ),
-                smoking_rack::fuel_per_liter, format_volume( 1_liter ), volume_units_long(),
-                smoking_rack::minimum_fuel ) );
+        options.push_back( {
+            "load_fuel", fuel_label, has_coal_in_inventory && coal_charges < max_charges
+        } );
     } else {
-        options.emplace_back(
-            7, "quench", _( "Quench burning charcoal" ), true, 'x',
-            _( "Quenching will stop smoking process, but also destroy all used charcoal." ) );
+        options.push_back( { "quench", _( "Quench burning charcoal" ), true } );
     }
 
     if( has_coal ) {
-        options.emplace_back(
-            5, "remove_fuel",
+        options.push_back( {
+            "remove_fuel",
             active ? string_format( _( "Rake out %d excess charges of charcoal from smoking rack" ),
                                     coal_charges ) :
             string_format( _( "Remove %d charges of charcoal from smoking rack" ), coal_charges ),
-            true, 'c' );
+            true
+        } );
     }
     return options;
 }
 
-void inspect_smoking_rack_popup( const bool active, const time_duration time_left,
+void inspect_smoking_rack_popup( ccb::sim::WorldRuntime *rt, const bool active,
+                                 const time_duration time_left,
                                  const int hours_left, const int minutes_left,
                                  const map_stack &items_here )
 {
@@ -456,7 +440,7 @@ void inspect_smoking_rack_popup( const bool active, const time_duration time_lef
             pop += "-> " + it.display_name() + "\n";
         }
     }
-    ccb::sim::prompts::notify_iexamine_popup( "iexamine::smoker_inspect", pop, true );
+    ccb::sim::messages::push( rt, m_info, "%s", pop );
 }
 
 void smoker_load_fuel_prompt( Character &you, map &here, const furn_id &f,
@@ -470,8 +454,8 @@ void smoker_load_fuel_prompt( Character &you, map &here, const furn_id &f,
     }
     item pseudo( type );
     item_location target( map_cursor( here, observed.target.position ), &pseudo );
-    item::reload_option selected;
-    ccb::sim::prompts::inv_select_ammo_into( you, target, true, false, selected );
+    const item::reload_option selected = ccb::internal::iexamine_split::query_select_ammo(
+            you, target, "iexamine::smoker_charcoal_ammo" );
     if( !still_at_rack() || !selected || selected.ammo->typeId() != itype_charcoal ) {
         return;
     }
@@ -482,13 +466,14 @@ void smoker_load_fuel_prompt( Character &you, map &here, const furn_id &f,
         const std::string qty_prompt = string_format(
                                            _( "Put how many of the %s into the %s?" ),
                                            itype_charcoal->nname( maximum ), f->name() );
-        const std::optional<int> got_qty =
-            ccb::sim::prompts::prompt_iexamine_query_int(
-                "iexamine::smoker_charcoal_qty", qty_prompt, quantity, true );
-        if( got_qty && still_at_rack() && *got_qty > 0 && *got_qty <= maximum ) {
+        const ccb::protocol::ChoiceAnswer *const got_qty = ccb::sim::ChoiceSession::query_active(
+                you.world(), ccb::protocol::ChoiceSpec::integer_input(
+                    "iexamine::smoker_charcoal_qty", qty_prompt, true, quantity ) );
+        if( got_qty != nullptr && !got_qty->cancelled && got_qty->int_value &&
+            still_at_rack() && *got_qty->int_value > 0 && *got_qty->int_value <= maximum ) {
             auto command = observed;
             command.action = smoking_rack::operation::load_fuel;
-            command.items.push_back( { source, *got_qty } );
+            command.items.push_back( { source, *got_qty->int_value } );
             submit_smoking_rack_choice( you, here, command );
         }
     }
@@ -557,70 +542,61 @@ void iexamine::smoker_options( Character &you, const tripoint_bub_ms &examp )
     const int need_charges = smoking_rack::fuel_required( f_volume );
     const int max_charges = smoking_rack::fuel_capacity( f );
 
-    const std::vector<ccb::sim::prompts::PromptMenuOption> options =
+    std::vector<ccb::protocol::ChoiceOption> options =
         build_smoker_menu_options( active, portable, f_volume == 0_ml, remaining_capacity <= 0_ml,
                                    f_check, coal_charges > 0, coal_charges >= need_charges,
                                    has_coal_in_inventory, coal_charges, need_charges, max_charges,
                                    remaining_capacity );
-    ccb::sim::prompts::PromptMenuConfig menu_cfg;
-    menu_cfg.text = _( "What to do with the smoking rack:" );
-    menu_cfg.desc_enabled = true;
-    const int smenu_ret = ccb::sim::prompts::choose_iexamine_menu(
-                              "iexamine::smoker", menu_cfg, options );
+    const std::string chosen = ccb::internal::iexamine_split::query_menu_id(
+                                   you.world(), "iexamine::smoker",
+                                   _( "What to do with the smoking rack:" ), std::move( options ), true );
     if( !still_at_rack() ) {
         return;
     }
 
-    switch( smenu_ret ) {
-        case 0:
-            inspect_smoking_rack_popup( active, time_left, hours_left, minutes_left, items_here );
-            break;
-        case 1:
-            if( !active && ( remote || smoking_rack::prepare( you, here, examp, true ) ==
-                             smoking_rack::preparation::ready ) ) {
-                pick_firestarter_and_fire( you, examp, firestarter_actor::start_type::SMOKER );
-            }
-            break;
-        case 2: {
-            drop_locations selected;
-            ccb::sim::prompts::inv_smoke_food_into(
-                you, units::to_milliliter<std::int64_t>( capacity ),
-                units::to_milliliter<std::int64_t>( f_volume ),
-            [&selected]( const item_location & loc, const int qty ) {
-                selected.emplace_back( loc, qty );
-            } );
-            if( !still_at_rack() ) {
-                return;
-            }
-            auto command = observed;
-            command.action = operation::load_food;
-            for( const auto &selection : selected ) {
-                if( selection.first ) {
-                    command.items.push_back( { capture_item_source( you, selection.first ), selection.second } );
-                }
-            }
-            if( !command.items.empty() ) {
-                submit_smoking_rack_choice( you, here, command );
-            }
-            break;
+    if( chosen == "inspect" ) {
+        inspect_smoking_rack_popup( you.world(), active, time_left, hours_left, minutes_left,
+                                    items_here );
+    } else if( chosen == "light" ) {
+        if( !active && ( remote || smoking_rack::prepare( you, here, examp, true ) ==
+                         smoking_rack::preparation::ready ) ) {
+            pick_firestarter_and_fire( you, examp, firestarter_actor::start_type::SMOKER );
         }
-        case 3:
-            smoker_load_fuel_prompt( you, here, f, observed, coal_charges, max_charges, still_at_rack );
-            break;
-        case 4:
-            submit( operation::remove_food );
-            break;
-        case 5:
-            submit( operation::remove_fuel );
-            break;
-        default:
-            ccb::sim::messages::push( you.world(),  m_info, _( "Never mind." ) );
-            break;
-        case 7:
-            submit( operation::quench );
-            break;
-        case 8:
-            deployed_furniture( you, examp );
-            break;
+    } else if( chosen == "load_food" ) {
+        const drop_locations selected = ccb::internal::iexamine_split::query_nearby_or_inv_items_multi(
+                                            you, here, "iexamine::smoker_load_food",
+                                            _( "Select food to smoke" ), pickup_range,
+                                            _( "You have no food to smoke." ),
+        []( const item_location & cand ) {
+            return ccb::domains::items::is_smokable( *cand );
+        } );
+        if( !still_at_rack() ) {
+            return;
+        }
+        auto command = observed;
+        command.action = operation::load_food;
+        for( const auto &selection : selected ) {
+            if( selection.first ) {
+                command.items.push_back( { capture_item_source( you, selection.first ), selection.second } );
+            }
+        }
+        if( !command.items.empty() ) {
+            submit_smoking_rack_choice( you, here, command );
+        }
+    } else if( chosen == "load_fuel" ) {
+        smoker_load_fuel_prompt( you, here, f, observed, coal_charges, max_charges, still_at_rack );
+    } else if( chosen == "remove_food" ) {
+        submit( operation::remove_food );
+    } else if( chosen == "remove_fuel" ) {
+        submit( operation::remove_fuel );
+    } else if( chosen == "quench" ) {
+        submit( operation::quench );
+    } else if( chosen == "disassemble" ) {
+        deployed_furniture( you, examp );
+    } else {
+        const ccb::sim::ChoiceSession *const session = ccb::sim::active_choice_session( you.world() );
+        if( session == nullptr || !session->has_pending_choice() ) {
+            ccb::sim::messages::push( you.world(), m_info, "%s", _( "Never mind." ) );
+        }
     }
 }

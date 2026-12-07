@@ -42,7 +42,7 @@
 #include "domains/character/char_combat_ops.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_pockets_ops.h"
-#include "sim/prompts/gameplay_prompt_port.h"
+#include "domains/systems/messages.h"
 #include "sim/world/world_runtime.h"
 
 static const skill_id skill_dodge( "dodge" );
@@ -95,9 +95,9 @@ void talk_function::attack_random( const std::vector<npc_ptr> &attacker,
     monster *def = random_entry( world, group );
     ccb::domains::character::melee_attack_abstract( *(att),  *def, false, matec_id( "" ) );
     if( def->get_hp() <= 0 ) {
-        ccb::sim::prompts::notify_gameplay_popup(
-            "talk_function::attack_random",
-            string_format( _( "%s is wasted by %s!" ), def->type->nname(), att->get_name() ) );
+        ccb::sim::messages::push( world, m_info, "%s",
+                                  string_format( _( "%s is wasted by %s!" ), def->type->nname(),
+                                          att->get_name() ) );
     }
 }
 
@@ -115,9 +115,9 @@ void talk_function::attack_random( const std::vector< monster * > &group,
     att->melee_attack( *def );
     //monster mon;
     if( def->get_part_hp_cur( bodypart_id( "torso" ) ) <= 0 || def->is_dead() ) {
-        ccb::sim::prompts::notify_gameplay_popup(
-            "talk_function::attack_random",
-            string_format( _( "%s is wasted by %s!" ), def->get_name(), att->type->nname() ) );
+        ccb::sim::messages::push( world, m_info, "%s",
+                                  string_format( _( "%s is wasted by %s!" ), def->get_name(),
+                                          att->type->nname() ) );
     }
 }
 
@@ -141,13 +141,13 @@ void talk_function::attack_random( const std::vector<npc_ptr> &attacker,
     if( ccb::sim::random::range( world,  -1, best_score ) >= ccb::sim::random::range( world,  0,
             def->get_skill_level( skill_dodge ) ) ) {
         def->set_part_hp_cur( bodypart_id( "torso" ), 0 );
-        ccb::sim::prompts::notify_gameplay_popup(
-            "talk_function::attack_random",
-            string_format( _( "%s is wasted by %s!" ), def->get_name(), att->get_name() ) );
+        ccb::sim::messages::push( world, m_info, "%s",
+                                  string_format( _( "%s is wasted by %s!" ), def->get_name(),
+                                          att->get_name() ) );
     } else {
-        ccb::sim::prompts::notify_gameplay_popup(
-            "talk_function::attack_random",
-            string_format( _( "%s dodges %s's attack!" ), def->get_name(), att->get_name() ) );
+        ccb::sim::messages::push( world, m_info, "%s",
+                                  string_format( _( "%s dodges %s's attack!" ), def->get_name(),
+                                          att->get_name() ) );
     }
 }
 
@@ -289,10 +289,10 @@ bool ccb::internal::mission_split::force_on_force( ccb::sim::WorldRuntime *const
     const Character &player_character = rt->player();
     const faction *yours = player_character.get_faction();
     //Find out why your followers don't have your faction...
-    ccb::sim::prompts::notify_gameplay_popup(
-        "talk_function::force_on_force",
-        string_format( _( "Engagement between %d members of %s %s and %d %s%s!" ), defender.size(),
-                       yours->get_name(), def_desc, monsters_fighting.size(), att_desc, adv ) );
+    ccb::sim::messages::push( rt, m_info, "%s",
+                              string_format( _( "Engagement between %d members of %s %s and %d %s%s!" ),
+                                      defender.size(), yours->get_name(), def_desc,
+                                      monsters_fighting.size(), att_desc, adv ) );
     int defense = 0;
     int attack = 0;
     int att_init = 0;
@@ -318,26 +318,22 @@ bool ccb::internal::mission_split::force_on_force( ccb::sim::WorldRuntime *const
             talk_function::attack_random( remaining_mon, remaining_def );
             if( defense == 0 || ( remaining_def.size() == 1 && remaining_def[0]->is_dead() ) ) {
                 //Here too...
-                ccb::sim::prompts::notify_gameplay_popup(
-                    "talk_function::force_on_force",
-                    string_format( _( "%s forces are destroyed!" ), yours->get_name() ) );
+                ccb::sim::messages::push( rt, m_info, "%s",
+                                          string_format( _( "%s forces are destroyed!" ),
+                                                  yours->get_name() ) );
             } else {
                 //Again, no faction for your followers
-                ccb::sim::prompts::notify_gameplay_popup(
-                    "talk_function::force_on_force",
-                    string_format( _( "%s forces retreat from combat!" ), yours->get_name() ) );
+                ccb::sim::messages::push( rt, m_info, "%s",
+                                          string_format( _( "%s forces retreat from combat!" ),
+                                                  yours->get_name() ) );
             }
             return false;
         } else if( attack * 3 < defense ) {
             talk_function::attack_random( remaining_def, remaining_mon );
             if( attack == 0 || ( remaining_mon.size() == 1 && remaining_mon[0]->get_hp() == 0 ) ) {
-                ccb::sim::prompts::notify_gameplay_popup(
-                    "talk_function::force_on_force",
-                    _( "The monsters are destroyed!" ) );
+                ccb::sim::messages::push( rt, m_info, "%s", _( "The monsters are destroyed!" ) );
             } else {
-                ccb::sim::prompts::notify_gameplay_popup(
-                    "talk_function::force_on_force",
-                    _( "The monsters disengage!" ) );
+                ccb::sim::messages::push( rt, m_info, "%s", _( "The monsters disengage!" ) );
             }
             return true;
         } else {
@@ -377,14 +373,15 @@ void talk_function::force_on_force( const std::vector<npc_ptr> &defender,
     } else if( advantage > 0 ) {
         adv = ", defender advantage";
     }
-    ccb::sim::prompts::notify_gameplay_popup(
-        "talk_function::force_on_force",
-        string_format( _( "Engagement between %d members of %s %s and %d members of %s %s%s!" ),
-                       defender.size(), defender[0]->get_faction()->get_name(), def_desc, attacker.size(),
-                       attacker[0]->get_faction()->get_name(), att_desc, adv ) );
     const ccb::sim::WorldRuntime *world = !defender.empty() &&
                                           defender.front() ? defender.front()->world() :
                                           ( !attacker.empty() && attacker.front() ? attacker.front()->world() : nullptr );
+    ccb::sim::messages::push( world, m_info, "%s",
+                              string_format(
+                                  _( "Engagement between %d members of %s %s and %d members of %s %s%s!" ),
+                                  defender.size(), defender[0]->get_faction()->get_name(), def_desc,
+                                  attacker.size(), attacker[0]->get_faction()->get_name(), att_desc,
+                                  adv ) );
     int defense = 0;
     int attack = 0;
     int att_init = 0;
@@ -409,26 +406,26 @@ void talk_function::force_on_force( const std::vector<npc_ptr> &defender,
             attack_random( remaining_att, remaining_def );
             if( defense == 0 || ( remaining_def.size() == 1 &&
                                   remaining_def[0]->get_part_hp_cur( bodypart_id( "torso" ) ) == 0 ) ) {
-                ccb::sim::prompts::notify_gameplay_popup(
-                    "talk_function::force_on_force",
-                    string_format( _( "%s forces are destroyed!" ), defender[0]->get_faction()->get_name() ) );
+                ccb::sim::messages::push( world, m_info, "%s",
+                                          string_format( _( "%s forces are destroyed!" ),
+                                                  defender[0]->get_faction()->get_name() ) );
             } else {
-                ccb::sim::prompts::notify_gameplay_popup(
-                    "talk_function::force_on_force",
-                    string_format( _( "%s forces retreat from combat!" ), defender[0]->get_faction()->get_name() ) );
+                ccb::sim::messages::push( world, m_info, "%s",
+                                          string_format( _( "%s forces retreat from combat!" ),
+                                                  defender[0]->get_faction()->get_name() ) );
             }
             return;
         } else if( attack * 3 < defense ) {
             attack_random( remaining_def, remaining_att );
             if( attack == 0 || ( remaining_att.size() == 1 &&
                                  remaining_att[0]->get_part_hp_cur( bodypart_id( "torso" ) ) == 0 ) ) {
-                ccb::sim::prompts::notify_gameplay_popup(
-                    "talk_function::force_on_force",
-                    string_format( _( "%s forces are destroyed!" ), attacker[0]->get_faction()->get_name() ) );
+                ccb::sim::messages::push( world, m_info, "%s",
+                                          string_format( _( "%s forces are destroyed!" ),
+                                                  attacker[0]->get_faction()->get_name() ) );
             } else {
-                ccb::sim::prompts::notify_gameplay_popup(
-                    "talk_function::force_on_force",
-                    string_format( _( "%s forces retreat from combat!" ), attacker[0]->get_faction()->get_name() ) );
+                ccb::sim::messages::push( world, m_info, "%s",
+                                          string_format( _( "%s forces retreat from combat!" ),
+                                                  attacker[0]->get_faction()->get_name() ) );
             }
             return;
         } else {

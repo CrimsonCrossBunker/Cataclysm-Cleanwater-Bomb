@@ -6,11 +6,14 @@
 #include <memory>
 #include <optional>
 #include <set>
+#include <string>
 #include <utility>
 #include <vector>
 
+#include "domains/systems/cata_assert.h"
 #include "domains/systems/cata_utility.h"
 #include "domains/character/character.h"
+#include "domains/systems/coordinates.h"
 #include "domains/systems/enums.h"
 #include "domains/items/flag.h"
 #include "item.h"
@@ -18,16 +21,29 @@
 #include "domains/items/item_pocket.h"
 #include "domains/items/itype.h"
 #include "domains/systems/magic_enchantment.h"
+#include "domains/map/map_iterator.h"
+#include "domains/map/map_query_ops.h"
+#include "domains/map/map_selector.h"
+#include "domains/map/mapdata.h"
 #include "domains/items/pocket_type.h"
+#include "domains/systems/string_formatter.h"
+#include "domains/systems/translations.h"
 #include "domains/systems/type_id.h"
 #include "domains/systems/units.h"
 #include "domains/systems/value_ptr.h"
+#include "domains/vehicles/vehicle_selector.h"
 #include "domains/items/visitable.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_display_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
+#include "protocol/command.h"
+#include "sim/world/choice_session.h"
+#include "sim/world/world_runtime.h"
 
 static const character_modifier_id character_modifier_reloading_move_mod( "reloading_move_mod" );
 static const skill_id skill_gun( "gun" );
@@ -300,4 +316,308 @@ hint_rating ccb::domains::character::rate_action_insert( const Character &char_s
     }
     return hint_rating::good;
 }
+
+namespace
+{
+
+struct sim_reload_target {
+    enum class kind_t { well, loaded_mag, integral_magazine };
+    item_location target;
+    item_location owner;
+    int pocket_index = -1;
+    kind_t kind = kind_t::loaded_mag;
+};
+
+void append_sim_reload_targets( std::vector<sim_reload_target> &opts, const item_location &owner )
+{
+    static const auto pocket_filter = []( const item_pocket & ) {
+        return true;
+    };
+    const bool multimag = ccb::domains::items::uses_firing_requirements( *owner );
+    const size_t before = opts.size();
+    int idx = 0;
+    for( const item_pocket *p : ccb::domains::items::get_pockets( *owner, pocket_filter ) ) {
+        if( p->is_type( pocket_type::MAGAZINE_WELL ) ) {
+            opts.push_back( { owner, owner, idx, sim_reload_target::kind_t::well } );
+            if( const item *mag = p->magazine_current() ) {
+                opts.push_back( { item_location( owner, const_cast<item *>( mag ) ), owner, -1,
+                                  sim_reload_target::kind_t::loaded_mag } );
+            }
+        } else if( multimag && p->is_type( pocket_type::MAGAZINE ) &&
+                   p->get_pocket_data() != nullptr &&
+                   !p->get_pocket_data()->ammo_restriction.empty() ) {
+            opts.push_back( { owner, owner, idx, sim_reload_target::kind_t::integral_magazine } );
+        }
+        ++idx;
+    }
+    if( opts.size() == before ) {
+        opts.push_back( { owner, owner, -1, sim_reload_target::kind_t::loaded_mag } );
+    }
+}
+
+bool sim_reload_target_accepts( const sim_reload_target &rt, const item_location &ammo )
+{
+    if( rt.kind == sim_reload_target::kind_t::well ||
+        rt.kind == sim_reload_target::kind_t::integral_magazine ) {
+        if( !rt.owner.can_reload_with( ammo, true ) ) {
+            return false;
+        }
+        int idx = 0;
+        for( const item_pocket *p : ccb::domains::items::get_pockets( *rt.owner,
+        []( const item_pocket & ) {
+            return true;
+        } ) ) {
+            if( idx == rt.pocket_index ) {
+                if( rt.kind == sim_reload_target::kind_t::well ) {
+                    return p->is_type( pocket_type::MAGAZINE_WELL ) &&
+                           p->can_reload_with( *ammo, true );
+                }
+                return p->is_type( pocket_type::MAGAZINE ) &&
+                       p->can_reload_with( *ammo, true );
+            }
+            ++idx;
+        }
+        return false;
+    }
+    return rt.target.can_reload_with( ammo, true );
+}
+
+bool sim_target_matches_candidate( const sim_reload_target &rt, const item_location &cand )
+{
+    if( cand->has_flag( flag_SPEEDLOADER ) &&
+        ccb::domains::items::allows_speedloader( *rt.target, cand->typeId() ) &&
+        cand->ammo_remaining() > 1 && rt.target->ammo_remaining() < 1 &&
+        rt.target.can_reload_with( cand, true ) ) {
+        return true;
+    }
+    return sim_reload_target_accepts( rt, cand );
+}
+
+bool sim_is_reload_candidate( const map &here, const item_location &target,
+                              const std::vector<sim_reload_target> &targets,
+                              const item_location &loc, const bool empty )
+{
+    if( !loc || loc.get_item() == target.get_item() || loc.parent_item() == target ) {
+        return false;
+    }
+    if( loc->made_of( phase_id::LIQUID ) && loc.where() == item_location::type::map &&
+        !ccb::domains::maps::has_flag_ter_or_furn( here, ter_furn_flag::TFLAG_LIQUIDCONT, loc.pos_bub( here ) ) ) {
+        return false;
+    }
+    if( ccb::domains::items::is_frozen_liquid( *loc ) ) {
+        return false;
+    }
+    if( !empty && loc->is_magazine() && !loc->ammo_remaining() ) {
+        return false;
+    }
+    for( const sim_reload_target &rt : targets ) {
+        if( sim_target_matches_candidate( rt, loc ) ) {
+            return true;
+        }
+    }
+    return false;
+}
+
+void collect_sim_reload_candidates( const map &here, const item_location &target,
+                                    const std::vector<sim_reload_target> &targets,
+                                    item_location loc, const bool empty,
+                                    std::vector<item_location> &out )
+{
+    if( !loc ) {
+        return;
+    }
+    if( sim_is_reload_candidate( here, target, targets, loc, empty ) ) {
+        out.push_back( loc );
+    }
+    if( !loc->has_flag( flag_NO_UNLOAD ) ) {
+        for( item *child : loc->all_items_top( pocket_type::CONTAINER ) ) {
+            collect_sim_reload_candidates( here, target, targets, item_location( loc, child ),
+                                           empty, out );
+        }
+    }
+}
+
+void collect_sim_reload_context( Character &you, const item_location &loc, const bool empty,
+                                 std::vector<sim_reload_target> &targets,
+                                 std::vector<item_location> &candidates )
+{
+    append_sim_reload_targets( targets, loc );
+    for( const item *mod : ccb::domains::items::gunmods( *loc ) ) {
+        append_sim_reload_targets( targets, item_location( loc, const_cast<item *>( mod ) ) );
+    }
+
+    ccb::sim::WorldRuntime *const wr = you.world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    map &here = wr->current_map();
+    if( item_location weapon = you.get_wielded_item() ) {
+        collect_sim_reload_candidates( here, loc, targets, weapon, empty, candidates );
+    }
+    for( item_location &worn_item : ccb::domains::character::top_items_loc( you ) ) {
+        collect_sim_reload_candidates( here, loc, targets, worn_item, empty, candidates );
+    }
+    for( const tripoint_bub_ms &pos : closest_points_first( you.pos_bub(), 1 ) ) {
+        if( you.pos_bub() != pos &&
+            !ccb::domains::maps::clear_path( here, you.pos_bub(), pos, rl_dist( you.pos_bub(), pos ), 1, 100 ) ) {
+            continue;
+        }
+        if( ccb::domains::maps::accessible_items( here, pos ) ) {
+            for( item *it : ccb::domains::maps::items_at( here, pos ) ) {
+                collect_sim_reload_candidates( here, loc, targets,
+                                               item_location( map_cursor( here, pos ), it ), empty,
+                                               candidates );
+            }
+        }
+    }
+    for( vehicle_cursor &cursor : vehicle_selector( here, you.pos_bub( here ), 1 ) ) {
+        cursor.visit_items( [&]( item * node, item * parent ) {
+            if( parent == nullptr ) {
+                collect_sim_reload_candidates( here, loc, targets, item_location( cursor, node ),
+                                               empty, candidates );
+            }
+            return VisitResponse::SKIP;
+        } );
+    }
+}
+
+item::reload_option make_sim_reload_option( Character &you, const sim_reload_target &rt,
+        const item_location &selected )
+{
+    item::reload_option opt( &you, rt.target, selected, rt.pocket_index );
+    int count = selected->count_by_charges() ? selected->charges : 1;
+    if( selected->has_flag( flag_SPEEDLOADER ) || selected->has_flag( flag_SPEEDLOADER_CLIP ) ) {
+        count = selected->ammo_remaining();
+    }
+    opt.qty( count );
+    return opt;
+}
+
+std::string reload_target_label( const sim_reload_target &rt )
+{
+    if( rt.kind == sim_reload_target::kind_t::well ) {
+        return string_format( _( "Magazine well (%s)" ), rt.owner->tname() );
+    }
+    if( rt.kind == sim_reload_target::kind_t::integral_magazine ) {
+        return string_format( _( "Integral magazine (%s)" ), rt.owner->tname() );
+    }
+    return rt.target->tname();
+}
+
+} // namespace
+
+namespace ccb::domains::character
+{
+
+std::optional<item::reload_option> select_unambiguous_ammo( Character &you,
+        const item_location &loc, bool empty );
+item::reload_option select_ammo_via_choice_session( Character &you,
+        const item_location &loc, bool prompt, bool empty );
+
+std::optional<item::reload_option> select_unambiguous_ammo( Character &you,
+        const item_location &loc, const bool empty )
+{
+    if( !loc ) {
+        return std::nullopt;
+    }
+    std::vector<sim_reload_target> targets;
+    std::vector<item_location> candidates;
+    collect_sim_reload_context( you, loc, empty, targets, candidates );
+    if( candidates.empty() ) {
+        return std::nullopt;
+    }
+    const item_location &selected = candidates.front();
+    for( size_t i = 1; i < candidates.size(); ++i ) {
+        if( candidates[i].where() != selected.where() ||
+            candidates[i].parent_item() != selected.parent_item() ||
+            !candidates[i]->stacks_with( *selected ) ) {
+            return std::nullopt;
+        }
+    }
+    std::vector<const sim_reload_target *> matches;
+    for( const sim_reload_target &rt : targets ) {
+        if( sim_reload_target_accepts( rt, selected ) ) {
+            matches.push_back( &rt );
+        }
+    }
+    if( matches.size() != 1 ) {
+        return std::nullopt;
+    }
+    return make_sim_reload_option( you, *matches.front(), selected );
+}
+
+item::reload_option select_ammo_via_choice_session( Character &you,
+        const item_location &loc, const bool prompt, const bool empty )
+{
+    if( !loc ) {
+        return item::reload_option();
+    }
+    std::vector<sim_reload_target> targets;
+    std::vector<item_location> candidates;
+    collect_sim_reload_context( you, loc, empty, targets, candidates );
+    if( candidates.empty() ) {
+        you.add_msg_if_player( m_info, _( "You have nothing to reload." ) );
+        return item::reload_option();
+    }
+
+    const item_location &first = candidates.front();
+    const bool single_source_stack = !prompt && std::all_of( candidates.begin() + 1, candidates.end(),
+    [&first]( const item_location & cand ) {
+        return cand.where() == first.where() &&
+               cand.parent_item() == first.parent_item() &&
+               cand->stacks_with( *first );
+    } );
+
+    item_location selected = first;
+    if( !single_source_stack ) {
+        std::vector<ccb::protocol::ChoiceOption> opts;
+        opts.reserve( candidates.size() );
+        for( size_t i = 0; i < candidates.size(); ++i ) {
+            opts.push_back( { std::to_string( i ), candidates[i]->display_name(), true } );
+        }
+        const std::string title = string_format(
+                                      ccb::domains::items::is_watertight_container( *loc ) ? _( "Refill %s" ) :
+                                      loc->has_flag( flag_RELOAD_AND_SHOOT ) ? _( "Select ammo for %s" ) : _( "Reload %s" ),
+                                      loc->display_name() );
+        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                    you.world(),
+                    ccb::protocol::ChoiceSpec::select_one(
+                        "character::select_ammo", title, std::move( opts ), true ) );
+        if( ans == nullptr || ans->cancelled || !ans->selected_index || *ans->selected_index < 0 ||
+            static_cast<size_t>( *ans->selected_index ) >= candidates.size() ) {
+            return item::reload_option();
+        }
+        selected = candidates[*ans->selected_index];
+    }
+
+    std::vector<const sim_reload_target *> matches;
+    for( const sim_reload_target &rt : targets ) {
+        if( sim_target_matches_candidate( rt, selected ) ) {
+            matches.push_back( &rt );
+        }
+    }
+    if( matches.empty() ) {
+        return item::reload_option();
+    }
+    const sim_reload_target *chosen_target = matches.front();
+    if( matches.size() > 1 ) {
+        std::vector<ccb::protocol::ChoiceOption> target_opts;
+        target_opts.reserve( matches.size() );
+        for( size_t i = 0; i < matches.size(); ++i ) {
+            target_opts.push_back( { std::to_string( i ), reload_target_label( *matches[i] ), true } );
+        }
+        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                    you.world(),
+                    ccb::protocol::ChoiceSpec::select_one(
+                        "character::select_ammo_target",
+                        string_format( _( "Reload which destination on %s?" ), loc->display_name() ),
+                        std::move( target_opts ), true ) );
+        if( ans == nullptr || ans->cancelled || !ans->selected_index || *ans->selected_index < 0 ||
+            static_cast<size_t>( *ans->selected_index ) >= matches.size() ) {
+            return item::reload_option();
+        }
+        chosen_target = matches[*ans->selected_index];
+    }
+    return make_sim_reload_option( you, *chosen_target, selected );
+}
+
+} // namespace ccb::domains::character
 

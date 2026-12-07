@@ -44,7 +44,8 @@
 #include "domains/items/item_location.h"
 #include "domains/map/map_iterator.h"
 #include "domains/map/map_scale_constants.h"
-#include "sim/prompts/gameplay_prompt_port.h"
+#include "protocol/command.h"
+#include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
 #include "domains/map/mapdata.h"
 #include "domains/character/martialarts.h"
@@ -277,8 +278,10 @@ conditional_t::func f_query( const JsonObject &jo, std::string_view member, bool
         const ccb::sim::WorldRuntime *const wr = ch != nullptr ? ch->world() : nullptr;
         if( ch != nullptr && wr != nullptr && wr->primary_avatar() != nullptr && ch == &wr->u() ) {
             std::string translated_message = message.evaluate( d ).translated();
-            return ccb::sim::prompts::confirm_gameplay_yn(
-                       "condition::query", translated_message );
+            const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                        ch->world(),
+                        ccb::protocol::ChoiceSpec::confirm( "condition::query", translated_message ) );
+            return ans != nullptr && !ans->cancelled && ans->confirmed;
         } else {
             return default_val;
         }

@@ -1,6 +1,7 @@
 #include "domains/items/item_consumption.h"
 #include "domains/character/consumption_split_internal.h"
-#include "sim/prompts/gameplay_prompt_port.h"
+#include "protocol/command.h"
+#include "sim/world/choice_session.h"
 
 #include <array>
 #include <cstddef>
@@ -423,7 +424,9 @@ ret_val<edible_rating> ccb::domains::character::will_eat( const Character &char_
             req += string_format( _( "Consume your %s anyway?" ), colorize( food_tame, food_color ) );
         }
 
-        if( !ccb::sim::prompts::confirm_gameplay_yn( "consumption::will_eat", req ) ) {
+        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                    wr, ccb::protocol::ChoiceSpec::confirm( "consumption::will_eat", req, false ) );
+        if( ans == nullptr || !ans->confirmed ) {
             return consequences.front();
         }
     }

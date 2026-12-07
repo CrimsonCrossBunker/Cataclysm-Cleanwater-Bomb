@@ -31,7 +31,8 @@
 #include "domains/systems/event_bus.h"
 #include "domains/map/field_type.h"
 #include "domains/items/itype.h"
-#include "sim/prompts/gameplay_prompt_port.h"
+#include "protocol/command.h"
+#include "sim/world/choice_session.h"
 #include "domains/systems/magic.h"
 #include "domains/systems/magic_enchantment.h"
 #include "domains/map/mapdata.h"
@@ -605,15 +606,13 @@ std::string Character::mutation_desc( const trait_id &mut ) const
 
 void ccb::domains::character::customize_appearance( Character &char_self,  customize_appearance_choice choice )
 {
-    ccb::sim::prompts::PromptMenuConfig cfg;
+    std::string prompt_text;
     trait_id current_trait;
-    std::vector<ccb::sim::prompts::PromptMenuOption> menu_opts;
+    std::vector<ccb::protocol::ChoiceOption> menu_opts;
 
     auto make_entries = [&char_self, &menu_opts, &current_trait]( const std::vector<trait_id> &traits ) {
-        const size_t iterations = traits.size();
-        menu_opts.reserve( iterations );
-        for( int i = 0; i < static_cast<int>( iterations ); ++i ) {
-            const trait_id &trait = traits[i];
+        menu_opts.reserve( traits.size() );
+        for( const trait_id &trait : traits ) {
             bool char_has_trait = false;
             if( char_self.has_trait( trait ) ) {
                 current_trait = trait;
@@ -623,9 +622,9 @@ void ccb::domains::character::customize_appearance( Character &char_self,  custo
             const std::string has_it = char_has_trait ? " *" : "";
 
             menu_opts.push_back( {
-                i, trait.str(),
+                trait.str(),
                 trait->variants.empty() ? char_self.mutation_name( trait ) + has_it : trait->name() + has_it,
-                true, -1
+                true
             } );
         }
     };
@@ -634,22 +633,22 @@ void ccb::domains::character::customize_appearance( Character &char_self,  custo
     std::string end_message;
     switch( choice ) {
         case customize_appearance_choice::EYES:
-            cfg.text = _( "Choose a new eye color" );
+            prompt_text = _( "Choose a new eye color" );
             traits = get_mutations_in_type( trait_type_eye_color );
             end_message = _( "Maybe things will be better by seeing it with new eyes." );
             break;
         case customize_appearance_choice::HAIR:
-            cfg.text = _( "Choose a new hairstyle" );
+            prompt_text = _( "Choose a new hairstyle" );
             traits = get_mutations_in_type( trait_type_hair_style );
             end_message = _( "A change in hairstyle will freshen up the mood." );
             break;
         case customize_appearance_choice::HAIR_F:
-            cfg.text = _( "Choose a new facial hair style" );
+            prompt_text = _( "Choose a new facial hair style" );
             traits = get_mutations_in_type( trait_type_facial_hair );
             end_message = _( "Surviving the end with style." );
             break;
         case customize_appearance_choice::SKIN:
-            cfg.text = _( "Choose a new skin color" );
+            prompt_text = _( "Choose a new skin color" );
             traits = get_mutations_in_type( trait_type_skin_tone );
             end_message = _( "Life in the Cataclysm seems to have changed you." );
             break;
@@ -661,27 +660,33 @@ void ccb::domains::character::customize_appearance( Character &char_self,  custo
     } ), traits.end() );
 
     if( traits.empty() ) {
-        ccb::sim::prompts::notify_gameplay_popup(
-            "mutation::customize_appearance", _( "No traits found." ) );
+        ccb::sim::messages::push( char_self.world(), m_info, "%s", _( "No traits found." ) );
+        return;
     }
 
     make_entries( traits );
 
-    const int ret = ccb::sim::prompts::choose_gameplay_menu(
-                        "mutation::customize_appearance_pick", cfg, menu_opts );
-    if( ret >= 0 && static_cast<size_t>( ret ) < traits.size() ) {
-        const trait_id &trait_selected = traits[ret];
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                char_self.world(),
+                ccb::protocol::ChoiceSpec::select_one(
+                    "mutation::customize_appearance_pick", prompt_text,
+                    std::move( menu_opts ), true ) );
+    if( ans != nullptr && !ans->cancelled && ans->selected_index && *ans->selected_index >= 0 &&
+        static_cast<size_t>( *ans->selected_index ) < traits.size() ) {
+        const trait_id &trait_selected = traits[*ans->selected_index];
+        const mutation_variant *variant = nullptr;
+        if( !trait_selected->variants.empty() ) {
+            variant = trait_selected->pick_variant_menu( char_self.world() );
+            if( variant == nullptr ) {
+                return;
+            }
+        }
         if( char_self.has_permanent_trait( current_trait ) ) {
             ccb::domains::character::remove_mutation( char_self,  current_trait );
         }
-        if( !trait_selected->variants.empty() ) {
-            const mutation_variant *variant = trait_selected->pick_variant_menu();
-            char_self.set_mutation( trait_selected, variant );
-        } else {
-            char_self.set_mutation( trait_selected );
-        }
+        char_self.set_mutation( trait_selected, variant );
         if( ccb::sim::random::chance( char_self.world(),  3 ) ) {
-            ccb::sim::messages::push( char_self.world(),  m_neutral, end_message );
+            ccb::sim::messages::push( char_self.world(),  m_neutral, "%s", end_message );
         }
     }
 }

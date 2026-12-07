@@ -45,7 +45,8 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/map/map_vehicle_ops.h"
-#include "sim/prompts/gameplay_prompt_port.h"
+#include "protocol/command.h"
+#include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
 
 static const addiction_id addiction_alcohol( "alcohol" );
@@ -476,10 +477,13 @@ static ret_val<std::map<time_point, nutrients>> nutrients_from( item &it, item *
 bool basecamp::distribute_food( bool player_command )
 {
     if( !validate_sort_points() ) {
+        const ccb::sim::ChoiceSession *const cs = ccb::sim::active_choice_session( world() );
+        if( cs != nullptr && cs->has_pending_choice() ) {
+            return false;
+        }
         if( player_command ) {
-            ccb::sim::prompts::notify_gameplay_popup(
-                "basecamp::distribute_food",
-                _( "You do not have a camp food zone.  Aborting…" ) );
+            ccb::sim::messages::push( world(), m_info, "%s",
+                                      _( "You do not have a camp food zone.  Aborting…" ) );
         } else {
             debugmsg( "NPC-initiated food distribution at %s failed due to lacking zones", name );
         }
@@ -488,9 +492,16 @@ bool basecamp::distribute_food( bool player_command )
 
     bool distribute_vitamins = false; // NPCs only ever distribute food
     if( player_command ) {
-        distribute_vitamins = ccb::sim::prompts::confirm_gameplay_yn(
-                                  "basecamp::distribute_food",
-                                  _( "Do you also wish to distribute comestibles without any calorie value (i.e. multivitamins, mutagens)?" ) );
+        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                    world(),
+                    ccb::protocol::ChoiceSpec::confirm(
+                        "basecamp::distribute_food",
+                        _( "Do you also wish to distribute comestibles without any calorie value (i.e. multivitamins, mutagens)?" ),
+                        false ) );
+        if( ans == nullptr || ans->cancelled ) {
+            return false;
+        }
+        distribute_vitamins = ans->confirmed;
     }
 
     cata_assert( world() != nullptr && world()->zones() != nullptr );
@@ -550,7 +561,7 @@ bool basecamp::distribute_food( bool player_command )
             fail_msg += string_format(
                             _( "%d items were skipped for being unsuitable (not food, or too disgusting to eat, or already rotten, etc.  )" ),
                             num_skipped );
-            ccb::sim::prompts::notify_gameplay_popup( "basecamp::distribute_food", fail_msg );
+            ccb::sim::messages::push( world(), m_info, "%s", fail_msg );
         }
         return false;
     }
@@ -558,12 +569,12 @@ bool basecamp::distribute_food( bool player_command )
     nutrients nutrients_to_add = fac()->add_to_food_supply( all_nutrients );
 
     if( player_command ) {
-        ccb::sim::prompts::notify_gameplay_popup(
-            "basecamp::distribute_food",
-            nutrients_to_add.kcal() > 0
-            ? string_format( _( "You distribute %d kcal worth of food to your companions." ),
-                             nutrients_to_add.kcal() )
-            : _( "You distribute vitamins and medicine to your companions." ) );
+        ccb::sim::messages::push( world(), m_info, "%s",
+                                  nutrients_to_add.kcal() > 0
+                                  ? string_format(
+                                      _( "You distribute %d kcal worth of food to your companions." ),
+                                      nutrients_to_add.kcal() )
+                                  : _( "You distribute vitamins and medicine to your companions." ) );
     }
 
     return true;

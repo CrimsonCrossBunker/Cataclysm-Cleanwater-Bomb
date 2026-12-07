@@ -71,7 +71,7 @@ class rule
         void serialize( JsonOut &jsout ) const;
         void deserialize( const JsonObject &jo );
 
-        void test_pattern() const;
+        std::vector<std::string> matching_item_names() const;
 };
 
 /**
@@ -147,7 +147,7 @@ class player_settings : public base_settings
         rule_state check_item( const item &it );
         void create_rule( const item *it );
         bool has_rule( const item *it );
-        void add_rule( options_manager &opts, const item *it, bool include );
+        void add_rule( const item *it, bool include );
         void remove_rule( const item *it );
 
         void clear_character_rules();

@@ -38,8 +38,11 @@
 #include "domains/worldgen/omdata.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/systems/messages.h"
+#include "protocol/command.h"
 #include "sim/prompts/gameplay_prompt_port.h"
 #include "sim/prompts/vehicle_map_prompt_port.h"
+#include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
 
 static const itype_id itype_duffelbag( "duffelbag" );
@@ -250,8 +253,8 @@ tripoint_abs_omt om_target_tile( const tripoint_abs_omt &omt_pos, int min_range,
     }
     int dist = rl_dist( where.xy(), omt_pos.xy() );
     if( dist > range || dist < min_range ) {
-        ccb::sim::prompts::notify_gameplay_popup(
-            "om_target_tile",
+        ccb::sim::messages::push(
+            world, m_info, "%s",
             string_format(
                 _( "You must select a target from %d to %d range.  Your selection was range %d." ),
                 min_range, range, dist ) );
@@ -266,17 +269,24 @@ tripoint_abs_omt om_target_tile( const tripoint_abs_omt &omt_pos, int min_range,
 
     if( must_see && omb.seen( omt_tgt ) == om_vision_level::unseen ) {
         errors = true;
-        ccb::sim::prompts::notify_gameplay_popup(
-            "om_target_tile",
-            _( "You must be able to see the target that you select." ) );
+        ccb::sim::messages::push( world, m_info, "%s",
+                                  _( "You must be able to see the target that you select." ) );
     }
 
     if( !errors ) {
         for( const oter_type_str_id &pos_om : bounce_locations ) {
             if( bounce && pos_om == omt_ref && range > 5 ) {
-                if( ccb::sim::prompts::confirm_gameplay_yn(
-                        "om_target_tile",
-                        _( "Do you want to bounce off this location to extend range?" ) ) ) {
+                const ccb::protocol::ChoiceAnswer *const bounce_ans =
+                    ccb::sim::ChoiceSession::query_active(
+                        const_cast<ccb::sim::WorldRuntime *>( world ),
+                        ccb::protocol::ChoiceSpec::confirm(
+                            "om_target_tile::bounce_" + std::to_string( omt_tgt.x() ) + "_" +
+                            std::to_string( omt_tgt.y() ),
+                            _( "Do you want to bounce off this location to extend range?" ) ) );
+                if( bounce_ans == nullptr ) {
+                    return tripoint_abs_omt::invalid;
+                }
+                if( !bounce_ans->cancelled && bounce_ans->confirmed ) {
                     const ccb::protocol::world_coord tgt_wc{ omt_tgt.x(), omt_tgt.y(), omt_tgt.z() };
                     ccb::sim::prompts::omap_line_mark( omt_wc, tgt_wc, true, "R;X: PATH" );
                     tripoint_abs_omt dest =
@@ -500,36 +510,55 @@ std::string camp_trip_description( const time_duration &total_time,
 
 } // namespace ccb::internal::camp_split
 
-bool basecamp::validate_sort_points()
+namespace
 {
-    const ccb::sim::WorldRuntime *const rt = world();
+bool set_sort_points_depth( basecamp &camp, const int next_depth );
+
+bool validate_sort_points_depth( basecamp &camp, const int depth )
+{
+    ccb::sim::WorldRuntime *const rt = camp.world();
     cata_assert( rt != nullptr && rt->zones() != nullptr && rt->active_map_context() != nullptr &&
                  rt->primary_character() != nullptr );
     zone_manager &mgr = *rt->zones();
     map &here = rt->current_map();
     const tripoint_abs_ms abspos = rt->player().pos_abs();
-    if( !mgr.has_near( zone_type_CAMP_STORAGE, abspos, MAX_VIEW_DISTANCE, get_owner() ) ||
-        !mgr.has_near( zone_type_CAMP_FOOD, abspos, MAX_VIEW_DISTANCE, get_owner() ) ) {
-        if( ccb::sim::prompts::confirm_gameplay_yn(
-                "basecamp::validate_sort_points",
-                _( "You do not have sufficient sort zones.  Do you want to add them?" ) ) ) {
-            return set_sort_points();
-        } else {
+    if( !mgr.has_near( zone_type_CAMP_STORAGE, abspos, MAX_VIEW_DISTANCE, camp.get_owner() ) ||
+        !mgr.has_near( zone_type_CAMP_FOOD, abspos, MAX_VIEW_DISTANCE, camp.get_owner() ) ) {
+        const std::string cid = depth == 0
+                                ? "basecamp::validate_sort_points"
+                                : "basecamp::validate_sort_points::" + std::to_string( depth );
+        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                    rt,
+                    ccb::protocol::ChoiceSpec::confirm(
+                        cid,
+                        _( "You do not have sufficient sort zones.  Do you want to add them?" ) ) );
+        if( ans == nullptr || ans->cancelled || !ans->confirmed ) {
             return false;
         }
-    } else {
-        form_storage_zones( here, abspos );
+        return set_sort_points_depth( camp, depth + 1 );
     }
+    camp.form_storage_zones( here, abspos );
     return true;
+}
+
+bool set_sort_points_depth( basecamp &camp, const int next_depth )
+{
+    ccb::sim::messages::push(
+        camp.world(), m_info, "%s",
+        _( "Please create some sorting zones.  You must create a camp food zone, and a camp storage zone." ) );
+    ccb::sim::prompts::display_zone_manager_ui();
+    return validate_sort_points_depth( camp, next_depth );
+}
+} // namespace
+
+bool basecamp::validate_sort_points()
+{
+    return validate_sort_points_depth( *this, 0 );
 }
 
 bool basecamp::set_sort_points()
 {
-    ccb::sim::prompts::notify_gameplay_popup(
-        "basecamp::set_sort_points",
-        _( "Please create some sorting zones.  You must create a camp food zone, and a camp storage zone." ) );
-    ccb::sim::prompts::display_zone_manager_ui();
-    return validate_sort_points();
+    return set_sort_points_depth( *this, 1 );
 }
 
 // camp analysis functions

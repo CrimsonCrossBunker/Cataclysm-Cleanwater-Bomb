@@ -57,7 +57,8 @@
 #include "domains/iuse/iuse.h"
 #include "domains/iuse/iuse_actor.h"
 #include "domains/systems/json.h"
-#include "sim/prompts/movement_prompt_port.h"
+#include "protocol/command.h"
+#include "sim/world/choice_session.h"
 #include "domains/character/player_control.h"
 #include "domains/map/line.h"
 #include "domains/systems/loading_ui.h"
@@ -130,6 +131,25 @@ static const ter_str_id ter_t_manhole_cover( "t_manhole_cover" );
 static const trait_id trait_VINES2( "VINES2" );
 static const trait_id trait_VINES3( "VINES3" );
 
+namespace
+{
+
+bool is_choice_pending( const ccb::sim::WorldRuntime *const wr ) noexcept
+{
+    const ccb::sim::ChoiceSession *const session = ccb::sim::active_choice_session( wr );
+    return session != nullptr && session->has_pending_choice();
+}
+
+bool confirm_choice( ccb::sim::WorldRuntime *const wr, const char *const id,
+                     const std::string &prompt )
+{
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+            wr, ccb::protocol::ChoiceSpec::confirm( id, prompt, false ) );
+    return ans != nullptr && !ans->cancelled && ans->confirmed;
+}
+
+} // namespace
+
 namespace ccb::domains::game
 {
 
@@ -141,6 +161,9 @@ bool cancel_activity_or_ignore_query( ccb::sim::WorldRuntime &wr, const distract
         if( ccb::internal::game_split::cancel_auto_move( sw.u, text ) ) {
             return true;
         } else {
+            if( is_choice_pending( &wr ) ) {
+                return false;
+            }
             ccb::domains::character::set_destination( sw.u,  ccb::domains::character::get_auto_move_route( sw.u ), player_activity( travel_activity_actor() ) );
             return false;
         }
@@ -149,9 +172,31 @@ bool cancel_activity_or_ignore_query( ccb::sim::WorldRuntime &wr, const distract
         return false;
     }
 
-    const std::string action =
-        ccb::sim::prompts::prompt_cancel_activity_or_ignore(
-            text, sw.u.mind().activity.get_stop_phrase() );
+    const std::string prompt_msg = string_format(
+                                       pgettext( "cancel_activity_or_ignore_query", "%s %s" ),
+                                       text, sw.u.mind().activity.get_stop_phrase() );
+    const std::vector<ccb::protocol::ChoiceOption> opts = {
+        { "YES", _( "Yes" ), true },
+        { "NO", _( "No" ), true },
+        { "MANAGER", _( "Manager" ), true },
+        { "IGNORE", _( "Ignore" ), true }
+    };
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+            &wr,
+            ccb::protocol::ChoiceSpec::select_one(
+                "game::cancel_activity_or_ignore_query", prompt_msg, opts, false ) );
+    if( ans == nullptr ) {
+        return false;
+    }
+    std::string action = "NO";
+    if( !ans->cancelled ) {
+        if( !ans->selected_id.empty() ) {
+            action = ans->selected_id;
+        } else if( ans->selected_index && *ans->selected_index >= 0 &&
+                   static_cast<size_t>( *ans->selected_index ) < opts.size() ) {
+            action = opts[*ans->selected_index].id;
+        }
+    }
 
     if( action == "YES" ) {
         sw.u.cancel_activity();
@@ -169,7 +214,7 @@ bool cancel_activity_or_ignore_query( ccb::sim::WorldRuntime &wr, const distract
         return true;
     }
 
-    ccb::sim::prompts::redraw_gameplay_ui();
+    ccb::sim::session::redraw_viewport();
     ccb::sim::session::refresh_display();
 
     return false;
@@ -183,6 +228,9 @@ bool portal_storm_query( ccb::sim::WorldRuntime &wr, const distraction_type type
         if( ccb::internal::game_split::cancel_auto_move( sw.u, text ) ) {
             return true;
         } else {
+            if( is_choice_pending( &wr ) ) {
+                return false;
+            }
             ccb::domains::character::set_destination( sw.u,  ccb::domains::character::get_auto_move_route( sw.u ), player_activity( travel_activity_actor() ) );
             return false;
         }
@@ -191,7 +239,18 @@ bool portal_storm_query( ccb::sim::WorldRuntime &wr, const distraction_type type
         return false;
     }
 
-    ccb::sim::prompts::prompt_portal_storm_ack( text );
+    const std::vector<ccb::protocol::ChoiceOption> opts = {
+        { "YES0", _( "Yes" ), true },
+        { "YES1", _( "Yes" ), true },
+        { "YES2", _( "Yes" ), true }
+    };
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+            &wr,
+            ccb::protocol::ChoiceSpec::select_one(
+                "game::portal_storm_query", text, opts, false ) );
+    if( ans == nullptr ) {
+        return false;
+    }
 
     // ensure it never happens again during this activity - shouldn't be an issue anyway
     sw.u.mind().activity.ignore_distraction( type );
@@ -199,7 +258,7 @@ bool portal_storm_query( ccb::sim::WorldRuntime &wr, const distraction_type type
         activity.ignore_distraction( type );
     }
 
-    ccb::sim::prompts::redraw_gameplay_ui();
+    ccb::sim::session::redraw_viewport();
     ccb::sim::session::refresh_display();
 
     return false;
@@ -211,17 +270,22 @@ bool cancel_activity_query( ccb::sim::WorldRuntime &wr, const std::string &text 
     if( sw.u.has_destination() ) {
         if( ccb::internal::game_split::cancel_auto_move( sw.u, text ) ) {
             return true;
-        } else if( ccb::domains::character::has_distant_destination( sw.u ) ) {
-            ccb::domains::character::set_destination( sw.u,  ccb::domains::character::get_auto_move_route( sw.u ), player_activity( travel_activity_actor() ) );
-            return false;
+        } else {
+            if( is_choice_pending( &wr ) ) {
+                return false;
+            }
+            if( ccb::domains::character::has_distant_destination( sw.u ) ) {
+                ccb::domains::character::set_destination( sw.u,  ccb::domains::character::get_auto_move_route( sw.u ), player_activity( travel_activity_actor() ) );
+                return false;
+            }
         }
     }
     if( !sw.u.mind().activity ) {
         return false;
     }
     ccb::sim::session::invalidate_main_ui();
-    if( ccb::sim::prompts::confirm_gameplay_yn( "game::cancel_activity_query",
-            string_format( "%s %s", text, sw.u.mind().activity.get_stop_phrase() ) ) ) {
+    if( confirm_choice( &wr, "game::cancel_activity_query",
+                        string_format( "%s %s", text, sw.u.mind().activity.get_stop_phrase() ) ) ) {
         sw.u.cancel_activity();
         ccb::domains::character::abort_automove( sw.u );
         sw.u.resume_backlog_activity();
@@ -392,15 +456,19 @@ bool confirm_stairs_blocker( const ccb::sim::WorldRuntime &wr, Character &who,
     const bool would_move = blocking_creature->yields_stairs_passage();
     const std::string msg = blocking_creature->describe_stairs_blocker();
 
-    if( ( peeking && !would_move )
-        || ( !would_move && !( choices ? choices->allow_blocker : local_input &&
-                               ccb::sim::prompts::confirm_movement_yn(
-                                   "game::stairs_push_past",
-                                   string_format(
-                                       //~ %s is a warning about monster/hostile NPC in the way, e.g. "There's a zombie in the way!"
-                                       _( "%s  Attempt to push past?  You may have to fight your way back up." ),
-                                       msg ) ) ) ) ) {
+    if( peeking && !would_move ) {
         who.add_msg_if_player( msg );
+        return false;
+    }
+    if( !would_move && !( choices ? choices->allow_blocker : local_input &&
+                          confirm_choice( who.world(), "game::stairs_push_past",
+                                          string_format(
+                                              //~ %s is a warning about monster/hostile NPC in the way, e.g. "There's a zombie in the way!"
+                                              _( "%s  Attempt to push past?  You may have to fight your way back up." ),
+                                              msg ) ) ) ) {
+        if( !is_choice_pending( who.world() ) ) {
+            who.add_msg_if_player( msg );
+        }
         return false;
     }
     return true;
@@ -415,9 +483,8 @@ std::optional<tripoint_bub_ms> resolve_ascend_without_stairs( ccb::sim::WorldRun
     }
     if( ccb::domains::maps::has_floor_or_support( mp, stairs_pos ) ) {
         if( !( choices ? choices->allow_one_way : local_input &&
-               ccb::sim::prompts::confirm_movement_yn(
-                   "game::stairs_one_way_up",
-                   _( "You may be unable to return back down these stairs.  Continue up?" ) ) ) ) {
+               confirm_choice( who.world(), "game::stairs_one_way_up",
+                               _( "You may be unable to return back down these stairs.  Continue up?" ) ) ) ) {
             return std::nullopt;
         }
         return stairs_pos;
@@ -453,9 +520,8 @@ bool resolve_sheer_drop_descent( Character &who, const character_action_guard &l
 {
     if( who.has_flag( json_flag_WEB_RAPPEL ) ) {
         if( choices ? choices->drop_aid == "web" : local_input &&
-            ccb::sim::prompts::confirm_gameplay_yn(
-                "game::stairs_web_descend",
-                _( "There is a sheer drop halfway down.  Web-descend?" ) ) ) {
+            confirm_choice( who.world(), "game::stairs_web_descend",
+                            _( "There is a sheer drop halfway down.  Web-descend?" ) ) ) {
             rope_ladder = true;
             if( ccb::sim::random::range( who.world(),  4, 8 ) < who.get_skill_level( skill_dodge ) ) {
                 who.add_msg_if_player(
@@ -470,14 +536,12 @@ bool resolve_sheer_drop_descent( Character &who, const character_action_guard &l
     }
     if( who.has_trait( trait_VINES2 ) || who.has_trait( trait_VINES3 ) ) {
         if( choices ? choices->drop_aid == "vines" : local_input &&
-            ccb::sim::prompts::confirm_gameplay_yn(
-                "game::stairs_vines_descend",
-                _( "There is a sheer drop halfway down.  Use your vines to descend?" ) ) ) {
+            confirm_choice( who.world(), "game::stairs_vines_descend",
+                            _( "There is a sheer drop halfway down.  Use your vines to descend?" ) ) ) {
             if( who.has_trait( trait_VINES2 ) ) {
                 if( choices ? choices->detach_vine : local_input &&
-                    ccb::sim::prompts::confirm_gameplay_yn(
-                        "game::stairs_detach_vine",
-                        _( "Detach a vine?  It'll hurt, but you'll be able to climb back up…" ) ) ) {
+                    confirm_choice( who.world(), "game::stairs_detach_vine",
+                                    _( "Detach a vine?  It'll hurt, but you'll be able to climb back up…" ) ) ) {
                     rope_ladder = true;
                     who.add_msg_if_player( m_bad,
                                            _( "You descend on your vines, though leaving a part of you behind stings." ) );
@@ -488,8 +552,10 @@ bool resolve_sheer_drop_descent( Character &who, const character_action_guard &l
                     }
                     who.mod_stored_kcal( -87 );
                     who.mod_thirst( 10 );
-                } else {
+                } else if( !is_choice_pending( who.world() ) ) {
                     who.add_msg_if_player( _( "You gingerly descend using your vines." ) );
+                } else {
+                    return false;
                 }
             } else {
                 who.add_msg_if_player(
@@ -504,9 +570,8 @@ bool resolve_sheer_drop_descent( Character &who, const character_action_guard &l
     }
     if( who.has_amount( itype_grapnel, 1 ) ) {
         if( choices ? choices->drop_aid == "grapnel" : local_input &&
-            ccb::sim::prompts::confirm_gameplay_yn(
-                "game::stairs_grapnel_descend",
-                _( "There is a sheer drop halfway down.  Climb your grappling hook down?" ) ) ) {
+            confirm_choice( who.world(), "game::stairs_grapnel_descend",
+                            _( "There is a sheer drop halfway down.  Climb your grappling hook down?" ) ) ) {
             rope_ladder = true;
             for( item &used_item : who.use_amount( itype_grapnel, 1 ) ) {
                 ccb::domains::items::spill_contents( used_item, who );
@@ -517,9 +582,8 @@ bool resolve_sheer_drop_descent( Character &who, const character_action_guard &l
     }
     if( who.has_amount( itype_rope_30, 1 ) ) {
         if( choices ? choices->drop_aid == "rope" : local_input &&
-            ccb::sim::prompts::confirm_gameplay_yn(
-                "game::stairs_rope_descend",
-                _( "There is a sheer drop halfway down.  Climb your rope down?" ) ) ) {
+            confirm_choice( who.world(), "game::stairs_rope_descend",
+                            _( "There is a sheer drop halfway down.  Climb your rope down?" ) ) ) {
             rope_ladder = true;
             for( item &used_item : who.use_amount( itype_rope_30, 1 ) ) {
                 ccb::domains::items::spill_contents( used_item, who );
@@ -529,9 +593,8 @@ bool resolve_sheer_drop_descent( Character &who, const character_action_guard &l
         return false;
     }
     return choices ? choices->drop_aid == "jump" : local_input &&
-           ccb::sim::prompts::confirm_gameplay_yn(
-               "game::stairs_jump",
-               _( "There is a sheer drop halfway down.  Jump?" ) );
+           confirm_choice( who.world(), "game::stairs_jump",
+                           _( "There is a sheer drop halfway down.  Jump?" ) );
 }
 
 } // namespace
@@ -583,16 +646,14 @@ std::optional<tripoint_bub_ms> find_or_make_stairs( ccb::sim::WorldRuntime &wr, 
     if( mp.ter( *stairs ) == ter_t_lava ) {
         if( movez < 0 &&
             !( choices ? choices->allow_one_way : local_input &&
-               ccb::sim::prompts::confirm_movement_yn(
-                   "game::stairs_lava_down",
-                   _( "There is a LOT of heat coming out of there, even the stairs have melted away.  Jump down?  You won't be able to get back up." ) ) ) ) {
+               confirm_choice( who.world(), "game::stairs_lava_down",
+                               _( "There is a LOT of heat coming out of there, even the stairs have melted away.  Jump down?  You won't be able to get back up." ) ) ) ) {
             return std::nullopt;
         }
         if( movez > 0 &&
             !( choices ? choices->allow_one_way : local_input &&
-               ccb::sim::prompts::confirm_movement_yn(
-                   "game::stairs_lava_up",
-                   _( "There is a LOT of heat coming out of there.  Push through the half-molten rocks and ascend?  You will not be able to get back down." ) ) ) ) {
+               confirm_choice( who.world(), "game::stairs_lava_up",
+                               _( "There is a LOT of heat coming out of there.  Push through the half-molten rocks and ascend?  You will not be able to get back down." ) ) ) ) {
             return std::nullopt;
         }
 

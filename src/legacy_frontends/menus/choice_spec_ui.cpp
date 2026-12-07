@@ -58,7 +58,9 @@ protocol::ChoiceAnswer present_target_coord_spec( const protocol::ChoiceSpec &sp
     map &here = get_map();
 
     if( spec.prompt_key == "relative_dir" ) {
-        const std::optional<tripoint_rel_ms> dir = menus::prompt_push_direction( prompt );
+        const bool allow_vertical = spec.choice_id == "game::peek_dir";
+        const std::optional<tripoint_rel_ms> dir =
+            menus::prompt_push_direction( prompt, allow_vertical );
         if( !dir ) {
             ans.cancelled = true;
             return ans;
@@ -191,8 +193,14 @@ protocol::ChoiceAnswer present_choice_spec( const protocol::ChoiceSpec &spec )
 
     switch( spec.kind ) {
         case protocol::ChoiceKind::confirm: {
+            if( spec.allow_cancel ) {
+                const query_ynq_result yn = query_ynq( "%s", prompt );
+                ans.confirmed = ( yn == query_ynq_result::yes );
+                ans.cancelled = ( yn == query_ynq_result::quit );
+                return ans;
+            }
             ans.confirmed = query_yn( "%s", prompt );
-            ans.cancelled = !ans.confirmed;
+            ans.cancelled = false;
             return ans;
         }
         case protocol::ChoiceKind::select_one: {
@@ -254,7 +262,7 @@ protocol::ChoiceAnswer present_choice_spec( const protocol::ChoiceSpec &spec )
             return present_target_coord_spec( spec, prompt );
         }
         case protocol::ChoiceKind::integer_input: {
-            int val = 0;
+            int val = spec.default_int.value_or( 0 );
             number_input_popup<int> pop( 55, val, prompt );
             pop.query();
             if( pop.cancelled() ) {
@@ -266,7 +274,7 @@ protocol::ChoiceAnswer present_choice_spec( const protocol::ChoiceSpec &spec )
             return ans;
         }
         case protocol::ChoiceKind::text_input: {
-            std::string text;
+            std::string text = spec.default_text;
             string_input_popup pop;
             pop.title( prompt ).text( text ).query();
             if( pop.canceled() ) {

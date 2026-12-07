@@ -11,9 +11,11 @@
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_assert.h"
 #include "domains/character/player_session_state.h"
+#include "domains/npc/faction.h"
 #include "domains/systems/game_constants.h"
 #include "domains/map/map.h"
 #include "domains/worldgen/mapgen_functions.h"
+#include "domains/systems/messages.h"
 #include "domains/missions/mission_companion.h"
 #include "domains/npc/npc.h"
 #include "domains/systems/overmapbuffer.h"
@@ -23,8 +25,9 @@
 #include "domains/systems/string_formatter.h"
 #include "domains/systems/translations.h"
 #include "domains/worldgen/overmap.h"
+#include "protocol/command.h"
 #include "sim/prompts/camp_mission_prompt_port.h"
-#include "sim/prompts/gameplay_prompt_port.h"
+#include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
 
 static const skill_id skill_construction( "construction" );
@@ -203,7 +206,7 @@ void talk_function::start_camp( npc &p )
     const auto &pos_camps = recipe_group::get_recipes_by_id( "all_faction_base_types", omt_ref,
         maybe_args );
     if( pos_camps.empty() ) {
-        ccb::sim::prompts::notify_gameplay_popup( "talk_function::start_camp", _( "You cannot build a camp here." ) );
+        ccb::sim::messages::push( rt, m_info, "%s", _( "You cannot build a camp here." ) );
         return;
     }
     std::vector<std::pair<std::string, std::string>> camp_option_pairs;
@@ -211,8 +214,8 @@ void talk_function::start_camp( npc &p )
     for( const auto &entry : pos_camps ) {
         camp_option_pairs.emplace_back( entry.first.str(), entry.second.translated() );
     }
-    const std::string chosen_camp_id = ccb::sim::prompts::select_camp_option_by_id(
-                                           camp_option_pairs, _( "Select a camp type:" ) );
+    const std::string chosen_camp_id = select_camp_option_choice(
+                                           rt, camp_option_pairs, _( "Select a camp type:" ) );
     const recipe_id camp_type = chosen_camp_id.empty() ? recipe_id::NULL_ID()
                                 : recipe_id( chosen_camp_id );
     if( !camp_type ) {
@@ -223,7 +226,17 @@ void talk_function::start_camp( npc &p )
         const oter_id &om_type = oter_id( om_near.first );
         if( is_ot_match( "faction_base", om_type, ot_match_type::contains ) ||
             omb.has_camp( om_near.second ) ) {
-            ccb::sim::prompts::notify_gameplay_popup( "talk_function::start_camp", _( "You are too close to another camp!" ) );
+            ccb::sim::messages::push( rt, m_info, "%s",
+                                      _( "You are too close to another camp!" ) );
+            return;
+        }
+    }
+    if( !omb.find_camp( omt_pos.xy() ) ) {
+        const ccb::protocol::ChoiceAnswer *const name_ans = ccb::sim::ChoiceSession::query_active(
+                    rt,
+                    ccb::protocol::ChoiceSpec::text_input(
+                        "basecamp::query_new_name", _( "Name this camp" ), false, "faction_camp" ) );
+        if( name_ans == nullptr ) {
             return;
         }
     }
@@ -231,11 +244,11 @@ void talk_function::start_camp( npc &p )
     const ret_val<void> has_vehicle_collision = run_mapgen_update_func( rt, making.get_blueprint(),
         omt_pos, {} );
     if( !has_vehicle_collision.success() ) {
-        ccb::sim::prompts::notify_gameplay_popup(
-            "talk_function::start_camp",
-            string_format(
-                _( "%1$s failed to start the %2$s basecamp, %3$s appliance/vehicle seems to be in the way." ),
-                p.disp_name(), making.get_blueprint().str(), has_vehicle_collision.str() ) );
+        ccb::sim::messages::push( rt, m_info, "%s",
+                                  string_format(
+                                      _( "%1$s failed to start the %2$s basecamp, %3$s appliance/vehicle seems to be in the way." ),
+                                      p.disp_name(), making.get_blueprint().str(),
+                                      has_vehicle_collision.str() ) );
         return;
     }
     std::optional<basecamp *> camp = get_basecamp( p, camp_type.str() );
@@ -260,9 +273,9 @@ void talk_function::basecamp_mission( npc &p )
     }
     basecamp *bcp = *temp_camp;
     if( !bcp->allowed_access_by( p ) ) {
-        ccb::sim::prompts::notify_gameplay_popup(
-            "talk_function::basecamp_mission",
-            string_format( _( "%s isn't under your control!" ), bcp->camp_name() ) );
+        ccb::sim::messages::push( bcp->world() != nullptr ? bcp->world() : p.world(), m_info, "%s",
+                                  string_format( _( "%s isn't under your control!" ),
+                                          bcp->camp_name() ) );
         return;
     }
     const ccb::sim::WorldRuntime *const rt = bcp->world();
@@ -284,6 +297,58 @@ void talk_function::basecamp_mission( npc &p )
 namespace
 {
 
+void player_eats_meal_choice( basecamp &camp )
+{
+    ccb::sim::WorldRuntime *const wr = camp.world();
+    if( wr == nullptr || wr->primary_character() == nullptr ) {
+        return;
+    }
+    const std::vector<ccb::protocol::ChoiceOption> options = {
+        { "1", _( "Snack" ), true },
+        { "2", _( "Meal" ), true },
+        { "3", _( "Just stuff your face.  You're hungry!" ), true }
+    };
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                wr,
+                ccb::protocol::ChoiceSpec::select_one(
+                    "basecamp::player_eats_meal", _( "Have a meal?" ), options ) );
+    if( ans == nullptr ) {
+        return;
+    }
+    int chosen_meal = -1;
+    if( !ans->cancelled ) {
+        if( ans->selected_index && *ans->selected_index >= 0 && *ans->selected_index < 3 ) {
+            chosen_meal = *ans->selected_index + 1;
+        } else if( ans->selected_id == "1" ) {
+            chosen_meal = 1;
+        } else if( ans->selected_id == "2" ) {
+            chosen_meal = 2;
+        } else if( ans->selected_id == "3" ) {
+            chosen_meal = 3;
+        }
+    }
+    if( chosen_meal < 1 || chosen_meal > 3 ) {
+        ccb::sim::messages::push( wr, m_info, "%s",
+                                  _( "You decide not to have anything after all." ) );
+        return;
+    }
+    int kcal_to_eat = chosen_meal * 750 - 250; // 500, 1250, 2000 kcal
+    Character &you = wr->player();
+    const int food_available = camp.fac()->food_supply().kcal();
+    if( food_available <= 0 ) {
+        ccb::sim::messages::push( wr, m_info, "%s",
+                                  _( "You check storage for some food, but there is nothing but dust and cobwebs…" ) );
+        return;
+    }
+    if( food_available <= kcal_to_eat ) {
+        ccb::sim::messages::push( wr, "%s",
+                                  _( "There's only one meal left.  Guess that's dinner!" ) );
+        kcal_to_eat = food_available;
+    }
+    nutrients dinner = camp.camp_food_supply( -kcal_to_eat );
+    camp.feed_workers( you, dinner, true );
+}
+
 bool handle_camp_management_mission( basecamp &camp, const ui_mission_id &miss_id )
 {
     switch( miss_id.id.id ) {
@@ -294,7 +359,7 @@ bool handle_camp_management_mission( basecamp &camp, const ui_mission_id &miss_i
             camp.choose_new_leader();
             return true;
         case Camp_Have_Meal:
-            ccb::sim::prompts::run_basecamp_player_eats_meal( camp );
+            player_eats_meal_choice( camp );
             return true;
         case Camp_Hide_Mission:
             camp.handle_hide_mission( miss_id.id.dir.value() );
@@ -609,72 +674,82 @@ void basecamp::handle_reveal_mission( const point_rel_omt &dir )
         return;
     }
     const base_camps::direction_data &base_data = base_camps::all_directions.at( dir );
-
-    while( true ) {
-        std::vector<std::string> pos_names;
-        int choice = 0;
-        pos_names.reserve( hidden_missions[size_t( base_data.tab_order )].size() );
-
-        for( ui_mission_id &id : hidden_missions[size_t( base_data.tab_order )] ) {
-            pos_names.push_back( name_display_of( id.id ) );
-        }
-
-        choice = ccb::sim::prompts::choose_gameplay_label(
-                     "basecamp::handle_reveal_mission",
-                     _( "Select mission(s) to reveal, escape when done" ), pos_names );
-
-        if( choice < 0 || static_cast<size_t>( choice ) >= pos_names.size() ) {
-            ccb::sim::prompts::notify_gameplay_popup( "basecamp::handle_reveal_mission", _( "You're done for now…" ) );
-            return;
-        }
-
-        hidden_missions[size_t( base_data.tab_order )].erase( hidden_missions[size_t(
-                    base_data.tab_order )].begin() + choice );
+    std::vector<ui_mission_id> &hidden_list = hidden_missions[size_t( base_data.tab_order )];
+    if( hidden_list.empty() ) {
+        ccb::sim::messages::push( world(), m_info, "%s", _( "You're done for now…" ) );
+        return;
     }
+    std::vector<ccb::protocol::ChoiceOption> options;
+    options.reserve( hidden_list.size() );
+    for( size_t idx = 0; idx < hidden_list.size(); ++idx ) {
+        options.push_back( { std::to_string( idx ), name_display_of( hidden_list[idx].id ), true } );
+    }
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                world(),
+                ccb::protocol::ChoiceSpec::select_many(
+                    "basecamp::handle_reveal_mission",
+                    _( "Select mission(s) to reveal, escape when done" ), std::move( options ) ) );
+    if( ans == nullptr ) {
+        return;
+    }
+    if( !ans->cancelled ) {
+        std::vector<bool> to_remove( hidden_list.size(), false );
+        for( const int idx : ans->selected_indices ) {
+            if( idx >= 0 && static_cast<size_t>( idx ) < hidden_list.size() ) {
+                to_remove[static_cast<size_t>( idx )] = true;
+            }
+        }
+        std::vector<ui_mission_id> kept;
+        kept.reserve( hidden_list.size() );
+        for( size_t idx = 0; idx < hidden_list.size(); ++idx ) {
+            if( !to_remove[idx] ) {
+                kept.push_back( hidden_list[idx] );
+            }
+        }
+        hidden_list = std::move( kept );
+    }
+    ccb::sim::messages::push( world(), m_info, "%s", _( "You're done for now…" ) );
 }
 
 void basecamp::handle_hide_mission( const point_rel_omt &dir )
 {
     const base_camps::direction_data &base_data = base_camps::all_directions.at( dir );
-    const size_t previously_hidden_count = hidden_missions[size_t( base_data.tab_order )].size();
-
-    while( true ) {
-        std::vector<std::string> pos_names;
-        std::vector<ui_mission_id> reference;
-        int choice = 0;
-        pos_names.reserve( hidden_missions[size_t( base_data.tab_order )].size() );
-        reference.reserve( hidden_missions[size_t( base_data.tab_order )].size() );
-
-        for( ui_mission_id &miss_id : temp_ui_mission_keys[size_t( base_data.tab_order )] ) {
-            if( !miss_id.ret &&
-                miss_id.id.id != Camp_Reveal_Mission ) {
-
-                // Filter out the onces we're hiding in this loop, as temp_ui_mission_keys isn't refreshed
-                bool hidden = false;
-                for( size_t i = previously_hidden_count; i < hidden_missions[size_t( base_data.tab_order )].size();
-                     i++ ) {
-                    if( is_equal( hidden_missions[size_t( base_data.tab_order )].at( i ), miss_id ) ) {
-                        hidden = true;
-                        break;
-                    }
-                }
-                if( !hidden ) {
-                    pos_names.push_back( name_display_of( miss_id.id ) );
-                    reference.push_back( miss_id );
-                }
+    std::vector<ui_mission_id> &hidden_list = hidden_missions[size_t( base_data.tab_order )];
+    std::vector<ui_mission_id> reference;
+    std::vector<ccb::protocol::ChoiceOption> options;
+    for( ui_mission_id &miss_id : temp_ui_mission_keys[size_t( base_data.tab_order )] ) {
+        if( !miss_id.ret && miss_id.id.id != Camp_Reveal_Mission ) {
+            options.push_back( {
+                std::to_string( reference.size() ), name_display_of( miss_id.id ), true
+            } );
+            reference.push_back( miss_id );
+        }
+    }
+    if( options.empty() ) {
+        ccb::sim::messages::push( world(), m_info, "%s", _( "You're done for now…" ) );
+        return;
+    }
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                world(),
+                ccb::protocol::ChoiceSpec::select_many(
+                    "basecamp::handle_hide_mission",
+                    _( "Select mission(s) to hide, escape when done" ), std::move( options ) ) );
+    if( ans == nullptr ) {
+        return;
+    }
+    if( !ans->cancelled ) {
+        std::vector<bool> selected( reference.size(), false );
+        for( const int idx : ans->selected_indices ) {
+            if( idx >= 0 && static_cast<size_t>( idx ) < reference.size() ) {
+                selected[static_cast<size_t>( idx )] = true;
             }
         }
-
-        choice = ccb::sim::prompts::choose_gameplay_label(
-                     "basecamp::handle_hide_mission",
-                     _( "Select mission(s) to hide, escape when done" ), pos_names );
-
-        if( choice < 0 || static_cast<size_t>( choice ) >= pos_names.size() ) {
-            ccb::sim::prompts::notify_gameplay_popup( "basecamp::handle_hide_mission", _( "You're done for now…" ) );
-            return;
+        for( size_t idx = 0; idx < reference.size(); ++idx ) {
+            if( selected[idx] ) {
+                hidden_list.push_back( reference[idx] );
+            }
         }
-
-        hidden_missions[size_t( base_data.tab_order )].push_back( reference[choice] );
     }
+    ccb::sim::messages::push( world(), m_info, "%s", _( "You're done for now…" ) );
 }
 

@@ -198,7 +198,7 @@ void catacurses::resizeterm()
     ui_manager::screen_resized();
 }
 
-#include "sim/session/frontend_hooks.h"
+#include "domains/systems/debug.h"
 
 void catacurses::init_interface()
 {
@@ -210,7 +210,7 @@ void catacurses::init_interface()
         TERMY = EVEN_MINIMUM_TERM_HEIGHT;
     }
     stdscr = newwin( TERMY, TERMX, point::zero );
-    ccb::sim::session::set_debug_ui_screen_ready( static_cast<bool>( stdscr ) );
+    ccb::domains::systems::set_debug_ui_screen_ready( static_cast<bool>( stdscr ) );
     imclient = std::make_unique<cataimgui::client>();
     init_colors();
 }

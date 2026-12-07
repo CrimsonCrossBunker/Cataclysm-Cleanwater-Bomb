@@ -28,9 +28,11 @@ template<typename Point> struct simple_path;
 class Character;
 class faction;
 class item_components;
+class item_location;
 class npc;
 class recipe;
 class requirement_data;
+class temp_crafting_inventory;
 class translation;
 
 namespace ccb::sim
@@ -199,6 +201,24 @@ std::string camp_trip_description( const time_duration &total_time,
                                    const time_duration &travel_time,
                                    int dist_m, int trips, int need_food,
                                    const ccb::sim::WorldRuntime *world = nullptr );
+std::string select_camp_option_choice(
+    ccb::sim::WorldRuntime *world,
+    const std::vector<std::pair<std::string, std::string>> &id_and_labels,
+    const std::string &option,
+    const std::string &choice_id = "base_camps::select_camp_option",
+    bool *out_pending = nullptr );
+const recipe *select_camp_recipe_choice(
+    basecamp &camp, int &batch_size_out, Character &dummy,
+    temp_crafting_inventory &inv );
+int choose_camp_crafter_choice(
+    ccb::sim::WorldRuntime *world,
+    const std::vector<const npc *> &assigned_npcs,
+    const recipe &making );
+void collect_item_tree_choice(
+    const item_location &loc,
+    const std::function<bool( const item_location & )> &filter,
+    std::unordered_set<const item *> &seen,
+    std::vector<item_location> &out );
 
 } // namespace ccb::internal::camp_split
 

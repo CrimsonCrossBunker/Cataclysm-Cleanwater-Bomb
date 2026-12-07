@@ -6,6 +6,7 @@
 #include <map>
 #include <set>
 #include <string>
+#include <unordered_set>
 #include <vector>
 
 #include "domains/missions/mission_companion.h"
@@ -59,6 +60,14 @@ npc_ptr companion_choose_return( const ccb::sim::WorldRuntime *world,
                                  const time_point &deadline,
                                  bool by_mission = true,
                                  bool ignore_parameters = false );
+npc_ptr companion_choose_return_from_list( const ccb::sim::WorldRuntime *world,
+        comp_list &npc_list );
+npc_ptr companion_choose_choice(
+    ccb::sim::WorldRuntime *world,
+    const std::map<skill_id, int> &required_skills = {},
+    bool silent_failure = false,
+    const std::string &choice_id = "talk_function::companion_choose",
+    const std::unordered_set<int> &excluded_npc_ids = {} );
 bool companion_om_combat_check( ccb::sim::WorldRuntime *world, const std::vector<npc_ptr> &group,
                                 const tripoint_abs_omt &om_tgt, bool try_engage );
 bool force_on_force( ccb::sim::WorldRuntime *world, const std::vector<npc_ptr> &defender,

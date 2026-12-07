@@ -94,7 +94,8 @@ bool gunmod_remove( Character &char_self, item &gun, item &mod );
 bool gunmod_remove( Character &char_self, item_location gun_loc, item &mod );
 void gunmod_add( Character &char_self, item &gun, item &mod, const std::optional<itype_id> &tool = std::nullopt );
 void mend_item( Character &char_self, item_location &&obj, bool interactive = true );
-void disp_morale( Character &char_self );
+void calc_morale_focus_breakdown( Character &char_self, int &out_equilibrium,
+                                  int &out_pain_penalty, int &out_sleepiness_penalty );
 bool disp_medical( Character &char_self );
 bool pick_wound_fix( Character &char_self, const bodypart_id &bp_id );
 bool is_worn_module( const Character &char_self, const item &thing );

@@ -1,9 +1,11 @@
 #include "domains/game/game_internal.h"
 #include "domains/game/world_ops.h"
+#include "protocol/command.h"
 #include "sim/prompts/session_prompt_port.h"
-#include "sim/prompts/inventory_prompt_port.h"
+#include "sim/world/choice_session.h"
 
 #include <algorithm>
+#include <functional>
 #include <optional>
 #include <string>
 #include <utility>
@@ -67,6 +69,7 @@
 #include "domains/worldgen/north_america.h"
 #include "domains/npc/npctrade.h"
 #include "domains/worldgen/omdata.h"
+#include "domains/systems/options.h"
 #include "domains/systems/overmapbuffer.h"
 #include "domains/systems/path_info.h"
 #include "domains/map/pathfinding.h"
@@ -89,6 +92,7 @@
 #include "domains/vehicles/veh_appliance.h"
 #include "domains/vehicles/veh_type.h"
 #include "domains/vehicles/vehicle_control.h"
+#include "domains/vehicles/vehicle_selector.h"
 #include "domains/movement/vertical_movement.h"
 #include "domains/game/viewer.h"
 #include "domains/items/visitable.h"
@@ -101,10 +105,135 @@
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
-#include "sim/prompts/vehicle_map_prompt_port.h"
-#include "sim/prompts/gameplay_bridge_port.h"
 #include "domains/game/sim_world.h"
+
+namespace
+{
+
+bool is_choice_pending( const ccb::sim::WorldRuntime *const wr ) noexcept
+{
+    const ccb::sim::ChoiceSession *const session = ccb::sim::active_choice_session( wr );
+    return session != nullptr && session->has_pending_choice();
+}
+
+void collect_map_and_cargo_locs( map &here, const std::vector<tripoint_bub_ms> &tiles,
+                                 const std::function<bool( const item_location & )> &pred,
+                                 std::vector<item_location> &out_locs,
+                                 std::vector<ccb::protocol::ChoiceOption> &out_opts )
+{
+    for( const tripoint_bub_ms &pt : tiles ) {
+        if( ccb::domains::maps::accessible_items( here, pt ) ) {
+            for( item &it : here.i_at( pt ) ) {
+                item_location loc( map_cursor( here, pt ), &it );
+                if( pred( loc ) ) {
+                    out_opts.push_back( { std::to_string( out_locs.size() ), it.tname(), true } );
+                    out_locs.push_back( std::move( loc ) );
+                }
+            }
+        }
+        if( const optional_vpart_position vp = here.veh_at( pt ) ) {
+            if( const std::optional<vpart_reference> cargo = vp.cargo() ) {
+                for( item &it : cargo->items() ) {
+                    item_location loc( vehicle_cursor( cargo->vehicle(), cargo->part_index() ), &it );
+                    if( pred( loc ) ) {
+                        out_opts.push_back( { std::to_string( out_locs.size() ), it.tname(), true } );
+                        out_locs.push_back( std::move( loc ) );
+                    }
+                }
+            }
+        }
+    }
+}
+
+item_location select_one_loc( ccb::sim::WorldRuntime *const wr, const char *const choice_id,
+                              const std::string &title,
+                              const std::vector<item_location> &candidates,
+                              std::vector<ccb::protocol::ChoiceOption> opts )
+{
+    if( candidates.empty() ) {
+        return item_location();
+    }
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+            wr, ccb::protocol::ChoiceSpec::select_one( choice_id, title, std::move( opts ) ) );
+    if( ans == nullptr || ans->cancelled ) {
+        return item_location();
+    }
+    if( ans->selected_index && *ans->selected_index >= 0 &&
+        static_cast<size_t>( *ans->selected_index ) < candidates.size() ) {
+        return candidates[*ans->selected_index];
+    }
+    if( !ans->selected_id.empty() ) {
+        for( size_t i = 0; i < candidates.size(); ++i ) {
+            if( std::to_string( i ) == ans->selected_id ) {
+                return candidates[i];
+            }
+        }
+    }
+    return item_location();
+}
+
+bool select_many_drops( ccb::sim::WorldRuntime *const wr, const char *const choice_id,
+                        const std::string &title,
+                        const std::vector<item_location> &candidates,
+                        std::vector<ccb::protocol::ChoiceOption> opts,
+                        drop_locations &out_drops )
+{
+    if( candidates.empty() ) {
+        return true;
+    }
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+            wr, ccb::protocol::ChoiceSpec::select_many( choice_id, title, std::move( opts ) ) );
+    if( ans == nullptr ) {
+        return false;
+    }
+    if( !ans->cancelled ) {
+        for( const int idx : ans->selected_indices ) {
+            if( idx >= 0 && static_cast<size_t>( idx ) < candidates.size() ) {
+                const item_location &cand = candidates[idx];
+                out_drops.emplace_back( cand, cand->count_by_charges() ? cand->charges : 1 );
+            }
+        }
+    }
+    return true;
+}
+
+std::vector<tripoint_bub_ms> radius_one_tiles( const map &here, const tripoint_bub_ms &center )
+{
+    std::vector<tripoint_bub_ms> tiles;
+    for( const tripoint_bub_ms &pt : here.points_in_radius( center, 1 ) ) {
+        tiles.push_back( pt );
+    }
+    return tiles;
+}
+
+item_location select_container_near_player(
+    ccb::sim::WorldRuntime &wr, Character &u, map &here,
+    const char *const choice_id, const std::string &title,
+    const std::string &none_message,
+    const std::function<bool( const item_location & )> &pred )
+{
+    std::vector<item_location> candidates;
+    std::vector<ccb::protocol::ChoiceOption> opts;
+    for( const item_location &cand : u.all_items_loc() ) {
+        if( cand && pred( cand ) ) {
+            opts.push_back( { std::to_string( candidates.size() ), cand->tname(), true } );
+            candidates.push_back( cand );
+        }
+    }
+    collect_map_and_cargo_locs( here, radius_one_tiles( here, u.pos_bub( here ) ), pred,
+                                candidates, opts );
+    if( candidates.empty() ) {
+        if( !none_message.empty() ) {
+            ccb::sim::messages::push( &wr, m_info, "%s", none_message );
+        }
+        return item_location();
+    }
+    return select_one_loc( &wr, choice_id, title, candidates, std::move( opts ) );
+}
+
+} // namespace
 
 namespace ccb::domains::game
 {
@@ -114,40 +243,77 @@ void pickup( ccb::sim::WorldRuntime &wr )
     ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
     map &here = wr.current_map();
 
-    // Prompt for which adjacent/current tile to pick up items from
-    const std::optional<ccb::protocol::world_coord> where_ =
-        ccb::sim::prompts::choose_adjacent_highlight_action(
-            here, _( "Pick up items where?" ),
-            _( "There is nothing to pick up nearby." ),
-            ACTION_PICKUP, false );
-    if( !where_ ) {
+    std::vector<tripoint_bub_ms> tile_candidates;
+    std::vector<ccb::protocol::ChoiceOption> hints;
+    for( const tripoint_bub_ms &cand : here.points_in_radius( sw.u.pos_bub( here ), 1 ) ) {
+        if( can_interact_at( ACTION_PICKUP, here, cand ) ) {
+            tile_candidates.push_back( cand );
+            const tripoint_abs_ms abs_c = here.get_abs( cand );
+            const std::string cid = string_format( "%d,%d,%d", abs_c.x(), abs_c.y(), abs_c.z() );
+            hints.push_back( { cid, cid, true } );
+        }
+    }
+    if( tile_candidates.empty() ) {
+        ccb::sim::messages::push( &wr, m_info, "%s", _( "There is nothing to pick up nearby." ) );
         return;
     }
-    // Pick up items only from the selected tile
-    const tripoint_bub_ms wp( where_->x, where_->y, where_->z );
-    drop_locations picked;
-    ccb::sim::prompts::inv_pickup_into( { { wp.x(), wp.y(), wp.z() } }, {}, nullptr, [&picked]( const item_location & loc, const int qty ) { picked.emplace_back( loc, qty ); } );
-    sw.u.pick_up( picked );
+
+    tripoint_bub_ms wp = tile_candidates.front();
+    if( tile_candidates.size() > 1 ||
+        !options_manager::get_option<bool>( wr.options(), "AUTOSELECT_SINGLE_VALID_TARGET" ) ) {
+        const ccb::protocol::ChoiceAnswer *const where_ans = ccb::sim::ChoiceSession::query_active(
+                &wr,
+                ccb::protocol::ChoiceSpec::target_coord(
+                    "game::pickup_where", _( "Pick up items where?" ), std::move( hints ) ) );
+        if( where_ans == nullptr || where_ans->cancelled || !where_ans->target_coord ) {
+            return;
+        }
+        wp = here.get_bub( tripoint_abs_ms(
+                               where_ans->target_coord->x, where_ans->target_coord->y,
+                               where_ans->target_coord->z ) );
+    }
+
+    pickup( wr, wp );
 }
 
 void pickup_all( ccb::sim::WorldRuntime &wr )
 {
-    // Pick up items from current and all adjacent tiles
+    ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
+    map &here = wr.current_map();
+    std::vector<item_location> candidates;
+    std::vector<ccb::protocol::ChoiceOption> opts;
+    collect_map_and_cargo_locs(
+        here, radius_one_tiles( here, sw.u.pos_bub( here ) ),
+        []( const item_location & loc ) { return static_cast<bool>( loc ); },
+        candidates, opts );
     drop_locations picked;
-    ccb::sim::prompts::inv_pickup_into( {}, {}, nullptr, [&picked]( const item_location & loc, const int qty ) { picked.emplace_back( loc, qty ); } );
-    ccb::internal::game_split::sim_world_ref( wr ).u.pick_up( picked );
+    if( !select_many_drops( &wr, "game::pickup_all_items", _( "Pick up what?" ),
+                            candidates, std::move( opts ), picked ) ) {
+        return;
+    }
+    if( !picked.empty() ) {
+        sw.u.pick_up( picked );
+    }
 }
 
 void pickup( ccb::sim::WorldRuntime &wr, const tripoint_bub_ms &p )
 {
-    // Pick up items only from the selected tile (frontend highlights p during selection).
+    ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
+    map &here = wr.current_map();
+    std::vector<item_location> candidates;
+    std::vector<ccb::protocol::ChoiceOption> opts;
+    collect_map_and_cargo_locs(
+        here, { p },
+        []( const item_location & loc ) { return static_cast<bool>( loc ); },
+        candidates, opts );
     drop_locations picked;
-    ccb::sim::prompts::inv_pickup_into(
-        { { p.x(), p.y(), p.z() } }, {}, nullptr,
-    [&picked]( const item_location & loc, const int qty ) {
-        picked.emplace_back( loc, qty );
-    }, true );
-    ccb::internal::game_split::sim_world_ref( wr ).u.pick_up( picked );
+    if( !select_many_drops( &wr, "game::pickup_items", _( "Pick up what?" ),
+                            candidates, std::move( opts ), picked ) ) {
+        return;
+    }
+    if( !picked.empty() ) {
+        sw.u.pick_up( picked );
+    }
 }
 void insert_item( ccb::sim::WorldRuntime &wr, drop_locations &targets )
 {
@@ -157,17 +323,21 @@ void insert_item( ccb::sim::WorldRuntime &wr, drop_locations &targets )
     }
     std::string title = string_format( _( "%s: %s and %d items" ), _( "Insert item" ),
                                        targets.front().first->tname(), targets.size() - 1 );
-    item_location item_loc;
-    ccb::sim::prompts::inv_map_splice_loc_into( [ &, targets]( const item_location & it ) {
-        if( targets.front().first.parent_item() == it ) {
-            return false;
-        }
-        return it->is_container() && !it->is_corpse() &&
-               ccb::internal::game_split::rate_action_insert( sw.u, it ) == hint_rating::good;
-    }, title, 1, _( "You have no container to insert items." ), item_loc );
+    item_location item_loc = select_container_near_player(
+        wr, sw.u, wr.current_map(), "game::insert_container_for_targets", title,
+        _( "You have no container to insert items." ),
+        [&, targets]( const item_location & it ) {
+            if( targets.front().first.parent_item() == it ) {
+                return false;
+            }
+            return it->is_container() && !it->is_corpse() &&
+                   ccb::internal::game_split::rate_action_insert( sw.u, it ) == hint_rating::good;
+        } );
 
     if( !item_loc ) {
-        ccb::sim::messages::push( &wr,  _( "Never mind." ) );
+        if( !is_choice_pending( &wr ) ) {
+            ccb::sim::messages::push( &wr,  _( "Never mind." ) );
+        }
         return;
     }
 
@@ -177,42 +347,102 @@ void insert_item( ccb::sim::WorldRuntime &wr, drop_locations &targets )
 void insert_item( ccb::sim::WorldRuntime &wr )
 {
     ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
-    item_location item_loc;
-    ccb::sim::prompts::inv_map_splice_loc_into( [&]( const item_location & it ) {
-        return it->is_container() && !it->is_corpse() &&
-               ccb::internal::game_split::rate_action_insert( sw.u, it ) == hint_rating::good;
-    }, _( "Insert item" ), 1, _( "You have no container to insert items." ), item_loc );
+    map &here = wr.current_map();
+    item_location item_loc = select_container_near_player(
+        wr, sw.u, here, "game::insert_container", _( "Insert item" ),
+        _( "You have no container to insert items." ),
+        [&]( const item_location & it ) {
+            return it->is_container() && !it->is_corpse() &&
+                   ccb::internal::game_split::rate_action_insert( sw.u, it ) == hint_rating::good;
+        } );
 
     if( !item_loc ) {
-        ccb::sim::messages::push( &wr,  _( "Never mind." ) );
+        if( !is_choice_pending( &wr ) ) {
+            ccb::sim::messages::push( &wr,  _( "Never mind." ) );
+        }
         return;
     }
 
-    ccb::sim::prompts::inv_insert_items( item_loc );
+    const auto insert_pred = [&]( const item_location & cand ) {
+        return cand && cand != item_loc && valid_insert_item( sw.u, item_loc, cand );
+    };
+    std::vector<item_location> candidates;
+    std::vector<ccb::protocol::ChoiceOption> opts;
+    for( const item_location &cand : sw.u.all_items_loc() ) {
+        if( insert_pred( cand ) ) {
+            opts.push_back( { std::to_string( candidates.size() ), cand->tname(), true } );
+            candidates.push_back( cand );
+        }
+    }
+    collect_map_and_cargo_locs( here, radius_one_tiles( here, sw.u.pos_bub( here ) ),
+                                insert_pred, candidates, opts );
+    drop_locations selected;
+    if( !select_many_drops( &wr, "game::insert_items",
+                            string_format( _( "Insert into %s:" ), item_loc->tname() ),
+                            candidates, std::move( opts ), selected ) ) {
+        return;
+    }
+    if( !selected.empty() ) {
+        start_item_insert( sw.u, item_loc, selected, false );
+    }
 }
 
 void unload_container( ccb::sim::WorldRuntime &wr, const std::optional<tripoint_bub_ms> &p )
 {
+    ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
+    map &here = wr.current_map();
     std::optional<tripoint_bub_ms> pnt = p;
     if( !pnt ) {
-        if( const std::optional<ccb::protocol::world_coord> wc =
-                ccb::sim::prompts::choose_adjacent_tile( _( "Unload where?" ) ) ) {
-            pnt = tripoint_bub_ms( wc->x, wc->y, wc->z );
+        const ccb::protocol::ChoiceAnswer *const where_ans = ccb::sim::ChoiceSession::query_active(
+                &wr, ccb::protocol::ChoiceSpec::target_coord(
+                    "game::unload_where", _( "Unload where?" ) ) );
+        if( where_ans == nullptr || where_ans->cancelled || !where_ans->target_coord ) {
+            return;
         }
+        pnt = here.get_bub( tripoint_abs_ms(
+                                where_ans->target_coord->x, where_ans->target_coord->y,
+                                where_ans->target_coord->z ) );
     }
     if( pnt ) {
+        std::vector<item_location> candidates;
+        std::vector<ccb::protocol::ChoiceOption> opts;
+        for( const item_location &cand : sw.u.all_items_loc() ) {
+            if( cand && cand->is_container() && !cand->empty() &&
+                !cand->has_flag( flag_NO_UNLOAD ) ) {
+                opts.push_back( { std::to_string( candidates.size() ), cand->tname(), true } );
+                candidates.push_back( cand );
+            }
+        }
         drop_locations dropped;
-        ccb::sim::prompts::inv_unload_container_into( [&dropped]( const item_location & loc, const int qty ) { dropped.emplace_back( loc, qty ); } );
-        ccb::internal::game_split::sim_world_ref( wr ).u.drop( dropped, *pnt );
+        if( !select_many_drops( &wr, "game::unload_container", _( "Unload which containers?" ),
+                                candidates, std::move( opts ), dropped ) ) {
+            return;
+        }
+        if( !dropped.empty() ) {
+            sw.u.drop( dropped, *pnt );
+        }
     }
 }
 
 void drop_in_direction( ccb::sim::WorldRuntime &wr, const tripoint_bub_ms &pnt )
 {
     ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
+    std::vector<item_location> candidates;
+    std::vector<ccb::protocol::ChoiceOption> opts;
+    for( const item_location &cand : sw.u.all_items_loc() ) {
+        if( cand ) {
+            opts.push_back( { std::to_string( candidates.size() ), cand->tname(), true } );
+            candidates.push_back( cand );
+        }
+    }
     drop_locations dropped;
-    ccb::sim::prompts::inv_multidrop_into( sw.u, [&dropped]( const item_location & loc, const int qty ) { dropped.emplace_back( loc, qty ); } );
-    sw.u.drop( dropped, pnt );
+    if( !select_many_drops( &wr, "game::drop_in_direction", _( "Drop what?" ),
+                            candidates, std::move( opts ), dropped ) ) {
+        return;
+    }
+    if( !dropped.empty() ) {
+        sw.u.drop( dropped, pnt );
+    }
 }
 
 } // namespace ccb::domains::game

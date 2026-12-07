@@ -1,5 +1,6 @@
 #include "legacy_frontends/menus/faction_ui.h"
 #include "legacy_frontends/frontend_lifecycle.h"
+#include "legacy_frontends/menus/choice_spec_ui.h"
 #include "legacy_frontends/menus/legacy_prompt_helpers.h"
 
 #include <algorithm>
@@ -149,13 +150,17 @@ bool faction_ui::execute()
                     hide_ui = true;
 
                     if( picked_follower->has_companion_mission() ) {
-                        talk_function::basecamp_mission( *picked_follower );
+                        ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+                            talk_function::basecamp_mission( *picked_follower );
+                        } );
                         return true;
                     } else {
-                        ccb::domains::character::talk_to( get_avatar(),
-                                                          get_talker_for( *picked_follower ), true,
-                                                          false, false,
-                                                          picked_follower->chatbin.talk_radio );
+                        ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+                            ccb::domains::character::talk_to( get_avatar(),
+                                                              get_talker_for( *picked_follower ), true,
+                                                              false, false,
+                                                              picked_follower->chatbin.talk_radio );
+                        } );
                         return true;
                     }
                 } else {
@@ -163,7 +168,9 @@ bool faction_ui::execute()
                 }
             }
             if( selected_tab == tab_mode::TAB_MYFACTION && picked_camp != nullptr ) {
-                picked_camp->query_new_name();
+                ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+                    picked_camp->query_new_name();
+                } );
                 return false;
             }
 
@@ -996,6 +1003,8 @@ void faction_ui::radio_the_faction()
         return;
     }
     npc *n = applicable_repres[call_npc_query.ret];
-    ccb::domains::character::talk_to( get_avatar(), get_talker_for( n ), true, false, false,
-                                      n->chatbin.talk_radio );
+    ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+        ccb::domains::character::talk_to( get_avatar(), get_talker_for( n ), true, false, false,
+                                          n->chatbin.talk_radio );
+    } );
 }

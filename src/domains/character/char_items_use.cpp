@@ -34,7 +34,6 @@
 #include "domains/items/item_consumption.h"
 #include "domains/items/item_reload.h"
 #include "domains/character/player_control.h"
-#include "sim/prompts/gameplay_prompt_port.h"
 #include "sim/world/world_runtime.h"
 
 #include <algorithm>

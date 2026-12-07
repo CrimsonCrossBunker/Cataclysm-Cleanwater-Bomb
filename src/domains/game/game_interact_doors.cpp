@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "domains/game/action.h"
@@ -12,7 +13,10 @@
 #include "activities/activity_item_handling.h"
 #include "domains/character/avatar_action.h"
 #include "domains/camp/basecamp.h"
+#include "domains/systems/cached_options.h"
 #include "domains/systems/cata_utility.h"
+#include "protocol/command.h"
+#include "sim/world/choice_session.h"
 #include "domains/character/character_action_guard.h"
 #include "domains/character/character_attire.h"
 #include "domains/map/clzones.h"
@@ -54,6 +58,7 @@
 #include "domains/map/mapbuffer.h"
 #include "domains/map/mapdata.h"
 #include "domains/systems/messages.h"
+#include "domains/systems/options.h"
 #include "domains/missions/mission.h"
 #include "domains/systems/mod_manager.h"
 #include "domains/creatures/monexamine.h"
@@ -345,12 +350,15 @@ void control_vehicle( ccb::sim::WorldRuntime &wr, const std::optional<tripoint_b
             ccb::sim::messages::push( here.world(),  _( "No vehicle controls found." ) );
             return;
         } else if( num_valid_controls > 1 ) {
-            const std::optional<ccb::protocol::world_coord> temp =
-                ccb::sim::prompts::choose_adjacent_tile( _( "Control vehicle where?" ) );
-            if( !temp ) {
+            const ccb::protocol::ChoiceAnswer *const temp = ccb::sim::ChoiceSession::query_active(
+                    &wr,
+                    ccb::protocol::ChoiceSpec::target_coord(
+                        "game::control_vehicle", _( "Control vehicle where?" ) ) );
+            if( temp == nullptr || temp->cancelled || !temp->target_coord ) {
                 return;
             }
-            vehicle_position = tripoint_bub_ms( temp->x, temp->y, temp->z );
+            vehicle_position = here.get_bub( tripoint_abs_ms(
+                                                 temp->target_coord->x, temp->target_coord->y, temp->target_coord->z ) );
             const optional_vpart_position vp = here.veh_at( *vehicle_position );
             if( vp ) {
                 vehicle_controls = vp.value().part_with_feature( "CONTROLS", true );
@@ -398,25 +406,40 @@ void examine( ccb::sim::WorldRuntime &wr, bool with_pickup )
         return;
     }
 
-    std::optional<ccb::protocol::world_coord> examp_wc;
-    if( with_pickup ) {
-        // Examine and/or pick up items
-        examp_wc = ccb::sim::prompts::choose_adjacent_highlight_action(
-                       here, _( "Examine terrain, furniture, or items where?" ),
-                       _( "There is nothing that can be examined nearby." ),
-                       ACTION_EXAMINE_AND_PICKUP, false );
-    } else {
-        // Examine but do not pick up items
-        examp_wc = ccb::sim::prompts::choose_adjacent_highlight_action(
-                       here, _( "Examine terrain or furniture where?" ),
-                       _( "There is nothing that can be examined nearby." ),
-                       ACTION_EXAMINE, false );
+    const action_id examp_act = with_pickup ? ACTION_EXAMINE_AND_PICKUP : ACTION_EXAMINE;
+    std::vector<tripoint_bub_ms> candidates;
+    std::vector<ccb::protocol::ChoiceOption> hints;
+    for( const tripoint_bub_ms &cand : here.points_in_radius( sw.u.pos_bub( here ), 1 ) ) {
+        if( can_interact_at( examp_act, here, cand ) ) {
+            candidates.push_back( cand );
+            const tripoint_abs_ms abs_c = here.get_abs( cand );
+            const std::string cid = string_format( "%d,%d,%d", abs_c.x(), abs_c.y(), abs_c.z() );
+            hints.push_back( { cid, cid, true } );
+        }
     }
-
-    if( !examp_wc ) {
+    if( candidates.empty() ) {
+        ccb::sim::messages::push( &wr, m_info, "%s",
+                                  _( "There is nothing that can be examined nearby." ) );
         return;
     }
-    const tripoint_bub_ms examp( examp_wc->x, examp_wc->y, examp_wc->z );
+
+    tripoint_bub_ms examp = candidates.front();
+    if( candidates.size() > 1 ||
+        !options_manager::get_option<bool>( wr.options(), "AUTOSELECT_SINGLE_VALID_TARGET" ) ) {
+        const std::string prompt_msg = with_pickup
+                                       ? _( "Examine terrain, furniture, or items where?" )
+                                       : _( "Examine terrain or furniture where?" );
+        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                &wr,
+                ccb::protocol::ChoiceSpec::target_coord(
+                    with_pickup ? "game::examine_pickup_where" : "game::examine_where",
+                    prompt_msg, std::move( hints ) ) );
+        if( ans == nullptr || ans->cancelled || !ans->target_coord ) {
+            return;
+        }
+        examp = here.get_bub( tripoint_abs_ms(
+                                  ans->target_coord->x, ans->target_coord->y, ans->target_coord->z ) );
+    }
     sw.u.mind().manual_examine = true;
     examine( wr, examp, with_pickup );
     sw.u.mind().manual_examine = false;

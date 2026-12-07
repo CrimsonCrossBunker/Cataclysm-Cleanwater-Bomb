@@ -17,8 +17,8 @@
 #include "domains/items/item_location.h"
 #include "domains/items/item_uid.h"
 #include "domains/systems/json.h"
-#include "sim/prompts/item_prompt_port.h"
-#include "sim/prompts/movement_prompt_port.h"
+#include "protocol/command.h"
+#include "sim/world/choice_session.h"
 #include "domains/map/map_iterator.h"
 #include "domains/map/mapdata.h"
 #include "domains/creatures/monster.h"
@@ -199,69 +199,103 @@ std::optional<vertical_move_selection> vertical_move_prompt::query( Character &w
         return std::nullopt;
     }
 
-    std::vector<ccb::sim::prompts::VerticalPromptOptionView> views;
-    views.reserve( options.size() );
-    for( const vertical_move_option &opt : options ) {
-        views.push_back( {
-            opt.label,
-            opt.confirmation,
-            opt.enabled,
-            opt.one_way,
-            opt.unwield,
-            opt.blocker,
-            opt.danger,
-            opt.detach_vine,
-            opt.drag
-        } );
-    }
-
-    ccb::sim::prompts::VerticalPromptDecision decision;
-    const auto char_confirm = [&]( const std::string & message ) {
-        return ccb::sim::prompts::confirm_actor_yn_or_decline(
-                   who, "vertical_movement::confirm", message );
-    };
-    std::optional<item_disposition> chosen_unwield;
-    int64_t chosen_wielded_uid = 0;
-    const auto unwield_fn = [&]() {
-        const auto weapon = who.get_wielded_item();
-        if( !weapon ) {
-            return false;
+    size_t selected = 0;
+    if( options.size() != 1 || !options.front().enabled ) {
+        std::vector<ccb::protocol::ChoiceOption> choice_opts;
+        choice_opts.reserve( options.size() );
+        for( size_t i = 0; i < options.size(); ++i ) {
+            choice_opts.push_back( {
+                std::to_string( i ),
+                options[i].label,
+                options[i].enabled
+            } );
         }
-        chosen_unwield = query_item_disposition( who, weapon,
-                         _( "Put your two-handed weapon away before climbing?" ) );
-        chosen_wielded_uid = weapon->uid().get_value();
-        return chosen_unwield.has_value();
-    };
-    if( !ccb::sim::prompts::query_vertical_move_options(
-            title, views, unchanged, char_confirm, unwield_fn, decision ) ||
-        decision.selected_index >= options.size() ) {
+        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                    wr, ccb::protocol::ChoiceSpec::select_one(
+                        "vertical_move::option", title, std::move( choice_opts ), true ) );
+        if( ans == nullptr || !unchanged() || ans->cancelled || !ans->selected_index ||
+            *ans->selected_index < 0 || static_cast<size_t>( *ans->selected_index ) >= options.size() ) {
+            return std::nullopt;
+        }
+        selected = static_cast<size_t>( *ans->selected_index );
+    }
+    const vertical_move_option &option = options[selected];
+    if( !option.enabled ) {
         return std::nullopt;
     }
-    vertical_move_selection choice = options[decision.selected_index].selection;
-    const auto &option = options[decision.selected_index];
+    const auto confirm_choice = [&]( const char *const choice_id, const std::string & message ) {
+        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                    wr, ccb::protocol::ChoiceSpec::confirm( choice_id, message, false ) );
+        return ans != nullptr && ans->confirmed && unchanged();
+    };
+    if( !option.confirmation.empty() &&
+        !confirm_choice( "vertical_move::confirm_option", option.confirmation ) ) {
+        return std::nullopt;
+    }
+    vertical_move_selection choice = option.selection;
+    if( option.one_way ) {
+        choice.choices.allow_one_way = true;
+    }
     if( option.unwield ) {
-        if( !chosen_unwield || chosen_wielded_uid != choice.choices.wielded_uid ) {
+        const auto weapon = who.get_wielded_item();
+        if( !weapon ) {
+            return std::nullopt;
+        }
+        const int64_t chosen_wielded_uid = weapon->uid().get_value();
+        const std::optional<item_disposition> chosen_unwield = query_item_disposition(
+                    who, weapon, _( "Put your two-handed weapon away before climbing?" ) );
+        if( !chosen_unwield || !unchanged() || chosen_wielded_uid != choice.choices.wielded_uid ) {
             return std::nullopt;
         }
         choice.choices.unwield = chosen_unwield;
     }
-    if( decision.allow_one_way ) {
-        choice.choices.allow_one_way = true;
-    }
-    if( decision.allow_blocker ) {
+    if( option.blocker ) {
+        if( !confirm_choice( "vertical_move::confirm_blocker",
+                             _( "There is someone on the stairs.  Attempt to push past?" ) ) ) {
+            return std::nullopt;
+        }
         choice.choices.allow_blocker = true;
     }
-    if( decision.allow_danger ) {
+    if( option.danger ) {
+        if( !confirm_choice( "vertical_move::confirm_danger",
+                             _( "There appears to be a dangerous field at your destination.  Continue?" ) ) ) {
+            return std::nullopt;
+        }
         choice.choices.allow_danger = true;
     }
     if( option.detach_vine ) {
-        choice.choices.detach_vine = decision.detach_vine;
+        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                    wr, ccb::protocol::ChoiceSpec::confirm(
+                        "vertical_move::detach_vine",
+                        _( "Detach a vine?  It'll hurt, but you'll be able to climb back up…" ), true ) );
+        if( ans == nullptr ) {
+            if( ccb::sim::active_choice_session( wr ) != nullptr ) {
+                return std::nullopt;
+            }
+            choice.choices.detach_vine = false;
+        } else if( ans->cancelled || !unchanged() ) {
+            return std::nullopt;
+        } else {
+            choice.choices.detach_vine = ans->confirmed;
+        }
     }
-    if( option.drag && decision.drag_direction.has_value() ) {
-        choice.choices.drag_direction = tripoint_rel_ms(
-                                            decision.drag_direction->x,
-                                            decision.drag_direction->y,
-                                            decision.drag_direction->z );
+    if( option.drag ) {
+        ccb::protocol::ChoiceSpec spec = ccb::protocol::ChoiceSpec::target_coord(
+                                             "vertical_move::push_dir",
+                                             _( "Select a direction to push grabbed object towards." ), {}, true );
+        spec.prompt_key = "relative_dir";
+        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                    wr, std::move( spec ) );
+        if( ans == nullptr ) {
+            if( ccb::sim::active_choice_session( wr ) != nullptr ) {
+                return std::nullopt;
+            }
+        } else if( !ans->cancelled && ans->confirmed && ans->target_coord.has_value() ) {
+            choice.choices.drag_direction = tripoint_rel_ms(
+                                                ans->target_coord->x,
+                                                ans->target_coord->y,
+                                                ans->target_coord->z );
+        }
     }
     return unchanged() ? std::make_optional( choice ) : std::nullopt;
 }

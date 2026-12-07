@@ -15,7 +15,6 @@
 #include "domains/systems/debug.h"
 #include "domains/systems/enums.h"
 #include "domains/items/flag.h"
-#include "sim/prompts/item_prompt_port.h"
 #include "domains/items/item_components.h"
 #include "domains/items/item_contents.h"
 #include "domains/items/item_stack.h"
@@ -570,7 +569,8 @@ void inventory::assign_empty_invlet( item &it, const Character &p, const bool fo
                 // don't overwrite assigned keys
                 continue;
             }
-            if( ccb::sim::prompts::is_inventory_key_bound_for_avatar( inv_char ) ) {
+            static const std::string default_inventory_bound_keys = "hjkqQrRteoiwW/;*>?";
+            if( default_inventory_bound_keys.find( inv_char ) != std::string::npos ) {
                 // don't auto-assign bound keys
                 continue;
             }

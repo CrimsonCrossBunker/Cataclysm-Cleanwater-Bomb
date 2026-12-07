@@ -67,6 +67,7 @@
 #include "domains/systems/flexbuffer_json.h"
 #include "domains/game/sim_world.h"
 #include "game.h"
+#include "legacy_frontends/menus/choice_spec_ui.h"
 #include "sim/world/world_runtime.h"
 #include "domains/systems/game_constants.h"
 #include "domains/items/gunmod_ui.h"
@@ -4316,7 +4317,9 @@ void view_recipe_crafting_menu( const item &it )
             add_msg( m_info, _( "You don't know how to craft the %s!" ), id->result_name() );
             return;
         }
-        ccb::domains::character::craft( you,  std::nullopt, id );
+        ccb::legacy_frontends::menus::run_with_interactive_choices( you.world() != nullptr ? *you.world() : g->runtime(), [&]() {
+            ccb::domains::character::craft( you, std::nullopt, id );
+        } );
         return;
     }
     itype_id item = it.typeId();
@@ -4344,7 +4347,9 @@ void view_recipe_crafting_menu( const item &it )
     }
 
     std::string filterstring = string_format( "r:%s", itname );
-    ccb::domains::character::craft( you,  std::nullopt, recipe_id(), filterstring );
+    ccb::legacy_frontends::menus::run_with_interactive_choices( you.world() != nullptr ? *you.world() : g->runtime(), [&]() {
+        ccb::domains::character::craft( you, std::nullopt, recipe_id(), filterstring );
+    } );
 }
 
 hint_rating rate_action_eat( const avatar &you, const item &it )
@@ -4649,16 +4654,22 @@ int game::inventory_item_menu( item_location locThisItem,
                     u.takeoff( locThisItem.obtain( u ) );
                     break;
                 case 'd':
-                    u.drop( locThisItem, u.pos_bub() );
+                    ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+                        u.drop( locThisItem, u.pos_bub() );
+                    } );
                     break;
                 case 'U':
 #ifdef MP_ENABLED
                     if( cata_mp::is_client_mode() ) {
-                        cata_mp::client_select_unload( locThisItem );
+                        ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+                            cata_mp::client_select_unload( locThisItem );
+                        } );
                         break;
                     }
 #endif
-                    ccb::domains::character::unload( u,  locThisItem );
+                    ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+                        ccb::domains::character::unload( u, locThisItem );
+                    } );
                     break;
                 case 'r':
                     reload( locThisItem );
@@ -4673,7 +4684,9 @@ int game::inventory_item_menu( item_location locThisItem,
                     ccb::domains::character::read_book( u, locThisItem );
                     break;
                 case 'D':
-                    ccb::domains::character::disassemble( u,  locThisItem, false );
+                    ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+                        ccb::domains::character::disassemble( u, locThisItem, false );
+                    } );
                     break;
                 case 'f':
                     oThisItem.is_favorite = !oThisItem.is_favorite;
@@ -4690,7 +4703,7 @@ int game::inventory_item_menu( item_location locThisItem,
                 case 'v':
                     if( oThisItem.is_container() ) {
                         ui_impl.reset();
-                        locThisItem.favorite_settings_menu();
+                        locThisItem->get_contents().favorite_settings_menu( locThisItem );
                     }
                     break;
                 case 'V': {
@@ -4727,7 +4740,12 @@ int game::inventory_item_menu( item_location locThisItem,
                     break;
                 case '+':
                     if( !bHPR ) {
-                        get_auto_pickup().add_rule( get_options(), &oThisItem, true );
+                        get_auto_pickup().add_rule( &oThisItem, true );
+                        if( !get_options().get_option( "AUTO_PICKUP" ).value_as<bool>() &&
+                            query_yn( _( "Auto pickup is not enabled in the options.  Enable it now?" ) ) ) {
+                            get_options().get_option( "AUTO_PICKUP" ).setNext();
+                            get_options().save();
+                        }
                         add_msg( m_info, _( "'%s' added to character pickup rules." ), oThisItem.tname( 1,
                                 false ) );
                     }
@@ -7109,7 +7127,8 @@ void user_interface::show()
                 iLine--;
             }
         } else if( action == "TEST_RULE" && currentPageNonEmpty && !player_character.identity().name.empty() ) {
-            cur_rules[iLine].test_pattern();
+            ccb::legacy_frontends::menus::show_auto_pickup_rule_matches_ui(
+                cur_rules[iLine].sRule, cur_rules[iLine].matching_item_names() );
         } else if( action == "SWITCH_AUTO_PICKUP_OPTION" ) {
             get_options().get_option( "AUTO_PICKUP" ).setNext();
             get_options().save();

@@ -1,5 +1,4 @@
 #include "domains/systems/cata_scope_helpers.h"
-#include "sim/prompts/session_prompt_port.h"
 #include "domains/items/item_uid.h"
 #include "domains/systems/ret_val.h"
 #include "domains/systems/safe_reference.h"
@@ -18,6 +17,7 @@
 #include <set>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "activities/activity_actor_definitions.h"
 #include "domains/items/ammo.h"
@@ -36,7 +36,7 @@
 #include "domains/dialogue/condition.h"
 #include "domains/crafting/construction.h"
 #include "domains/systems/coordinates.h"
-#include "sim/prompts/iexamine_prompt_port.h"
+#include "protocol/command.h"
 #include "domains/crafting/craft_command.h"
 #include "domains/crafting/craft_reservation.h"
 #include "domains/crafting/crafting.h"
@@ -155,17 +155,23 @@ static const trait_id trait_ESPER_STARTER_ADVANCEMENT_OKAY( "ESPER_STARTER_ADVAN
  */
 void iexamine::cvdmachine( Character &you, const tripoint_bub_ms & )
 {
+    if( you.world() == nullptr || you.world()->active_map_context() == nullptr ) {
+        return;
+    }
+    map &here = you.world()->current_map();
     // Select an item to which it is possible to apply a diamond coating
-    item_location loc;
-    ccb::sim::prompts::inv_map_splice_item_into( []( const item & e ) {
-        return ccb::domains::items::has_edged_damage( e ) &&
-               !e.has_flag( flag_DIAMOND ) && !e.has_flag( flag_NO_CVD ) &&
-               ( e.made_of( material_steel ) || e.made_of( material_ch_steel ) ||
-                 e.made_of( material_hc_steel ) || e.made_of( material_lc_steel ) ||
-                 e.made_of( material_mc_steel ) || e.made_of( material_qt_steel ) ||
-                 e.made_of( material_iron ) );
-    }, _( "Apply diamond coating" ), 1, _( "You don't have a suitable item to coat with diamond" ),
-    loc );
+    item_location loc = ccb::internal::iexamine_split::query_nearby_or_inv_item(
+                            you, here, "iexamine::cvdmachine_item",
+                            _( "Apply diamond coating" ), 1,
+                            _( "You don't have a suitable item to coat with diamond" ),
+    []( const item_location & cand ) {
+        return ccb::domains::items::has_edged_damage( *cand ) &&
+               !cand->has_flag( flag_DIAMOND ) && !cand->has_flag( flag_NO_CVD ) &&
+               ( cand->made_of( material_steel ) || cand->made_of( material_ch_steel ) ||
+                 cand->made_of( material_hc_steel ) || cand->made_of( material_lc_steel ) ||
+                 cand->made_of( material_mc_steel ) || cand->made_of( material_qt_steel ) ||
+                 cand->made_of( material_iron ) );
+    } );
 
     if( !loc ) {
         return;
@@ -178,7 +184,7 @@ void iexamine::cvdmachine( Character &you, const tripoint_bub_ms & )
 
     if( !reqs.can_make_with_inventory( &you, you.crafting_inventory(), is_crafting_component ) ) {
         const std::string missing = reqs.list_missing();
-        ccb::sim::prompts::notify_iexamine_popup( "iexamine::cvdmachine_missing", missing );
+        ccb::sim::messages::push( you.world(), m_info, "%s", missing );
         return;
     }
 
@@ -204,19 +210,15 @@ void iexamine::cvdmachine( Character &you, const tripoint_bub_ms & )
 void iexamine::change_appearance( Character &you, const tripoint_bub_ms & )
 {
     const std::string title = _( "Change what?" );
-    const std::string opt0 = _( "Change eye color" );
-    const std::string opt1 = _( "Change skin color" );
-    const std::vector<ccb::sim::prompts::PromptMenuOption> options = {
-        { 0, "eyes", opt0, true },
-        { 1, "skin", opt1, true },
+    std::vector<ccb::protocol::ChoiceOption> options = {
+        { "eyes", _( "Change eye color" ), true },
+        { "skin", _( "Change skin color" ), true },
     };
-    ccb::sim::prompts::PromptMenuConfig menu_cfg;
-    menu_cfg.title = title;
-    const int ret = ccb::sim::prompts::choose_iexamine_menu(
-                        "iexamine::change_appearance", menu_cfg, options );
-    if( ret == 0 ) {
+    const std::string chosen = ccb::internal::iexamine_split::query_menu_id(
+                                   you.world(), "iexamine::change_appearance", title, std::move( options ), true );
+    if( chosen == "eyes" ) {
         ccb::domains::character::customize_appearance( you,  customize_appearance_choice::EYES );
-    } else if( ret == 1 ) {
+    } else if( chosen == "skin" ) {
         ccb::domains::character::customize_appearance( you,  customize_appearance_choice::SKIN );
     }
 }
@@ -325,11 +327,11 @@ static void genemill_remove_thresh( Character &you, mutation_category_id highest
 namespace
 {
 
-std::vector<ccb::sim::prompts::PromptMenuOption> build_genemill_menu_options(
+std::vector<ccb::protocol::ChoiceOption> build_genemill_menu_options(
     Character &you, const std::vector<item_location> &genetech,
     std::vector<trait_id> &available_traits, std::map<int, item_location> &item_map )
 {
-    std::vector<ccb::sim::prompts::PromptMenuOption> options;
+    std::vector<ccb::protocol::ChoiceOption> options;
     int i = 0;
     for( const item_location &it : genetech ) {
         for( trait_id trait : it->template_traits ) {
@@ -377,10 +379,11 @@ std::vector<ccb::sim::prompts::PromptMenuOption> build_genemill_menu_options(
                 }
             }
 
-            ccb::sim::prompts::PromptMenuOption opt( i, trait.str(), label, can_select, -1 );
-            opt.ctxt = context_string;
-            opt.use_empty_input_event = true;
-            options.push_back( std::move( opt ) );
+            options.push_back( {
+                string_format( "%d:%s", i, trait.str() ),
+                context_string.empty() ? label : label + context_string,
+                can_select
+            } );
             i++;
         }
     }
@@ -460,20 +463,19 @@ void iexamine::genemill( Character &you, const tripoint_bub_ms & )
         }
     }
     if( genetech.empty() ) {
-        ccb::sim::prompts::notify_iexamine_popup(
-            "iexamine::genemill_empty", _( "You aren't carrying any genetic treatments." ) );
+        ccb::sim::messages::push( you.world(), m_info, "%s",
+                                  _( "You aren't carrying any genetic treatments." ) );
         return;
     }
 
     std::vector<trait_id> available_traits;
     std::map<int, item_location> item_map;
-    const std::vector<ccb::sim::prompts::PromptMenuOption> options =
+    std::vector<ccb::protocol::ChoiceOption> options =
         build_genemill_menu_options( you, genetech, available_traits, item_map );
 
-    ccb::sim::prompts::PromptMenuConfig menu_cfg;
-    menu_cfg.title = _( "Select Genetic Treatment" );
-    const int chosen_ret = ccb::sim::prompts::choose_iexamine_menu(
-                               "iexamine::genemill", menu_cfg, options );
+    const int chosen_ret = ccb::internal::iexamine_split::query_menu_index(
+                               you.world(), "iexamine::genemill", _( "Select Genetic Treatment" ),
+                               std::move( options ), true );
     if( chosen_ret < 0 || static_cast<size_t>( chosen_ret ) >= available_traits.size() ) {
         return;
     }

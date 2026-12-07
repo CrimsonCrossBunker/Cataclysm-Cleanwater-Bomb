@@ -19,7 +19,6 @@
 #include "domains/items/flag.h"
 #include "item.h"
 #include "domains/items/item_pocket.h"
-#include "sim/prompts/gameplay_prompt_port.h"
 #include "sim/world/world_runtime.h"
 #include "domains/map/map.h"
 #include "domains/map/map_iterator.h"
@@ -246,10 +245,10 @@ static bool try_tear_pocket_in_grab( Character &char_self, map &here, ccb::sim::
         return false;
     }
     // choose an item to be ripped off
-    int index = ccb::sim::random::range( char_self.world(),  0, pd.size() - 1 );
-    int chance = ccb::sim::random::range( char_self.world(),  0, char_self.get_effect_int( eff.get_id(),
+    int index = ccb::sim::random::range( wr,  0, pd.size() - 1 );
+    int chance = ccb::sim::random::range( wr,  0, char_self.get_effect_int( eff.get_id(),
                                           eff.get_bp() ) );
-    int sturdiness = ccb::sim::random::range( char_self.world(),  0,
+    int sturdiness = ccb::sim::random::range( wr,  0,
                      pd[index]->get_pocket_data()->ripoff * 10 );
     add_msg_debug( debugmode::DF_MATTACK, "Tearoff pocket %s chosen, sturdiness %d, tearing chance %d",
                    pd[index]->get_name(), sturdiness, chance );
@@ -259,11 +258,6 @@ static bool try_tear_pocket_in_grab( Character &char_self, map &here, ccb::sim::
         char_self.add_msg_player_or_npc( m_bad,
                                _( "As you struggle to escape the grab something comes loose and falls to the ground!" ),
                                _( "As <npcname> struggles to escape the grab something comes loose and falls to the ground!" ) );
-        if( wr->primary_character() != nullptr && &char_self == &wr->player() ) {
-            ccb::sim::prompts::notify_gameplay_popup(
-                "character_escape::torn_pocket",
-                _( "As you struggle to escape the grab something comes loose and falls to the ground!" ) );
-        }
         return true;
     }
     return false;

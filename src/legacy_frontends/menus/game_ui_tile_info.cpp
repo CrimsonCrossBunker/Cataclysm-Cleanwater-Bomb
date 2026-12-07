@@ -19,8 +19,6 @@
 #include <utility>
 #include <vector>
 
-#include "sim/session/frontend_hooks.h"
-
 #if defined(__ANDROID__)
     #include "legacy_frontends/imgui/android_hud.h"
     #include "core/android_ui_mode.h"
@@ -708,7 +706,7 @@ void init_curses_interface_bridge()
 
 void shutdown_curses_interface_bridge()
 {
-    ccb::sim::session::set_debug_ui_screen_ready( false );
+    ccb::domains::systems::set_debug_ui_screen_ready( false );
     catacurses::endwin();
 }
 

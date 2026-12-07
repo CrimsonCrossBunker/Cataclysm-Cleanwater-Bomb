@@ -39,7 +39,6 @@
 #include "domains/systems/units.h"
 #include "domains/vehicles/veh_type.h"
 #include "domains/vehicles/vehicle.h"
-#include "sim/prompts/gameplay_prompt_port.h"
 #include "domains/game/viewer.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/vehicles/vpart_range.h"
@@ -169,7 +168,7 @@ static void CleanUpAfterVehicleTeleport( vehicle &veh, map &here, const tripoint
         ccb::domains::vehicles::kinematics::invalidate_towing( *(veh.tow_data.get_towed()),  here, true );
     }
     ccb::sim::session::invalidate_main_ui();
-    ccb::sim::prompts::redraw_invalidated_gameplay_ui();
+    ccb::sim::session::redraw_viewport();
     handle_key_blocking_activity();
 
     here.invalidate_map_cache( src.z() );

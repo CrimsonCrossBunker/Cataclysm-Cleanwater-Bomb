@@ -470,9 +470,6 @@ void Character::on_grab_throw_pocket_spill( const monster &z )
             pd[index]->spill_contents( &ccb::internal::mattack_actors_split::target_map( z ), z.pos_bub() + vector );
             ccb::sim::messages::push( z.world(),  m_bad,
                                       _( "As you hit the ground something comes loose and is knocked away from you!" ) );
-            ccb::sim::prompts::notify_gameplay_popup(
-                "mattack_actors::knock_loose",
-                _( "As you hit the ground something comes loose and is knocked away from you!" ) );
         }
     }
 }

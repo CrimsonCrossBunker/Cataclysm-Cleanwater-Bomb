@@ -9,7 +9,6 @@
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_scope_helpers.h"
 #include "domains/systems/rng.h"
-#include "sim/prompts/vehicle_map_prompt_port.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/items/flag.h"
 #include "sim/world/world_runtime.h"
@@ -18,7 +17,8 @@
 #include "domains/items/item_pocket.h"
 #include "domains/items/item_uid.h"
 #include "domains/systems/json.h"
-#include "sim/prompts/item_prompt_port.h"
+#include "protocol/command.h"
+#include "sim/world/choice_session.h"
 #include "domains/map/line.h"
 #include "domains/items/liquid_transfer.h"
 #include "domains/map/map_query_ops.h"
@@ -112,29 +112,42 @@ std::optional<unload_selection> query_unload_selection( const item_location &roo
     }
     int picked = 0;
     if( targets.size() > 1 ) {
-        std::vector<std::string> labels;
-        for( const item_location &target : targets ) {
-            labels.push_back( target->tname() );
+        std::vector<ccb::protocol::ChoiceOption> options;
+        options.reserve( targets.size() );
+        for( size_t i = 0; i < targets.size(); ++i ) {
+            options.push_back( { std::to_string( i ), targets[i]->tname(), true } );
         }
-        picked = ccb::sim::prompts::choose_item_label(
-                     "item_unload::select_target", _( "Unload what?" ), labels, true );
-        if( picked < 0 || static_cast<size_t>( picked ) >= targets.size() ) {
+        const ccb::protocol::ChoiceAnswer *const target_ans = ccb::sim::ChoiceSession::query_active(
+                    root.world(),
+                    ccb::protocol::ChoiceSpec::select_one(
+                        "item_unload::select_target", _( "Unload what?" ), std::move( options ) ) );
+        if( !target_ans || target_ans->cancelled || !target_ans->selected_index ||
+            *target_ans->selected_index < 0 ||
+            static_cast<size_t>( *target_ans->selected_index ) >= targets.size() ) {
             return std::nullopt;
         }
+        picked = *target_ans->selected_index;
     }
     unload_selection result{ targets[picked], {} };
     const auto sources = unload_sources( *result.target );
     if( sources.size() > 1 && !all_sources ) {
-        std::vector<std::string> labels;
-        for( const unload_source_option &source : sources ) {
-            labels.push_back( source.label );
+        std::vector<ccb::protocol::ChoiceOption> options;
+        options.reserve( sources.size() + 1 );
+        for( size_t i = 0; i < sources.size(); ++i ) {
+            options.push_back( { std::to_string( i ), sources[i].label, true } );
         }
-        labels.emplace_back( _( "All" ) );
-        picked = ccb::sim::prompts::choose_item_label(
-                     "item_unload::select_source", _( "Unload which source?" ), labels, true );
-        if( picked < 0 || static_cast<size_t>( picked ) > sources.size() ) {
+        options.push_back( { std::to_string( sources.size() ), _( "All" ), true } );
+        const ccb::protocol::ChoiceAnswer *const src_ans = ccb::sim::ChoiceSession::query_active(
+                    root.world(),
+                    ccb::protocol::ChoiceSpec::select_one(
+                        "item_unload::select_source", _( "Unload which source?" ),
+                        std::move( options ) ) );
+        if( !src_ans || src_ans->cancelled || !src_ans->selected_index ||
+            *src_ans->selected_index < 0 ||
+            static_cast<size_t>( *src_ans->selected_index ) > sources.size() ) {
             return std::nullopt;
         }
+        picked = *src_ans->selected_index;
         if( static_cast<size_t>( picked ) < sources.size() ) {
             result.sources.push_back( sources[picked].identity );
             return result;
@@ -225,11 +238,33 @@ unload_liquid_choice query_liquid_destination( const Character &who, const item 
     }
     map &here = wr->current_map();
     if( selected.dest_opt == LD_VEH && selected.veh ) {
-        const std::optional<int> tank_idx = ccb::sim::prompts::select_vehicle_part_index(
-            here, *selected.veh,
-        [&preview, target]( const map &, const vehicle_part & part ) {
-            return part.is_tank() && &part.get_base() != target && part.can_reload( preview );
-        }, _( "Select target tank" ) );
+        std::vector<vpart_reference> tank_parts;
+        for( const vpart_reference &vp : selected.veh->get_all_parts() ) {
+            const vehicle_part &part = vp.part();
+            if( part.is_tank() && &part.get_base() != target && part.can_reload( preview ) ) {
+                tank_parts.push_back( vp );
+            }
+        }
+        std::optional<int> tank_idx;
+        if( tank_parts.size() == 1 ) {
+            tank_idx = static_cast<int>( tank_parts.front().part_index() );
+        } else if( tank_parts.size() > 1 ) {
+            std::vector<ccb::protocol::ChoiceOption> options;
+            options.reserve( tank_parts.size() );
+            for( size_t i = 0; i < tank_parts.size(); ++i ) {
+                options.push_back( { std::to_string( i ), tank_parts[i].part().name(), true } );
+            }
+            const ccb::protocol::ChoiceAnswer *const tank_ans = ccb::sim::ChoiceSession::query_active(
+                        who.world(),
+                        ccb::protocol::ChoiceSpec::select_one(
+                            "item_unload::select_tank", _( "Select target tank" ),
+                            std::move( options ) ) );
+            if( tank_ans && !tank_ans->cancelled && tank_ans->selected_index &&
+                *tank_ans->selected_index >= 0 &&
+                static_cast<size_t>( *tank_ans->selected_index ) < tank_parts.size() ) {
+                tank_idx = static_cast<int>( tank_parts[*tank_ans->selected_index].part_index() );
+            }
+        }
         if( tank_idx ) {
             choice.vehicle = selected.veh->uid().get_value();
             choice.tank = selected.veh->part( *tank_idx ).get_base().uid().get_value();

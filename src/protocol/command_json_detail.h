@@ -60,6 +60,7 @@ bool decode_item_source_ref( const JsonObject &io, ItemSourceRef &out, std::stri
 
 bool decode_choice_answers( const JsonObject &root, std::vector<ChoiceAnswer> &out,
                             std::string &err );
+bool decode_choice_spec( const JsonVal &v, ChoiceSpec &out, std::string &err );
 bool decode_extended_payload( const std::string &kind_s, const JsonObject &p,
                               WorldCommandPayload &out, std::string &err );
 

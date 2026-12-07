@@ -1,5 +1,6 @@
 #include "domains/systems/type_id.h"
-#include "sim/prompts/inventory_prompt_port.h"
+#include "protocol/command.h"
+#include "sim/world/choice_session.h"
 #include <algorithm>
 #include <cmath>
 #include <memory>
@@ -23,7 +24,6 @@
 #include "domains/npc/faction.h"
 #include "domains/items/game_inventory.h"
 #include "domains/dialogue/talker_npc_split_internal.h"
-#include "sim/prompts/gameplay_prompt_port.h"
 #include "domains/items/item_location.h"
 #include "domains/items/item_source.h"
 #include "domains/map/map.h"
@@ -226,11 +226,26 @@ std::string talker_npc::give_item_to( const bool to_use )
     if( me_npc->is_hallucination() ) {
         return me_npc->chat_snippets().snip_give_to_hallucination.translated();
     }
-    item_location loc;
-    ccb::sim::prompts::inv_titled_menu_into( player_character, _( "Offer what?" ), _( "You have no items to offer." ), loc );
-    if( !loc ) {
+    std::vector<item_location> candidates = player_character.all_items_loc();
+    if( candidates.empty() ) {
+        ccb::sim::messages::push( wr, m_info, "%s", _( "You have no items to offer." ) );
         return me_npc->chat_snippets().snip_give_cancel.translated();
     }
+    std::vector<ccb::protocol::ChoiceOption> options;
+    options.reserve( candidates.size() );
+    for( size_t i = 0; i < candidates.size(); ++i ) {
+        options.push_back( { std::to_string( i ), candidates[i]->tname(), true } );
+    }
+    const ccb::protocol::ChoiceAnswer *const offer_ans = ccb::sim::ChoiceSession::query_active(
+                wr,
+                ccb::protocol::ChoiceSpec::select_one(
+                    "talker_npc::offer_item", _( "Offer what?" ), std::move( options ) ) );
+    if( !offer_ans || offer_ans->cancelled || !offer_ans->selected_index ||
+        *offer_ans->selected_index < 0 ||
+        static_cast<size_t>( *offer_ans->selected_index ) >= candidates.size() ) {
+        return me_npc->chat_snippets().snip_give_cancel.translated();
+    }
+    item_location loc = std::move( candidates[*offer_ans->selected_index] );
     return give_item_to( std::move( loc ), to_use );
 }
 
@@ -397,10 +412,17 @@ npc_item_offer_result talker_npc::offer_item( item_location loc, const bool to_u
         if( !replace_armor && !donor_is_u ) {
             return { fits.str(), true };
         }
-        const bool replace = replace_armor ? *replace_armor :
-                             ccb::sim::prompts::confirm_gameplay_yn(
-                                 "talker_npc::replace_armor",
-                                 fits.str() + _( " Should I take something off?" ) );
+        bool replace = false;
+        if( replace_armor ) {
+            replace = *replace_armor;
+        } else {
+            const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                        me_npc->world(),
+                        ccb::protocol::ChoiceSpec::confirm(
+                            "talker_npc::replace_armor",
+                            fits.str() + _( " Should I take something off?" ) ) );
+            replace = ans != nullptr && !ans->cancelled && ans->confirmed;
+        }
         if( !replace ) {
             return { fits.str() };
         }

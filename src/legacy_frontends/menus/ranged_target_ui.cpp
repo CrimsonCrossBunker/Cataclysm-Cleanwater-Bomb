@@ -13,6 +13,7 @@
 #include "domains/systems/game_constants.h"
 #include "domains/items/itype.h"
 #include "legacy_frontends/frontend_lifecycle.h"
+#include "legacy_frontends/menus/choice_spec_ui.h"
 #include "domains/map/line.h"
 #include "domains/systems/magic_enchantment.h"
 #include "domains/map/map_scale_constants.h"
@@ -1849,7 +1850,10 @@ bool target_ui::action_switch_ammo()
         }
     } else if( mode == TargetMode::Fire && relevant->has_flag( flag_RELOAD_AND_SHOOT ) ) {
         item_location gun = you->get_wielded_item();
-        item::reload_option opt = you->select_ammo( gun );
+        item::reload_option opt = ccb::legacy_frontends::menus::run_with_interactive_choices(
+        you->world() != nullptr ? *you->world() : g->runtime(), [&]() {
+            return you->select_ammo( gun );
+        } );
         if( opt ) {
             activity->reload_loc = opt.ammo;
             update_ammo_range_from_gun_mode();

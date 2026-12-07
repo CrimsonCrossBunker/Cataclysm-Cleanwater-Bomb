@@ -38,6 +38,8 @@
 #include "domains/systems/options.h"
 #include "domains/systems/output_text.h"
 #include "domains/systems/rng.h"
+#include "sim/world/choice_session.h"
+#include "protocol/command.h"
 #include "sim/world/world_runtime.h"
 #include "domains/character/skill.h"
 #include "domains/systems/string_formatter.h"
@@ -472,9 +474,7 @@ void map_data_common_t::examine( Character &you, const tripoint_bub_ms &examp ) 
         return;
     }
 
-    ccb::sim::prompts::PromptMenuConfig cfg;
-    cfg.text = string_format( _( "What to do with the %s?" ), name() );
-    std::vector<ccb::sim::prompts::PromptMenuOption> menu_opts;
+    std::vector<ccb::protocol::ChoiceOption> menu_opts;
     menu_opts.reserve( examine_func.size() + examine_actor.size() );
 
     const map *const here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
@@ -483,22 +483,41 @@ void map_data_common_t::examine( Character &you, const tripoint_bub_ms &examp ) 
         const bool allowed = here != nullptr && func.can_examine != nullptr &&
                              func.can_examine( *here, examp );
         menu_opts.push_back( {
-            static_cast<int>( menu_opts.size() ), std::to_string( menu_opts.size() ),
-            func.get_name(), allowed, -1
+            std::to_string( menu_opts.size() ), func.get_name(), allowed
         } );
     }
 
     for( const cata::clone_ptr<iexamine_actor> &act : examine_actor ) {
         menu_opts.push_back( {
-            static_cast<int>( menu_opts.size() ), std::to_string( menu_opts.size() ),
-            act->get_name(), true, -1
+            std::to_string( menu_opts.size() ), act->get_name(), true
         } );
     }
 
-    const int ret = ccb::sim::prompts::choose_gameplay_menu(
-                        "mapdata::examine", cfg, menu_opts );
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+            you.world(),
+            ccb::protocol::ChoiceSpec::select_one(
+                "mapdata::examine",
+                string_format( _( "What to do with the %s?" ), name() ),
+                menu_opts ) );
 
-    if( ret < 0 || static_cast<size_t>( ret ) >= menu_opts.size() ) {
+    if( ans == nullptr || ans->cancelled ) {
+        return;
+    }
+
+    int ret = -1;
+    if( ans->selected_index && *ans->selected_index >= 0 &&
+        static_cast<size_t>( *ans->selected_index ) < menu_opts.size() ) {
+        ret = *ans->selected_index;
+    } else if( !ans->selected_id.empty() ) {
+        for( size_t idx = 0; idx < menu_opts.size(); ++idx ) {
+            if( menu_opts[idx].id == ans->selected_id ) {
+                ret = static_cast<int>( idx );
+                break;
+            }
+        }
+    }
+
+    if( ret < 0 || static_cast<size_t>( ret ) >= menu_opts.size() || !menu_opts[ret].enabled ) {
         return;
     }
 

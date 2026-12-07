@@ -4,6 +4,7 @@
 #include "domains/systems/coordinates.h"
 #include "legacy_frontends/curses/cursesdef.h"
 #include "legacy_frontends/input/input_context.h"
+#include "legacy_frontends/menus/choice_spec_ui.h"
 #include "legacy_frontends/menus/legacy_prompt_ports.h"
 #include "legacy_frontends/menus/vehicle_ui.h"
 #include "sim/prompts/vehicle_map_prompt_port.h"
@@ -1604,7 +1605,10 @@ void veh_interact::do_mend( map &here )
     };
 
     auto act = [&]( const map &, const vehicle_part & pt ) {
-        ccb::domains::character::mend_item( player_character,  veh->part_base( veh->index_of_part( &pt ) ) );
+        ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+            ccb::domains::character::mend_item(
+                player_character, veh->part_base( veh->index_of_part( &pt ) ) );
+        } );
         sel_cmd = VEHICLE_QUIT;
     };
 
@@ -2293,7 +2297,9 @@ void veh_interact::do_siphon( map &here )
             hide_ui( here, false );
         } );
         hide_ui( here, true );
-        if( cata_mp::client_siphon_vehicle( get_player_character(), here, *veh, pt ) ) {
+        if( ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+            return cata_mp::client_siphon_vehicle( get_player_character(), here, *veh, pt );
+        } ) ) {
             return;
         }
         const item &base = pt.get_base();
@@ -2301,7 +2307,10 @@ void veh_interact::do_siphon( map &here )
         item liquid( ccb::domains::items::legacy_front( base ) );
         const int liq_charges = liquid.charges;
         liquid_dest_opt liquid_target;
-        if( liquid_handler::handle_liquid( get_player_character(), liquid, liquid_target, nullptr, 1, nullptr, veh, idx ) ) {
+        if( ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+            return liquid_handler::handle_liquid(
+                get_player_character(), liquid, liquid_target, nullptr, 1, nullptr, veh, idx );
+        } ) ) {
             ccb::domains::vehicles::fuel::drain( *(veh),  here, idx, liq_charges - liquid.charges );
         }
     };
@@ -3506,14 +3515,19 @@ void act_vehicle_siphon( map &here, vehicle *veh )
     };
     if( const std::optional<vpart_reference> tank = veh_interact::select_part( here, *veh, sel,
         title ) ) {
-        if( cata_mp::client_siphon_vehicle( get_player_character(), here, *veh, tank->part() ) ) {
+        if( ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+            return cata_mp::client_siphon_vehicle( get_player_character(), here, *veh, tank->part() );
+        } ) ) {
             return;
         }
         item liquid( tank->part().get_base().only_item() );
         const int liq_charges = liquid.charges;
         liquid_dest_opt liquid_target;
-        if( liquid_handler::handle_liquid( get_player_character(), liquid, liquid_target, nullptr, 1, nullptr, veh,
-                                           tank->part_index() ) ) {
+        if( ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+            return liquid_handler::handle_liquid(
+                get_player_character(), liquid, liquid_target, nullptr, 1, nullptr, veh,
+                tank->part_index() );
+        } ) ) {
             ccb::domains::vehicles::fuel::drain( *(veh),  here, tank->part_index(), liq_charges - liquid.charges );
             ccb::domains::vehicles::kinematics::invalidate_mass( *(veh) );
         }
@@ -4038,7 +4052,9 @@ void veh_app_interact::siphon( map &here )
         return;
     }
 
-    if( cata_mp::client_siphon_vehicle( get_player_character(), here, *veh, *pt ) ) {
+    if( ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+        return cata_mp::client_siphon_vehicle( get_player_character(), here, *veh, *pt );
+    } ) ) {
         return;
     }
 
@@ -4048,7 +4064,10 @@ void veh_app_interact::siphon( map &here )
     const int liq_charges = liquid.charges;
     liquid_dest_opt liquid_target;
 
-    if( liquid_handler::handle_liquid( get_player_character(), liquid, liquid_target, nullptr, 1, nullptr, veh, idx ) ) {
+    if( ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+        return liquid_handler::handle_liquid(
+            get_player_character(), liquid, liquid_target, nullptr, 1, nullptr, veh, idx );
+    } ) ) {
         ccb::domains::vehicles::fuel::drain( *(veh),  here, idx, liq_charges - liquid.charges );
     }
 }

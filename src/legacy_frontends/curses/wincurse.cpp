@@ -27,7 +27,6 @@
 #include "domains/systems/filesystem.h"
 #include "domains/systems/debug.h"
 #include "session/dev_bridge.h"
-#include "sim/session/frontend_hooks.h"
 #include "domains/systems/cata_scope_helpers.h"
 #include "domains/systems/cata_utility.h"
 #include "domains/systems/string_formatter.h"
@@ -667,7 +666,7 @@ void catacurses::init_interface()
     init_colors();
 
     stdscr = newwin( get_option<int>( "TERMINAL_Y" ), get_option<int>( "TERMINAL_X" ), point::zero );
-    ccb::sim::session::set_debug_ui_screen_ready( static_cast<bool>( stdscr ) );
+    ccb::domains::systems::set_debug_ui_screen_ready( static_cast<bool>( stdscr ) );
     //newwin calls `new WINDOW`, and that will throw, but not return nullptr.
 
     initialized = true;

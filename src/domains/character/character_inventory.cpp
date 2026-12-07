@@ -77,7 +77,8 @@
 #include "domains/character/pimpl.h"
 #include "domains/items/pocket_type.h"
 #include "domains/systems/profession.h"
-#include "sim/prompts/gameplay_prompt_port.h"
+#include "protocol/command.h"
+#include "sim/world/choice_session.h"
 #include "domains/crafting/requirements.h"
 #include "domains/systems/ret_val.h"
 #include "domains/systems/rng.h"
@@ -246,14 +247,26 @@ void Character::drop( const drop_locations &what, const tripoint_bub_ms &target,
     }
     const tripoint_rel_ms placement = target - pos_bub();
     std::vector<drop_or_stash_item_info> items;
-    for( drop_location item_pair : what ) {
+    size_t idx = 0;
+    for( const drop_location &item_pair : what ) {
+        const size_t cur_idx = idx++;
         if( wr->primary_avatar() != nullptr && this == &wr->u() &&
-            vp.has_value() && ccb::domains::items::is_bucket_nonempty( *( item_pair.first ) ) &&
-            !ccb::sim::prompts::confirm_gameplay_yn(
-                "character_inventory::spill_contents",
-                string_format( _( "The %s would spill if stored there.  Remove its contents first?" ),
-                               item_pair.first->tname() ) ) ) {
-            continue;
+            vp.has_value() && ccb::domains::items::is_bucket_nonempty( *( item_pair.first ) ) ) {
+            const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                        wr, ccb::protocol::ChoiceSpec::confirm(
+                            "character_inventory::spill_contents_" + std::to_string( cur_idx ),
+                            string_format( _( "The %s would spill if stored there.  Remove its contents first?" ),
+                                           item_pair.first->tname() ), false ) );
+            if( ans == nullptr ) {
+                if( ccb::sim::active_choice_session( wr ) != nullptr &&
+                    ccb::sim::active_choice_session( wr )->has_pending_choice() ) {
+                    return;
+                }
+                continue;
+            }
+            if( !ans->confirmed ) {
+                continue;
+            }
         }
         if( can_drop( *item_pair.first ).success() ) {
             items.emplace_back( item_pair.first, item_pair.second );
@@ -512,7 +525,6 @@ std::optional<item_disposition> query_item_disposition( Character &who, item_loc
     if( test_mode || !obj ) {
         return std::nullopt;
     }
-    ccb::sim::prompts::PromptMenuConfig cfg;
     std::string header_text = prompt.empty() ? string_format( _( "Dispose of %s" ),
                               obj->tname() ) : prompt;
     auto opts = item_disposition_options( who, obj );
@@ -529,33 +541,29 @@ std::optional<item_disposition> query_item_disposition( Character &who, item_loc
     header_text.insert( 0, 2, ' ' ); // add space for UI hotkeys
     header_text += std::string( w + 2 - utf8_width( header_text, true ), ' ' );
     header_text += _( " | Moves  " );
-    cfg.text = header_text;
 
-    int min_moves = INT_MAX;
-    int min_moves_i = 0;
     int index = 0;
-    std::vector<ccb::sim::prompts::PromptMenuOption> menu_opts;
-    menu_opts.reserve( opts.size() );
+    std::vector<ccb::protocol::ChoiceOption> choice_opts;
+    choice_opts.reserve( opts.size() );
     for( const native_disposition &candidate : opts ) {
         const dispose_option &e = candidate.option;
-        if( e.moves > 0 && e.moves < min_moves ) {
-            min_moves = e.moves;
-            min_moves_i = index;
-        }
-        menu_opts.push_back( {
-            index, std::to_string( index ),
+        choice_opts.push_back( {
+            std::to_string( index ),
             string_format( e.enabled ? "%s | %-7d" : "%s |", e.prompt, e.moves ),
-            e.enabled, e.invlet == 0 ? 0 : static_cast<int>( static_cast<unsigned char>( e.invlet ) )
+            e.enabled
         } );
         index++;
     }
 
-    cfg.initial_selected = min_moves_i;
-
-    const int ret = ccb::sim::prompts::choose_gameplay_menu(
-                        "character_inventory::query_item_disposition", cfg, menu_opts );
-    if( ret >= 0 && static_cast<size_t>( ret ) < opts.size() ) {
-        return opts[ret].choice;
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                who.world(),
+                ccb::protocol::ChoiceSpec::select_one(
+                    "character_inventory::query_item_disposition", header_text,
+                    std::move( choice_opts ), true ) );
+    if( ans != nullptr && !ans->cancelled && ans->selected_index && *ans->selected_index >= 0 &&
+        static_cast<size_t>( *ans->selected_index ) < opts.size() &&
+        opts[*ans->selected_index].option.enabled ) {
+        return opts[*ans->selected_index].choice;
     }
     return std::nullopt;
 }
@@ -602,12 +610,18 @@ void ccb::domains::character::toolmod_add( Character &char_self,  item_location 
     }
 
     if( ccb::domains::items::is_irremovable( *(mod) ) ) {
-        if( !ccb::sim::prompts::confirm_gameplay_yn(
-                "character_inventory::toolmod_add",
-                string_format( _( "Permanently install your %1$s in your %2$s?" ),
-                               colorize( mod->tname(), ccb::domains::items::color_in_inventory( *(mod), &char_self ) ),
-                               colorize( tool->tname(), ccb::domains::items::color_in_inventory( *(tool), &char_self ) ) ) ) ) {
-            char_self.add_msg_if_player( _( "Never mind." ) );
+        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                    char_self.world(),
+                    ccb::protocol::ChoiceSpec::confirm(
+                        "character_inventory::toolmod_add",
+                        string_format( _( "Permanently install your %1$s in your %2$s?" ),
+                                       colorize( mod->tname(), ccb::domains::items::color_in_inventory( *(mod), &char_self ) ),
+                                       colorize( tool->tname(), ccb::domains::items::color_in_inventory( *(tool), &char_self ) ) ),
+                        false ) );
+        if( ans == nullptr || !ans->confirmed ) {
+            if( ans != nullptr || ccb::sim::active_choice_session( char_self.world() ) == nullptr ) {
+                char_self.add_msg_if_player( _( "Never mind." ) );
+            }
             return; // player canceled installation
         }
     }

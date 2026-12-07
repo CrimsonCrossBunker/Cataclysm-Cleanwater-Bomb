@@ -8,16 +8,18 @@
 #include <unordered_set>
 #include <vector>
 
+#include "domains/systems/cached_options.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_assert.h"
 #include "domains/items/game_inventory.h"
 #include "domains/items/inventory.h"
 #include "domains/items/item_location.h"
 #include "domains/items/itype.h"
-#include "sim/prompts/camp_mission_prompt_port.h"
-#include "sim/prompts/gameplay_prompt_port.h"
 #include "domains/map/line.h"
 #include "domains/map/map.h"
+#include "domains/map/map_pathfinding_ops.h"
+#include "domains/map/map_selector.h"
+#include "domains/map/point.h"
 #include "domains/map/tinymap.h"
 #include "domains/worldgen/mapgen_functions.h"
 #include "domains/missions/mission_companion.h"
@@ -27,12 +29,18 @@
 #include "domains/crafting/recipe.h"
 #include "domains/crafting/requirements.h"
 #include "domains/map/simple_pathfinding.h"
+#include "domains/systems/messages.h"
 #include "domains/systems/string_formatter.h"
 #include "domains/systems/translations.h"
 #include "domains/systems/units.h"
 #include "domains/map/current_map.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/vehicles/vehicle_selector.h"
+#include "domains/vehicles/vehicle_types.h"
+#include "domains/vehicles/vpart_position.h"
+#include "protocol/command.h"
+#include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
 
 static const itype_id itype_log( "log" );
@@ -63,6 +71,134 @@ static const update_mapgen_id update_mapgen_faction_wall_level_W_1( "faction_wal
 
 using namespace ccb::internal::camp_split;
 
+namespace
+{
+
+bool select_equipment_candidates_choice(
+    ccb::sim::WorldRuntime *const world,
+    const std::vector<item_location> &candidates,
+    const std::string &choice_id,
+    const std::string &title,
+    const std::string &empty_msg,
+    std::int64_t &total_volume_ml,
+    std::int64_t &total_mass_gram,
+    drop_locations &out_selected )
+{
+    total_volume_ml = 0;
+    total_mass_gram = 0;
+    out_selected.clear();
+    if( candidates.empty() ) {
+        ccb::sim::messages::push( world, m_info, "%s", empty_msg );
+        return true;
+    }
+    std::vector<ccb::protocol::ChoiceOption> options;
+    options.reserve( candidates.size() );
+    for( size_t idx = 0; idx < candidates.size(); ++idx ) {
+        options.push_back( { std::to_string( idx ), candidates[idx]->tname(), true } );
+    }
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                world,
+                ccb::protocol::ChoiceSpec::select_many(
+                    choice_id, title, std::move( options ) ) );
+    if( ans == nullptr ) {
+        return false;
+    }
+    if( ans->cancelled ) {
+        return true;
+    }
+    units::volume total_vol = 0_ml;
+    units::mass total_mass = 0_gram;
+    std::vector<bool> picked( candidates.size(), false );
+    for( const int idx : ans->selected_indices ) {
+        if( idx >= 0 && static_cast<size_t>( idx ) < candidates.size() &&
+            !picked[static_cast<size_t>( idx )] ) {
+            picked[static_cast<size_t>( idx )] = true;
+            const item_location &loc = candidates[static_cast<size_t>( idx )];
+            const int count = loc->count();
+            total_vol += loc->volume( false, true, count );
+            total_mass += loc->weight();
+            out_selected.emplace_back( loc, count );
+        }
+    }
+    total_volume_ml = static_cast<std::int64_t>( units::to_milliliter( total_vol ) );
+    total_mass_gram = static_cast<std::int64_t>( units::to_gram( total_mass ) );
+    return true;
+}
+
+bool select_give_equipment_choice(
+    ccb::sim::WorldRuntime *const world,
+    Character *const pc,
+    const std::function<bool( const item_location & )> &filter,
+    const std::string &choice_id,
+    const std::string &title,
+    std::int64_t &total_volume_ml,
+    std::int64_t &total_mass_gram,
+    drop_locations &out_selected )
+{
+    std::vector<item_location> candidates;
+    std::unordered_set<const item *> seen;
+    if( pc != nullptr ) {
+        for( const item_location &loc : pc->all_items_loc() ) {
+            collect_item_tree_choice( loc, filter, seen, candidates );
+        }
+        if( world != nullptr && pickup_range >= 0 ) {
+            map &here = world->current_map();
+            const tripoint_bub_ms origin = pc->pos_bub( here );
+            for( const tripoint_bub_ms &pos : closest_points_first( origin, pickup_range ) ) {
+                if( origin != pos &&
+                    !here.clear_path( origin, pos, rl_dist( origin, pos ), 1, 100 ) ) {
+                    continue;
+                }
+                if( ccb::domains::maps::accessible_items( here, pos ) ) {
+                    for( item &it : here.i_at( pos ) ) {
+                        collect_item_tree_choice( item_location( map_cursor( here, pos ), &it ),
+                                                  filter, seen, candidates );
+                    }
+                }
+                const std::optional<vpart_reference> ovp = here.veh_at( pos ).cargo();
+                if( ovp ) {
+                    const vehicle_cursor cursor( ovp->vehicle(), ovp->part_index() );
+                    for( item &it : ovp->items() ) {
+                        collect_item_tree_choice( item_location( cursor, &it ),
+                                                  filter, seen, candidates );
+                    }
+                }
+            }
+        }
+    }
+    return select_equipment_candidates_choice(
+               world, candidates, choice_id, title, _( "You have nothing to send." ),
+               total_volume_ml, total_mass_gram, out_selected );
+}
+
+bool select_get_equipment_choice(
+    ccb::sim::WorldRuntime *const world,
+    tinymap *const target_bay,
+    const tripoint_omt_ms &target_omt_ms,
+    const std::function<bool( const item_location & )> &filter,
+    const std::string &choice_id,
+    const std::string &title,
+    std::int64_t &total_volume_ml,
+    std::int64_t &total_mass_gram,
+    drop_locations &out_selected )
+{
+    std::vector<item_location> candidates;
+    std::unordered_set<const item *> seen;
+    if( target_bay != nullptr ) {
+        map &remote_map = *target_bay->cast_to_map();
+        const tripoint_bub_ms target_bub = rebase_bub( target_omt_ms );
+        for( item &it : target_bay->i_at( target_omt_ms ) ) {
+            collect_item_tree_choice( item_location( map_cursor( remote_map, target_bub ), &it ),
+                                      filter, seen, candidates );
+        }
+    }
+    return select_equipment_candidates_choice(
+               world, candidates, choice_id, title, _( "You have nothing to retrieve." ),
+               total_volume_ml, total_mass_gram, out_selected );
+}
+
+} // namespace
+
 static void change_cleared_terrain( tripoint_abs_omt forest, const ccb::sim::WorldRuntime *world )
 {
     if( om_cutdown_trees_est( forest, 100, world ) < 5 ) {
@@ -83,8 +219,8 @@ static void change_cleared_terrain( tripoint_abs_omt forest, const ccb::sim::Wor
 
         auto converted_it = clear_cut_conversion.find( omt_trees->get_type_id() );
         if( converted_it == clear_cut_conversion.end() ) {
-            ccb::sim::prompts::notify_gameplay_popup(
-                "change_cleared_terrain",
+            ccb::sim::messages::push(
+                world, m_info, "%s",
                 string_format( _( "%s isn't a recognized terrain.  Please file a bug report." ),
                                omt_trees.id().c_str() ) );
             return;
@@ -99,8 +235,8 @@ static void change_cleared_terrain( tripoint_abs_omt forest, const ccb::sim::Wor
             }
             omb.ter_set( forest, oter_to_place );
         }
-        ccb::sim::prompts::notify_gameplay_popup(
-            "change_cleared_terrain",
+        ccb::sim::messages::push(
+            world, m_info, "%s",
             _( "The logged tile has been cleared and cannot be logged further after this mission." ) );
     }
 }
@@ -141,10 +277,14 @@ void basecamp::start_cut_logs( const mission_id &miss_id, float exertion_level )
         const time_duration travel_time = companion_travel_time_calc( path, trips );
         const time_duration total_time = base_camps::to_workdays( travel_time + chop_time );
         const int need_food = time_to_food( total_time, exertion_level, travel_time );
-        if( !ccb::sim::prompts::confirm_gameplay_yn(
-                "basecamp::start_cut_logs",
-                string_format( _( "Trip Estimate:\n%s" ), camp_trip_description( total_time,
-                        chop_time, travel_time, path.dist, trips, need_food, world() ) ) ) ) {
+        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                    world(),
+                    ccb::protocol::ChoiceSpec::confirm(
+                        "basecamp::start_cut_logs",
+                        string_format( _( "Trip Estimate:\n%s" ),
+                                       camp_trip_description( total_time, chop_time, travel_time,
+                                               path.dist, trips, need_food, world() ) ) ) );
+        if( ans == nullptr || ans->cancelled || !ans->confirmed ) {
             return;
         }
 
@@ -167,8 +307,8 @@ void basecamp::start_cut_logs( const mission_id &miss_id, float exertion_level )
 
 void basecamp::start_clearcut( const mission_id &miss_id, float exertion_level )
 {
-    ccb::sim::prompts::notify_gameplay_popup(
-        "basecamp::start_clearcut",
+    ccb::sim::messages::push(
+        world(), m_info, "%s",
         _( "Forests are the only valid cutting locations, with forest dirt roads, forest rural roads, and trails being valid as well.  Note that it's likely both forest and field roads look exactly the same after having been cleared." ) );
     tripoint_abs_omt forest = om_target_tile( omt_pos, 1, 50, terrains_forest, true,
         tripoint_abs_omt::invalid, false, std::nullopt, world() );
@@ -189,10 +329,14 @@ void basecamp::start_clearcut( const mission_id &miss_id, float exertion_level )
         const time_duration travel_time = companion_travel_time_calc( path, 2 );
         const time_duration total_time = base_camps::to_workdays( travel_time + chop_time );
         const int need_food = time_to_food( total_time, exertion_level, travel_time );
-        if( !ccb::sim::prompts::confirm_gameplay_yn(
-                "basecamp::start_clearcut",
-                string_format( _( "Trip Estimate:\n%s" ), camp_trip_description( total_time,
-                        chop_time, travel_time, path.dist, 2, need_food, world() ) ) ) ) {
+        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                    world(),
+                    ccb::protocol::ChoiceSpec::confirm(
+                        "basecamp::start_clearcut",
+                        string_format( _( "Trip Estimate:\n%s" ),
+                                       camp_trip_description( total_time, chop_time, travel_time,
+                                               path.dist, 2, need_food, world() ) ) ) );
+        if( ans == nullptr || ans->cancelled || !ans->confirmed ) {
             return;
         }
 
@@ -213,7 +357,7 @@ void basecamp::start_setup_hide_site( const mission_id &miss_id, float exertion_
     tripoint_abs_omt forest = om_target_tile( omt_pos, 10, 90, terrains_field_swamp_forest, true,
         omt_pos, true, _( "Select a forest, swamp, or field from %d to %d tiles away." ), world() );
     if( !forest.is_invalid() ) {
-        const ccb::sim::WorldRuntime *const rt = world();
+        ccb::sim::WorldRuntime *const rt = world();
         cata_assert( rt != nullptr && rt->overmaps() != nullptr && rt->primary_character() != nullptr );
         overmapbuffer &omb = *rt->overmaps();
         pf::simple_path<tripoint_abs_omt> path = omb.get_travel_path( omt_pos, forest,
@@ -229,12 +373,12 @@ void basecamp::start_setup_hide_site( const mission_id &miss_id, float exertion_
         drop_locations losing_equipment;
         std::int64_t total_volume_ml = 0;
         std::int64_t total_mass_gram = 0;
-        ccb::sim::prompts::select_give_basecamp_equipment_into(
-            *this, pc, equipment_filter, _( "These are the items you've selected so far." ),
-            _( "Select items to send" ), total_volume_ml, total_mass_gram,
-            [&losing_equipment]( const item_location & loc, const int count ) {
-                losing_equipment.emplace_back( loc, count );
-            } );
+        if( !select_give_equipment_choice(
+                rt, pc, equipment_filter, "basecamp::start_setup_hide_site::give_equipment",
+                _( "Select items to send" ), total_volume_ml, total_mass_gram,
+                losing_equipment ) ) {
+            return;
+        }
         total_volume = units::from_milliliter( total_volume_ml );
         total_mass = units::from_gram( total_mass_gram );
 
@@ -243,10 +387,14 @@ void basecamp::start_setup_hide_site( const mission_id &miss_id, float exertion_
         const time_duration travel_time = companion_travel_time_calc( path, trips );
         const time_duration total_time = base_camps::to_workdays( travel_time + build_time );
         const int need_food = time_to_food( total_time, exertion_level, travel_time );
-        if( !ccb::sim::prompts::confirm_gameplay_yn(
-                "basecamp::start_setup_hide_site",
-                string_format( _( "Trip Estimate:\n%s" ), camp_trip_description( total_time,
-                        build_time, travel_time, path.dist, trips, need_food, world() ) ) ) ) {
+        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                    rt,
+                    ccb::protocol::ChoiceSpec::confirm(
+                        "basecamp::start_setup_hide_site",
+                        string_format( _( "Trip Estimate:\n%s" ),
+                                       camp_trip_description( total_time, build_time, travel_time,
+                                               path.dist, trips, need_food, rt ) ) ) );
+        if( ans == nullptr || ans->cancelled || !ans->confirmed ) {
             return;
         }
         npc_ptr comp = start_mission( miss_id,
@@ -272,7 +420,7 @@ void basecamp::start_relay_hide_site( const mission_id &miss_id, float exertion_
         string_format( _( "Select an existing hide site from %d to %d tiles away." ), 10, 90 ),
         world() );
     if( !forest.is_invalid() ) {
-        const ccb::sim::WorldRuntime *const rt = world();
+        ccb::sim::WorldRuntime *const rt = world();
         cata_assert( rt != nullptr && rt->overmaps() != nullptr && rt->primary_character() != nullptr );
         overmapbuffer &omb = *rt->overmaps();
         pf::simple_path<tripoint_abs_omt> path = omb.get_travel_path( omt_pos, forest,
@@ -288,12 +436,12 @@ void basecamp::start_relay_hide_site( const mission_id &miss_id, float exertion_
         drop_locations losing_equipment;
         std::int64_t total_export_volume_ml = 0;
         std::int64_t total_export_mass_gram = 0;
-        ccb::sim::prompts::select_give_basecamp_equipment_into(
-            *this, pc, equipment_filter, _( "These are the items you've selected so far." ),
-            _( "Select items to send" ), total_export_volume_ml, total_export_mass_gram,
-            [&losing_equipment]( const item_location & loc, const int count ) {
-                losing_equipment.emplace_back( loc, count );
-            } );
+        if( !select_give_equipment_choice(
+                rt, pc, equipment_filter, "basecamp::start_relay_hide_site::give_equipment",
+                _( "Select items to send" ), total_export_volume_ml, total_export_mass_gram,
+                losing_equipment ) ) {
+            return;
+        }
         total_export_volume = units::from_milliliter( total_export_volume_ml );
         total_export_mass = units::from_gram( total_export_mass_gram );
 
@@ -310,15 +458,13 @@ void basecamp::start_relay_hide_site( const mission_id &miss_id, float exertion_
         drop_locations gaining_equipment;
         std::int64_t total_import_volume_ml = 0;
         std::int64_t total_import_mass_gram = 0;
-        ccb::sim::prompts::select_get_basecamp_equipment_into(
-            *this, &target_bay,
-            ccb::protocol::world_coord{ relay_site_stash.x(), relay_site_stash.y(), relay_site_stash.z() },
-            pc, equipment_filter,
-            _( "These are the items you've selected so far." ), _( "Select items to bring back" ),
-            total_import_volume_ml, total_import_mass_gram,
-            [&gaining_equipment]( const item_location & loc, const int count ) {
-                gaining_equipment.emplace_back( loc, count );
-            } );
+        if( !select_get_equipment_choice(
+                rt, &target_bay, relay_site_stash, equipment_filter,
+                "basecamp::start_relay_hide_site::get_equipment",
+                _( "Select items to bring back" ), total_import_volume_ml, total_import_mass_gram,
+                gaining_equipment ) ) {
+            return;
+        }
         total_import_volume = units::from_milliliter( total_import_volume_ml );
         total_import_mass = units::from_gram( total_import_mass_gram );
 
@@ -333,10 +479,15 @@ void basecamp::start_relay_hide_site( const mission_id &miss_id, float exertion_
             const time_duration travel_time = companion_travel_time_calc( path, trips );
             const time_duration total_time = base_camps::to_workdays( travel_time + build_time );
             const int need_food = time_to_food( total_time, exertion_level, travel_time );
-            if( !ccb::sim::prompts::confirm_gameplay_yn(
-                    "basecamp::start_relay_hide_site",
-                    string_format( _( "Trip Estimate:\n%s" ), camp_trip_description( total_time, build_time,
-                            travel_time, path.dist, trips, need_food, world() ) ) ) ) {
+            const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                        rt,
+                        ccb::protocol::ChoiceSpec::confirm(
+                            "basecamp::start_relay_hide_site",
+                            string_format( _( "Trip Estimate:\n%s" ),
+                                           camp_trip_description( total_time, build_time,
+                                                   travel_time, path.dist, trips, need_food,
+                                                   rt ) ) ) );
+            if( ans == nullptr || ans->cancelled || !ans->confirmed ) {
                 return;
             }
 
@@ -356,8 +507,8 @@ void basecamp::start_relay_hide_site( const mission_id &miss_id, float exertion_
                 om_set_hide_site( *comp, forest, losing_equipment, gaining_equipment );
             }
         } else {
-            ccb::sim::prompts::notify_gameplay_popup(
-                "basecamp::start_relay_hide_site",
+            ccb::sim::messages::push(
+                rt, m_info, "%s",
                 _( "You need equipment to transport to/from the hide site…" ) );
         }
     }
@@ -417,8 +568,8 @@ static void apply_fortifications( ccb::sim::WorldRuntime *const rt, const missio
 
 void basecamp::start_fortifications( const mission_id &miss_id, float exertion_level )
 {
-    ccb::sim::prompts::notify_gameplay_popup(
-        "basecamp::start_fortifications",
+    ccb::sim::messages::push(
+        world(), m_info, "%s",
         _( "Select a start and end point.  Line must be straight.  Fields, forests, and "
            "swamps are valid fortification locations.  In addition to existing fortification "
            "constructions." ) );
@@ -437,8 +588,8 @@ void basecamp::start_fortifications( const mission_id &miss_id, float exertion_l
     bool change_x = start.x() != stop.x();
     bool change_y = start.y() != stop.y();
     if( change_x && change_y ) {
-        ccb::sim::prompts::notify_gameplay_popup(
-            "basecamp::start_fortifications",
+        ccb::sim::messages::push(
+            world(), m_info, "%s",
             _( "Construction line must be straight!" ) );
         return;
     }
@@ -454,8 +605,8 @@ void basecamp::start_fortifications( const mission_id &miss_id, float exertion_l
             }
         }
         if( yes_count < line_count ) {
-            ccb::sim::prompts::notify_gameplay_popup(
-                "basecamp::start_fortifications",
+            ccb::sim::messages::push(
+                world(), m_info, "%s",
                 _( "Spiked pits must be built over existing trenches!" ) );
             return;
         }
@@ -475,14 +626,14 @@ void basecamp::start_fortifications( const mission_id &miss_id, float exertion_l
     time_duration build_time = 0_hours;
     time_duration travel_time = 0_hours;
     int dist = 0;
-    const ccb::sim::WorldRuntime *const rt = world();
+    ccb::sim::WorldRuntime *const rt = world();
     cata_assert( rt != nullptr && rt->overmaps() != nullptr && rt->primary_character() != nullptr );
     overmapbuffer &omb = *rt->overmaps();
     for( tripoint_abs_omt &fort_om : fortify_om ) {
         const oter_type_str_id &omt_ref = omb.ter( fort_om )->get_type_id();
         if( terrains_field_swamp_forest.find( omt_ref ) == terrains_field_swamp_forest.end() ) {
-            ccb::sim::prompts::notify_gameplay_popup(
-                "basecamp::start_fortifications",
+            ccb::sim::messages::push(
+                rt, m_info, "%s",
                 _( "Invalid terrain in construction path." ) );
             return;
         }
@@ -516,15 +667,19 @@ void basecamp::start_fortifications( const mission_id &miss_id, float exertion_l
     }
     const time_duration total_time = base_camps::to_workdays( travel_time + build_time );
     const int need_food = time_to_food( total_time, exertion_level, travel_time );
-    if( !ccb::sim::prompts::confirm_gameplay_yn(
-            "basecamp::start_fortifications",
-            string_format( _( "Trip Estimate:\n%s" ), camp_trip_description( total_time, build_time,
-                    travel_time, dist, trips, need_food, world() ) ) ) ) {
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                rt,
+                ccb::protocol::ChoiceSpec::confirm(
+                    "basecamp::start_fortifications",
+                    string_format( _( "Trip Estimate:\n%s" ),
+                                   camp_trip_description( total_time, build_time, travel_time,
+                                           dist, trips, need_food, rt ) ) ) );
+    if( ans == nullptr || ans->cancelled || !ans->confirmed ) {
         return;
     } else if( !making.deduped_requirements().can_make_with_inventory( nullptr, _inv,
             making.get_component_filter(), ( fortify_om.size() * 2 ) - 2 ) ) {
-        ccb::sim::prompts::notify_gameplay_popup(
-            "basecamp::start_fortifications",
+        ccb::sim::messages::push(
+            rt, m_info, "%s",
             _( "You don't have the material to build the fortification." ) );
         return;
     }
@@ -553,8 +708,8 @@ void basecamp::start_fortifications( const mission_id &miss_id, float exertion_l
 
 void basecamp::start_combat_mission( const mission_id &miss_id, float exertion_level )
 {
-    ccb::sim::prompts::notify_gameplay_popup(
-        "basecamp::start_combat_mission",
+    ccb::sim::messages::push(
+        world(), m_info, "%s",
         _( "Select checkpoints until you reach maximum range or select the last point again "
            "to end.  Cancel to undo a selection." ) );
     tripoint_abs_omt start = omt_pos;
@@ -573,10 +728,14 @@ void basecamp::start_combat_mission( const mission_id &miss_id, float exertion_l
     // on this mission, all time is travel, but different exertion level for scout vs combat,
     // so we use work time calculation instead of travel time to avoid the constant travel exertion
     const int need_food = time_to_food( total_time, exertion_level );
-    if( !ccb::sim::prompts::confirm_gameplay_yn(
-            "basecamp::start_combat_mission",
-            string_format( _( "Trip Estimate:\n%s" ), camp_trip_description( total_time, 0_hours,
-                    travel_time, scout_path.dist, trips, need_food, world() ) ) ) ) {
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                world(),
+                ccb::protocol::ChoiceSpec::confirm(
+                    "basecamp::start_combat_mission",
+                    string_format( _( "Trip Estimate:\n%s" ),
+                                   camp_trip_description( total_time, 0_hours, travel_time,
+                                           scout_path.dist, trips, need_food, world() ) ) ) );
+    if( ans == nullptr || ans->cancelled || !ans->confirmed ) {
         return;
     }
     npc_ptr comp = start_mission( miss_id, travel_time, true, _( "departs on patrol…" ),

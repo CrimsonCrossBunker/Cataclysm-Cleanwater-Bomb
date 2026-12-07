@@ -22,6 +22,7 @@
 #include "legacy_frontends/curses/cursesdef.h"
 #include "domains/combat/damage.h"
 #include "game.h"
+#include "legacy_frontends/menus/choice_spec_ui.h"
 #include "domains/items/game_inventory.h"
 #include "domains/items/gun_mode.h"
 #include "legacy_frontends/input/input_context.h"
@@ -694,7 +695,10 @@ void show( Character &who, item_location gun, bool resume )
                         return;
                     }
                 }
-                ccb::domains::character::gunmod_add( who,  *gun, *selected, option.tool );
+                ccb::legacy_frontends::menus::run_with_interactive_choices(
+                who.world() != nullptr ? *who.world() : g->runtime(), [&]() {
+                    ccb::domains::character::gunmod_add( who, *gun, *selected, option.tool );
+                } );
                 if( auto *actor = dynamic_cast<gunmod_add_activity_actor *>( who.mind().activity.actor.get() );
                     who.mind().activity && actor ) {
                     actor->reopen_menu = true;

@@ -28,7 +28,8 @@
 #include "domains/systems/profession.h"
 #include "domains/systems/rng.h"
 #include "domains/systems/scenario.h"
-#include "sim/session/frontend_hooks.h"
+#include "domains/systems/color.h"
+#include "domains/systems/debug.h"
 #include "sim/world/world_runtime.h"
 #include "domains/game/worldfactory.h"
 
@@ -163,8 +164,8 @@ HeadlessRunResult execute_headless_simulation(
         return result;
     }
 
-    session::set_debug_ui_screen_ready( false );
-    session::init_sim_color_tables();
+    ccb::domains::systems::set_debug_ui_screen_ready( false );
+    ccb::domains::systems::init_sim_color_tables();
     std::unique_ptr<WorldRuntime> rt = domains::game::bootstrap_world_runtime( {
         nullptr, nullptr, nullptr, nullptr, nullptr,
         nullptr, opts.multiplayer_session, true, opts.seed, 0

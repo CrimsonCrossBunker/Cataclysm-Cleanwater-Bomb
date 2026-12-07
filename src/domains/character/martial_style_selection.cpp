@@ -1,5 +1,9 @@
 #include "domains/character/martial_style_selection.h"
-#include "sim/prompts/session_prompt_port.h"
+#include "protocol/command.h"
+#include "sim/world/choice_session.h"
+#include "domains/systems/string_formatter.h"
+#include "domains/systems/localized_comparator.h"
+#include "domains/systems/translations.h"
 
 #include <algorithm>
 #include <set>
@@ -112,17 +116,76 @@ bool execute_martial_style_choice( Character &who, const martial_style_choice &c
     return static_cast<bool>( lifetime );
 }
 
+std::optional<martial_style_choice> query_martial_style_choice_session(
+    const Character &who, const std::optional<unsigned int> activating_bionic,
+    bool *const was_cancelled )
+{
+    if( was_cancelled != nullptr ) {
+        *was_cancelled = false;
+    }
+    const auto &arts = *who.progression().martial_arts_data;
+    std::vector<matype_id> selectable_styles = available_martial_styles( who, activating_bionic );
+    if( selectable_styles.size() > 1 ) {
+        std::sort( selectable_styles.begin() + 1, selectable_styles.end(),
+        []( const matype_id & a, const matype_id & b ) {
+            return localized_compare( a->name.translated(), b->name.translated() );
+        } );
+    }
+    std::vector<ccb::protocol::ChoiceOption> opts;
+    opts.reserve( selectable_styles.size() + 2 );
+    opts.push_back( {
+        "keep_hands_free",
+        arts.keep_hands_free ? _( "Keep hands free (on)" ) : _( "Keep hands free (off)" ),
+        true
+    } );
+    opts.push_back( {
+        "auto_style",
+        arts.auto_style ? _( "Switch style with weapon (on)" ) : _( "Switch style with weapon (off)" ),
+        true
+    } );
+    for( const matype_id &style_id : selectable_styles ) {
+        opts.push_back( {
+            style_id.str(),
+            style_id->name.translated(),
+            true
+        } );
+    }
+    const std::string prompt = string_format(
+                                   _( "Select a style.\nSTR: %d, DEX: %d, PER: %d, INT: %d" ),
+                                   who.get_str(), who.get_dex(), who.get_per(), who.get_int() );
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                who.world(),
+                ccb::protocol::ChoiceSpec::select_one(
+                    "martial_style::pick", prompt, std::move( opts ), true ) );
+    if( ans == nullptr ) {
+        return std::nullopt;
+    }
+    if( ans->cancelled ) {
+        if( was_cancelled != nullptr ) {
+            *was_cancelled = true;
+        }
+        return std::nullopt;
+    }
+    if( ans->selected_id == "keep_hands_free" || ( ans->selected_index && *ans->selected_index == 0 ) ) {
+        return martial_style_choice{ martial_style_action::toggle_hands_free, matype_id() };
+    }
+    if( ans->selected_id == "auto_style" || ( ans->selected_index && *ans->selected_index == 1 ) ) {
+        return martial_style_choice{ martial_style_action::toggle_auto, matype_id() };
+    }
+    if( ans->selected_index && *ans->selected_index >= 2 ) {
+        const size_t style_idx = static_cast<size_t>( *ans->selected_index - 2 );
+        if( style_idx < selectable_styles.size() ) {
+            return martial_style_choice{ martial_style_action::select, selectable_styles[style_idx] };
+        }
+    }
+    return std::nullopt;
+}
+
 bool character_martial_arts::pick_style( Character &you )
 {
     const character_action_guard lifetime( you );
-    const std::optional<ccb::sim::prompts::MartialStyleChoiceDto> dto =
-        ccb::sim::prompts::query_martial_style_choice_dto( you, std::nullopt );
     const std::optional<martial_style_choice> choice =
-        dto.has_value()
-        ? std::make_optional( martial_style_choice{
-              static_cast<martial_style_action>( dto->action ),
-              matype_id( dto->style_id ) } )
-        : std::nullopt;
+        query_martial_style_choice_session( you, std::nullopt );
     if( !lifetime || !choice || !valid_martial_style_choice( you, *choice ) ) {
         return false;
     }

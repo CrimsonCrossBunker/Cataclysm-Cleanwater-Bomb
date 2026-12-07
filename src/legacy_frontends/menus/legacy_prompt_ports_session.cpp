@@ -35,6 +35,7 @@
 #include "legacy_frontends/input/input.h"
 #include "legacy_frontends/input/input_context.h"
 #include "legacy_frontends/menus/character_ui.h"
+#include "legacy_frontends/menus/choice_spec_ui.h"
 #include "legacy_frontends/menus/dialogue_win.h"
 #include "legacy_frontends/frontend_lifecycle.h"
 #include "legacy_frontends/menus/game_tile_info_ui.h"
@@ -356,7 +357,10 @@ class LegacySessionPromptPort final : public sp::ISessionPromptPort
                             ccb::domains::character::abort_automove( u );
                             u.resume_backlog_activity();
                         } else {
-                            g->cancel_activity_query( _( "Confirm:" ) );
+                            ccb::legacy_frontends::menus::run_with_interactive_choices(
+                                g->runtime(), [&]() {
+                                    g->cancel_activity_query( _( "Confirm:" ) );
+                                } );
                         }
                     }
                 } else if( action == "zoom_in" ) {
@@ -370,7 +374,7 @@ class LegacySessionPromptPort final : public sp::ISessionPromptPort
                 } else if( action == "player_data" ) {
                     u.disp_info( true );
                 } else if( action == "morale" ) {
-                    ccb::domains::character::disp_morale( u );
+                    character_ui::disp_morale( u );
                 } else if( action == "messages" ) {
                     Messages::display_messages();
                 } else if( action == "help" ) {

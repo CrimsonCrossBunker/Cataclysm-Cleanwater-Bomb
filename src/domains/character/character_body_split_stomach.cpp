@@ -23,7 +23,8 @@
 #include "domains/systems/enums.h"
 #include "domains/items/flag.h"
 #include "domains/systems/game_constants.h"
-#include "sim/prompts/gameplay_prompt_port.h"
+#include "protocol/command.h"
+#include "sim/world/choice_session.h"
 #include "domains/systems/magic.h"
 #include "domains/systems/magic_enchantment.h"
 #include "domains/systems/math_parser_diag_value.h"
@@ -392,15 +393,9 @@ bodypart_id ccb::domains::character::body_window( const Character &char_self,  c
         max_bp_name_len = std::max( max_bp_name_len, utf8_width( e.name ) );
     }
 
-    ccb::sim::prompts::PromptMenuConfig cfg;
-    cfg.desc_enabled = true;
-    cfg.text = menu_header;
-    cfg.hilight_disabled = true;
-    std::vector<ccb::sim::prompts::PromptMenuOption> menu_opts;
-    menu_opts.reserve( parts.size() );
+    std::vector<ccb::protocol::ChoiceOption> choice_opts;
+    choice_opts.reserve( parts.size() );
     bool is_valid_choice = false;
-    int default_selection_idx = 0;
-    int default_selection_treatment_rank = 0;
 
     const ccb::sim::WorldRuntime *const wr = char_self.world();
     const bool no_feeling = wr != nullptr && wr->primary_avatar() != nullptr &&
@@ -453,31 +448,25 @@ bodypart_id ccb::domains::character::body_window( const Character &char_self,  c
             desc += colorize( _( "You don't expect any effect from using this." ), c_yellow );
         } else {
             is_valid_choice = true;
-            if( treatment_rank > default_selection_treatment_rank ) {
-                default_selection_treatment_rank = treatment_rank;
-                default_selection_idx = i;
-            }
         }
-        menu_opts.push_back( { static_cast<int>( i ), bp.id().str(), msg, e.allowed, -1, desc } );
+        choice_opts.push_back( { bp.id().str(), msg, e.allowed } );
     }
 
+    std::string prompt = menu_header;
     if( !is_valid_choice ) {
-        menu_opts.clear();
-        cfg.desc_enabled = false;
-        cfg.text = _( "No limb would benefit from it." );
-        menu_opts.push_back( {
-            static_cast<int>( parts.size() ), "cancel", _( "Cancel" ), true, 'q'
-        } );
-    } else {
-        cfg.initial_selected = default_selection_idx;
+        choice_opts.clear();
+        prompt = _( "No limb would benefit from it." );
+        choice_opts.push_back( { "cancel", _( "Cancel" ), true } );
     }
 
-    const int ret = ccb::sim::prompts::choose_gameplay_menu(
-                        "character_body::body_window", cfg, menu_opts );
-    if( ret >= 0 && static_cast<size_t>( ret ) < parts.size() &&
-        parts[ret].allowed ) {
-        return parts[ret].bp;
-    } else {
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                char_self.world(),
+                ccb::protocol::ChoiceSpec::select_one(
+                    "character_body::body_window", prompt, std::move( choice_opts ), true ) );
+    if( !is_valid_choice || ans == nullptr || ans->cancelled || !ans->selected_index ||
+        *ans->selected_index < 0 || static_cast<size_t>( *ans->selected_index ) >= parts.size() ||
+        !parts[*ans->selected_index].allowed ) {
         return bodypart_str_id::NULL_ID();
     }
+    return parts[*ans->selected_index].bp;
 }

@@ -41,8 +41,10 @@
 #include "domains/systems/game_constants.h"
 #include "domains/map/gates.h"
 #include "domains/iexamine/iexamine.h"
+#include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
 #include "domains/items/inventory.h"
+#include "protocol/command.h"
 #include "sim/prompts/movement_prompt_port.h"
 #include "domains/items/item_activation.h"
 #include "domains/items/item_category.h"
@@ -651,11 +653,16 @@ void climb_down_using( ccb::sim::WorldRuntime &wr, Character &you, const tripoin
     const float fall_mod = you.fall_damage_mod();
     if( !confirmed ) {
         const auto prompt = climb_down_prompt( wr, you, examp, aid_id );
-        if( !prompt || ( !prompt->empty() &&
-                         ( &you != &sw.u ||
-                           !ccb::sim::prompts::confirm_movement_yn( "game::climb_down",
-                                   *prompt ) ) ) ) {
+        if( !prompt ) {
             return;
+        }
+        if( !prompt->empty() && &you == &sw.u ) {
+            const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                    &wr,
+                    ccb::protocol::ChoiceSpec::confirm( "game::climb_down", *prompt, false ) );
+            if( ans == nullptr || ans->cancelled || !ans->confirmed ) {
+                return;
+            }
         }
     }
     if( !at_origin() || !can_climb_down_using( wr, you, examp, aid_id ) ) {

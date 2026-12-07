@@ -1,5 +1,4 @@
 #include "domains/systems/cata_scope_helpers.h"
-#include "sim/prompts/session_prompt_port.h"
 #include "domains/items/item_uid.h"
 #include "domains/systems/ret_val.h"
 #include "domains/systems/safe_reference.h"
@@ -16,9 +15,11 @@
 #include <iterator>
 #include <map>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "activities/activity_actor_definitions.h"
 #include "domains/items/ammo.h"
@@ -38,7 +39,7 @@
 #include "domains/dialogue/condition.h"
 #include "domains/crafting/construction.h"
 #include "domains/systems/coordinates.h"
-#include "sim/prompts/iexamine_prompt_port.h"
+#include "protocol/command.h"
 #include "domains/crafting/craft_command.h"
 #include "domains/crafting/craft_reservation.h"
 #include "domains/crafting/crafting.h"
@@ -185,7 +186,7 @@ void iexamine::nanofab( Character &you, const tripoint_bub_ms &examp )
             const std::string msg = string_format(
                                         _( "FABRICATOR COMPLIANT ITEM %s DETECTED, BUT NOT DAMAGED REMOVE WORKING ITEM FROM FABRICATOR" ),
                                         new_item.display_name() );
-            ccb::sim::prompts::notify_iexamine_popup( "iexamine::nanofab_not_damaged", msg );
+            ccb::sim::messages::push( you.world(), m_info, "%s", msg );
             sounds::sound( you.world(), spawn_point, 10, sounds::sound_t::speech,
                            _( "REMOVE WORKING ITEM FROM FABRICATOR." ), true );
             return;
@@ -195,19 +196,23 @@ void iexamine::nanofab( Character &you, const tripoint_bub_ms &examp )
             const std::string msg = string_format(
                                         _( "ITEM %s DETECTED, CONTENTS OF ITEM WILL BE DESTROYED BY FABRICATOR PLEASE EMPTY ITEM AND RETURN" ),
                                         new_item.display_name() );
-            ccb::sim::prompts::notify_iexamine_popup( "iexamine::nanofab_not_empty", msg );
+            ccb::sim::messages::push( you.world(), m_info, "%s", msg );
             sounds::sound( you.world(), spawn_point, 10, sounds::sound_t::speech,
                            _( "PLEASE EMPTY ITEM AND RETURN." ), true );
             return;
         }
 
-        sounds::sound( you.world(), spawn_point, 10, sounds::sound_t::speech,
-                       _( "REPAIR INTEGRITY DAMAGE?" ), true );
+        if( !ccb::internal::iexamine_split::has_choice_answer(
+                you.world(), "iexamine::nanofab_repair" ) ) {
+            sounds::sound( you.world(), spawn_point, 10, sounds::sound_t::speech,
+                           _( "REPAIR INTEGRITY DAMAGE?" ), true );
+        }
         const std::string repair_prompt = string_format(
                                               _( "FABRICATOR COMPLIANT ITEM %s DETECTED, REPAIR INTEGRITY DAMAGE?" ),
                                               new_item.display_name() );
-        if( !ccb::sim::prompts::confirm_iexamine_yn(
-                "iexamine::nanofab_repair", repair_prompt ) ) {
+        const std::optional<bool> repair_ans = ccb::internal::iexamine_split::query_confirm(
+                you.world(), "iexamine::nanofab_repair", repair_prompt );
+        if( !repair_ans || !*repair_ans ) {
             return;
         }
 
@@ -232,14 +237,16 @@ void iexamine::nanofab( Character &you, const tripoint_bub_ms &examp )
         std::string name_list = enumerate_as_string( templatenames );
 
         //Template selection
-        ccb::sim::prompts::inv_map_splice_item_into( [&]( const item & e ) {
-            return  std::any_of( allowed_template.begin(), allowed_template.end(),
-            [&e]( const itype_id itid ) {
-                return e.typeId() == itid;
+        nanofab_template = ccb::internal::iexamine_split::query_nearby_or_inv_item(
+                               you, here, "iexamine::nanofab_template",
+                               _( "Introduce a compatible template." ), pickup_range,
+                               _( "You don't have any usable templates.\n\nCompatible templates are: " ) + name_list,
+        [&]( const item_location & cand ) {
+            return std::any_of( allowed_template.begin(), allowed_template.end(),
+            [&cand]( const itype_id itid ) {
+                return cand->typeId() == itid;
             } );
-        }, _( "Introduce a compatible template." ), pickup_range,
-        _( "You don't have any usable templates.\n\nCompatible templates are: " ) + name_list,
-        nanofab_template );
+        } );
 
         if( !nanofab_template ) {
             return;
@@ -259,7 +266,7 @@ void iexamine::nanofab( Character &you, const tripoint_bub_ms &examp )
 
     if( !reqs.can_make_with_inventory( &you, you.crafting_inventory(), is_crafting_component ) ) {
         const std::string missing = reqs.list_missing();
-        ccb::sim::prompts::notify_iexamine_popup( "iexamine::nanofab_missing", missing );
+        ccb::sim::messages::push( you.world(), m_info, "%s", missing );
         return;
     }
 
@@ -292,8 +299,12 @@ void iexamine::nanoforge( Character &you, const tripoint_bub_ms &examp )
 {
     const std::string forge_prompt =
         _( "Use the superalloy forge?  Requires 4 any small steel sheets and 5 nanomaterial canisters." );
-    if( !ccb::sim::prompts::confirm_iexamine_yn(
-            "iexamine::nanoforge_use", forge_prompt ) ) {
+    const std::optional<bool> forge_ans = ccb::internal::iexamine_split::query_confirm(
+            you.world(), "iexamine::nanoforge_use", forge_prompt );
+    if( !forge_ans ) {
+        return;
+    }
+    if( !*forge_ans ) {
         none( you, examp );
         return;
     }
@@ -332,7 +343,7 @@ void iexamine::nanoforge( Character &you, const tripoint_bub_ms &examp )
 
     if( !reqs.can_make_with_inventory( &you, you.crafting_inventory(), is_crafting_component ) ) {
         const std::string missing = reqs.list_missing();
-        ccb::sim::prompts::notify_iexamine_popup( "iexamine::nanoforge_missing", missing );
+        ccb::sim::messages::push( you.world(), m_info, "%s", missing );
         return;
     }
 
@@ -353,8 +364,12 @@ void iexamine::gaspump( Character &you, const tripoint_bub_ms &examp )
 {
     map &here = target_map( you );
     const std::string prompt_msg = string_format( _( "Use the %s?" ), here.tername( examp ) );
-    if( !ccb::sim::prompts::confirm_iexamine_yn(
-            "iexamine::gaspump_use", prompt_msg ) ) {
+    const std::optional<bool> pump_ans = ccb::internal::iexamine_split::query_confirm(
+            you.world(), "iexamine::gaspump_use", prompt_msg );
+    if( !pump_ans ) {
+        return;
+    }
+    if( !*pump_ans ) {
         none( you, examp );
         return;
     }
@@ -403,57 +418,44 @@ void iexamine::translocator( Character &you, const tripoint_bub_ms &examp )
     const bool activated = translocators.knows_translocator( omt_loc );
 
     if( here.has_flag_furn( ter_furn_flag::TFLAG_TRANSLOCATOR_GREATER, examp ) ) {
-
-        enum options {
-            ADJUST_ACTIVATION,
-            TELEPORT,
-        };
-
         const std::string opt_teleport = _( "Translocate" );
         const std::string opt_adjust = _( "Adjust activation status" );
-        const std::vector<ccb::sim::prompts::PromptMenuOption> prompt_options = {
-            { TELEPORT, "teleport", opt_teleport, true, 't' },
-            { ADJUST_ACTIVATION, "adjust_activation", opt_adjust, true, 'a' },
+        std::vector<ccb::protocol::ChoiceOption> prompt_options = {
+            { "teleport", opt_teleport, true },
+            { "adjust_activation", opt_adjust, true },
         };
-        ccb::sim::prompts::PromptMenuConfig menu_cfg;
-        menu_cfg.title = _( "Translocator" );
-        const int ret = ccb::sim::prompts::choose_iexamine_menu(
-                            "iexamine::translocator", menu_cfg, prompt_options );
-
-        switch( ret ) {
-            case TELEPORT: {
-                if( &you != &you.world()->player() ) {
-                    return;
-                }
-                you.translocate( { you.pos_bub() } );
-                break;
-            }
-            case ADJUST_ACTIVATION: {
-                if( !activated ) {
-                    translocators.activate_teleporter( omt_loc, examp );
-                    ccb::sim::messages::push( you.world(),  m_info, _( "Translocator gate active." ) );
-                } else {
-                    const std::string prompt_msg = _( "Do you want to deactivate this active Translocator?" );
-                    if( ccb::sim::prompts::confirm_iexamine_yn(
-                            "iexamine::translocator_deactivate", prompt_msg ) ) {
-                        translocators.deactivate_teleporter( omt_loc, examp );
-                    }
-                }
-                break;
-            }
-            default: {
+        const std::string chosen = ccb::internal::iexamine_split::query_menu_id(
+                                       you.world(), "iexamine::translocator", _( "Translocator" ),
+                                       std::move( prompt_options ), true );
+        if( chosen == "teleport" ) {
+            if( &you != &you.world()->player() ) {
                 return;
             }
+            you.translocate( { you.pos_bub() } );
+        } else if( chosen == "adjust_activation" ) {
+            if( !activated ) {
+                translocators.activate_teleporter( omt_loc, examp );
+                ccb::sim::messages::push( you.world(),  m_info, _( "Translocator gate active." ) );
+            } else {
+                const std::string prompt_msg = _( "Do you want to deactivate this active Translocator?" );
+                const std::optional<bool> deact_ans = ccb::internal::iexamine_split::query_confirm(
+                        you.world(), "iexamine::translocator_deactivate", prompt_msg );
+                if( deact_ans && *deact_ans ) {
+                    translocators.deactivate_teleporter( omt_loc, examp );
+                }
+            }
+        } else {
+            return;
         }
-
     } else {
         if( !activated ) {
             translocators.activate_teleporter( omt_loc, examp );
             ccb::sim::messages::push( you.world(),  m_info, _( "Translocator gate active." ) );
         } else {
             const std::string prompt_msg = _( "Do you want to deactivate this active Translocator?" );
-            if( ccb::sim::prompts::confirm_iexamine_yn(
-                    "iexamine::translocator_deactivate", prompt_msg ) ) {
+            const std::optional<bool> deact_ans = ccb::internal::iexamine_split::query_confirm(
+                    you.world(), "iexamine::translocator_deactivate", prompt_msg );
+            if( deact_ans && *deact_ans ) {
                 translocators.deactivate_teleporter( omt_loc, examp );
             }
         }

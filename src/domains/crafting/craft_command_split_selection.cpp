@@ -32,8 +32,6 @@
 #include "domains/items/item_pocket.h"
 #include "domains/items/itype.h"
 #include "domains/systems/json.h"
-#include "sim/prompts/gameplay_prompt_port.h"
-#include "sim/prompts/item_prompt_port.h"
 #include "sim/world/world_runtime.h"
 #include "domains/map/line.h"
 #include "domains/map/map_iterator.h"

@@ -45,8 +45,10 @@
 #include "domains/iuse/iuse.h"
 #include "domains/iuse/iuse_actor.h"
 #include "domains/systems/json.h"
+#include "protocol/command.h"
 #include "sim/prompts/gameplay_prompt_port.h"
 #include "sim/prompts/movement_prompt_port.h"
+#include "sim/world/choice_session.h"
 #include "domains/map/line.h"
 #include "sim/scripting/domain_script_port.h"
 #include "domains/systems/magic.h"
@@ -629,7 +631,7 @@ bool fling_creature( ccb::sim::WorldRuntime &wr, Creature *c, const units::angle
         if( animate && ( seen || sw.u.sees( here, *c ) ) ) {
             ccb::sim::session::invalidate_main_ui();
             ccb::sim::session::pump_input_events();
-            ccb::sim::prompts::redraw_invalidated_gameplay_ui();
+            ccb::sim::session::redraw_viewport();
             ccb::sim::session::refresh_display();
         }
     }
@@ -639,24 +641,42 @@ bool fling_creature( ccb::sim::WorldRuntime &wr, Creature *c, const units::angle
 }
 
 std::optional<tripoint_bub_ms> point_selection_menu( ccb::sim::WorldRuntime &wr,
-        const std::vector<tripoint_bub_ms> &pts, bool up )
+        const std::vector<tripoint_bub_ms> &pts, bool /*up*/ )
 {
     if( pts.empty() ) {
         debugmsg( "point_selection_menu called with empty point set" );
         return std::nullopt;
     }
-    std::vector<ccb::protocol::world_coord> coords;
-    coords.reserve( pts.size() );
-    for( const tripoint_bub_ms &pt : pts ) {
-        coords.push_back( ccb::protocol::world_coord{ pt.x(), pt.y(), pt.z() } );
+    if( pts.size() == 1 ) {
+        return pts.front();
     }
+    map &here = wr.current_map();
     const tripoint_bub_ms origin = ccb::internal::game_split::sim_world_ref( wr ).u.pos_bub();
-    const std::optional<ccb::protocol::world_coord> chosen =
-        ccb::sim::prompts::select_movement_point(
-            ccb::protocol::world_coord{ origin.x(), origin.y(), origin.z() }, coords, up );
-    return chosen ? std::optional<tripoint_bub_ms>(
-               tripoint_bub_ms( chosen->x, chosen->y, chosen->z ) )
-           : std::nullopt;
+    const tripoint_abs_ms abs_origin = here.get_abs( origin );
+    std::vector<ccb::protocol::ChoiceOption> opts;
+    opts.reserve( pts.size() );
+    for( const tripoint_bub_ms &pt : pts ) {
+        const tripoint_abs_ms abs_pt = here.get_abs( pt );
+        opts.push_back( {
+            string_format( "%d,%d,%d", abs_pt.x(), abs_pt.y(), abs_pt.z() ),
+            string_format( "(%d,%d,%d)", pt.x(), pt.y(), pt.z() ),
+            true
+        } );
+    }
+    ccb::protocol::ChoiceSpec spec = ccb::protocol::ChoiceSpec::target_coord(
+                                         "game::point_selection_menu", _( "Climb where?" ),
+                                         std::move( opts ) );
+    spec.prompt_key = "climb_landing";
+    spec.suggested_target = ccb::protocol::world_coord{
+        abs_origin.x(), abs_origin.y(), abs_origin.z()
+    };
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+            &wr, std::move( spec ) );
+    if( ans == nullptr || ans->cancelled || !ans->target_coord ) {
+        return std::nullopt;
+    }
+    return here.get_bub( tripoint_abs_ms(
+                             ans->target_coord->x, ans->target_coord->y, ans->target_coord->z ) );
 }
 
 } // namespace ccb::domains::game

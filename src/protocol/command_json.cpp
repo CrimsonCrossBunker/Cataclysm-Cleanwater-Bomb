@@ -591,53 +591,6 @@ bool decode_firearm_cmd( const JsonObject &p, FirearmActionCmd &out, std::string
     return true;
 }
 
-bool decode_choice_spec( const JsonVal &v, ChoiceSpec &out, std::string &err )
-{
-    const JsonObject *co = v.as_object();
-    std::string kstr;
-    if( co == nullptr || !read_req_str( *co, "choice_id", out.choice_id, err ) ||
-        !read_req_str( *co, "kind", kstr, err ) ||
-        !read_req_str( *co, "prompt_key", out.prompt_key, err ) ||
-        !read_req_str( *co, "prompt_fallback", out.prompt_fallback, err ) ||
-        !decode_opt_coord( *co, "suggested_target", out.suggested_target, err ) ||
-        !read_req_bool( *co, "allow_cancel", out.allow_cancel, err ) ) {
-        return false;
-    }
-    if( kstr == "confirm" ) {
-        out.kind = ChoiceKind::confirm;
-    } else if( kstr == "select_one" ) {
-        out.kind = ChoiceKind::select_one;
-    } else if( kstr == "select_many" ) {
-        out.kind = ChoiceKind::select_many;
-    } else if( kstr == "target_coord" ) {
-        out.kind = ChoiceKind::target_coord;
-    } else if( kstr == "integer_input" ) {
-        out.kind = ChoiceKind::integer_input;
-    } else if( kstr == "text_input" ) {
-        out.kind = ChoiceKind::text_input;
-    } else {
-        err = "unknown choice kind";
-        return false;
-    }
-    const JsonVal *ov = find_field( *co, "options" );
-    const JsonArray *arr = ov != nullptr ? ov->as_array() : nullptr;
-    if( arr == nullptr ) {
-        err = "missing choice options";
-        return false;
-    }
-    for( const JsonVal &el : *arr ) {
-        const JsonObject *oo = el.as_object();
-        ChoiceOption opt;
-        if( oo == nullptr || !read_req_str( *oo, "id", opt.id, err ) ||
-            !read_req_str( *oo, "label", opt.label, err ) ||
-            !read_req_bool( *oo, "enabled", opt.enabled, err ) ) {
-            return false;
-        }
-        out.options.push_back( std::move( opt ) );
-    }
-    return true;
-}
-
 } // namespace
 } // namespace json_detail
 

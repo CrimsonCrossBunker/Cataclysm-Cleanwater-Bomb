@@ -7,7 +7,6 @@
 */
 
 #include "domains/systems/string_formatter.h"
-#include "sim/prompts/inventory_prompt_port.h"
 #include "domains/systems/translations.h"
 #include <algorithm>
 #include <cmath>

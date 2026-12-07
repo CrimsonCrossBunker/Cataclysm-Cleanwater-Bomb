@@ -1,5 +1,4 @@
 #include "domains/systems/cata_scope_helpers.h"
-#include "sim/prompts/inventory_prompt_port.h"
 #include "domains/items/item_uid.h"
 #include "domains/systems/ret_val.h"
 #include "domains/systems/safe_reference.h"
@@ -16,9 +15,11 @@
 #include <iterator>
 #include <map>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "activities/activity_actor_definitions.h"
 #include "domains/items/ammo.h"
@@ -38,7 +39,8 @@
 #include "domains/crafting/construction.h"
 #include "domains/systems/coordinates.h"
 #include "sim/prompts/camp_mission_prompt_port.h"
-#include "sim/prompts/iexamine_prompt_port.h"
+#include "protocol/command.h"
+#include "sim/world/choice_session.h"
 #include "domains/crafting/craft_command.h"
 #include "domains/crafting/craft_reservation.h"
 #include "domains/crafting/crafting.h"
@@ -179,12 +181,12 @@ void iexamine::pit( Character &you, const tripoint_bub_ms &examp )
                                       here.get_abs( examp ), here.ter( examp ).id(), std::nullopt };
     const character_action_guard lifetime( you );
     const auto context = here.get_context_reference();
-    item_location plank;
-    ccb::sim::prompts::inv_titled_filter_loc_into(
+    const item_location plank = ccb::internal::iexamine_split::query_nearby_or_inv_item(
+                                    you, here, "iexamine::pit_plank", _( "Use which plank to cover the pit?" ),
+                                    pickup_range, _( "You have no usable plank nearby." ),
     [&]( const item_location & loc ) {
         return lifetime && context && can_use_pit_plank( you, here, loc );
-    }, you, _( "Use which plank to cover the pit?" ), pickup_range,
-    _( "You have no usable plank nearby." ), plank );
+    } );
     if( lifetime && context && plank && you.pos_abs() == choice.origin ) {
         choice.plank = capture_item_source( you, plank );
         submit_terrain_examine( you, here, choice );
@@ -202,8 +204,9 @@ void iexamine::pit_covered( Character &you, const tripoint_bub_ms &examp )
     const character_action_guard lifetime( you );
     const auto context = here.get_context_reference();
     const std::string prompt_msg = _( "Remove cover?" );
-    if( !ccb::sim::prompts::confirm_iexamine_yn(
-            "iexamine::pit_covered", prompt_msg ) ) {
+    const std::optional<bool> remove_ans = ccb::internal::iexamine_split::query_confirm(
+            you.world(), "iexamine::pit_covered", prompt_msg );
+    if( !remove_ans || !*remove_ans ) {
         return;
     }
     if( lifetime && context && you.pos_abs() == choice.origin ) {
@@ -245,9 +248,9 @@ void iexamine::safe( Character &you, const tripoint_bub_ms &examp )
     const character_action_guard lifetime( you );
     const auto context = here.get_context_reference();
     const std::string prompt_msg = _( "Attempt to crack the safe?" );
-    if( ccb::sim::prompts::confirm_iexamine_yn(
-            "iexamine::safe_crack", prompt_msg ) && lifetime && context &&
-        you.pos_abs() == choice.origin ) {
+    const std::optional<bool> crack_ans = ccb::internal::iexamine_split::query_confirm(
+            you.world(), "iexamine::safe_crack", prompt_msg );
+    if( crack_ans && *crack_ans && lifetime && context && you.pos_abs() == choice.origin ) {
         submit_safe_interaction( you, here, choice );
     }
 }
@@ -258,8 +261,9 @@ void iexamine::safe( Character &you, const tripoint_bub_ms &examp )
 void iexamine::gunsafe_el( Character &you, const tripoint_bub_ms &examp )
 {
     const std::string prompt_msg = _( "Attempt to hack this safe?" );
-    if( ccb::sim::prompts::confirm_iexamine_yn(
-            "iexamine::gunsafe_el_hack", prompt_msg ) ) {
+    const std::optional<bool> hack_ans = ccb::internal::iexamine_split::query_confirm(
+            you.world(), "iexamine::gunsafe_el_hack", prompt_msg );
+    if( hack_ans && *hack_ans ) {
         try_start_hacking( you, examp );
     }
 }
@@ -308,18 +312,19 @@ void iexamine::locked_object( Character &you, const tripoint_bub_ms &examp )
             action = act::pick;
         } else {
             const std::string prompt_text = string_format( _( "What to do with the %s?" ), target_name );
-            const std::vector<ccb::sim::prompts::PromptMenuOption> options = {
-                { act::pick, "pick", _( "Pick the lock" ), true, 'l' },
-                { act::pry, "pry", _( "Pry open" ), true, 'p' },
+            const std::vector<ccb::protocol::ChoiceOption> options = {
+                { "pick", _( "Pick the lock" ), true },
+                { "pry", _( "Pry open" ), true },
             };
-            ccb::sim::prompts::PromptMenuConfig menu_cfg;
-            menu_cfg.text = prompt_text;
-            const int ret = ccb::sim::prompts::choose_iexamine_menu(
-                                "iexamine::locked_object", menu_cfg, options );
-            if( ret < act::pick || ret > act::pry ) {
+            const std::string chosen = ccb::internal::iexamine_split::query_menu_id(
+                                           you.world(), "iexamine::locked_object", prompt_text, options, true );
+            if( chosen == "pick" ) {
+                action = act::pick;
+            } else if( chosen == "pry" ) {
+                action = act::pry;
+            } else {
                 return;
             }
-            action = ret;
         }
     } else {
         action = has_prying ? act::pry : can_pick ? act::pick : act::none;
@@ -409,7 +414,8 @@ void iexamine::locked_object_pickable( Character &you, const tripoint_bub_ms &ex
         return a_quality > b_quality;
     } );
 
-    for( item *it : picklocks ) {
+    for( size_t idx = 0; idx < picklocks.size(); ++idx ) {
+        item *const it = picklocks[idx];
         int required_moves = lockpick_activity_actor::lockpicking_moves( item_location{you, it}, you );
         time_duration required_time = time_duration::from_turns( required_moves / you.get_speed() );
         const std::string time_string = colorize( to_string( you.world(), required_time, true ),
@@ -419,8 +425,12 @@ void iexamine::locked_object_pickable( Character &you, const tripoint_bub_ms &ex
         query += "\n";
         query += _( "Time to attempt: " );
         query += time_string;
-        if( !ccb::sim::prompts::confirm_iexamine_yn(
-                "iexamine::locked_object_pick", query ) ) {
+        const std::string choice_id = idx == 0 ?
+                                      std::string( "iexamine::locked_object_pick" ) :
+                                      string_format( "iexamine::locked_object_pick_%zu", idx );
+        const std::optional<bool> pick_ans = ccb::internal::iexamine_split::query_confirm(
+                you.world(), choice_id, query );
+        if( !pick_ans || !*pick_ans ) {
             return;
         }
         const use_function *iuse_fn = it->type->get_use( "PICK_LOCK" );
@@ -477,17 +487,24 @@ void iexamine::bulletin_board( Character &you, const tripoint_bub_ms &examp )
                 const std::string claim_prompt = string_format(
                                                      _( "There's nobody here to protect %s.  Do you want to claim ownership?" ),
                                                      temp_camp->camp_name() );
-                if( ccb::sim::prompts::confirm_iexamine_yn(
-                        "iexamine::bulletin_board_claim", claim_prompt ) ) {
+                const std::optional<bool> claim_ans = ccb::internal::iexamine_split::query_confirm(
+                        you.world(), "iexamine::bulletin_board_claim", claim_prompt );
+                if( !claim_ans ) {
+                    return;
+                }
+                if( *claim_ans ) {
                     const std::string owner_name =
                         temp_camp->fac() != nullptr ? temp_camp->fac()->get_name() :
                         temp_camp->get_owner().str();
                     const std::string plunder_prompt = string_format(
                                                            _( "Take whatever you can find from the stores?  This may anger %s and their allies." ),
                                                            owner_name );
-                    const bool plunder = ccb::sim::prompts::confirm_iexamine_yn(
-                                             "iexamine::bulletin_board_plunder", plunder_prompt );
-                    temp_camp->handle_takeover_by( you.get_faction()->id, plunder );
+                    const std::optional<bool> plunder_ans = ccb::internal::iexamine_split::query_confirm(
+                            you.world(), "iexamine::bulletin_board_plunder", plunder_prompt );
+                    if( !plunder_ans ) {
+                        return;
+                    }
+                    temp_camp->handle_takeover_by( you.get_faction()->id, *plunder_ans );
                     return;
                 }
             }
@@ -528,8 +545,12 @@ void iexamine::pedestal_wyrm( Character &you, const tripoint_bub_ms &examp )
         bool remove_eye = false;
         if( items.only_item().typeId() == itype_petrified_eye ) {
             const std::string prompt_msg = _( "Remove the petrified eye from the pedestal?" );
-            remove_eye = ccb::sim::prompts::confirm_iexamine_yn(
-                             "iexamine::pedestal_wyrm", prompt_msg );
+            const std::optional<bool> eye_ans = ccb::internal::iexamine_split::query_confirm(
+                    you.world(), "iexamine::pedestal_wyrm", prompt_msg );
+            if( !eye_ans ) {
+                return;
+            }
+            remove_eye = *eye_ans;
         }
         if( remove_eye ) {
             here.i_clear( examp );
@@ -581,8 +602,12 @@ void iexamine::pedestal_temple( Character &you, const tripoint_bub_ms &examp )
         }
     } else if( you.has_amount( itype_petrified_eye, 1 ) ) {
         const std::string prompt_msg = _( "Place your petrified eye on the pedestal?" );
-        if( ccb::sim::prompts::confirm_iexamine_yn(
-                "iexamine::pedestal_temple", prompt_msg ) ) {
+        const std::optional<bool> place_ans = ccb::internal::iexamine_split::query_confirm(
+                you.world(), "iexamine::pedestal_temple", prompt_msg );
+        if( !place_ans ) {
+            return;
+        }
+        if( *place_ans ) {
             you.use_amount( itype_petrified_eye, 1 );
             ccb::sim::messages::push( you.world(),  _( "The pedestal sinks into the ground…" ) );
             here.ter_set( examp, ter_t_dirt );
@@ -621,21 +646,26 @@ void iexamine::door_peephole( Character &you, const tripoint_bub_ms &examp )
 
     // Peek through the peephole, or open the door.
     const std::string title = _( "Do what with the door?" );
-    const std::vector<std::string> labels = { _( "Peek through peephole." ), _( "Open door." ) };
-    const std::vector<std::string> ids = { "peek", "open" };
-    const int choice = ccb::sim::prompts::choose_iexamine_label(
-                           "iexamine::door_peephole", title, labels, ids );
-    if( choice == 0 ) {
+    const std::vector<ccb::protocol::ChoiceOption> options = {
+        { "peek", _( "Peek through peephole." ), true },
+        { "open", _( "Open door." ), true },
+    };
+    const std::string chosen = ccb::internal::iexamine_split::query_menu_id(
+                                   you.world(), "iexamine::door_peephole", title, options, true );
+    if( chosen == "peek" ) {
         // Peek
         if( you.world() != nullptr ) {
             ccb::domains::game::peek( *you.world(), examp );
         }
         you.add_msg_if_player( _( "You peek through the peephole." ) );
-    } else if( choice == 1 ) {
+    } else if( chosen == "open" ) {
         here.open_door( you, examp, true, false );
         you.add_msg_if_player( _( "You open the door." ) );
     } else {
-        you.add_msg_if_player( _( "Never mind." ) );
+        const ccb::sim::ChoiceSession *const session = ccb::sim::active_choice_session( you.world() );
+        if( session == nullptr || !session->has_pending_choice() ) {
+            you.add_msg_if_player( _( "Never mind." ) );
+        }
     }
 }
 
@@ -643,8 +673,12 @@ void iexamine::fswitch( Character &you, const tripoint_bub_ms &examp )
 {
     map &here = target_map( you );
     const std::string prompt_msg = string_format( _( "Flip the %s?" ), here.tername( examp ) );
-    if( !ccb::sim::prompts::confirm_iexamine_yn(
-            "iexamine::fswitch", prompt_msg ) ) {
+    const std::optional<bool> flip_ans = ccb::internal::iexamine_split::query_confirm(
+            you.world(), "iexamine::fswitch", prompt_msg );
+    if( !flip_ans ) {
+        return;
+    }
+    if( !*flip_ans ) {
         none( you, examp );
         return;
     }

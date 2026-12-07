@@ -4,6 +4,7 @@
 #include "domains/combat/combat_internal.h"
 #include "game.h"
 #include "legacy_frontends/legacy_world_globals.h"
+#include "legacy_frontends/menus/choice_spec_ui.h"
 
 #include "domains/systems/coordinates.h"
 #include "domains/creatures/creature.h"
@@ -201,12 +202,17 @@ void action_grab( const std::optional<tripoint_bub_ms> &p )
     if( !target ) {
         return;
     }
-    const auto choice = query_grab( who, get_map(), *target );
+    const auto choice = ccb::legacy_frontends::menus::run_with_interactive_choices(
+        g->runtime(), [&]() {
+            return query_grab( who, get_map(), *target );
+        } );
     if( !choice ) {
         return;
     }
 #ifdef MP_ENABLED
-    if( cata_mp::client_grab( *choice ) ) {
+    if( ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+        return cata_mp::client_grab( *choice );
+    } ) ) {
         return;
     }
 #endif
@@ -364,7 +370,9 @@ void action_smash( const std::optional<tripoint_bub_ms> &p )
 
     map &here = get_map();
     if( !melee::has_revivable_corpse( here, smashp ) &&
-        !g->warn_player_maybe_anger_local_faction( true ) ) {
+        !ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+            return g->warn_player_maybe_anger_local_faction( true );
+        } ) ) {
         return;
     }
 

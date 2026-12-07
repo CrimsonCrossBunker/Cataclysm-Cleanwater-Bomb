@@ -203,11 +203,15 @@ std::optional<bool> do_regular_action_items_and_combat( game &g_inst, action_id 
 
 #ifdef MP_ENABLED
         case ACTION_PASS_ITEM:
-            cata_mp::mp_handle_pass_item();
+            ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+                cata_mp::mp_handle_pass_item();
+            } );
             break;
 
         case ACTION_HIGH_FIVE:
-            cata_mp::mp_high_five();
+            ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+                cata_mp::mp_high_five();
+            } );
             break;
 
         case ACTION_COOP_CHAT:
@@ -220,7 +224,9 @@ std::optional<bool> do_regular_action_items_and_combat( game &g_inst, action_id 
 #endif
 
         case ACTION_PICK_STYLE:
-            player_character.progression().martial_arts_data->pick_style( player_character );
+            ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+                player_character.progression().martial_arts_data->pick_style( player_character );
+            } );
             break;
 
         case ACTION_ACTIVE_TECHNIQUE:
@@ -367,7 +373,10 @@ std::optional<bool> do_regular_action_items_and_combat( game &g_inst, action_id 
             if( weapon && weapon->is_gun() && !weapon->is_gunmod() ) {
                 if( weapon->has_flag( flag_RELOAD_ONE ) ||
                     weapon->has_flag( flag_RELOAD_AND_SHOOT ) ) {
-                    item::reload_option opt = player_character.select_ammo( weapon, false );
+                    item::reload_option opt =
+                        ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+                            return player_character.select_ammo( weapon, false );
+                        } );
                     if( !opt ) {
                         break;
                     } else if( player_character.inventory_state().ammo_location && opt.ammo == player_character.inventory_state().ammo_location ) {
@@ -389,7 +398,9 @@ std::optional<bool> do_regular_action_items_and_combat( game &g_inst, action_id 
 #ifdef MP_ENABLED
             const int pre_insert_moves = player_character.get_moves();
 #endif
-            g_inst.insert_item();
+            ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+                g_inst.insert_item();
+            } );
 #ifdef MP_ENABLED
             cata_mp::mp_client_post_action( pre_insert_moves );
 #endif
@@ -411,22 +422,30 @@ std::optional<bool> do_regular_action_items_and_combat( game &g_inst, action_id 
             break;
 
         case ACTION_CRAFT:
-            ccb::domains::character::craft( player_character );
+            ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+                ccb::domains::character::craft( player_character );
+            } );
             break;
 
         case ACTION_RECRAFT:
-            ccb::domains::character::recraft( player_character );
+            ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+                ccb::domains::character::recraft( player_character );
+            } );
             break;
 
         case ACTION_LONGCRAFT:
-            ccb::domains::character::long_craft( player_character );
+            ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+                ccb::domains::character::long_craft( player_character );
+            } );
             break;
 
         case ACTION_DISASSEMBLE:
             if( player_character.body_state().controlling_vehicle ) {
                 add_msg( m_info, _( "You can't disassemble items while driving." ) );
             } else {
-                ccb::domains::character::disassemble( player_character );
+                ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+                    ccb::domains::character::disassemble( player_character );
+                } );
             }
             break;
 

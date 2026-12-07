@@ -43,7 +43,6 @@
 #include "domains/game/sim_world.h"
 #include "protocol/command.h"
 #include "sim/world/command_dispatcher.h"
-#include "sim/session/legacy_runtime_bridge.h"
 #include "sim/world/world_mutation_log.h"
 #include "sim/world/world_runtime.h"
 #include "domains/systems/get_version.h"
@@ -712,10 +711,10 @@ namespace
 
 struct DevDebugHookRegistrar {
     DevDebugHookRegistrar() noexcept {
-        ccb::sim::session::register_dev_debug_hooks( &record_debugmsg, &suppress_error_popups );
+        ccb::domains::systems::register_dev_debug_hooks( &record_debugmsg, &suppress_error_popups );
     }
     ~DevDebugHookRegistrar() noexcept {
-        ccb::sim::session::register_dev_debug_hooks( nullptr, nullptr );
+        ccb::domains::systems::register_dev_debug_hooks( nullptr, nullptr );
     }
 };
 

@@ -15,6 +15,7 @@
 #include <iterator>
 #include <map>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <utility>
@@ -37,7 +38,6 @@
 #include "domains/dialogue/condition.h"
 #include "domains/crafting/construction.h"
 #include "domains/systems/coordinates.h"
-#include "sim/prompts/iexamine_prompt_port.h"
 #include "domains/crafting/craft_command.h"
 #include "domains/crafting/craft_reservation.h"
 #include "domains/crafting/crafting.h"
@@ -183,8 +183,12 @@ void iexamine::controls_gate( Character &you, const tripoint_bub_ms &examp )
 {
     const std::string prompt_msg = string_format( _( "Use the %s?" ),
         target_map( you ).tername( examp ) );
-    if( !ccb::sim::prompts::confirm_iexamine_yn(
-            "iexamine::controls_gate", prompt_msg ) ) {
+    const std::optional<bool> gate_ans = ccb::internal::iexamine_split::query_confirm(
+            you.world(), "iexamine::controls_gate", prompt_msg );
+    if( !gate_ans ) {
+        return;
+    }
+    if( !*gate_ans ) {
         none( you, examp );
         return;
     }
@@ -227,8 +231,12 @@ void iexamine::cardreader_robofac( Character &you, const tripoint_bub_ms &examp 
     itype_id card_type = itype_id_science;
     const std::string swipe_prompt = _( "Swipe your ID card?" );
     if( you.has_amount( card_type, 1 ) ) {
-        if( ccb::sim::prompts::confirm_iexamine_yn(
-                "iexamine::cardreader_robofac", swipe_prompt ) ) {
+        const std::optional<bool> swipe_ans = ccb::internal::iexamine_split::query_confirm(
+                you.world(), "iexamine::cardreader_robofac", swipe_prompt );
+        if( !swipe_ans ) {
+            return;
+        }
+        if( *swipe_ans ) {
             you.mod_moves( -100 );
             you.use_amount( card_type, 1 );
             ccb::sim::messages::push( you.world(),  m_bad, _( "The card reader short circuits!" ) );
@@ -243,33 +251,50 @@ void iexamine::cardreader_robofac( Character &you, const tripoint_bub_ms &examp 
 
 void iexamine::cardreader_foodplace( Character &you, const tripoint_bub_ms &examp )
 {
-    bool open = false;
     const std::string mask_prompt = _( "Press mask on the reader?" );
     bool use_mask = false;
     if( you.is_wearing( itype_foodperson_mask ) ||
         you.is_wearing( itype_foodperson_mask_on ) ) {
-        use_mask = ccb::sim::prompts::confirm_iexamine_yn(
-                       "iexamine::cardreader_foodplace_mask", mask_prompt );
+        const std::optional<bool> mask_ans = ccb::internal::iexamine_split::query_confirm(
+                you.world(), "iexamine::cardreader_foodplace_mask", mask_prompt );
+        if( !mask_ans ) {
+            return;
+        }
+        use_mask = *mask_ans;
     }
     if( use_mask ) {
-        you.mod_moves( -100 );
         map &here = target_map( you );
+        bool open = false;
         for( const tripoint_bub_ms &tmp : here.points_in_radius( tripoint_bub_ms( examp ), 3 ) ) {
             if( here.ter( tmp ) == ter_t_door_metal_locked ) {
-                here.ter_set( tmp, ter_t_door_metal_c );
                 open = true;
+                break;
             }
         }
         if( open ) {
+            you.mod_moves( -100 );
+            for( const tripoint_bub_ms &tmp : here.points_in_radius( tripoint_bub_ms( examp ), 3 ) ) {
+                if( here.ter( tmp ) == ter_t_door_metal_locked ) {
+                    here.ter_set( tmp, ter_t_door_metal_c );
+                }
+            }
             ccb::sim::messages::push( you.world(),  _( "You press your face on the reader." ) );
             ccb::sim::messages::push( you.world(),  m_good, _( "The nearby doors are unlocked." ) );
             sounds::sound( you.world(), examp, 6, sounds::sound_t::electronic_speech,
                            _( "\"Hello Foodperson.  Welcome home.\"" ), true, "speech", "welcome" );
         } else {
-            ccb::sim::messages::push( you.world(),  _( "The nearby doors are already unlocked." ) );
+            if( !ccb::internal::iexamine_split::has_choice_answer(
+                    you.world(), "iexamine::cardreader_foodplace_lock" ) ) {
+                ccb::sim::messages::push( you.world(),  _( "The nearby doors are already unlocked." ) );
+            }
             const std::string lock_prompt = _( "Lock doors?" );
-            if( ccb::sim::prompts::confirm_iexamine_yn(
-                    "iexamine::cardreader_foodplace_lock", lock_prompt ) ) {
+            const std::optional<bool> lock_ans = ccb::internal::iexamine_split::query_confirm(
+                    you.world(), "iexamine::cardreader_foodplace_lock", lock_prompt );
+            if( !lock_ans ) {
+                return;
+            }
+            you.mod_moves( -100 );
+            if( *lock_ans ) {
                 for( const tripoint_bub_ms &tmp : here.points_in_radius( tripoint_bub_ms( examp ), 3 ) ) {
                     const ter_id &t = here.ter( tmp );
                     if( t == ter_t_door_metal_o || t == ter_t_door_metal_c ) {
@@ -288,13 +313,21 @@ void iexamine::cardreader_foodplace( Character &you, const tripoint_bub_ms &exam
                        _( "\"FOODPERSON DETECTED.  Please make yourself presentable.\"" ), true,
                        "speech", "welcome" );
     } else {
-        sounds::sound( you.world(), examp, 6, sounds::sound_t::electronic_speech,
-                       _( "\"Your face is inadequate.  Please go away.\"" ), true,
-                       "speech", "welcome" );
+        item &best_hacking = ccb::domains::character::best_item_with_quality( you, qual_HACK );
+        const bool will_prompt_hack = !you.has_trait( trait_ILLITERATE ) &&
+                                      !best_hacking.is_null() &&
+                                      ccb::domains::items::ammo_sufficient( *( item_location{ you, &best_hacking } ), &you );
+        if( !will_prompt_hack || !ccb::internal::iexamine_split::has_choice_answer(
+                you.world(), "iexamine::cardreader_foodplace_hack" ) ) {
+            sounds::sound( you.world(), examp, 6, sounds::sound_t::electronic_speech,
+                           _( "\"Your face is inadequate.  Please go away.\"" ), true,
+                           "speech", "welcome" );
+        }
         const std::string hack_prompt = _( "Attempt to hack this card-reader?" );
         if( can_hack( you ) ) {
-            if( ccb::sim::prompts::confirm_iexamine_yn(
-                    "iexamine::cardreader_foodplace_hack", hack_prompt ) ) {
+            const std::optional<bool> hack_ans = ccb::internal::iexamine_split::query_confirm(
+                    you.world(), "iexamine::cardreader_foodplace_hack", hack_prompt );
+            if( hack_ans && *hack_ans ) {
                 try_start_hacking( you, tripoint_bub_ms( examp ) );
             }
         }
@@ -390,8 +423,9 @@ void iexamine::rubble( Character &you, const tripoint_bub_ms &examp )
         ( you.world() != nullptr && you.world()->creatures() != nullptr &&
           you.world()->creatures()->creature_at( examp ) != nullptr ) ) {
         const std::string prompt_msg = string_format( _( "Clear up that %s?" ), here.furnname( examp ) );
-        if( !ccb::sim::prompts::confirm_iexamine_yn(
-                "iexamine::rubble_clear", prompt_msg ) ) {
+        const std::optional<bool> clear_ans = ccb::internal::iexamine_split::query_confirm(
+                you.world(), "iexamine::rubble_clear", prompt_msg );
+        if( !clear_ans || !*clear_ans ) {
             return;
         }
     }
@@ -416,31 +450,36 @@ void iexamine::chainfence( Character &you, const tripoint_bub_ms &examp )
         return;
     }
 
-    const item_location weapon = you.get_wielded_item();
-    if( weapon && ccb::domains::items::is_two_handed( *(weapon),  you ) ) {
-        const std::string unwield_prompt = string_format(
-                                               _( "You can't climb because you have to wield a %s with both hands.\n\nPut it away?" ),
-                                               weapon->tname() );
-        if( ccb::sim::prompts::confirm_iexamine_yn(
-                "iexamine::chainfence_unwield", unwield_prompt ) ) {
-            if( !ccb::domains::character::unwield( you ) ) {
-                return;
-            }
-        } else {
-            return;
-        }
-    }
-
     // We're not going to do anything if we're already on that point.
-    // Also prompt the player before taking an action.
     if( you.pos_bub() == examp ) {
         none( you, examp );
         return;
     }
+
+    const item_location weapon = you.get_wielded_item();
+    const bool needs_unwield = weapon && ccb::domains::items::is_two_handed( *(weapon), you );
+    if( needs_unwield ) {
+        const std::string unwield_prompt = string_format(
+                                               _( "You can't climb because you have to wield a %s with both hands.\n\nPut it away?" ),
+                                               weapon->tname() );
+        const std::optional<bool> unwield_ans = ccb::internal::iexamine_split::query_confirm(
+                you.world(), "iexamine::chainfence_unwield", unwield_prompt );
+        if( !unwield_ans || !*unwield_ans ) {
+            return;
+        }
+    }
+
     const std::string climb_prompt = _( "Climb obstacle?" );
-    if( !ccb::sim::prompts::confirm_iexamine_yn(
-            "iexamine::chainfence_climb", climb_prompt ) ) {
+    const std::optional<bool> climb_ans = ccb::internal::iexamine_split::query_confirm(
+            you.world(), "iexamine::chainfence_climb", climb_prompt );
+    if( !climb_ans ) {
+        return;
+    }
+    if( !*climb_ans ) {
         none( you, examp );
+        return;
+    }
+    if( needs_unwield && !ccb::domains::character::unwield( you ) ) {
         return;
     }
 
@@ -520,8 +559,12 @@ void iexamine::bars( Character &you, const tripoint_bub_ms &examp )
         }
     }
     const std::string prompt_msg = string_format( _( "Slip through the %s?" ), here.tername( examp ) );
-    if( !ccb::sim::prompts::confirm_iexamine_yn(
-            "iexamine::bars_slip", prompt_msg ) ) {
+    const std::optional<bool> slip_ans = ccb::internal::iexamine_split::query_confirm(
+            you.world(), "iexamine::bars_slip", prompt_msg );
+    if( !slip_ans ) {
+        return;
+    }
+    if( !*slip_ans ) {
         none( you, examp );
         return;
     }
@@ -544,8 +587,9 @@ void iexamine::deployed_furniture( Character &you, const tripoint_bub_ms &pos )
     const std::string prompt_msg = string_format(
                                        you.posz() != pos.z() ? _( "Pull up the %s?" ) : _( "Take down the %s?" ),
                                        name );
-    if( !ccb::sim::prompts::confirm_iexamine_yn(
-            "iexamine::deployed_furniture", prompt_msg ) || !lifetime ) {
+    const std::optional<bool> take_ans = ccb::internal::iexamine_split::query_confirm(
+            you.world(), "iexamine::deployed_furniture", prompt_msg );
+    if( !take_ans || !*take_ans || !lifetime ) {
         return;
     }
     if( you.world()->mp_hooks() == nullptr ||
@@ -605,8 +649,12 @@ void iexamine::portable_structure( Character &you, const tripoint_bub_ms &examp 
     }
 
     const std::string prompt_msg = string_format( _( "Take down the %s?" ), name );
-    if( !ccb::sim::prompts::confirm_iexamine_yn(
-            "iexamine::portable_structure", prompt_msg ) ) {
+    const std::optional<bool> take_ans = ccb::internal::iexamine_split::query_confirm(
+            you.world(), "iexamine::portable_structure", prompt_msg );
+    if( !take_ans ) {
+        return;
+    }
+    if( !*take_ans ) {
         none( you, examp );
         return;
     }

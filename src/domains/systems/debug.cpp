@@ -37,7 +37,6 @@
 #include "domains/systems/get_version.h"
 #include "domains/game/init.h"
 #include "sim/prompts/gameplay_bridge_port.h"
-#include "sim/session/frontend_hooks.h"
 #include "sim/world/world_runtime.h"
 #include "domains/systems/mod_manager.h"
 #include "domains/systems/options.h"

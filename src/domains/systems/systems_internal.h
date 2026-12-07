@@ -206,9 +206,14 @@ struct Character::bionic_fuels {
     bool can_be_on = true;
 };
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 namespace ccb::internal::bionics_split
 {
-int prompt_bio_remote_choice();
+int prompt_bio_remote_choice( ccb::sim::WorldRuntime *world );
 const std::vector<bionic_id> &faulty_bionics_list();
 int bionic_manip_cos( const Character &char_self, float adjusted_skill, int bionic_difficulty );
 } // namespace ccb::internal::bionics_split

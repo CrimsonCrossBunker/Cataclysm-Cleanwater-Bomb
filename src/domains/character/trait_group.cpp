@@ -9,10 +9,8 @@
 #include "domains/systems/cata_assert.h"
 #include "domains/systems/debug.h"
 #include "domains/systems/flexbuffer_json.h"
-#include "sim/prompts/gameplay_prompt_port.h"
 #include "domains/character/mutation.h"
 #include "domains/systems/rng.h"
-#include "domains/systems/string_formatter.h"
 #include "domains/systems/translations.h"
 
 using namespace trait_group;
@@ -82,57 +80,6 @@ Trait_group_tag trait_group::load_trait_group( const JsonValue &value,
 }
 
 // NOTE: This is largely based on item_group::debug_spawn()
-void trait_group::debug_spawn()
-{
-    std::vector<Trait_group_tag> groups = mutation_branch::get_all_group_names();
-    ccb::sim::prompts::PromptMenuConfig cfg;
-    cfg.text = _( "Test which group?" );
-    std::vector<ccb::sim::prompts::PromptMenuOption> menu_opts;
-    menu_opts.reserve( groups.size() );
-    for( size_t i = 0; i < groups.size(); i++ ) {
-        ccb::sim::prompts::PromptMenuOption opt;
-        opt.retval = static_cast<int>( i );
-        opt.id = groups[i].str();
-        opt.label = groups[i].str();
-        opt.use_empty_input_event = true;
-        menu_opts.push_back( std::move( opt ) );
-    }
-    while( true ) {
-        const int index = ccb::sim::prompts::choose_gameplay_menu(
-                              "trait_group::debug_spawn", cfg, menu_opts );
-        if( index >= static_cast<int>( groups.size() ) || index < 0 ) {
-            break;
-        }
-        // Spawn traits from the group 100 times
-        std::map<std::string, int> traitnames;
-        for( size_t a = 0; a < 100; a++ ) {
-            const Trait_list traits = traits_from( groups[index] );
-            for( const trait_and_var &tr : traits ) {
-                traitnames[tr.name()]++;
-            }
-        }
-        // Invert the map to get sorting!
-        std::multimap<int, std::string> traitnames2;
-        for( const auto &e : traitnames ) {
-            traitnames2.insert( std::pair<int, std::string>( e.second, e.first ) );
-        }
-        ccb::sim::prompts::PromptMenuConfig cfg2;
-        cfg2.text = _( "Result of 100 spawns:" );
-        std::vector<ccb::sim::prompts::PromptMenuOption> menu2_opts;
-        menu2_opts.reserve( traitnames2.size() );
-        for( const auto &e : traitnames2 ) {
-            ccb::sim::prompts::PromptMenuOption opt;
-            opt.retval = static_cast<int>( menu2_opts.size() );
-            opt.id = std::to_string( opt.retval );
-            opt.label = string_format( _( "%d x %s" ), e.first, e.second );
-            opt.use_empty_input_event = true;
-            menu2_opts.push_back( std::move( opt ) );
-        }
-        ccb::sim::prompts::choose_gameplay_menu(
-            "trait_group::debug_spawn_results", cfg2, menu2_opts );
-    }
-}
-
 Trait_list Trait_creation_data::create( const ccb::sim::WorldRuntime *world ) const
 {
     RecursionList rec;

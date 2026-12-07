@@ -150,7 +150,6 @@ item *get_item_with( item &item_self, const std::function < bool( const item & )
 const item *get_item_with( const item &item_self, const std::function < bool( const item & ) > &filter );
 item &legacy_front( item &item_self );
 const item &legacy_front( const item &item_self );
-void favorite_settings_menu( item &item_self, item_location il );
 void combine( item &item_self, const item_contents &read_input, bool convert = false );
 bool is_collapsed( const item &item_self );
 void migrate_content_item( item &item_self, const item &contained );

@@ -128,10 +128,10 @@ class diary
         }
         /*static method to open a diary ui*/
         static void show_diary_ui( diary *c_diary );
-        /*last entry in the diary, will be called after character death */
-        void death_entry( ccb::sim::WorldRuntime *world );
-        void death_entry() {
-            death_entry( world_.get() );
+        /*export last entry in the diary after character death */
+        void export_death_entry( ccb::sim::WorldRuntime *world );
+        void export_death_entry() {
+            export_death_entry( world_.get() );
         }
 
         /*serialize and deserialize*/

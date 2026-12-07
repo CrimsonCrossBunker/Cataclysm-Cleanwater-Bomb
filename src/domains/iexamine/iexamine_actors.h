@@ -78,7 +78,8 @@ class cardreader_examine_actor : public iexamine_actor
         std::string success_msg;
         std::string redundant_msg;
 
-        void consume_card( const std::vector<item_location> &cards ) const;
+        std::optional<item_location> select_card_to_consume(
+            ccb::sim::WorldRuntime *rt, const std::vector<item_location> &cards ) const;
         std::vector<item_location> get_cards( Character &you, const tripoint_bub_ms &examp ) const;
 
     public:

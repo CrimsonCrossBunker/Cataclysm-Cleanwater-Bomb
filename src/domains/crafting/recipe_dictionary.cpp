@@ -32,7 +32,6 @@
 #include "domains/game/init.h"
 #include "domains/items/item_factory.h"
 #include "domains/items/itype.h"
-#include "sim/prompts/gameplay_prompt_port.h"
 #include "sim/session/viewport_presentation_port.h"
 #include "domains/worldgen/mapgen.h"
 #include "domains/systems/math_parser_type.h"

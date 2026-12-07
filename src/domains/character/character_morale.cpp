@@ -19,7 +19,6 @@
 #include "domains/map/map_iterator.h"
 #include "domains/systems/messages.h"
 #include "domains/character/morale.h"
-#include "sim/prompts/session_prompt_port.h"
 #include "domains/character/pimpl.h"
 #include "domains/map/point.h"
 #include "domains/systems/type_id.h"
@@ -240,7 +239,8 @@ void Character::check_and_recover_morale()
     }
 }
 
-void ccb::domains::character::disp_morale( Character &char_self )
+void ccb::domains::character::calc_morale_focus_breakdown(
+    Character &char_self, int &out_equilibrium, int &out_pain_penalty, int &out_sleepiness_penalty )
 {
     int equilibrium = ccb::domains::character::calc_focus_equilibrium( char_self );
 
@@ -257,6 +257,7 @@ void ccb::domains::character::disp_morale( Character &char_self )
         pain_penalty = ccb::domains::character::calc_focus_equilibrium( char_self,  true ) - equilibrium - sleepiness_penalty;
     }
 
-    ccb::sim::prompts::show_morale_ui( *char_self.mind().morale, equilibrium, pain_penalty,
-                                       sleepiness_penalty );
+    out_equilibrium = equilibrium;
+    out_pain_penalty = pain_penalty;
+    out_sleepiness_penalty = sleepiness_penalty;
 }

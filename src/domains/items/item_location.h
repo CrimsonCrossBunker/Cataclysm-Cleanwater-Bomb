@@ -208,11 +208,6 @@ class item_location
         */
         int get_quality( const std::string &quality, bool strict_boiling ) const;
 
-        /**
-         * Open a menu for the player to set pocket favorite settings for the pockets in the item's item_contents.
-         */
-        void favorite_settings_menu();
-
     private:
         class impl;
 
