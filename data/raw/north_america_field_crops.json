@@ -19,7 +19,7 @@
   ],
   "notes": [
     "Representative game crops, not official acreage shares. Shared windows approximate neighboring regions.",
-    "Each row is [seed, weight, planting MMDD, harvest end MMDD]. Planting dates open the usual planting window, with local temperatures and field-level variation able to delay sowing. Winter crop rows specify planting_year_offset -1 to sow in the calendar year before harvest."
+    "Each row is [seed, weight, planting MMDD, harvest end MMDD, optional cultivar settings]. Planting dates open the usual planting window, with local temperatures and field-level variation able to delay sowing. Winter crop rows specify planting_year_offset -1 to sow in the calendar year before harvest. Optional photoperiod_sensitivity overrides the crop profile and nearby-reference estimate for the local cultivar."
   ],
   "regions": {
     "CA-AB": [
@@ -315,11 +315,11 @@
       [ "seed_canola_winter", 6, 910, 630, { "planting_year_offset": -1 } ]
     ],
     "US-OR": [
-      [ "seed_red_winter_wheat", 54, 920, 901, { "planting_year_offset": -1 } ],
+      [ "seed_red_winter_wheat", 54, 920, 901, { "planting_year_offset": -1, "photoperiod_sensitivity": 0.95 } ],
       [ "seed_wheat", 18, 418, 916 ],
       [ "seed_potato_raw", 16, 420, 1028 ],
       [ "seed_pea", 6, 419, 912 ],
-      [ "seed_canola_winter", 4, 815, 731, { "planting_year_offset": -1 } ],
+      [ "seed_canola_winter", 4, 815, 731, { "planting_year_offset": -1, "photoperiod_sensitivity": 0.8 } ],
       [ "seed_canola", 2, 401, 915 ]
     ],
     "US-PA": [
@@ -367,11 +367,11 @@
     ],
     "US-VT": [ [ "seed_corn", 65, 512, 1026 ], [ "seed_oats", 20, 510, 1004 ], [ "seed_potato_raw", 15, 510, 1015 ] ],
     "US-WA": [
-      [ "seed_red_winter_wheat", 53, 920, 901, { "planting_year_offset": -1 } ],
+      [ "seed_red_winter_wheat", 53, 920, 901, { "planting_year_offset": -1, "photoperiod_sensitivity": 0.95 } ],
       [ "seed_wheat", 17, 418, 916 ],
       [ "seed_potato_raw", 16, 420, 1028 ],
       [ "seed_pea", 6, 419, 912 ],
-      [ "seed_canola_winter", 5, 815, 731, { "planting_year_offset": -1 } ],
+      [ "seed_canola_winter", 5, 815, 731, { "planting_year_offset": -1, "photoperiod_sensitivity": 0.8 } ],
       [ "seed_canola", 3, 401, 915 ]
     ],
     "US-WI": [

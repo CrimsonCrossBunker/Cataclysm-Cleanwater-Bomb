@@ -3632,6 +3632,14 @@ std::string iexamine::plant_water_description( map &here, const tripoint_bub_ms 
             }
             desc += '\n' + string_format( _( "Growing degree days: %.1f / %.1f" ),
                                           seed->get_var( "crop_degree_days", 0.0 ), seed->type->seed->climate->degree_days );
+            if( seed->get_var( "crop_photoperiod_sensitivity",
+                               seed->type->seed->climate->photoperiod_sensitivity ) > 0 ) {
+                const auto &thresholds = seed->type->seed->get_cumulative_stage_thresholds();
+                const int harvest = seed->type->seed->get_harvest_stage_idx();
+                const double maturity = to_turns<double>( thresholds[harvest - 1] );
+                desc += '\n' + string_format( _( "Crop development: %.1f%%" ),
+                                              std::min( 100.0, 100.0 * get_plant_effective_growth_turns( *seed ) / maturity ) );
+            }
             if( seed->type->seed->climate->vernalization_days > 0 ) {
                 desc += '\n' + string_format( _( "Cold exposure: %.1f / %d days" ),
                                               seed->get_var( "crop_vernalization_days", 0.0 ),

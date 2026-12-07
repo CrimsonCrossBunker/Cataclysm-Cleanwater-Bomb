@@ -3682,6 +3682,10 @@ class jmapgen_sealed_item : public jmapgen_piece_with_has_vehicle_collision
                         // The historical simulation can start before the game's turn zero.
                         seed.set_var( "crop_field_sown", to_turn<int>( *sown ) );
                         seed.set_var( "crop_field_history_v4", true );
+                        seed.set_var( "crop_photoperiod_v1", true );
+                        if( crop->photoperiod_sensitivity ) {
+                            seed.set_var( "crop_photoperiod_sensitivity", *crop->photoperiod_sensitivity );
+                        }
                         if( crop->seed == itype_id( "seed_red_winter_wheat" ) ) {
                             seed.set_var( "crop_winter_wheat_v2", true );
                         }
