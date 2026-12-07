@@ -8,6 +8,7 @@
 #include <monster_goal_policy.h>
 #include <monster_uid.h>
 #include <value_ptr.h>
+#include <weather_type.h>
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -28,6 +29,7 @@
 #include "cata_imgui.h"
 #include "catacharset.h"
 #include "character.h"
+#include "color_grading_mask.h"
 #include "coordinates.h"
 #include "creature_tracker.h"
 #include "cursesdef.h"
@@ -49,7 +51,6 @@
 #include "game.h"
 #include "harvest.h"
 #include "imgui/imgui.h"
-#include "color_grading_mask.h"
 #include "item.h"
 #include "item_contents.h"
 #include "item_factory.h"
@@ -65,8 +66,8 @@
 #include "map.h"
 #include "map_iterator.h"
 #include "map_scale_constants.h"
-#include "martialarts.h"
 #include "mapdata.h"
+#include "martialarts.h"
 #include "mattack_common.h"
 #include "melee.h"
 #include "messages.h"

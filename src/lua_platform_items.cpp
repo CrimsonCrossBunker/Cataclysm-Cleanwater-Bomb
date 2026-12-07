@@ -1,9 +1,5 @@
 #if CATA_ENABLE_LUA_PLATFORM
 
-#include "creature.h"
-
-#include "lua_platform_items.h"
-
 #include <cached_options.h>
 #include <character_attire.h>
 #include <character_id.h>
@@ -15,6 +11,8 @@
 #include <translations.h>
 #include <vpart_position.h>
 
+#include "creature.h"
+#include "lua_platform_items.h"
 #include "lua_platform_values.h"
 
 extern "C" {
@@ -58,7 +56,6 @@ extern "C" {
 #include "cata_utility.h"
 #include "catacharset.h"
 #include "character.h"
-#include "color_grading_mask.h"
 #include "coordinates.h"
 #include "damage.h"
 #include "faction.h"
@@ -66,7 +63,6 @@ extern "C" {
 #include "flexbuffer_json.h"
 #include "game_inventory.h"
 #include "inventory.h"
-#include "temp_crafting_inventory.h"
 #include "item.h"
 #include "item_category.h"
 #include "item_contents.h"
@@ -87,6 +83,7 @@ extern "C" {
 #include "string_formatter.h"
 #include "talker.h"
 #include "talker_character.h"
+#include "temp_crafting_inventory.h"
 #include "type_id.h"
 #include "units.h"
 #include "vehicle.h"

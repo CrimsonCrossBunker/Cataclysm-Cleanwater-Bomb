@@ -1,13 +1,15 @@
 #if CATA_ENABLE_LUA_PLATFORM
 
 #include "lua_platform_creatures.h"
-#include "lua_platform_values.h"
 
 #include <character_attire.h>
 #include <character_id.h>
 #include <enum_traits.h>
 #include <enums.h>
 #include <item_location.h>
+
+#include "lua_platform_values.h"
+
 extern "C" {
 #include <lua.h>
 }
@@ -42,7 +44,6 @@ extern "C" {
 #include "bodypart.h"
 #include "calendar.h"
 #include "character.h"
-#include "color_grading_mask.h"
 #include "coordinates.h"
 #include "creature.h"
 #include "creature_tracker.h"
@@ -60,15 +61,15 @@ extern "C" {
 #include "lua_platform_items.h"
 #include "magic.h"
 #include "magic_enchantment.h"
-#include "martialarts.h"
 #include "map.h"
+#include "martialarts.h"
 #include "memory_fast.h"
 #include "mongroup.h"
 #include "monster.h"
-#include "npctalk.h"
 #include "move_mode.h"
 #include "mtype.h"
 #include "npc.h"
+#include "npctalk.h"
 #include "overmapbuffer.h"
 #include "profession.h"
 #include "rng.h"
@@ -77,10 +78,10 @@ extern "C" {
 #include "uilist.h"
 #include "units.h"
 #include "vehicle.h"
+#include "viewer.h"
 #include "vpart_position.h"
 #include "weather.h"
 #include "widget.h"
-#include "viewer.h"
 
 static const json_character_flag json_flag_MUTATION_THRESHOLD( "MUTATION_THRESHOLD" );
 static const json_character_flag json_flag_SEESLEEP( "SEESLEEP" );

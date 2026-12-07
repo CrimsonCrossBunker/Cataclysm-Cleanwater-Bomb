@@ -1,7 +1,9 @@
 #include "lua_platform_values.h"
+
 #include <algorithm>
 #include <optional>
 #include <vector>
+
 #include "color_grading_mask.h"
 #include "hsv_color.h"
 #include "lua_platform_bindings_coords.h"
@@ -12,19 +14,18 @@ extern "C" {
 #include <lua.h>
 }
 #endif
-#include <lua_platform_state.h>
 #include <coordinates.h>
+#include <lua_platform_state.h>
 #include <point.h>
 #include <cmath>
 #include <cstdint>
-#include <ios>
 #include <locale>
 #include <map>
 #include <sstream>
 #include <stdexcept>
+#include <type_traits>
 #include <utility>
 #include <variant>
-#include <type_traits>
 
 namespace cata::lua_platform
 {

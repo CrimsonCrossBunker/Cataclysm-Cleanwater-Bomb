@@ -16,7 +16,6 @@
 
 #include "body_part_set.h"
 #include "bodypart.h"
-#include "color_grading_mask.h"
 #include "color.h"
 #include "item.h"
 #include "item_location.h"
@@ -37,6 +36,7 @@ class avatar;
 class npc;
 class player_morale;
 struct bodygraph_info;
+struct color_grading_mask;
 struct damage_unit;
 
 struct item_penalties {

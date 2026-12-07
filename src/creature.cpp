@@ -2,6 +2,7 @@
 
 #include <bodypart.h>
 #include <cata_lazy.h>
+#include <color_grading_mask.h>
 #include <compatibility.h>
 #include <coordinates.h>
 #include <effect_source.h>

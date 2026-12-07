@@ -2,6 +2,7 @@
 #ifndef CATA_SRC_ITYPE_H
 #define CATA_SRC_ITYPE_H
 
+#include <plant_climate.h>
 #include <cstddef>
 #include <cstdint>
 #include <map>
@@ -45,13 +46,12 @@
 #include "value_ptr.h"
 #include "weighted_list.h"
 
-// IWYU pragma: no_forward_declare std::hash
-struct item_activation_choices;
-
 class Character;
 class Item_factory;
 class Trait_group;
 class map;
+// IWYU pragma: no_forward_declare std::hash
+struct item_activation_choices;
 template <typename E> struct enum_traits;
 
 namespace cata::lua_platform

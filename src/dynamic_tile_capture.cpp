@@ -1,7 +1,12 @@
 #include "dynamic_tile_capture.h"
 
+#include <dynamic_tile_view.h>
+#include <stddef.h>
+#include <type_id.h>
 #include <array>
 #include <optional>
+#include <set>
+#include <string>
 #include <utility>
 
 #include "color_grading_mask.h"

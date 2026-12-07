@@ -22,7 +22,6 @@
 #include "color.h"
 #include "compatibility.h"
 #include "coordinates.h"
-#include "color_grading_mask.h"
 #include "creature.h"
 #include "monster_goal_policy.h"
 #include "monster_uid.h"
@@ -40,6 +39,7 @@ class item;
 class map;
 enum class mon_trigger : int;
 enum class phase_id : int;
+struct color_grading_mask;
 struct monster_plan;
 struct mtype;
 

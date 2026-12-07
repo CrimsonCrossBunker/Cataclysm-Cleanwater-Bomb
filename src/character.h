@@ -36,7 +36,6 @@
 #include "compatibility.h"
 #include "coordinates.h"
 #include "craft_command.h"
-#include "color_grading_mask.h"
 #include "creature.h"
 #include "damage.h"
 #include "enums.h"
@@ -88,6 +87,7 @@ class known_magic;
 class ma_technique;
 class map;
 class mission;
+struct color_grading_mask;
 struct item_activation_choices;
 
 namespace debug_menu
