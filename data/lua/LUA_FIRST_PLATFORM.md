@@ -336,36 +336,6 @@ guards, and failure behavior. Read operations require a readable active
 Platform context. Mutations require the correct transaction or runtime phase.
 Callbacks receive typed payloads and handles, not arbitrary engine objects.
 
-`services.items` and `services.creatures` expose
-`get_color_grading_mask(handle)` and `set_color_grading_mask(handle, mask)` for
-exact live handles. Reads require a readable runtime context; writes use the
-domain write guard and persist on the instance, separating item stacks when
-overrides differ. Both return a `GameResult` carrying a detached copy of the
-effective mask or `nil` (also included on item and creature snapshots when
-present). Accepted mask tables match the static `ITEM` and `MONSTER`
-`color_grading_mask` object: optional opaque RGB `color` (hex/named string or
-dense three-integer `0..255` array) and finite `0..1` `intensity` and `opacity`
-defaulting to `1`, rejecting unknown keys before mutation. Passing `nil` clears
-the instance override back to the type default, while `{}` sets an explicit
-identity override. See
-[sprite color grading](../../doc/TILESET.md#item-and-creature-color-grading)
-for renderer behavior, overlay inheritance, and frozen-variant fallback.
-
-`content.Item` and `content.Monster` accept the same optional
-`color_grading_mask` table as a type default. If an item uses `copy_from`,
-omitting the mask inherits the parent mask; supplying a table replaces it
-as a whole. `{}` sets an explicit identity mask. An omitted monster mask
-leaves the registered type without a default.
-
-`content.Furniture` and `content.Terrain` also accept an optional
-`color_grading_mask` table (`color` and `intensity`, with `opacity` omitted or
-`1`) that is applied to the registered native type and included in its reload
-fingerprint. Registration and override are complete definitions, so an omitted or
-`nil` mask leaves the type ungraded rather than inheriting from a replaced type,
-and `{}` sets an explicit identity mask. See
-[terrain and furniture color grading](../../doc/TILESET.md#terrain-and-furniture-color-grading)
-for renderer and inheritance details.
-
 `services.mutations.remove_type(character, type)` removes every mutation whose
 native `types` contains the requested string, using `unset_mutation` semantics
 (no purifier downgrade or prerequisite restoration). The explicit Character
