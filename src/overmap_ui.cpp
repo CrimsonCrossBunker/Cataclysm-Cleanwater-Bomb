@@ -3,12 +3,14 @@
 #include <map_scale_constants.h>
 #include <memory_fast.h>
 #include <monster.h>
+#include <regional_climate.h>
 #include <algorithm>
 #include <array>
 #include <chrono>
 #include <cmath>
 #include <cstdlib>
 #include <functional>
+#include <initializer_list>
 #include <map>
 #include <memory>
 #include <optional>

@@ -2,6 +2,7 @@
 #ifndef CATA_SRC_NORTH_AMERICA_TRANSPORT_H
 #define CATA_SRC_NORTH_AMERICA_TRANSPORT_H
 
+#include <point.h>
 #include <array>
 #include <cstddef>
 #include <vector>

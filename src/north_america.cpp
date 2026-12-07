@@ -1,5 +1,6 @@
 #include "north_america.h"
 
+#include <weighted_list.h>
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -10,6 +11,7 @@
 #include <limits>
 #include <memory>
 #include <optional>
+#include <set>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
@@ -18,8 +20,8 @@
 #include "cata_utility.h"
 #include "city.h"
 #include "coordinates.h"
-#include "flexbuffer_json.h"
 #include "filesystem.h"
+#include "flexbuffer_json.h"
 #include "game.h"
 #include "lru_cache.h"
 #include "map.h"
@@ -31,8 +33,8 @@
 #include "mp_client_conn.h"
 #include "north_america_elevation.h"
 #include "north_america_transport.h"
-#include "options.h"
 #include "omdata.h"
+#include "options.h"
 #include "path_info.h"
 #include "point.h"
 #include "regional_climate.h"

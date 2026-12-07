@@ -1,7 +1,11 @@
 #include "north_america_elevation.h"
 
+#include <cstdlib>
+#include <zconf.h>
+#include <zlib.h>
 #include <algorithm>
 #include <array>
+#include <bitset>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -14,11 +18,8 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
-#include <unordered_map>
 #include <utility>
 #include <vector>
-#include <zconf.h>
-#include <zlib.h>
 
 #include "calendar.h"
 #include "cata_path.h"

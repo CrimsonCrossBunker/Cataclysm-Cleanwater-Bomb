@@ -1,5 +1,6 @@
 #include "debug_menu.h"
 
+#include <vpart_range.h>
 #include <algorithm>
 #include <array>
 #include <chrono>
@@ -39,7 +40,6 @@
 #include "debug_actions_table.h"
 #if defined(TILES)
     #include "cata_shader.h"
-
     #include "sdl_utils.h"
     #include "sdltiles.h"
     #include "shader_tint_self_test.h"
@@ -94,11 +94,11 @@
 #include "lua_platform_loader.h"
 #include "magic.h"
 #include "map.h"
-#include "mapdata.h"
 #include "map_extras.h"
 #include "map_helpers.h"
 #include "map_iterator.h"
 #include "map_scale_constants.h"
+#include "mapdata.h"
 #include "mapgen.h"
 #include "mapgendata.h"
 #include "martialarts.h"
