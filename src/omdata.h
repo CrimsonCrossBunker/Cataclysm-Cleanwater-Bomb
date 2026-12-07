@@ -56,8 +56,8 @@ class world_content_transaction;
 namespace detail
 {
 std::vector<std::pair<std::string, std::string>> overmap_special_migration_snapshot();
-}
-}
+} // namespace detail
+} // namespace cata::lua_platform
 
 using join_map = std::unordered_map<cube_direction, mutable_overmap_terrain_join>;
 using overmap_land_use_code_id = string_id<overmap_land_use_code>;

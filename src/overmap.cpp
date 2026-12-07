@@ -118,9 +118,12 @@ static const oter_type_str_id oter_type_road_nesw_manhole( "road_nesw_manhole" )
 static const oter_type_str_id oter_type_sewer_connector( "sewer_connector" );
 static const oter_type_str_id oter_type_sub_station( "sub_station" );
 
+static const overmap_connection_id overmap_connection_local_road( "local_road" );
+
 static const overmap_location_id overmap_location_wilderness( "wilderness" );
 
 static const overmap_special_id overmap_special_Evac_Shelter( "Evac Shelter" );
+static const overmap_special_id overmap_special_atlas_public_university( "atlas_public_university" );
 static const overmap_special_id overmap_special_mil_base( "mil_base" );
 
 static const trait_id trait_HAS_NEMESIS( "HAS_NEMESIS" );
@@ -2500,11 +2503,10 @@ void overmap::place_atlas_campuses( const std::vector<north_america::road_cell> 
                                     const std::vector<north_america::terrain> &coast )
 {
     const auto &sites = north_america::public_campuses_in( pos() );
-    static const overmap_special_id campus_id( "atlas_public_university" );
-    if( sites.empty() || !campus_id.is_valid() ) {
+    if( sites.empty() || !overmap_special_atlas_public_university.is_valid() ) {
         return;
     }
-    const overmap_special &campus = *campus_id;
+    const overmap_special &campus = *overmap_special_atlas_public_university;
     const point_abs_omt origin = global_base_point();
     const bool mapped = settings->place_roads || settings->overmap_highway.has_value();
     const auto main_roads = north_america::wide_highway_footprint( origin, OMAPX, OMAPY, mapped,
@@ -2550,13 +2552,13 @@ void overmap::place_atlas_roads( const std::vector<north_america::road_cell> &ne
     const bool mapped_highways = settings->place_roads || settings->overmap_highway.has_value();
     const bool split_highway_footprint = mapped_highways && generate_city_streets;
     const auto halo_footprint = ( mapped_highways || generate_city_streets ) ?
-                                north_america::wide_highway_footprint( origin - point( 1, 1 ),
+                                north_america::wide_highway_footprint( origin - point::south_east,
                                         OMAPX + 2, OMAPY + 2,
                                         split_highway_footprint ? true : mapped_highways,
                                         split_highway_footprint ? false : generate_city_streets ) :
                                 std::vector<unsigned char>();
     const auto halo_bridges = ( mapped_highways || generate_city_streets ) ?
-                              north_america::wide_bridge_footprint( origin - point( 1, 1 ),
+                              north_america::wide_bridge_footprint( origin - point::south_east,
                                       OMAPX + 2, OMAPY + 2, mapped_highways, generate_city_streets,
                                       halo_footprint ) :
                               std::vector<north_america::wide_bridge_cell>();
@@ -2855,11 +2857,11 @@ void overmap::place_atlas_roads( const std::vector<north_america::road_cell> &ne
                 const std::size_t opp_bit = om_lines::set_segment( 0, om_direction::opposite( arm ) );
                 const bool reciprocal = ( placed_links[nidx] & opp_bit ) != 0;
                 const oter_id next_ter = ter( next );
-                const bool external_link = ( placed_links[nidx] == 0 &&
-                                             ( next_ter->is_road() ||
-                                               ( next_ter->get_type_id() == oter_type_bridgehead_ground &&
-                                                 om_direction::are_parallel( arm, next_ter->get_dir() ) ) ||
-                                               overmap_special_placements.count( next ) > 0 ) );
+                const bool external_link = placed_links[nidx] == 0 &&
+                                           ( next_ter->is_road() ||
+                                             ( next_ter->get_type_id() == oter_type_bridgehead_ground &&
+                                               om_direction::are_parallel( arm, next_ter->get_dir() ) ) ||
+                                             overmap_special_placements.count( next ) > 0 );
                 const bool orphaned_island = !reciprocal && !external_link;
                 const bool wet_bank = !has_grade_separation( p_cur ) && !viaduct_underpass( p_cur ) &&
                                       shore_wet_at( p_cur );
@@ -3064,7 +3066,7 @@ struct road_cost_grid {
     }
 
     bool is_freeway( point_om_omt p ) const {
-        if( !protect_highway || !om.inbounds( p ) ) {
+        if( !protect_highway || !overmap::inbounds( p ) ) {
             return false;
         }
         const int idx = p.y() * OMAPX + p.x();
@@ -3079,7 +3081,7 @@ struct road_cost_grid {
         if( !use_elevation ) {
             return 0.0;
         }
-        if( !om.inbounds( p ) ) {
+        if( !overmap::inbounds( p ) ) {
             return north_america::surface_elevation(
                        project_to<coords::ms>( origin + p.raw() ) + point( SEEX, SEEY ) );
         }
@@ -3096,7 +3098,7 @@ struct road_cost_grid {
         float score = trig_dist( a, b );
         double prev_z = use_elevation ? center_elevation( a ) : 0.0;
         for( const point_om_omt &p : line_to( a, b ) ) {
-            if( !om.inbounds( p ) ) {
+            if( !overmap::inbounds( p ) ) {
                 continue;
             }
             const oter_id id = om.ter( tripoint_om_omt( p, z ) );
@@ -3749,8 +3751,8 @@ pf::directed_path<point_om_omt> overmap::lay_out_connection(
     const overmap_connection &connection, const point_om_omt &source, const point_om_omt &dest,
     int z, const bool must_be_unexplored ) const
 {
-    static const overmap_connection_id local_road( "local_road" );
-    const bool protect_highway = north_america::active() && z == 0 && connection.id == local_road &&
+    const bool protect_highway = north_america::active() && z == 0 &&
+                                 connection.id == overmap_connection_local_road &&
                                  ( settings->place_roads || settings->overmap_highway.has_value() );
     const bool city_streets = settings->city_spec && settings->get_settings_city().city_size > 0;
     const point_abs_omt origin = project_to<coords::omt>( pos() );
@@ -3765,14 +3767,13 @@ pf::directed_path<point_om_omt> overmap::lay_out_connection(
           is_omt_generated( tripoint_om_omt( dest, z ) ) ) ) {
         return {};
     }
-    const bool is_road_connection = z == 0 && connection.id == local_road;
+    const bool is_road_connection = z == 0 && connection.id == overmap_connection_local_road;
     const bool grade_roads = is_road_connection && north_america::elevation_active();
     const bool avoid_wet_shore = is_road_connection && north_america::active();
-    const long long chord_vx = dest.x() - source.x();
-    const long long chord_vy = dest.y() - source.y();
+    const point chord = dest.raw() - source.raw();
     const long long chord_len = std::max<long long>( 1, static_cast<long long>( std::lround(
-                                    std::hypot( static_cast<double>( chord_vx ),
-                                            static_cast<double>( chord_vy ) ) ) ) );
+                                    std::hypot( static_cast<double>( chord.x ),
+                                            static_cast<double>( chord.y ) ) ) ) );
     struct road_cell_info {
         std::uint8_t state = 0;
         bool existing_connection = false;
@@ -3946,9 +3947,9 @@ pf::directed_path<point_om_omt> overmap::lay_out_connection(
                         }
                     }
                 }
-                const long long px = cur.pos.x() - source.x();
-                const long long py = cur.pos.y() - source.y();
-                const long long cross = chord_vx * py - chord_vy * px;
+                const point offset = cur.pos.raw() - source.raw();
+                const long long cross = static_cast<long long>( chord.x ) * offset.y -
+                                        static_cast<long long>( chord.y ) * offset.x;
                 const long long abs_cross = cross < 0 ? -cross : cross;
                 const int chord_offset = static_cast<int>( ( abs_cross * 6 ) / chord_len );
                 const int h = 34 * manhattan_dist( dest, cur.pos ) + chord_offset;
@@ -4156,9 +4157,8 @@ void overmap::build_special_connection( const point_om_omt &target,
                                         const bool must_be_unexplored,
                                         const cube_direction initial_dir )
 {
-    static const overmap_connection_id local_road( "local_road" );
     const bool protect_highway = north_america::active() && entrance.z() == 0 &&
-                                 connection.id == local_road &&
+                                 connection.id == overmap_connection_local_road &&
                                  ( settings->place_roads || settings->overmap_highway.has_value() );
     const bool city_streets = settings->city_spec && settings->get_settings_city().city_size > 0;
     const point_abs_omt origin = project_to<coords::omt>( pos() );
@@ -4169,7 +4169,8 @@ void overmap::build_special_connection( const point_om_omt &target,
             north_america::controlled_highway_at( absolute, city_streets ) ) ) ) {
         return;
     }
-    if( north_america::active() && entrance.z() == 0 && connection.id == local_road &&
+    if( north_america::active() && entrance.z() == 0 &&
+        connection.id == overmap_connection_local_road &&
         inbounds( entrance ) && !north_america::in_urban_footprint( absolute ) ) {
         const auto mapped = north_america::road_network( origin, OMAPX, OMAPY, false );
         std::vector<point_om_omt> roads;
@@ -4328,8 +4329,8 @@ void overmap::connect_closest_points( const std::vector<point_om_omt> &points, i
         return;
     }
 
-    static const overmap_connection_id local_road( "local_road" );
-    const bool atlas_road_mst = z == 0 && connection.id == local_road && north_america::active();
+    const bool atlas_road_mst = z == 0 && connection.id == overmap_connection_local_road &&
+                                north_america::active();
     const bool use_elevation = atlas_road_mst && north_america::elevation_active();
     const bool city_streets = settings->city_spec && settings->get_settings_city().city_size > 0;
     const bool protect_highway = atlas_road_mst &&

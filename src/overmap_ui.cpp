@@ -2123,7 +2123,7 @@ struct atlas_chart_cell {
     nc_color color = c_dark_gray;
 };
 
-static double atlas_cell_aspect()
+double atlas_cell_aspect()
 {
 #if defined(TILES)
     return static_cast<double>( std::max( 1, fontheight ) ) / std::max( 1, fontwidth );
@@ -2132,7 +2132,7 @@ static double atlas_cell_aspect()
 #endif
 }
 
-static void color_atlas_cell( atlas_chart_cell &cell, bool elevation )
+void color_atlas_cell( atlas_chart_cell &cell, bool elevation )
 {
     using north_america::terrain;
     if( cell.surface != terrain::ocean ) {
@@ -2245,7 +2245,7 @@ static void show_north_america_chart( point_abs_omt initial_center, bool reveal_
     controls.register_action( "HELP_KEYBINDINGS" );
 
     constexpr int omt_metres = coords::map_squares_per( coords::scale::overmap_terrain );
-    const auto start = north_america::location( project_to<coords::ms>( initial_center ) );
+    const regional_climate::coordinates start = north_america::location( project_to<coords::ms>( initial_center ) );
     regional_climate::coordinates center = start;
     int stride = 512;
     bool elevation = false;
@@ -2336,9 +2336,9 @@ static void show_north_america_chart( point_abs_omt initial_center, bool reveal_
                     if( !p ) {
                         return std::nullopt;
                     }
-                    const point screen(
-                        cursor.x + static_cast<int>( std::lround( ( p->east - midpoint->east ) / cell_width ) ),
-                        cursor.y - static_cast<int>( std::lround( ( p->north - midpoint->north ) / cell_height ) ) );
+                    const point screen = cursor + point(
+                                             static_cast<int>( std::lround( ( p->east - midpoint->east ) / cell_width ) ),
+                                             -static_cast<int>( std::lround( ( p->north - midpoint->north ) / cell_height ) ) );
                     return screen.x >= 0 && screen.x < width && screen.y >= 0 && screen.y < height ?
                            std::optional<point>( screen ) : std::nullopt;
                 };
