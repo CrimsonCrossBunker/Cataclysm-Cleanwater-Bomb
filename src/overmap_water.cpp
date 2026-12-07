@@ -304,7 +304,9 @@ bool overmap::place_north_american_water( std::vector<north_america::terrain> &t
             const bool ocean = type == terrain::ocean;
             ter_set( p, ocean ? ( shore ? ocean_shore : ocean_surface ) :
                      ( shore ? lake.shore : lake.surface ) );
-            const auto atlas_bed = north_america::water_bed_layer( global_base_point() + p.xy().raw() );
+            const auto atlas_bed = ocean ?
+                                   north_america::ocean_bed_layer( global_base_point() + p.xy().raw() ) :
+                                   north_america::water_bed_layer( global_base_point() + p.xy().raw() );
             if( !shore || atlas_bed ) {
                 const int depth = atlas_bed.value_or( ocean ? ocean_depth : lake.lake_depth );
                 for( int z = -1; z > depth && z >= -OVERMAP_DEPTH; --z ) {

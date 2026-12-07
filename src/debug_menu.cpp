@@ -617,13 +617,7 @@ void map_reveal( int reveal_level_int, const std::optional<tripoint_abs_omt> &p 
 {
     const om_vision_level reveal_level = static_cast<om_vision_level>( reveal_level_int );
     overmap &om = !p ? g->get_cur_om() : overmap_buffer.get( project_to<coords::om>( *p ).xy() );
-    for( int i = 0; i < OMAPX; i++ ) {
-        for( int j = 0; j < OMAPY; j++ ) {
-            for( int k = -OVERMAP_DEPTH; k <= OVERMAP_HEIGHT; k++ ) {
-                om.set_seen( { i, j, k }, reveal_level, true );
-            }
-        }
-    }
+    om.reveal_all( reveal_level, true );
     add_msg( m_good, !p ? _( "Current overmap revealed." ) : _( "Overmap revealed." ) );
 }
 

@@ -280,7 +280,7 @@ const habitat *habitat_at( point_abs_omt pos, std::string_view region, bool wet 
             continue;
         }
         if( !height ) {
-            height = dem_elevation( geo ).value_or( 0 );
+            height = land_elevation( geo ).value_or( 0 );
             treeline_height = treeline_at( geo, region );
         }
         const double above_treeline = *height - treeline_height;

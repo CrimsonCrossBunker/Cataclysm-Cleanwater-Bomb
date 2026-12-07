@@ -93,7 +93,7 @@ std::optional<normals> at( coordinates location, bool with_elevation )
     const auto station_with_reference = [with_elevation]( const station & source ) {
         normals result = source.data;
         if( with_elevation && !result.reference_elevation_m ) {
-            result.reference_elevation_m = north_america::dem_elevation( source.location );
+            result.reference_elevation_m = north_america::land_elevation( source.location );
         }
         return result;
     };
@@ -131,7 +131,7 @@ std::optional<normals> at( coordinates location, bool with_elevation )
         if( with_elevation ) {
             auto reference = it->second->data.reference_elevation_m;
             if( !reference ) {
-                reference = north_america::dem_elevation( it->second->location );
+                reference = north_america::land_elevation( it->second->location );
             }
             if( reference ) {
                 elevation_weight += weight;
