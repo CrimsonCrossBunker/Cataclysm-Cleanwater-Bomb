@@ -347,7 +347,7 @@ struct overmap_connection_definition_data {
     bool registered = false;
 };
 
-void validate_monster_group_entry( const std::string_view id,
+void validate_monster_group_entry( std::string_view id,
                                    std::int64_t weight, std::int64_t cost,
                                    std::int64_t pack_minimum, std::int64_t pack_maximum );
 
@@ -6049,7 +6049,7 @@ bool content_transaction::validate( const runtime &owner_runtime,
                 const std::optional<ot_match_type> match = platform_ot_match_type( target.match );
                 std::string key = target.terrain + "\x1f" + target.match;
                 for( const auto &[parameter, value] : target.parameters ) {
-                    key += "\x1f" + parameter + "=" + value;
+                    key.append( "\x1f" ).append( parameter ).append( "=" ).append( value );
                     if( parameter.empty() || value.empty() || parameter.size() > 128 ||
                         value.size() > 512 ) {
                         throw std::runtime_error( "start location '" + definition.id +
@@ -8407,7 +8407,7 @@ bool content_transaction::apply( std::string &error )
             native.src.emplace_back( id, mod_id( pimpl_->owner ) );
             native.name_ = no_translation( source.name );
             native.color = color_from_string( source.color, report_color_error::no );
-            native.sym = static_cast<int>( source.symbol[0] );
+            native.sym = static_cast<unsigned char>( source.symbol[0] );
             native.visibility = static_cast<int>( source.visibility );
             native.avoidance = static_cast<int>( source.avoidance );
             native.difficulty = static_cast<int>( source.difficulty );
@@ -8517,7 +8517,7 @@ bool content_transaction::apply( std::string &error )
             native.description = no_translation( source.description );
             native.color_.fill( color_from_string( source.color,
                                                    report_color_error::no ) );
-            native.symbol_.fill( static_cast<int>( source.symbol[0] ) );
+            native.symbol_.fill( static_cast<unsigned char>( source.symbol[0] ) );
             native.movecost = static_cast<int>( source.movecost );
             native.move_str_req = static_cast<int>( source.required_str );
             native.light_emitted = static_cast<int>( source.light_emitted );
@@ -8569,7 +8569,7 @@ bool content_transaction::apply( std::string &error )
             native.description = no_translation( source.description );
             native.color_.fill( color_from_string( source.color,
                                                    report_color_error::no ) );
-            native.symbol_.fill( static_cast<int>( source.symbol[0] ) );
+            native.symbol_.fill( static_cast<unsigned char>( source.symbol[0] ) );
             native.movecost = static_cast<int>( source.movecost );
             native.light_emitted = static_cast<int>( source.light_emitted );
             native.comfort = static_cast<int>( source.comfort );
@@ -9013,10 +9013,10 @@ bool content_transaction::apply( std::string &error )
             native._map_extra = source.map_extra.empty() ?
                                 map_extra_id::NULL_ID() : map_extra_id( source.map_extra );
             for( const std::string &location : source.locations ) {
-                native._allowed_locs.push_back( start_location_id( location ) );
+                native._allowed_locs.emplace_back( location );
             }
             for( const std::string &profession : source.professions ) {
-                native.professions.push_back( profession_id( profession ) );
+                native.professions.emplace_back( profession );
             }
             for( const std::string &trait : source.allowed_traits ) {
                 native._allowed_traits.insert( trait_id( trait ) );
@@ -10725,16 +10725,12 @@ void content_transaction::discard()
     pimpl_->token->lifecycle = handle_lifecycle::discarded;
 }
 
-std::string content_transaction::fingerprint() const
+static void append_local_map_fingerprint( std::uint64_t &state,
+        const std::vector<furniture_registration> &furniture,
+        const std::vector<terrain_registration> &terrain,
+        const std::vector<trap_registration> &traps )
 {
-    std::uint64_t state = 1469598103934665603ULL;
-    hash_part( state, pimpl_->owner );
-    pimpl_->world.append_fingerprint( state );
-    pimpl_->character.append_fingerprint(
-        character_content_fingerprint_phase::technique, state );
-    pimpl_->character.append_fingerprint(
-        character_content_fingerprint_phase::martial_art, state );
-    for( const furniture_registration &entry : pimpl_->furniture ) {
+    for( const furniture_registration &entry : furniture ) {
         hash_part( state, "furniture" );
         hash_part( state, operation_name( entry.operation ) );
         const furniture_definition_data &value = *entry.definition;
@@ -10763,7 +10759,7 @@ std::string content_transaction::fingerprint() const
             hash_part( state, flag );
         }
     }
-    for( const terrain_registration &entry : pimpl_->terrain ) {
+    for( const terrain_registration &entry : terrain ) {
         hash_part( state, "terrain" );
         hash_part( state, operation_name( entry.operation ) );
         const terrain_definition_data &value = *entry.definition;
@@ -10791,7 +10787,7 @@ std::string content_transaction::fingerprint() const
             hash_part( state, flag );
         }
     }
-    for( const trap_registration &entry : pimpl_->traps ) {
+    for( const trap_registration &entry : traps ) {
         hash_part( state, "trap" );
         hash_part( state, operation_name( entry.operation ) );
         const trap_definition_data &value = *entry.definition;
@@ -10825,6 +10821,74 @@ std::string content_transaction::fingerprint() const
             hash_part( state, std::to_string( charges ) );
         }
     }
+}
+
+static void append_vehicle_fingerprint( std::uint64_t &state,
+                                        const std::vector<vehicle_group_registration> &vehicle_groups,
+                                        const std::vector<vehicle_placement_registration> &vehicle_placements,
+                                        const std::vector<vehicle_spawn_registration> &vehicle_spawns )
+{
+    for( const vehicle_group_registration &entry : vehicle_groups ) {
+        hash_part( state, "vehicle_group" );
+        hash_part( state, operation_name( entry.operation ) );
+        hash_part( state, entry.definition->id );
+        for( const auto &[vehicle, weight] : entry.definition->entries ) {
+            hash_part( state, vehicle );
+            hash_part( state, std::to_string( weight ) );
+        }
+    }
+    for( const vehicle_placement_registration &entry : vehicle_placements ) {
+        hash_part( state, "vehicle_placement" );
+        hash_part( state, operation_name( entry.operation ) );
+        hash_part( state, entry.definition->id );
+        for( const vehicle_placement_location_definition_data &location :
+             entry.definition->locations ) {
+            hash_part( state, std::to_string( location.x_range.first ) );
+            hash_part( state, std::to_string( location.x_range.second ) );
+            hash_part( state, std::to_string( location.y_range.first ) );
+            hash_part( state, std::to_string( location.y_range.second ) );
+            for( const std::int64_t facing : location.facings ) {
+                hash_part( state, std::to_string( facing ) );
+            }
+        }
+    }
+    for( const vehicle_spawn_registration &entry : vehicle_spawns ) {
+        hash_part( state, "vehicle_spawn" );
+        hash_part( state, operation_name( entry.operation ) );
+        hash_part( state, entry.definition->id );
+        for( const vehicle_spawn_entry_definition_data &spawn : entry.definition->entries ) {
+            hash_part( state, spawn.builtin ? "builtin" : "vehicle" );
+            hash_part( state, std::to_string( spawn.weight ) );
+            hash_part( state, spawn.builtin_id );
+            hash_part( state, spawn.vehicle_group );
+            hash_part( state, std::to_string( spawn.number_min ) );
+            hash_part( state, std::to_string( spawn.number_max ) );
+            hash_part( state, std::to_string( spawn.fuel ) );
+            hash_part( state, std::to_string( spawn.status ) );
+            hash_part( state, spawn.placement );
+            if( spawn.location ) {
+                hash_part( state, std::to_string( spawn.location->x_range.first ) );
+                hash_part( state, std::to_string( spawn.location->x_range.second ) );
+                hash_part( state, std::to_string( spawn.location->y_range.first ) );
+                hash_part( state, std::to_string( spawn.location->y_range.second ) );
+                for( const std::int64_t facing : spawn.location->facings ) {
+                    hash_part( state, std::to_string( facing ) );
+                }
+            }
+        }
+    }
+}
+
+std::string content_transaction::fingerprint() const
+{
+    std::uint64_t state = 1469598103934665603ULL;
+    hash_part( state, pimpl_->owner );
+    pimpl_->world.append_fingerprint( state );
+    pimpl_->character.append_fingerprint(
+        character_content_fingerprint_phase::technique, state );
+    pimpl_->character.append_fingerprint(
+        character_content_fingerprint_phase::martial_art, state );
+    append_local_map_fingerprint( state, pimpl_->furniture, pimpl_->terrain, pimpl_->traps );
     pimpl_->item_content.append_fingerprint(
         items_content_fingerprint_phase::foundations, state );
     for( const bash_damage_profile_registration &entry :
@@ -11050,55 +11114,8 @@ std::string content_transaction::fingerprint() const
             hash_part( state, std::to_string( weight ) );
         }
     }
-    for( const vehicle_group_registration &entry : pimpl_->vehicle_groups ) {
-        hash_part( state, "vehicle_group" );
-        hash_part( state, operation_name( entry.operation ) );
-        hash_part( state, entry.definition->id );
-        for( const auto &[vehicle, weight] : entry.definition->entries ) {
-            hash_part( state, vehicle );
-            hash_part( state, std::to_string( weight ) );
-        }
-    }
-    for( const vehicle_placement_registration &entry : pimpl_->vehicle_placements ) {
-        hash_part( state, "vehicle_placement" );
-        hash_part( state, operation_name( entry.operation ) );
-        hash_part( state, entry.definition->id );
-        for( const vehicle_placement_location_definition_data &location :
-             entry.definition->locations ) {
-            hash_part( state, std::to_string( location.x_range.first ) );
-            hash_part( state, std::to_string( location.x_range.second ) );
-            hash_part( state, std::to_string( location.y_range.first ) );
-            hash_part( state, std::to_string( location.y_range.second ) );
-            for( const std::int64_t facing : location.facings ) {
-                hash_part( state, std::to_string( facing ) );
-            }
-        }
-    }
-    for( const vehicle_spawn_registration &entry : pimpl_->vehicle_spawns ) {
-        hash_part( state, "vehicle_spawn" );
-        hash_part( state, operation_name( entry.operation ) );
-        hash_part( state, entry.definition->id );
-        for( const vehicle_spawn_entry_definition_data &spawn : entry.definition->entries ) {
-            hash_part( state, spawn.builtin ? "builtin" : "vehicle" );
-            hash_part( state, std::to_string( spawn.weight ) );
-            hash_part( state, spawn.builtin_id );
-            hash_part( state, spawn.vehicle_group );
-            hash_part( state, std::to_string( spawn.number_min ) );
-            hash_part( state, std::to_string( spawn.number_max ) );
-            hash_part( state, std::to_string( spawn.fuel ) );
-            hash_part( state, std::to_string( spawn.status ) );
-            hash_part( state, spawn.placement );
-            if( spawn.location ) {
-                hash_part( state, std::to_string( spawn.location->x_range.first ) );
-                hash_part( state, std::to_string( spawn.location->x_range.second ) );
-                hash_part( state, std::to_string( spawn.location->y_range.first ) );
-                hash_part( state, std::to_string( spawn.location->y_range.second ) );
-                for( const std::int64_t facing : spawn.location->facings ) {
-                    hash_part( state, std::to_string( facing ) );
-                }
-            }
-        }
-    }
+    append_vehicle_fingerprint( state, pimpl_->vehicle_groups, pimpl_->vehicle_placements,
+                                pimpl_->vehicle_spawns );
     for( const fault_group_registration &entry : pimpl_->fault_groups ) {
         hash_part( state, "fault_group" );
         hash_part( state, operation_name( entry.operation ) );
@@ -11751,8 +11768,9 @@ bool validate_runtime( const std::shared_ptr<runtime> &value,
     for( const auto &[event_name, handler_ids] : value->subscriptions ) {
         for( const std::string &handler_id : handler_ids ) {
             if( value->handlers.count( handler_id ) == 0 ) {
-                error = "Lua-first Mod '" + value->mod_id + "' event '" + event_name +
-                        "' references missing handler '" + handler_id + "'";
+                error = "Lua-first Mod '";
+                error.append( value->mod_id ).append( "' event '" ).append( event_name )
+                .append( "' references missing handler '" ).append( handler_id ).append( "'" );
                 return false;
             }
         }
@@ -11790,8 +11808,9 @@ bool validate_runtime( const std::shared_ptr<runtime> &value,
     for( const auto &[hook_name, handler_ids] : value->hooks ) {
         for( const std::string &handler_id : handler_ids ) {
             if( value->handlers.count( handler_id ) == 0 ) {
-                error = "Lua-first Mod '" + value->mod_id + "' native hook '" +
-                        hook_name + "' references missing handler '" + handler_id + "'";
+                error = "Lua-first Mod '";
+                error.append( value->mod_id ).append( "' native hook '" ).append( hook_name )
+                .append( "' references missing handler '" ).append( handler_id ).append( "'" );
                 return false;
             }
         }
@@ -11864,9 +11883,9 @@ bool validate_runtime( const std::shared_ptr<runtime> &value,
     }
     for( const auto &[topic_id, handler_id] : value->dialogue_topics ) {
         if( value->handlers.count( handler_id ) == 0 ) {
-            error = "Lua-first Mod '" + value->mod_id +
-                    "' dialogue topic '" + topic_id +
-                    "' references missing handler '" + handler_id + "'";
+            error = "Lua-first Mod '";
+            error.append( value->mod_id ).append( "' dialogue topic '" ).append( topic_id )
+            .append( "' references missing handler '" ).append( handler_id ).append( "'" );
             return false;
         }
     }
