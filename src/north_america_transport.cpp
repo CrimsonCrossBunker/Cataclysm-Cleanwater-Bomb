@@ -1185,6 +1185,11 @@ bool controlled_highway_at( point_abs_omt tile, bool city_streets )
     return highway_footprint_at( tile, true, city_streets, true ) != 0;
 }
 
+bool wide_highway_at( point_abs_omt tile, bool mapped, bool city_streets )
+{
+    return highway_footprint_at( tile, mapped, city_streets, false ) != 0;
+}
+
 bool highway_service_connection_at( point_abs_omt tile, bool city_streets )
 {
     for( const highway_service_site &site : highway_services( tile - point( 2, 2 ), 5, 5,
@@ -5591,6 +5596,11 @@ void place_wide_highway_surface( mapgendata &dat )
             }
             const int stripe = static_cast<int>( sample.distance );
             const tripoint_bub_ms tile( pos, 0 );
+            if( natural_corridor && !dat.m.has_flag_ter( ter_furn_flag::TFLAG_ROAD, pos ) ) {
+                dat.m.i_clear( pos );
+                dat.m.remove_trap( tile );
+                dat.m.clear_fields( tile );
+            }
             if( stripe >= half_width && ( sample.controlled_access || sample.ramp ) ) {
                 const active_corridor &route_entry = corridors[sample.route_index];
                 const int open_sides = count_open_rail_sides( absolute, route_entry.route,
@@ -6096,6 +6106,9 @@ static void draw_raised_deck( mapgendata &dat )
 
 static bool draw_wide_bridge( mapgendata &dat )
 {
+    if( dat.zlevel() < 0 || dat.zlevel() > 1 ) {
+        return false;
+    }
     const oter_type_str_id type = dat.terrain_type()->get_type_id();
     const oter_id above = dat.zlevel() == 0 && type == oter_type_road ?
                           overmap_buffer.ter_existing( dat.pos() + tripoint::above ) : oter_id();
@@ -6105,11 +6118,31 @@ static bool draw_wide_bridge( mapgendata &dat )
                         type == oter_type_atlas_raised_bridge_deck ||
                         type == oter_type_bridgehead_ground || type == oter_type_bridgehead_ramp ||
                         street_underpass;
-    if( !bridge || dat.zlevel() < 0 || dat.zlevel() > 1 ) {
-        return false;
-    }
     const bool mapped = dat.region.place_roads || dat.region.overmap_highway.has_value();
     const bool arterials = dat.region.city_spec && dat.region.get_settings_city().city_size > 0;
+    if( !bridge ) {
+        // A wilderness overmap label must not hide an existing freeway span plan.
+        if( dat.zlevel() == 1 && dat.terrain_type()->get_uniform_terrain() != ter_t_open_air ) {
+            return false;
+        }
+        const tripoint_abs_omt ground_pos( dat.pos().xy(), 0 );
+        const oter_id ground = dat.zlevel() == 0 ? dat.terrain_type() :
+                               overmap_buffer.ter_existing( ground_pos );
+        if( !ground || ground->is_water() ||
+            overmap_buffer.overmap_special_at( ground_pos ) ||
+            ( ground->get_type_id() != oter_type_road &&
+              ground != oter_atlas_highway_north_south && ground != oter_atlas_highway_east_west &&
+              !overmap_location_land->test( ground ) &&
+              ground->get_type_id().str().compare( 0, 9, "na_biome_" ) != 0 ) ||
+            !wide_highway_at( dat.pos().xy(), mapped, arterials ) ) {
+            return false;
+        }
+        const std::vector<unsigned char> roads{ highway_footprint_at( dat.pos().xy(), mapped,
+                                                arterials, false ) };
+        if( !wide_bridge_footprint( dat.pos().xy(), 1, 1, mapped, arterials, roads ).front().present ) {
+            return false;
+        }
+    }
     const wide_bridge_query bridges( dat.pos().xy(), mapped, arterials );
     if( bridges.candidates.empty() ) {
         return false;

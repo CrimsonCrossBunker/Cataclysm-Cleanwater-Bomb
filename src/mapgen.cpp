@@ -296,7 +296,7 @@ void map::generate( const tripoint_abs_omt &p, const time_point &when, bool save
         if( any_missing || !save_results ) {
             if( !terrain_type->has_uniform_terrain() ) {
                 draw_map( dat );
-            } else {
+            } else if( !north_america::draw_mapped_road( dat ) ) {
                 north_america::shape_shoreline( dat );
                 north_america::place_native_soil( dat );
                 north_america::grade_water_column( dat );
@@ -320,7 +320,13 @@ void map::generate( const tripoint_abs_omt &p, const time_point &when, bool save
         if( any_missing || !save_results ) {
             const region_settings_map_extras &settings_mx =
                 overmap_buffer.get_settings( p ).get_settings_map_extras();
-            auto mx_iter = settings_mx.extras.find( map_extra_collection_id( terrain_type->get_extras() ) );
+            const bool highway = north_america::active() && gridz == 0 &&
+                                 !overmap_buffer.overmap_special_at( dat.pos() ) &&
+                                 north_america::wide_highway_at( dat.pos().xy(),
+                                         dat.region.place_roads || dat.region.overmap_highway.has_value(),
+                                         dat.region.city_spec && dat.region.get_settings_city().city_size > 0 );
+            const map_extra_collection_id extras( highway ? "road" : terrain_type->get_extras() );
+            auto mx_iter = settings_mx.extras.find( extras );
             if( mx_iter != settings_mx.extras.end() ) {
                 const map_extra_collection &this_ex = **mx_iter;
                 map_extra_collection ex = this_ex.filtered_by( dat );
@@ -335,7 +341,7 @@ void map::generate( const tripoint_abs_omt &p, const time_point &when, bool save
                         debugmsg( "failed to pick extra for type %s (ter = %s)", terrain_type->get_extras(),
                                   terrain_type->get_type_id().str() );
                     } else {
-                        MapExtras::apply_function( *ex.values.pick(), *this, tripoint_abs_sm( abs_sub ) );
+                        MapExtras::apply_function( *extra, *this, tripoint_abs_sm( abs_sub ) );
                         north_america::shape_shoreline( dat );
                     }
                 }
@@ -7258,8 +7264,8 @@ void map::draw_map( mapgendata &dat )
     const oter_id &terrain_type = dat.terrain_type();
     const std::string function_key = terrain_type->get_mapgen_id();
 
-    if( !north_america::draw_native_habitat( dat ) &&
-        !north_america::draw_mapped_road( dat ) &&
+    if( !north_america::draw_mapped_road( dat ) &&
+        !north_america::draw_native_habitat( dat ) &&
         !run_mapgen_func( function_key, dat ) &&
         !cata::lua_platform::dispatch_mapgen_generate( dat ) ) {
         debugmsg( "Error: tried to generate map for omtype %s, \"%s\" (id_mapgen %s)",
