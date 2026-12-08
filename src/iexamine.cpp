@@ -1990,13 +1990,14 @@ void iexamine::gunsafe_el( Character &you, const tripoint_bub_ms &examp )
 /**
  * Checks whether PC has a crowbar then calls iuse.crowbar.
  */
-static void pry_locked_vehicle_part( Character &you, item &best_prying, const tripoint_bub_ms &examp,
+static void pry_locked_vehicle_part( Character &you, item &best_prying,
+                                     const tripoint_bub_ms &examp,
                                      vehicle &veh, int locked_part )
 {
     if( locked_part < 0 || locked_part >= veh.part_count() ) {
         return;
     }
-    vehicle_part &vp = veh.part( locked_part );
+    const vehicle_part &vp = veh.part( locked_part );
     const std::string part_name = vp.name();
     const std::string &pid = vp.info().id.str();
     const int pry_req = ( pid.rfind( "hd", 0 ) == 0 || pid.rfind( "xl", 0 ) == 0 ) ? 3 : 2;
@@ -2005,26 +2006,64 @@ static void pry_locked_vehicle_part( Character &you, item &best_prying, const tr
         you.add_msg_if_player( m_info,
                                _( "You can't get sufficient leverage to pry open the %1$s with your %2$s." ),
                                part_name, best_prying.tname() );
-        you.mod_moves( -50 );
-        return;
-    }
-    if( !veh.handle_potential_theft( you ) ) {
         return;
     }
     map &here = get_map();
+    const character_action_guard lifetime( you );
+    const auto context = here.get_context_reference();
+    const tripoint_abs_ms origin = you.pos_abs();
+    const std::int64_t vehicle_id = veh.uid().get_value();
+    const point_rel_ms mount = vp.mount;
+    const vpart_id part_id = vp.info().id;
+    const item_location tool( you, &best_prying );
+    const std::string tool_name = best_prying.tname();
+    const int moves = to_moves<int>( 10_seconds );
+    if( !lifetime || !context || you.pos_abs() != origin ||
+        ( you.is_avatar() && !query_yn(
+              _( "Violently pry open the %1$s with your %2$s?  This costs %3$d action points, damages the vehicle and may trigger its alarm." ),
+              part_name, tool_name, moves ) ) ||
+        !lifetime || !context || you.pos_abs() != origin || !tool ||
+        tool->get_quality( qual_PRY ) < pry_req ) {
+        return;
+    }
+    const optional_vpart_position refreshed = here.veh_at( examp );
+    if( !refreshed || refreshed->vehicle().uid().get_value() != vehicle_id ||
+        !refreshed->vehicle().handle_potential_theft( you ) ||
+        !lifetime || !context || you.pos_abs() != origin || !tool ) {
+        return;
+    }
+    const optional_vpart_position current = here.veh_at( examp );
+    if( !current || current->vehicle().uid().get_value() != vehicle_id ||
+        locked_part >= current->vehicle().part_count() ) {
+        return;
+    }
+    vehicle &target = current->vehicle();
+    vehicle_part &door = target.part( locked_part );
+    if( door.removed || door.is_broken() || door.open || !door.locked ||
+        door.mount != mount || door.info().id != part_id ) {
+        return;
+    }
     you.add_msg_if_player( m_bad, _( "You violently pry open the %1$s using your %2$s!" ),
-                           part_name, best_prying.tname() );
-    if( veh.has_security_working( here ) ) {
-        veh.is_alarm_on = true;
+                           part_name, tool_name );
+    if( target.has_security_working( here ) ) {
+        target.is_alarm_on = true;
     }
     sounds::sound( examp, 20, sounds::sound_t::combat, _( "CRACK-SCRAPE!" ) );
     const int dmg = rng( 35, 85 );
-    veh.damage_direct( here, vp, dmg, damage_type_id( "bash" ) );
-    if( locked_part < veh.part_count() && !vp.removed && !vp.is_broken() ) {
-        vp.locked = false;
-        veh.open( here, locked_part );
+    you.mod_moves( -moves );
+    target.damage_direct( here, door, dmg, damage_type_id( "bash" ) );
+    if( !lifetime || !context ) {
+        return;
     }
-    you.mod_moves( -to_moves<int>( 10_seconds ) );
+    const optional_vpart_position remaining = here.veh_at( examp );
+    if( remaining && remaining->vehicle().uid().get_value() == vehicle_id &&
+        locked_part < remaining->vehicle().part_count() ) {
+        vehicle_part &part = remaining->vehicle().part( locked_part );
+        if( !part.removed && !part.is_broken() && part.mount == mount && part.info().id == part_id ) {
+            part.locked = false;
+            remaining->vehicle().open( here, locked_part );
+        }
+    }
 }
 
 void iexamine::locked_object( Character &you, const tripoint_bub_ms &examp )

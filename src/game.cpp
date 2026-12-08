@@ -7912,7 +7912,7 @@ void game::butcher( const std::optional<tripoint_bub_ms> &p )
         }
         if( !frozen_targets.empty() ) {
             kmenu.addentry( SHATTER_FROZEN, true, 'f',
-                            _( "Smash a nearby frozen creature (wield an ice axe, pickaxe or heavy bludgeon)" ) );
+                            _( "Smash a nearby frozen creature (wield a hammer, ice axe, pickaxe or heavy bludgeon)" ) );
         }
 
         size_t i = 0;
@@ -7983,11 +7983,22 @@ void game::butcher( const std::optional<tripoint_bub_ms> &p )
             uilist targets;
             targets.text = _( "Smash which frozen creature?" );
             for( std::size_t index = 0; index < frozen_targets.size(); ++index ) {
-                targets.addentry( index, true, MENU_AUTOASSIGN, frozen_targets[index].second );
+                const auto target = get_creature_tracker().find_by_uid( frozen_targets[index].first );
+                const int moves = target ? shatter_frozen_activity_actor::estimated_moves( u, *target ) : 0;
+                targets.addentry( index, moves > 0, MENU_AUTOASSIGN,
+                                  moves > 0 ? string_format( _( "%1$s (about %2$d action points)" ),
+                                          frozen_targets[index].second, moves ) :
+                                  string_format( _( "%s (your tool cannot break through its frozen armor)" ),
+                                                 frozen_targets[index].second ) );
             }
             targets.query();
             if( targets.ret >= 0 && static_cast<std::size_t>( targets.ret ) < frozen_targets.size() ) {
-                u.assign_activity( shatter_frozen_activity_actor( frozen_targets[targets.ret].first ) );
+                const std::int64_t uid = frozen_targets[targets.ret].first;
+                const auto target = get_creature_tracker().find_by_uid( uid );
+                const int moves = target ? shatter_frozen_activity_actor::estimated_moves( u, *target ) : 0;
+                if( moves > 0 ) {
+                    u.assign_activity( shatter_frozen_activity_actor( uid ) );
+                }
             }
             return;
         }

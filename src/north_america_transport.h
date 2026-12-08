@@ -42,6 +42,7 @@ bool draw_mapped_road( mapgendata &dat );
 std::vector<unsigned char> wide_highway_footprint( point_abs_omt origin, int width, int height,
         bool mapped, bool arterials );
 bool controlled_highway_at( point_abs_omt tile, bool city_streets );
+bool wide_highway_at( point_abs_omt tile, bool mapped, bool city_streets );
 bool highway_service_connection_at( point_abs_omt tile, bool city_streets );
 bool dry_road_site( point_abs_omt position );
 

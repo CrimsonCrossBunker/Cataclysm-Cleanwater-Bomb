@@ -16852,8 +16852,47 @@ bool shatter_frozen_activity_actor::has_tool( const Character &who )
     static const flag_id dig_tool( "DIG_TOOL" );
     const auto tool = who.get_wielded_item();
     return tool && ( tool->damage_melee( damage_bash ) >= 12 ||
+                     ( tool->get_quality( hammer ) >= 1 && tool->damage_melee( damage_bash ) >= 4 ) ||
                      ( tool->damage_melee( stab ) >= 10 &&
                        ( tool->get_quality( hammer ) >= 2 || tool->has_flag( dig_tool ) ) ) );
+}
+
+int shatter_frozen_activity_actor::strike_damage( const Character &who )
+{
+    const auto tool = who.get_wielded_item();
+    if( !tool || !has_tool( who ) ) {
+        return 0;
+    }
+    static const quality_id hammer( "HAMMER" );
+    static const damage_type_id stab( "stab" );
+    static const flag_id dig_tool( "DIG_TOOL" );
+    const bool pick = tool->damage_melee( stab ) >= 10 &&
+                      ( tool->get_quality( hammer ) >= 2 || tool->has_flag( dig_tool ) );
+    const double skill = who.get_skill_level( damage_bash->skill );
+    const double force = tool->damage_melee( damage_bash ) + who.get_str() +
+                         ( pick ? tool->damage_melee( stab ) : 0 );
+    return std::max( 1, static_cast<int>( std::lround( force * ( 1.0 + 0.05 * skill ) ) ) );
+}
+
+int shatter_frozen_activity_actor::strike_moves( const Character &who )
+{
+    const auto tool = who.get_wielded_item();
+    return tool ? std::max( 25, who.attack_speed( *tool ) ) : 0;
+}
+
+int shatter_frozen_activity_actor::estimated_moves( const Character &who, const monster &target )
+{
+    if( target.is_dead() || !target.is_weather_frozen() ) {
+        return 0;
+    }
+    const int force = strike_damage( who );
+    const int damage = static_cast<int>( ( force - target.get_armor_type( damage_bash,
+                                           bodypart_id( "torso" ) ) ) * ( target.is_deep_frozen() ? 1.5 : 1.2 ) );
+    if( force <= 0 || damage <= 0 ) {
+        return 0;
+    }
+    const int hits = std::max( 1, ( target.get_hp() + damage - 1 ) / damage );
+    return hits * strike_moves( who );
 }
 
 static void frozen_tool_failure( const Character &who )
@@ -16894,16 +16933,14 @@ void shatter_frozen_activity_actor::do_turn( player_activity &act, Character &wh
         act.set_to_null();
         return;
     }
-    const auto tool = who.get_wielded_item();
-    static const damage_type_id stab( "stab" );
-    const int force = tool->damage_melee( damage_bash ) + tool->damage_melee( stab ) + who.get_str();
+    const int force = strike_damage( who );
     damage_instance impact( damage_bash, force );
     const character_action_guard lifetime( who );
     const auto context = here.get_context_reference();
     const std::uint64_t generation = act.identity_generation();
     const auto previous_shatter = target->get_value( "frozen_shattered" );
     target->set_value( "frozen_shattered", "yes" );
-    who.mod_moves( -100 );
+    who.mod_moves( -strike_moves( who ) );
     who.mod_stamina( -100 );
     const dealt_damage_instance dealt = target->deal_damage( &who,
                                         bodypart_id( "torso" ), impact );
