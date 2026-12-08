@@ -366,7 +366,9 @@ void draw_habitat_cover( mapgendata &dat, const habitat &entry, habitat_surface 
                     continue;
                 }
             }
-            if( original.has_flag( ter_furn_flag::TFLAG_SWIMMABLE ) ||
+            if( original.has_flag( ter_furn_flag::TFLAG_ROAD ) ||
+                original.has_flag( ter_furn_flag::TFLAG_RAIL ) ||
+                original.has_flag( ter_furn_flag::TFLAG_SWIMMABLE ) ||
                 original.has_flag( ter_furn_flag::TFLAG_WALL ) ||
                 original.has_flag( ter_furn_flag::TFLAG_NO_FLOOR ) ) {
                 continue;

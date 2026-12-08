@@ -39,6 +39,7 @@
 #include "north_america_elevation.h"
 #include "omdata.h"
 #include "overmap.h"
+#include "overmap_location.h"
 #include "overmapbuffer.h"
 #include "path_info.h"
 #include "point.h"
@@ -70,6 +71,8 @@ static const oter_type_str_id oter_type_bridge_road( "bridge_road" );
 static const oter_type_str_id oter_type_bridgehead_ground( "bridgehead_ground" );
 static const oter_type_str_id oter_type_bridgehead_ramp( "bridgehead_ramp" );
 static const oter_type_str_id oter_type_road( "road" );
+
+static const overmap_location_id overmap_location_land( "land" );
 
 static const overmap_special_id overmap_special_Gas_Station( "Gas Station" );
 static const overmap_special_id overmap_special_Rest_Area( "Rest_Area" );
@@ -1088,6 +1091,29 @@ static void visit_wide_routes( point_abs_omt origin, int width, int height, bool
     }
 }
 
+static double highway_tile_distance( const wide_route &route, const highway_stroke &stroke,
+                                     point tile )
+{
+    const point low = tile * road_span;
+    const point high = low + point( road_span, road_span );
+    if( clip_highway_stroke( route, stroke, low, high ) ) {
+        return 0.0;
+    }
+    const auto endpoint_distance = [low, high]( point endpoint ) {
+        return std::hypot( endpoint.x - std::clamp( endpoint.x, low.x, high.x ),
+                           endpoint.y - std::clamp( endpoint.y, low.y, high.y ) );
+    };
+    double distance = std::min( endpoint_distance( route.begin ), endpoint_distance( route.end ) );
+    // Project the corners themselves: projecting the tile center can miss diagonal shoulders.
+    for( const point &corner : {
+             low, point( low.x, high.y ), point( high.x, low.y ), high
+         } ) {
+        const point offset = corner - route.begin;
+        distance = std::min( distance, highway_distance( stroke, offset.x, offset.y ) );
+    }
+    return distance;
+}
+
 static std::vector<unsigned char> highway_footprint( point_abs_omt origin, int width, int height,
         bool mapped, bool arterials, bool controlled_only )
 {
@@ -1108,13 +1134,7 @@ static std::vector<unsigned char> highway_footprint( point_abs_omt origin, int w
                  row <= std::min( height - 1, local.y + offset ); ++row ) {
                 for( int column = std::max( 0, local.x - offset );
                      column <= std::min( width - 1, local.x + offset ); ++column ) {
-                    const point from_start = ( first + point( column, row ) ) * road_span +
-                                             point( SEEX, SEEY ) - route.begin;
-                    const double along = std::clamp( from_start.x * stroke.east +
-                                                     from_start.y * stroke.south, 0.0, stroke.length );
-                    const double east = std::max( 0.0, std::abs( from_start.x - along * stroke.east ) - SEEX );
-                    const double south = std::max( 0.0, std::abs( from_start.y - along * stroke.south ) - SEEY );
-                    if( east * east + south * south < corridor * corridor ) {
+                    if( highway_tile_distance( route, stroke, first + point( column, row ) ) < corridor ) {
                         unsigned char &cell = result[row * width + column];
                         const unsigned eff_lanes = ( route.ramp || route.auxiliary ) ?
                                                    std::max<unsigned>( 3U, route.lanes ) : route.lanes;
@@ -1141,20 +1161,28 @@ std::vector<unsigned char> wide_highway_footprint( point_abs_omt origin, int wid
     return highway_footprint( origin, width, height, mapped, arterials, false );
 }
 
-bool controlled_highway_at( point_abs_omt tile, bool city_streets )
+static unsigned char highway_footprint_at( point_abs_omt tile, bool mapped, bool city_streets,
+        bool controlled_only )
 {
     constexpr int side = 64;
     const point bucket = divide_xy_round_to_minus_infinity( tile.raw(), side ) * side;
-    const tripoint key( bucket, city_streets ? 1 : 0 );
+    const tripoint key( bucket, ( mapped ? 1 : 0 ) | ( city_streets ? 2 : 0 ) |
+                        ( controlled_only ? 4 : 0 ) );
     static lru_cache<tripoint, std::shared_ptr<const std::vector<unsigned char>>> cache;
     auto cells = cache.get( key, {} );
     if( !cells ) {
         cells = std::make_shared<const std::vector<unsigned char>>(
-                    highway_footprint( point_abs_omt( bucket ), side, side, true, city_streets, true ) );
+                    highway_footprint( point_abs_omt( bucket ), side, side, mapped, city_streets,
+                                       controlled_only ) );
         cache.insert( 512, key, cells );
     }
     const point local = tile.raw() - bucket;
-    return ( *cells )[local.y * side + local.x] != 0;
+    return ( *cells )[local.y * side + local.x];
+}
+
+bool controlled_highway_at( point_abs_omt tile, bool city_streets )
+{
+    return highway_footprint_at( tile, true, city_streets, true ) != 0;
 }
 
 bool highway_service_connection_at( point_abs_omt tile, bool city_streets )
@@ -5199,10 +5227,30 @@ void place_wide_highway_surface( mapgendata &dat )
                                   above->get_type_id() == oter_type_atlas_raised_bridge_deck;
     const bool highway_flank = terrain == oter_atlas_highway_north_south ||
                                terrain == oter_atlas_highway_east_west;
-    const bool field_corridor = terrain->get_type_id().str() == "field" &&
-                                !overmap_buffer.overmap_special_at( dat.pos() );
-    if( !ordinary_road && !highway_flank && !field_corridor ) {
+    const bool natural_corridor = !ordinary_road && !highway_flank && !terrain->is_water() &&
+                                  !overmap_buffer.overmap_special_at( dat.pos() ) &&
+                                  ( overmap_location_land->test( terrain ) ||
+                                    terrain->get_type_id().str().compare( 0, 9, "na_biome_" ) == 0 );
+    if( !ordinary_road && !highway_flank && !natural_corridor ) {
         return;
+    }
+    const bool mapped = dat.region.place_roads || dat.region.overmap_highway.has_value();
+    const bool arterials = dat.region.city_spec && dat.region.get_settings_city().city_size > 0;
+    if( natural_corridor ) {
+        bool near_highway = false;
+        if( mapped || arterials ) {
+            // Include neighboring tiles for the embankment skirt without querying bridge grades
+            // throughout every forest or native habitat.
+            for( int y = -1; y <= 1 && !near_highway; ++y ) {
+                for( int x = -1; x <= 1 && !near_highway; ++x ) {
+                    near_highway = highway_footprint_at( dat.pos().xy() + point( x, y ), mapped,
+                                                         arterials, false ) != 0;
+                }
+            }
+        }
+        if( !near_highway ) {
+            return;
+        }
     }
     struct lane_sample {
         unsigned lanes = 0;
@@ -5222,8 +5270,6 @@ void place_wide_highway_surface( mapgendata &dat )
     std::array<double, road_span *road_span> grade_sum{};
     std::array<double, road_span *road_span> grade_weight{};
     const point halo( wide_highway_halo, wide_highway_halo );
-    const bool mapped = dat.region.place_roads || dat.region.overmap_highway.has_value();
-    const bool arterials = dat.region.city_spec && dat.region.get_settings_city().city_size > 0;
     const road_cell road = ordinary_road ? road_network( dat.pos().xy(), 1, 1 ).front() : road_cell{};
     const std::size_t wide_links = ( arterials ? road.arterial_connections : 0 ) |
                                    ( mapped ? road.mapped_wide_connections : 0 );
@@ -5369,7 +5415,7 @@ void place_wide_highway_surface( mapgendata &dat )
                                    wide_links == 0;
     const bool had_bridge_connection = ( found && !had_wide_route ) || had_ramp_outlet;
     if( !found && !has_embankment && !road_end_clean && !superseded_corner &&
-        ( ordinary_road || field_corridor ) &&
+        ( ordinary_road || natural_corridor ) &&
         !( bridge_grades && !bridge_grades->candidates.empty() ) ) {
         return;
     }
@@ -5391,18 +5437,18 @@ void place_wide_highway_surface( mapgendata &dat )
                ground_ter->has_flag( ter_furn_flag::TFLAG_DIGGABLE );
     };
     const auto is_sidewalk_verge = [&is_verge_open_ground, &is_natural_verge,
-                           field_corridor]( const ter_id ground_ter ) {
+                           natural_corridor]( const ter_id ground_ter ) {
         if( is_natural_verge( ground_ter ) ) {
             return true;
         }
-        return field_corridor && is_verge_open_ground( ground_ter ) &&
+        return natural_corridor && is_verge_open_ground( ground_ter ) &&
                ( ground_ter->has_flag( ter_furn_flag::TFLAG_SHRUB ) ||
                  ground_ter->has_flag( ter_furn_flag::TFLAG_TREE ) ||
                  ground_ter->has_flag( ter_furn_flag::TFLAG_YOUNG ) ||
                  ground_ter->has_flag( ter_furn_flag::TFLAG_FLOWER ) );
     };
     if( !had_wide_route && !had_bridge_connection && !road_end_clean && !superseded_corner &&
-        ( ordinary_road || field_corridor ) ) {
+        ( ordinary_road || natural_corridor ) ) {
         if( street_underpass && bridge_grades && !bridge_grades->candidates.empty() ) {
             // draw_wide_bridge already generated and graded this underpass tile.
             return;
@@ -5439,7 +5485,7 @@ void place_wide_highway_surface( mapgendata &dat )
     }
     visit_local_road_routes( dat.pos().xy() - halo, 2 * halo.x + 1, 2 * halo.y + 1,
                              mapped, arterials, true, sample_route );
-    if( !field_corridor && ordinary_road ) {
+    if( !natural_corridor && ordinary_road ) {
         const point center = dat.pos().xy().raw() * road_span + point( SEEX, SEEY );
         int local_count = 0;
         for( const om_direction::type dir : om_direction::all ) {
@@ -5567,7 +5613,7 @@ void place_wide_highway_surface( mapgendata &dat )
                 const bool verge = urban ? is_sidewalk_verge( ground ) : is_natural_verge( ground );
                 if( urban && verge ) {
                     dat.m.ter_set( pos, ter_t_sidewalk.id() );
-                    if( ( clean_vanilla_road || field_corridor ) && dat.m.has_furn( pos ) &&
+                    if( ( clean_vanilla_road || natural_corridor ) && dat.m.has_furn( pos ) &&
                         dat.m.furn( pos ) != furn_f_street_light ) {
                         dat.m.furn_set( pos, furn_str_id::NULL_ID().id() );
                     }
@@ -5605,7 +5651,7 @@ void place_wide_highway_surface( mapgendata &dat )
             if( ramp >= 0 && ramp < 2 && !( sample.controlled_access && paint_stripe < 2 ) ) {
                 pavement = ( ramp < 1 ? ter_t_ramp_up_low : ter_t_ramp_up_high ).id();
             }
-            if( ( sample.controlled_access || clean_vanilla_road || field_corridor ) ?
+            if( ( sample.controlled_access || clean_vanilla_road || natural_corridor ) ?
                 dat.m.has_furn( pos ) : dat.m.furn( pos ) == furn_f_street_light ) {
                 dat.m.furn_set( pos, furn_str_id::NULL_ID().id() );
             }
