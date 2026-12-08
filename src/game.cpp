@@ -7997,14 +7997,7 @@ void game::butcher( const std::optional<tripoint_bub_ms> &p )
                 const auto target = get_creature_tracker().find_by_uid( uid );
                 const int moves = target ? shatter_frozen_activity_actor::estimated_moves( u, *target ) : 0;
                 if( moves > 0 ) {
-                    const character_action_guard lifetime( u );
-                    const auto context = here.get_context_reference();
-                    const tripoint_abs_ms origin = u.pos_abs();
-                    if( query_yn( _( "Smash the frozen %1$s with your %2$s?  Estimated cost: %3$d action points." ),
-                                  target->name(), u.get_wielded_item()->tname(), moves ) &&
-                        lifetime && context && u.pos_abs() == origin ) {
-                        u.assign_activity( shatter_frozen_activity_actor( uid ) );
-                    }
+                    u.assign_activity( shatter_frozen_activity_actor( uid ) );
                 }
             }
             return;
