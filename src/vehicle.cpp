@@ -1523,7 +1523,7 @@ bool vehicle::is_tile_cargo_locked_from( const map &here, const tripoint_bub_ms 
             const std::string &id_str = vpi.id.str();
             const bool is_lid = id_str.find( "trunk" ) != std::string::npos ||
                                 id_str.find( "hatch" ) != std::string::npos ||
-                                id_str == "door_shutter" ||
+                                string_starts_with( id_str, "door_shutter" ) ||
                                 vpi.has_flag( "ENGINE_HOOD" );
             if( is_lid ) {
                 if( !has_broken_window_for_part( idx ) ) {
@@ -1557,8 +1557,10 @@ bool vehicle::is_tile_cargo_locked_from( const map &here, const tripoint_bub_ms 
                 continue;
             }
             const std::string &lid_id = lid.info().id.str();
-            if( lid_id != "door_trunk" && lid_id != "hddoor_trunk" &&
-                lid_id != "hatchback_trunk" && lid_id != "door_shutter" ) {
+            if( !string_starts_with( lid_id, "door_trunk" ) &&
+                !string_starts_with( lid_id, "hddoor_trunk" ) &&
+                !string_starts_with( lid_id, "hatchback_trunk" ) &&
+                !string_starts_with( lid_id, "door_shutter" ) ) {
                 continue;
             }
             if( std::abs( lid.mount.x() - trunk_mount.x() ) <= max_gap &&

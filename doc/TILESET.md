@@ -806,11 +806,12 @@ Vehicles with `"grid_scale": 8` place parts in 1/8-tile local units (a full worl
 
 #### 1. Sprite Lookup Priority
 When rendering a part `<id>` with variant `<variant>` on a sub-tile vehicle, 2D tilesets check IDs in this order:
-1. Dedicated sub-tile override (no `looks_like` fallback):
+1. Dedicated sub-tile override for the current part:
    `vp_subtile_<id>_<variant>` -> right-to-left `_` variant truncation -> `vp_subtile_<id>`
-2. Standard vehicle-part lookup (with `looks_like` fallback):
-   `vp_<id>_<variant>` -> right-to-left `_` variant truncation -> `vp_<id>` -> `vp_<looks_like>` -> `<looks_like>`
-3. Multitile states (`"multitile": true`, `additional_tiles`): `"open"`, `"broken"`.
+2. Standard vehicle-part artwork for the current part:
+   `vp_<id>_<variant>` -> right-to-left `_` variant truncation -> `vp_<id>`
+3. Repeat steps 1 and 2 along the part's `looks_like` chain, preserving the variant. If no vehicle-part entry exists, the standard lookup can still use bare `looks_like` IDs and furniture artwork.
+4. For `open` and `broken`, search the same chain for an entry with the requested state in `additional_tiles` (`"multitile": true`). A closed-only override does not hide inherited state artwork. If no `open` artwork exists, omit the open panel instead of drawing its closed appearance. Broken parts without state artwork keep the normal fallback.
 
 Use `vp_subtile_<id>` when you want to keep classic `1x1` (`vp_<id>`) artwork unchanged while providing dedicated sub-tile sprites. Parts flagged `VEHICLE_SHELL` (e.g. `shell_sedan`, `shell_commercial`) are skipped unless the tileset explicitly defines `vp_subtile_<id>` or `vp_<id>` without relying on `looks_like`.
 
@@ -898,6 +899,41 @@ Front trunks combine the cargo compartment and its lid in one installable part. 
 | `xlfrunk` | `vp_subtile_xlfrunk` | `vp_xlfrunk` | `xlhood` | `[4, 4]` | 50 L |
 
 Use the hood example above with `"id": "vp_subtile_frunk"` (or the other IDs) and front-luggage-lid artwork. Define `open` and `broken` in `additional_tiles`; variant IDs such as `vp_subtile_xlfrunk_cover_left` work too. Closed artwork falls back to the matching hood. Open/broken states also fall back through the hood's artwork chain, so a tileset can add front trunk graphics independently without duplicating all hood sprites. Keep raised lids centered on their own hinges and leave the exposed luggage well transparent. These entries receive body paint and are captured with their state and geometry in map memory.
+
+#### Fitted Windshield and Tailgate Artwork
+
+The following part IDs provide 5/8- and 7/8-tile panel widths. Each has dedicated `vp_subtile_<part_id>` and standard `vp_<part_id>` hooks, with the variant and state lookup described above. Existing packs can reuse the original family's artwork through `looks_like`; new artwork is optional.
+
+| Part IDs | `looks_like` family | Footprints `[length, width]` |
+| --- | --- | --- |
+| `windshield_5`, `windshield_7` | `windshield` | `[2, 5]`, `[2, 7]` |
+| `reinforced_windshield_5`, `reinforced_windshield_7` | `reinforced_windshield` | `[2, 5]`, `[2, 7]` |
+| `door_trunk_5`, `door_trunk_7` | `door_trunk` | `[3, 5]`, `[3, 7]` |
+| `hddoor_trunk_5`, `hddoor_trunk_7` | `hddoor_trunk` | `[3, 5]`, `[3, 7]` |
+| `hatchback_trunk_5`, `hatchback_trunk_7` | `hatchback_trunk` | `[4, 5]`, `[4, 7]` |
+| `door_shutter_5`, `door_shutter_7` | `door_shutter` | `[2, 5]`, `[2, 7]` |
+| `door_trunk_glass_5`, `door_trunk_glass_7` | `door_trunk_glass` | `[3, 5]`, `[3, 7]` |
+| `hddoor_trunk_glass_5`, `hddoor_trunk_glass_7` | `hddoor_trunk_glass` | `[3, 5]`, `[3, 7]` |
+
+For example, `door_trunk_7` can use `vp_subtile_door_trunk_7_horizontal_front` or `vp_door_trunk_7_horizontal_front`. Without either override, it can reuse `vp_subtile_door_trunk_horizontal_front` or `vp_door_trunk_horizontal_front`, progressively shorter variants, and the base family entries. Glazed tailgates first try their own glazed family before its inherited hatchback artwork.
+
+```jsonc
+{
+  "id": "vp_subtile_door_trunk_7",
+  "fg": "wide_tailgate_closed_north",
+  "rotates": true,
+  "multitile": true,
+  "subtile_scale": true,
+  "additional_tiles": [
+    { "id": "open", "fg": "wide_tailgate_open_north" },
+    { "id": "broken", "fg": "wide_tailgate_broken_north" }
+  ]
+}
+```
+
+Tailgates and shutters use `open` and `broken`; windshields use `broken`. Keep directional variants such as `cover_left`, `cover_right`, `horizontal_front` and `horizontal_rear` consistent with the original family. Use North-up art around each panel's own mounting pivot. Leave the open luggage well transparent, and set `subtile_scale: false` on artwork already proportioned for its footprint. Automatic scaling otherwise uses the fitted part's effective dimensions, even when borrowing an original family's sprite.
+
+The fitted parts retain the existing rotation, background/foreground passes, roof visibility, paint tinting and semantic layer offsets. `vehicle_z_order` and `subtile_scale` come from the selected artwork and state, including inherited artwork, in both live rendering and map memory. These texture hooks do not change saved vehicle mounts or collision geometry.
 
 #### Body Shell Artwork
 

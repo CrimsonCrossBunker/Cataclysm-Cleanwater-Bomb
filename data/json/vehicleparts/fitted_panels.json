@@ -1,0 +1,157 @@
+[
+  {
+    "id": "windshield_5",
+    "copy-from": "windshield",
+    "type": "vehicle_part",
+    "name": { "str": "narrow windshield" },
+    "looks_like": "windshield",
+    "sub_size": [ 2, 5 ],
+    "requirements": {
+      "repair": { "skills": [ [ "mechanics", 1 ] ], "time": "15 m", "using": [ [ "glue_strong", 8 ] ] }
+    }
+  },
+  {
+    "id": "windshield_7",
+    "copy-from": "windshield_5",
+    "type": "vehicle_part",
+    "name": { "str": "wide windshield" },
+    "looks_like": "windshield",
+    "sub_size": [ 2, 7 ]
+  },
+  {
+    "id": "reinforced_windshield_5",
+    "copy-from": "reinforced_windshield",
+    "type": "vehicle_part",
+    "name": { "str": "narrow reinforced windshield" },
+    "looks_like": "reinforced_windshield",
+    "sub_size": [ 2, 5 ],
+    "requirements": {
+      "repair": { "skills": [ [ "mechanics", 2 ] ], "time": "20 m", "using": [ [ "glue_strong", 8 ] ] }
+    }
+  },
+  {
+    "id": "reinforced_windshield_7",
+    "copy-from": "reinforced_windshield_5",
+    "type": "vehicle_part",
+    "name": { "str": "wide reinforced windshield" },
+    "looks_like": "reinforced_windshield",
+    "sub_size": [ 2, 7 ]
+  },
+  {
+    "id": "door_trunk_5",
+    "copy-from": "door_trunk",
+    "type": "vehicle_part",
+    "name": { "str": "narrow trunk door" },
+    "looks_like": "door_trunk",
+    "sub_size": [ 3, 5 ]
+  },
+  {
+    "id": "door_trunk_7",
+    "copy-from": "door_trunk",
+    "type": "vehicle_part",
+    "name": { "str": "wide trunk door" },
+    "looks_like": "door_trunk",
+    "sub_size": [ 3, 7 ]
+  },
+  {
+    "id": "hddoor_trunk_5",
+    "copy-from": "hddoor_trunk",
+    "type": "vehicle_part",
+    "name": { "str": "narrow heavy-duty trunk door" },
+    "looks_like": "hddoor_trunk",
+    "sub_size": [ 3, 5 ]
+  },
+  {
+    "id": "hddoor_trunk_7",
+    "copy-from": "hddoor_trunk",
+    "type": "vehicle_part",
+    "name": { "str": "wide heavy-duty trunk door" },
+    "looks_like": "hddoor_trunk",
+    "sub_size": [ 3, 7 ]
+  },
+  {
+    "id": "hatchback_trunk_5",
+    "copy-from": "hatchback_trunk",
+    "type": "vehicle_part",
+    "name": { "str": "narrow hatchback trunk" },
+    "looks_like": "hatchback_trunk",
+    "sub_size": [ 4, 5 ],
+    "requirements": {
+      "repair": {
+        "skills": [ [ "mechanics", 2 ] ],
+        "time": "20 m",
+        "using": [ [ "repair_welding_lc_steel", 1 ], [ "glue_strong", 8 ] ]
+      }
+    }
+  },
+  {
+    "id": "hatchback_trunk_7",
+    "copy-from": "hatchback_trunk_5",
+    "type": "vehicle_part",
+    "name": { "str": "wide hatchback trunk" },
+    "looks_like": "hatchback_trunk",
+    "sub_size": [ 4, 7 ]
+  },
+  {
+    "id": "door_shutter_5",
+    "copy-from": "door_shutter",
+    "type": "vehicle_part",
+    "name": { "str": "narrow shutter door" },
+    "looks_like": "door_shutter",
+    "sub_size": [ 2, 5 ]
+  },
+  {
+    "id": "door_shutter_7",
+    "copy-from": "door_shutter",
+    "type": "vehicle_part",
+    "name": { "str": "wide shutter door" },
+    "looks_like": "door_shutter",
+    "sub_size": [ 2, 7 ]
+  },
+  {
+    "id": "door_trunk_glass_5",
+    "copy-from": "door_trunk_glass",
+    "type": "vehicle_part",
+    "name": { "str": "narrow glazed tailgate" },
+    "looks_like": "door_trunk_glass",
+    "sub_size": [ 3, 5 ],
+    "requirements": {
+      "repair": {
+        "skills": [ [ "mechanics", 3 ] ],
+        "time": "20 m",
+        "using": [ [ "repair_welding_lc_steel", 2 ], [ "glue_strong", 8 ] ]
+      }
+    }
+  },
+  {
+    "id": "door_trunk_glass_7",
+    "copy-from": "door_trunk_glass_5",
+    "type": "vehicle_part",
+    "name": { "str": "wide glazed tailgate" },
+    "looks_like": "door_trunk_glass",
+    "sub_size": [ 3, 7 ]
+  },
+  {
+    "id": "hddoor_trunk_glass_5",
+    "copy-from": "hddoor_trunk_glass",
+    "type": "vehicle_part",
+    "name": { "str": "narrow heavy-duty glazed tailgate" },
+    "looks_like": "hddoor_trunk_glass",
+    "sub_size": [ 3, 5 ],
+    "requirements": {
+      "repair": {
+        "skills": [ [ "mechanics", 3 ] ],
+        "time": "20 m",
+        "using": [ [ "repair_welding_lc_steel", 4 ], [ "glue_strong", 8 ] ]
+      }
+    }
+  },
+  {
+    "id": "hddoor_trunk_glass_7",
+    "copy-from": "hddoor_trunk_glass_5",
+    "type": "vehicle_part",
+    "name": { "str": "wide heavy-duty glazed tailgate" },
+    "looks_like": "hddoor_trunk_glass",
+    "sub_size": [ 3, 7 ]
+  }
+]

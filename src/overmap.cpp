@@ -3010,14 +3010,7 @@ void overmap::place_atlas_roads( const std::vector<north_america::road_cell> &ne
                         break;
                     }
                 }
-                const bool has_mapped_wide = mapped_highways &&
-                                             network[row * OMAPX + column].mapped_wide_connections != 0;
-                const tripoint_om_omt parent_pos = position + ( vertical ? tripoint::west : tripoint::north );
-                const bool active_flank_parent = inbounds( parent_pos ) &&
-                                                 ( ter( parent_pos )->is_road() ||
-                                                   ter( parent_pos )->has_flag( oter_flags::bridge ) );
-                if( !bridgehead && !ter( position )->is_road() && can_build_street( position ) &&
-                    ( has_mapped_wide || cell >= 12 || active_flank_parent ) ) {
+                if( !bridgehead && !ter( position )->is_road() && can_build_street( position ) ) {
                     ter_set( position, north_america::wide_highway_flank( vertical ) );
                 }
             }
