@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://docs.crimsoncrossbunker.org/schemas/contract-inventory-v1.json",
-  "title": "CCB JSON and EOC contract inventory",
+  "title": "CCB JSON object-type contract inventory",
   "type": "object",
   "required": [
     "$schema",
@@ -9,6 +9,7 @@
     "inventory_kind",
     "source",
     "summary",
+    "policy",
     "entries"
   ],
   "properties": {
@@ -20,11 +21,7 @@
       "const": 1
     },
     "inventory_kind": {
-      "enum": [
-        "json_object_types",
-        "eoc_conditions",
-        "eoc_effects"
-      ]
+      "const": "json_object_types"
     },
     "source": {
       "$ref": "#/$defs/source"
@@ -54,49 +51,14 @@
         "type": "string"
       }
     },
-    "global_contract": {
-      "$ref": "#/$defs/eoc_global_contract"
-    },
     "entries": {
       "type": "array",
-      "minItems": 1
-    }
-  },
-  "allOf": [
-    {
-      "if": {
-        "properties": {
-          "inventory_kind": {
-            "const": "json_object_types"
-          }
-        }
-      },
-      "then": {
-        "required": [
-          "policy"
-        ],
-        "properties": {
-          "entries": {
-            "items": {
-              "$ref": "#/$defs/json_entry"
-            }
-          }
-        }
-      },
-      "else": {
-        "required": [
-          "global_contract"
-        ],
-        "properties": {
-          "entries": {
-            "items": {
-              "$ref": "#/$defs/eoc_entry"
-            }
-          }
-        }
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/json_entry"
       }
     }
-  ],
+  },
   "additionalProperties": false,
   "$defs": {
     "source": {
@@ -130,22 +92,6 @@
         "registrations": {
           "type": "string",
           "minLength": 1
-        },
-        "parser": {
-          "type": "string",
-          "minLength": 1
-        },
-        "variable_parser": {
-          "type": "string",
-          "minLength": 1
-        },
-        "object_parser": {
-          "type": "string",
-          "minLength": 1
-        },
-        "string_parser": {
-          "type": "string",
-          "minLength": 1
         }
       },
       "additionalProperties": false
@@ -171,70 +117,6 @@
           "minLength": 1
         }
       },
-      "additionalProperties": false
-    },
-    "eoc_global_contract": {
-      "type": "object",
-      "required": [
-        "parser_order",
-        "variable_scopes",
-        "value_helpers"
-      ],
-      "properties": {
-        "parser_order": {
-          "const": "first matching parser wins"
-        },
-        "unknown_object_condition": {
-          "type": "string",
-          "minLength": 1
-        },
-        "unknown_string_condition": {
-          "type": "string",
-          "minLength": 1
-        },
-        "accepted_effect_container_shapes": {
-          "type": "array",
-          "minItems": 1,
-          "items": {
-            "type": "string"
-          },
-          "uniqueItems": true
-        },
-        "unknown_effect": {
-          "type": "string",
-          "minLength": 1
-        },
-        "variable_scopes": {
-          "type": "array",
-          "minItems": 1,
-          "items": {
-            "type": "string"
-          },
-          "uniqueItems": true
-        },
-        "value_helpers": {
-          "type": "array",
-          "minItems": 1,
-          "items": {
-            "type": "string"
-          },
-          "uniqueItems": true
-        }
-      },
-      "anyOf": [
-        {
-          "required": [
-            "unknown_object_condition",
-            "unknown_string_condition"
-          ]
-        },
-        {
-          "required": [
-            "accepted_effect_container_shapes",
-            "unknown_effect"
-          ]
-        }
-      ],
       "additionalProperties": false
     },
     "data_reference": {
@@ -281,7 +163,7 @@
             "properties": {
               "path": {
                 "type": "string",
-                "pattern": "^doc/JSON/"
+                "minLength": 1
               },
               "line": {
                 "type": "integer",
@@ -636,369 +518,6 @@
           }
         }
       ],
-      "additionalProperties": false
-    },
-    "classification_block": {
-      "type": "object",
-      "required": [
-        "status",
-        "items"
-      ],
-      "properties": {
-        "status": {
-          "enum": [
-            "unclassified",
-            "partial",
-            "complete",
-            "not_applicable"
-          ]
-        },
-        "items": {
-          "type": "array",
-          "items": {
-            "oneOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "object"
-              }
-            ]
-          }
-        },
-        "note": {
-          "type": "string",
-          "minLength": 1
-        }
-      },
-      "additionalProperties": false
-    },
-    "variable_contract": {
-      "type": "object",
-      "required": [
-        "status",
-        "scopes",
-        "known_global_scopes"
-      ],
-      "properties": {
-        "status": {
-          "enum": [
-            "unclassified",
-            "partial",
-            "complete",
-            "not_applicable"
-          ]
-        },
-        "scopes": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          },
-          "uniqueItems": true
-        },
-        "known_global_scopes": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          },
-          "uniqueItems": true
-        },
-        "note": {
-          "type": "string",
-          "minLength": 1
-        }
-      },
-      "additionalProperties": false
-    },
-    "context_contract": {
-      "type": "object",
-      "required": [
-        "status",
-        "requirements"
-      ],
-      "properties": {
-        "status": {
-          "enum": [
-            "unclassified",
-            "partial",
-            "complete",
-            "not_applicable"
-          ]
-        },
-        "requirements": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          },
-          "uniqueItems": true
-        },
-        "note": {
-          "type": "string",
-          "minLength": 1
-        }
-      },
-      "additionalProperties": false
-    },
-    "eoc_entry": {
-      "type": "object",
-      "required": [
-        "key",
-        "syntaxes",
-        "accepted_json_shapes",
-        "handlers",
-        "aliases",
-        "parser_registrations",
-        "parameters",
-        "value_types",
-        "defaults",
-        "nesting",
-        "talker_semantics",
-        "variables",
-        "context",
-        "contract_status",
-        "contract_kind",
-        "example_evidence",
-        "documentation"
-      ],
-      "properties": {
-        "key": {
-          "type": "string",
-          "minLength": 1
-        },
-        "syntaxes": {
-          "type": "array",
-          "minItems": 1,
-          "items": {
-            "type": "string",
-            "minLength": 1
-          },
-          "uniqueItems": true
-        },
-        "accepted_json_shapes": {
-          "type": "array",
-          "minItems": 1,
-          "items": {
-            "type": "string",
-            "minLength": 1
-          },
-          "uniqueItems": true
-        },
-        "handlers": {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "minLength": 1
-          },
-          "uniqueItems": true
-        },
-        "aliases": {
-          "type": "array",
-          "minItems": 1,
-          "items": {
-            "type": "string",
-            "minLength": 1
-          },
-          "uniqueItems": true
-        },
-        "parser_registrations": {
-          "type": "array",
-          "minItems": 1,
-          "items": {
-            "type": "object",
-            "required": [
-              "registration_order",
-              "alias_role",
-              "alias_group",
-              "source"
-            ],
-            "properties": {
-              "registration_order": {
-                "type": "integer",
-                "minimum": -1
-              },
-              "alias_role": {
-                "enum": [
-                  "alpha",
-                  "beta",
-                  "special"
-                ]
-              },
-              "alias_group": {
-                "type": "array",
-                "minItems": 1,
-                "items": {
-                  "type": "string",
-                  "minLength": 1
-                }
-              },
-              "registration_kind": {
-                "enum": [
-                  "static_map",
-                  "explicit_branch"
-                ]
-              },
-              "source": {
-                "$ref": "#/$defs/source_reference"
-              }
-            },
-            "additionalProperties": false
-          }
-        },
-        "parameters": {
-          "$ref": "#/$defs/classification_block"
-        },
-        "value_types": {
-          "$ref": "#/$defs/classification_block"
-        },
-        "defaults": {
-          "$ref": "#/$defs/classification_block"
-        },
-        "nesting": {
-          "type": "object",
-          "required": [
-            "status",
-            "allows"
-          ],
-          "properties": {
-            "status": {
-              "enum": [
-                "unclassified",
-                "partial",
-                "complete",
-                "not_applicable"
-              ]
-            },
-            "allows": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              },
-              "uniqueItems": true
-            }
-          },
-          "additionalProperties": false
-        },
-        "talker_semantics": {
-          "type": "object",
-          "required": [
-            "status",
-            "talkers",
-            "note"
-          ],
-          "properties": {
-            "status": {
-              "enum": [
-                "unknown",
-                "legacy_alpha_beta_alias",
-                "partial",
-                "complete"
-              ]
-            },
-            "talkers": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              },
-              "uniqueItems": true
-            },
-            "note": {
-              "type": "string",
-              "minLength": 1
-            }
-          },
-          "additionalProperties": false
-        },
-        "variables": {
-          "$ref": "#/$defs/variable_contract"
-        },
-        "context": {
-          "$ref": "#/$defs/context_contract"
-        },
-        "contract_status": {
-          "enum": [
-            "partial",
-            "complete"
-          ]
-        },
-        "contract_kind": {
-          "enum": [
-            "condition",
-            "effect"
-          ]
-        },
-        "example_evidence": {
-          "type": "object",
-          "required": [
-            "status",
-            "occurrences",
-            "examples",
-            "confidence",
-            "note"
-          ],
-          "properties": {
-            "status": {
-              "enum": [
-                "lexical_candidate",
-                "not_found"
-              ]
-            },
-            "occurrences": {
-              "type": "integer",
-              "minimum": 0
-            },
-            "examples": {
-              "type": "array",
-              "maxItems": 1,
-              "items": {
-                "$ref": "#/$defs/data_reference"
-              }
-            },
-            "confidence": {
-              "const": "lexical_only"
-            },
-            "note": {
-              "type": "string",
-              "minLength": 1
-            }
-          },
-          "allOf": [
-            {
-              "if": {
-                "properties": {
-                  "status": {
-                    "const": "not_found"
-                  }
-                }
-              },
-              "then": {
-                "properties": {
-                  "occurrences": {
-                    "const": 0
-                  },
-                  "examples": {
-                    "maxItems": 0
-                  }
-                }
-              },
-              "else": {
-                "properties": {
-                  "occurrences": {
-                    "minimum": 1
-                  },
-                  "examples": {
-                    "minItems": 1,
-                    "maxItems": 1
-                  }
-                }
-              }
-            }
-          ],
-          "additionalProperties": false
-        },
-        "documentation": {
-          "$ref": "#/$defs/documentation"
-        }
-      },
       "additionalProperties": false
     }
   }

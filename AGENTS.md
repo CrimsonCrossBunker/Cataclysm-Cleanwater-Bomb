@@ -1,188 +1,48 @@
 # CCB agent instructions / CCB Agent 指南
 
-These instructions are intentionally useful offline.  Read the nearest nested
-`AGENTS.md` before changing files in a subsystem.  The nested file adds local
-rules and does not replace this file.
+Read the nearest nested `AGENTS.md` before changing files; nested files add local rules without replacing this file.
+修改任何子系统前先读取路径上最近的 `AGENTS.md`；子目录规则只补充本文件，不覆盖全局规则。
 
-本文件刻意保留离线可用的最小上下文。修改某个子系统前，先读取路径上最近的
-`AGENTS.md`；子目录规则只补充本文件，不覆盖全局规则。
+## 1. 4-Layer Architecture Wall (`L0–L3`) / 四层架构隔离墙
 
-## Sources of truth / 权威来源
+| Layer | Paths | Boundary | Read next |
+| --- | --- | --- | --- |
+| `L0` | `src/core/`, `src/protocol/` | Strong handles, `ChoiceSpec`, `DomainCommand`, zero gameplay/UI globals | `src/AGENTS.md` |
+| `L1` | `src/sim/`, `src/domains/`, `src/activities/` | `WorldRuntime&`, `ContentDatabase&`, `CommandDispatcher`, `IScriptHookRegistry` | `src/AGENTS.md` |
+| `L2` | `src/scripting/`, `src/session/` | Lua Platform v1 (`sol2`), `WorldSession`, replay, MP/Zeus/`dev_bridge` | `src/AGENTS.md` |
+| `L3` | `src/legacy_frontends/` | Quarantined SDL3/ImGui/audio shells (`CURSES`/`ImTui` frozen/retired) | `src/AGENTS.md` |
 
-- Runtime behaviour: C++/Java/Lua source and tests in this repository.
-- JSON/Lua/API contracts: schemas, LuaLS declarations, registrations,
-  checked-in generated inventories, and the accepted Lua-first architecture
-  contract plus its checked roadmap.
-- Build and validation: GitHub Actions, CMake, Makefile, Gradle, and repository
-  validation scripts.
-- Contribution and governance: this file, `CONTRIBUTING.md`, and
-  `GOVERNANCE.md`.
-- CCB-Docs explains and navigates these contracts.  If a page conflicts with a
-  repository contract, mark the page stale and fix it; do not change the
-  contract merely to match prose.
+Dependencies flow strictly downward (`L3 -> L2 -> L1 -> L0`).
+Never allow `g->`, `get_map()`, `get_avatar()`, blocking `uilist`/`popup`, `std::thread`, or UI headers inside `L0`/`L1`.
 
-- 运行时行为以本仓库源码和测试为准。
-- JSON、Lua 与 API 契约以 Schema、LuaLS 声明、注册信息、生成清单，以及已接受的
-  Lua-first 架构合同与受检路线图为准。
-- 构建和验证以 CI、CMake、Makefile、Gradle 与仓库验证脚本为准。
-- 贡献和治理以本文件、`CONTRIBUTING.md`、`GOVERNANCE.md` 为准。
-- CCB-Docs 负责解释和导航；与源码契约冲突时应标记文档过期并修正文档。
+## 2. Sole Build, Test & Scripting Authorities / 唯一构建、测试与脚本契约
 
-## Minimal project map / 最小项目地图
+- **Build**: `CMake + Ninja + CMakePresets.json` (`cmake --preset ...`, `cmake --build --preset ...`) is the sole build truth; legacy `Makefile` and `.vcxproj` are deprecated. See `build-scripts/AGENTS.md`.
+- **3-Tier Test Pyramid** (`ai/test-matrix.yml` & `tests/AGENTS.md`):
+  1. Tier 1: `tests/standalone/` (`<3s`, pure `L0`/`L1` + `sim_link_probe`).
+  2. Tier 2: `ccb_headless` (`--seed`/`--turns`/`--verify-only`), replay (`--replay-play`), & `.lua` tests.
+  3. Tier 3: `cata_test` / `cata_test-tiles` restricted to core cross-domain integration probes.
+- **Scripting**: `require("ccb")` (Lua Platform v1, `data/lua/types/ccb_platform_v1.d.lua`) is the sole supported scripting and content-extension API. EOC (`effect_on_condition`), `game.*`, and v5 APIs are retired and banned.
+- **Reporting**: Report only commands actually run, their exit status, and skipped scopes; never extrapolate unrun checks.
 
-| Path | Responsibility | Read next |
-| --- | --- | --- |
-| `src/` | C++ engine, gameplay, UI, native Lua bindings | `src/AGENTS.md` |
-| `data/` | Core JSON, bundled mods, Lua runtime data | `data/AGENTS.md` |
-| `tests/` | Catch2 regression and integration tests | `tests/AGENTS.md` |
-| `tools/` | Formatters, validators, maintenance tools | `tools/AGENTS.md` |
-| `android/` | Android Gradle project and Java/native integration | `android/AGENTS.md` |
-| `build-scripts/` | Packaging and platform build helpers | `build-scripts/AGENTS.md` |
-| `.github/` | CI, issue forms, PR automation | `.github/AGENTS.md` |
-| `doc/` | Legacy developer documentation awaiting classified migration | this file |
+## 3. Docs Routing & Modification Boundaries / 文档路由与修改边界
 
-The machine-readable map is `ai/project-map.yml`; validation routing is in
-`ai/test-matrix.yml`. The Lua architecture is in `data/lua/LUA_FIRST_PLATFORM.md`;
-the short goal and progress page is `data/lua/LUA_FIRST_EOC_WORKFLOW.md`.
-Platform v1 and `require("ccb")` are the only supported Lua behavior entrypoint.
-For Lua changes, implement the needed behavior and run focused checks for the
-changed code; do not require a 586-item audit for each task. Keep public
-interfaces, declarations, and generated references in sync.
+- **Docs Routing (`CCB-Docs`)**: Authoritative prose lives in `CCB-Docs` (`../CCB-Docs/docs/llms.txt` & `docs/ai/docs-chunks.jsonl` indexed by `doc_id`, or `python3 tools/agent/build_context_pack.py`).
+- **No New `doc/` Prose**: Do NOT write new prose under `doc/`; only `doc/cataclysm.6`, `doc/cataclysm-tiles.6`, and `doc/CHANGELOG_GUIDELINES.md` remain active in-repo.
+- **Bounded Context**: Route via `AGENTS.md` -> `ai/project-map.yml` & `ai/task-router.yml` -> narrow `rg` slices inside `<800L` modular files.
+- **Boundaries**: Keep diffs scoped; inspect schemas, LuaLS declarations, and registrations before editing public contracts.
+- **Generated & Vendored**: Never hand-edit files listed in `ai/generated-files.yml`; never edit vendored `src/third-party/` unless explicitly asked.
+- **Forbidden Paths**: NEVER scan, read, index, modify, stage, commit, or add ignore rules for `obj-lua/` or `tests/obj-lua/`.
 
-Lua 开发只读简短目标与进度页，按实际改动选择聚焦测试；不把逐条 EOC 语义对照当作
-每次修改的门槛。公开接口变化时同步声明和生成清单。
-
-## Modification boundaries / 修改边界
-
-- Keep changes scoped to the requested behaviour.  Do not reorganize unrelated
-  game code for agent readability.
-- Inspect registrations, declarations, generated-file rules, and relevant
-  tests before changing a public contract.
-- Never hand-edit a file listed as generated in `ai/generated-files.yml`.
-- Do not treat CCB-Docs prose as a substitute for checking source and tests.
-- Do not edit vendored third-party code unless the task explicitly targets it.
-- Do not scan, index, modify, stage, commit, or add an ignore rule for
-  `obj-lua/`.  It is a local 622 MB build cache, not an established project
-  output contract.
-
-## Basic discovery and validation / 基础定位与验证
-
-Use `rg` and `rg --files` for discovery.  Choose the narrowest applicable
-validation from `ai/test-matrix.yml`; common entry points are:
+## 4. Fast Pre-Commit Gates & `Responsible human` Policy / 门禁与责任人政策
 
 ```sh
-# Agent metadata and migration inventory
-python3 -m unittest discover -s tools/agent -p 'test_*.py'
+python3 tools/agent/check_arch_boundaries.py --check
+python3 tools/agent/check_ui_blocking.py --check
+python3 tools/agent/check_refactor_completion.py --wp
 python3 tools/agent/check_project_metadata.py
-python3 tools/agent/generate_markdown_inventory.py --check
-python3 tools/agent/generate_documentation_registry.py --check
-python3 tools/agent/generate_migration_reports.py --check
-
-# Bounded task context and deterministic benchmark
-python3 tools/agent/build_context_pack.py --task-id repository-navigation --file AGENTS.md
-python3 tools/agent/benchmark_context_pack.py --check
-
-# C++ formatting and unit tests
-make astyle-check
-make -j2 tests
-./tests/cata_test
-
-# JSON loading and formatting
-make -j2 json-check
-
-# Lua public-contract checks
-python3 tools/lua_api/check_luals_declarations.py
-python3 tools/lua_api/check_platform_native_inventory.py
-python3 tools/lua_api/check_platform_contract.py
-python3 tools/lua_api/check_platform_coverage.py
-python3 tools/lua_api/check_cmake_contract.py
-
-# CMake configuration (out-of-tree)
-cmake --preset linux-x64
 ```
 
-Some commands require platform dependencies and can be expensive.  Report
-exactly what ran, what was skipped, and why.  Never claim a check passed when
-it was not executed.
-
-## Long-task execution efficiency / 长任务执行效率
-
-Treat context, command output, and repeated validation as limited resources on
-large or multi-turn work.  These rules apply across C++, Java, Lua, JSON,
-Android, tools, and documentation:
-
-- **Bounded context / 有界上下文:** Start from the nearest `AGENTS.md`, the
-  project/test maps, changed-file names, and exact symbols or tests.  On
-  continuation, do not reread whole threads, full diffs, generated inventories,
-  logs, or unchanged completed files. / 从最近的 `AGENTS.md`、项目/测试映射、
-  变更文件名和精确符号或测试开始；续接时不得重读完整聊天、完整 diff、生成清单、
-  日志或未变化的已完成文件。
-- **Indexed large-file access / 大文件索引式读取:** Locate definitions,
-  callers, registrations, and tests with `rg`, then read and patch narrow
-  windows.  Split a large file only at a real responsibility boundary, not
-  merely to make it easier for an agent to read. / 先用 `rg` 定位定义、调用、
-  注册和测试，再读取及修改小窗口；只有存在真实职责边界时才拆分大文件。
-- **One coherent batch / 单一完整批次:** This rule covers how work is
-  grouped.  Each batch stays inside one subsystem or domain and carries its
-  implementation, declarations, contracts, and test source together, without
-  coupling unrelated work into the batch.  Start each batch from a single
-  authoritative lifecycle or registration point plus one representative caller
-  or data shape.  The rule has no direct bearing on Git operations such as
-  committing or staging. / 每批工作只在一个子系统或领域内，并同步实现、声明/契约
-  和测试源码，不在批次内耦合无关工作；每批从单个权威生命周期或注册点及一个
-  代表性调用或数据形状开始工作。本规则约束工作分组，与提交和暂存等 git 操作无
-  直接关系。
-- **Checkpoint, do not reconstruct / 记录断点，不重建历史:** For unfinished
-  multi-turn work, keep a compact local checkpoint containing the current
-  batch, closed work, changed files, last checks, unresolved risk, and next
-  exact search.  Resume from it after context compression; do not reconstruct
-  the task from chat history. / 未完成的多轮任务只保存当前批次、已完成工作、修改文件、
-  最近检查、未解决风险和下一条精确搜索；上下文压缩后从断点继续，不从聊天历史重建。
-- **Cache evidence / 缓存验证证据:** Reuse a passing check while its relevant
-  inputs are unchanged.  Run cheap syntax, formatting, and focused tests in the
-  edit loop; reserve builds, full data loads, broad suites, and generated-file
-  refreshes for the applicable acceptance gate. / 相关输入未变化时复用已通过的检查；
-  编辑循环只运行廉价语法、格式和聚焦测试，把编译、完整数据加载、宽测试和生成文件
-  刷新留到相应验收门。
-- **Bounded output / 有界输出:** Limit search and command output.  Report
-  counts, exit status, elapsed time, and the relevant error excerpt.  Leave
-  full reports, generated files, and build logs out of task context. /
-  限制搜索和命令输出，只记录计数、退出状态、耗时及相关错误片段，不把完整报告、
-  生成文件或构建日志放入任务上下文。
-- **One failure loop / 单次失败闭环:** On failure, collect one focused
-  diagnostic, fix the root cause, and return to the same gate.  Do not restart
-  earlier broad scans or use a full suite as a probe. / 失败时只收集一次聚焦诊断，
-  修复根因后返回同一验收门；不得重启之前的宽扫描或用完整套件探测问题。
-- **Defer non-evidence churn / 推迟无验证价值的工作:** Keep unrelated history
-  rewriting, PR description changes, generated progress prose, and repeated
-  unchanged statistics outside the implementation loop.  Run synchronization
-  and refreshes once the batch's implementation is finished, so they do not
-  interrupt normal work. / 实现循环中不做无关历史重写、PR 描述修改、进度文案生成
-  或重复统计未变化的数据。同步与刷新在批次实现结束后进行，不打断正常操作。
-
-## Pull requests and documentation impact / PR 与文档影响
-
-- Every PR names a Responsible human.  AI-tool disclosure is not required.
-- When a task involves preparing or submitting a pull request, tell the person
-  you are working with that the pull request's Responsible human is a real
-  person and that the agent carries no responsibility for it.  If they are not
-  experienced with agent-assisted work, recommend reading and understanding the
-  full diff, and writing the pull request and deciding whether to push once
-  that review passes. / 任务涉及准备或提交 PR 时，需要向对话人说明：PR 实际责任人
-  是真实人类，智能体不承担任何责任；若其不熟悉智能体协作，建议在阅读或理解完整
-  diff，审查通过后亲自撰写 PR 与决策推送。
-- Complete the Documentation impact, Related CCB-Docs PR, Affected
-  documentation IDs, and Generated reference impact fields.
-- Documentation-impact enforcement is staged in `ai/docs-impact.yml`; do not
-  claim a mapping is required until its referenced docs and default-branch
-  checks are complete.
-- A CCB-Docs PR may be prepared before its source PR merges, but it stays draft.
-  After source merge, refresh it to the final commit before merging the docs.
-
-## Other Notes
-
-- Do not keep work report notes that only prove you are using vibe coding at code. Ensure that any newly added code comments are necessary.
-- The need for testing does not mean that every minor modification must be tested by editing complete tool scripts such as `tests/`. Files tracked by Git are not the backyard of Agents tools, and for small changes or only JSON data changes that do not affect existing tests, it may not be necessary to track them to the repository.
-- Prefer appending new focused regression cases to an existing domain `*_test.cpp` file rather than creating new tiny single-case `*_test.cpp` files.
-- Reuse `require("ccb_runtime_helpers")` for shared runtime helpers in bundled mods; do not copy-paste `eoc_runtime.lua` or `H.*` helper blocks across mods.
-- Keep high-level Lua convenience helpers in pure Lua (`data/lua/`) rather than adding heavy Sol2 template bindings to `src/lua_platform_*.cpp`.
+- **Responsible human**: Every PR MUST name a real human (`@github-handle`) who understands the change, reviews the full diff, owns test results and licenses, and answers review questions; AI agents bear zero responsibility.
+- **Docs Impact**: Fill `Documentation impact`, `Related CCB-Docs PR`, `Affected documentation IDs`, and `Generated reference impact` per `ai/docs-impact.yml` (`tools/agent/check_docs_impact.py`).
+- **Upstream Ports (`CDDA`/`CBN`)**: Never merge multi-thousand-line monoliths whole; split into `<800L` domain files first, strip `g->`/`uilist`/EOC, preserve original attribution, and record commit range + license.

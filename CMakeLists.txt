@@ -55,7 +55,7 @@ option(CATA_ENABLE_LUA_PLATFORM "Enable the Lua-first Platform runtime" "ON")
 if (NOT CATA_ENABLE_LUA_PLATFORM)
     message(FATAL_ERROR "The core game data requires the Lua-first Platform runtime")
 endif()
-option(TRACY "Enable Tracy profiling; see doc/c++/PERFORMANCE.md." OFF)
+option(TRACY "Enable Tracy profiling." OFF)
 option(LTO "Enable link-time optimization for Release and RelWithDebInfo builds." OFF)
 set(CATA_CLANG_TIDY_INCLUDE_DIR "" CACHE STRING
         "Path to internal clang-tidy headers required for plugin (e.g. ClangTidy.h)")
@@ -248,7 +248,7 @@ message(STATUS "CATA_ENABLE_LUA_PLATFORM  : ${CATA_ENABLE_LUA_PLATFORM}")
 message(STATUS "USE_XDG_DIR                   : ${USE_XDG_DIR}")
 message(STATUS "USE_HOME_DIR                  : ${USE_HOME_DIR}")
 message(STATUS "LANGUAGES                     : ${LANGUAGES}")
-message(STATUS "See doc/c++/COMPILING-CMAKE.md for details and more info --")
+message(STATUS "See https://crimsoncrossbunker.github.io/CCB-Docs/validation/quickstart/ for details --")
 
 if (NOT MSVC)
     set(CATA_WARNINGS
@@ -313,8 +313,7 @@ if ("${CMAKE_SOURCE_DIR}" STREQUAL "${CMAKE_BINARY_DIR}")
     message(FATAL_ERROR
             "This project requires an out of source build. \
              Remove the file 'CMakeCache.txt' found in this directory before continuing; \
-             create a separate build directory and run 'cmake [options] <srcs>' from there. \
-             See doc/c++/COMPILING-CMAKE.md for details and more info.")
+             create a separate build directory and run 'cmake [options] <srcs>' from there.")
 endif ()
 
 #set(THREADS_USE_PTHREADS_WIN32 True)
@@ -444,8 +443,7 @@ if (CURSES)
         message(FATAL_ERROR
                 "This project requires ncurses to be installed to be compiled in text-only mode. \
                  Please install the ncurses development libraries, \
-                 or try compiling with -DTILES=1 for a graphical compilation. \
-                 See doc/c++/COMPILING-CMAKE.md for details and more info")
+                 or try compiling with -DTILES=1 for a graphical compilation.")
     endif ()
     if (NOT DYNAMIC_LINKING)
         set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -DNCURSES_STATIC")
@@ -458,8 +456,7 @@ if (SOUND)
     if (NOT (SDL3_MIXER_FOUND OR TARGET SDL3_mixer::SDL3_mixer
                               OR TARGET SDL3_mixer::SDL3_mixer-static))
         message(FATAL_ERROR
-                "SOUND requires SDL3_mixer to be installed. \
-                    See doc/c++/COMPILING-CMAKE.md for details and more info.")
+                "SOUND requires SDL3_mixer to be installed.")
     endif()
 endif ()
 

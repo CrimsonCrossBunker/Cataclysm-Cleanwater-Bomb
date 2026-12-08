@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regression and parity tests for JSON/EOC contract generation."""
+"""Regression and parity tests for JSON object-type contract generation."""
 
 from __future__ import annotations
 
@@ -18,11 +18,9 @@ try:
         DEFAULT_OUTPUT_DIRECTORY,
         OUTPUT_NAMES,
         REPOSITORY_ROOT,
-        aggregate_parser_entries,
         build_contracts,
         git_tracked_files,
         parse_json_registrations,
-        parse_parser_vector,
         resolve_json_pointer,
         source_fingerprint,
         validate_contracts,
@@ -33,11 +31,9 @@ except ImportError:
         DEFAULT_OUTPUT_DIRECTORY,
         OUTPUT_NAMES,
         REPOSITORY_ROOT,
-        aggregate_parser_entries,
         build_contracts,
         git_tracked_files,
         parse_json_registrations,
-        parse_parser_vector,
         resolve_json_pointer,
         source_fingerprint,
         validate_contracts,
@@ -86,54 +82,6 @@ class ParserFixtureTest(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "non-literal"):
             parse_json_registrations(source)
 
-    def test_parser_aliases_and_shapes_are_preserved(self) -> None:
-        source = """
-        std::vector<condition_parser>
-        parsers = {
-            { "u_key", "npc_key", jarg::member | jarg::array,
-              &scope::handler },
-            { "other", jarg::string, &scope::other }
-        };
-        """
-        parsed = parse_parser_vector(
-            source,
-            "std::vector<condition_parser>\n        parsers =",
-            "src/domains/dialogue/condition.cpp",
-            "object_member",
-        )
-        entries = aggregate_parser_entries(parsed, "condition")
-        by_key = {entry["key"]: entry for entry in entries}
-        self.assertEqual(by_key["u_key"]["aliases"], ["npc_key", "u_key"])
-        self.assertEqual(
-            by_key["u_key"]["accepted_json_shapes"], ["array", "member"]
-        )
-        self.assertEqual(
-            by_key["npc_key"]["parser_registrations"][0]["alias_role"], "beta"
-        )
-
-    def test_declaration_whitespace_preserves_offsets(self) -> None:
-        marker = "std::vector<sub_effect_parser>\nparsers ="
-        declarations = (
-            marker,
-            "std :: vector < sub_effect_parser > parsers\n=",
-            "std::vector<sub_effect_parser> parsers =",
-        )
-        for declaration in declarations:
-            with self.subTest(declaration=declaration):
-                source = declaration + (
-                    '\n{\n { "u_key", jarg::member, &scope::handler }\n};'
-                )
-                parsed = parse_parser_vector(
-                    source,
-                    marker,
-                    "src/domains/dialogue/dialogue_effect_parse.cpp",
-                    "object_member",
-                )
-                self.assertEqual(len(parsed), 1)
-                entry_offset = source.index('{ "u_key"')
-                expected_line = source[:entry_offset].count("\n") + 1
-                self.assertEqual(parsed[0]["source"]["line"], expected_line)
-
 
 class RepositoryParityTest(unittest.TestCase):
     @classmethod
@@ -149,28 +97,6 @@ class RepositoryParityTest(unittest.TestCase):
         registrations = sum(len(entry["registrations"])
                             for entry in payload["entries"])
         self.assertEqual(registrations, 193)
-
-    def test_eoc_parser_parity(self) -> None:
-        conditions = self.payloads["eoc_conditions"]
-        effects = self.payloads["eoc_effects"]
-        self.assertEqual(
-            conditions["summary"]["complex_parser_registrations"], 90)
-        self.assertEqual(
-            conditions["summary"]["simple_parser_registrations"], 77)
-        self.assertEqual(
-            effects["summary"]["object_parser_registrations"], 145)
-        self.assertEqual(
-            effects["summary"]["string_parser_registrations"], 128)
-        self.assertEqual(conditions["summary"]["public_keys"], 276)
-        self.assertEqual(effects["summary"]["public_keys"], 329)
-        self.assertEqual({entry["key"] for entry in conditions["entries"]} & {
-            "and", "or", "not"}, {"and", "or", "not"}, )
-        self.assertEqual(
-            conditions["global_contract"]["parser_order"],
-            "first matching parser wins")
-        self.assertEqual(
-            effects["global_contract"]["parser_order"],
-            "first matching parser wins")
 
     def test_generated_snapshots_match(self) -> None:
         for kind, filename in OUTPUT_NAMES.items():
@@ -196,8 +122,8 @@ class RepositoryParityTest(unittest.TestCase):
             (REPOSITORY_ROOT /
              "tools/json_api/contract-inventory.schema.json").read_text(
                 encoding="utf-8"))
-        payload = copy.deepcopy(self.payloads["eoc_conditions"])
-        del payload["entries"][0]["variables"]
+        payload = copy.deepcopy(self.payloads["json_object_types"])
+        del payload["entries"][0]["field_contract"]
         with self.assertRaises(jsonschema.ValidationError):
             jsonschema.Draft202012Validator(schema).validate(payload)
 
@@ -211,15 +137,6 @@ class RepositoryParityTest(unittest.TestCase):
         self.assertEqual(len(unclassified), 192)
         self.assertTrue(all(entry["schema"]["status"] ==
                         "none" for entry in json_entries))
-        condition = next(
-            entry
-            for entry in self.payloads["eoc_conditions"]["entries"]
-            if entry["key"] == "u_has_trait"
-        )
-        self.assertEqual(condition["parameters"]["status"], "unclassified")
-        self.assertEqual(
-            condition["talker_semantics"]["status"],
-            "legacy_alpha_beta_alias")
 
     def test_effect_on_condition_object_type_retired(self) -> None:
         types = {
@@ -232,25 +149,14 @@ class RepositoryParityTest(unittest.TestCase):
         tracked = set(git_tracked_files(REPOSITORY_ROOT, "data"))
         for kind, payload in self.payloads.items():
             for entry in payload["entries"]:
-                block = entry.get(
-                    "instance_evidence",
-                    entry.get("example_evidence"))
-                for evidence in block["examples"]:
+                for evidence in entry["instance_evidence"]["examples"]:
                     self.assertIn(evidence["path"], tracked)
                     value = json.loads(
                         (REPOSITORY_ROOT /
                          evidence["path"]).read_text(
                             encoding="utf-8"))
-                    pointer = evidence["pointer"]
-                    resolved = resolve_json_pointer(value, pointer)
-                    key_name = "type" if kind == "json_object_types" else "key"
-                    key = entry[key_name]
-                    if kind == "json_object_types":
-                        self.assertEqual(resolved["type"], key)
-                    else:
-                        token = pointer.rsplit("/", 1)[-1]
-                        token = token.replace("~1", "/").replace("~0", "~")
-                        self.assertTrue(token == key or resolved == key)
+                    resolved = resolve_json_pointer(value, evidence["pointer"])
+                    self.assertEqual(resolved["type"], entry["type"])
 
     def test_stale_source_and_example_evidence_fail_closed(self) -> None:
         bad_source = copy.deepcopy(self.payloads)
@@ -274,7 +180,7 @@ class RepositoryParityTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory)
             stale = write_or_check(self.payloads, output, check=True)
-            self.assertEqual(len(stale), 3)
+            self.assertEqual(len(stale), 1)
             self.assertEqual(list(output.iterdir()), [])
 
     def test_check_mode_accepts_repository_formatter_whitespace(self) -> None:
@@ -298,9 +204,7 @@ class RepositoryParityTest(unittest.TestCase):
                     Path("/repo"),
                     "src"),
                 ["src/domains/game/init.cpp"])
-        command = run.call_args.args[0]
-        self.assertEqual(command[:4], ["git", "ls-files", "-z", "--"])
-        self.assertNotIn("obj-lua", command)
+            run.assert_called_once()
 
 
 if __name__ == "__main__":

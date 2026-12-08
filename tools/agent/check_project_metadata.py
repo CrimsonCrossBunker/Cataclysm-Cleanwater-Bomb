@@ -16,10 +16,6 @@ import jsonschema
 import yaml
 
 from audit_repository_governance import validate_repository, validate_target
-from check_lua_first_replacement_ledger import (
-    check as check_lua_first_replacement_ledger,
-)
-from generate_markdown_inventory import contributor_rejection_reason
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -206,7 +202,6 @@ def validate_context() -> None:
     schema_path = ROOT / "ai/context.schema.json"
     schema = json.loads(schema_path.read_text(encoding="utf-8"))
     documents = {path.name: load_yaml(path) for path in CONTEXT_FILES}
-    check_lua_first_replacement_ledger()
     known = tracked_paths()
     for path in CONTEXT_FILES:
         jsonschema.Draft202012Validator(schema).validate(documents[path.name])
@@ -387,140 +382,6 @@ def validate_context() -> None:
                 )
 
 
-def validate_inventory() -> None:
-    inventory_path = ROOT / "doc/migration/markdown-inventory.yml"
-    schema_path = ROOT / "doc/migration/markdown-inventory.schema.json"
-    inventory = load_yaml(inventory_path)
-    schema = json.loads(schema_path.read_text(encoding="utf-8"))
-    jsonschema.Draft202012Validator(schema).validate(inventory)
-    if inventory["document_count"] != len(inventory["documents"]):
-        raise ValueError("document_count does not match documents length")
-    paths = [entry["original_path"] for entry in inventory["documents"]]
-    if len(paths) != len(set(paths)):
-        raise ValueError("duplicate Markdown path in inventory")
-    if any(path == "obj-lua" or path.startswith("obj-lua/") for path in paths):
-        raise ValueError("obj-lua must not be scanned or inventoried")
-    stable_ids = [
-        entry["stable_document_id"] for entry in inventory["documents"]
-    ]
-    if len(stable_ids) != len(set(stable_ids)):
-        raise ValueError("duplicate stable_document_id in Markdown inventory")
-    action_counts = Counter(
-        entry["action"] for entry in inventory["documents"]
-    )
-    status_counts = Counter(
-        entry["migration_status"] for entry in inventory["documents"]
-    )
-    summary = inventory["classification_summary"]
-    if summary["review"] != action_counts.get("review", 0):
-        raise ValueError("Markdown review count is stale")
-    if summary["actions"] != dict(sorted(action_counts.items())):
-        raise ValueError("Markdown action summary is stale")
-    if summary["migration_statuses"] != dict(sorted(status_counts.items())):
-        raise ValueError("Markdown migration-status summary is stale")
-    for entry in inventory["documents"]:
-        if any(
-            "obj-lua" in Path(path).parts
-            for path in entry["source_paths"]
-        ):
-            raise ValueError("obj-lua is forbidden in inventory source paths")
-        for contributor in entry["contributors"]:
-            reason = contributor_rejection_reason(contributor)
-            if reason:
-                raise ValueError(
-                    f"unsafe contributor in {entry['original_path']}: {reason}"
-                )
-        source_text = "\n".join(
-            historical_source_text(inventory["source_commit"], path)
-            for path in entry["source_paths"]
-        )
-        missing_symbols = sorted(
-            symbol
-            for symbol in entry["source_symbols"]
-            if symbol not in source_text
-        )
-        if missing_symbols:
-            raise ValueError(
-                f"missing source symbols for {entry['original_path']}: "
-                f"{missing_symbols}"
-            )
-
-    anomaly_path = ROOT / "doc/migration/contributor-anomalies.yml"
-    anomaly_schema_path = (
-        ROOT / "doc/migration/contributor-anomalies.schema.json"
-    )
-    anomalies = load_yaml(anomaly_path)
-    anomaly_schema = json.loads(
-        anomaly_schema_path.read_text(encoding="utf-8")
-    )
-    jsonschema.Draft202012Validator(anomaly_schema).validate(anomalies)
-    if anomalies["source_commit"] != inventory["source_commit"]:
-        raise ValueError(
-            "contributor anomaly report uses another source commit"
-        )
-    if anomalies["rejected_count"] != len(anomalies["entries"]):
-        raise ValueError("contributor anomaly report count is stale")
-    if any("value" in entry for entry in anomalies["entries"]):
-        raise ValueError(
-            "raw rejected contributor identities must not be published"
-        )
-
-    batches_path = ROOT / "doc/migration/migration-batches.yml"
-    batches_schema_path = ROOT / "doc/migration/migration-batches.schema.json"
-    batches = load_yaml(batches_path)
-    batches_schema = json.loads(
-        batches_schema_path.read_text(encoding="utf-8")
-    )
-    jsonschema.Draft202012Validator(batches_schema).validate(batches)
-    batch_documents = [
-        document
-        for batch in batches["batches"]
-        for document in batch["documents"]
-    ]
-    if batches["batch_count"] != len(batches["batches"]):
-        raise ValueError("migration batch_count is stale")
-    if batches["document_count"] != len(batch_documents):
-        raise ValueError("migration batch document_count is stale")
-    expected_batched = {
-        entry["stable_document_id"]
-        for entry in inventory["documents"]
-        if entry["migration_batch"]
-        if entry["migration_status"] not in {"verified", "stubbed", "archived"}
-    }
-    actual_batched = {
-        entry["stable_document_id"] for entry in batch_documents
-    }
-    if actual_batched != expected_batched:
-        raise ValueError("migration batches do not match the inventory")
-
-
-def validate_documentation_registry() -> None:
-    registry_path = ROOT / "ai/documentation-registry.yml"
-    schema_path = ROOT / "ai/documentation-registry.schema.json"
-    registry = load_yaml(registry_path)
-    schema = json.loads(schema_path.read_text(encoding="utf-8"))
-    jsonschema.Draft202012Validator(schema).validate(registry)
-    if registry["entry_count"] != len(registry["entries"]):
-        raise ValueError("documentation registry entry_count is stale")
-    paths = [entry["path"] for entry in registry["entries"]]
-    ids = [entry["id"] for entry in registry["entries"]]
-    if len(paths) != len(set(paths)):
-        raise ValueError("duplicate path in documentation registry")
-    if len(ids) != len(set(ids)):
-        raise ValueError("duplicate id in documentation registry")
-    known = set(tracked_paths())
-    missing = sorted(path for path in paths if path not in known)
-    if missing:
-        raise ValueError(f"untracked documentation registry paths: {missing}")
-    if any("obj-lua" in Path(path).parts for path in paths):
-        raise ValueError("obj-lua must not enter the documentation registry")
-    for entry in registry["entries"]:
-        if entry["generated"] != bool(entry["generated_by"]):
-            raise ValueError(
-                f"generated boundary mismatch for documentation {entry['id']}"
-            )
-
-
 def validate_repository_settings(settings: dict | None = None) -> None:
     if settings is None:
         _target, errors = validate_repository()
@@ -538,10 +399,8 @@ def main() -> int:
     parser.parse_args()
     validate_context()
     validate_lua_first_roadmap()
-    validate_inventory()
-    validate_documentation_registry()
     validate_repository_settings()
-    print("agent metadata and Markdown inventory are valid")
+    print("agent metadata is valid")
     return 0
 
 

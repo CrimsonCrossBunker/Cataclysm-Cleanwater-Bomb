@@ -1,24 +1,50 @@
-# `src/` agent instructions
+# `src/` agent instructions / `src/` 开发规范
 
-Applies to the native C++ engine, gameplay, UI, platform integration, and Lua
-bindings.  Runtime behaviour is authoritative here together with tests.
+Applies to `src/` across `L0–L3`. Read root `AGENTS.md` first; runtime behaviour is authoritative here together with tests.
+本目录覆盖 `L0–L3` 源码，修改任何接口或状态前必须遵守分层墙、文件规模上限与预拆分铁律。
 
-- Follow `doc/c++/CODE_STYLE.md` and existing ownership/lifetime patterns.
-- Trace JSON loaders, event registrations, and Lua registrations before
-  changing public names or semantics.
-- When the change is complex, add or update focused tests in `tests/`; do not
-  rely only on compilation.
-- Do not expose borrowed native pointers to Lua.  Preserve the bounded
-  snapshot, typed-handle, and capability-checked API model.
-- Check `ai/generated-files.yml` before editing generated headers or sources.
+## 1. Directory Map, File & Function Caps / 分层目录、文件与函数上限
 
-Typical validation:
+| Layer | Subdirectories | Allowed Dependencies |
+| --- | --- | --- |
+| `L0` | `src/core/`, `src/protocol/` | C++17 stdlib only (`protocol` may include `core`) |
+| `L1` | `src/sim/`, `src/domains/*/`, `src/activities/` | `L0` + `L1` (`L1` promoted domains must not include `L2`/`L3`) |
+| `L2` | `src/scripting/`, `src/session/` | `L0` + `L1` (`sol2`/Lua in `scripting/`, MP/Zeus/replay in `session/`) |
+| `L3` | `src/legacy_frontends/` | `L0`–`L2` + SDL3/ImGui/audio (quarantined; `CURSES`/`ImTui` retired) |
+
+- **`src/` root frozen (`S1 <= 5`)**: Keep only tracked root entry/shared files (`main.cpp`, `version.cpp`, `item.h`, `prefix.h.in`, `resource.rc`, `lang_stats.inc`, `version.cmake`; `version.h`/`prefix.h` are build-generated). NEVER add gameplay, UI, or Lua `.cpp`/`.h` files directly under `src/`.
+- **Modular file limits**: `.cpp <= 800` lines (target `300–600`), `.h <= 600` lines (`check_arch_boundaries.py` & `check_refactor_completion.py` enforce hard limits).
+- **Function limits**: Single function `<= 120` lines and control-flow nesting depth `<= 4`; flatten branches with early returns and extracted helpers.
+
+## 2. Pre-Split Iron Law / 预拆分铁律
+
+When touching any `.cpp > 650` lines or any function `> 90` lines, you **MUST** split a cohesive sub-responsibility into a helper or new `<domain>_*.cpp` unit **BEFORE** adding new branches or features.
+Never pile new cases onto an oversized file or function; keep `src/` modular and reviewable.
+
+## 3. Composition Over Header Bloat / 组合优于头文件膨胀
+
+- **Do NOT fatten core headers** (`character.h`, `item.h`, `map.h`, `vehicle.h`, `npc.h` — tracked by `H1` & `T3_item_methods`). Add domain logic via free/domain functions taking `(WorldRuntime&, ...)` and read-only `ContentDatabase&`.
+- **Player & entity model**: `class avatar` is retired (`T1=T2=0`). Keep `Character` isomorphic; store player/session fields in `PlayerSessionState` (`src/domains/character/player_session_state.h`) and control routing in `player_control_registry`.
+- **Declarative serialization**: Use versioned `component_schema` / `component_codec` (`src/sim/world/component_codec.h`) across savegames, MP replication, Zeus, and blueprints.
+- **Scripting inversion**: `L1` calls Lua only through `IScriptHookRegistry`; never include `lua_platform*.h` in `domains/` and never expose borrowed raw native pointers to Lua.
+
+## 4. Zero-UI, Zero-Global & Upstream Port Rules / 零 UI、零全局与移植铁律
+
+- **Zero-UI in `L0`/`L1`** (`U1=U2=U3=U5=0`): Never call `uilist`, `popup`, `query_yn*`, `get_input_event`, `catacurses::*`, or `try_headless_*` probes, and never include `SDL3/`/`imgui/`/`legacy_frontends` headers in `L0`/`L1`.
+- **Non-blocking choices**: Emit `ChoiceSpec` via `ChoiceSession` + `CommandDispatcher` (`CommandResult::need_choice` / `ChoiceAnswer`).
+- **Zero mutable globals**: No mutable `static` or `thread_local` globals across `L0–L2`; no `g->`, `get_map()`, `get_avatar()`, or `std::thread`/`std::mutex` in `L0/L1`. All simulation state lives in `WorldRuntime`.
+- **Upstream ports**: Never merge multi-thousand-line upstream diffs whole; split into `<800L` domain files first, convert modal UI to `ChoiceSpec`, replace globals with `WorldRuntime&`, and preserve attribution.
+
+## 5. Pre-Commit Gates & Style / 提交前门禁与格式
 
 ```sh
 make astyle-check
-make -j2 tests
-./tests/cata_test "<focused test filter>"
+python3 tools/agent/check_arch_boundaries.py --check
+python3 tools/agent/check_ui_blocking.py --check
+python3 tools/agent/check_include_hygiene.py --check
+python3 tools/agent/function_metrics.py --files <changed_cpp_h>
+python3 tools/agent/check_sim_link_wall.py --link-probe
+python3 tools/agent/check_refactor_completion.py --wp
 ```
 
-本目录的源码与测试决定运行时行为。修改公开名称、JSON 加载或 Lua 注册前必须
-追踪对应注册点并补充聚焦测试。
+Code standard is **C++17** (`CMAKE_CXX_STANDARD 17`) formatted with **AStyle 3.1**. Check `ai/generated-files.yml` before editing generated files.

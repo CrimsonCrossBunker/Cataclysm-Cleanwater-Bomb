@@ -13,14 +13,6 @@ corpus_sources:
     path: data/reference/json/ccb_json_object_types.json
     selector: type
     role: real_json_inventory
-  - id: eoc-conditions
-    path: data/reference/json/ccb_eoc_conditions.json
-    selector: key
-    role: real_eoc_inventory
-  - id: eoc-effects
-    path: data/reference/json/ccb_eoc_effects.json
-    selector: key
-    role: real_eoc_inventory
 
 status_definitions:
   milestone: [planned, in_progress, source_complete_unverified, pending_generation, complete, blocked]
@@ -156,8 +148,6 @@ milestones:
         kind: source
       - path: src/scripting/lua_platform/lua_platform_registry.cpp
         kind: source
-      - path: tools/migrate_lua_first.py
-        kind: source
       - path: tests/lua_platform_test.cpp
         kind: test_source
     verification: passed
@@ -178,8 +168,6 @@ milestones:
         kind: source
       - path: data/lua/types/ccb_platform_v1.d.lua
         kind: declaration
-      - path: tools/migrate_lua_first.py
-        kind: source
       - path: tests/lua_platform_test.cpp
         kind: test_source
     verification: passed
@@ -196,16 +184,10 @@ milestones:
       - TODOs remain boundary records rather than completion records; a disposition may stay open for a later capability or author decision.
       - Verified status requires direct evidence for the exact claimed scope; unrelated TODOs may remain open.
     evidence:
-      - path: tools/agent/generate_lua_first_replacement_ledger.py
-        kind: source
-      - path: ai/lua-first-replacement-ledger.schema.json
-        kind: schema
-      - path: tools/agent/test_lua_first_replacement_ledger.py
-        kind: test_source
-      - path: tools/migrate_lua_first.py
-        kind: source
-      - path: data/reference/json/ccb_eoc_conditions.json
+      - path: data/reference/json/ccb_json_object_types.json
         kind: real_inventory
+      - path: data/lua/LUA_FIRST_EOC_WORKFLOW.md
+        kind: documentation
     verification: passed
 
   - id: platform-capability-closure
@@ -250,12 +232,8 @@ milestones:
         kind: source
       - path: src/domains/dialogue/dialogue_effect_parse.cpp
         kind: source
-      - path: data/reference/json/ccb_eoc_conditions.json
+      - path: data/reference/json/ccb_json_object_types.json
         kind: real_inventory
-      - path: data/reference/json/ccb_eoc_effects.json
-        kind: real_inventory
-      - path: tools/migrate_lua_first.py
-        kind: source
     verification: pending_final_gate
 
   - id: final-acceptance-gate
@@ -312,7 +290,7 @@ capabilities:
     status: complete
     target_surface: Generation-safe Item handles, Character holder checks, bounded pocket/content traversal, transfer lifecycle, and explicit crafting inventory context.
     legacy_dependency: none
-    evidence: [src/scripting/lua_platform/lua_platform_items.cpp, src/scripting/lua_platform/lua_platform_snapshots.cpp, src/scripting/lua_platform/lua_platform_handle.cpp, src/scripting/lua_platform/lua_platform_crafting.cpp, data/lua/types/ccb_platform_v1.d.lua, tools/migrate_lua_first.py, tests/lua_platform_test.cpp]
+    evidence: [src/scripting/lua_platform/lua_platform_items.cpp, src/scripting/lua_platform/lua_platform_snapshots.cpp, src/scripting/lua_platform/lua_platform_handle.cpp, src/scripting/lua_platform/lua_platform_crafting.cpp, data/lua/types/ccb_platform_v1.d.lua, tests/lua_platform_test.cpp]
     verification: passed
     next_actions: []
   - id: map-tile-holder
@@ -320,7 +298,7 @@ capabilities:
     status: complete
     target_surface: Explicit typed abs_ms MapTileToken map holders, bounded map snapshots/edits, and token-consistent item page/transfer migration without raw position fallbacks.
     legacy_dependency: none
-    evidence: [src/scripting/lua_platform/lua_platform_world.h, src/scripting/lua_platform/lua_platform_world.cpp, src/scripting/lua_platform/lua_platform_items.cpp, src/scripting/lua_platform/lua_platform_camps.cpp, data/lua/types/ccb_platform_v1.d.lua, tools/migrate_lua_first.py, tools/test_migrate_lua_first.py, tests/lua_platform_test.cpp]
+    evidence: [src/scripting/lua_platform/lua_platform_world.h, src/scripting/lua_platform/lua_platform_world.cpp, src/scripting/lua_platform/lua_platform_items.cpp, src/scripting/lua_platform/lua_platform_camps.cpp, data/lua/types/ccb_platform_v1.d.lua, tests/lua_platform_test.cpp]
     verification: passed
     next_actions: []
   - id: monster-relocation
@@ -328,7 +306,7 @@ capabilities:
     status: complete
     target_surface: Exact Monster-only services.relocation.move with generation-safe GameHandle input, a loaded MapTileToken target, strict-only options, and a typed result envelope/value; Character/Avatar/NPC are tracked by character-npc-relocation, while Vehicle and other subtypes remain unsupported here.
     legacy_dependency: none
-    evidence: [src/scripting/lua_platform/lua_platform_world_services.cpp, src/scripting/lua_platform/lua_platform_world_services.h, src/scripting/lua_platform/lua_platform_disabled.cpp, data/lua/types/ccb_platform_v1.d.lua, tests/lua_platform_test.cpp, tools/migrate_lua_first.py, tools/test_migrate_lua_first.py]
+    evidence: [src/scripting/lua_platform/lua_platform_world_services.cpp, src/scripting/lua_platform/lua_platform_world_services.h, src/scripting/lua_platform/lua_platform_disabled.cpp, data/lua/types/ccb_platform_v1.d.lua, tests/lua_platform_test.cpp]
     verification: passed
     next_actions: []
   - id: horde-domain
@@ -344,7 +322,7 @@ capabilities:
     status: complete
     target_surface: "Scoped dialogue sessions bind owner/runtime/world/native identity; dialogue teardown and runtime/world moves retire sessions; open_dialogue requires exact NPC and avatar handles plus a required topic; Platform topics are isolated to their owning runtime; implicit open_dialogue migration remains a TODO."
     legacy_dependency: none
-    evidence: [src/scripting/lua_platform/lua_platform_dialogue.h, src/scripting/lua_platform/lua_platform_dialogue.cpp, src/scripting/lua_platform/lua_platform_npcs.cpp, src/scripting/lua_platform/lua_platform_runtime.cpp, data/lua/types/ccb_platform_v1.d.lua, tests/lua_platform_test.cpp, tools/migrate_lua_first.py, tools/test_migrate_lua_first.py]
+    evidence: [src/scripting/lua_platform/lua_platform_dialogue.h, src/scripting/lua_platform/lua_platform_dialogue.cpp, src/scripting/lua_platform/lua_platform_npcs.cpp, src/scripting/lua_platform/lua_platform_runtime.cpp, data/lua/types/ccb_platform_v1.d.lua, tests/lua_platform_test.cpp]
     verification: passed
     next_actions: []
   - id: npc-mission-provider-bridge
@@ -352,7 +330,7 @@ capabilities:
     status: complete
     target_surface: "Exact participants are a live NPC provider GameHandle and, for owner-bearing calls, an explicit avatar GameHandle; nine methods are state, select, offer, add_assigned, assign_selected, succeed_selected, fail_selected, clear_selected, and claim_selected_reward. MissionToken selection is provider-bound; generic reward is persistent and idempotent (one owed credit, save/load claim state, repeated claim returns already_claimed); independent review P1 is fixed; no implicit provider or owner fallback."
     legacy_dependency: none
-    evidence: [src/scripting/lua_platform/lua_platform_npc_services.cpp, src/scripting/lua_platform/lua_platform_npc_services.h, src/scripting/lua_platform/lua_platform_missions.cpp, src/scripting/lua_platform/lua_platform_missions.h, src/scripting/lua_platform/lua_platform_runtime.cpp, src/domains/missions/mission.h, src/domains/missions/mission.cpp, src/domains/savegame/savegame_json.cpp, data/lua/types/ccb_platform_v1.d.lua, tests/lua_platform_test.cpp, tests/mission_test.cpp, tools/migrate_lua_first.py, tools/test_migrate_lua_first.py]
+    evidence: [src/scripting/lua_platform/lua_platform_npc_services.cpp, src/scripting/lua_platform/lua_platform_npc_services.h, src/scripting/lua_platform/lua_platform_missions.cpp, src/scripting/lua_platform/lua_platform_missions.h, src/scripting/lua_platform/lua_platform_runtime.cpp, src/domains/missions/mission.h, src/domains/missions/mission.cpp, src/domains/savegame/savegame_json.cpp, data/lua/types/ccb_platform_v1.d.lua, tests/lua_platform_test.cpp, tests/mission_test.cpp]
     verification: passed
     next_actions: []
   - id: item-category-spawn-rate
@@ -360,7 +338,7 @@ capabilities:
     status: complete
     target_surface: "Bounded services.item_categories spawn-rate surface: spawn_rate, set_spawn_rate, and set_spawn_rates accept exact GameId<item_category> ids, finite rates in 0..1000000, and dense unique batches of at most 256 updates with before/after/changed results. Snapshot/rollback coverage is recorded; LuaLS, migrator, tests, and replacement-ledger mappings are recorded; independent review has no P1."
     legacy_dependency: none
-    evidence: [src/scripting/lua_platform/lua_platform_items.cpp, src/scripting/lua_platform/lua_platform_runtime.cpp, src/domains/items/item_category.cpp, src/domains/items/item_category.h, data/lua/types/ccb_platform_v1.d.lua, tools/migrate_lua_first.py, tools/test_migrate_lua_first.py, tests/lua_platform_test.cpp, ai/lua-first-replacement-ledger.yml]
+    evidence: [src/scripting/lua_platform/lua_platform_items.cpp, src/scripting/lua_platform/lua_platform_runtime.cpp, src/domains/items/item_category.cpp, src/domains/items/item_category.h, data/lua/types/ccb_platform_v1.d.lua, tests/lua_platform_test.cpp]
     verification: passed
     next_actions: []
   - id: overmap-reveal-route-contract
@@ -368,7 +346,7 @@ capabilities:
     status: complete
     target_surface: "Bounded overmap reveal route contract for explicit OvermapTileToken targets and Platform-owned visibility mutation; the legacy reveal route is deleted from Platform, core reveal behavior is retained, unsupported or legacy overmap_at/local_at shapes remain explicit migrator TODOs, and independent review has no P1."
     legacy_dependency: none
-    evidence: [src/scripting/lua_platform/lua_platform_overmap.h, src/scripting/lua_platform/lua_platform_overmap.cpp, data/lua/types/ccb_platform_v1.d.lua, tools/migrate_lua_first.py, tools/test_migrate_lua_first.py, tests/lua_platform_test.cpp]
+    evidence: [src/scripting/lua_platform/lua_platform_overmap.h, src/scripting/lua_platform/lua_platform_overmap.cpp, data/lua/types/ccb_platform_v1.d.lua, tests/lua_platform_test.cpp]
     verification: passed
     next_actions: []
   - id: delayed-actor-run-eocs-reacquisition
@@ -376,7 +354,7 @@ capabilities:
     status: complete
     target_surface: "Delayed Character run-EOC tasks persist only owner Mod plus stable character_id, reacquire an exact current-generation Character handle at dispatch, keep live handles out of persistent payloads, retire invalid tasks, and fail closed against task-vector mutation during payload migration."
     legacy_dependency: none
-    evidence: [data/lua/LUA_FIRST_EOC_WORKFLOW.md, src/scripting/lua_platform/lua_platform_runtime.cpp, data/lua/types/ccb_platform_v1.d.lua, tools/migrate_lua_first.py, tools/test_migrate_lua_first.py, tests/lua_platform_test.cpp]
+    evidence: [data/lua/LUA_FIRST_EOC_WORKFLOW.md, src/scripting/lua_platform/lua_platform_runtime.cpp, data/lua/types/ccb_platform_v1.d.lua, tests/lua_platform_test.cpp]
     verification: passed
     next_actions: []
   - id: delayed-item-run-eocs-reacquisition
@@ -384,7 +362,7 @@ capabilities:
     status: complete
     target_surface: "Delayed Item run-EOC tasks persist item_uid plus a bounded advisory lookup hint, reacquire only a currently loaded exact Item, and inject a fresh generation-bound handle without serializing live handles or map tokens."
     legacy_dependency: none
-    evidence: [src/item.h, src/domains/items/item_location.h, src/domains/items/item_location.cpp, src/domains/items/item_wakeup.cpp, src/scripting/lua_platform/lua_platform_runtime.cpp, data/lua/types/ccb_platform_v1.d.lua, tools/test_migrate_lua_first.py, tests/lua_platform_test.cpp]
+    evidence: [src/item.h, src/domains/items/item_location.h, src/domains/items/item_location.cpp, src/domains/items/item_wakeup.cpp, src/scripting/lua_platform/lua_platform_runtime.cpp, data/lua/types/ccb_platform_v1.d.lua, tests/lua_platform_test.cpp]
     verification: passed
     next_actions: []
   - id: monster-persistent-identity
@@ -408,7 +386,7 @@ capabilities:
     status: complete
     target_surface: "Delayed run_eocs with explicit alpha/beta talkers persist a bounded typed participant set, reacquire every exact participant before dispatch, and restore callback-local talker roles without ambient fallbacks."
     legacy_dependency: none
-    evidence: [src/scripting/lua_platform/lua_platform_runtime.cpp, data/lua/types/ccb_platform_v1.d.lua, tools/migrate_lua_first.py, tools/test_migrate_lua_first.py, tests/lua_platform_test.cpp]
+    evidence: [src/scripting/lua_platform/lua_platform_runtime.cpp, data/lua/types/ccb_platform_v1.d.lua, tests/lua_platform_test.cpp]
     verification: passed
     next_actions: []
   - id: character-npc-relocation
@@ -416,7 +394,7 @@ capabilities:
     status: complete
     target_surface: Exact Character/Avatar/NPC services.relocation.move with generation-safe GameHandle input, a loaded MapTileToken target, strict-only options, and a typed result envelope/value; Avatar stays within the loaded bubble without map shift and preserves cache state, while NPC movement keeps native on_move, linked-item, mission, camp, and death guards.
     legacy_dependency: none
-    evidence: [src/scripting/lua_platform/lua_platform_world_services.cpp, src/scripting/lua_platform/lua_platform_world_services.h, src/scripting/lua_platform/lua_platform_disabled.cpp, data/lua/types/ccb_platform_v1.d.lua, tools/migrate_lua_first.py, tests/lua_platform_test.cpp, tools/test_migrate_lua_first.py]
+    evidence: [src/scripting/lua_platform/lua_platform_world_services.cpp, src/scripting/lua_platform/lua_platform_world_services.h, src/scripting/lua_platform/lua_platform_disabled.cpp, data/lua/types/ccb_platform_v1.d.lua, tests/lua_platform_test.cpp]
     verification: passed
     next_actions: []
   - id: vehicle-relocation
@@ -424,7 +402,7 @@ capabilities:
     status: complete
     target_surface: Exact Vehicle services.relocation.move with generation-safe GameHandle input, a loaded MapTileToken target, strict-only options, and a typed result envelope/value; full-footprint part_collision preflight and teleport_vehicle commit preserve linked items, mutation epoch, and Vehicle/Part identity while remote, towing, grabbing, and boarded states are rejected.
     legacy_dependency: none
-    evidence: [src/scripting/lua_platform/lua_platform_world_services.cpp, src/scripting/lua_platform/lua_platform_world_services.h, src/scripting/lua_platform/lua_platform_disabled.cpp, src/scripting/lua_platform/lua_platform_world.cpp, src/scripting/lua_platform/lua_platform_creatures.cpp, data/lua/types/ccb_platform_v1.d.lua, tests/lua_platform_test.cpp, tools/migrate_lua_first.py, tools/test_migrate_lua_first.py]
+    evidence: [src/scripting/lua_platform/lua_platform_world_services.cpp, src/scripting/lua_platform/lua_platform_world_services.h, src/scripting/lua_platform/lua_platform_disabled.cpp, src/scripting/lua_platform/lua_platform_world.cpp, src/scripting/lua_platform/lua_platform_creatures.cpp, data/lua/types/ccb_platform_v1.d.lua, tests/lua_platform_test.cpp]
     verification: passed
     next_actions: []
   - id: overmap-tile-travel
@@ -432,7 +410,7 @@ capabilities:
     status: complete
     target_surface: Exact Avatar-only services.relocation.travel_to_omt with a value-only OvermapTileToken bound to explicit abs_omt plus runtime/world/owner generations, typed CcbResult tile_token issuance, strict-only options, place_player_overmap map shifting, standard relocation result/mutation-epoch/no-op behavior, and no maintained overmap_at route.
     legacy_dependency: none
-    evidence: [src/scripting/lua_platform/lua_platform_overmap.h, src/scripting/lua_platform/lua_platform_overmap.cpp, src/scripting/lua_platform/lua_platform_world_services.h, src/scripting/lua_platform/lua_platform_world_services.cpp, src/scripting/lua_platform/lua_platform_runtime.cpp, src/scripting/lua_platform/lua_platform_disabled.cpp, data/lua/types/ccb_platform_v1.d.lua, tests/lua_platform_test.cpp, tools/migrate_lua_first.py, tools/test_migrate_lua_first.py]
+    evidence: [src/scripting/lua_platform/lua_platform_overmap.h, src/scripting/lua_platform/lua_platform_overmap.cpp, src/scripting/lua_platform/lua_platform_world_services.h, src/scripting/lua_platform/lua_platform_world_services.cpp, src/scripting/lua_platform/lua_platform_runtime.cpp, src/scripting/lua_platform/lua_platform_disabled.cpp, data/lua/types/ccb_platform_v1.d.lua, tests/lua_platform_test.cpp]
     verification: passed
     next_actions: []
   - id: overmap-tile-edit
@@ -440,7 +418,7 @@ capabilities:
     status: complete
     target_surface: Exact token snapshot/edit with five-field CAS, rollback, and bulk revision.
     legacy_dependency: none
-    evidence: [src/scripting/lua_platform/lua_platform_overmap.cpp, data/lua/types/ccb_platform_v1.d.lua, tools/migrate_lua_first.py, tools/test_migrate_lua_first.py, tests/lua_platform_test.cpp]
+    evidence: [src/scripting/lua_platform/lua_platform_overmap.cpp, data/lua/types/ccb_platform_v1.d.lua, tests/lua_platform_test.cpp]
     verification: passed
     next_actions: []
   - id: transactional-mapgen
@@ -448,7 +426,7 @@ capabilities:
     status: complete
     target_surface: "OvermapTileToken+MapgenUpdateToken, immediate transaction, complete loaded-submap snapshot, collision verify, queued point rollback, four-state errors, commit-only publication/revision; transform fail-closed; old services.world.apply_mapgen_update deleted."
     legacy_dependency: none
-    evidence: [src/scripting/lua_platform/lua_platform_mapgen.h, src/scripting/lua_platform/lua_platform_mapgen.cpp, src/scripting/lua_platform/lua_platform_mapgen_dispatch.h, src/scripting/lua_platform/lua_platform_mapgen_dispatch.cpp, src/scripting/lua_platform/lua_platform_disabled.cpp, data/lua/types/ccb_platform_v1.d.lua, tests/lua_platform_test.cpp, tools/migrate_lua_first.py, tools/test_migrate_lua_first.py]
+    evidence: [src/scripting/lua_platform/lua_platform_mapgen.h, src/scripting/lua_platform/lua_platform_mapgen.cpp, src/scripting/lua_platform/lua_platform_mapgen_dispatch.h, src/scripting/lua_platform/lua_platform_mapgen_dispatch.cpp, src/scripting/lua_platform/lua_platform_disabled.cpp, data/lua/types/ccb_platform_v1.d.lua, tests/lua_platform_test.cpp]
     verification: passed
     next_actions: []
   - id: mapgen-callback-transaction
@@ -491,7 +469,7 @@ capabilities:
     status: complete
     target_surface: "detached bounded catalog/current/generator/forecast snapshots; checked override controls; bounded, keyed-idempotent custom light; literal+dynamic is_weather; lightning/next_weather/custom_light migration; old services.gameplay.environment.set_light_override route deleted."
     legacy_dependency: none
-    evidence: [src/scripting/lua_platform/lua_platform_weather.h, src/scripting/lua_platform/lua_platform_weather.cpp, src/scripting/lua_platform/lua_platform_runtime.h, src/scripting/lua_platform/lua_platform_runtime.cpp, src/domains/worldgen/weather.h, src/domains/worldgen/weather.cpp, src/domains/worldgen/weather_gen.h, src/domains/worldgen/weather_gen.cpp, src/domains/worldgen/weather_type.h, src/domains/worldgen/weather_type.cpp, data/lua/types/ccb_platform_v1.d.lua, tests/lua_platform_test.cpp, tests/weather_test.cpp, tools/migrate_lua_first.py, tools/test_migrate_lua_first.py]
+    evidence: [src/scripting/lua_platform/lua_platform_weather.h, src/scripting/lua_platform/lua_platform_weather.cpp, src/scripting/lua_platform/lua_platform_runtime.h, src/scripting/lua_platform/lua_platform_runtime.cpp, src/domains/worldgen/weather.h, src/domains/worldgen/weather.cpp, src/domains/worldgen/weather_gen.h, src/domains/worldgen/weather_gen.cpp, src/domains/worldgen/weather_type.h, src/domains/worldgen/weather_type.cpp, data/lua/types/ccb_platform_v1.d.lua, tests/lua_platform_test.cpp, tests/weather_test.cpp]
     verification: passed
     next_actions: []
   - id: zones-domain
@@ -499,7 +477,7 @@ capabilities:
     status: complete
     target_surface: 'Generation-safe ZoneToken with owner/runtime/world/native lifetime identity and owner rebind across same-mount/shift/refresh; bounded stable list/at/filter; explicit global/personal create/mutate/remove with personal relative-coordinate roundtrip; loaded-map vehicle read-only; edits fail closed; fixed-zone EOC traversal uses explicit kind="global"; default native options and read-only descriptions remain bounded. Independent review P1 is fixed.'
     legacy_dependency: none
-    evidence: [src/domains/map/clzones.h, src/domains/map/clzones.cpp, src/scripting/lua_platform/lua_platform_zones.h, src/scripting/lua_platform/lua_platform_zones.cpp, data/lua/types/ccb_platform_v1.d.lua, tests/lua_platform_test.cpp, tests/clzones_test.cpp, tools/migrate_lua_first.py]
+    evidence: [src/domains/map/clzones.h, src/domains/map/clzones.cpp, src/scripting/lua_platform/lua_platform_zones.h, src/scripting/lua_platform/lua_platform_zones.cpp, data/lua/types/ccb_platform_v1.d.lua, tests/lua_platform_test.cpp, tests/clzones_test.cpp]
     verification: passed
     next_actions: []
   - id: camp-identity-manager-worker
@@ -507,7 +485,7 @@ capabilities:
     status: complete
     target_surface: Stable camp handles plus exact manager/worker identity, authorization, assignment, and recall boundaries.
     legacy_dependency: none
-    evidence: [src/scripting/lua_platform/lua_platform_camps.cpp, src/scripting/lua_platform/lua_platform_handle.cpp, src/domains/camp/basecamp.cpp, src/domains/worldgen/overmap.cpp, data/lua/types/ccb_platform_v1.d.lua, tools/migrate_lua_first.py, tests/lua_platform_test.cpp]
+    evidence: [src/scripting/lua_platform/lua_platform_camps.cpp, src/scripting/lua_platform/lua_platform_handle.cpp, src/domains/camp/basecamp.cpp, src/domains/worldgen/overmap.cpp, data/lua/types/ccb_platform_v1.d.lua, tests/lua_platform_test.cpp]
     verification: passed
     next_actions: []
   - id: camp-create-expansion
@@ -515,7 +493,7 @@ capabilities:
     status: complete
     target_surface: Explicit Platform camp creation/removal and stable expansion identity, lifecycle, persistence, and bounded domain operations.
     legacy_dependency: none
-    evidence: [src/scripting/lua_platform/lua_platform_camps.cpp, src/scripting/lua_platform/lua_platform_camps.h, src/domains/camp/basecamp.cpp, src/domains/camp/basecamp.h, src/domains/savegame/savegame_json.cpp, src/domains/worldgen/overmap.cpp, src/legacy_frontends/menus/faction_camp_ui.cpp, data/lua/types/ccb_platform_v1.d.lua, tools/migrate_lua_first.py, tools/test_migrate_lua_first.py, tests/lua_platform_test.cpp]
+    evidence: [src/scripting/lua_platform/lua_platform_camps.cpp, src/scripting/lua_platform/lua_platform_camps.h, src/domains/camp/basecamp.cpp, src/domains/camp/basecamp.h, src/domains/savegame/savegame_json.cpp, src/domains/worldgen/overmap.cpp, src/legacy_frontends/menus/faction_camp_ui.cpp, data/lua/types/ccb_platform_v1.d.lua, tests/lua_platform_test.cpp]
     verification: passed
     next_actions: []
   - id: camp-basecamp-workflows
@@ -523,7 +501,7 @@ capabilities:
     status: complete
     target_surface: Full typed basecamp workflows, including resources, inventory, upgrades, recipes, tasks, and expansions.
     legacy_dependency: none
-    evidence: [src/scripting/lua_platform/lua_platform_camps.cpp, data/lua/types/ccb_platform_v1.d.lua, tools/migrate_lua_first.py, tests/lua_platform_test.cpp]
+    evidence: [src/scripting/lua_platform/lua_platform_camps.cpp, data/lua/types/ccb_platform_v1.d.lua, tests/lua_platform_test.cpp]
     verification: passed
     next_actions: []
   - id: camp-task-infrastructure
@@ -531,7 +509,7 @@ capabilities:
     status: complete
     target_surface: Persistent Platform-owned CampTask records with one kind registry, executor dispatch, deferred actor reconciliation, explicit retirement, and reservation-safe lifecycle transitions.
     legacy_dependency: none
-    evidence: [src/domains/camp/basecamp.h, src/domains/camp/basecamp.cpp, src/domains/savegame/savegame_json.cpp, src/domains/systems/overmapbuffer.cpp, src/domains/worldgen/overmap.cpp, src/domains/npc/npc.cpp, src/scripting/lua_platform/lua_platform_camps.cpp, tools/migrate_lua_first.py, tools/test_migrate_lua_first.py, tests/lua_platform_test.cpp]
+    evidence: [src/domains/camp/basecamp.h, src/domains/camp/basecamp.cpp, src/domains/savegame/savegame_json.cpp, src/domains/systems/overmapbuffer.cpp, src/domains/worldgen/overmap.cpp, src/domains/npc/npc.cpp, src/scripting/lua_platform/lua_platform_camps.cpp, tests/lua_platform_test.cpp]
     verification: passed
     next_actions: []
   - id: camp-resource-work
@@ -539,7 +517,7 @@ capabilities:
     status: complete
     target_surface: Registry-owned resource_work tasks with typed resource/food deltas, persisted input reservations, liability-aware capacity, atomic refund/complete transitions, and explicit terminal discard.
     legacy_dependency: none
-    evidence: [src/domains/camp/basecamp.h, src/domains/camp/basecamp.cpp, src/domains/savegame/savegame_json.cpp, src/scripting/lua_platform/lua_platform_camps.cpp, data/lua/types/ccb_platform_v1.d.lua, tools/migrate_lua_first.py, tools/test_migrate_lua_first.py, tests/lua_platform_test.cpp]
+    evidence: [src/domains/camp/basecamp.h, src/domains/camp/basecamp.cpp, src/domains/savegame/savegame_json.cpp, src/scripting/lua_platform/lua_platform_camps.cpp, data/lua/types/ccb_platform_v1.d.lua, tests/lua_platform_test.cpp]
     verification: passed
     next_actions: []
   - id: camp-recipe-work
@@ -547,7 +525,7 @@ capabilities:
     status: complete
     target_surface: Typed recipe_work tasks with exact item staging, persisted escrow, authoritative detached settlement, explicit refund/claim recovery, and save/load lifecycle boundaries.
     legacy_dependency: none
-    evidence: [src/scripting/lua_platform/lua_platform_items.cpp, src/scripting/lua_platform/lua_platform_camps.cpp, src/domains/camp/basecamp.h, src/domains/camp/basecamp.cpp, src/domains/savegame/savegame_json.cpp, src/domains/worldgen/overmap.cpp, data/lua/types/ccb_platform_v1.d.lua, tools/migrate_lua_first.py, tools/test_migrate_lua_first.py, tests/lua_platform_test.cpp]
+    evidence: [src/scripting/lua_platform/lua_platform_items.cpp, src/scripting/lua_platform/lua_platform_camps.cpp, src/domains/camp/basecamp.h, src/domains/camp/basecamp.cpp, src/domains/savegame/savegame_json.cpp, src/domains/worldgen/overmap.cpp, data/lua/types/ccb_platform_v1.d.lua, tests/lua_platform_test.cpp]
     verification: passed
     next_actions: []
   - id: camp-upgrade-work
@@ -555,7 +533,7 @@ capabilities:
     status: complete
     target_surface: Typed upgrade_work tasks with exact camp-core/ExpansionToken targets, authoritative blueprint requirements, transactional mapgen publication, generation markers, recoverable escrow, and idempotent terminal settlement.
     legacy_dependency: none
-    evidence: [src/domains/camp/basecamp.h, src/domains/camp/basecamp.cpp, src/domains/worldgen/mapgen_functions.h, src/domains/worldgen/mapgen.cpp, src/domains/worldgen/overmap.cpp, src/scripting/lua_platform/lua_platform_camps.cpp, src/domains/savegame/savegame_json.cpp, data/lua/types/ccb_platform_v1.d.lua, tools/migrate_lua_first.py, tools/test_migrate_lua_first.py, tests/lua_platform_test.cpp]
+    evidence: [src/domains/camp/basecamp.h, src/domains/camp/basecamp.cpp, src/domains/worldgen/mapgen_functions.h, src/domains/worldgen/mapgen.cpp, src/domains/worldgen/overmap.cpp, src/scripting/lua_platform/lua_platform_camps.cpp, src/domains/savegame/savegame_json.cpp, data/lua/types/ccb_platform_v1.d.lua, tests/lua_platform_test.cpp]
     verification: passed
     next_actions: []
   - id: trade-quote
@@ -571,7 +549,7 @@ capabilities:
     status: complete
     target_surface: Atomic explicit avatar-to-NPC or NPC-to-avatar Character inventory trade commit with exact Item holders, full revalidation, destination-first capacity, full/partial rollback, single-use QuoteToken consumption, and npc_debt-only settlement publication; this does not claim generic NPC-to-NPC currency settlement.
     legacy_dependency: none
-    evidence: [src/scripting/lua_platform/lua_platform_trade.h, src/scripting/lua_platform/lua_platform_trade.cpp, src/scripting/lua_platform/lua_platform_items.h, src/scripting/lua_platform/lua_platform_items.cpp, src/scripting/lua_platform/lua_platform_runtime.cpp, src/scripting/lua_platform/lua_platform_dialogue.h, src/scripting/lua_platform/lua_platform_dialogue.cpp, data/lua/types/ccb_platform_v1.d.lua, tools/migrate_lua_first.py, tools/test_migrate_lua_first.py, tests/lua_platform_test.cpp]
+    evidence: [src/scripting/lua_platform/lua_platform_trade.h, src/scripting/lua_platform/lua_platform_trade.cpp, src/scripting/lua_platform/lua_platform_items.h, src/scripting/lua_platform/lua_platform_items.cpp, src/scripting/lua_platform/lua_platform_runtime.cpp, src/scripting/lua_platform/lua_platform_dialogue.h, src/scripting/lua_platform/lua_platform_dialogue.cpp, data/lua/types/ccb_platform_v1.d.lua, tests/lua_platform_test.cpp]
     verification: passed
     next_actions: []
   - id: equipment-trade-cleanup
@@ -579,7 +557,7 @@ capabilities:
     status: complete
     target_surface: Explicit Character/NPC equipment transactions plus removal of legacy Platform inventory, NPC-equipment, and unregistered trade wrappers; explicit Item/holder boundaries remain fail-closed in migration.
     legacy_dependency: none
-    evidence: [src/scripting/lua_platform/lua_platform_items.cpp, src/scripting/lua_platform/lua_platform_npc_services.cpp, src/scripting/lua_platform/lua_platform_trade.cpp, data/lua/types/ccb_platform_v1.d.lua, tools/migrate_lua_first.py, tools/test_migrate_lua_first.py, tests/lua_platform_test.cpp]
+    evidence: [src/scripting/lua_platform/lua_platform_items.cpp, src/scripting/lua_platform/lua_platform_npc_services.cpp, src/scripting/lua_platform/lua_platform_trade.cpp, data/lua/types/ccb_platform_v1.d.lua, tests/lua_platform_test.cpp]
     verification: passed
     next_actions: []
   - id: camp-resources-food-inventory
@@ -587,7 +565,7 @@ capabilities:
     status: complete
     target_surface: Explicit camp resource keys, owner-faction food supply mutations, and storage-tile holders delegated to the shared Item page/transfer APIs.
     legacy_dependency: none
-    evidence: [src/domains/camp/basecamp.h, src/domains/camp/basecamp.cpp, src/scripting/lua_platform/lua_platform_camps.cpp, data/lua/types/ccb_platform_v1.d.lua, tools/migrate_lua_first.py, tools/test_migrate_lua_first.py, tests/lua_platform_test.cpp]
+    evidence: [src/domains/camp/basecamp.h, src/domains/camp/basecamp.cpp, src/scripting/lua_platform/lua_platform_camps.cpp, data/lua/types/ccb_platform_v1.d.lua, tests/lua_platform_test.cpp]
     verification: passed
     next_actions: []
   - id: complex-registrar
@@ -595,7 +573,7 @@ capabilities:
     status: complete
     target_surface: Pure-Lua typed native builders and transactional registrars with inheritance, patching, ordering, finalize, and rollback; no JSON key mirror or raw JSON pass-through.
     legacy_dependency: none
-    evidence: [src/scripting/lua_platform/lua_platform_content.h, src/scripting/lua_platform/lua_platform_world_content.cpp, tools/migrate_lua_first.py]
+    evidence: [src/scripting/lua_platform/lua_platform_content.h, src/scripting/lua_platform/lua_platform_world_content.cpp]
     verification: passed
     next_actions: []
   - id: eoc-capabilities
@@ -603,7 +581,7 @@ capabilities:
     status: complete
     target_surface: Ordinary Lua workflows that replace supported EOC behaviour shapes through domain services; this is reusable capability closure, not a claim that every EOC selector has migrated.
     legacy_dependency: none
-    evidence: [data/lua/LUA_FIRST_EOC_WORKFLOW.md, src/scripting/lua_platform/lua_platform_*.cpp, tools/migrate_lua_first.py]
+    evidence: [data/lua/LUA_FIRST_EOC_WORKFLOW.md, src/scripting/lua_platform/lua_platform_*.cpp]
     verification: passed
     next_actions: []
   - id: migration-disposition-policy
@@ -611,7 +589,7 @@ capabilities:
     status: complete
     target_surface: One honest disposition per real JSON/EOC inventory entry with auto_fix, manual_rewrite, platform_gap, or semantic_choice TODO classification; bounded and primitive statuses never imply completeness.
     legacy_dependency: none
-    evidence: [tools/agent/generate_lua_first_replacement_ledger.py, ai/lua-first-replacement-ledger.schema.json, data/reference/json/ccb_eoc_conditions.json]
+    evidence: [data/reference/json/ccb_json_object_types.json, data/lua/LUA_FIRST_EOC_WORKFLOW.md]
     verification: passed
     next_actions: []
   - id: optional-content-migration
@@ -619,7 +597,7 @@ capabilities:
     status: planned
     target_surface: Optional selected core and bundled content authored through Platform Lua with stable ids and save behavior; passive schema-validatable JSON may remain in the shared typed C++ model.
     legacy_dependency: none
-    evidence: [tools/migrate_lua_first.py, data/mods/Lua_First_Example/main.lua, data/reference/json/ccb_json_object_types.json]
+    evidence: [data/mods/Lua_First_Example/main.lua, data/reference/json/ccb_json_object_types.json]
     next_actions: ["Frozen maintenance; start only when a concrete content owner explicitly requests migration work, and do not make automatic conversion, whole-corpus migration or TODO counts Platform completion conditions."]
   - id: acceptance
     phase: acceptance

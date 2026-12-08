@@ -31,16 +31,16 @@
     "current_phase": { "type": "string", "minLength": 1 },
     "corpus_sources": {
       "type": "array",
-      "minItems": 3,
+      "minItems": 1,
       "items": {
         "type": "object",
         "additionalProperties": false,
         "required": ["id", "path", "selector", "role"],
         "properties": {
-          "id": { "enum": ["json-object-types", "eoc-conditions", "eoc-effects"] },
+          "id": { "enum": ["json-object-types"] },
           "path": { "$ref": "#/$defs/currentPath" },
-          "selector": { "enum": ["type", "key"] },
-          "role": { "enum": ["real_json_inventory", "real_eoc_inventory"] }
+          "selector": { "enum": ["type"] },
+          "role": { "enum": ["real_json_inventory"] }
         }
       }
     },

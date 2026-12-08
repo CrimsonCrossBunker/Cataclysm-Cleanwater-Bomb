@@ -1,9 +1,9 @@
 {
-  "case_count": 9,
+  "case_count": 8,
   "cases": [
     {
       "errors": [],
-      "estimated_tokens": 3419,
+      "estimated_tokens": 2436,
       "id": "repository-navigation",
       "passed": true,
       "selected_routes": [
@@ -12,7 +12,7 @@
     },
     {
       "errors": [],
-      "estimated_tokens": 3703,
+      "estimated_tokens": 3983,
       "id": "cpp-bug",
       "passed": true,
       "selected_routes": [
@@ -21,7 +21,7 @@
     },
     {
       "errors": [],
-      "estimated_tokens": 2910,
+      "estimated_tokens": 1421,
       "id": "json-content",
       "passed": true,
       "selected_routes": [
@@ -30,16 +30,7 @@
     },
     {
       "errors": [],
-      "estimated_tokens": 2789,
-      "id": "eoc",
-      "passed": true,
-      "selected_routes": [
-        "eoc"
-      ]
-    },
-    {
-      "errors": [],
-      "estimated_tokens": 3382,
+      "estimated_tokens": 3402,
       "id": "lua-api",
       "passed": true,
       "selected_routes": [
@@ -48,7 +39,7 @@
     },
     {
       "errors": [],
-      "estimated_tokens": 4238,
+      "estimated_tokens": 4012,
       "id": "upstream-port",
       "passed": true,
       "selected_routes": [
@@ -57,7 +48,7 @@
     },
     {
       "errors": [],
-      "estimated_tokens": 3728,
+      "estimated_tokens": 4018,
       "id": "save-compatibility",
       "passed": true,
       "selected_routes": [
@@ -66,7 +57,7 @@
     },
     {
       "errors": [],
-      "estimated_tokens": 3016,
+      "estimated_tokens": 2139,
       "id": "generated-file-detection",
       "passed": true,
       "selected_routes": [
@@ -75,7 +66,7 @@
     },
     {
       "errors": [],
-      "estimated_tokens": 3689,
+      "estimated_tokens": 2535,
       "id": "documentation-impact",
       "passed": true,
       "selected_routes": [

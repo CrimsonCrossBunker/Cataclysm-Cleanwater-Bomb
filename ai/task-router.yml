@@ -35,17 +35,6 @@ entries:
       - Preserve stable IDs or provide explicit migration or obsoletion data.
     upstream_differences:
       - Confirm the CCB loader and registered type before copying upstream JSON.
-  - id: eoc
-    keywords: [EOC, effect_on_condition, condition, effect, talker, 条件, 效果]
-    paths: [data/json/, data/mods/, src/domains/dialogue/condition.cpp, src/domains/dialogue/dialogue_effect_parse.cpp]
-    project_ids: [core-data, bundled-mods]
-    documentation_ids: [eoc.overview, reference.eoc-conditions, reference.eoc-effects]
-    source_symbols: [effect_on_condition]
-    validation_ids: [json-load]
-    compatibility:
-      - Validate talkers, variable scope, nesting, defaults, and load context.
-    upstream_differences:
-      - EOC syntax may differ when CCB registrations lag or diverge from upstream.
   - id: lua-api
     keywords: [Lua, LuaLS, Platform, callback, hook, 脚本, 能力]
     paths: [data/lua/, tools/lua_api/, src/main.cpp, src/domains/game/game_io.cpp, 'src/scripting/lua_platform/**/*.cpp', 'src/scripting/lua_platform/lua_platform*.h']
@@ -58,8 +47,8 @@ entries:
     upstream_differences:
       - CCB Platform v1 is a CCB contract and is not inferred from CBN or CDDA APIs.
   - id: lua-first-platform
-    keywords: [Lua-first, Platform v1, pure Lua, main.lua, mod.lua, zero-config, JSON replacement, EOC replacement, 纯 Lua, 零配置, 替代 JSON, 替代 EOC]
-    paths: [data/lua/LUA_FIRST_PLATFORM.md, ai/lua-first-roadmap.yml, ai/lua-first-roadmap.schema.json, ai/lua-first-replacement-ledger.yml, ai/lua-first-replacement-ledger.schema.json, data/lua/, data/mods/Lua_First_Example/, tools/lua_api/, tools/agent/*lua_first*, tools/create_lua_mod.py, tools/migrate_lua_first.py, src/]
+    keywords: [Lua-first, Platform v1, pure Lua, main.lua, mod.lua, zero-config, JSON replacement, 纯 Lua, 零配置, 替代 JSON]
+    paths: [data/lua/LUA_FIRST_PLATFORM.md, ai/lua-first-roadmap.yml, ai/lua-first-roadmap.schema.json, data/lua/, data/mods/Lua_First_Example/, tools/lua_api/, tools/create_lua_mod.py, src/]
     project_ids: [lua-first-platform, lua-api, engine, developer-tools]
     documentation_ids: [architecture.lua-first-platform, architecture.lua-first-roadmap, architecture.lua-first-glossary]
     source_symbols: []
@@ -104,7 +93,7 @@ entries:
       - Generated boundaries are repository-specific and must be re-discovered in CCB.
   - id: documentation-impact
     keywords: [documentation, docs impact, stale, translation, 文档, 影响, 翻译]
-    paths: [ai/docs-impact.yml, ai/documentation-registry.yml, doc/migration/, .github/pull_request_template.md, tools/agent/check_docs_impact.py]
+    paths: [ai/docs-impact.yml, .github/pull_request_template.md, tools/agent/check_docs_impact.py]
     project_ids: [governance, developer-tools]
     documentation_ids: [contributing.documentation-policy]
     source_symbols: []

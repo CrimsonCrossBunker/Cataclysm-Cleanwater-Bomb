@@ -23,13 +23,6 @@ cases:
     expected_paths: [data/json/]
     expected_documentation_ids: [json.overview]
     expected_validation_ids: [json-load]
-  - id: eoc
-    task: Add an EOC condition and effect with the correct talker context.
-    files: [src/domains/dialogue/condition.cpp]
-    expected_routes: [eoc]
-    expected_paths: [src/domains/dialogue/condition.cpp]
-    expected_documentation_ids: [reference.eoc-conditions, reference.eoc-effects]
-    expected_validation_ids: [json-load]
   - id: lua-api
     task: Extend the Lua-first Platform contract and keep headless Mod validation working.
     files: [data/lua/types/ccb_platform_v1.d.lua, src/scripting/lua_platform/lua_platform_loader.cpp]

@@ -35,7 +35,13 @@ def benchmark() -> dict:
     upstream_divergence_regressions = 0
 
     for case in definition["cases"]:
-        pack = build_pack(case["task"], [case["id"]], case["files"], 8000)
+        pack = build_pack(
+            case["task"],
+            [case["id"]],
+            case["files"],
+            8000,
+            enable_docs_chunks=False,
+        )
         routes = set(pack["selected_routes"])
         paths = set(pack["source_paths"])
         docs = set(pack["documentation_ids"])

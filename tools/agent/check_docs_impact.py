@@ -25,10 +25,8 @@ DOCUMENTATION_PR_FIELDS = (
 )
 RESPONSIBLE_HUMAN_FIELD = "Responsible human"
 VALID_ENFORCEMENT = {"advisory", "required", "staged"}
-JSON_EOC_INVENTORIES = frozenset({
+JSON_CONTRACT_INVENTORIES = frozenset({
     "data/reference/json/ccb_json_object_types.json",
-    "data/reference/json/ccb_eoc_conditions.json",
-    "data/reference/json/ccb_eoc_effects.json",
 })
 PLACEHOLDER_VALUES = {
     "-",
@@ -102,7 +100,7 @@ def inventory_metadata_only_change(
     path: str, base: str, head: str
 ) -> bool:
     """Prove that only provenance and corpus counters changed."""
-    if path not in JSON_EOC_INVENTORIES:
+    if path not in JSON_CONTRACT_INVENTORIES:
         return False
     documents = []
     try:
@@ -141,11 +139,7 @@ def inventory_metadata_only_change(
                 if not isinstance(evidence, dict):
                     return False
                 counters.append((evidence, "occurrences"))
-                examples = entry.get("example_evidence", {})
-                if not isinstance(examples, dict):
-                    return False
-                counters.append((examples, "occurrences"))
-                references = examples.get("examples", [])
+                references = evidence.get("examples", [])
                 if not isinstance(references, list):
                     return False
                 for reference in references:
@@ -178,28 +172,8 @@ def inventory_metadata_only_change(
                 documentation = entry["documentation"]
                 if not isinstance(documentation, dict):
                     return False
-                references = documentation.get("evidence", [])
-                if not isinstance(references, list):
+                if documentation.get("status") != "not_found" or documentation.get("evidence") != []:
                     return False
-                for reference in references:
-                    if not isinstance(reference, dict):
-                        return False
-                    if set(reference) != {"path", "line"}:
-                        return False
-                    reference_path = reference["path"]
-                    if not isinstance(reference_path, str) or not re.fullmatch(
-                        r"doc/JSON/(?:[\w.-]+/)*[\w.-]+\.md", reference_path
-                    ):
-                        return False
-                    if any(
-                        part in {".", ".."}
-                        for part in reference_path.split("/")
-                    ):
-                        return False
-                    line = reference["line"]
-                    if type(line) is not int or line < 1:
-                        return False
-                    reference.update(path="doc/JSON/reference.md", line=1)
             for container, field in counters:
                 if field not in container:
                     continue

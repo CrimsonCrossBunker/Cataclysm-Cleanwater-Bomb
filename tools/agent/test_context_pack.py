@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path, PureWindowsPath
 from unittest.mock import MagicMock, patch
@@ -51,6 +53,71 @@ class ContextPackTests(unittest.TestCase):
         pack = build_pack("repository navigation", [], ["AGENTS.md"], 1000)
         self.assertLessEqual(pack["estimated_tokens"], 1000)
         self.assertTrue(pack["truncated"])
+
+    def test_docs_chunks_filtering_missing_fallback_and_budget_pruning(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            tmp = Path(directory)
+            chunks_file = tmp / "docs-chunks.jsonl"
+            records = [
+                {
+                    "id": "architecture.project-map",
+                    "language": "en",
+                    "heading": "Map",
+                    "url": "https://example.invalid/map",
+                    "content": "A" * 200,
+                },
+                {
+                    "id": "architecture.project-map",
+                    "language": "zh_CN",
+                    "heading": "地图",
+                    "url": "https://example.invalid/zh/map",
+                    "content": "中文" * 50,
+                },
+                {
+                    "id": "unrelated.doc",
+                    "language": "en",
+                    "heading": "Other",
+                    "url": "https://example.invalid/other",
+                    "content": "ignored",
+                },
+            ]
+            chunks_file.write_text(
+                "\n".join(json.dumps(item) for item in records) + "\n",
+                encoding="utf-8",
+            )
+            pack = build_pack(
+                "repository navigation",
+                ["repository-navigation"],
+                ["AGENTS.md"],
+                8000,
+                docs_chunks_path=chunks_file,
+                docs_lang="en",
+            )
+            self.assertEqual(
+                [item["id"] for item in pack["docs_chunks"]],
+                ["architecture.project-map"],
+            )
+            self.assertEqual(pack["docs_chunks"][0]["language"], "en")
+
+            missing_pack = build_pack(
+                "repository navigation",
+                ["repository-navigation"],
+                ["AGENTS.md"],
+                8000,
+                docs_chunks_path=tmp / "missing.jsonl",
+            )
+            self.assertEqual(missing_pack["docs_chunks"], [])
+
+            tight_pack = build_pack(
+                "repository navigation",
+                ["repository-navigation"],
+                ["AGENTS.md"],
+                1000,
+                docs_chunks_path=chunks_file,
+            )
+            self.assertLessEqual(tight_pack["estimated_tokens"], 1000)
+            self.assertTrue(tight_pack["truncated"])
+            self.assertEqual(tight_pack["docs_chunks"], [])
 
     def test_benchmark_has_no_hallucinated_paths_or_commands(self) -> None:
         report = benchmark()

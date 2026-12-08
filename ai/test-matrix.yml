@@ -139,18 +139,14 @@ entries:
     command: make -j2 json-check
     workdir: .
     cost: medium
-  - id: json-eoc-contract
+  - id: json-contract
     paths:
       - src/domains/game/init.cpp
-      - src/domains/dialogue/condition.cpp
-      - src/domains/npc/npctalk.cpp
-      - src/domains/dialogue/dialogue_effect_parse.cpp
       - data/core/
       - data/json/
       - data/mods/
       - data/sound/
       - data/reference/json/
-      - doc/JSON/
       - tools/json_api/
     command: python3 tools/json_api/generate_contracts.py --check && python3 -m unittest discover -s tools/json_api -p 'test_*.py'
     workdir: .

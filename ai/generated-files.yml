@@ -2,35 +2,10 @@ schema_version: 1
 kind: generated_files
 description: Files and artifacts that must be regenerated rather than hand-edited.
 entries:
-  - id: documentation-registry
-    paths: [ai/documentation-registry.yml]
-    tracked: true
-    generated_by: python3 tools/agent/generate_documentation_registry.py
-    validation_id: agent-context
   - id: agent-benchmark-baseline
     paths: [ai/agent-benchmark-baseline.json]
     tracked: true
     generated_by: python3 tools/agent/benchmark_context_pack.py
-    validation_id: agent-context
-  - id: markdown-migration-inventory
-    paths: [doc/migration/markdown-inventory.yml]
-    tracked: true
-    generated_by: python3 tools/agent/generate_markdown_inventory.py
-    validation_id: agent-context
-  - id: contributor-anomaly-report
-    paths: [doc/migration/contributor-anomalies.yml]
-    tracked: true
-    generated_by: python3 tools/agent/generate_markdown_inventory.py
-    validation_id: agent-context
-  - id: markdown-classification-report
-    paths: [doc/migration/classification-report.md]
-    tracked: true
-    generated_by: python3 tools/agent/generate_migration_reports.py
-    validation_id: agent-context
-  - id: markdown-migration-batches
-    paths: [doc/migration/migration-batches.yml]
-    tracked: true
-    generated_by: python3 tools/agent/generate_migration_reports.py
     validation_id: agent-context
   - id: version-header
     paths: [src/version.h]
@@ -67,19 +42,12 @@ entries:
     tracked: true
     generated_by: python3 tools/lua_api/generate_platform_coverage.py
     validation_id: lua-contract
-  - id: json-eoc-contract-inventories
+  - id: json-contract-inventory
     paths:
       - data/reference/json/ccb_json_object_types.json
-      - data/reference/json/ccb_eoc_conditions.json
-      - data/reference/json/ccb_eoc_effects.json
     tracked: true
     generated_by: python3 tools/json_api/generate_contracts.py
-    validation_id: json-eoc-contract
-  - id: lua-first-replacement-ledger
-    paths: [ai/lua-first-replacement-ledger.yml]
-    tracked: true
-    generated_by: python3 tools/agent/generate_lua_first_replacement_ledger.py
-    validation_id: agent-context
+    validation_id: json-contract
   - id: shader-artifacts
     paths: [data/shaders/*.spv, data/shaders/*.dxil, data/shaders/*.msl, data/shaders/build-*.stamp]
     tracked: false

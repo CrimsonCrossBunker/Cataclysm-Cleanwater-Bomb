@@ -33,6 +33,22 @@
     "source_paths": { "type": "array", "items": { "type": "string" }, "uniqueItems": true },
     "source_symbols": { "type": "array", "items": { "type": "string" }, "uniqueItems": true },
     "documentation_ids": { "type": "array", "items": { "type": "string" }, "uniqueItems": true },
+    "docs_chunks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [ "id", "language", "heading", "url", "content" ],
+        "properties": {
+          "id": { "type": "string" },
+          "language": { "enum": [ "zh_CN", "en" ] },
+          "heading": { "type": "string" },
+          "url": { "type": "string" },
+          "content": { "type": "string" },
+          "truncated": { "type": "boolean" }
+        },
+        "additionalProperties": false
+      }
+    },
     "tests": {
       "type": "array",
       "items": {

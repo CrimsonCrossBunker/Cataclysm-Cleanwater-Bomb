@@ -8,12 +8,9 @@ from check_project_metadata import (
     ROOT,
     tracked_paths,
     validate_context,
-    validate_documentation_registry,
-    validate_inventory,
     validate_lua_first_roadmap,
     validate_repository_settings,
 )
-from check_lua_first_replacement_ledger import check as check_lua_first_replacement_ledger
 
 
 class ProjectMetadataTest(unittest.TestCase):
@@ -63,17 +60,8 @@ class ProjectMetadataTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "must not be allowed"):
             validate_repository_settings(settings)
 
-    def test_inventory_is_valid(self):
-        validate_inventory()
-
     def test_lua_first_roadmap_is_valid(self):
         validate_lua_first_roadmap()
-
-    def test_lua_first_replacement_ledger_is_exact(self):
-        result = check_lua_first_replacement_ledger()
-        statuses = (count for status, count in result.items()
-                    if status != "total")
-        self.assertEqual(result["total"], sum(statuses))
 
     def test_lua_first_roadmap_rejects_dependency_cycles(self):
         path = ROOT / "ai/lua-first-roadmap.yml"
@@ -95,9 +83,6 @@ class ProjectMetadataTest(unittest.TestCase):
 
         with self.assertRaisesRegex(ValueError, "public legacy"):
             validate_lua_first_roadmap(roadmap)
-
-    def test_documentation_registry_is_valid(self):
-        validate_documentation_registry()
 
 
 if __name__ == "__main__":

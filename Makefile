@@ -822,7 +822,7 @@ ifeq ($(TILES), 1)
   ifeq ($(SDL3_DO_VERSION_CHECK),1)
     SDL3_VERSION_OK := $(shell $(PKG_CONFIG) --atleast-version=3.4.0 sdl3 && echo ok)
     ifneq ($(SDL3_VERSION_OK),ok)
-      $(error SDL3 >= 3.4.0 required for the GPU shader path; install or build a newer SDL3 (see doc/c++/COMPILING.md SDL3 section))
+      $(error SDL3 >= 3.4.0 required for the GPU shader path; install or build a newer SDL3)
     endif
   endif
 endif
