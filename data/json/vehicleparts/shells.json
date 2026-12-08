@@ -73,7 +73,11 @@
     "requirements": {
       "install": { "skills": [ [ "mechanics", 1 ] ], "time": "20 m", "using": [ [ "vehicle_wrench_2", 1 ] ] },
       "removal": { "skills": [ [ "mechanics", 1 ] ], "time": "10 m", "using": [ [ "vehicle_wrench_2", 1 ] ] },
-      "repair": { "skills": [ [ "mechanics", 2 ] ], "time": "5 m", "using": [ [ "repair_welding_lc_steel", 1 ] ] }
+      "repair": {
+        "skills": [ [ "mechanics", 2 ] ],
+        "time": "5 m",
+        "using": [ [ "glue_strong", 4 ], [ "vehicle_screw", 1 ] ]
+      }
     },
     "flags": [ "CARGO", "CARGO_PASSABLE", "BOARD_INTERNAL" ],
     "damage_reduction": { "all": 8 },
@@ -117,6 +121,13 @@
     "durability": 140,
     "sub_size": [ 14, 5 ],
     "hardness": 10,
+    "requirements": {
+      "repair": {
+        "skills": [ [ "mechanics", 2 ] ],
+        "time": "15 m",
+        "using": [ [ "repair_welding_alloys", 1 ], [ "glue_strong", 8 ] ]
+      }
+    },
     "damage_reduction": { "all": 8, "cut": 12 },
     "shell": { "drag_coeff": 0.42, "frontal_height_m": 1.15, "crumple_absorption": 0.14, "hardness": 10 }
   },
@@ -167,6 +178,13 @@
     "durability": 360,
     "sub_size": [ 36, 15 ],
     "hardness": 18,
+    "requirements": {
+      "repair": {
+        "skills": [ [ "mechanics", 2 ] ],
+        "time": "15 m",
+        "using": [ [ "repair_welding_alloys", 4 ], [ "glue_strong", 8 ] ]
+      }
+    },
     "shell": { "drag_coeff": 0.24, "frontal_height_m": 1.32, "crumple_absorption": 0.38, "hardness": 18 }
   },
   {

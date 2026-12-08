@@ -1965,6 +1965,110 @@ void vehicle_prototype::save_vehicle_as_prototype( const vehicle &veh,
     json.end_object();
 }
 
+static void fit_prototype_perimeter_panels( vehicle_prototype &proto )
+{
+    if( proto.grid_scale != 8 ) {
+        return;
+    }
+    static const std::set<vpart_id> families = {
+        vpart_id( "windshield" ), vpart_id( "reinforced_windshield" ),
+        vpart_id( "door_trunk" ), vpart_id( "hddoor_trunk" ),
+        vpart_id( "hatchback_trunk" ), vpart_id( "door_shutter" ),
+        vpart_id( "door_trunk_glass" ), vpart_id( "hddoor_trunk_glass" )
+    };
+    const auto horizontal_panel = [&]( const vehicle_prototype::part_def & panel ) {
+        if( !families.count( panel.part ) || !panel.part.is_valid() ) {
+            return false;
+        }
+        const std::string &variant = panel.variant;
+        if( variant.find( "vertical" ) != std::string::npos || variant == "left" ||
+            variant == "right" || variant == "nw_edge" || variant == "ne_edge" ||
+            variant == "sw_edge" || variant == "se_edge" ) {
+            return false;
+        }
+        if( variant.find( "horizontal" ) != std::string::npos ||
+            variant == "front" || variant == "rear" ||
+            variant == "cover_left" || variant == "cover_right" ) {
+            return true;
+        }
+        for( const vehicle_prototype::part_def &support : proto.parts ) {
+            if( support.pos != panel.pos || support.mount_level != panel.mount_level ||
+                !support.part.is_valid() || support.part->location != vpart_location_structure ) {
+                continue;
+            }
+            if( support.variant.find( "vertical" ) != std::string::npos &&
+                support.part->sub_size.y <= 2 ) {
+                return false;
+            }
+        }
+        return std::abs( panel.pos.x() ) >= std::abs( panel.pos.y() );
+    };
+    std::map<tripoint_rel_ms, point_rel_ms> mounts;
+    std::map<std::size_t, vpart_id> replacements;
+    for( std::size_t index = 0; index < proto.parts.size(); ++index ) {
+        const vehicle_prototype::part_def &panel = proto.parts[index];
+        const int lateral = std::abs( panel.pos.y() );
+        if( ( lateral != 2 && lateral != 4 ) || !horizontal_panel( panel ) ) {
+            continue;
+        }
+        const point_rel_ms opposite( panel.pos.x(), -panel.pos.y() );
+        const bool paired = std::any_of( proto.parts.begin(), proto.parts.end(),
+        [&]( const vehicle_prototype::part_def & other ) {
+            return other.pos == opposite && other.mount_level == panel.mount_level &&
+                   other.part == panel.part && horizontal_panel( other );
+        } );
+        if( !paired ) {
+            continue;
+        }
+        const vpart_id fitted( panel.part.str() + ( lateral == 4 ? "_7" : "_5" ) );
+        if( !fitted.is_valid() || fitted->base_item != panel.part->base_item ) {
+            continue;
+        }
+        if( lateral == 4 ) {
+            const bool occupied = std::any_of( proto.parts.begin(), proto.parts.end(),
+            [&]( const vehicle_prototype::part_def & other ) {
+                if( other.mount_level != panel.mount_level || other.pos.x() != panel.pos.x() ) {
+                    return false;
+                }
+                if( std::abs( other.pos.y() ) == 3 ) {
+                    return true;
+                }
+                return std::abs( other.pos.y() ) == 4 && other.part.is_valid() &&
+                       ( other.part->has_flag( VPFLAG_WHEEL ) ||
+                         other.part->has_flag( VPFLAG_ENGINE ) || other.part->has_flag( "SEAT" ) ||
+                         other.part->has_flag( "BED" ) || other.part->has_flag( "CONTROLS" ) );
+            } );
+            if( occupied ) {
+                continue;
+            }
+            // Keep the exterior within the authored body width while closing the center seam.
+            mounts[tripoint_rel_ms( panel.pos, panel.mount_level )] =
+                point_rel_ms( panel.pos.x(), panel.pos.y() < 0 ? -3 : 3 );
+        }
+        replacements[index] = fitted;
+    }
+    const auto fit_mount = [&mounts]( point_rel_ms & pos, int level ) {
+        const auto found = mounts.find( tripoint_rel_ms( pos, level ) );
+        if( found != mounts.end() ) {
+            pos = found->second;
+        }
+    };
+    for( std::size_t index = 0; index < proto.parts.size(); ++index ) {
+        vehicle_prototype::part_def &part = proto.parts[index];
+        const auto fitted = replacements.find( index );
+        if( fitted != replacements.end() ) {
+            part.part = fitted->second;
+        }
+        fit_mount( part.pos, part.mount_level );
+    }
+    for( vehicle_item_spawn &spawn : proto.item_spawns ) {
+        fit_mount( spawn.pos, spawn.mount_level );
+    }
+    for( vehicle_prototype::zone_def &zone : proto.zone_defs ) {
+        fit_mount( zone.pt, zone.mount_level );
+    }
+}
+
 /**
  *Works through cached vehicle definitions and creates vehicle objects from them.
  */
@@ -1974,6 +2078,8 @@ void vehicles::finalize_prototypes()
     vehicle_prototype_factory.finalize();
     for( const vehicle_prototype &const_proto : vehicles::get_all_prototypes() ) {
         vehicle_prototype &proto = const_cast<vehicle_prototype &>( const_proto );
+        // Saved vehicles bypass prototype fitting and retain their original parts and mounts.
+        fit_prototype_perimeter_panels( proto );
         std::unordered_set<tripoint_rel_ms> cargo_spots;
 
         // Calling the constructor with empty vproto_id as parameter
