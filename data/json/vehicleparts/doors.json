@@ -242,7 +242,7 @@
       "repair": { "skills": [ [ "mechanics", 3 ] ], "time": "5 m", "using": [ [ "repair_welding_lc_steel", 3 ] ] }
     },
     "size": "125000 ml",
-    "sub_size": [ 4, 6 ],
+    "sub_size": [ 4, 8 ],
     "hardness": 20,
     "extend": { "flags": [ "LOCKABLE_CARGO", "MULTISQUARE", "COVERED" ] },
     "type": "vehicle_part"
@@ -297,7 +297,7 @@
       "removal": { "skills": [ [ "mechanics", 2 ] ], "time": "30 m", "using": [ [ "vehicle_wrench_2", 1 ] ] },
       "repair": { "skills": [ [ "mechanics", 3 ] ], "time": "60 m", "using": [ [ "repair_welding_lc_steel", 2 ] ] }
     },
-    "sub_size": [ 3, 6 ],
+    "sub_size": [ 3, 8 ],
     "hardness": 22,
     "extend": { "flags": [ "LOW_FINAL_AIR_DRAG", "SIMPLE_PART", "NO_ROOF_NEEDED" ] },
     "delete": { "flags": [ "CARGO", "CARGO_PASSABLE", "COVERED", "LOCKABLE_CARGO", "WINDOW_MOUNTABLE" ] }
@@ -316,7 +316,7 @@
       "repair": { "skills": [ [ "mechanics", 3 ] ], "time": "60 m", "using": [ [ "repair_welding_lc_steel", 4 ] ] }
     },
     "breaks_into": "ig_vp_hdframe",
-    "sub_size": [ 3, 6 ],
+    "sub_size": [ 3, 8 ],
     "hardness": 46,
     "delete": { "flags": [ "NO_ROOF_NEEDED" ] },
     "damage_reduction": { "all": 30 }
@@ -336,7 +336,7 @@
       "repair": { "skills": [ [ "mechanics", 3 ] ], "time": "60 m", "using": [ [ "repair_welding_lc_steel", 2 ] ] }
     },
     "breaks_into": "ig_vp_sheet_metal",
-    "sub_size": [ 2, 6 ],
+    "sub_size": [ 2, 8 ],
     "hardness": 28,
     "extend": { "flags": [ "OPAQUE", "SIMPLE_PART" ] },
     "delete": { "flags": [ "CARGO", "CARGO_PASSABLE", "COVERED", "LOCKABLE_CARGO", "WINDOW_MOUNTABLE" ] },
