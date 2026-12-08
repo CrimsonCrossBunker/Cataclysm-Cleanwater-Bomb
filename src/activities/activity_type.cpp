@@ -1,8 +1,7 @@
 #include "activities/activity_type.h"
-#include "sim/scripting/domain_content_registries.h"
+#include "sim/scripting/domain_content_registries.h" // IWYU pragma: keep
 
 #include "domains/systems/translation.h"
-#include <functional>
 #include <map>
 #include <string>
 #include <unordered_map>

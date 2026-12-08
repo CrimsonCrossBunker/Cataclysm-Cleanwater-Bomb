@@ -57,12 +57,12 @@ int pour_into_finite_water( map &here, const tripoint_abs_ms &p, item &liquid );
 
 // True when liquid poured onto p should be stored in a finite body or
 // excavated channel instead of becoming a loose ground item.
-bool can_pour_into( const map &here, const tripoint_abs_ms &p );
+bool can_pour_into( map &here, const tripoint_abs_ms &p );
 
 // Core lake/river/ocean tiles and finite bodies have source behavior decided
 // by this module.  Item-backed sources such as toilets and puddles retain
 // their ordinary map behavior.
-bool manages_liquid_source( const map &here, const tripoint_abs_ms &p );
+bool manages_liquid_source( map &here, const tripoint_abs_ms &p );
 
 // Recompute water across the whole excavated route.  Endless sources fill all
 // connected channels; finite bodies redistribute their existing amount

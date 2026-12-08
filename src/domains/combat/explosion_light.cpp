@@ -1,12 +1,10 @@
 #include "domains/combat/explosion_light.h"
 
 #include <algorithm>
-#include <cmath>
 
 #include "domains/systems/debug.h"
 #include "domains/systems/enum_conversions.h"
 #include "domains/systems/generic_factory.h"
-#include "domains/systems/json.h"
 
 namespace io
 {

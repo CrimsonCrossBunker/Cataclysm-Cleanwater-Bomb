@@ -76,10 +76,8 @@ bool owns_dialogue_service( ::dialogue *conversation, const Character &owner )
     if( conversation && mission_dialogue::resolve_dialogue_character( *conversation ) != &owner ) {
         return false;
     }
-    return ( owner.world() != nullptr &&
-             owner.world()->controls() != nullptr ? owner.world()->controls()->controlled(
-                 owner ) : owner.script_actor_kind() == "avatar" ) || ( conversation &&
-                         owner.has_native_player_control() );
+    return owner.script_actor_kind() == "avatar" ||
+           ( conversation != nullptr && owner.has_native_player_control() );
 }
 
 mission *selected_service_mission( const npc &provider, const ::dialogue *conversation )

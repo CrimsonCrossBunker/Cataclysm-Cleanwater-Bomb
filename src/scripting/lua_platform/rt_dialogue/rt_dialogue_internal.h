@@ -4,22 +4,22 @@
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
-#include <cstddef>
-#include <memory>
-#include <optional>
-#include <string>
-#include <string_view>
-#include <vector>
+#include <cstddef> // IWYU pragma: export
+#include <memory> // IWYU pragma: export
+#include <optional> // IWYU pragma: export
+#include <string> // IWYU pragma: export
+#include <string_view> // IWYU pragma: export
+#include <vector> // IWYU pragma: export
 
-#include "domains/dialogue/dialogue.h"
-#include "domains/dialogue/dialogue_helpers.h"
-#include "scripting/lua_platform/lua_platform_dialogue.h"
-#include "scripting/lua_platform/lua_platform_npc_services.h"
-#include "scripting/lua_platform/lua_platform_runtime_internal.h"
-#include "scripting/lua_platform/lua_platform_sol.h"
-#include "domains/missions/mission_dialogue.h"
-#include "domains/npc/npc_opinion.h"
-#include "sim/prompts/scripting_prompt_port.h"
+#include "domains/dialogue/dialogue.h" // IWYU pragma: export
+#include "domains/dialogue/dialogue_helpers.h" // IWYU pragma: export
+#include "scripting/lua_platform/lua_platform_dialogue.h" // IWYU pragma: export
+#include "scripting/lua_platform/lua_platform_npc_services.h" // IWYU pragma: export
+#include "scripting/lua_platform/lua_platform_runtime_internal.h" // IWYU pragma: export
+#include "scripting/lua_platform/lua_platform_sol.h" // IWYU pragma: export
+#include "domains/missions/mission_dialogue.h" // IWYU pragma: export
+#include "domains/npc/npc_opinion.h" // IWYU pragma: export
+#include "sim/prompts/scripting_prompt_port.h" // IWYU pragma: export
 
 namespace cata::lua_platform
 {

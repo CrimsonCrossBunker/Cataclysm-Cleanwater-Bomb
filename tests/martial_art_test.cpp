@@ -629,6 +629,8 @@ TEST_CASE( "active_technique_notifies_allied_npc_once_on_hit_or_miss",
 
     const bool should_hit = GENERATE( false, true );
     target.set_dodge_bonus( should_hit ? -10000 : 10000 );
+    dude.set_dex_base( should_hit ? 200 : 1 );
+    dude.set_skill_level( skill_id( "melee" ), should_hit ? 50 : 0 );
     melee::clear_stats();
 
     REQUIRE( ccb::domains::character::use_active_technique( dude,  target, test_active_strike ) );
@@ -714,10 +716,12 @@ TEST_CASE( "active_technique_cooldown_survives_save_load",
     std::string saved = serialized.str();
     SECTION( "saved deadline is preserved" ) {
         avatar restored;
+        restored.bind_world( dude.world() );
         restored.deserialize( json_loader::from_string( saved ).get_object() );
         CHECK( ccb::domains::character::technique_cooldown_remaining( restored,  test_manual_cooldown_strike ) == 7_seconds );
         calendar::turn += 7_seconds;
         avatar expired;
+        expired.bind_world( dude.world() );
         expired.deserialize( json_loader::from_string( saved ).get_object() );
         CHECK( ccb::domains::character::technique_cooldown_remaining( expired,  test_manual_cooldown_strike ) == 0_turns );
         CHECK( ccb::domains::character::active_technique_cooldowns( expired ).empty() );
@@ -731,6 +735,7 @@ TEST_CASE( "active_technique_cooldown_survives_save_load",
         REQUIRE( comma != std::string::npos );
         saved.erase( comma, end + 1 - comma );
         avatar restored;
+        restored.bind_world( dude.world() );
         ccb::domains::character::start_technique_cooldown( restored,  test_manual_cooldown_strike );
         restored.deserialize( json_loader::from_string( saved ).get_object() );
         CHECK( ccb::domains::character::technique_cooldown_remaining( restored,  test_manual_cooldown_strike ) == 0_turns );

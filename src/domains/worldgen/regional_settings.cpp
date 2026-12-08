@@ -1,16 +1,8 @@
 #include "domains/worldgen/regional_settings.h"
 
 #include "domains/systems/type_id.h"
-#include "domains/systems/weighted_list.h"
 #include <algorithm>
-#include <map>
-#include <memory>
-#include <optional>
-#include <sstream>
 #include <string>
-#include <string_view>
-#include <utility>
-#include <variant>
 
 #include "domains/systems/debug.h"
 #include "domains/systems/flexbuffer_json.h"
@@ -19,8 +11,6 @@
 #include "domains/map/map_extras.h"
 #include "domains/map/mapdata.h"
 #include "domains/worldgen/omdata.h"
-#include "domains/systems/rng.h"
-#include "domains/systems/string_formatter.h"
 
 class mapgendata;
 

@@ -2,18 +2,11 @@
 
 #include "domains/combat/bonuses.h"
 #include "domains/systems/calendar.h"
-#include "domains/systems/flat_set.h"
 #include "domains/systems/translation.h"
 #include "domains/systems/type_id.h"
-#include <algorithm>
-#include <array>
 #include <cmath>
 #include <cstdlib>
-#include <iterator>
-#include <map>
-#include <memory>
 #include <optional>
-#include <stdexcept>
 #include <string>
 #include <utility>
 
@@ -29,10 +22,8 @@
 #include "domains/dialogue/dialogue.h"
 #include "domains/character/effect.h"
 #include "domains/character/effect_source.h"
-#include "domains/systems/enums.h"
 #include "domains/items/flag.h"
 #include "domains/systems/flexbuffer_json.h"
-#include "domains/systems/game_constants.h"
 #include "domains/systems/generic_factory.h"
 #include "domains/items/item_factory.h"
 #include "domains/items/item_location.h"
@@ -41,19 +32,14 @@
 #include "domains/systems/messages.h"
 #include "sim/scripting/domain_content_registries.h"
 #include "sim/scripting/domain_script_port.h"
-#include "sim/world/world_runtime.h"
 #include "domains/creatures/mounted_charge.h"
-#include "domains/systems/output_text.h"
 #include "domains/character/pimpl.h"
 #include "domains/character/skill.h"
 #include "domains/systems/string_formatter.h"
 #include "domains/character/subbodypart.h"
 #include "domains/dialogue/talker.h"
-#include "domains/systems/text.h"
 #include "domains/systems/translations.h"
 #include "domains/systems/value_ptr.h"
-#include "domains/systems/weighted_list.h"
-#include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"

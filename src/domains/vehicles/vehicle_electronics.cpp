@@ -2,12 +2,9 @@
 
 #include <algorithm>
 #include <iterator>
-#include <utility>
 
-#include "domains/systems/cata_scope_helpers.h"
 #include "domains/character/character.h"
 #include "domains/systems/color.h"
-#include "domains/systems/json.h"
 #include "sim/prompts/gameplay_prompt_port.h"
 #include "domains/map/map.h"
 #include "domains/systems/string_formatter.h"

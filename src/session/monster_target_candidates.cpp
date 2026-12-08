@@ -1,6 +1,5 @@
 #include "domains/creatures/monster_target_candidates.h"
 
-#include "core/compute_budget.h"
 #include <algorithm>
 #include <cstdlib>
 #include <exception>

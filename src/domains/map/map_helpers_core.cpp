@@ -1,9 +1,7 @@
 #include "domains/map/map_helpers.h"
 
 #include <bitset>
-#include <memory>
 #include <unordered_map>
-#include <vector>
 
 #include "domains/map/clzones.h"
 #include "domains/systems/coordinates.h"
@@ -16,7 +14,6 @@
 #include "domains/map/map_scale_constants.h"
 #include "domains/npc/npc.h"
 #include "domains/systems/overmapbuffer.h"
-#include "domains/map/point.h"
 #include "sim/world/world_runtime.h"
 #include "domains/map/submap.h"
 #include "domains/systems/type_id.h"

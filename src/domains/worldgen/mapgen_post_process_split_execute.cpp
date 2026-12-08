@@ -7,21 +7,17 @@
 #include <map>
 #include <string>
 #include <string_view>
-#include <utility>
 
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_assert.h"
 #include "domains/systems/cata_utility.h"
-#include "sim/scripting/domain_content_registries.h"
 #include "domains/systems/coordinates.h"
 #include "domains/systems/debug.h"
 #include "domains/map/drawing_primitives.h"
 #include "domains/systems/enum_conversions.h"
 #include "domains/systems/flexbuffer_json.h"
-#include "domains/systems/generic_factory.h"
 #include "domains/worldgen/mapgen_post_process_split_internal.h"
 #include "domains/items/item_stack.h"
-#include "domains/systems/json.h"
 #include "domains/systems/magic_ter_furn_transform.h"
 #include "domains/map/map.h"
 #include "domains/map/map_scale_constants.h"

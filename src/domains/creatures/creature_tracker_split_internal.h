@@ -2,18 +2,18 @@
 #ifndef CATA_SRC_CREATURE_TRACKER_SPLIT_INTERNAL_H
 #define CATA_SRC_CREATURE_TRACKER_SPLIT_INTERNAL_H
 
-#include <map>
-#include <memory>
-#include <optional>
-#include <unordered_map>
+#include <map> // IWYU pragma: export
+#include <memory> // IWYU pragma: export
+#include <optional> // IWYU pragma: export
+#include <unordered_map> // IWYU pragma: export
 
-#include "domains/creatures/ai_reachability.h"
-#include "domains/creatures/creature_tracker.h"
-#include "domains/map/flood_fill.h"
-#include "domains/map/map.h"
-#include "domains/map/map_scale_constants.h"
-#include "domains/creatures/monster_target_candidates.h"
-#include "domains/systems/safe_reference.h"
+#include "domains/creatures/ai_reachability.h" // IWYU pragma: export
+#include "domains/creatures/creature_tracker.h" // IWYU pragma: export
+#include "domains/map/flood_fill.h" // IWYU pragma: export
+#include "domains/map/map.h" // IWYU pragma: export
+#include "domains/map/map_scale_constants.h" // IWYU pragma: export
+#include "domains/creatures/monster_target_candidates.h" // IWYU pragma: export
+#include "domains/systems/safe_reference.h" // IWYU pragma: export
 #include "domains/npc/npc.h" // IWYU pragma: export
 
 struct creature_tracker::reachability_zones {

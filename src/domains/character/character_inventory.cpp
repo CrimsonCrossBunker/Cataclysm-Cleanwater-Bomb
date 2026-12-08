@@ -1,31 +1,23 @@
 #include <algorithm>
-#include <climits>
 #include <cstddef>
 #include <functional>
 #include <initializer_list>
 #include <iterator>
-#include <limits>
 #include <list>
-#include <map>
 #include <memory>
 #include <optional>
-#include <ostream>
 #include <set>
 #include <string>
-#include <unordered_map>
-#include <unordered_set>
 #include <utility>
 #include <vector>
 
 #include "activities/activity_actor_definitions.h"
 #include "activities/activity_helpers.h"
 #include "domains/character/bionics.h"
-#include "domains/character/body_part_set.h"
 #include "domains/character/bodypart.h"
 #include "domains/systems/cached_options.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_assert.h"
-#include "domains/systems/cata_scope_helpers.h"
 #include "domains/systems/catacharset.h"
 #include "domains/character/character.h"
 #include "domains/character/character_action_guard.h"
@@ -40,10 +32,8 @@
 #include "domains/systems/debug.h"
 #include "domains/character/effect.h"
 #include "domains/systems/enums.h"
-#include "domains/systems/event.h"
 #include "domains/systems/event_bus.h"
 #include "domains/items/flag.h"
-#include "domains/systems/game_constants.h"
 #include "domains/items/gun_mode.h"
 #include "domains/items/handle_liquid.h"
 #include "domains/items/inventory.h"
@@ -60,9 +50,7 @@
 #include "domains/items/itype.h"
 #include "domains/iuse/iuse.h"
 #include "domains/iuse/iuse_actor.h"
-#include "domains/map/line.h"
 #include "domains/map/map.h"
-#include "domains/map/map_iterator.h"
 #include "sim/world/world_runtime.h"
 #include "domains/map/map_selector.h"
 #include "domains/map/mapdata.h"
@@ -74,7 +62,6 @@
 #include "domains/systems/overmapbuffer.h"
 #include "domains/items/pickup.h"
 #include "sim/world/world_session_hooks.h"
-#include "domains/character/pimpl.h"
 #include "domains/items/pocket_type.h"
 #include "domains/systems/profession.h"
 #include "protocol/command.h"
@@ -83,16 +70,12 @@
 #include "domains/systems/ret_val.h"
 #include "domains/systems/rng.h"
 #include "domains/systems/string_formatter.h"
-#include "domains/character/subbodypart.h"
 #include "domains/systems/translation.h"
 #include "domains/systems/translations.h"
 #include "domains/map/trap.h"
 #include "domains/systems/type_id.h"
-#include "domains/systems/units.h"
-#include "domains/systems/value_ptr.h"
 #include "domains/items/visitable.h"
 #include "domains/vehicles/vpart_position.h"
-#include "domains/vehicles/vpart_range.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/items/item_crafting_ops.h"
@@ -504,6 +487,30 @@ std::vector<native_disposition> item_disposition_options( Character &who, item_l
     append_holster_dispositions( opts, worn_items, obj, who );
     return opts;
 }
+std::optional<item_disposition> resolve_disposition_answer(
+    const ccb::protocol::ChoiceAnswer *const ans,
+    const std::vector<ccb::protocol::ChoiceOption> &choice_opts,
+    const std::vector<native_disposition> &opts )
+{
+    if( ans == nullptr || ans->cancelled ) {
+        return std::nullopt;
+    }
+    std::optional<size_t> chosen_idx;
+    if( ans->selected_index && *ans->selected_index >= 0 ) {
+        chosen_idx = static_cast<size_t>( *ans->selected_index );
+    } else if( !ans->selected_id.empty() ) {
+        for( size_t i = 0; i < choice_opts.size(); ++i ) {
+            if( choice_opts[i].id == ans->selected_id ) {
+                chosen_idx = i;
+                break;
+            }
+        }
+    }
+    if( chosen_idx && *chosen_idx < opts.size() && opts[*chosen_idx].option.enabled ) {
+        return opts[*chosen_idx].choice;
+    }
+    return std::nullopt;
+}
 } // namespace
 
 void outfit::holster_opts( std::vector<dispose_option> &opts, item_location obj, Character &guy )
@@ -522,7 +529,7 @@ void outfit::holster_opts( std::vector<dispose_option> &opts, item_location obj,
 std::optional<item_disposition> query_item_disposition( Character &who, item_location obj,
         const std::string &prompt )
 {
-    if( test_mode || !obj ) {
+    if( ( test_mode && ccb::sim::active_choice_session( who.world() ) == nullptr ) || !obj ) {
         return std::nullopt;
     }
     std::string header_text = prompt.empty() ? string_format( _( "Dispose of %s" ),
@@ -559,13 +566,8 @@ std::optional<item_disposition> query_item_disposition( Character &who, item_loc
                 who.world(),
                 ccb::protocol::ChoiceSpec::select_one(
                     "character_inventory::query_item_disposition", header_text,
-                    std::move( choice_opts ), true ) );
-    if( ans != nullptr && !ans->cancelled && ans->selected_index && *ans->selected_index >= 0 &&
-        static_cast<size_t>( *ans->selected_index ) < opts.size() &&
-        opts[*ans->selected_index].option.enabled ) {
-        return opts[*ans->selected_index].choice;
-    }
-    return std::nullopt;
+                    choice_opts, true ) );
+    return resolve_disposition_answer( ans, choice_opts, opts );
 }
 
 bool valid_item_disposition( Character &who, item_location object,

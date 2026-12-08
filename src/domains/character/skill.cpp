@@ -19,7 +19,6 @@
 #include "domains/systems/rng.h"
 #include "domains/items/item_thermal_ops.h"
 
-#include "sim/scripting/domain_content_registries.h"
 #include "sim/world/world_runtime.h"
 static const skill_id skill_archery( "archery" );
 static const skill_id skill_bashing( "bashing" );

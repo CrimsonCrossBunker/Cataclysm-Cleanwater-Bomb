@@ -2,31 +2,31 @@
 #ifndef CATA_SRC_LUA_PLATFORM_RUNTIME_INTERNAL_H
 #define CATA_SRC_LUA_PLATFORM_RUNTIME_INTERNAL_H
 
-#include "scripting/lua_platform/lua_platform_runtime.h"
+#include "scripting/lua_platform/lua_platform_runtime.h" // IWYU pragma: export
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
-#include <cstddef>
-#include <cstdint>
-#include <filesystem>
-#include <limits>
-#include <map>
-#include <memory>
-#include <optional>
-#include <random>
-#include <set>
-#include <string>
-#include <string_view>
-#include <unordered_map>
-#include <utility>
-#include <vector>
+#include <cstddef> // IWYU pragma: export
+#include <cstdint> // IWYU pragma: export
+#include <filesystem> // IWYU pragma: export
+#include <limits> // IWYU pragma: export
+#include <map> // IWYU pragma: export
+#include <memory> // IWYU pragma: export
+#include <optional> // IWYU pragma: export
+#include <random> // IWYU pragma: export
+#include <set> // IWYU pragma: export
+#include <string> // IWYU pragma: export
+#include <string_view> // IWYU pragma: export
+#include <unordered_map> // IWYU pragma: export
+#include <utility> // IWYU pragma: export
+#include <vector> // IWYU pragma: export
 
-#include "domains/character/character_id.h"
-#include "scripting/lua_platform/lua_platform_handle.h"
-#include "scripting/lua_platform/lua_platform_state.h"
-#include "domains/items/item_location.h"
-#include "domains/worldgen/mod_tileset.h"
-#include "domains/systems/translation.h"
+#include "domains/character/character_id.h" // IWYU pragma: export
+#include "scripting/lua_platform/lua_platform_handle.h" // IWYU pragma: export
+#include "scripting/lua_platform/lua_platform_state.h" // IWYU pragma: export
+#include "domains/items/item_location.h" // IWYU pragma: export
+#include "domains/worldgen/mod_tileset.h" // IWYU pragma: export
+#include "domains/systems/translation.h" // IWYU pragma: export
 
 class Character;
 class const_talker;
@@ -175,7 +175,7 @@ class runtime : public std::enable_shared_from_this<runtime>
         std::string mod_id;
         std::size_t generation = 0;
         game_handle_runtime_owner_ptr game_handle_owner =
-            make_game_handle_runtime_owner();
+            make_game_handle_runtime_owner( nullptr );
         sol::state *lua = nullptr;
         content_transaction content;
         std::filesystem::path mod_root;

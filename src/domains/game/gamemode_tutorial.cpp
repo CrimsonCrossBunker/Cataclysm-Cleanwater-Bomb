@@ -2,7 +2,6 @@
 #include "sim/session/viewport_presentation_port.h"
 
 #include <array>
-#include <memory>
 #include <optional>
 #include <string>
 
@@ -12,13 +11,9 @@
 #include "domains/systems/debug.h"
 #include "item.h"
 #include "domains/items/item_location.h"
-#include "sim/prompts/gameplay_prompt_port.h"
-#include "domains/systems/loading_ui.h"
 #include "domains/map/map.h"
-#include "domains/map/map_iterator.h"
 #include "domains/systems/messages.h"
 #include "domains/worldgen/omdata.h"
-#include "domains/systems/output_text.h"
 #include "domains/worldgen/overmap.h"
 #include "domains/systems/overmapbuffer.h"
 #include "domains/npc/npc.h"

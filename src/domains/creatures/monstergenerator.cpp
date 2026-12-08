@@ -1,52 +1,35 @@
 #include "domains/creatures/mattack_common.h" // IWYU pragma: associated
-#include "domains/systems/mod_id_compat.h"
 #include "domains/creatures/monstergenerator.h" // IWYU pragma: associated
 
-#include "domains/systems/clone_ptr.h"
-#include "domains/dialogue/dialogue_helpers.h"
-#include "domains/systems/enum_bitset.h"
 #include "domains/character/pimpl.h"
 #include "domains/systems/translation.h"
-#include <algorithm>
 #include <cstddef>
 #include <optional>
-#include <set>
-#include <stdexcept>
 #include <string>
-#include <unordered_set>
 #include <utility>
-#include <variant>
 
-#include "domains/systems/cached_options.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_utility.h"
 #include "domains/systems/color.h"
 #include "domains/dialogue/condition.h"
-#include "domains/creatures/creature.h"
 #include "domains/combat/damage.h"
 #include "domains/systems/debug.h"
 #include "domains/dialogue/dialogue.h"
-#include "domains/systems/enums.h"
 #include "domains/map/field_type.h"
 #include "domains/systems/flexbuffer_json.h"
-#include "domains/systems/game_constants.h"
 #include "domains/systems/generic_factory.h"
 #include "domains/game/init.h"
 #include "domains/items/item_group.h"
 #include "domains/systems/magic.h"
 #include "sim/scripting/domain_content_registries.h"
 #include "domains/creatures/mattack_actors.h"
-#include "domains/creatures/monattack.h"
-#include "domains/creatures/mondefense.h"
 #include "domains/creatures/mongroup.h"
 #include "domains/creatures/monster.h"
 #include "domains/creatures/mtype.h"
 #include "domains/systems/options.h"
-#include "domains/dialogue/talker.h"
 #include "domains/map/pathfinding.h"
 #include "domains/systems/rng.h"
 #include "domains/crafting/shearing.h"
-#include "domains/systems/string_formatter.h"
 #include "domains/systems/type_id.h"
 #include "domains/systems/units.h"
 #include "domains/combat/weakpoint.h"

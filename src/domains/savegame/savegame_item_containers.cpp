@@ -1,7 +1,6 @@
 #include "domains/savegame/savegame_internal.h"
 
 #include <list>
-#include <optional>
 #include <string>
 #include <unordered_map>
 #include <utility>
@@ -14,8 +13,6 @@
 #include "domains/items/item_factory.h"
 #include "domains/items/item_pocket.h"
 #include "domains/items/itype.h"
-#include "domains/systems/json.h"
-#include "domains/systems/ret_val.h"
 #include "domains/systems/type_id.h"
 
 void item_contents::serialize( JsonOut &json ) const

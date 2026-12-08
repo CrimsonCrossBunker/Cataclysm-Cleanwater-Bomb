@@ -3,21 +3,15 @@
 #include "domains/worldgen/overmap_terrain_split_internal.h"
 
 #include "domains/systems/color.h"
-#include "domains/systems/enum_bitset.h"
 #include "domains/systems/enum_conversions.h"
-#include "domains/systems/enums.h"
 #include "domains/systems/flexbuffer_json.h"
-#include "domains/map/point.h"
 #include "domains/systems/translation.h"
 #include "domains/systems/type_id.h"
 #include <cstring>
 #include <optional>
-#include <ostream>
 #include <string_view>
-#include <unordered_set>
 #include <vector>
 
-#include "domains/systems/cached_options.h"
 #include "domains/systems/cata_assert.h"
 #include "domains/systems/cata_utility.h"
 #include "domains/systems/catacharset.h"

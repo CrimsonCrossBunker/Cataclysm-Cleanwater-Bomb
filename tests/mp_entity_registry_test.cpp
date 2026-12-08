@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "domains/creatures/creature_tracker.h"
+#include "game.h"
 #include "domains/creatures/monster.h"
 #include "session/multiplayer/mp_entity_registry.h"
 #include "domains/systems/rng.h"
@@ -90,6 +91,7 @@ TEST_CASE( "mp_entity_lookup_requires_loaded_live_native_membership",
            "[multiplayer][entity_identity]" )
 {
     creature_tracker tracker;
+    tracker.bind_world( &g->runtime() );
     cata_mp::entity_registry ids;
     auto original = make_shared_fast<monster>( mon_test_zombie );
     original->bind_world( &g->runtime() );
@@ -132,6 +134,7 @@ TEST_CASE( "mp_entity_ids_never_wrap_or_recycle_after_exhaustion",
     CHECK( ids.assign( mon ) == 1 );
     CHECK( ids.assign( bike ) == 2 );
     monster extra( mon_test_zombie );
+    extra.bind_world( &g->runtime() );
     CHECK_THROWS_AS( ids.assign( extra ), std::overflow_error );
     CHECK( ids.known_id( extra ) == 0 );
     CHECK( ids.known_id( mon ) == 1 );
@@ -142,10 +145,12 @@ TEST_CASE( "mp_entity_registry_prunes_destroyed_incarnations_during_churn",
 {
     cata_mp::entity_registry ids;
     monster live( mon_test_zombie );
+    live.bind_world( &g->runtime() );
     const auto live_id = ids.assign( live );
     uint32_t previous = live_id;
     for( int i = 0; i < 256; ++i ) {
         monster transient( mon_test_zombie );
+        transient.bind_world( &g->runtime() );
         const auto id = ids.assign( transient );
         REQUIRE( id > previous );
         previous = id;
@@ -160,7 +165,9 @@ TEST_CASE( "mp_monster_mirrors_are_bijective_and_session_owned",
 {
     cata_mp::monster_mirrors mirrors;
     monster first( mon_test_zombie );
+    first.bind_world( &g->runtime() );
     monster copy( first );
+    copy.bind_world( &g->runtime() );
     const auto rng_before = rng_get_engine();
     CHECK_FALSE( mirrors.bind( 0, first ) );
     CHECK_FALSE( mirrors.bind( static_cast<uint32_t>( INT_MAX ) + 1, first ) );
@@ -187,6 +194,7 @@ TEST_CASE( "mp_monster_mirrors_retire_unloaded_incarnations_but_preserve_pending
            "[multiplayer][entity_identity]" )
 {
     creature_tracker tracker;
+    tracker.bind_world( &g->runtime() );
     cata_mp::monster_mirrors mirrors;
     auto original = make_shared_fast<monster>( mon_test_zombie );
     original->bind_world( &g->runtime() );
@@ -219,11 +227,13 @@ TEST_CASE( "mp_monster_mirrors_reject_reused_addresses_and_moved_native_identity
 {
     cata_mp::monster_mirrors mirrors;
     std::optional<monster> mon( std::in_place, mon_test_zombie );
+    mon->bind_world( &g->runtime() );
     REQUIRE( mirrors.bind( 19, *mon ) );
     const auto *address = &*mon;
     mon.reset();
     CHECK_FALSE( mirrors.find( 19 ) );
     mon.emplace( mon_test_zombie );
+    mon->bind_world( &g->runtime() );
     REQUIRE( &*mon == address );
     CHECK( mirrors.known_id( *mon ) == 0 );
     REQUIRE( mirrors.bind( 19, *mon ) );

@@ -1,7 +1,6 @@
 #include "scripting/lua_platform/loader/static_writers.h"
 
 #include <cstdint>
-#include <limits>
 #include <memory>
 #include <set>
 #include <stdexcept>

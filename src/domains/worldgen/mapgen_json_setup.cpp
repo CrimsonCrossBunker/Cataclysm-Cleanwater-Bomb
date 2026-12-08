@@ -12,7 +12,6 @@
 #include "domains/systems/coordinates.h"
 #include "domains/systems/debug.h"
 #include "domains/systems/flexbuffer_json.h"
-#include "domains/systems/json.h"
 #include "domains/map/map.h"
 #include "domains/map/map_scale_constants.h"
 #include "domains/map/mapdata.h"
@@ -23,7 +22,6 @@
 #include "domains/systems/type_id.h"
 #include "domains/map/map_world_ops.h"
 
-#include "sim/world/world_runtime.h"
 size_t mapgen_function_json_base::calc_index( const point_rel_ms &p ) const
 {
     if( p.x() >= mapgensize.x() ) {

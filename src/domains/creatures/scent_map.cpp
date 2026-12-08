@@ -16,7 +16,6 @@
 #include "sim/scripting/domain_content_registries.h"
 #include "domains/map/map.h"
 #include "sim/world/world_runtime.h"
-#include "domains/map/point.h"
 #include "domains/systems/profiling.h"
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/map/map_pathfinding_ops.h"

@@ -14,7 +14,6 @@
 #include "item.h"
 #include "domains/items/item_stack.h"
 #include "domains/items/itype.h"
-#include "domains/systems/json.h"
 #include "sim/prompts/gameplay_prompt_port.h"
 #include "sim/world/world_runtime.h"
 #include "sim/world/world_session_hooks.h"

@@ -101,8 +101,8 @@ TEST_CASE( "monster_infrared_requires_unobstructed_path", "[vision]" )
     ccb::domains::maps::build_map_cache( here,  0 );
     CHECK_FALSE( observer->sees( here, you ) );
     const tripoint_bub_ms upstairs{ 60, 60, 1 };
-    you.setpos( here, upstairs );
     here.ter_set( upstairs, ter_t_floor );
+    you.setpos( here, upstairs );
     here.invalidate_map_cache( 1 );
     ccb::domains::maps::build_map_cache( here,  1 );
     CHECK_FALSE( observer->sees( here, you ) );
@@ -128,6 +128,8 @@ TEST_CASE( "seen_cache_observer_is_owned_by_each_map", "[vision][map][cache]" )
     fake_map second_storage( ter_t_floor.id() );
     map &first = *first_storage.cast_to_map();
     map &second = *second_storage.cast_to_map();
+    first.bind_world( &g->runtime() );
+    second.bind_world( &g->runtime() );
     const int z = fake_map::fake_map_z;
     const tripoint_bub_ms left( 4, 12, z );
     const tripoint_bub_ms right( 18, 12, z );
@@ -180,6 +182,8 @@ TEST_CASE( "character_light_changes_invalidate_each_map", "[vision][map][cache]"
     fake_map second_storage( ter_t_floor.id() );
     map &first = *first_storage.cast_to_map();
     map &second = *second_storage.cast_to_map();
+    first.bind_world( &g->runtime() );
+    second.bind_world( &g->runtime() );
     const int z = fake_map::fake_map_z;
     you.setpos( first, tripoint_bub_ms( 12, 12, z ) );
     ccb::domains::maps::build_map_cache( first,  z, true );
@@ -219,6 +223,7 @@ BENCHMARK_TEST_CASE( "unchanged_character_light_map_cache", "[vision][map_cache]
     } );
     fake_map storage( ter_t_floor.id() );
     map &candidate = *storage.cast_to_map();
+    candidate.bind_world( &g->runtime() );
     const int z = fake_map::fake_map_z;
     you.setpos( candidate, tripoint_bub_ms( 12, 12, z ) );
     ccb::domains::maps::build_map_cache( candidate,  z, true );
@@ -321,6 +326,7 @@ TEST_CASE( "local_door_changes_preserve_other_submap_vision", "[vision][map][cac
     } );
     fake_map storage( ter_t_floor.id() );
     map &candidate = *storage.cast_to_map();
+    candidate.bind_world( &g->runtime() );
     const int z = fake_map::fake_map_z;
     const tripoint_bub_ms door( 3, 5, z );
     const tripoint_bub_ms window( 18, 12, z );

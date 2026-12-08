@@ -54,10 +54,16 @@ TEST_CASE( "lua_platform_item_use_context_message_matches_native_u_message_sever
     REQUIRE( g != nullptr );
 
     avatar user;
+    if( g != nullptr ) {
+        user.bind_world( &g->runtime() );
+    }
     user.normalize();
     item &efile_map = user.inventory_state().inv->add_item( item( itype_efile_map ), false, false, false );
     item_location item_talker( user, &efile_map );
     dialogue native_context( get_talker_for( &user ), get_talker_for( item_talker ) );
+    if( g != nullptr ) {
+        native_context.bind_world( &g->runtime() );
+    }
 
     const auto apply_native_message = [&native_context]( const std::string & source ) {
         talk_effect_t effect;
@@ -130,6 +136,9 @@ TEST_CASE( "native_fidget_spinner_inline_eoc_returns_zero_for_avatar_and_null_al
     } );
 
     avatar user;
+    if( g != nullptr ) {
+        user.bind_world( &g->runtime() );
+    }
     user.normalize();
     item &avatar_spinner = user.inventory_state().inv->add_item(
                                item( itype_fidget_spinner ), false, false, false );
@@ -164,6 +173,9 @@ TEST_CASE( "lua_platform_item_use_context_keeps_the_native_npc_and_item_beta",
     clear_map();
 
     npc user;
+    if( g != nullptr ) {
+        user.bind_world( &g->runtime() );
+    }
     user.normalize();
     user.bind_world( &g->runtime() );
     ccb::domains::character::setID( user,  character_id( 941721 ), true );
@@ -174,6 +186,9 @@ TEST_CASE( "lua_platform_item_use_context_keeps_the_native_npc_and_item_beta",
     item &used_item = user.inventory_state().inv->add_item(
                           item( itype_efile_map ), false, false, false );
     avatar avatar_user;
+    if( g != nullptr ) {
+        avatar_user.bind_world( &g->runtime() );
+    }
     avatar_user.normalize();
     avatar_user.bind_world( &g->runtime() );
     item &avatar_item = avatar_user.inventory_state().inv->add_item(

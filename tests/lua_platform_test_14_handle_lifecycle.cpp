@@ -10,6 +10,9 @@ TEST_CASE( "lua_platform_creature_handles_fail_closed_after_unload", "[lua][plat
     std::optional<cata::lua_platform::game_handle_error> live_error;
     {
         monster value;
+        if( g != nullptr ) {
+            value.bind_world( &g->runtime() );
+        }
         value.set_hp( 1 );
         stale = cata::lua_platform::game_handle::from_creature(
                     value, { "monster", 0, 0, 0, 0, {} }, runtime, 4 );

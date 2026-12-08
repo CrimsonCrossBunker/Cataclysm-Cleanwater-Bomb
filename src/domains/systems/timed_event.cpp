@@ -6,11 +6,9 @@
 #include <array>
 #include <cstdint>
 #include <limits>
-#include <memory>
 #include <optional>
 #include <string>
 #include <utility>
-#include <vector>
 
 #include "domains/character/avatar_action.h"
 #include "domains/character/character.h"

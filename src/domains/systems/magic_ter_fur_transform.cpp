@@ -11,7 +11,6 @@
 #include "domains/systems/cata_assert.h"
 #include "sim/scripting/domain_content_registries.h"
 #include "domains/systems/coordinates.h"
-#include "domains/creatures/creature.h"
 #include "domains/systems/enums.h"
 #include "domains/map/field.h"
 #include "domains/systems/flexbuffer_json.h"
@@ -23,12 +22,10 @@
 #include "domains/map/map.h"
 #include "domains/map/mapdata.h"
 #include "domains/systems/options.h"
-#include "domains/map/point.h"
 #include "domains/map/submap.h"
 #include "domains/systems/translation.h"
 #include "domains/map/trap.h"
 #include "domains/systems/type_id.h"
-#include "domains/systems/value_ptr.h"
 #include "sim/world/world_runtime.h"
 
 template<typename T> struct weighted_int_list;

@@ -1,7 +1,6 @@
 #include "domains/map/map_selector.h"
 
 #include <functional>
-#include <memory>
 #include <optional>
 #include <vector>
 

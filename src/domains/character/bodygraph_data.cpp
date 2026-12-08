@@ -15,7 +15,6 @@
 #include "domains/systems/flexbuffer_json.h"
 #include "domains/systems/generic_factory.h"
 #include "sim/scripting/domain_content_registries.h"
-#include "domains/systems/output_text.h"
 #include "sim/world/world_runtime.h"
 #include "domains/systems/string_formatter.h"
 #include "domains/character/subbodypart.h"

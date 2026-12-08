@@ -2,7 +2,7 @@
 #ifndef CATA_SRC_VISITABLE_SPLIT_INTERNAL_H
 #define CATA_SRC_VISITABLE_SPLIT_INTERNAL_H
 
-#include <climits>
+#include <climits> // IWYU pragma: export
 #include "domains/character/character.h" // IWYU pragma: export
 #include "item.h" // IWYU pragma: export
 #include "domains/vehicles/vehicle.h" // IWYU pragma: export

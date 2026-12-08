@@ -1,20 +1,15 @@
 #include "domains/vehicles/vehicle_control.h"
 #include "domains/character/character_action_guard.h"
-#include "domains/systems/cata_scope_helpers.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/vehicles/vpart_range.h"
 
-#include "domains/items/active_item_cache.h"
 #include "domains/systems/calendar.h"
 #include "domains/character/character_id.h"
 #include "domains/character/effect.h"
-#include "domains/systems/global_vars.h"
 #include "domains/items/item_location.h"
 #include "domains/items/item_stack.h"
-#include "domains/map/line.h"
 #include "domains/systems/magic_enchantment.h"
 #include "domains/map/point.h"
-#include "domains/systems/safe_reference.h"
 #include "domains/dialogue/talker.h"
 #include "domains/map/tileray.h"
 #include "domains/systems/type_id.h"
@@ -22,74 +17,49 @@
 #include "domains/vehicles/vehicle_uid.h"
 #include <algorithm>
 #include <array>
-#include <cmath>
-#include <complex>
-#include <cstdint>
-#include <cstdlib>
-#include <list>
-#include <memory>
 #include <numeric>
 #include <optional>
-#include <queue>
 #include <set>
 #include <sstream>
-#include <tuple>
 #include <unordered_map>
-#include <unordered_set>
 #include <utility>
 
 #include "domains/character/bionics.h"
 #include "domains/character/bodypart.h"
-#include "domains/systems/cached_options.h"
 #include "domains/character/player_session_state.h"
 #include "domains/systems/cata_assert.h"
-#include "domains/systems/cata_bitset.h"
 #include "domains/systems/cata_utility.h"
 #include "domains/map/clzones.h"
-#include "domains/systems/colony.h"
 #include "domains/systems/coordinates.h"
 #include "domains/crafting/craft_reservation.h"
-#include "domains/creatures/creature.h"
 #include "domains/creatures/creature_tracker.h"
 #include "domains/combat/damage.h"
 #include "domains/systems/debug.h"
 #include "domains/character/effect_source.h"
-#include "domains/systems/enum_traits.h"
 #include "domains/systems/enums.h"
-#include "domains/systems/event.h"
 #include "domains/systems/event_bus.h"
 #include "domains/combat/explosion.h"
 #include "domains/npc/faction.h"
-#include "domains/map/field_type.h"
 #include "domains/items/flag.h"
 #include "sim/world/world_runtime.h"
 #include "domains/systems/flexbuffer_json.h"
-#include "domains/systems/game_constants.h"
 #include "domains/systems/hsv_color.h"
 #include "domains/items/item_components.h"
 #include "domains/items/item_group.h"
 #include "domains/items/item_uid.h"
 #include "domains/items/itype.h"
-#include "domains/systems/json.h"
 #include "domains/systems/json_loader.h"
-#include "domains/map/map_iterator.h"
-#include "domains/map/map_scale_constants.h"
 #include "domains/map/mapbuffer.h"
 #include "domains/map/mapdata.h"
-#include "domains/items/material.h"
-#include "domains/systems/math_defines.h"
 #include "domains/systems/math_parser_diag_value.h"
 #include "domains/systems/messages.h"
 #include "domains/systems/mod_manager.h"
 #include "domains/creatures/monster.h"
-#include "domains/movement/move_mode.h"
 #include "domains/systems/options.h"
-#include "domains/systems/output_text.h"
 #include "domains/worldgen/overmap_ui.h"
 #include "domains/systems/overmapbuffer.h"
 #include "domains/character/pimpl.h"
 #include "activities/player_activity.h"
-#include "domains/items/pocket_type.h"
 #include "domains/character/proficiency.h"
 #include "domains/crafting/recipe.h"
 #include "domains/systems/ret_val.h"
@@ -100,15 +70,12 @@
 #include "domains/dialogue/talker_vehicle.h"
 #include "domains/systems/translation.h"
 #include "domains/systems/translations.h"
-#include "domains/systems/units_utility.h"
 #include "domains/systems/value_ptr.h"
 #include "domains/vehicles/veh_type.h"
 #include "domains/vehicles/vehicle_palette.h"
-#include "domains/vehicles/vehicle_part_location.h"
 #include "domains/vehicles/vehicle_selector.h"
 #include "domains/worldgen/weather.h"
 #include "domains/worldgen/weather_gen.h"
-#include "domains/worldgen/weather_type.h"
 
 
 #include "domains/vehicles/vehicle_internal.h"
@@ -339,6 +306,9 @@ int ccb::domains::vehicles::topology::install_part( vehicle &veh_self,  map &her
     ccb::domains::items::bind_item_world( vp_installed.base, wr );
     for( item &carg : vp_installed.items ) {
         ccb::domains::items::bind_item_world( carg, wr );
+    }
+    for( item &tool_it : vp_installed.tools ) {
+        ccb::domains::items::bind_item_world( tool_it, wr );
     }
     vp_installed.enabled = enable;
     vp_installed.mount = dp.xy();
@@ -682,7 +652,9 @@ item ccb::domains::vehicles::topology::get_folded_item( const vehicle &veh_self,
 bool ccb::domains::vehicles::topology::restore_folded_parts( vehicle &veh_self,  const item &it, bool apply_damage )
 {
     const JsonValue jv_parts = json_loader::from_string( it.get_var( "folded_parts" ) );
+    jv_parts.bind_world( veh_self.world() );
     veh_self.deserialize_parts( static_cast < JsonArray >( jv_parts ) );
+    veh_self.bind_world( veh_self.world() );
 
     // item should have snapshot of average part damage in item var. take difference of current
     // item's damage and snapshotted damage, then randomly apply to parts in chunks to roughly match.

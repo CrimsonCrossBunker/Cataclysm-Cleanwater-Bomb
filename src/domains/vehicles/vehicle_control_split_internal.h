@@ -2,11 +2,11 @@
 #ifndef CATA_SRC_VEHICLE_CONTROL_SPLIT_INTERNAL_H
 #define CATA_SRC_VEHICLE_CONTROL_SPLIT_INTERNAL_H
 
-#include <optional>
-#include <string>
+#include <optional> // IWYU pragma: export
+#include <string> // IWYU pragma: export
 
-#include "domains/systems/coordinates.h"
-#include "core/map_fwd.h"
+#include "domains/systems/coordinates.h" // IWYU pragma: export
+#include "core/map_fwd.h" // IWYU pragma: export
 #include "item.h" // IWYU pragma: export
 #include "domains/map/map.h" // IWYU pragma: export
 #include "domains/npc/npc.h" // IWYU pragma: export

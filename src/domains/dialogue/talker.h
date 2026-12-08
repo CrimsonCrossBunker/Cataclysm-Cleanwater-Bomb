@@ -501,7 +501,7 @@ class talker_cloner : virtual public B
         }
 };
 
-#include "domains/dialogue/talker_hdr_const_defaults.h"
-#include "domains/dialogue/talker_hdr_defaults.h"
+#include "domains/dialogue/talker_hdr_const_defaults.h" // IWYU pragma: export
+#include "domains/dialogue/talker_hdr_defaults.h" // IWYU pragma: export
 
 #endif // CATA_SRC_TALKER_H

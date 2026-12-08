@@ -1,23 +1,10 @@
 #include "session/multiplayer/mp_internal.h"
 #include "session/multiplayer/mp_inventory_activity.h"
 
-#include <algorithm>
-#include <cstdint>
 #include <functional>
-#include <initializer_list>
-#include <iterator>
-#include <limits>
-#include <list>
-#include <map>
-#include <memory>
 #include <optional>
-#include <set>
-#include <sstream>
 #include <string>
-#include <tuple>
-#include <unordered_map>
 #include <utility>
-#include <variant>
 #include <vector>
 
 #include "activities/activity_actor.h"
@@ -32,9 +19,7 @@
 #include "activities/player_activity.h"
 #include "domains/map/point.h"
 #include "domains/systems/rng.h"
-#include "domains/systems/safe_reference.h"
 #include "sim/world/world_runtime.h"
-#include "domains/systems/string_formatter.h"
 #include "domains/systems/translations.h"
 #include "domains/systems/type_id.h"
 #include "domains/iexamine/iexamine_actors.h"

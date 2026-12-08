@@ -1,14 +1,8 @@
 #include "domains/systems/profession.h"
 #include "domains/systems/profession_split_internal.h"
-#include "domains/systems/ret_val.h"
 #include "domains/systems/translation.h"
 #include <algorithm>
-#include <cmath>
-#include <functional>
-#include <iterator>
 #include <map>
-#include <memory>
-#include <ostream>
 #include "domains/systems/achievement.h"
 #include "domains/character/addiction.h"
 #include "domains/systems/calendar.h"
@@ -26,8 +20,6 @@
 #include "domains/missions/mission.h"
 #include "domains/character/mutation.h"
 #include "domains/systems/options.h"
-#include "domains/systems/output_text.h"
-#include "domains/systems/past_achievements_info.h"
 #include "domains/character/pimpl.h"
 #include "domains/character/trait_group.h"
 #include "domains/systems/translations.h"
@@ -38,7 +30,6 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
-#include "sim/world/world_runtime.h"
 
 static const json_character_flag json_flag_NO_CBM_INSTALLATION( "NO_CBM_INSTALLATION" );
 static const trait_group::Trait_group_tag

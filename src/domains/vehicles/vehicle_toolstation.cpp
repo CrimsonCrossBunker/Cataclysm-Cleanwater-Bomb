@@ -12,7 +12,6 @@
 #include "item.h"
 #include "domains/items/item_location.h"
 #include "domains/items/item_uid.h"
-#include "domains/systems/json.h"
 #include "sim/prompts/gameplay_prompt_port.h"
 #include "sim/world/world_runtime.h"
 #include "sim/map/map_world_access.h"

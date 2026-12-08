@@ -2,7 +2,6 @@
 #include <cstddef>
 #include <functional>
 #include <iterator>
-#include <map>
 #include <memory>
 #include <optional>
 #include <set>
@@ -16,7 +15,6 @@
 #include "domains/character/character.h"
 #include "domains/character/character_attire.h"
 #include "domains/systems/color.h"
-#include "domains/systems/coordinates.h"
 #include "domains/crafting/crafting.h"
 #include "domains/systems/debug.h"
 #include "domains/systems/enums.h"
@@ -30,16 +28,13 @@
 #include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
 #include "domains/map/map_query_ops.h"
-#include "domains/map/map_iterator.h"
 #include "domains/map/map_selector.h"
 #include "domains/map/mapdata.h"
 #include "activities/player_activity.h"
-#include "domains/items/pocket_type.h"
 #include "domains/systems/ret_val.h"
 #include "domains/systems/string_formatter.h"
 #include "domains/systems/translations.h"
 #include "domains/systems/type_id.h"
-#include "domains/systems/value_ptr.h"
 #include "domains/vehicles/vehicle_selector.h"
 #include "domains/items/visitable.h"
 #include "domains/character/char_inventory_ops.h"

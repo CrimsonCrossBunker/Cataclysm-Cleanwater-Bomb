@@ -1,7 +1,6 @@
 #include "domains/systems/string_input_params.h"
 
 #include "domains/systems/generic_factory.h"
-#include "domains/systems/json.h"
 
 string_input_params string_input_params::parse_string_input_params( const JsonObject &jo )
 {

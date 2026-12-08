@@ -13,7 +13,6 @@
 #include "domains/systems/coordinates.h"
 #include "domains/systems/debug.h"
 #include "domains/items/item_contents.h"
-#include "domains/systems/json.h"
 #include "domains/map/point.h"
 #include "domains/crafting/requirements.h"
 #include "domains/systems/type_id.h"

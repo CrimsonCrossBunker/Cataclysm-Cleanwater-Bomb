@@ -2,24 +2,24 @@
 #ifndef CATA_SRC_DEV_BRIDGE_SPLIT_INTERNAL_H
 #define CATA_SRC_DEV_BRIDGE_SPLIT_INTERNAL_H
 
-#include <asio.hpp>
+#include <asio.hpp> // IWYU pragma: export
 
-#include <atomic>
-#include <chrono>
-#include <condition_variable>
-#include <cstdint>
-#include <deque>
-#include <future>
-#include <memory>
-#include <mutex>
-#include <string>
-#include <thread>
-#include <vector>
+#include <atomic> // IWYU pragma: export
+#include <chrono> // IWYU pragma: export
+#include <condition_variable> // IWYU pragma: export
+#include <cstdint> // IWYU pragma: export
+#include <deque> // IWYU pragma: export
+#include <future> // IWYU pragma: export
+#include <memory> // IWYU pragma: export
+#include <mutex> // IWYU pragma: export
+#include <string> // IWYU pragma: export
+#include <thread> // IWYU pragma: export
+#include <vector> // IWYU pragma: export
 
-#include "domains/map/coords_fwd.h"
-#include "domains/systems/input_enums.h"
-#include "protocol/world_view.h"
-#include "sim/prompts/gameplay_prompt_port.h"
+#include "domains/map/coords_fwd.h" // IWYU pragma: export
+#include "domains/systems/input_enums.h" // IWYU pragma: export
+#include "protocol/world_view.h" // IWYU pragma: export
+#include "sim/prompts/gameplay_prompt_port.h" // IWYU pragma: export
 
 class JsonObject;
 class JsonOut;

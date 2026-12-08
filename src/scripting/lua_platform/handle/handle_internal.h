@@ -2,12 +2,12 @@
 #ifndef CATA_SRC_SCRIPTING_LUA_PLATFORM_HANDLE_HANDLE_INTERNAL_H
 #define CATA_SRC_SCRIPTING_LUA_PLATFORM_HANDLE_HANDLE_INTERNAL_H
 
-#include <cstddef>
-#include <cstdint>
-#include <memory>
+#include <cstddef> // IWYU pragma: export
+#include <cstdint> // IWYU pragma: export
+#include <memory> // IWYU pragma: export
 
-#include "scripting/lua_platform/lua_platform_handle.h"
-#include "domains/systems/safe_reference.h"
+#include "scripting/lua_platform/lua_platform_handle.h" // IWYU pragma: export
+#include "domains/systems/safe_reference.h" // IWYU pragma: export
 
 class basecamp;
 class item;

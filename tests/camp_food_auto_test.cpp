@@ -36,12 +36,13 @@ TEST_CASE( "automatic_food_distribution_uses_an_accessible_camp", "[camp][npc]" 
     clear_map_without_vision();
     map &here = get_map();
     npc trader;
+    trader.bind_world( here.world() );
     trader.set_fac( faction_free_merchants );
     const tripoint_bub_ms location( 60, 60, 0 );
     trader.setpos( here, location );
     const tripoint_abs_omt own_pos = trader.pos_abs_omt();
     const tripoint_abs_omt other_pos = own_pos + tripoint_rel_omt( -2, -2, 0 );
-    basecamp other_camp( "other camp", other_pos );
+    basecamp other_camp( "other camp", other_pos, &g->runtime() );
     other_camp.set_owner( faction_your_followers );
     REQUIRE_FALSE( other_camp.allowed_access_by( trader ) );
     overmap_buffer.add_camp( other_camp );
@@ -52,7 +53,7 @@ TEST_CASE( "automatic_food_distribution_uses_an_accessible_camp", "[camp][npc]" 
     bool accessible = false;
     faction_id recipient = trader.get_fac_id();
     SECTION( "nearby_unrelated_camp_does_not_hide_the_traders_camp" ) {
-        basecamp own_camp( "merchant camp", own_pos );
+        basecamp own_camp( "merchant camp", own_pos, &g->runtime() );
         own_camp.set_owner( trader.get_fac_id() );
         overmap_buffer.add_camp( own_camp );
         accessible = true;
@@ -61,7 +62,7 @@ TEST_CASE( "automatic_food_distribution_uses_an_accessible_camp", "[camp][npc]" 
     }
     SECTION( "allied_camp_receives_food_using_its_own_zones" ) {
         recipient = faction_tacoma_commune;
-        basecamp allied_camp( "allied camp", own_pos );
+        basecamp allied_camp( "allied camp", own_pos, &g->runtime() );
         allied_camp.set_owner( recipient );
         REQUIRE( allied_camp.allowed_access_by( trader ) );
         overmap_buffer.add_camp( allied_camp );

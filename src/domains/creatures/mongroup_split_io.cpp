@@ -20,7 +20,6 @@
 #include "domains/systems/generic_factory.h"
 #include "domains/game/init.h"
 #include "domains/systems/options.h"
-#include "domains/systems/units.h"
 
 static const mtype_id mon_null( "mon_null" );
 

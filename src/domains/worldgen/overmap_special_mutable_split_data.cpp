@@ -8,8 +8,6 @@
 #include "domains/systems/translation.h"
 #include "domains/systems/type_id.h"
 #include <algorithm>
-#include <functional>
-#include <list>
 #include <optional>
 #include <unordered_set>
 #include <vector>
@@ -18,7 +16,6 @@
 #include "domains/camp/basecamp.h"
 #include "domains/systems/cata_assert.h"
 #include "domains/systems/cata_utility.h"
-#include "domains/systems/cata_views.h"
 #include "domains/worldgen/city.h"
 #include "domains/systems/coordinates.h"
 #include "domains/systems/debug.h"
@@ -34,7 +31,6 @@
 #include "domains/systems/rng.h"
 #include "sim/world/world_runtime.h"
 #include "domains/systems/string_formatter.h"
-#include "domains/systems/weighted_list.h"
 
 // When building a mutable overmap special we maintain a collection of
 // unresolved joins.  We need to be able to index that collection in

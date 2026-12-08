@@ -9,7 +9,6 @@
 #include <optional>
 #include <string>
 #include <string_view>
-#include <type_traits>
 #include <unordered_map>
 #include <utility>
 
@@ -21,24 +20,17 @@
 #include "domains/map/current_map.h"
 #include "domains/systems/debug.h"
 #include "domains/character/effect.h"
-#include "domains/systems/enums.h"
-#include "domains/systems/game_constants.h"
 #include "domains/items/itype.h" // IWYU pragma: keep
 #include "domains/map/line.h"
-#include "domains/map/map_iterator.h"
 #include "domains/map/map_simulation_regions.h"
 #include "domains/systems/messages.h"
 #include "domains/creatures/monster.h"
 #include "sim/world/world_session_hooks.h"
-#include "domains/worldgen/north_america_soil.h"
-#include "domains/systems/output_text.h"
 #include "domains/systems/overmapbuffer.h"
 #include "activities/player_activity.h"
-#include "domains/map/point.h"
 #include "domains/systems/rng.h"
 #include "domains/systems/safemode_ui.h"
 #include "sim/world/world_runtime.h"
-#include "domains/systems/string_formatter.h"
 #include "domains/systems/translations.h"
 #include "domains/map/trap.h"
 #include "domains/systems/type_id.h"

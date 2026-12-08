@@ -13,7 +13,6 @@
 #include <vector>
 
 #include "domains/systems/flexbuffer_json.h"
-#include "domains/systems/json.h"
 #include "domains/map/point.h"
 
 namespace ccb::sim::scripting

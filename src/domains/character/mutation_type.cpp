@@ -1,9 +1,9 @@
 #include "domains/character/mutation.h" // IWYU pragma: associated
+#include "sim/scripting/domain_content_registries.h" // IWYU pragma: keep
 
 #include "domains/systems/type_id.h"
 
 #include "domains/systems/flexbuffer_json.h"
-#include "sim/scripting/domain_content_registries.h"
 
 namespace
 {

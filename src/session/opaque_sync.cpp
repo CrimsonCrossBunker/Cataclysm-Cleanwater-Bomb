@@ -1,6 +1,5 @@
 #include "sim/world/opaque_sync.h"
 
-#include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <cstring>

@@ -4,49 +4,26 @@
 // IWYU pragma: no_include <sys/errno.h>
 #include <sys/stat.h>
 // IWYU pragma: no_include <sys/unistd.h>
-#include <clocale>
 #include <algorithm>
-#include <atomic>
-#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include <ctime>
-#include <iomanip>
 #include <iterator>
 #include <map>
-#include <memory>
-#include <new>
 #include <optional>
 #include <regex>
 #include <set>
 #include <sstream>
 #include <string>
-#include <type_traits>
 #include <unordered_map>
 #include <utility>
 #include <vector>
 
-#include "domains/systems/cached_options.h"
 #include "domains/systems/cata_assert.h"
-#include "domains/systems/cata_scope_helpers.h"
 #include "domains/systems/cata_utility.h"
-#include "domains/systems/color.h"
-#include "domains/systems/filesystem.h"
-#include "domains/systems/get_version.h"
-#include "domains/game/init.h"
-#include "sim/prompts/gameplay_bridge_port.h"
-#include "sim/world/world_runtime.h"
-#include "domains/systems/mod_manager.h"
-#include "domains/systems/options.h"
-#include "domains/systems/output_text.h"
-#include "domains/systems/path_info.h"
-#include "domains/map/point.h"
-#include "domains/game/worldfactory.h"
+#include "domains/systems/demangle.h"
 #include "domains/systems/translations.h"
-#include "domains/systems/type_id.h"
-#include "domains/game/worldfactory.h"
 
 #if !defined(_MSC_VER)
     #include <sys/time.h>
@@ -594,6 +571,10 @@ void write_posix_execinfo_backtrace( std::ostream &out )
     char **funcNames = backtrace_symbols( bt, count );
     for( int i = 0; i < count; ++i ) {
         write_demangled_frame( out, funcNames[i] );
+    }
+    if( std::getenv( "CCB_DISABLE_BACKTRACE_SYMBOLIZE" ) != nullptr ) {
+        free( funcNames );  // NOLINT( bugprone-multi-level-implicit-pointer-conversion )
+        return;
     }
     out << "\n\n    Attempting to repeat stack trace using debug symbols…\n";
     std::vector<uintptr_t> addresses;

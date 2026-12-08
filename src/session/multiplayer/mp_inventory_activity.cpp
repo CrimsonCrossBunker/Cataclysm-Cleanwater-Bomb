@@ -2,7 +2,6 @@
 #include "domains/dialogue/dialogue_internal.h"
 #include "session/multiplayer/mp_internal.h"
 
-#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -14,20 +13,16 @@
 #include "domains/systems/cata_scope_helpers.h"
 #include "domains/character/character_id.h"
 #include "domains/systems/color.h"
-#include "domains/dialogue/dialogue.h"
 #include "domains/items/item_location.h"
-#include "domains/systems/json.h"
 #include "sim/world/choice_session.h"
 #include "session/multiplayer/mp_gamestate.h"
 #include "session/multiplayer/mp_item_source.h"
 #include "session/multiplayer/mp_npc_trade.h"
 #include "session/multiplayer/mp_world_session.h"
 #include "domains/npc/npctalk.h"
-#include "domains/systems/output_text.h"
 #include "activities/player_activity.h"
 #include "domains/systems/rng.h"
 #include "sim/world/world_runtime.h"
-#include "domains/systems/string_formatter.h"
 #include "domains/systems/translations.h"
 
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)

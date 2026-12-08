@@ -4,7 +4,7 @@
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
-#include "scripting/lua_platform/content_items/types_catalogs.h"
+#include "scripting/lua_platform/content_items/types_catalogs.h" // IWYU pragma: export
 
 namespace cata::lua_platform::items_detail
 {

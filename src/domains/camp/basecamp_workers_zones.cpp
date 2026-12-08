@@ -12,7 +12,6 @@
 #include "domains/map/clzones.h"
 #include "domains/systems/debug.h"
 #include "domains/game/world_ops.h"
-#include "domains/systems/game_constants.h"
 #include "domains/map/map_iterator.h"
 #include "domains/systems/overmapbuffer.h"
 #include "sim/world/world_runtime.h"

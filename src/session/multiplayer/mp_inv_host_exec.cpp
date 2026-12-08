@@ -3,21 +3,11 @@
 
 #include <algorithm>
 #include <cstdint>
-#include <functional>
-#include <initializer_list>
-#include <iterator>
 #include <limits>
-#include <list>
-#include <map>
 #include <memory>
 #include <optional>
-#include <set>
 #include <sstream>
 #include <string>
-#include <tuple>
-#include <unordered_map>
-#include <utility>
-#include <variant>
 #include <vector>
 
 #include "activities/activity_host_context.h"
@@ -34,15 +24,12 @@
 #include "activities/player_activity.h"
 #include "domains/map/point.h"
 #include "domains/systems/rng.h"
-#include "domains/systems/safe_reference.h"
 #include "sim/world/world_mutation_log.h"
 #include "sim/world/world_runtime.h"
-#include "domains/systems/string_formatter.h"
 #include "domains/systems/translations.h"
 #include "domains/systems/type_id.h"
 #include "domains/character/bionics.h"
 #include "domains/character/bionic_activation.h"
-#include "domains/character/bionic_water_activity.h"
 #include "domains/crafting/butchery.h"
 #include "domains/map/clzones.h"
 #include "domains/map/zone_edit.h"
@@ -57,19 +44,16 @@
 #include "domains/items/liquid_transfer.h"
 #include "domains/systems/magic.h"
 #include "session/multiplayer/mp_combat_result.h"
-#include "session/multiplayer/mp_item_source.h"
 #include "session/multiplayer/mp_pickup.h"
 #include "session/multiplayer/mp_player_view.h"
 #include "domains/vehicles/radio_car_control.h"
 #include "domains/crafting/recipe.h"
-#include "activities/remote_vehicle_activity.h"
 #include "activities/repair_activity.h"
 #include "domains/systems/safecracking.h"
 #include "domains/systems/spell_casting_choice.h"
 #include "domains/vehicles/vehicle_control.h"
 #include "domains/vehicles/vehicle_heating.h"
 #include "domains/movement/vertical_movement.h"
-#include "domains/map/line.h"
 #include "sim/session/session_domain_ops.h"
 
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)

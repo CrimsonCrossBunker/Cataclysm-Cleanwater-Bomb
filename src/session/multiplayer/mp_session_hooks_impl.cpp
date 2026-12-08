@@ -11,7 +11,6 @@
 #include "domains/systems/coordinates.h"
 #include "domains/map/cuboid_rectangle.h"
 #include "domains/systems/enums.h"
-#include "domains/systems/json.h"
 #include "domains/systems/json_loader.h"
 #include "domains/map/map.h"
 #include "domains/map/map_simulation_regions.h"
@@ -20,7 +19,6 @@
 #include "session/multiplayer/mp_firearm.h"
 #include "session/multiplayer/mp_gamestate.h"
 #include "session/multiplayer/mp_inventory_activity.h"
-#include "session/multiplayer/mp_log.h"
 #include "session/multiplayer/mp_melee.h"
 #include "session/multiplayer/mp_pickup.h"
 #include "session/multiplayer/mp_player_feedback.h"
@@ -30,9 +28,7 @@
 #include "domains/character/player_identity.h"
 #include "session/multiplayer/mp_command_bridge.h"
 #include "sim/world/world_session_hooks.h"
-#include "sim/world/message_sink.h"
 #include "sim/world/world_runtime.h"
-#include "domains/systems/type_id.h"
 #include "domains/vehicles/vehicle_control.h"
 
 namespace ccb::session::mp

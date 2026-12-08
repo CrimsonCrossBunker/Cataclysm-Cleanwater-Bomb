@@ -18,6 +18,7 @@
 #include "legacy_frontends/legacy_world_globals.h"
 #include "domains/creatures/monster.h"
 #include "domains/creatures/mtype.h"
+#include "domains/map/map.h"
 #include "player_helpers.h"
 #include "domains/systems/string_formatter.h"
 #include "domains/systems/type_id.h"
@@ -93,7 +94,7 @@ static weakpoint_report damage_monster( const mtype_id &target_type, const damag
 {
     weakpoint_report ret{};
     for( int i = 0; i < attacks; i++ ) {
-        monster target{ mtype_id( target_type ), tripoint_bub_ms::zero };
+        monster target{ get_map(), mtype_id( target_type ), tripoint_bub_ms::zero };
         ret.Accumulate( target.deal_damage( nullptr, bodypart_id( "torso" ), dam ) );
     }
 
@@ -304,7 +305,7 @@ static std::unordered_map<std::string, int> weakpoint_hit_distribution_proj(
 {
     avatar &player_character = get_avatar();
 
-    monster target{ test_values.mon, tripoint_bub_ms::zero };
+    monster target{ get_map(), test_values.mon, tripoint_bub_ms::zero };
 
     weakpoint_attack wp_attack = weakpoint_attack();
     wp_attack.type = weakpoint_attack::attack_type::PROJECTILE;

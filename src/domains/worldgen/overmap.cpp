@@ -1,13 +1,11 @@
 #include "domains/map/cube_direction.h" // IWYU pragma: associated
 #include "domains/worldgen/omdata.h" // IWYU pragma: associated
 #include "domains/worldgen/overmap.h" // IWYU pragma: associated
-#include "domains/character/char_movement_ops.h"
 #include "domains/game/world_ops.h"
 #include "domains/worldgen/overmap_internal.h"
 #include "domains/worldgen/overmap_ui.h"
 #include "sim/world/world_runtime.h"
 #include "domains/worldgen/weather_gen.h"
-#include "domains/worldgen/weather_type.h"
 
 template struct pos_dir<tripoint_om_omt>;
 template struct pos_dir<tripoint_rel_omt>;

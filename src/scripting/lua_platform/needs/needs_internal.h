@@ -2,11 +2,11 @@
 #ifndef CATA_SRC_SCRIPTING_LUA_PLATFORM_NEEDS_NEEDS_INTERNAL_H
 #define CATA_SRC_SCRIPTING_LUA_PLATFORM_NEEDS_NEEDS_INTERNAL_H
 
-#include <cstddef>
-#include <cstdint>
-#include <string>
+#include <cstddef> // IWYU pragma: export
+#include <cstdint> // IWYU pragma: export
+#include <string> // IWYU pragma: export
 
-#include "scripting/lua_platform/lua_platform_sol.h"
+#include "scripting/lua_platform/lua_platform_sol.h" // IWYU pragma: export
 
 class Character;
 

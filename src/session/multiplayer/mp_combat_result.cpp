@@ -6,7 +6,6 @@
 #include "domains/systems/cata_scope_helpers.h"
 #include "domains/character/character.h"
 #include "domains/character/effect.h"
-#include "domains/systems/json.h"
 #include "session/multiplayer/mp_pickup.h"
 #include "domains/systems/rng.h"
 #include "domains/character/skill.h"

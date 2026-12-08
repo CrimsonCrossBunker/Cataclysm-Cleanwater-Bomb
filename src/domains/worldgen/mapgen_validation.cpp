@@ -12,7 +12,6 @@
 #include "domains/systems/enum_bitset.h"
 #include "domains/map/mapdata.h"
 #include "domains/worldgen/omdata.h"
-#include "domains/map/point.h"
 
 namespace
 {

@@ -1,8 +1,6 @@
 #include "domains/systems/calendar.h"
 #include "domains/systems/coordinates.h"
 #include "domains/systems/enums.h"
-#include <algorithm>
-#include <cstdlib>
 
 #include "domains/character/player_session_state.h"
 #include "domains/movement/grab.h"
@@ -10,10 +8,8 @@
 #include "domains/systems/cata_scope_helpers.h"
 #include "domains/items/flag.h"
 #include "domains/items/item_uid.h"
-#include "domains/systems/json.h"
 #include "protocol/command.h"
 #include "sim/world/choice_session.h"
-#include "domains/map/line.h"
 #include "domains/map/mapdata.h"
 #include "domains/map/pathfinding.h"
 #include "domains/vehicles/vehicle_uid.h"
@@ -27,10 +23,7 @@
 #include "domains/systems/rng.h"
 #include "sim/world/world_runtime.h"
 #include "domains/systems/sounds.h"
-#include "domains/map/tileray.h"
 #include "domains/systems/translations.h"
-#include "domains/systems/units.h"
-#include "domains/systems/units_utility.h"
 #include "domains/vehicles/veh_type.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/vehicles/vpart_range.h"
@@ -41,7 +34,6 @@
 #include "domains/game/world_ops.h"
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/map/map_world_ops.h"
-#include "domains/vehicles/vehicle_collision.h"
 #include "domains/vehicles/vehicle_fuel_solver.h"
 #include "domains/vehicles/vehicle_kinematics.h"
 #include "domains/vehicles/vehicle_topology_ops.h"

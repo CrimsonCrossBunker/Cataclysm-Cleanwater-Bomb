@@ -18,8 +18,6 @@
 #include "domains/items/item_location.h"
 #include "domains/items/item_uid.h"
 #include "domains/items/itype.h"
-#include "domains/systems/json.h"
-#include "domains/map/line.h"
 #include "domains/map/map.h"
 #include "domains/map/map_selector.h"
 #include "domains/map/mapdata.h"

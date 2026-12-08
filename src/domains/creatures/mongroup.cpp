@@ -10,9 +10,6 @@
 #include "domains/creatures/monster.h"
 #include "domains/systems/type_id.h"
 #include <algorithm>
-#include <cstdint>
-#include <limits>
-#include <stdexcept>
 #include <string>
 #include <utility>
 
@@ -22,13 +19,11 @@
 #include "domains/systems/debug.h"
 #include "domains/systems/enum_conversions.h"
 #include "domains/systems/flexbuffer_json.h"
-#include "domains/systems/generic_factory.h"
 #include "domains/game/init.h"
 #include "domains/creatures/mtype.h"
 #include "domains/systems/options.h"
 #include "domains/systems/rng.h"
 #include "sim/scripting/domain_content_registries.h"
-#include "domains/systems/units.h"
 #include "sim/world/world_runtime.h"
 
 //  Frequency: If you don't use the whole 1000 points of frequency for each of
@@ -215,7 +210,8 @@ std::vector<MonsterGroupResult> MonsterGroupManager::GetResultFromGroup(
     bool *returned_default, bool use_pack_size, const ccb::sim::WorldRuntime *world )
 {
     const MonsterGroup &group = GetMonsterGroup( group_name );
-    int spawn_chance = ccb::sim::random::range( world, 1, group.event_adjusted_freq_total() );
+    int spawn_chance = ccb::sim::random::range( world, 1,
+                       group.event_adjusted_freq_total( holiday::num_holiday, world ) );
     //Our spawn details specify, by default, a single instance of the default monster
     std::vector<MonsterGroupResult> spawn_details;
 
@@ -225,9 +221,10 @@ std::vector<MonsterGroupResult> MonsterGroupManager::GetResultFromGroup(
     const time_point sunset = ::sunset( world, now );
     const time_point sunrise = ::sunrise( world, now );
     const season_type season = season_of_year( world, now );
-    std::string opt = options_manager::get_option<std::string>( world != nullptr
-                      ? world->options() :
-                      nullptr, "EVENT_SPAWNS" );
+    const options_manager *const opts = ( world != nullptr && world->options() != nullptr )
+                                        ? world->options()
+                                        : DynamicDataLoader::get_instance().options();
+    std::string opt = options_manager::get_option<std::string>( opts, "EVENT_SPAWNS" );
     const bool can_spawn_events = opt == "monsters" || opt == "both";
 
     // Step through spawn definitions from the monster group until one is found or
@@ -304,10 +301,13 @@ bool MonsterGroup::IsMonsterInGroup( const mtype_id &mtypeid ) const
     return false;
 }
 
-int MonsterGroup::event_adjusted_freq_total( holiday event ) const
+int MonsterGroup::event_adjusted_freq_total( holiday event,
+        const ccb::sim::WorldRuntime *const world ) const
 {
-    std::string opt = options_manager::get_option<std::string>(
-                          DynamicDataLoader::get_instance().options(), "EVENT_SPAWNS" );
+    const options_manager *const opts = ( world != nullptr && world->options() != nullptr )
+                                        ? world->options()
+                                        : DynamicDataLoader::get_instance().options();
+    std::string opt = options_manager::get_option<std::string>( opts, "EVENT_SPAWNS" );
     if( opt != "monsters" && opt != "both" ) {
         return freq_total;
     } else if( event == holiday::num_holiday ) {
@@ -338,12 +338,14 @@ const mongroup_id &MonsterGroupManager::Monster2Group( const mtype_id &monster )
 }
 
 std::vector<mtype_id> MonsterGroupManager::GetMonstersFromGroup( const mongroup_id &group,
-        bool from_subgroups )
+        bool from_subgroups, const ccb::sim::WorldRuntime *const world )
 {
     const MonsterGroup &g = group.obj();
     std::vector<mtype_id> monsters;
-    std::string opt = options_manager::get_option<std::string>(
-                          DynamicDataLoader::get_instance().options(), "EVENT_SPAWNS" );
+    const options_manager *const opts = ( world != nullptr && world->options() != nullptr )
+                                        ? world->options()
+                                        : DynamicDataLoader::get_instance().options();
+    std::string opt = options_manager::get_option<std::string>( opts, "EVENT_SPAWNS" );
     const bool can_spawn_events = opt == "monsters" || opt == "both";
 
     for( const MonsterGroupEntry &elem : g.monsters ) {
@@ -353,7 +355,7 @@ std::vector<mtype_id> MonsterGroupManager::GetMonstersFromGroup( const mongroup_
         }
         if( elem.is_group() ) {
             if( from_subgroups ) {
-                std::vector<mtype_id> submons = GetMonstersFromGroup( elem.group, from_subgroups );
+                std::vector<mtype_id> submons = GetMonstersFromGroup( elem.group, from_subgroups, world );
                 monsters.reserve( monsters.size() + submons.size() );
                 monsters.insert( monsters.end(), submons.begin(), submons.end() );
             }
@@ -570,10 +572,11 @@ const mtype_id &MonsterGroupManager::GetRandomMonsterFromGroup( const mongroup_i
         const ccb::sim::WorldRuntime *world )
 {
     int spawn_chance = ccb::sim::random::range( world, 1,
-                       group->event_adjusted_freq_total() );
-    std::string opt = options_manager::get_option<std::string>( world != nullptr
-                      ? world->options() :
-                      nullptr, "EVENT_SPAWNS" );
+                       group->event_adjusted_freq_total( holiday::num_holiday, world ) );
+    const options_manager *const opts = ( world != nullptr && world->options() != nullptr )
+                                        ? world->options()
+                                        : DynamicDataLoader::get_instance().options();
+    std::string opt = options_manager::get_option<std::string>( opts, "EVENT_SPAWNS" );
     const bool can_spawn_events = opt == "monsters" || opt == "both";
     for( const MonsterGroupEntry &monster_type : group->monsters ) {
         if( monster_type.event != holiday::none && ( !can_spawn_events ||

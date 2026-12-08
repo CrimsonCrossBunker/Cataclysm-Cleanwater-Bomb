@@ -16,7 +16,6 @@
 #include "domains/systems/flexbuffer_json.h"
 #include "domains/systems/generic_factory.h"
 #include "domains/game/init.h"
-#include "domains/systems/json.h"
 #include "domains/systems/localized_comparator.h"
 #include "sim/scripting/domain_content_registries.h"
 #include "domains/systems/options.h"

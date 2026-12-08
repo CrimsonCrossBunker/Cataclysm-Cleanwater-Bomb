@@ -2,18 +2,18 @@
 #ifndef CATA_SRC_DOMAINS_ITEMS_ITEM_CORE_INTERNAL_H
 #define CATA_SRC_DOMAINS_ITEMS_ITEM_CORE_INTERNAL_H
 
-#include <functional>
-#include <map>
-#include <optional>
-#include <string>
-#include <string_view>
-#include <utility>
-#include <vector>
+#include <functional> // IWYU pragma: export
+#include <map> // IWYU pragma: export
+#include <optional> // IWYU pragma: export
+#include <string> // IWYU pragma: export
+#include <string_view> // IWYU pragma: export
+#include <utility> // IWYU pragma: export
+#include <vector> // IWYU pragma: export
 
-#include "domains/map/coords_fwd.h"
-#include "domains/systems/generic_factory.h"
-#include "domains/items/itype.h"
-#include "domains/systems/type_id.h"
+#include "domains/map/coords_fwd.h" // IWYU pragma: export
+#include "domains/systems/generic_factory.h" // IWYU pragma: export
+#include "domains/items/itype.h" // IWYU pragma: export
+#include "domains/systems/type_id.h" // IWYU pragma: export
 
 class Character;
 class Item_factory;

@@ -122,6 +122,30 @@ void script_mapgen_context::invalidate() noexcept
     }
 }
 
+namespace
+{
+
+struct scoped_map_world_binding {
+    map &m;
+    bool bound = false;
+
+    scoped_map_world_binding( map &target, ccb::sim::WorldRuntime *const rt ) noexcept : m( target ) {
+        if( m.world() == nullptr && rt != nullptr ) {
+            m.bind_world( rt );
+            bound = true;
+        }
+    }
+    ~scoped_map_world_binding() {
+        if( bound ) {
+            m.bind_world( nullptr );
+        }
+    }
+    scoped_map_world_binding( const scoped_map_world_binding & ) = delete;
+    scoped_map_world_binding &operator=( const scoped_map_world_binding & ) = delete;
+};
+
+} // namespace
+
 bool script_mapgen_context::publish_deferred(
     const platform_mapgen_transaction_report &report,
     ccb::sim::WorldRuntime *world )
@@ -136,6 +160,7 @@ bool script_mapgen_context::publish_deferred(
     state.published = true;
     state.allow_write = false;
     ccb::sim::WorldRuntime *const rt = world != nullptr ? world : state.data->m.world();
+    const scoped_map_world_binding bind_map_world( state.data->m, rt );
     // Zones must exist before native NPC loading/restocking can inspect the shop.
     // These are post-commit native spawns, not mutations inside the Lua transaction.
     const auto failure = [&state]( const char *kind, const std::string & id ) {

@@ -1,26 +1,15 @@
 #include "domains/computer/computer_session.h"
-#include "sim/prompts/inventory_prompt_port.h"
 
-#include <algorithm>
-#include <array>
-#include <cmath>
-#include <cstdlib>
-#include <memory>
-#include <optional>
 #include <string>
-#include <unordered_set>
 #include <utility>
 #include <vector>
 
 #include "domains/systems/calendar.h"
-#include "domains/character/character_id.h"
 #include "domains/systems/color.h"
 #include "domains/computer/computer.h"
 #include "domains/systems/coordinates.h"
-#include "domains/creatures/creature.h"
 #include "domains/creatures/creature_tracker.h"
 #include "domains/systems/debug.h"
-#include "domains/computer/computer_fsm.h"
 #include "domains/game/world_ops.h"
 #include "domains/systems/enums.h"
 #include "domains/systems/event.h"
@@ -28,12 +17,9 @@
 #include "domains/combat/explosion.h"
 #include "domains/map/field_type.h"
 #include "domains/items/flag.h"
-#include "domains/map/flood_fill.h"
 #include "domains/items/game_inventory.h"
-#include "domains/systems/input_enums.h"
 #include "domains/items/item_location.h"
 #include "sim/prompts/gameplay_prompt_port.h"
-#include "domains/map/line.h"
 #include "domains/systems/localized_comparator.h"
 #include "domains/map/map_iterator.h"
 #include "domains/map/map_scale_constants.h"
@@ -44,33 +30,25 @@
 #include "domains/creatures/mtype.h"
 #include "domains/character/mutation.h"
 #include "domains/worldgen/omdata.h"
-#include "domains/systems/options.h"
-#include "domains/systems/output_text.h"
-#include "domains/worldgen/overmap.h"
 #include "domains/systems/overmapbuffer.h"
-#include "domains/items/pocket_type.h"
 #include "domains/map/point.h"
-#include "domains/systems/ret_val.h"
 #include "domains/systems/rng.h"
 #include "sim/prompts/session_prompt_port.h"
 #include "sim/session/viewport_presentation_port.h"
 #include "sim/world/world_runtime.h"
 #include "domains/systems/sounds.h"
-#include "domains/systems/string_formatter.h"
 #include "domains/systems/text_snippets.h"
 #include "domains/systems/timed_event.h"
 #include "domains/systems/translation.h"
 #include "domains/systems/translations.h"
 #include "domains/map/trap.h"
 #include "domains/systems/type_id.h"
-#include "domains/systems/units.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/map/map_world_ops.h"
-#include "sim/prompts/prompt_port_registry.h"
 #include "domains/computer/computer_session_split_internal.h"
 
 static const efftype_id effect_amigara( "amigara" );

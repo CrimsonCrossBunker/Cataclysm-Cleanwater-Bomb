@@ -4,7 +4,6 @@
 #include "domains/systems/weighted_list.h"
 #include <algorithm>
 #include <map>
-#include <memory>
 #include <optional>
 #include <sstream>
 #include <string>
@@ -15,12 +14,10 @@
 #include "domains/systems/debug.h"
 #include "domains/systems/flexbuffer_json.h"
 #include "domains/systems/generic_factory.h"
-#include "sim/scripting/domain_content_registries.h"
 #include "domains/map/map_extras.h"
 #include "domains/map/mapdata.h"
 #include "domains/worldgen/omdata.h"
 #include "domains/systems/rng.h"
-#include "domains/systems/string_formatter.h"
 
 class mapgendata;
 

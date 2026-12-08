@@ -2,22 +2,22 @@
 #ifndef CATA_SRC_DOMAINS_VEHICLES_VEHICLE_INTERNAL_H
 #define CATA_SRC_DOMAINS_VEHICLES_VEHICLE_INTERNAL_H
 
-#include <array>
-#include <string>
+#include <array> // IWYU pragma: export
+#include <string> // IWYU pragma: export
 
-#include "domains/systems/coordinates.h"
-#include "domains/map/point.h"
-#include "domains/systems/translation.h"
-#include "domains/systems/type_id.h"
-#include "domains/systems/units.h"
-#include "domains/vehicles/vehicle_autopilot_planner.h"
-#include "domains/vehicles/vehicle_collision.h"
-#include "domains/vehicles/vehicle_fuel_solver.h"
-#include "domains/vehicles/vehicle_interaction_ops.h"
-#include "domains/vehicles/vehicle_kinematics.h"
-#include "domains/vehicles/vehicle_power_grid_solver.h"
-#include "domains/vehicles/vehicle_topology_ops.h"
-#include "sim/vehicles/vehicle_topology.h"
+#include "domains/systems/coordinates.h" // IWYU pragma: export
+#include "domains/map/point.h" // IWYU pragma: export
+#include "domains/systems/translation.h" // IWYU pragma: export
+#include "domains/systems/type_id.h" // IWYU pragma: export
+#include "domains/systems/units.h" // IWYU pragma: export
+#include "domains/vehicles/vehicle_autopilot_planner.h" // IWYU pragma: export
+#include "domains/vehicles/vehicle_collision.h" // IWYU pragma: export
+#include "domains/vehicles/vehicle_fuel_solver.h" // IWYU pragma: export
+#include "domains/vehicles/vehicle_interaction_ops.h" // IWYU pragma: export
+#include "domains/vehicles/vehicle_kinematics.h" // IWYU pragma: export
+#include "domains/vehicles/vehicle_power_grid_solver.h" // IWYU pragma: export
+#include "domains/vehicles/vehicle_topology_ops.h" // IWYU pragma: export
+#include "sim/vehicles/vehicle_topology.h" // IWYU pragma: export
 
 class vehicle;
 

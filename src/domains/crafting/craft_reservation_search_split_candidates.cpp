@@ -4,25 +4,15 @@
 #include "domains/systems/coordinates.h"
 #include "domains/crafting/craft_reservation.h"
 #include <item.h>
-#include "domains/map/point.h"
 #include "domains/systems/type_id.h"
 #include <algorithm>
-#include <climits>
 #include <map>
-#include <memory>
-#include <string_view>
 
-#include "domains/systems/calendar.h"
-#include "domains/systems/enums.h"
 #include "domains/items/flag.h"
 #include "domains/items/inventory.h"
 #include "domains/items/itype.h"
 #include "domains/map/mapdata.h"
-#include "domains/items/pocket_type.h"
 #include "domains/crafting/requirements.h"
-#include "domains/systems/safe_reference.h"
-#include "sim/world/world_runtime.h"
-#include "domains/systems/value_ptr.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"

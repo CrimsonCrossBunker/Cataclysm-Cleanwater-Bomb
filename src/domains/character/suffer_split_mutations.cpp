@@ -41,7 +41,6 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_mutations_ops.h"
 #include "domains/character/char_progression_social_ops.h"
-#include "domains/map/map_destruction_ops.h"
 #include "domains/map/map_world_ops.h"
 #include "domains/systems/output_text.h"
 #include "sim/world/world_runtime.h"

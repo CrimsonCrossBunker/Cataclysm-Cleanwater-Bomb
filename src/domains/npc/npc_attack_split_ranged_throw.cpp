@@ -4,7 +4,6 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
-#include <memory>
 #include <set>
 #include <string>
 #include <utility>
@@ -27,8 +26,6 @@
 #include "domains/systems/messages.h"
 #include "domains/creatures/monster.h"
 #include "domains/npc/npc_autonomy.h"
-#include "domains/character/pimpl.h"
-#include "domains/map/point.h"
 #include "domains/combat/projectile.h"
 #include "domains/combat/ranged.h"
 #include "domains/combat/ranged_actions.h"
@@ -430,12 +427,8 @@ void npc_attack_throw::use( npc &source, const tripoint_bub_ms &location ) const
         return;
     }
     // Removing a wielded item emits an event that may retire or move the NPC.
-    const ccb::sim::WorldRuntime *const post_rt = source.world();
-    if( !lifetime || post_rt == nullptr || post_rt->active_map_context() == nullptr ) {
-        return;
-    }
-    map &post_event_map = post_rt->current_map();
-    if( lifetime && context.get() == &post_event_map && source.pos_abs() == origin &&
+    if( lifetime && rt->active_map_context() != nullptr &&
+        context.get() == &rt->current_map() && source.pos_abs() == origin &&
         context->inbounds( destination ) ) {
         source.throw_item( context->get_bub( destination ), thrown );
     } else if( context->inbounds( origin ) ) {

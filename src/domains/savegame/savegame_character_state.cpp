@@ -1,12 +1,5 @@
-#include <algorithm>
-#include <array>
-#include <climits>
-#include <cstdint>
-#include <list>
 #include <map>
 #include <memory>
-#include <optional>
-#include <set>
 #include <sstream>
 #include <string>
 #include <utility>
@@ -25,7 +18,6 @@
 #include "domains/systems/cata_variant.h"
 #include "domains/character/character_id.h"
 #include "domains/character/character_martial_arts.h"
-#include "domains/systems/clone_ptr.h"
 #include "domains/map/clzones.h"
 #include "domains/systems/coordinates.h"
 #include "domains/crafting/craft_command.h"
@@ -35,10 +27,8 @@
 #include "domains/systems/debug.h"
 #include "domains/dialogue/dialogue_chatbin.h"
 #include "domains/character/effect.h"
-#include "domains/systems/enums.h"
 #include "domains/npc/faction.h"
 #include "domains/items/flag.h"
-#include "domains/systems/game_constants.h"
 #include "domains/items/inventory.h"
 #include "domains/items/item_contents.h"
 #include "domains/items/item_location.h"
@@ -47,7 +37,6 @@
 #include "domains/items/itype.h"
 #include "domains/systems/json.h"
 #include "domains/systems/json_loader.h"
-#include "domains/combat/kill_tracker.h"
 #include "domains/systems/magic.h"
 #include "domains/map/map_memory.h"
 #include "domains/missions/mission.h"
@@ -58,7 +47,6 @@
 #include "domains/map/pathfinding.h"
 #include "domains/character/pimpl.h"
 #include "activities/player_activity.h"
-#include "domains/character/player_identity.h"
 #include "domains/map/point.h"
 #include "domains/systems/profession.h"
 #include "domains/character/proficiency.h"
@@ -73,7 +61,6 @@
 #include "domains/crafting/temp_crafting_inventory.h"
 #include "domains/systems/type_id.h"
 #include "domains/systems/units.h"
-#include "domains/systems/units_utility.h"
 #include "domains/character/vitamin.h"
 #include "domains/savegame/character_component_codec.h"
 #include "domains/character/char_bionics_ops.h"

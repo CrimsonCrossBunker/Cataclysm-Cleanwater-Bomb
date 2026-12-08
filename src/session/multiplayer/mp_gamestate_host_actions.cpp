@@ -3,32 +3,21 @@
 #include "session/multiplayer/mp_gamestate.h"
 
 #include <algorithm>
-#include <array>
-#include <chrono>
-#include <cmath>
 #include <cstdint>
-#include <ctime>
 #include <exception>
 #include <functional>
-#include <iostream>
 #include <iterator>
-#include <limits>
 #include <map>
 #include <memory>
 #include <optional>
 #include <set>
 #include <sstream>
-#include <stdexcept>
 #include <string>
 #include <string_view>
-#include <thread>
-#include <unordered_map>
 #include <unordered_set>
 #include <utility>
-#include <vector>
 
 #include "domains/systems/calendar.h"
-#include "domains/systems/cata_scope_helpers.h"
 #include "domains/systems/coordinates.h"
 #include "domains/systems/json.h"
 #include "domains/systems/json_loader.h"
@@ -39,7 +28,6 @@
 #include "activities/player_activity.h"
 #include "domains/map/point.h"
 #include "domains/systems/rng.h"
-#include "domains/systems/string_formatter.h"
 #include "domains/systems/translations.h"
 #include "activities/activity_actor_definitions.h"
 #include "activities/activity_type.h"
@@ -49,7 +37,6 @@
 #include "domains/systems/enums.h"
 #include "domains/map/gates.h"
 #include "domains/items/inventory.h"
-#include "domains/map/line.h"
 #include "domains/map/map_scale_constants.h"
 #include "domains/map/map_viewpoint.h"
 #include "domains/creatures/monster.h"
@@ -61,7 +48,6 @@
 #include "session/multiplayer/mp_protocol.h"
 #include "session/multiplayer/mp_combat_result.h"
 #include "session/multiplayer/mp_firearm.h"
-#include "session/multiplayer/mp_log.h"
 #include "sim/world/command_dispatcher.h"
 #include "sim/world/world_mutation_log.h"
 #include "sim/world/world_runtime.h"

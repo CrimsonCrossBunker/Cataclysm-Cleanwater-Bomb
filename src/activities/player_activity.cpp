@@ -5,7 +5,6 @@
 #include "domains/systems/coordinates.h"
 #include "domains/systems/enums.h"
 #include "domains/items/item_location.h"
-#include "domains/map/point.h"
 #include "domains/systems/type_id.h"
 #include <algorithm>
 #include <atomic>
@@ -25,7 +24,6 @@
 #include "sim/prompts/item_prompt_port.h"
 #include "domains/creatures/creature.h"
 #include "domains/systems/debug.h"
-#include "domains/dialogue/dialogue.h"
 #include "domains/game/world_ops.h"
 #include "domains/systems/event.h"
 #include "domains/systems/event_bus.h"
@@ -45,7 +43,6 @@
 #include "domains/systems/translation.h"
 #include "domains/systems/translations.h"
 #include "domains/systems/units.h"
-#include "domains/systems/value_ptr.h"
 #include "domains/worldgen/weather.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_health_ops.h"
@@ -277,9 +274,10 @@ void handle_activity_auto_consume( player_activity &act, Character &you )
     }
     // Only do once every two minutes to loosely simulate consume times,
     // the exact amount of time is added correctly below, here we just want to prevent eating something every second
-    if( calendar::once_every( you.world(), 2_minutes ) && act && ( you.world() != nullptr &&
-            you.world()->controls() != nullptr ? you.world()->controls()->controlled(
-                you ) : you.has_native_player_control() ) ) {
+    if( calendar::once_every( you.world(), 2_minutes ) && act &&
+        ( you.has_native_player_control() ||
+          ( you.world() != nullptr && you.world()->controls() != nullptr &&
+            you.world()->controls()->controlled( you ) ) ) ) {
         if( act.id()->valid_auto_needs() && !you.has_effect( effect_nausea ) ) {
             if( you.metabolism().stomach.contains() <= you.metabolism().stomach.capacity( you ) / 4 &&
                 you.get_kcal_percent() < 0.95f && !act.no_food_nearby_for_auto_consume ) {
@@ -513,9 +511,9 @@ void player_activity::do_turn( Character &you )
     }
     advance_activity_moves( *this, you );
     int previous_stamina = you.get_stamina();
-    if( !( ( you.world() != nullptr &&
-             you.world()->controls() != nullptr ? you.world()->controls()->controlled(
-                 you ) : you.has_native_player_control() ) ) &&
+    if( !( you.has_native_player_control() ||
+           ( you.world() != nullptr && you.world()->controls() != nullptr &&
+             you.world()->controls()->controlled( you ) ) ) &&
         ccb::domains::character::check_outbounds_activity( you, *this ) ) {
         // npc might be operating at the edge of the reality bubble.
         // or just now reloaded back into it, and their activity target might

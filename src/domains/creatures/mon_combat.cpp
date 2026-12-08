@@ -107,7 +107,8 @@ bool monster::block_hit( Creature *, bodypart_id &, damage_instance &dam )
 
     const ccb::sim::WorldRuntime *const rt = world();
     const viewer *const player_view = rt != nullptr ? rt->player_view() : nullptr;
-    if( blocked && player_view != nullptr && player_view->sees( target_map( *this ), *this ) ) {
+    if( blocked && rt != nullptr && rt->active_map_context() != nullptr &&
+        player_view != nullptr && player_view->sees( target_map( *this ), *this ) ) {
         ccb::sim::messages::push( world(),  m_info, _( "%s blocks the attack!" ), disp_name() );
     }
 
@@ -538,9 +539,8 @@ void monster::on_hit( map *here, Creature *source, bodypart_id,
                    type->has_fear_trigger( mon_trigger::FRIEND_ATTACKED ) ||
                    type->has_placate_trigger( mon_trigger::FRIEND_ATTACKED );
 
-    if( trigger ) {
-        const ccb::sim::WorldRuntime *const rt = world();
-        cata_assert( rt != nullptr && rt->creatures() != nullptr );
+    const ccb::sim::WorldRuntime *const rt = world();
+    if( trigger && here != nullptr && rt != nullptr && rt->creatures() != nullptr ) {
         int light = ccb::domains::game::light_level( *rt, posz() );
         for( monster &critter : rt->creatures()->all_monsters() ) {
             // Do we actually care about this faction?

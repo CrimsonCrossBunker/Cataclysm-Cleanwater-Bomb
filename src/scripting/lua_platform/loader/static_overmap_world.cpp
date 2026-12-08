@@ -1,10 +1,8 @@
 #include "scripting/lua_platform/loader/static_writers.h"
 
-#include <algorithm>
 #include <array>
 #include <limits>
 #include <map>
-#include <set>
 #include <stdexcept>
 #include <string>
 #include <string_view>

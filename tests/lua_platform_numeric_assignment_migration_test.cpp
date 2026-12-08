@@ -11,6 +11,7 @@
 
 #include "avatar.h"
 #include "cata_catch.h"
+#include "game.h"
 #include "domains/systems/cata_scope_helpers.h"
 #include "domains/character/character_id.h"
 #include "domains/systems/debug.h"
@@ -49,7 +50,13 @@ TEST_CASE( "lua_platform_literal_assignment_migration_matches_native_math",
     platform::clear_active_runtimes();
 
     avatar alpha;
+    if( g != nullptr ) {
+        alpha.bind_world( &g->runtime() );
+    }
     npc beta;
+    if( g != nullptr ) {
+        beta.bind_world( &g->runtime() );
+    }
     alpha.normalize();
     beta.normalize();
     ccb::domains::character::setID( alpha,  character_id( 7621 ), true );
@@ -93,6 +100,9 @@ TEST_CASE( "lua_platform_literal_assignment_migration_matches_native_math",
     } );
 
     dialogue native_pair( get_talker_for( alpha ), get_talker_for( beta ) );
+    if( g != nullptr ) {
+        native_pair.bind_world( &g->runtime() );
+    }
     const std::string character_key = "migration_scientific";
     const std::string positive_zero_key = "migration_positive_zero";
     const std::string beta_key = "migration_negative_zero";
@@ -194,6 +204,9 @@ assert(math.type(context.data["migration_context_zero"]) == "float")
     const std::string missing_beta_key = "migration_missing_beta";
     alpha.set_value( missing_beta_key, 73.0 );
     dialogue native_without_beta( get_talker_for( alpha ), nullptr );
+    if( g != nullptr ) {
+        native_without_beta.bind_world( &g->runtime() );
+    }
     math_exp missing_beta_assignment;
     REQUIRE( missing_beta_assignment.parse( "n_migration_missing_beta = 99", true ) );
     REQUIRE( missing_beta_assignment.get_type() == math_type_t::assign );

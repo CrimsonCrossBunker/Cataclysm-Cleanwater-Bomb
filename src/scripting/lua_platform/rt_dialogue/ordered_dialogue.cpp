@@ -1,23 +1,15 @@
-#include "domains/systems/coordinates.h"
 extern "C" {
-#include <lua.h>
 }
-#include "scripting/lua_platform/lua_platform_handle.h"
 #include "scripting/lua_platform/lua_platform_hooks.h"
 #include "scripting/lua_platform/lua_platform_runtime.h"
-#include "domains/map/point.h"
 #include "domains/systems/translation.h"
 #include <cstddef>
-#include <exception>
 #include <functional>
 #include <initializer_list>
-#include <map>
-#include <ostream>
 #include <unordered_map>
 
 #include "scripting/lua_platform/lua_platform_runtime_internal.h"
 
-#include "scripting/lua_platform/lua_platform_sol.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 

@@ -2,14 +2,14 @@
 #ifndef CATA_SRC_ITEM_GROUP_SPLIT_INTERNAL_H
 #define CATA_SRC_ITEM_GROUP_SPLIT_INTERNAL_H
 
-#include <cstddef>
-#include <optional>
-#include <string>
+#include <cstddef> // IWYU pragma: export
+#include <optional> // IWYU pragma: export
+#include <string> // IWYU pragma: export
 
-#include "domains/systems/calendar.h"
-#include "domains/items/item_group.h"
-#include "domains/items/pocket_type.h"
-#include "domains/systems/type_id.h"
+#include "domains/systems/calendar.h" // IWYU pragma: export
+#include "domains/items/item_group.h" // IWYU pragma: export
+#include "domains/items/pocket_type.h" // IWYU pragma: export
+#include "domains/systems/type_id.h" // IWYU pragma: export
 #include "item.h" // IWYU pragma: export
 
 class item;

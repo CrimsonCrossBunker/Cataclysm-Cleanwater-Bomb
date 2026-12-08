@@ -2,11 +2,11 @@
 #ifndef CATA_SRC_SCRIPTING_LUA_PLATFORM_SNAPSHOTS_SNAPSHOTS_INTERNAL_H
 #define CATA_SRC_SCRIPTING_LUA_PLATFORM_SNAPSHOTS_SNAPSHOTS_INTERNAL_H
 
-#include <cstddef>
-#include <optional>
-#include <string>
+#include <cstddef> // IWYU pragma: export
+#include <optional> // IWYU pragma: export
+#include <string> // IWYU pragma: export
 
-#include "scripting/lua_platform/lua_platform_sol.h"
+#include "scripting/lua_platform/lua_platform_sol.h" // IWYU pragma: export
 
 class Character;
 class time_point;

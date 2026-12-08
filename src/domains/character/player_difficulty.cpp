@@ -1,6 +1,4 @@
-#include "domains/npc/npc.h"
 #include <algorithm>
-#include <list>
 #include <memory>
 #include <set>
 #include <utility>
@@ -17,7 +15,6 @@
 #include "domains/character/mutation.h"
 #include "domains/npc/npc_opinion.h"
 #include "domains/systems/options.h"
-#include "domains/character/pimpl.h"
 #include "activities/player_activity.h"
 #include "domains/character/player_difficulty.h"
 #include "domains/systems/profession.h"

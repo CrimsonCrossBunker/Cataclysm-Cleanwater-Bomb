@@ -1,6 +1,5 @@
 #include "domains/camp/camp_internal.h"
 
-#include <algorithm>
 #include <limits>
 #include <map>
 #include <optional>
@@ -19,7 +18,6 @@
 #include "domains/systems/game_constants.h"
 #include "domains/worldgen/mapgen_functions.h"
 #include "domains/npc/npc.h"
-#include "domains/worldgen/overmap.h"
 #include "domains/systems/overmapbuffer.h"
 #include "domains/crafting/recipe.h"
 #include "domains/crafting/recipe_dictionary.h"

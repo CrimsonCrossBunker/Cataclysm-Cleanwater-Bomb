@@ -2,38 +2,38 @@
 #ifndef CATA_SRC_DOMAINS_WORLDGEN_MAPGEN_INTERNAL_H
 #define CATA_SRC_DOMAINS_WORLDGEN_MAPGEN_INTERNAL_H
 
-#include <algorithm>
-#include <functional>
-#include <memory>
-#include <optional>
-#include <set>
-#include <string>
-#include <string_view>
-#include <type_traits>
-#include <unordered_map>
-#include <unordered_set>
-#include <utility>
-#include <vector>
+#include <algorithm> // IWYU pragma: export
+#include <functional> // IWYU pragma: export
+#include <memory> // IWYU pragma: export
+#include <optional> // IWYU pragma: export
+#include <set> // IWYU pragma: export
+#include <string> // IWYU pragma: export
+#include <string_view> // IWYU pragma: export
+#include <type_traits> // IWYU pragma: export
+#include <unordered_map> // IWYU pragma: export
+#include <unordered_set> // IWYU pragma: export
+#include <utility> // IWYU pragma: export
+#include <vector> // IWYU pragma: export
 
-#include "domains/systems/cata_variant.h"
-#include "domains/systems/coordinates.h"
-#include "domains/systems/debug.h"
-#include "domains/systems/enum_conversions.h"
-#include "domains/systems/flexbuffer_json.h"
-#include "domains/worldgen/mapgen.h"
-#include "domains/worldgen/mapgen_parameter.h"
-#include "domains/map/map.h"
-#include "domains/worldgen/mapgen_primitives.h"
-#include "domains/systems/mapgendata.h"
-#include "domains/systems/memory_fast.h"
-#include "domains/systems/options.h"
-#include "domains/map/point.h"
-#include "domains/systems/ret_val.h"
-#include "domains/systems/rng.h"
-#include "domains/systems/string_formatter.h"
-#include "domains/systems/translation.h"
-#include "domains/systems/type_id.h"
-#include "domains/systems/weighted_list.h"
+#include "domains/systems/cata_variant.h" // IWYU pragma: export
+#include "domains/systems/coordinates.h" // IWYU pragma: export
+#include "domains/systems/debug.h" // IWYU pragma: export
+#include "domains/systems/enum_conversions.h" // IWYU pragma: export
+#include "domains/systems/flexbuffer_json.h" // IWYU pragma: export
+#include "domains/worldgen/mapgen.h" // IWYU pragma: export
+#include "domains/worldgen/mapgen_parameter.h" // IWYU pragma: export
+#include "domains/map/map.h" // IWYU pragma: export
+#include "domains/worldgen/mapgen_primitives.h" // IWYU pragma: export
+#include "domains/systems/mapgendata.h" // IWYU pragma: export
+#include "domains/systems/memory_fast.h" // IWYU pragma: export
+#include "domains/systems/options.h" // IWYU pragma: export
+#include "domains/map/point.h" // IWYU pragma: export
+#include "domains/systems/ret_val.h" // IWYU pragma: export
+#include "domains/systems/rng.h" // IWYU pragma: export
+#include "domains/systems/string_formatter.h" // IWYU pragma: export
+#include "domains/systems/translation.h" // IWYU pragma: export
+#include "domains/systems/type_id.h" // IWYU pragma: export
+#include "domains/systems/weighted_list.h" // IWYU pragma: export
 
 namespace ccb::internal::mapgen_split
 {

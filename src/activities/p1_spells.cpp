@@ -34,7 +34,6 @@
 #include "domains/items/itype.h"
 #include "domains/iuse/iuse_actor.h"
 #include "domains/systems/json.h"
-#include "domains/map/line.h"
 #include "domains/systems/magic.h"
 #include "domains/map/map_query_ops.h"
 #include "domains/map/mapdata.h"
@@ -53,7 +52,6 @@
 #include "domains/systems/sounds.h"
 #include "domains/systems/type_id.h"
 #include "domains/vehicles/veh_type.h"
-#include "domains/vehicles/vpart_range.h"
 #include "domains/worldgen/weather_type.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
@@ -420,9 +418,9 @@ void spellcasting_activity_actor::finish( player_activity &act, Character &who )
     if( !target ) {
         return;
     }
-    if( owned ||
-        ( who.world() != nullptr && who.world()->controls() != nullptr ?
-          who.world()->controls()->controlled( who ) : who.has_native_player_control() ) ||
+    if( owned || who.has_native_player_control() ||
+        ( who.world() != nullptr && who.world()->controls() != nullptr &&
+          who.world()->controls()->controlled( who ) ) ||
         spell_being_cast.is_valid_target( who, *target ) ) {
         const bool success = always_succeeds ||
                              rng_float( who.world(),  0.0f, 1.0f ) >= spell_being_cast.spell_fail( who );

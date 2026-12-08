@@ -9,20 +9,15 @@
 #include "domains/systems/translation_cache.h"
 #include "domains/systems/type_id.h"
 #include <algorithm>
-#include <climits>
-#include <cmath>
 #include <cstdint>
 #include <functional>
-#include <iterator>
 #include <optional>
 #include <sstream>
 #include <string>
-#include <tuple>
 #include <vector>
 
 #include "activities/activity_actor_definitions.h"
 #include "domains/systems/calendar.h"
-#include "domains/systems/cata_path.h"
 #include "domains/systems/cata_utility.h"
 #include "domains/character/character_action_guard.h"
 #include "domains/systems/color.h"
@@ -42,18 +37,13 @@
 #include "domains/items/itype.h"
 #include "domains/systems/json.h"
 #include "domains/systems/json_loader.h"
-#include "sim/prompts/gameplay_prompt_port.h"
 #include "domains/systems/localized_comparator.h"
 #include "sim/scripting/domain_content_registries.h"
-#include "domains/map/map_iterator.h"
 #include "domains/map/map_selector.h"
 #include "domains/systems/messages.h"
 #include "domains/systems/memory_fast.h"
-#include "domains/systems/output_text.h"
 #include "domains/systems/path_info.h"
 #include "domains/character/player_control.h"
-#include "domains/systems/string_formatter.h"
-#include "domains/systems/study_zone_ui.h"
 #include "domains/dialogue/talker.h"
 #include "domains/dialogue/talker_zone.h"
 #include "domains/systems/translations.h"
@@ -68,7 +58,6 @@
 #include "domains/items/item_thermal_ops.h"
 #include "domains/map/map_vehicle_ops.h"
 #include "sim/prompts/vehicle_map_prompt_port.h"
-#include "sim/prompts/prompt_port_registry.h"
 #include "domains/map/clzones_split_internal.h"
 
 static const zone_type_id zone_type_AUTO_DRINK( "AUTO_DRINK" );

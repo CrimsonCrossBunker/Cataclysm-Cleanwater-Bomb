@@ -1,17 +1,7 @@
 #include <algorithm>
 #include <array>
-#include <bitset>
-#include <cmath>
-#include <cstddef>
-#include <functional>
 #include <list>
-#include <map>
-#include <memory>
-#include <optional>
-#include <queue>
-#include <set>
 #include <string>
-#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -19,39 +9,29 @@
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_assert.h"
 #include "domains/systems/cata_utility.h"
-#include "domains/systems/coordinates.h"
 #include "domains/creatures/creature.h"
 #include "domains/creatures/creature_tracker.h"
 #include "domains/combat/damage.h"
 #include "domains/systems/debug.h"
-#include "domains/dialogue/dialogue.h"
 #include "domains/game/world_ops.h"
 #include "domains/character/effect.h"
-#include "domains/map/emit.h"
 #include "domains/systems/enums.h"
 #include "domains/map/field.h"
 #include "domains/map/field_type.h"
-#include "domains/map/fire.h"
 #include "domains/creatures/fungal_effects.h"
 #include "domains/items/itype.h"
 #include "domains/map/map_field.h"
 #include "sim/world/world_runtime.h"
 #include "sim/map/field_rule_registry.h"
-#include "domains/map/map_iterator.h"
-#include "domains/map/map_scale_constants.h"
 #include "domains/map/map_simulation_regions.h"
 #include "domains/map/mapdata.h"
-#include "domains/map/maptile_fwd.h"
-#include "domains/items/material.h"
 #include "domains/systems/messages.h"
 #include "domains/creatures/mongroup.h"
 #include "domains/creatures/monster.h"
 #include "domains/creatures/mtype.h"
 #include "domains/systems/overmapbuffer.h"
 #include "domains/character/player_control.h"
-#include "domains/map/point.h"
 #include "domains/systems/rng.h"
-#include "domains/creatures/scent_block.h"
 #include "domains/creatures/scent_map.h"
 #include "domains/systems/string_formatter.h"
 #include "domains/map/submap.h"
@@ -60,7 +40,6 @@
 #include "domains/systems/translation.h"
 #include "domains/systems/translations.h"
 #include "domains/systems/type_id.h"
-#include "domains/systems/units.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/worldgen/weather.h"
 #include "domains/character/char_health_ops.h"
@@ -73,7 +52,6 @@
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/map/map_vision_ops.h"
 #include "domains/map/map_world_ops.h"
-#include "domains/vehicles/vehicle_collision.h"
 
 #include "domains/map/map_field_split_internal.h"
 

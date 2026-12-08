@@ -19,7 +19,6 @@
 #include "domains/systems/json.h"
 #include "protocol/command.h"
 #include "sim/world/choice_session.h"
-#include "domains/map/line.h"
 #include "domains/items/liquid_transfer.h"
 #include "domains/map/map_query_ops.h"
 #include "domains/systems/messages.h"

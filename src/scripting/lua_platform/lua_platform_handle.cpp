@@ -57,9 +57,11 @@ sol::table handle_value_to_lua( sol::state_view lua, const game_handle &handle )
 
 } // namespace
 
-game_handle_runtime_owner_ptr make_game_handle_runtime_owner()
+game_handle_runtime_owner_ptr make_game_handle_runtime_owner( ccb::sim::WorldRuntime *const world )
 {
-    return std::make_shared<game_handle_runtime_owner>();
+    auto owner = std::make_shared<game_handle_runtime_owner>();
+    owner->set_world_runtime( world );
+    return owner;
 }
 
 bool game_handle_runtime_owner::is_active() const noexcept

@@ -1,9 +1,7 @@
 #include "domains/game/legacy_command_bridge.h"
 
-#include <utility>
 
 #include "domains/systems/coordinates.h"
-#include "domains/items/item_disposition.h"
 #include "domains/systems/spell_casting_choice.h"
 #include "domains/movement/walking.h"
 

@@ -2,17 +2,17 @@
 #ifndef CATA_SRC_ACHIEVEMENT_SPLIT_INTERNAL_H
 #define CATA_SRC_ACHIEVEMENT_SPLIT_INTERNAL_H
 
-#include <optional>
+#include <optional> // IWYU pragma: export
 
-#include "domains/systems/achievement.h"
-#include "domains/systems/cata_variant.h"
-#include "domains/systems/color.h"
-#include "domains/systems/debug.h"
-#include "domains/systems/enum_conversions.h"
-#include "domains/systems/event_statistics.h"
-#include "domains/systems/flexbuffer_json.h"
-#include "domains/systems/translation.h"
-#include "domains/systems/type_id.h"
+#include "domains/systems/achievement.h" // IWYU pragma: export
+#include "domains/systems/cata_variant.h" // IWYU pragma: export
+#include "domains/systems/color.h" // IWYU pragma: export
+#include "domains/systems/debug.h" // IWYU pragma: export
+#include "domains/systems/enum_conversions.h" // IWYU pragma: export
+#include "domains/systems/event_statistics.h" // IWYU pragma: export
+#include "domains/systems/flexbuffer_json.h" // IWYU pragma: export
+#include "domains/systems/translation.h" // IWYU pragma: export
+#include "domains/systems/type_id.h" // IWYU pragma: export
 
 enum class requirement_visibility : int {
     always,

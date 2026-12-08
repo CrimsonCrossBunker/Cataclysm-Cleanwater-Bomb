@@ -18,7 +18,7 @@
 #include "domains/systems/demangle.h"
 #include "domains/systems/enum_conversions.h"
 #include "domains/systems/flexbuffer_json.h"
-#include "domains/systems/generic_factory_hdr_readers.h"
+#include "domains/systems/generic_factory_hdr_readers.h" // IWYU pragma: export
 #include "domains/systems/json.h"
 #include "domains/systems/string_formatter.h"
 #include "domains/systems/string_id.h"

@@ -3,8 +3,6 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
-#include <iterator>
-#include <list>
 #include <map>
 #include <optional>
 #include <set>
@@ -13,7 +11,6 @@
 #include <vector>
 
 #include "domains/systems/calendar.h"
-#include "domains/systems/cata_io.h"
 #include "domains/systems/coordinates.h"
 #include "domains/crafting/craft_command.h"
 #include "domains/crafting/craft_reservation.h"
@@ -25,16 +22,13 @@
 #include "domains/items/item_pocket.h"
 #include "domains/items/itype.h"
 #include "domains/systems/json.h"
-#include "domains/systems/memory_fast.h"
 #include "domains/map/point.h"
 #include "domains/crafting/recipe.h"
 #include "domains/crafting/recipe_dictionary.h"
 #include "domains/crafting/requirements.h"
 #include "domains/systems/type_id.h"
 #include "domains/systems/units.h"
-#include "domains/systems/units_utility.h"
 #include "domains/systems/value_ptr.h"
-#include "domains/vehicles/vpart_position.h"
 
 static const char *step_choice_to_string( step_choice c )
 {

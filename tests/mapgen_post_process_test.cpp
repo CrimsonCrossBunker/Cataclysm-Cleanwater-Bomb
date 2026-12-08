@@ -1138,7 +1138,7 @@ TEST_CASE( "post_process_multi_z_special_shares_decisions", "[mapgen][post_proce
     const city cit;
 
     // Fresh overmap off the global grid keeps the test isolated from real state.
-    std::unique_ptr<overmap> om = std::make_unique<overmap>( point_abs_om::zero );
+    std::unique_ptr<overmap> om = std::make_unique<overmap>( overmap_buffer, point_abs_om::zero );
 
     std::vector<tripoint_om_omt> placed;
     for( int trial = 0; trial < 2000 && placed.empty(); trial++ ) {

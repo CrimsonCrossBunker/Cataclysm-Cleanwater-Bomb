@@ -1,5 +1,6 @@
 #include "domains/systems/mod_id_compat.h"
 #include "domains/systems/rotatable_symbols.h"
+#include "sim/scripting/domain_content_registries.h" // IWYU pragma: keep
 
 #include <algorithm>
 #include <array>
@@ -11,7 +12,6 @@
 #include "domains/systems/catacharset.h"
 #include "domains/systems/flexbuffer_json.h"
 #include "domains/systems/generic_factory.h"
-#include "sim/scripting/domain_content_registries.h"
 #include "domains/systems/string_formatter.h"
 
 namespace

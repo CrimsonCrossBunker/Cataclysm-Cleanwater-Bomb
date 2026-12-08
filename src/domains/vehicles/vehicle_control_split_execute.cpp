@@ -2,10 +2,8 @@
 
 #include <algorithm>
 #include <set>
-#include <charconv>
 #include <cstdlib>
 #include <string>
-#include <system_error>
 #include <utility>
 
 #include "domains/map/clzones.h"
@@ -20,8 +18,6 @@
 #include "domains/items/item_uid.h"
 #include "domains/vehicles/veh_utils.h"
 #include "domains/vehicles/vehicle_uid.h"
-#include "domains/systems/input_enums.h"
-#include "sim/prompts/gameplay_prompt_port.h"
 #include "sim/prompts/item_prompt_port.h"
 #include "sim/world/world_runtime.h"
 #include "domains/vehicles/veh_type.h"
@@ -35,9 +31,7 @@
 #include "activities/player_activity.h"
 #include "domains/character/player_control.h"
 #include "domains/systems/translations.h"
-#include "domains/map/line.h"
 #include "domains/systems/rng.h"
-#include "domains/systems/math_parser_diag_value.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/vehicles/vpart_range.h"
 #include "domains/character/char_bionics_ops.h"

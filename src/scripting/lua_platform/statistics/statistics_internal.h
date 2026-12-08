@@ -2,17 +2,17 @@
 #ifndef CATA_SRC_SCRIPTING_LUA_PLATFORM_STATISTICS_STATISTICS_INTERNAL_H
 #define CATA_SRC_SCRIPTING_LUA_PLATFORM_STATISTICS_STATISTICS_INTERNAL_H
 
-#include <cstddef>
-#include <map>
-#include <set>
-#include <string>
-#include <unordered_map>
-#include <vector>
+#include <cstddef> // IWYU pragma: export
+#include <map> // IWYU pragma: export
+#include <set> // IWYU pragma: export
+#include <string> // IWYU pragma: export
+#include <unordered_map> // IWYU pragma: export
+#include <vector> // IWYU pragma: export
 
-#include "domains/systems/cata_variant.h"
-#include "domains/systems/event_statistics.h"
-#include "scripting/lua_platform/lua_platform_sol.h"
-#include "domains/systems/type_id.h"
+#include "domains/systems/cata_variant.h" // IWYU pragma: export
+#include "domains/systems/event_statistics.h" // IWYU pragma: export
+#include "scripting/lua_platform/lua_platform_sol.h" // IWYU pragma: export
+#include "domains/systems/type_id.h" // IWYU pragma: export
 
 namespace cata::lua_platform
 {

@@ -18,6 +18,7 @@
 #include "domains/systems/event.h"
 #include "domains/systems/event_bus.h"
 #include "domains/systems/filesystem.h"
+#include "game.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "map_helpers_tests.h"
 #include "domains/systems/memorial_logger.h"
@@ -364,6 +365,7 @@ TEST_CASE( "memorial_log_dumping", "[memorial]" )
         + eol;
 
     memorial_logger logger;
+    logger.bind_world( &g->runtime() );
     std::istringstream is( json_value );
     logger.load( is );
     CHECK( logger.dump() == expected_output );

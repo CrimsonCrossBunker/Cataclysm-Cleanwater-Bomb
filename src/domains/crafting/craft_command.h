@@ -160,10 +160,11 @@ class craft_command
         /** Collect all choices without consuming components or assigning an activity. */
         bool prepare();
         bool prepare_owned_start();
+        bool prepare_local_start();
         bool validate_owned_start() const;
         item preview_start() const;
         bool is_owned_start() const {
-            return placement.has_value();
+            return owned_start;
         }
         const std::optional < craft_placement > &selected_placement() const {
             return placement;
@@ -231,7 +232,9 @@ class craft_command
         std::optional < item_disposition > disposition;
         bool allow_nonempty = false;
         bool allow_spoilage = false;
+        bool owned_start = false;
 
+        bool prepare_start_choices( bool remote_owned );
         bool select_components( bool only_cache_comps );
         void record_selection();
         const char *spoilage_warning( const item &preview ) const;

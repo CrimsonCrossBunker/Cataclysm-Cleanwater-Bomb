@@ -6,7 +6,6 @@
 #include "domains/systems/cata_assert.h"
 #include "domains/systems/coordinates.h"
 #include "domains/map/map.h"
-#include "domains/map/map_iterator.h"
 #include "domains/map/mapdata.h"
 #include "domains/items/material.h"
 #include "domains/creatures/monster.h"

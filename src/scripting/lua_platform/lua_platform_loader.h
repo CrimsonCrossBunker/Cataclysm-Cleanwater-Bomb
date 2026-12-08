@@ -147,13 +147,17 @@ bool prepare_mods( const std::vector<mod_source> &sources, std::string &error,
                    const std::set<std::string> &selected_mod_ids = {} );
 
 /** Validate and inject every prepared native definition before global finalization. */
-bool apply_prepared_content( std::string &error, ccb::sim::WorldRuntime *world = nullptr );
+bool apply_prepared_content( std::string &error, ccb::sim::WorldRuntime *world );
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
+bool apply_prepared_content( std::string &error );
 
 /** Confirm global finalization retained every prepared native definition. */
 bool validate_finalized_prepared_content( std::string &error );
 
 /** Replace the active Platform states with the last completely prepared candidate. */
-void commit_prepared_mods( ccb::sim::WorldRuntime *world = nullptr );
+void commit_prepared_mods( ccb::sim::WorldRuntime *world );
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
+void commit_prepared_mods();
 
 /** Drop the last candidate without changing the active Platform states. */
 void discard_prepared_mods();
@@ -165,6 +169,8 @@ bool validate_mods( const std::vector<mod_source> &sources, std::string &error )
 void shutdown();
 
 /** Test-harness hooks: preserve the initial loaded mod session across test cases. */
+void protect_baseline_session_for_tests( ccb::sim::WorldRuntime *world );
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 void protect_baseline_session_for_tests();
 void restore_baseline_session_for_tests();
 void release_baseline_session_for_tests();

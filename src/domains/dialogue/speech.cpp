@@ -1,8 +1,7 @@
 #include "domains/dialogue/speech.h"
-#include "sim/scripting/domain_content_registries.h"
+#include "sim/scripting/domain_content_registries.h" // IWYU pragma: keep
 
 #include <map>
-#include <set>
 #include <string>
 #include <utility>
 #include <vector>

@@ -4,25 +4,19 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <limits>
 #include <memory>
 #include <optional>
-#include <ostream>
 #include <string>
-#include <tuple>
 
 #include "domains/systems/debug.h"
 #include "domains/systems/display.h"
 #include "domains/game/init.h"
-#include "domains/map/line.h"
 #include "domains/systems/options.h"
 #include "domains/systems/rng.h"
 #include "sim/world/world_runtime.h"
 #include "domains/systems/string_formatter.h"
 #include "domains/systems/translation.h"
 #include "domains/systems/translations.h"
-#include "domains/systems/units.h"
-#include "domains/systems/units_utility.h"
 
 namespace
 {

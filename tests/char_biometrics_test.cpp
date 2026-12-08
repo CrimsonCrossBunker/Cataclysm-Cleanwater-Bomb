@@ -11,6 +11,7 @@
 #include "domains/systems/calendar.h"
 #include "cata_catch.h"
 #include "domains/character/character.h"
+#include "game.h"
 #include "domains/creatures/creature.h"
 #include "domains/systems/display.h"
 #include "domains/systems/game_constants.h"
@@ -166,6 +167,7 @@ static void for_each_size_category( const std::function< void( creature_size ) >
 TEST_CASE( "body_mass_index_determines_weight_description", "[biometrics][bmi][weight]" )
 {
     avatar dummy;
+    dummy.bind_world( &g->runtime() );
 
     CHECK( weight_string_at_bmi( dummy, 0.1f ) == "Skeletal" );
     CHECK( weight_string_at_bmi( dummy, 0.9f ) == "Skeletal" );
@@ -197,6 +199,7 @@ TEST_CASE( "body_mass_index_determines_weight_description", "[biometrics][bmi][w
 TEST_CASE( "stored_kcal_ratio_influences_body_mass_index", "[biometrics][kcal][bmi]" )
 {
     avatar dummy;
+    dummy.bind_world( &g->runtime() );
 
     // Skeletal (fat BMI 0-1)
     CHECK( true_bmi_at_kcal_ratio( dummy, 0.0f ) == Approx( 8.0f ).margin( 0.01f ) );
@@ -243,6 +246,7 @@ TEST_CASE( "body_mass_index_determines_maximum_healthiness", "[biometrics][bmi][
     // https://en.wikipedia.org/wiki/Body_mass_index
 
     avatar dummy;
+    dummy.bind_world( &g->runtime() );
 
     // Skeletal (0-1/5)
     CHECK( max_healthy_at_bmi( dummy, 0.1f ) == -200 );
@@ -324,6 +328,7 @@ TEST_CASE( "character_height_should_increase_with_their_body_size",
 TEST_CASE( "default_character_175_cm_bodyweights_at_various_BMIs", "[biometrics][bodyweight]" )
 {
     avatar dummy;
+    dummy.bind_world( &g->runtime() );
     clear_character( dummy );
 
     // Body weight is calculated as ( BMI * (height/100)^2 ). At any given height, body weight
@@ -461,6 +466,7 @@ TEST_CASE( "activity_levels_and_calories_in_daily_diary", "[avatar][biometrics][
     calendar::turn = calendar::turn_zero + 60_days;
 
     avatar dummy;
+    dummy.bind_world( &g->runtime() );
     clear_character( dummy );
 
     SECTION( "shows all zero at start of day 61" ) {
@@ -496,6 +502,7 @@ TEST_CASE( "activity_levels_and_calories_in_daily_diary", "[avatar][biometrics][
 TEST_CASE( "mutations_may_affect_character_metabolic_rate", "[biometrics][metabolism]" )
 {
     avatar dummy;
+    dummy.bind_world( &g->runtime() );
     dummy.set_body();
 
     // Metabolic base rate uses PLAYER_HUNGER_RATE from game_balance.json, described as "base hunger
@@ -536,6 +543,7 @@ TEST_CASE( "mutations_may_affect_character_metabolic_rate", "[biometrics][metabo
 TEST_CASE( "basal_metabolic_rate_with_various_size_and_metabolism", "[biometrics][bmr]" )
 {
     avatar dummy;
+    dummy.bind_world( &g->runtime() );
     dummy.set_body();
 
     // Basal metabolic rate depends on size (height), bodyweight (BMI), and activity level
@@ -613,6 +621,7 @@ TEST_CASE( "basal_metabolic_rate_with_various_size_and_metabolism", "[biometrics
 TEST_CASE( "body_mass_effect_on_speed", "[bmi][speed]" )
 {
     avatar dummy;
+    dummy.bind_world( &g->runtime() );
 
     // Practically dead
     CHECK( kcal_speed_penalty_at_bmi( dummy, 0.1f ) == -86 );

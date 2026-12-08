@@ -2,19 +2,14 @@
 
 #include "domains/map/point.h"
 #include <algorithm>
-#include <array>
 #include <cstdlib>
 #include <tuple>
-#include <utility>
 
 #include "domains/map/bresenham.h"
 #include "domains/systems/cata_assert.h"
 #include "domains/systems/coordinates.h"
 #include "domains/systems/debug.h"
 #include "domains/systems/enums.h"
-#include "domains/systems/math_defines.h"
-#include "domains/systems/output_text.h"
-#include "domains/systems/string_formatter.h"
 #include "domains/systems/translations.h"
 #include "domains/systems/units.h"
 

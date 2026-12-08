@@ -26,13 +26,11 @@
 #include "domains/systems/enums.h"
 #include "domains/systems/flexbuffer_json.h"
 #include "domains/systems/generic_factory.h"
-#include "domains/systems/json.h"
 #include "domains/map/map_query_ops.h"
 #include "domains/creatures/monster.h"
 #include "domains/systems/rng.h"
 #include "sim/stats/modifier_stack.h"
 #include "domains/dialogue/talker.h"
-#include "domains/systems/units.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "sim/world/world_runtime.h"
@@ -551,9 +549,10 @@ void enchant_cache::activate_passive( Character &guy ) const
 
     if( emitter ) {
         ccb::sim::WorldRuntime *const wr = guy.world();
-        cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
-        map &here = wr->current_map();
-        ccb::domains::maps::emit_field( here, guy.pos_bub(), *emitter );
+        if( wr != nullptr && wr->active_map_context() != nullptr ) {
+            map &here = wr->current_map();
+            ccb::domains::maps::emit_field( here, guy.pos_bub( here ), *emitter );
+        }
     }
     for( const std::pair<const efftype_id, int> &eff : ench_effects ) {
         guy.add_effect( eff.first, 1_seconds, false, eff.second );
@@ -561,9 +560,11 @@ void enchant_cache::activate_passive( Character &guy ) const
     for( const std::pair<const time_duration, std::vector<fake_spell>> &activation :
          intermittent_activation ) {
         // a random approximation!
-        if( ccb::sim::random::chance( guy.world(),  to_seconds<int>( activation.first ) ) ) {
+        if( guy.world() != nullptr && guy.world()->active_map_context() != nullptr &&
+            ccb::sim::random::chance( guy.world(), to_seconds<int>( activation.first ) ) ) {
+            const map &here = guy.world()->current_map();
             for( const fake_spell &fake : activation.second ) {
-                fake.get_spell( guy, 0 ).cast_all_effects( guy, guy.pos_bub() );
+                fake.get_spell( guy, 0 ).cast_all_effects( guy, guy.pos_bub( here ) );
             }
         }
     }
@@ -600,6 +601,10 @@ void enchant_cache::cast_hit_me( Character &caster, const Creature *target ) con
 void enchant_cache::cast_enchantment_spell( Creature &caster, const Creature *target,
         const fake_spell &sp ) const
 {
+    if( caster.world() == nullptr || caster.world()->active_map_context() == nullptr ) {
+        return;
+    }
+    const map &here = caster.world()->current_map();
     // check the chances
     if( !ccb::sim::random::chance( caster.world(),  sp.trigger_once_in ) ) {
         return;
@@ -610,12 +615,13 @@ void enchant_cache::cast_enchantment_spell( Creature &caster, const Creature *ta
                                       sp.trigger_message,
                                       sp.npc_trigger_message,
                                       caster.get_name() );
-        sp.get_spell( caster, sp.level ).cast_all_effects( caster, caster.pos_bub() );
+        sp.get_spell( caster, sp.level ).cast_all_effects( caster, caster.pos_bub( here ) );
     } else if( target != nullptr ) {
         const Creature &trg_crtr = *target;
         const spell &spell_lvl = sp.get_spell( caster, sp.level );
-        if( !spell_lvl.is_valid_target( caster, trg_crtr.pos_bub() ) ||
-            !spell_lvl.is_target_in_range( caster, trg_crtr.pos_bub() ) ) {
+        const tripoint_bub_ms target_pos = trg_crtr.pos_bub( here );
+        if( !spell_lvl.is_valid_target( caster, target_pos ) ||
+            !spell_lvl.is_target_in_range( caster, target_pos ) ) {
             return;
         }
 
@@ -624,6 +630,6 @@ void enchant_cache::cast_enchantment_spell( Creature &caster, const Creature *ta
                                       sp.npc_trigger_message,
                                       caster.get_name(), trg_crtr.disp_name() );
 
-        spell_lvl.cast_all_effects( caster, trg_crtr.pos_bub() );
+        spell_lvl.cast_all_effects( caster, target_pos );
     }
 }

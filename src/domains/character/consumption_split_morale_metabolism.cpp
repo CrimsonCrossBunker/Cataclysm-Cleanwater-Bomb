@@ -19,14 +19,11 @@
 #include "domains/items/itype.h"
 #include "domains/systems/magic_enchantment.h"
 #include "domains/systems/options.h"
-#include "domains/character/pimpl.h"
 #include "domains/systems/rng.h"
 #include "domains/systems/text_snippets.h"
 #include "domains/systems/translation.h"
 #include "domains/systems/translations.h"
 #include "domains/systems/type_id.h"
-#include "domains/systems/units.h"
-#include "domains/systems/value_ptr.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_combat_ops.h"
@@ -409,9 +406,11 @@ void ccb::domains::character::modify_morale( Character &char_self,  item &food, 
         food.get_comestible()->comesttype != "MED" &&
         food.get_comestible()->comesttype != comesttype_DRINK ) {
         ccb::sim::WorldRuntime *const wr = char_self.world();
-        cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
-        map &here = wr->current_map();
-        if( ccb::domains::maps::has_nearby_chair( here,  char_self.pos_bub(), 1 ) && ccb::domains::maps::has_nearby_table( here,  char_self.pos_bub(), 1 ) ) {
+        const bool ate_at_table =
+            wr != nullptr && wr->active_map_context() != nullptr &&
+            ccb::domains::maps::has_nearby_chair( wr->current_map(), char_self.pos_bub( wr->current_map() ), 1 ) &&
+            ccb::domains::maps::has_nearby_table( wr->current_map(), char_self.pos_bub( wr->current_map() ), 1 );
+        if( ate_at_table ) {
             if( char_self.has_trait( trait_TABLEMANNERS ) ) {
                 char_self.rem_morale( morale_ate_without_table );
                 if( !ccb::domains::items::rotten( food ) ) {

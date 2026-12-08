@@ -1,6 +1,5 @@
 #include "domains/systems/debug_menu.h"
 
-#include <chrono>
 #include <cstddef>
 #include <filesystem>
 #include <functional>
@@ -18,7 +17,6 @@
 #include "domains/character/character.h"
 #include "domains/map/coordinate_conversions.h"
 #include "domains/systems/coordinates.h"
-#include "domains/map/cuboid_rectangle.h"
 #include "domains/systems/debug.h"
 #include "domains/character/char_crafting_ops.h"
 #include "domains/character/char_health_ops.h"
@@ -36,7 +34,6 @@
 #include "domains/worldgen/overmap.h"
 #include "domains/systems/overmapbuffer.h"
 #include "domains/systems/path_info.h"
-#include "domains/character/pimpl.h"
 #include "domains/map/point.h"
 #include "domains/character/proficiency.h"
 #include "sim/prompts/gameplay_prompt_port.h"

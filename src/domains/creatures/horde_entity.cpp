@@ -2,7 +2,6 @@
 
 #include "domains/creatures/mtype.h"
 #include "domains/creatures/monster.h"
-#include "domains/map/point.h"
 
 horde_entity::horde_entity( const monster &original )
 {

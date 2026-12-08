@@ -2,10 +2,10 @@
 #ifndef CATA_SRC_MAP_FIELD_SPLIT_INTERNAL_H
 #define CATA_SRC_MAP_FIELD_SPLIT_INTERNAL_H
 
-#include "domains/map/coords_fwd.h"
-#include "domains/map/maptile_fwd.h"
-#include "sim/map/field_rule_registry.h"
-#include "domains/systems/type_id.h"
+#include "domains/map/coords_fwd.h" // IWYU pragma: export
+#include "domains/map/maptile_fwd.h" // IWYU pragma: export
+#include "sim/map/field_rule_registry.h" // IWYU pragma: export
+#include "domains/systems/type_id.h" // IWYU pragma: export
 #include "domains/character/character.h" // IWYU pragma: export
 #include "item.h" // IWYU pragma: export
 #include "domains/map/map.h" // IWYU pragma: export

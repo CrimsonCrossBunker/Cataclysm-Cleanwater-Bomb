@@ -2,7 +2,6 @@
 
 #include <cstddef>
 #include <filesystem>
-#include <functional>
 #include <memory>
 #include <optional>
 #include <set>
@@ -390,7 +389,7 @@ void shutdown()
 {
 }
 
-void protect_baseline_session_for_tests()
+void protect_baseline_session_for_tests( ccb::sim::WorldRuntime * )
 {
 }
 

@@ -1,7 +1,6 @@
 #include "domains/map/trap.h"
 
 #include "domains/systems/color.h"
-#include "domains/systems/flat_set.h"
 #include "domains/systems/magic.h"
 #include "domains/systems/translation.h"
 #include "domains/systems/type_id.h"
@@ -23,9 +22,7 @@
 #include "sim/scripting/domain_content_registries.h"
 #include "sim/scripting/domain_script_port.h"
 #include "domains/map/map.h"
-#include "domains/map/map_iterator.h"
 #include "domains/systems/messages.h"
-#include "domains/map/point.h"
 #include "domains/systems/rng.h"
 #include "sim/world/world_runtime.h"
 #include "domains/systems/string_formatter.h"

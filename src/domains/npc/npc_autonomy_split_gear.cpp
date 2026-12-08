@@ -1,8 +1,6 @@
 #include "domains/npc/npc_autonomy_split_internal.h"
 
 #include <algorithm>
-#include <cmath>
-#include <limits>
 #include <vector>
 
 #include "activities/activity_type.h"
@@ -12,7 +10,6 @@
 #include "domains/character/character_attire.h"
 #include "domains/crafting/craft_reservation.h"
 #include "domains/creatures/creature_tracker.h"
-#include "domains/items/flag.h"
 #include "domains/map/field_type.h"
 #include "domains/character/stomach.h"
 #include "domains/items/itype.h"

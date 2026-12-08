@@ -1,13 +1,7 @@
 #include "domains/creatures/monexamine.h"
 
-#include <algorithm>
-#include <climits>
-#include <cmath>
-#include <list>
 #include <map>
 #include <memory>
-#include <optional>
-#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -22,23 +16,18 @@
 #include "domains/systems/debug.h"
 #include "domains/character/player_session_state.h"
 #include "domains/systems/enums.h"
-#include "domains/items/flag.h"
 #include "domains/items/game_inventory.h"
 #include "domains/items/handle_liquid.h"
 #include "domains/items/item_location.h"
 #include "domains/items/itype.h"
 #include "domains/iuse/iuse.h"
 #include "domains/iuse/iuse_actor.h"
-#include "sim/prompts/gameplay_prompt_port.h"
 #include "domains/map/mapdata.h"
 #include "domains/systems/messages.h"
 #include "domains/creatures/monster.h"
 #include "domains/creatures/mtype.h"
-#include "domains/systems/output_text.h"
 #include "domains/map/pathfinding.h"
-#include "sim/prompts/inventory_prompt_port.h"
 #include "domains/creatures/pet_slot.h"
-#include "domains/map/point.h"
 #include "domains/systems/rng.h"
 #include "domains/systems/string_formatter.h"
 #include "domains/dialogue/talker.h"  // IWYU pragma: keep
@@ -52,9 +41,7 @@
 #include "domains/items/item_armor_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
-#include "sim/prompts/prompt_port_registry.h"
 #include "sim/world/choice_session.h"
-#include "protocol/command.h"
 #include "sim/world/world_runtime.h"
 #include "domains/creatures/monexamine_split_internal.h"
 

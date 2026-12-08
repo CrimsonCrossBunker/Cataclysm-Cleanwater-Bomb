@@ -3,21 +3,8 @@
 #include "domains/creatures/mounted_charge.h"
 #include "activities/tool_activity_target.h"
 #include "domains/systems/type_id.h"
-#include <algorithm>
-#include <array>
-#include <charconv>
-#include <cmath>
-#include <cstdio>
-#include <iterator>
-#include <limits>
 #include <memory>
 #include <optional>
-#include <stdexcept>
-#include <system_error>
-#include <tuple>
-#include <type_traits>
-#include <unordered_set>
-#include <variant>
 
 #include "domains/items/ammo.h"
 #include "domains/character/body_part_set.h"
@@ -27,23 +14,17 @@
 #include "domains/systems/cata_assert.h"
 #include "domains/systems/cata_scope_helpers.h"
 #include "domains/systems/cata_utility.h"
-#include "domains/systems/catacharset.h"
-#include "activities/chopping_activity.h"
 #include "domains/systems/color.h"
-#include "domains/map/coords_fwd.h"
 #include "domains/combat/damage.h"
 #include "domains/systems/debug.h"
-#include "domains/dialogue/dialogue_helpers.h"
 #include "domains/systems/enum_conversions.h"
 #include "domains/systems/enums.h"
 #include "domains/combat/explosion.h"
 #include "domains/items/fault.h"
 #include "domains/items/flag.h"
-#include "domains/systems/flat_set.h"
 #include "domains/systems/flexbuffer_json.h"
 #include "domains/systems/game_constants.h"
 #include "domains/systems/generic_factory.h"
-#include "domains/items/item_activation.h"
 #include "domains/items/item_contents.h"
 #include "domains/game/init.h"
 #include "domains/items/item_factory.h"
@@ -51,23 +32,17 @@
 #include "domains/items/item_pocket.h"
 #include "domains/items/item_transformation.h"
 #include "domains/items/itype.h"
-#include "domains/iuse/iuse_actor.h"
 #include "domains/map/mapdata.h"
 #include "domains/items/material.h"
 #include "domains/systems/math_parser_diag_value.h"
 #include "domains/systems/options.h"
-#include "domains/systems/output_text.h"
 #include "domains/items/pocket_type.h"
 #include "domains/character/proficiency.h"
 #include "domains/crafting/recipe.h"
 #include "domains/crafting/recipe_dictionary.h"
 #include "domains/items/relic.h"
-#include "activities/remote_vehicle_activity.h"
 #include "domains/crafting/requirements.h"
-#include "domains/systems/ret_val.h"
-#include "domains/systems/rng.h"
 #include "domains/character/stomach.h"
-#include "domains/systems/string_formatter.h"
 #include "domains/character/subbodypart.h"
 #include "domains/systems/text_snippets.h"
 #include "domains/systems/translation.h"
@@ -79,7 +54,6 @@
 #include "domains/systems/weighted_list.h"
 #include "item_core_internal.h"
 
-#include "sim/world/world_runtime.h"
 template <typename T> struct enum_traits;
 
 namespace

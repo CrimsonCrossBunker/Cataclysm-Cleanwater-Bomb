@@ -4,8 +4,6 @@
 #include <algorithm>
 #include <charconv>
 #include <filesystem>
-#include <limits>
-#include <mutex>
 #include <utility>
 
 #if defined(_WIN32)

@@ -1,11 +1,8 @@
 #include "domains/systems/type_id.h"
 #include <algorithm>
-#include <cmath>
-#include <memory>
 #include <optional>
 #include <set>
 #include <string>
-#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -13,7 +10,6 @@
 #include "domains/systems/calendar.h"
 #include "domains/character/character_action_guard.h"
 #include "domains/character/character_id.h"
-#include "domains/systems/coordinates.h"
 #include "domains/crafting/craft_reservation.h"
 #include "domains/systems/debug.h"
 #include "domains/systems/cata_assert.h"
@@ -33,11 +29,8 @@
 #include "domains/npc/npc_opinion.h"
 #include "domains/npc/npctalk.h"
 #include "domains/npc/npctrade.h"
-#include "domains/systems/output_text.h"
 #include "domains/systems/overmapbuffer.h"
-#include "domains/character/pimpl.h"
 #include "activities/player_activity.h"
-#include "domains/systems/ret_val.h"
 #include "sim/world/world_runtime.h"
 #include "domains/character/stomach.h"
 #include "domains/systems/string_formatter.h"
@@ -45,9 +38,6 @@
 #include "domains/dialogue/talker_npc.h"
 #include "domains/systems/translation.h"
 #include "domains/systems/translations.h"
-#include "domains/systems/units.h"
-#include "domains/systems/units_utility.h"
-#include "domains/systems/value_ptr.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_inventory_ops.h"

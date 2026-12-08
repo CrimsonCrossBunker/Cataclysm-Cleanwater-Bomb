@@ -16,7 +16,6 @@
 #include "domains/map/field_type.h"
 #include "domains/items/flag.h"
 #include "domains/systems/json.h"
-#include "domains/map/line.h"
 #include "domains/systems/magic.h"
 #include "domains/map/map.h"
 #include "domains/map/map_iterator.h"

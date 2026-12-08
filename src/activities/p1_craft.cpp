@@ -1,6 +1,5 @@
 #include "activities/activity_actor.h"
 #include <algorithm>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -17,7 +16,6 @@
 #include "domains/systems/flexbuffer_json.h"
 #include "domains/systems/json.h"
 #include "domains/systems/messages.h"
-#include "domains/systems/output_text.h"
 #include "domains/systems/overmapbuffer.h"
 #include "activities/player_activity.h"
 #include "domains/crafting/recipe.h"

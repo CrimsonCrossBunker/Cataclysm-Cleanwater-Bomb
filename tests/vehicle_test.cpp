@@ -23,6 +23,7 @@
 #include "domains/systems/debug.h"
 #include "domains/character/effect_source.h"
 #include "domains/systems/enums.h"
+#include "game.h"
 #include "item.h"
 #include "domains/items/itype.h"
 #include "legacy_frontends/legacy_world_globals.h"

@@ -1,14 +1,10 @@
 #include "activities/repair_activity.h"
 #include "activities/repair_activity_split_internal.h"
-#include "sim/prompts/inventory_prompt_port.h"
-#include <algorithm>
-#include <cmath>
 #include <set>
 #include <utility>
 #include "domains/character/character_action_guard.h"
 #include "domains/items/item_location.h"
 #include "domains/items/itype.h"
-#include "domains/iuse/iuse_actor.h"
 #include "sim/prompts/gameplay_prompt_port.h"
 #include "sim/world/world_session_hooks.h"
 #include "activities/player_activity.h"

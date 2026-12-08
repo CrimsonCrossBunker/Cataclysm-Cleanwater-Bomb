@@ -106,13 +106,15 @@ struct platform_equipment_fixture {
     }
 
     item *add_item( const itype_id &id ) {
-        item value( id, calendar::turn_zero );
+        item value( id, calendar::turn_zero, item::default_charges_tag{},
+                    g != nullptr ? &g->runtime() : nullptr );
         return &actor.inventory_state().inv->add_item(
                    std::move( value ), false, false, false );
     }
 
     item *add_worn_item( const itype_id &id ) {
-        item value( id, calendar::turn_zero );
+        item value( id, calendar::turn_zero, item::default_charges_tag{},
+                    g != nullptr ? &g->runtime() : nullptr );
         const auto worn = actor.wear_item(
                               value, false, false, true, true );
         if( !worn ) {
@@ -284,6 +286,7 @@ TEST_CASE( "lua_platform_inventory_has_stolen_from_matches_native_condition",
 {
     platform_equipment_fixture fixture( 211, 1, 6211 );
     npc owner;
+    owner.bind_world( fixture.actor.world() );
     owner.normalize();
     ccb::domains::character::setID( owner,  character_id( 6212 ), true );
     owner.set_fac( faction_your_followers );
@@ -325,7 +328,7 @@ TEST_CASE( "lua_platform_inventory_has_stolen_from_matches_native_condition",
     check_native_match( true );
     ccb::domains::items::set_old_owner( *(held_item),  owner.get_faction()->id );
     check_native_match( true );
-    REQUIRE( faction_robofac.is_valid() );
+    REQUIRE( npc_factions::is_valid( faction_robofac ) );
     REQUIRE( faction_robofac != owner.get_faction()->id );
     ccb::domains::items::set_old_owner( *(held_item),  faction_robofac );
     check_native_match( false );
@@ -584,6 +587,9 @@ TEST_CASE( "lua_platform_equipment_wrong_owner",
 {
     platform_equipment_fixture fixture( 208, 1, 6208 );
     avatar owner;
+    if( g != nullptr ) {
+        owner.bind_world( &g->runtime() );
+    }
     owner.normalize();
     ccb::domains::character::setID( owner,  character_id( 7208 ), true );
     item *foreign_item = &owner.inventory_state().inv->add_item(
@@ -618,6 +624,9 @@ TEST_CASE( "lua_platform_equipment_participant_death",
 {
     platform_equipment_fixture fixture( 209, 1, 6209 );
     npc dying;
+    if( g != nullptr ) {
+        dying.bind_world( &g->runtime() );
+    }
     dying.normalize();
     ccb::domains::character::setID( dying,  character_id( 7209 ), true );
     cata::lua_platform::register_npc_handle_identity( dying );

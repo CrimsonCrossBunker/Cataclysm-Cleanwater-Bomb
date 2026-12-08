@@ -2,12 +2,12 @@
 #ifndef CATA_SRC_SCRIPTING_LUA_PLATFORM_CRAFTING_CRAFTING_INTERNAL_H
 #define CATA_SRC_SCRIPTING_LUA_PLATFORM_CRAFTING_CRAFTING_INTERNAL_H
 
-#include <cstddef>
-#include <optional>
-#include <string>
+#include <cstddef> // IWYU pragma: export
+#include <optional> // IWYU pragma: export
+#include <string> // IWYU pragma: export
 
-#include "scripting/lua_platform/lua_platform_bindings_values.h"
-#include "scripting/lua_platform/lua_platform_sol.h"
+#include "scripting/lua_platform/lua_platform_bindings_values.h" // IWYU pragma: export
+#include "scripting/lua_platform/lua_platform_sol.h" // IWYU pragma: export
 
 namespace cata::lua_platform
 {

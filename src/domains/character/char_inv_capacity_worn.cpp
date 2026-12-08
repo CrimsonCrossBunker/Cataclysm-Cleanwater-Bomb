@@ -1,19 +1,12 @@
 #include <algorithm>
-#include <climits>
-#include <cstddef>
 #include <functional>
 #include <initializer_list>
-#include <iterator>
-#include <limits>
 #include <list>
 #include <map>
 #include <memory>
 #include <optional>
-#include <ostream>
-#include <set>
 #include <string>
 #include <unordered_map>
-#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -21,10 +14,7 @@
 #include "domains/character/bionics.h"
 #include "domains/character/body_part_set.h"
 #include "domains/character/bodypart.h"
-#include "domains/systems/cached_options.h"
 #include "domains/systems/calendar.h"
-#include "domains/systems/cata_scope_helpers.h"
-#include "domains/systems/catacharset.h"
 #include "domains/character/character_action_guard.h"
 #include "domains/items/item_source.h"
 #include "domains/items/item_move.h"
@@ -34,14 +24,11 @@
 #include "domains/character/character_attire.h"
 #include "domains/character/character_martial_arts.h"
 #include "domains/systems/color.h"
-#include "domains/systems/coordinates.h"
 #include "domains/systems/debug.h"
 #include "domains/character/effect.h"
 #include "domains/systems/enums.h"
-#include "domains/systems/event.h"
 #include "domains/systems/event_bus.h"
 #include "domains/items/flag.h"
-#include "domains/systems/game_constants.h"
 #include "domains/items/gun_mode.h"
 #include "domains/items/handle_liquid.h"
 #include "sim/world/world_runtime.h"
@@ -58,31 +45,25 @@
 #include "domains/items/itype.h"
 #include "domains/iuse/iuse.h"
 #include "domains/iuse/iuse_actor.h"
-#include "domains/map/line.h"
-#include "domains/map/map_iterator.h"
 #include "domains/map/map_selector.h"
 #include "domains/map/mapdata.h"
 #include "domains/systems/messages.h"
 #include "domains/creatures/monster.h"
 #include "domains/character/morale.h"
-#include "domains/creatures/mtype.h"
 #include "domains/character/mutation.h"
 #include "domains/systems/overmapbuffer.h"
 #include "domains/items/pickup.h"
-#include "domains/character/pimpl.h"
 #include "domains/items/pocket_type.h"
 #include "domains/systems/profession.h"
 #include "domains/crafting/requirements.h"
 #include "domains/systems/ret_val.h"
 #include "domains/systems/rng.h"
-#include "domains/systems/string_formatter.h"
 #include "domains/character/subbodypart.h"
 #include "domains/systems/translation.h"
 #include "domains/systems/translations.h"
 #include "domains/map/trap.h"
 #include "domains/systems/type_id.h"
 #include "domains/systems/units.h"
-#include "domains/systems/value_ptr.h"
 #include "domains/items/visitable.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/vehicles/vpart_range.h"
@@ -106,10 +87,14 @@ bool Character::has_alarm_clock() const
     if( ccb::domains::character::cache_has_item_with_flag( *this,  flag_ALARMCLOCK, true ) ) {
         return true;
     }
-    const map &here = active_map();
-    const optional_vpart_position &vp = here.veh_at( pos_bub() );
-    return ( vp && !empty( vp->vehicle().get_avail_parts( "ALARMCLOCK" ) ) ) ||
-           has_flag( json_flag_ALARMCLOCK );
+    if( world() != nullptr && world()->active_map_context() != nullptr ) {
+        const map &here = active_map();
+        const optional_vpart_position &vp = here.veh_at( pos_bub( here ) );
+        if( vp && !empty( vp->vehicle().get_avail_parts( "ALARMCLOCK" ) ) ) {
+            return true;
+        }
+    }
+    return has_flag( json_flag_ALARMCLOCK );
 }
 
 bool Character::has_watch() const
@@ -117,10 +102,14 @@ bool Character::has_watch() const
     if( ccb::domains::character::cache_has_item_with_flag( *this,  flag_WATCH, true ) ) {
         return true;
     }
-    const map &here = active_map();
-    const optional_vpart_position &vp = here.veh_at( pos_bub() );
-    return ( vp && !empty( vp->vehicle().get_avail_parts( "WATCH" ) ) ) ||
-           has_flag( json_flag_WATCH );
+    if( world() != nullptr && world()->active_map_context() != nullptr ) {
+        const map &here = active_map();
+        const optional_vpart_position &vp = here.veh_at( pos_bub( here ) );
+        if( vp && !empty( vp->vehicle().get_avail_parts( "WATCH" ) ) ) {
+            return true;
+        }
+    }
+    return has_flag( json_flag_WATCH );
 }
 
 bool ccb::domains::character::can_stash( Character &char_self,  const item &it, bool ignore_pkt_settings )

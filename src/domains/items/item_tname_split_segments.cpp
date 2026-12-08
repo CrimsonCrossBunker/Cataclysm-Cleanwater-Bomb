@@ -4,7 +4,6 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
-#include <optional>
 #include <string>
 #include <vector>
 
@@ -23,13 +22,11 @@
 #include "domains/items/itype.h"
 #include "domains/systems/options.h"
 #include "domains/systems/overmapbuffer.h"
-#include "domains/map/point.h"
 #include "domains/systems/string_formatter.h"
 #include "domains/systems/text_snippets.h"
 #include "domains/systems/translation.h"
 #include "domains/systems/translations.h"
 #include "domains/systems/type_id.h"
-#include "domains/systems/units.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_armor_ops.h"
 #include "domains/items/item_combat_ops.h"

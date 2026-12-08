@@ -2,9 +2,9 @@
 #ifndef CATA_SRC_DOMAINS_CREATURES_CREATURE_INTERNAL_H
 #define CATA_SRC_DOMAINS_CREATURES_CREATURE_INTERNAL_H
 
-#include <set>
+#include <set> // IWYU pragma: export
 
-#include "domains/systems/coordinates.h"
+#include "domains/systems/coordinates.h" // IWYU pragma: export
 
 class Character;
 class Creature;

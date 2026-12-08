@@ -7,7 +7,6 @@
 #include <vector>
 
 #include "activities/activity_host_context.h"
-#include "activities/activity_actor_definitions.h"
 #include "domains/systems/cata_assert.h"
 #include "domains/systems/cata_scope_helpers.h"
 #include "domains/character/character.h"
@@ -18,10 +17,8 @@
 #include "item.h"
 #include "domains/items/item_activation.h"
 #include "domains/items/itype.h"
-#include "domains/systems/json.h"
 #include "sim/prompts/gameplay_prompt_port.h"
 #include "sim/prompts/item_prompt_port.h"
-#include "domains/map/line.h"
 #include "domains/map/map.h"
 #include "activities/player_activity.h"
 #include "domains/systems/rng.h"

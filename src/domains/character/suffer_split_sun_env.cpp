@@ -23,7 +23,6 @@
 #include "domains/systems/enums.h"
 #include "domains/items/flag.h"
 #include "domains/systems/magic_enchantment.h"
-#include "domains/map/map_iterator.h"
 #include "domains/map/mapdata.h"
 #include "domains/systems/messages.h"
 #include "domains/creatures/monster.h"

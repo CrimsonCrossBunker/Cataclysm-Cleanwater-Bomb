@@ -2,18 +2,18 @@
 #ifndef CATA_SRC_LIGHTMAP_SPLIT_INTERNAL_H
 #define CATA_SRC_LIGHTMAP_SPLIT_INTERNAL_H
 
-#include <algorithm>
-#include <array>
-#include <cmath>
-#include <cstdlib>
+#include <algorithm> // IWYU pragma: export
+#include <array> // IWYU pragma: export
+#include <cmath> // IWYU pragma: export
+#include <cstdlib> // IWYU pragma: export
 
-#include "domains/map/cuboid_rectangle.h"
-#include "domains/map/lightmap.h"
-#include "domains/map/map_scale_constants.h"
-#include "domains/systems/mdarray.h"
-#include "domains/systems/options.h"
-#include "domains/map/point.h"
-#include "domains/map/shadowcasting.h"
+#include "domains/map/cuboid_rectangle.h" // IWYU pragma: export
+#include "domains/map/lightmap.h" // IWYU pragma: export
+#include "domains/map/map_scale_constants.h" // IWYU pragma: export
+#include "domains/systems/mdarray.h" // IWYU pragma: export
+#include "domains/systems/options.h" // IWYU pragma: export
+#include "domains/map/point.h" // IWYU pragma: export
+#include "domains/map/shadowcasting.h" // IWYU pragma: export
 #include "domains/character/character.h" // IWYU pragma: export
 #include "item.h" // IWYU pragma: export
 #include "domains/map/map.h" // IWYU pragma: export

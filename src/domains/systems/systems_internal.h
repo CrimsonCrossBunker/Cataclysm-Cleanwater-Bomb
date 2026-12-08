@@ -2,17 +2,17 @@
 #ifndef CATA_SRC_DOMAINS_SYSTEMS_SYSTEMS_INTERNAL_H
 #define CATA_SRC_DOMAINS_SYSTEMS_SYSTEMS_INTERNAL_H
 
-#include <set>
-#include <string>
-#include <string_view>
-#include <vector>
+#include <set> // IWYU pragma: export
+#include <string> // IWYU pragma: export
+#include <string_view> // IWYU pragma: export
+#include <vector> // IWYU pragma: export
 
-#include "domains/character/bionics.h"
-#include "domains/character/character.h"
-#include "domains/systems/color.h"
-#include "domains/dialogue/condition.h"
-#include "domains/systems/magic.h"
-#include "domains/systems/type_id.h"
+#include "domains/character/bionics.h" // IWYU pragma: export
+#include "domains/character/character.h" // IWYU pragma: export
+#include "domains/systems/color.h" // IWYU pragma: export
+#include "domains/dialogue/condition.h" // IWYU pragma: export
+#include "domains/systems/magic.h" // IWYU pragma: export
+#include "domains/systems/type_id.h" // IWYU pragma: export
 
 class JsonObject;
 

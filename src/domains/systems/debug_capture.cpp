@@ -12,11 +12,9 @@
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_variant.h"
 #include "domains/systems/debug.h"
-#include "domains/systems/event.h"
 #include "domains/systems/event_bus.h"
 #include "domains/systems/event_subscriber.h"
 #include "domains/systems/flexbuffer_json.h"
-#include "domains/systems/json.h"
 #include "domains/systems/messages.h"
 
 namespace debug_menu

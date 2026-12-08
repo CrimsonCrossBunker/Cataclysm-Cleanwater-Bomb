@@ -1,6 +1,5 @@
 #include "domains/character/disease.h"
 
-#include "domains/systems/calendar.h"
 #include "domains/systems/type_id.h"
 
 #include "domains/systems/debug.h"

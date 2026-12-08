@@ -7,13 +7,9 @@
 #include "domains/systems/type_id.h"
 #include "domains/systems/value_ptr.h"
 #include <algorithm>
-#include <climits>
-#include <cmath>
-#include <cstdlib>
 #include <functional>
 #include <memory>
 #include <unordered_map>
-#include <unordered_set>
 
 #include "activities/activity_actor_definitions.h"
 #include "domains/character/avatar_action.h"
@@ -24,10 +20,8 @@
 #include "domains/systems/coordinates.h"
 #include "domains/creatures/creature.h"
 #include "domains/systems/debug.h"
-#include "domains/dialogue/dialogue.h"
 #include "domains/game/world_ops.h"
 #include "domains/systems/enums.h"
-#include "domains/systems/event.h"
 #include "domains/systems/event_bus.h"
 #include "domains/map/field_type.h"
 #include "domains/items/itype.h"
@@ -35,24 +29,18 @@
 #include "domains/systems/magic.h"
 #include "domains/systems/magic_enchantment.h"
 #include "domains/map/map.h"
-#include "domains/map/map_iterator.h"
 #include "domains/map/mapdata.h"
 #include "domains/systems/messages.h"
 #include "domains/creatures/monster.h"
 #include "domains/worldgen/omdata.h"
-#include "domains/systems/options.h"
-#include "domains/systems/output_text.h"
 #include "domains/systems/overmapbuffer.h"
 #include "domains/map/pathfinding.h"
-#include "domains/character/pimpl.h"
 #include "domains/items/relic.h"
 #include "domains/systems/rng.h"
 #include "sim/world/world_runtime.h"
-#include "domains/character/subbodypart.h"
 #include "domains/dialogue/talker.h"
 #include "domains/systems/text_snippets.h"
 #include "domains/systems/translations.h"
-#include "domains/systems/weighted_list.h"
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_inventory_ops.h"
@@ -181,7 +169,7 @@ void ccb::domains::character::mutation_effect( Character &char_self,  const trai
                                    _( "<npcname>'s %s is pushed off!" ),
                                    armor.tname() );
             if( here != nullptr ) {
-                here->add_item_or_charges( char_self.pos_bub(), armor );
+                here->add_item_or_charges( char_self.pos_bub( *here ), armor );
             }
             return true;
         }
@@ -211,7 +199,7 @@ void ccb::domains::character::mutation_effect( Character &char_self,  const trai
                                    _( "<npcname>'s %s is destroyed!" ),
                                    armor.tname() );
             if( here != nullptr ) {
-                ccb::domains::items::spill_contents( armor, here, char_self.pos_bub() );
+                ccb::domains::items::spill_contents( armor, here, char_self.pos_bub( *here ) );
             }
         } else {
             char_self.add_msg_player_or_npc( m_bad,
@@ -219,7 +207,7 @@ void ccb::domains::character::mutation_effect( Character &char_self,  const trai
                                    _( "<npcname>'s %s is pushed off!" ),
                                    armor.tname() );
             if( here != nullptr ) {
-                here->add_item_or_charges( char_self.pos_bub(), armor );
+                here->add_item_or_charges( char_self.pos_bub( *here ), armor );
             }
         }
         return true;
@@ -424,7 +412,7 @@ void activate_tree_communion_mutation( Character &char_self, map &here,
         return;
     }        // Check for adjacent trees.
     bool adjacent_tree = false;
-    for( const tripoint_bub_ms &p2 : here.points_in_radius( char_self.pos_bub(), 1 ) ) {
+    for( const tripoint_bub_ms &p2 : here.points_in_radius( char_self.pos_bub( here ), 1 ) ) {
         if( here.has_flag( ter_furn_flag::TFLAG_TREE, p2 ) ) {
             adjacent_tree = true;
         }
@@ -466,7 +454,7 @@ void trigger_activated_mutation_effect( Character &char_self, map *here, const t
 {
     if( mut == trait_WEB_WEAVER ) {
         if( here != nullptr ) {
-            here->add_field( char_self.pos_bub(), fd_web, 1 );
+            here->add_field( char_self.pos_bub( *here ), fd_web, 1 );
         }
         char_self.add_msg_if_player( _( "You start spinning web with your spinnerets!" ) );
     } else if( mut == trait_LONG_TONGUE2 ||
@@ -476,7 +464,7 @@ void trigger_activated_mutation_effect( Character &char_self, map *here, const t
         char_self.assign_activity( pull_creature_activity_actor( 1_seconds, mut ) );
     } else if( mut == trait_SNAIL_TRAIL ) {
         if( here != nullptr ) {
-            here->add_field( char_self.pos_bub(), fd_sludge, 1 );
+            here->add_field( char_self.pos_bub( *here ), fd_sludge, 1 );
         }
         char_self.add_msg_if_player( _( "You start leaving a trail of sludge as you go." ) );
     } else if( mut == trait_BURROW || mut == trait_BURROWLARGE ) {
@@ -485,10 +473,12 @@ void trigger_activated_mutation_effect( Character &char_self, map *here, const t
         char_self.invoke_item( &burrowing_item );
         // handled when the activity finishes
     } else if( mut == trait_SLIMESPAWNER ) {
-        monster *const slime = char_self.world() != nullptr
-                               ? ccb::domains::game::place_critter_around( *char_self.world(), mon_player_blob,
-                                       char_self.pos_bub(), 1 )
-                               : nullptr;
+        monster *const slime =
+            ( char_self.world() != nullptr && char_self.world()->active_map_context() != nullptr )
+            ? ccb::domains::game::place_critter_around(
+                *char_self.world(), mon_player_blob,
+                char_self.pos_bub( char_self.world()->current_map() ), 1 )
+            : nullptr;
         if( !slime ) {
             // Oops, no room to divide!
             char_self.add_msg_if_player( m_bad, _( "You focus, but are too hemmed in to birth a new slime microbian!" ) );

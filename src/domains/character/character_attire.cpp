@@ -1,6 +1,5 @@
 #include "domains/character/character_attire.h"
 
-#include "domains/character/body_part_set.h"
 #include "domains/character/bodypart.h"
 #include "domains/systems/color.h"
 #include <item.h>
@@ -8,16 +7,9 @@
 #include "domains/systems/ret_val.h"
 #include "domains/character/subbodypart.h"
 #include "domains/systems/type_id.h"
-#include "domains/systems/units.h"
 #include <algorithm>
-#include <array>
-#include <climits>
-#include <cmath>
-#include <iterator>
 #include <memory>
-#include <numeric>
 #include <optional>
-#include <ostream>
 
 #include "domains/character/avatar_action.h"
 #include "domains/character/bodygraph.h"
@@ -25,10 +17,8 @@
 #include "domains/systems/cata_assert.h"
 #include "domains/systems/cata_utility.h"
 #include "domains/character/character_action_guard.h"
-#include "domains/systems/coordinates.h"
 #include "domains/crafting/craft_reservation.h"
 #include "domains/items/item_source.h"
-#include "domains/creatures/creature.h"
 #include "domains/combat/damage.h"
 #include "domains/systems/debug.h"
 #include "domains/systems/display.h"
@@ -36,29 +26,21 @@
 #include "domains/systems/enums.h"
 #include "domains/systems/event.h"
 #include "domains/systems/event_bus.h"
-#include "domains/map/fire.h"
 #include "domains/items/flag.h"
-#include "domains/systems/flexbuffer_json.h"
 #include "domains/systems/game_constants.h"
 #include "domains/items/inventory.h"
 #include "domains/items/item_contents.h"
 #include "domains/items/item_pocket.h"
 #include "domains/items/itype.h"
-#include "domains/systems/json.h"
-#include "domains/map/line.h"
 #include "domains/combat/melee.h"
 #include "domains/systems/messages.h"
 #include "domains/character/mutation.h"
-#include "domains/systems/output_text.h"
-#include "domains/character/pimpl.h"
-#include "domains/items/pocket_type.h"
 #include "domains/items/relic.h"
 #include "domains/systems/rng.h"
 #include "sim/world/world_runtime.h"
 #include "domains/systems/string_formatter.h"
 #include "domains/systems/translation.h"
 #include "domains/systems/translations.h"
-#include "domains/systems/value_ptr.h"
 #include "domains/game/viewer.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_health_ops.h"

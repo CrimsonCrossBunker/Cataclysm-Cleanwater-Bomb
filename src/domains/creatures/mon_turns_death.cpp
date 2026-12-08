@@ -334,14 +334,16 @@ static void notify_nearby_friends_of_monster_death( const monster &mon, const Cr
         return;
     }
     const ccb::sim::WorldRuntime *const rt = mon.world();
-    cata_assert( rt != nullptr && rt->creatures() != nullptr );
+    if( rt == nullptr || rt->creatures() == nullptr || rt->active_map_context() == nullptr ) {
+        return;
+    }
     const int light = ccb::domains::game::light_level( *rt, mon.posz() );
     map &here = target_map( mon );
     for( monster &critter : rt->creatures()->all_monsters() ) {
         if( critter.faction->attitude( mon.faction ) != MFA_FRIENDLY ) {
             continue;
         }
-        if( here.sees( critter.pos_bub(), mon.pos_bub(), light ) ) {
+        if( here.sees( critter.pos_bub( here ), mon.pos_bub( here ), light ) ) {
             if( critter.type->has_anger_trigger( mon_trigger::FRIEND_DIED ) ) {
                 critter.anger += 15;
                 if( nkiller != nullptr && nkiller->triggers_monster_character_aggro() ) {
@@ -403,13 +405,13 @@ void monster::die( map *here, Creature *nkiller )
     }
 
     add_msg_if_player_sees( *this, m_good, type->mdeath_effect.death_message.translated(), name() );
-    if( type->mdeath_effect.has_effect ) {
+    if( type->mdeath_effect.has_effect && here != nullptr ) {
         spell death_spell = type->mdeath_effect.sp.get_spell( *this );
         if( killer != nullptr && !type->mdeath_effect.sp.self &&
-            death_spell.is_target_in_range( *this, killer->pos_bub() ) ) {
-            death_spell.cast_all_effects( *this, killer->pos_bub() );
+            death_spell.is_target_in_range( *this, killer->pos_bub( *here ) ) ) {
+            death_spell.cast_all_effects( *this, killer->pos_bub( *here ) );
         } else if( type->mdeath_effect.sp.self ) {
-            death_spell.cast_all_effects( *this, pos_bub() );
+            death_spell.cast_all_effects( *this, pos_bub( *here ) );
         }
     }
 
@@ -422,27 +424,28 @@ void monster::die( map *here, Creature *nkiller )
     }
 
     item_location corpse;
-    const bool suppress_corpse =
-        here != nullptr &&
-        here->has_flag( ter_furn_flag::TFLAG_SWIM_UNDER, pos_bub( *here ) ) &&
-        is_underwater() && ( swims() || has_flag( mon_flag_AQUATIC ) );
-    if( !suppress_corpse ) {
-        switch( type->mdeath_effect.corpse_type ) {
-            case mdeath_type::NORMAL:
-                corpse = mdeath::normal( here, *this );
-                break;
-            case mdeath_type::BROKEN:
-                mdeath::broken( here, *this );
-                break;
-            case mdeath_type::SPLATTER:
-                corpse = mdeath::splatter( here, *this );
-                break;
-            default:
-                break;
+    if( here != nullptr ) {
+        const bool suppress_corpse =
+            here->has_flag( ter_furn_flag::TFLAG_SWIM_UNDER, pos_bub( *here ) ) &&
+            is_underwater() && ( swims() || has_flag( mon_flag_AQUATIC ) );
+        if( !suppress_corpse ) {
+            switch( type->mdeath_effect.corpse_type ) {
+                case mdeath_type::NORMAL:
+                    corpse = mdeath::normal( here, *this );
+                    break;
+                case mdeath_type::BROKEN:
+                    mdeath::broken( here, *this );
+                    break;
+                case mdeath_type::SPLATTER:
+                    corpse = mdeath::splatter( here, *this );
+                    break;
+                default:
+                    break;
+            }
         }
-    }
 
-    populate_monster_corpse_drops( *this, here, corpse );
+        populate_monster_corpse_drops( *this, here, corpse );
+    }
     notify_nearby_friends_of_monster_death( *this, nkiller );
 
     ccb::sim::scripting::domain_script_port( rt ).dispatch_native_hook(

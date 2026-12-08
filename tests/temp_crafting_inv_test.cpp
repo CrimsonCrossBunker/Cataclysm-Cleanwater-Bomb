@@ -1,4 +1,4 @@
-#include "../src/temp_crafting_inventory.h"
+#include "domains/crafting/temp_crafting_inventory.h"
 #include "domains/systems/calendar.h"
 #include "cata_catch.h"
 #include "item.h"

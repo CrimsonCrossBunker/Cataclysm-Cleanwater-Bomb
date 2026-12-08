@@ -22,7 +22,6 @@
 #include "domains/character/effect_source.h"
 #include "domains/systems/enums.h"
 #include "domains/combat/explosion.h"
-#include "domains/systems/game_constants.h"
 #include "domains/items/item_location.h"
 #include "domains/map/line.h"
 #include "domains/systems/magic_enchantment.h"
@@ -173,7 +172,11 @@ void Creature::deal_melee_hit( Creature *source, int hit_spread, bool critical_h
                                damage_instance dam, dealt_damage_instance &dealt_dam,
                                const weakpoint_attack &attack, const bodypart_id *bp )
 {
-    map &here = target_map( *this );
+    map *const here =
+        ( world() != nullptr && world()->active_map_context() != nullptr ) ? &world()->current_map() :
+        ( ( source != nullptr && source->world() != nullptr &&
+            source->world()->active_map_context() != nullptr ) ?
+          &source->world()->current_map() : nullptr );
 
     if( source == nullptr || source->is_hallucination() ) {
         dealt_dam.bp_hit = anatomy_human_anatomy->random_body_part();
@@ -197,7 +200,7 @@ void Creature::deal_melee_hit( Creature *source, int hit_spread, bool critical_h
     attack_copy.is_crit = critical_hit;
     attack_copy.type = weakpoint_attack::type_of_melee_attack( d );
 
-    on_hit( &here, source, bp_hit ); // trigger on-gethit events
+    on_hit( here, source, bp_hit ); // trigger on-gethit events
     dam.onhit_effects( source, this ); // on-hit effects for inflicted damage types
     dealt_dam = deal_damage( source, bp_hit, d, attack_copy );
     dealt_dam.bp_hit = bp_hit;

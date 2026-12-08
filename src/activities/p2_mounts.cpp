@@ -4,7 +4,6 @@
 #include "domains/creatures/monster_uid.h"
 #include "domains/creatures/mounted_charge.h"
 #include <array>
-#include <stdexcept>
 
 #include "domains/character/avatar_action.h"
 #include "domains/systems/calendar.h"
@@ -15,7 +14,6 @@
 #include "domains/items/flag.h"
 #include "domains/items/item_factory.h"
 #include "domains/systems/json.h"
-#include "domains/map/line.h"
 #include "domains/map/map.h"
 #include "domains/map/mapdata.h"
 #include "domains/systems/messages.h"

@@ -18,7 +18,6 @@
 #include "protocol/command.h"
 #include "sim/world/choice_session.h"
 #include "domains/map/map_query_ops.h"
-#include "domains/map/line.h"
 #include "sim/world/world_session_hooks.h"
 #include "domains/npc/npc.h"
 #include "domains/systems/rng.h"

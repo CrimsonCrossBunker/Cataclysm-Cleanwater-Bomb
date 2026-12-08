@@ -2,13 +2,13 @@
 #ifndef CATA_SRC_SCRIPTING_LUA_PLATFORM_MUTATIONS_MUTATIONS_INTERNAL_H
 #define CATA_SRC_SCRIPTING_LUA_PLATFORM_MUTATIONS_MUTATIONS_INTERNAL_H
 
-#include <cstddef>
-#include <optional>
-#include <string>
-#include <vector>
+#include <cstddef> // IWYU pragma: export
+#include <optional> // IWYU pragma: export
+#include <string> // IWYU pragma: export
+#include <vector> // IWYU pragma: export
 
-#include "scripting/lua_platform/lua_platform_sol.h"
-#include "domains/systems/type_id.h"
+#include "scripting/lua_platform/lua_platform_sol.h" // IWYU pragma: export
+#include "domains/systems/type_id.h" // IWYU pragma: export
 
 class Character;
 struct trait_and_var;

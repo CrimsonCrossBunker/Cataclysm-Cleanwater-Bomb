@@ -2,19 +2,19 @@
 #ifndef CATA_SRC_SCRIPTING_LUA_PLATFORM_INTERACTION_INTERACTION_INTERNAL_H
 #define CATA_SRC_SCRIPTING_LUA_PLATFORM_INTERACTION_INTERACTION_INTERNAL_H
 
-#include <array>
-#include <cstddef>
-#include <functional>
-#include <optional>
-#include <string>
-#include <string_view>
-#include <utility>
-#include <vector>
+#include <array> // IWYU pragma: export
+#include <cstddef> // IWYU pragma: export
+#include <functional> // IWYU pragma: export
+#include <optional> // IWYU pragma: export
+#include <string> // IWYU pragma: export
+#include <string_view> // IWYU pragma: export
+#include <utility> // IWYU pragma: export
+#include <vector> // IWYU pragma: export
 
-#include "domains/systems/coordinates.h"
-#include "scripting/lua_platform/lua_platform_sol.h"
-#include "domains/systems/sounds.h"
-#include "scripting/lua_platform/interaction/interaction_specs.h"
+#include "domains/systems/coordinates.h" // IWYU pragma: export
+#include "scripting/lua_platform/lua_platform_sol.h" // IWYU pragma: export
+#include "domains/systems/sounds.h" // IWYU pragma: export
+#include "scripting/lua_platform/interaction/interaction_specs.h" // IWYU pragma: export
 
 class map;
 

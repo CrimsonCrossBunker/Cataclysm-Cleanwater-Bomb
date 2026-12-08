@@ -6,7 +6,6 @@
 #include <list>
 #include <map>
 #include <optional>
-#include <ostream>
 #include <string>
 #include <unordered_set>
 #include <utility>
@@ -17,7 +16,6 @@
 #include "domains/map/clzones.h"
 #include "domains/systems/coordinates.h"
 #include "domains/systems/debug.h"
-#include "domains/systems/game_constants.h"
 #include "item.h"
 #include "domains/items/item_location.h"
 #include "domains/map/map.h"

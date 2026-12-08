@@ -22,8 +22,6 @@
 #include "domains/items/item_source.h"
 #include "domains/items/item_uid.h"
 #include "domains/items/item_unload.h"
-#include "domains/map/line.h"
-#include "domains/systems/json.h"
 #include "activities/tool_activity_target.h"
 #include "domains/map/map.h"
 #include "domains/map/mapdata.h"

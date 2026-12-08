@@ -2,7 +2,6 @@
 
 #include <algorithm>
 
-#include "domains/systems/cached_options.h"
 #include "domains/creatures/creature.h"
 #include "domains/creatures/creature_tracker.h"
 #include "domains/character/effect.h"

@@ -1,14 +1,14 @@
 #pragma once
 
-#include <map>
-#include <optional>
-#include <string>
-#include <string_view>
+#include <map> // IWYU pragma: export
+#include <optional> // IWYU pragma: export
+#include <string> // IWYU pragma: export
+#include <string_view> // IWYU pragma: export
 
-#include "domains/systems/math_parser_diag.h"
-#include "domains/systems/math_parser_func.h"
-#include "domains/systems/math_parser_impl.h"
-#include "domains/systems/math_parser_lex.h"
+#include "domains/systems/math_parser_diag.h" // IWYU pragma: export
+#include "domains/systems/math_parser_func.h" // IWYU pragma: export
+#include "domains/systems/math_parser_impl.h" // IWYU pragma: export
+#include "domains/systems/math_parser_lex.h" // IWYU pragma: export
 
 namespace ccb::internal::math_parser_split
 {

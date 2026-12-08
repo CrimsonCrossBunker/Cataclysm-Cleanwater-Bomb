@@ -1,25 +1,18 @@
 #include "domains/systems/math_parser_diag.h"
 
 #include <algorithm>
-#include <array>
 #include <cmath>
-#include <cstddef>
 #include <functional>
-#include <limits>
-#include <list>
 #include <memory>
 #include <numeric>
 #include <optional>
 #include <string>
-#include <type_traits>
 #include <vector>
 
 #include "domains/character/bodypart.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_assert.h"
-#include "domains/systems/cata_compiler_support.h"
 #include "domains/systems/cata_utility.h"
-#include "domains/systems/cata_variant.h"
 #include "domains/character/character_id.h"
 #include "domains/dialogue/condition.h"
 #include "domains/systems/coordinates.h"
@@ -47,19 +40,12 @@
 #include "domains/character/player_control.h"
 #include "domains/creatures/monster.h"
 #include "domains/creatures/mtype.h"
-#include "domains/systems/options.h"
-#include "domains/character/pimpl.h"
-#include "domains/map/point.h"
 #include "domains/character/proficiency.h"
-#include "domains/systems/stats_tracker.h"
 #include "domains/character/stomach.h"
 #include "domains/dialogue/talker.h"
 #include "domains/systems/translations.h"
 #include "domains/systems/type_id.h"
-#include "domains/systems/units.h"
-#include "domains/systems/value_ptr.h"
 #include "domains/vehicles/veh_type.h"
-#include "domains/vehicles/vehicle_price.h"
 #include "domains/worldgen/weather.h"
 #include "domains/worldgen/weather_gen.h"
 #include "domains/worldgen/weather_type.h"

@@ -39,6 +39,7 @@
 #include <utility>
 #include <vector>
 #include "cata_catch.h"
+#include "game.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "domains/map/map_helpers.h"
 #include "scripting/lua_platform/lua_platform_sol.h"
@@ -189,7 +190,7 @@ TEST_CASE( "lua_platform_persistent_task_item_actor_payload_uses_live_handle_onl
 
     sol::table persistent_payload = lua.create_table();
     persistent_payload["marker"] = 42;
-    basecamp wrong_actor( "Wrong task actor", tripoint_abs_omt{ 0, 0, 0 } );
+    basecamp wrong_actor( "Wrong task actor", tripoint_abs_omt{ 0, 0, 0 }, &g->runtime() );
     const cata::lua_platform::game_handle wrong_actor_handle =
         cata::lua_platform::game_handle::from_camp(
             wrong_actor, {},

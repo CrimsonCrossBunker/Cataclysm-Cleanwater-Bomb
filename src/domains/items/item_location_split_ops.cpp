@@ -2,19 +2,16 @@
 
 #include "domains/vehicles/veh_type.h"
 #include <algorithm>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
 #include <list>
 #include <memory>
 #include <optional>
-#include <ostream>
 #include <string>
 #include <variant>
 #include <vector>
 
-#include "domains/systems/cached_options.h"
 #include "domains/character/character_id.h"
 #include "domains/systems/color.h"
 #include "domains/systems/coordinates.h"
@@ -23,24 +20,19 @@
 #include "domains/map/current_map.h"
 #include "domains/systems/debug.h"
 #include "domains/systems/enums.h"
-#include "domains/systems/flexbuffer_json.h"
-#include "domains/systems/game_constants.h"
 #include "domains/items/inventory.h"
 #include "domains/items/item_pocket.h"
 #include "domains/items/item_uid.h"
 #include "domains/vehicles/vehicle_uid.h"
 #include "domains/items/item_wakeup.h"
 #include "domains/items/itype.h"
-#include "domains/systems/json.h"
 #include "domains/map/line.h"
 #include "domains/systems/magic_enchantment.h"
-#include "domains/map/map_iterator.h"
 #include "domains/map/map_selector.h"
 #include "domains/map/map_simulation_regions.h"
 #include "domains/character/pimpl.h"
 #include "domains/map/point.h"
 #include "domains/systems/ret_val.h"
-#include "domains/systems/safe_reference.h"
 #include "sim/world/world_runtime.h"
 #include "sim/world/world_session_hooks.h"
 #include "domains/systems/string_formatter.h"

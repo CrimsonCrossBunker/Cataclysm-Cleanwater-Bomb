@@ -34,7 +34,6 @@
 #include "domains/creatures/mtype.h"
 #include "domains/npc/npc.h"
 #include "domains/systems/options.h"
-#include "domains/systems/output_text.h"
 #include "domains/systems/rng.h"
 #include "sim/world/world_runtime.h"
 #include "activities/tool_activity_target.h"

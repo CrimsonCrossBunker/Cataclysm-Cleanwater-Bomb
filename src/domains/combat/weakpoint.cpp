@@ -3,8 +3,6 @@
 #include "domains/systems/translation.h"
 #include "domains/systems/type_id.h"
 #include <algorithm>
-#include <cmath>
-#include <memory>
 #include <set>
 #include <string>
 #include <utility>
@@ -12,14 +10,11 @@
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_assert.h"
 #include "domains/combat/weakpoint_split_internal.h"
-#include "domains/character/character_action_guard.h"
 #include "domains/dialogue/condition.h"
-#include "domains/creatures/creature.h"
 #include "domains/combat/damage.h"
 #include "domains/systems/debug.h"
 #include "domains/dialogue/dialogue.h"
 #include "domains/character/effect_source.h"
-#include "domains/systems/enums.h"
 #include "domains/systems/flexbuffer_json.h"
 #include "domains/systems/generic_factory.h"
 #include "sim/scripting/domain_content_registries.h"
@@ -29,12 +24,8 @@
 #include "domains/creatures/mtype.h"
 #include "domains/character/pimpl.h"
 #include "domains/character/proficiency.h"
-#include "domains/systems/rng.h"
-#include "sim/world/world_runtime.h"
-#include "domains/dialogue/talker.h"
 #include "domains/systems/translations.h"
 #include "domains/character/char_progression_social_ops.h"
-#include "domains/items/item_firearm_ops.h"
 
 
 namespace

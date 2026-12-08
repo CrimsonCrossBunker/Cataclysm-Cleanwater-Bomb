@@ -5,7 +5,6 @@
 
 #include "domains/systems/coordinates.h"
 #include "domains/map/map.h"
-#include "domains/map/point.h"
 
 static const furn_str_id furn_f_toilet( "f_toilet" );
 

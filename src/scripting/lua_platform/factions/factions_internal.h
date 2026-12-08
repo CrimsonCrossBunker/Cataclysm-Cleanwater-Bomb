@@ -2,12 +2,12 @@
 #ifndef CATA_SRC_SCRIPTING_LUA_PLATFORM_FACTIONS_FACTIONS_INTERNAL_H
 #define CATA_SRC_SCRIPTING_LUA_PLATFORM_FACTIONS_FACTIONS_INTERNAL_H
 
-#include <bitset>
-#include <cstddef>
-#include <string>
+#include <bitset> // IWYU pragma: export
+#include <cstddef> // IWYU pragma: export
+#include <string> // IWYU pragma: export
 
-#include "domains/npc/faction.h"
-#include "scripting/lua_platform/lua_platform_sol.h"
+#include "domains/npc/faction.h" // IWYU pragma: export
+#include "scripting/lua_platform/lua_platform_sol.h" // IWYU pragma: export
 
 class faction;
 

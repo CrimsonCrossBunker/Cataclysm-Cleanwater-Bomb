@@ -16,7 +16,6 @@
 #include "domains/items/item_location.h"
 #include "domains/items/item_uid.h"
 #include "domains/systems/json.h"
-#include "domains/map/line.h"
 #include "domains/items/liquid_transfer.h"
 #include "domains/map/map.h"
 #include "domains/map/map_selector.h"

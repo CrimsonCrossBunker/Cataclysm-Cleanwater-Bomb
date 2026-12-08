@@ -9,7 +9,6 @@
 #include "domains/systems/calendar.h"
 #include "domains/map/mapbuffer.h"
 #include "domains/map/mapdata.h"
-#include "domains/worldgen/overmap.h"
 #include "domains/systems/overmapbuffer.h"
 #include "sim/world/world_runtime.h"
 #include "domains/map/submap.h"

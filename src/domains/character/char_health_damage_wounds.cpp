@@ -1,18 +1,11 @@
 
 #include <algorithm>
 #include <climits>
-#include <cmath>
-#include <cstdint>
 #include <cstdlib>
-#include <functional>
-#include <limits>
 #include <list>
 #include <map>
 #include <memory>
-#include <optional>
-#include <set>
 #include <string>
-#include <unordered_set>
 #include "sim/session/viewport_presentation_port.h"
 #include <utility>
 #include <vector>
@@ -34,14 +27,11 @@
 #include "domains/creatures/creature.h"
 #include "domains/combat/damage.h"
 #include "domains/systems/debug.h"
-#include "domains/character/disease.h"
 #include "domains/character/effect.h"
 #include "domains/character/effect_source.h"
 #include "domains/systems/enums.h"
 #include "domains/systems/event.h"
 #include "domains/systems/event_bus.h"
-#include "domains/map/field_type.h"
-#include "domains/items/flag.h"
 #include "domains/creatures/fungal_effects.h"
 #include "domains/game/world_ops.h"
 #include "domains/systems/game_constants.h"
@@ -51,18 +41,14 @@
 #include "domains/items/itype.h"
 #include "domains/map/line.h"
 #include "domains/systems/magic_enchantment.h"
-#include "domains/map/map_iterator.h"
 #include "domains/map/mapdata.h"
-#include "domains/systems/math_parser_diag_value.h"
 #include "domains/systems/messages.h"
 #include "domains/missions/mission.h"
 #include "domains/creatures/monster.h"
 #include "domains/character/morale.h"
-#include "domains/movement/move_mode.h"
 #include "domains/character/mutation.h"
 #include "domains/systems/options.h"
 #include "domains/systems/output_text.h"
-#include "domains/character/pimpl.h"
 #include "activities/player_activity.h"
 #include "domains/map/point.h"
 #include "domains/systems/ret_val.h"
@@ -76,13 +62,9 @@
 #include "domains/systems/translation.h"
 #include "domains/systems/translations.h"
 #include "domains/systems/type_id.h"
-#include "domains/systems/units.h"
-#include "domains/systems/value_ptr.h"
 #include "domains/game/viewer.h"
-#include "domains/character/vitamin.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/worldgen/weather.h"
-#include "domains/worldgen/weather_type.h"
 #include "domains/systems/weighted_list.h"
 #include "domains/character/wound.h"
 #include "domains/character/char_combat_ops.h"
@@ -387,7 +369,8 @@ void ccb::domains::character::apply_random_wound( Character &char_self,  bodypar
 dealt_damage_instance Character::deal_damage( Creature *source, bodypart_id bp,
         const damage_instance &d, const weakpoint_attack &attack, const weakpoint & )
 {
-    const map &here = active_map();
+    const map *const here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
+                            &active_map() : nullptr;
 
     if( has_effect( effect_incorporeal ) || has_flag( json_flag_CANNOT_TAKE_DAMAGE ) ) {
         return dealt_damage_instance();
@@ -398,11 +381,10 @@ dealt_damage_instance Character::deal_damage( Creature *source, bodypart_id bp,
     //block reduction should be by applied this point
     int dam = dealt_dams.total_damage();
 
-    const tripoint_bub_ms pos = pos_bub( here );
-
     // TODO: Pre or post blit hit tile onto "this"'s location here
-    if( dam > 0 && world() != nullptr && world()->player_view() != nullptr &&
-        world()->player_view()->sees( here, pos ) ) {
+    if( dam > 0 && here != nullptr && world() != nullptr && world()->player_view() != nullptr &&
+        world()->player_view()->sees( *here, pos_bub( *here ) ) ) {
+        const tripoint_bub_ms pos = pos_bub( *here );
         // Scale the reaction by damage relative to TOTAL max HP, matching the
         // monster path (draw_hit_mon). Using a single body part's max HP here
         // would make limb hits over-react and torso hits under-react.
@@ -411,7 +393,7 @@ dealt_damage_instance Character::deal_damage( Creature *source, bodypart_id bp,
         ccb::sim::session::draw_hit_player( *this, dam, frac, source );
 
         if( source && world()->primary_character() == this ) {
-            const tripoint_bub_ms source_pos = source->pos_bub( here );
+            const tripoint_bub_ms source_pos = source->pos_bub( *here );
 
             //monster hits player melee
             SCT.add( pos.xy().raw(),
@@ -421,10 +403,10 @@ dealt_damage_instance Character::deal_damage( Creature *source, bodypart_id bp,
     }
 
     // And slimespawners too
-    if( has_trait( trait_SLIMESPAWNER ) && ( dam >= 10 ) && world() != nullptr &&
+    if( has_trait( trait_SLIMESPAWNER ) && ( dam >= 10 ) && here != nullptr && world() != nullptr &&
         ccb::sim::random::chance( ( source != nullptr ? source->world() : world() ), 20 - dam ) ) {
-        if( monster *const slime = ccb::domains::game::place_critter_around( *world(), mon_player_blob, pos,
-                                   1 ) ) {
+        if( monster *const slime = ccb::domains::game::place_critter_around( *world(), mon_player_blob,
+                                   pos_bub( *here ), 1 ) ) {
             slime->friendly = -1;
             add_msg_if_player( m_warning, _( "A mass of slime is torn from you, and moves on its own!" ) );
         }
@@ -563,7 +545,8 @@ int ccb::domains::character::hitall( Character &char_self,  int dam, int vary, C
 
 void Character::on_hurt( Creature *source, bool disturb /*= true*/ )
 {
-    const map &here = active_map();
+    const map *const here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
+                            &active_map() : nullptr;
 
     // If we actually know the source, and the source is the player, flag the NPC as being unjustly attacked
     if( source && world() != nullptr && source == world()->primary_character() ) {
@@ -583,7 +566,7 @@ void Character::on_hurt( Creature *source, bool disturb /*= true*/ )
         if( world() != nullptr && world()->distractions().distraction_attack &&
             world()->primary_character() == this && !has_effect( effect_narcosis ) ) {
             if( source != nullptr ) {
-                if( sees( here, *source ) ) {
+                if( here != nullptr && sees( *here, *source ) ) {
                     ccb::domains::game::cancel_activity_or_ignore_query( *world(), distraction_type::attacked,
                             string_format( _( "You were attacked by %s!" ), source->disp_name() ) );
                 } else {

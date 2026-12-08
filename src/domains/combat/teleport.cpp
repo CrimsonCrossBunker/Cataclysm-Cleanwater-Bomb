@@ -5,7 +5,6 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
-#include <functional>
 #include <memory>
 #include <set>
 #include <string>
@@ -29,7 +28,6 @@
 #include "domains/map/map.h"
 #include "domains/map/map_scale_constants.h"
 #include "domains/systems/messages.h"
-#include "domains/map/point.h"
 #include "domains/systems/rng.h"
 #include "sim/world/world_runtime.h"
 #include "domains/map/submap.h"

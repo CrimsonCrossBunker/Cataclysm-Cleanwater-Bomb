@@ -25,6 +25,7 @@ extern "C" {
 #include <vector>
 
 #include "cata_catch.h"
+#include "game.h"
 #include "domains/systems/cata_scope_helpers.h"
 #include "domains/character/character_id.h"
 #include "domains/dialogue/condition.h"
@@ -124,6 +125,9 @@ TEST_CASE( "lua_platform_overmap_location_queries_match_native_conditions",
 
     avatar &player = get_avatar();
     dialogue conversation( get_talker_for( player ), get_talker_for( player ) );
+    if( g != nullptr ) {
+        conversation.bind_world( &g->runtime() );
+    }
     fixture.source_overmap->ter_set(
         fixture.source_local, oter_id( "field" ) );
 
@@ -194,6 +198,9 @@ TEST_CASE( "lua_platform_npc_overmap_conditions_match_native_beta_positions",
 
     avatar &player = get_avatar();
     npc partner;
+    if( g != nullptr ) {
+        partner.bind_world( &g->runtime() );
+    }
     partner.normalize();
     ccb::domains::character::setID( partner,  character_id( 8231 ), true );
 
@@ -218,6 +225,9 @@ TEST_CASE( "lua_platform_npc_overmap_conditions_match_native_beta_positions",
     CHECK( partner.pos_abs_omt() == beta_position_omt );
 
     dialogue conversation( get_talker_for( player ), get_talker_for( partner ) );
+    if( g != nullptr ) {
+        conversation.bind_world( &g->runtime() );
+    }
     fixture.lua.open_libraries( sol::lib::base );
     fixture.lua["services"] = fixture.services;
     const cata::lua_platform::script_tripoint_coord beta_center =
@@ -508,6 +518,9 @@ TEST_CASE( "lua_platform_overmap_target_search_matches_native_mission_target",
 
     avatar &player = get_avatar();
     dialogue conversation( get_talker_for( player ), get_talker_for( player ) );
+    if( g != nullptr ) {
+        conversation.bind_world( &g->runtime() );
+    }
     mission_target_params native_params;
     native_params.overmap_terrain = "faction_base";
     native_params.overmap_terrain_match_type = ot_match_type::prefix;
@@ -583,11 +596,17 @@ TEST_CASE( "lua_platform_overmap_target_search_retries_with_generation_and_retur
     CHECK( overmap_buffer.has( remote_overmap ) );
 
     npc native_origin;
+    if( g != nullptr ) {
+        native_origin.bind_world( &g->runtime() );
+    }
     native_origin.normalize();
     ccb::domains::character::setID( native_origin,  character_id( 8271 ), true );
     native_origin.spawn_at_precise( project_to<coords::ms>( remote_origin ) );
     avatar &player = get_avatar();
     dialogue conversation( get_talker_for( player ), get_talker_for( player ) );
+    if( g != nullptr ) {
+        conversation.bind_world( &g->runtime() );
+    }
     mission_target_params native_params;
     native_params.overmap_terrain = "__missing_platform_test_terrain__";
     native_params.overmap_terrain_match_type = ot_match_type::exact;

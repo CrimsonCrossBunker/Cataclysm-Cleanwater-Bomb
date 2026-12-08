@@ -41,8 +41,8 @@
 #include "domains/creatures/mongroup.h"
 #include "domains/worldgen/omdata.h"
 #include "domains/systems/output_text.h"
-#include "domains/worldgen/overmap_hdr_display.h"
-#include "domains/worldgen/overmap_hdr_types.h"
+#include "domains/worldgen/overmap_hdr_display.h" // IWYU pragma: export
+#include "domains/worldgen/overmap_hdr_types.h" // IWYU pragma: export
 #include "domains/worldgen/overmap_location.h"
 #include "domains/worldgen/overmap_types.h" // IWYU pragma: keep
 #include "domains/map/point.h"

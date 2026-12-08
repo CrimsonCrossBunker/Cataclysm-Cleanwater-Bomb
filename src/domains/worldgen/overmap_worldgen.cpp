@@ -1,5 +1,4 @@
 #include "domains/map/cuboid_rectangle.h"
-#include "domains/map/point.h"
 #include "domains/systems/type_id.h"
 #include <unordered_set>
 #include <utility>
@@ -14,10 +13,8 @@
 #include "sim/prompts/gameplay_prompt_port.h"
 #include "sim/scripting/domain_content_registries.h"
 #include "domains/map/map_iterator.h"
-#include "domains/systems/output_text.h"
 #include "domains/worldgen/overmap_worldgen.h"
 #include "domains/systems/overmapbuffer.h"
-#include "sim/world/world_runtime.h"
 #include "domains/systems/string_formatter.h"
 #include "domains/systems/translations.h"
 

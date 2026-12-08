@@ -2,12 +2,12 @@
 #ifndef CATA_SRC_FINITE_WATER_SPLIT_INTERNAL_H
 #define CATA_SRC_FINITE_WATER_SPLIT_INTERNAL_H
 
-#include <map>
-#include <vector>
+#include <map> // IWYU pragma: export
+#include <vector> // IWYU pragma: export
 
-#include "domains/systems/coordinates.h"
-#include "core/map_fwd.h"
-#include "domains/systems/type_id.h"
+#include "domains/systems/coordinates.h" // IWYU pragma: export
+#include "core/map_fwd.h" // IWYU pragma: export
+#include "domains/systems/type_id.h" // IWYU pragma: export
 #include "item.h" // IWYU pragma: export
 #include "domains/map/map.h" // IWYU pragma: export
 

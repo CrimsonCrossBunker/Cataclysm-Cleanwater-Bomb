@@ -231,6 +231,15 @@ talk_effect_fun_t::func f_npc_first_topic( const JsonObject &jo, std::string_vie
     return ::dialogue_action::set_first_topic( std::move( chat_topic ) );
 }
 
+static bool is_dialogue_message_recipient( const Character *target )
+{
+    return target != nullptr &&
+           ( target->script_actor_kind() == "avatar" ||
+             target->has_native_player_control() ||
+             ( target->world() != nullptr && target->world()->controls() != nullptr &&
+               target->world()->controls()->controlled( *target ) ) );
+}
+
 talk_effect_fun_t::func f_message( const JsonObject &jo, std::string_view member,
                                    std::string_view, bool is_npc )
 {
@@ -272,9 +281,7 @@ talk_effect_fun_t::func f_message( const JsonObject &jo, std::string_view member
         } else {
             target = d.actor( is_npc )->get_character();
         }
-        if( !target || !( target->world() != nullptr &&
-                          target->world()->controls() != nullptr ? target->world()->controls()->controlled(
-                              *target ) : target->has_native_player_control() ) ) {
+        if( !is_dialogue_message_recipient( target ) ) {
             return;
         }
         game_message_type type = m_neutral;

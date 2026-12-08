@@ -6,7 +6,6 @@
 #include "domains/systems/type_id.h"
 #include <memory>
 #include <optional>
-#include <string>
 #include <tuple>
 
 #include "domains/systems/debug.h"

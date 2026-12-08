@@ -11,7 +11,7 @@ TEST_CASE( "lua_platform_camp_expansion_accepts_authoritative_target_terrain",
     overmap_buffer.ter_set( camp_position, oter_id( "field" ) );
     overmap_buffer.ter_set( target_position, oter_id( "field" ) );
 
-    basecamp camp( "Eligible Expansion Camp", camp_position );
+    basecamp camp( "Eligible Expansion Camp", camp_position, &g->runtime() );
     camp.set_owner( owner );
     std::string error;
     CHECK( camp.platform_validate_expansion_placement(
@@ -34,7 +34,7 @@ TEST_CASE( "lua_platform_camp_expansion_rejects_ineligible_target_terrain_withou
     overmap_buffer.ter_set( camp_position, oter_id( "field" ) );
     overmap_buffer.ter_set( target_position, oter_id( "river_center" ) );
 
-    basecamp camp( "Invalid Terrain Expansion Camp", camp_position );
+    basecamp camp( "Invalid Terrain Expansion Camp", camp_position, &g->runtime() );
     camp.set_owner( owner );
     const oter_id terrain_before = overmap_buffer.ter_existing( target_position );
     std::string error;
@@ -57,7 +57,7 @@ TEST_CASE( "lua_platform_camp_expansion_rechecks_terrain_after_eligibility_plan"
     overmap_buffer.ter_set( camp_position, oter_id( "field" ) );
     overmap_buffer.ter_set( target_position, oter_id( "field" ) );
 
-    basecamp camp( "Changed Terrain Expansion Camp", camp_position );
+    basecamp camp( "Changed Terrain Expansion Camp", camp_position, &g->runtime() );
     camp.set_owner( owner );
     std::string error;
     REQUIRE( camp.platform_validate_expansion_placement(
@@ -84,7 +84,7 @@ TEST_CASE( "lua_platform_camp_expansion_rejection_leaves_no_id_gap_or_tombstone"
     overmap_buffer.ter_set( first_position, oter_id( "field" ) );
     overmap_buffer.ter_set( second_position, oter_id( "river_center" ) );
 
-    basecamp camp( "Expansion Rollback Camp", camp_position );
+    basecamp camp( "Expansion Rollback Camp", camp_position, &g->runtime() );
     camp.set_owner( owner );
     std::string error;
     basecamp_platform_expansion first;
@@ -110,7 +110,7 @@ TEST_CASE( "lua_platform_camp_expansion_create_rejects_conflict_domain_and_type"
            "[lua][platform][camp][expansion]" )
 {
     const faction_id owner( "your_followers" );
-    basecamp camp( "Expansion Create Camp", tripoint_abs_omt{ 130, 130, 0 } );
+    basecamp camp( "Expansion Create Camp", tripoint_abs_omt{ 130, 130, 0 }, &g->runtime() );
     camp.set_owner( owner );
     overmap_buffer.ter_set( tripoint_abs_omt{ 131, 130, 0 }, oter_id( "field" ) );
     basecamp_platform_expansion first;
@@ -142,7 +142,7 @@ TEST_CASE( "lua_platform_camp_create_preflight_conflict_and_failed_publish_leave
 {
     const faction_id owner = get_avatar().get_faction()->id;
     const tripoint_abs_omt occupied_position{ 125, 125, 0 };
-    basecamp existing( "Existing Explicit Camp", occupied_position );
+    basecamp existing( "Existing Explicit Camp", occupied_position, &g->runtime() );
     existing.set_owner( owner );
     overmap_buffer.add_camp( existing );
 
@@ -200,7 +200,7 @@ TEST_CASE( "lua_platform_camp_expansion_tokens_retire_on_remove_and_owner_change
     const faction_id owner( "your_followers" );
     const auto runtime_owner = cata::lua_platform::make_game_handle_runtime_owner();
     const cata::lua_platform::game_handle_runtime runtime( runtime_owner, 120 );
-    basecamp camp( "Expansion Token Camp", tripoint_abs_omt{ 135, 135, 0 } );
+    basecamp camp( "Expansion Token Camp", tripoint_abs_omt{ 135, 135, 0 }, &g->runtime() );
     camp.set_owner( owner );
     cata::lua_platform::register_camp_handle_identity( camp );
     const cata::lua_platform::game_handle camp_handle =
@@ -224,7 +224,7 @@ TEST_CASE( "lua_platform_camp_expansion_tokens_retire_on_remove_and_owner_change
                      token.expansion_id(), token.identity_generation(), resolved, error ) );
     CHECK( error.find( "retired" ) != std::string::npos );
 
-    basecamp owner_change( "Expansion Owner Boundary", tripoint_abs_omt{ 137, 137, 0 } );
+    basecamp owner_change( "Expansion Owner Boundary", tripoint_abs_omt{ 137, 137, 0 }, &g->runtime() );
     owner_change.set_owner( owner );
     overmap_buffer.ter_set( tripoint_abs_omt{ 136, 137, 0 }, oter_id( "field" ) );
     basecamp_platform_expansion owner_expansion;
@@ -243,7 +243,7 @@ TEST_CASE( "lua_platform_camp_expansion_save_load_reissues_identity_from_stable_
            "[lua][platform][camp][expansion][serialization]" )
 {
     const faction_id owner( "your_followers" );
-    basecamp original( "Expansion Save Camp", tripoint_abs_omt{ 140, 140, 0 } );
+    basecamp original( "Expansion Save Camp", tripoint_abs_omt{ 140, 140, 0 }, &g->runtime() );
     original.set_owner( owner );
     overmap_buffer.ter_set( tripoint_abs_omt{ 140, 141, 0 }, oter_id( "field" ) );
     basecamp_platform_expansion expansion;
@@ -282,7 +282,7 @@ TEST_CASE( "lua_platform_camp_remove_preflight_refuses_tasks_workers_escrow_and_
     const faction_id owner( "your_followers" );
     std::string error;
 
-    basecamp assigned( "Assigned Worker Removal", tripoint_abs_omt{ 145, 145, 0 } );
+    basecamp assigned( "Assigned Worker Removal", tripoint_abs_omt{ 145, 145, 0 }, &g->runtime() );
     assigned.set_owner( owner );
     const npc_ptr worker = make_platform_test_npc(
                                character_id( 99601 ), owner, assigned.camp_omt_pos() );
@@ -290,7 +290,7 @@ TEST_CASE( "lua_platform_camp_remove_preflight_refuses_tasks_workers_escrow_and_
     CHECK_FALSE( assigned.platform_can_remove( error ) );
     CHECK( error.find( "assigned workers" ) != std::string::npos );
 
-    basecamp pending( "Pending Task Removal", tripoint_abs_omt{ 146, 146, 0 } );
+    basecamp pending( "Pending Task Removal", tripoint_abs_omt{ 146, 146, 0 }, &g->runtime() );
     pending.set_owner( owner );
     basecamp_platform_task pending_task = make_platform_test_task(
                                                pending, owner, character_id( 99602 ),
@@ -299,7 +299,7 @@ TEST_CASE( "lua_platform_camp_remove_preflight_refuses_tasks_workers_escrow_and_
     CHECK_FALSE( pending.platform_can_remove( error ) );
     CHECK( error.find( "task" ) != std::string::npos );
 
-    basecamp expansion_work( "Expansion Work Removal", tripoint_abs_omt{ 147, 147, 0 } );
+    basecamp expansion_work( "Expansion Work Removal", tripoint_abs_omt{ 147, 147, 0 }, &g->runtime() );
     expansion_work.set_owner( owner );
     expansion_work.define_camp(
         expansion_work.camp_omt_pos(), "faction_base_bare_bones_basecamp_0", false );
@@ -327,8 +327,8 @@ TEST_CASE( "lua_platform_camp_remove_retires_exact_camp_identity_after_preflight
     const faction_id owner( "your_followers" );
     const tripoint_abs_omt position{ 150, 150, 0 };
     const std::unique_ptr<overmap> local_overmap =
-        std::make_unique<overmap>( project_to<coords::om>( position.xy() ) );
-    basecamp seed( "Removable Platform Camp", position );
+        std::make_unique<overmap>( overmap_buffer, project_to<coords::om>( position.xy() ) );
+    basecamp seed( "Removable Platform Camp", position, &g->runtime() );
     seed.set_owner( owner );
     local_overmap->add_camp( position.xy(), seed );
     const std::optional<basecamp *> found = local_overmap->find_camp( position.xy() );

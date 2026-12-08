@@ -1,19 +1,12 @@
 #include <algorithm>
 #include <climits>
-#include <cstddef>
 #include <functional>
 #include <initializer_list>
-#include <iterator>
-#include <limits>
 #include <list>
 #include <map>
 #include <memory>
 #include <optional>
-#include <ostream>
-#include <set>
 #include <string>
-#include <unordered_map>
-#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -21,10 +14,8 @@
 #include "domains/character/bionics.h"
 #include "domains/character/body_part_set.h"
 #include "domains/character/bodypart.h"
-#include "domains/systems/cached_options.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_scope_helpers.h"
-#include "domains/systems/catacharset.h"
 #include "domains/character/character_action_guard.h"
 #include "domains/items/item_source.h"
 #include "domains/items/item_move.h"
@@ -37,10 +28,8 @@
 #include "domains/systems/debug.h"
 #include "domains/character/effect.h"
 #include "domains/systems/enums.h"
-#include "domains/systems/event.h"
 #include "domains/systems/event_bus.h"
 #include "domains/items/flag.h"
-#include "domains/systems/game_constants.h"
 #include "domains/items/gun_mode.h"
 #include "domains/items/handle_liquid.h"
 #include "sim/world/world_runtime.h"
@@ -57,8 +46,6 @@
 #include "domains/items/itype.h"
 #include "domains/iuse/iuse.h"
 #include "domains/iuse/iuse_actor.h"
-#include "domains/map/line.h"
-#include "domains/map/map_iterator.h"
 #include "domains/map/map_selector.h"
 #include "domains/map/mapdata.h"
 #include "domains/systems/messages.h"
@@ -69,12 +56,10 @@
 #include "domains/systems/overmapbuffer.h"
 #include "domains/items/pickup.h"
 #include "domains/character/pimpl.h"
-#include "domains/items/pocket_type.h"
 #include "domains/systems/profession.h"
 #include "domains/crafting/requirements.h"
 #include "domains/systems/ret_val.h"
 #include "domains/systems/rng.h"
-#include "domains/systems/string_formatter.h"
 #include "domains/character/subbodypart.h"
 #include "domains/systems/translation.h"
 #include "domains/systems/translations.h"
@@ -84,7 +69,6 @@
 #include "domains/systems/value_ptr.h"
 #include "domains/items/visitable.h"
 #include "domains/vehicles/vpart_position.h"
-#include "domains/vehicles/vpart_range.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
@@ -111,7 +95,8 @@ int ccb::domains::character::count_softwares( Character &char_self,  const itype
 bool Character::has_software( const itype_id &software_id, int min_charges,
                               const itype_id &device_id ) const
 {
-    map &here = active_map();
+    map *const here = ( world() != nullptr && world()->active_map_context() != nullptr )
+                      ? &active_map() : nullptr;
 
     for( const item_location &it_loc : const_cast<Character *>( this )->all_items_loc() ) {
         if( !ccb::domains::items::is_estorage( *(it_loc) ) ) {
@@ -139,7 +124,9 @@ bool Character::has_software( const itype_id &software_id, int min_charges,
         }
 
         if( it_loc->is_tool() ) {
-            const int device_charges = ccb::domains::items::ammo_remaining_linked( *(it_loc),  here, this );
+            const int device_charges = here != nullptr
+                                       ? ccb::domains::items::ammo_remaining_linked( *(it_loc), *here, this )
+                                       : it_loc->ammo_remaining();
             if( device_charges >= min_charges ) {
                 return true;
             }
@@ -582,6 +569,9 @@ void ccb::domains::character::store_carried_items( const Character &char_self,  
 
 void ccb::domains::character::load_carried_items( Character &char_self,  const JsonObject &data )
 {
+    if( char_self.world() != nullptr && data.world() == nullptr ) {
+        data.bind_world( char_self.world() );
+    }
     // Default item construction rolls a display seed. Loading a carried snapshot
     // must not advance gameplay RNG while reconstructing those items.
     const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( char_self.world() ) );
@@ -608,6 +598,7 @@ void ccb::domains::character::load_carried_items( Character &char_self,  const J
     } else {
         char_self.inventory_state().weapon = std::move( restored_weapon );
     }
+    char_self.bind_world( char_self.world() );
     ccb::domains::character::refresh_carried_item_caches( char_self );
 }
 

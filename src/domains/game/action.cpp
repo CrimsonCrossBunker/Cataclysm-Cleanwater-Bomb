@@ -1,19 +1,16 @@
 #include "domains/game/action.h"
 #include "sim/session/viewport_presentation_port.h"
 
-#include <algorithm>
 #include <istream>
 #include <map>
 #include <optional>
 #include <set>
 #include <string>
-#include <utility>
 
 #include "domains/systems/cached_options.h" // IWYU pragma: keep
 #include "domains/systems/cata_utility.h"
 #include "domains/systems/debug.h"
 #include "domains/systems/input_enums.h"
-#include "domains/systems/options.h"
 #include "domains/systems/path_info.h"
 #include "domains/systems/translations.h"
 

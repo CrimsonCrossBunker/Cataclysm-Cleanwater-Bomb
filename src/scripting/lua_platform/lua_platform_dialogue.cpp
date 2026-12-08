@@ -2,8 +2,6 @@
 
 #include "domains/character/bodypart.h"
 #include "domains/systems/calendar.h"
-#include "domains/character/character_id.h"
-#include "domains/systems/coordinates.h"
 #include "domains/dialogue/dialogue.h"
 #include "domains/character/effect.h"
 #include "domains/items/flag.h"
@@ -13,10 +11,7 @@
 #include "scripting/lua_platform/lua_platform_hooks.h"
 #include "scripting/lua_platform/lua_platform_items.h"
 #include "domains/npc/npctalk.h"
-#include "domains/systems/output_text.h"
 #include "domains/systems/overmapbuffer.h"
-#include "domains/map/point.h"
-#include "domains/systems/safe_reference.h"
 #include "domains/dialogue/talker.h"
 #include "domains/systems/translation.h"
 #include "domains/systems/translations.h"
@@ -24,7 +19,6 @@
 #include <cmath>
 #include <limits>
 #include <stdexcept>
-#include <unordered_map>
 #include <utility>
 #include <vector>
 

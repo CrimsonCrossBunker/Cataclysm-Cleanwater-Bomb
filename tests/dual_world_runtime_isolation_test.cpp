@@ -20,10 +20,8 @@ TEST_CASE( "dual_world_runtime_100_turn_interleaved_isolation_and_parity", "[sim
     ccb::sim::ContentDatabase content_db;
     ccb::sim::SimConfig sim_cfg;
 
-    auto make_world = [&]( std::uint64_t seed, int season_len, int winddir, bool night_mode,
-    const std::string & sec_lang ) {
-        ccb::sim::WorldRuntime rt =
-            ccb::sim::WorldRuntime::create_standalone( content_db, sim_cfg, seed );
+    auto init_world = []( ccb::sim::WorldRuntime &rt, int season_len, int winddir, bool night_mode,
+    const std::string &sec_lang ) {
         calendar::set_start_of_cataclysm( rt, calendar::turn_zero );
         calendar::set_start_of_game( rt, calendar::turn_zero + 1_hours );
         calendar::set_season_length( rt, season_len );
@@ -33,12 +31,17 @@ TEST_CASE( "dual_world_runtime_100_turn_interleaved_isolation_and_parity", "[sim
         rt.distractions().distraction_noise = !night_mode;
         sounds::reset_sounds( rt );
         sounds::reset_markers( rt );
-        return rt;
     };
 
-    ccb::sim::WorldRuntime w_alpha = make_world( 101010ULL, 14, 90, true, "en" );
-    ccb::sim::WorldRuntime w_beta = make_world( 202020ULL, 91, 270, false, "fr" );
-    ccb::sim::WorldRuntime w_alpha_parity = make_world( 101010ULL, 14, 90, true, "en" );
+    ccb::sim::WorldRuntime w_alpha =
+        ccb::sim::WorldRuntime::create_standalone( content_db, sim_cfg, 101010ULL );
+    init_world( w_alpha, 14, 90, true, "en" );
+    ccb::sim::WorldRuntime w_beta =
+        ccb::sim::WorldRuntime::create_standalone( content_db, sim_cfg, 202020ULL );
+    init_world( w_beta, 91, 270, false, "fr" );
+    ccb::sim::WorldRuntime w_alpha_parity =
+        ccb::sim::WorldRuntime::create_standalone( content_db, sim_cfg, 101010ULL );
+    init_world( w_alpha_parity, 14, 90, true, "en" );
 
     auto register_wait_cmd = []( ccb::sim::WorldRuntime & rt ) {
         rt.commands().register_handler<ccb::protocol::WaitCmd>(
@@ -81,7 +84,7 @@ TEST_CASE( "dual_world_runtime_100_turn_interleaved_isolation_and_parity", "[sim
             calendar::advance( rt, 1_turns );
         };
         hooks.on_pre_turn_systems = []( ccb::sim::WorldRuntime & rt ) {
-            get_craft_reservations( rt ).note_search_expansion();
+            craft_reservation::note_search_expansion( &rt );
         };
         hooks.on_actor_turns = [uid_tag]( ccb::sim::WorldRuntime & rt ) {
             const std::int64_t t = rt.clock().current_turn();
@@ -129,7 +132,7 @@ TEST_CASE( "dual_world_runtime_100_turn_interleaved_isolation_and_parity", "[sim
             CHECK( ok.status == ccb::protocol::CommandStatus::applied );
         };
         hooks.on_world_systems = []( ccb::sim::WorldRuntime & rt ) {
-            ( void )rng( &rt, 1, 100 );
+            ( void )ccb::sim::random::range( &rt, 1, 100 );
             CHECK( sounds::get_footstep_markers( rt ).empty() );
             sfx::end_activity_sounds( &rt );
             ( void )explosion_handler::explosion_processing_active( &rt );
@@ -179,7 +182,8 @@ TEST_CASE( "dual_world_runtime_100_turn_interleaved_isolation_and_parity", "[sim
     CHECK( w_alpha.turn_scheduler().last_phases_mask() ==
            w_alpha_parity.turn_scheduler().last_phases_mask() );
     CHECK( w_alpha.rng_engine() == w_alpha_parity.rng_engine() );
-    CHECK( rng( &w_alpha, 1, 10000 ) == rng( &w_alpha_parity, 1, 10000 ) );
+    CHECK( ccb::sim::random::range( &w_alpha, 1, 10000 ) ==
+           ccb::sim::random::range( &w_alpha_parity, 1, 10000 ) );
     CHECK( get_craft_reservations( w_alpha ).generation() ==
            get_craft_reservations( w_alpha_parity ).generation() );
     CHECK( craft_reservation::search_expansions_total( &w_alpha ) ==

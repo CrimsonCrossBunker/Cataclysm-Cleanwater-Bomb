@@ -603,6 +603,6 @@ bool once_every( const ccb::sim::WorldRuntime *rt, const time_duration &event_fr
 
 } // namespace calendar
 
-#include "domains/systems/calendar_hdr_queries.h"
+#include "domains/systems/calendar_hdr_queries.h" // IWYU pragma: export
 
 #endif // CATA_SRC_CALENDAR_H

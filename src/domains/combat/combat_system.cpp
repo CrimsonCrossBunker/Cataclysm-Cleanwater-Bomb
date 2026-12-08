@@ -11,8 +11,6 @@
 #include "domains/systems/coordinates.h"
 #include "domains/creatures/creature_tracker.h"
 #include "domains/character/effect.h"
-#include "domains/systems/enums.h"
-#include "domains/items/flag.h"
 #include "domains/items/item_location.h"
 #include "domains/systems/magic_enchantment.h"
 #include "domains/map/map.h"

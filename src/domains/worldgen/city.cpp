@@ -1,6 +1,5 @@
 #include "domains/worldgen/city.h"
 
-#include "domains/map/point.h"
 #include "domains/systems/string_id.h"
 #include <algorithm>
 #include <climits>

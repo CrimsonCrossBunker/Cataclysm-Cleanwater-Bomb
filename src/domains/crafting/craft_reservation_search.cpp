@@ -1,10 +1,8 @@
 #include "domains/crafting/craft_reservation_search.h"
 
-#include "domains/character/character_id.h"
 #include "domains/systems/coordinates.h"
 #include "domains/crafting/craft_reservation.h"
 #include <item.h>
-#include "domains/map/point.h"
 #include "domains/systems/type_id.h"
 #include <algorithm>
 #include <climits>
@@ -22,8 +20,6 @@
 #include "domains/items/pocket_type.h"
 #include "domains/crafting/requirements.h"
 #include "domains/systems/safe_reference.h"
-#include "sim/world/world_runtime.h"
-#include "domains/systems/value_ptr.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"

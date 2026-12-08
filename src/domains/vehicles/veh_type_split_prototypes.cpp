@@ -2,19 +2,13 @@
 
 #include "domains/systems/calendar.h"
 #include "domains/systems/coordinates.h"
-#include "domains/systems/hsv_color.h"
-#include "domains/map/lightmap.h"
 #include "domains/systems/memory_fast.h"
 #include "domains/map/point.h"
 #include "domains/systems/translation.h"
-#include <algorithm>
-#include <cmath>
 #include <cstddef>
-#include <functional>
 #include <iterator>
 #include <list>
 #include <memory>
-#include <numeric>
 #include <unordered_map>
 #include <unordered_set>
 
@@ -26,36 +20,25 @@
 #include "domains/systems/color.h"
 #include "domains/combat/damage.h"
 #include "domains/systems/debug.h"
-#include "domains/systems/enums.h"
 #include "domains/items/flag.h"
-#include "domains/systems/flat_set.h"
 #include "domains/systems/flexbuffer_json.h"
-#include "domains/systems/game_constants.h"
 #include "domains/systems/generic_factory.h"
 #include "domains/items/item_factory.h"
 #include "domains/items/item_group.h"
 #include "domains/items/item_pocket.h"
 #include "domains/items/itype.h"
-#include "domains/systems/json.h"
 #include "sim/scripting/domain_content_registries.h"
 #include "domains/systems/magic_enchantment.h"
 #include "core/map_fwd.h"
-#include "domains/systems/output_text.h"
-#include "domains/items/pocket_type.h"
 #include "domains/crafting/requirements.h"
 #include "domains/systems/ret_val.h"
-#include "sim/world/world_runtime.h"
-#include "domains/systems/string_formatter.h"
 #include "domains/systems/translations.h"
 #include "domains/systems/type_id.h"
-#include "domains/systems/units.h"
-#include "domains/systems/units_utility.h"
 #include "domains/systems/value_ptr.h"
 #include "domains/vehicles/vehicle_group.h"
 #include "domains/vehicles/vehicle_palette.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/vehicles/vpart_range.h"
-#include "domains/systems/wcwidth.h"
 #include "domains/character/char_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
@@ -443,7 +426,7 @@ bool install_prototype_part_on_blueprint( map &here, vehicle_prototype &proto, v
         }
 
         for( const itype_id &it : pt.tools ) {
-            blueprint.get_tools( vp ).emplace_back( it, calendar::now( here.world() ) );
+            blueprint.get_tools( vp ).emplace_back( it, calendar::now( here.world() ), -1, here.world() );
         }
         if( pt.fuel ) {
             vp.ammo_set( pt.fuel,

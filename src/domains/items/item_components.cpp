@@ -9,7 +9,6 @@
 #include "domains/systems/flexbuffer_json.h"
 #include "item.h"
 #include "domains/items/itype.h"
-#include "domains/systems/json.h"
 #include "domains/systems/ret_val.h"
 #include "domains/systems/rng.h"
 #include "domains/systems/type_id.h"

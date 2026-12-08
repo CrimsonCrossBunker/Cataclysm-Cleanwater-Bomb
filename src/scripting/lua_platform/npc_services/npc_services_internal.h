@@ -2,14 +2,14 @@
 #ifndef CATA_SRC_SCRIPTING_LUA_PLATFORM_NPC_SERVICES_NPC_SERVICES_INTERNAL_H
 #define CATA_SRC_SCRIPTING_LUA_PLATFORM_NPC_SERVICES_NPC_SERVICES_INTERNAL_H
 
-#include <cstddef>
-#include <optional>
-#include <string>
-#include <string_view>
-#include <vector>
+#include <cstddef> // IWYU pragma: export
+#include <optional> // IWYU pragma: export
+#include <string> // IWYU pragma: export
+#include <string_view> // IWYU pragma: export
+#include <vector> // IWYU pragma: export
 
-#include "scripting/lua_platform/lua_platform_bindings_values.h"
-#include "scripting/lua_platform/lua_platform_sol.h"
+#include "scripting/lua_platform/lua_platform_bindings_values.h" // IWYU pragma: export
+#include "scripting/lua_platform/lua_platform_sol.h" // IWYU pragma: export
 
 class Character;
 class const_talker;

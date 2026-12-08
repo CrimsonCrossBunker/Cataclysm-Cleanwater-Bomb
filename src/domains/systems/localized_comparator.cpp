@@ -5,7 +5,6 @@
     #include <CoreFoundation/CoreFoundation.h>
 #endif
 
-#include "domains/systems/catacharset.h"
 #include "domains/systems/localized_comparator.h"
 
 #if defined(_WIN32)

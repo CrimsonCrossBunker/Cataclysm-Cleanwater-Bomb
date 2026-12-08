@@ -1,28 +1,22 @@
 #include "domains/creatures/mattack_common.h" // IWYU pragma: associated
-#include "domains/systems/mod_id_compat.h"
 #include "domains/creatures/monstergenerator.h" // IWYU pragma: associated
 
 #include "domains/systems/clone_ptr.h"
 #include "domains/dialogue/dialogue_helpers.h"
-#include "domains/systems/enum_bitset.h"
 #include "domains/character/pimpl.h"
 #include "domains/systems/translation.h"
 #include <algorithm>
-#include <cstddef>
 #include <optional>
 #include <set>
 #include <stdexcept>
 #include <string>
-#include <unordered_set>
 #include <utility>
 #include <variant>
 
-#include "domains/systems/cached_options.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_utility.h"
 #include "domains/systems/color.h"
 #include "domains/dialogue/condition.h"
-#include "domains/creatures/creature.h"
 #include "domains/combat/damage.h"
 #include "domains/systems/debug.h"
 #include "domains/dialogue/dialogue.h"
@@ -50,7 +44,6 @@
 #include "domains/systems/type_id.h"
 #include "domains/systems/units.h"
 #include "domains/combat/weakpoint.h"
-#include "sim/world/world_runtime.h"
 
 #include "domains/creatures/monstergenerator_split_internal.h"
 

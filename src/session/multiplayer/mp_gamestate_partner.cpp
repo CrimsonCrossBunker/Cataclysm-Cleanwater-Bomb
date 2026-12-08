@@ -2,36 +2,19 @@
 #include "session/multiplayer/mp_gamestate.h"
 
 #include <algorithm>
-#include <array>
-#include <chrono>
-#include <cmath>
-#include <cstdint>
-#include <ctime>
-#include <exception>
-#include <functional>
-#include <iostream>
-#include <iterator>
-#include <limits>
-#include <map>
 #include <memory>
 #include <optional>
 #include <set>
 #include <sstream>
-#include <stdexcept>
 #include <string>
 #include <string_view>
-#include <thread>
-#include <unordered_map>
-#include <unordered_set>
 #include <utility>
 #include <vector>
 
 #include "domains/systems/calendar.h"
-#include "domains/systems/cata_scope_helpers.h"
 #include "domains/systems/coordinates.h"
 #include "domains/creatures/creature_tracker.h"
 #include "domains/systems/json.h"
-#include "domains/systems/json_loader.h"
 #include "domains/systems/messages.h"
 #include "session/multiplayer/mp_client_conn.h"
 #include "session/multiplayer/mp_server.h"
@@ -41,15 +24,12 @@
 #include "domains/map/point.h"
 #include "domains/systems/rng.h"
 #include "sim/world/world_runtime.h"
-#include "domains/systems/string_formatter.h"
 #include "domains/systems/translations.h"
 #include "activities/activity_actor_definitions.h"
 #include "activities/activity_type.h"
 #include "domains/character/character_action_guard.h"
 #include "domains/crafting/construction.h"
-#include "domains/map/line.h"
 #include "domains/character/sleep.h"
-#include "session/multiplayer/mp_log.h"
 #include "sim/session/session_domain_ops.h"
 
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)

@@ -535,7 +535,17 @@ void Character::set_preferred_aiming_mode( const std::string &mode )
 
 void Character::reset_for_chargen()
 {
-    *this = mind_.player_session ? Character() : Character( no_player_session_tag{} );
+    ccb::sim::WorldRuntime *const saved_world = world();
+    const character_id saved_id = identity_.id;
+    const auto saved_player_control = identity_.player_control_;
+    const bool has_session = static_cast<bool>( mind_.player_session );
+    *this = has_session ? Character() : Character( no_player_session_tag{} );
+    identity_.id = saved_id;
+    identity_.player_control_ = saved_player_control;
+    if( saved_world != nullptr ) {
+        bind_world( saved_world );
+        last_updated = calendar::now( saved_world );
+    }
 }
 
 item::reload_option Character::select_ammo( const item_location &base, bool prompt,

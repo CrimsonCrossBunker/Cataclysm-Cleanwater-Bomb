@@ -1,7 +1,6 @@
 #include "domains/systems/math_parser_jmath.h"
 
 #include "domains/systems/string_id.h"
-#include <map>
 #include <string>
 #include <string_view>
 

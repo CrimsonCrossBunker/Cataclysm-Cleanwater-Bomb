@@ -1,6 +1,6 @@
 #pragma once
 
-#include "domains/systems/type_id.h"
+#include "domains/systems/type_id.h" // IWYU pragma: export
 #include "domains/character/character.h" // IWYU pragma: export
 #include "item.h" // IWYU pragma: export
 #include "domains/map/map.h" // IWYU pragma: export

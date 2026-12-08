@@ -2,13 +2,9 @@
 #include "domains/items/item_location.h"
 #include "domains/systems/type_id.h"
 #include <algorithm>
-#include <array>
 #include <climits>
-#include <cmath>
 #include <cstddef>
 #include <functional>
-#include <list>
-#include <memory>
 #include <utility>
 #include "activities/activity_helpers.h"
 #include "activities/activity_actor_definitions.h"
@@ -29,10 +25,8 @@
 #include "domains/creatures/creature_tracker.h"
 #include "domains/systems/debug.h"
 #include "domains/systems/enums.h"
-#include "domains/systems/event.h"
 #include "domains/systems/event_bus.h"
 #include "domains/items/flag.h"
-#include "domains/systems/game_constants.h"
 #include "domains/items/handle_liquid.h"
 #include "domains/items/harvest.h"
 #include "domains/crafting/butchery_split_internal.h"
@@ -41,10 +35,8 @@
 #include "domains/creatures/mtype.h"
 #include "domains/npc/npc.h"
 #include "domains/npc/npc_opinion.h"
-#include "domains/systems/output_text.h"
 #include "activities/player_activity.h"
 #include "domains/character/player_control.h"
-#include "domains/items/pocket_type.h"
 #include "domains/character/proficiency.h"
 #include "domains/crafting/requirements.h"
 #include "domains/systems/rng.h"
@@ -55,16 +47,13 @@
 #include "protocol/command.h"
 #include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
-#include "domains/systems/units.h"
 #include "domains/combat/weakpoint.h"
 #include "domains/character/char_crafting_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_thermal_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
-#include "domains/map/map_items_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
-#include "sim/items/inventory_transaction.h"
 
 static const activity_id ACT_BLEED( "ACT_BLEED" );
 static const activity_id ACT_BUTCHER( "ACT_BUTCHER" );

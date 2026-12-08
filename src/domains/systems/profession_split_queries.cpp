@@ -2,12 +2,8 @@
 #include "domains/systems/ret_val.h"
 #include "domains/systems/translation.h"
 #include <algorithm>
-#include <cmath>
-#include <functional>
-#include <iterator>
 #include <map>
 #include <memory>
-#include <ostream>
 #include "domains/systems/achievement.h"
 #include "domains/character/addiction.h"
 #include "domains/systems/calendar.h"
@@ -15,8 +11,6 @@
 #include "domains/systems/color.h"
 #include "domains/systems/debug.h"
 #include "domains/items/flag.h"
-#include "domains/systems/flexbuffer_json.h"
-#include "domains/systems/generic_factory.h"
 #include "domains/game/init.h"
 #include "domains/systems/localized_comparator.h"
 #include "domains/systems/magic.h"
@@ -25,11 +19,9 @@
 #include "domains/systems/options.h"
 #include "domains/systems/output_text.h"
 #include "domains/systems/past_achievements_info.h"
-#include "domains/character/pimpl.h"
 #include "domains/character/trait_group.h"
 #include "domains/systems/translations.h"
 #include "domains/systems/type_id.h"
-#include "domains/systems/value_ptr.h"
 #include "domains/items/visitable.h"
 #include "sim/world/world_runtime.h"
 

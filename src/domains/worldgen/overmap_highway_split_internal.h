@@ -2,10 +2,10 @@
 #ifndef CATA_SRC_OVERMAP_HIGHWAY_SPLIT_INTERNAL_H
 #define CATA_SRC_OVERMAP_HIGHWAY_SPLIT_INTERNAL_H
 
-#include <utility>
+#include <utility> // IWYU pragma: export
 
-#include "domains/systems/coordinates.h"
-#include "domains/worldgen/omdata.h"
+#include "domains/systems/coordinates.h" // IWYU pragma: export
+#include "domains/worldgen/omdata.h" // IWYU pragma: export
 
 namespace ccb::internal::overmap_highway_split
 {

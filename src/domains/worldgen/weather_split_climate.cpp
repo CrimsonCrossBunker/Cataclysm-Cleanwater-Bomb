@@ -2,12 +2,10 @@
 #include "domains/worldgen/weather_split_internal.h"
 #include "domains/worldgen/climate_seasons.h"
 #include "domains/systems/color.h"
-#include "domains/character/pimpl.h"
 #include "domains/systems/type_id.h"
 #include "domains/worldgen/weather_type.h"
 #include <algorithm>
 #include <array>
-#include <climits>
 #include <cmath>
 #include <functional>
 #include <map>
@@ -15,7 +13,6 @@
 #include <optional>
 #include <string>
 #include <vector>
-#include "domains/character/body_part_set.h"
 #include "domains/character/bodypart.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_assert.h"
@@ -37,7 +34,6 @@
 #include "sim/world/world_session_hooks.h"
 #include "domains/map/map_scale_constants.h"
 #include "domains/map/mapdata.h"
-#include "domains/systems/math_defines.h"
 #include "domains/systems/messages.h"
 #include "domains/worldgen/omdata.h"
 #include "domains/systems/options.h"
@@ -46,7 +42,6 @@
 #include "domains/worldgen/north_america.h"
 #include "domains/systems/overmapbuffer.h"
 #include "domains/character/player_control.h"
-#include "domains/items/pocket_type.h"
 #include "domains/worldgen/plant_climate.h"
 #include "domains/map/point.h"
 #include "domains/systems/profiling.h"
@@ -59,7 +54,6 @@
 #include "domains/systems/translations.h"
 #include "domains/map/trap.h"
 #include "domains/systems/units.h"
-#include "domains/systems/value_ptr.h"
 #include "domains/worldgen/weather_gen.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/items/item_combat_ops.h"

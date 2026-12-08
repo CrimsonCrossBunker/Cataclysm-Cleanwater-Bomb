@@ -2,16 +2,12 @@
 #include "domains/worldgen/overmap.h" // IWYU pragma: associated
 
 #include "domains/systems/color.h"
-#include "domains/systems/enum_bitset.h"
 #include "domains/systems/enum_conversions.h"
 #include "domains/systems/enums.h"
 #include "domains/systems/flexbuffer_json.h"
-#include "domains/map/point.h"
 #include "domains/systems/translation.h"
 #include "domains/systems/type_id.h"
 #include <cstring>
-#include <optional>
-#include <ostream>
 #include <string_view>
 #include <unordered_set>
 #include <vector>
@@ -25,7 +21,6 @@
 #include "domains/systems/debug.h"
 #include "domains/systems/generic_factory.h"
 #include "domains/worldgen/mapgen.h"
-#include "domains/systems/output_text.h"
 #include "sim/scripting/domain_content_registries.h"
 #include "sim/scripting/domain_script_port.h"
 #include "domains/systems/string_formatter.h"

@@ -2,15 +2,15 @@
 #ifndef CATA_SRC_MONEXAMINE_SPLIT_INTERNAL_H
 #define CATA_SRC_MONEXAMINE_SPLIT_INTERNAL_H
 
-#include <functional>
-#include <string>
-#include <vector>
+#include <functional> // IWYU pragma: export
+#include <string> // IWYU pragma: export
+#include <vector> // IWYU pragma: export
 
-#include "domains/systems/cata_assert.h"
-#include "domains/creatures/creature.h"
-#include "domains/items/item_location.h"
-#include "sim/world/choice_session.h"
-#include "sim/world/world_runtime.h"
+#include "domains/systems/cata_assert.h" // IWYU pragma: export
+#include "domains/creatures/creature.h" // IWYU pragma: export
+#include "domains/items/item_location.h" // IWYU pragma: export
+#include "sim/world/choice_session.h" // IWYU pragma: export
+#include "sim/world/world_runtime.h" // IWYU pragma: export
 #include "domains/character/character.h" // IWYU pragma: export
 #include "item.h" // IWYU pragma: export
 #include "domains/map/map.h" // IWYU pragma: export

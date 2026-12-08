@@ -1,7 +1,6 @@
 #include "domains/combat/kill_tracker.h"
 
 #include <limits>
-#include <memory>
 #include <set>
 #include <string>
 #include <utility>

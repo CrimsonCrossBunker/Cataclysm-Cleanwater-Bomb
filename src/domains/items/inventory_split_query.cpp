@@ -3,13 +3,9 @@
 #include "domains/items/visitable.h"
 #include <algorithm>
 #include <cmath>
-#include <cstdint>
 #include <cstdlib>
-#include <iterator>
 #include <memory>
-#include <string>
 #include "domains/systems/calendar.h"
-#include "domains/systems/coordinates.h"
 #include "domains/crafting/craft_reservation.h"
 #include "domains/systems/debug.h"
 #include "domains/systems/enums.h"
@@ -21,13 +17,11 @@
 #include "domains/map/map.h"
 #include "domains/systems/messages.h" //for rust message
 #include "domains/npc/npc.h"
-#include "domains/systems/options.h"
 #include "domains/character/proficiency.h"
 #include "domains/systems/rng.h"
 #include "domains/systems/translations.h"
 #include "domains/systems/type_id.h"
 #include "domains/systems/units.h"
-#include "domains/systems/value_ptr.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_crafting_ops.h"

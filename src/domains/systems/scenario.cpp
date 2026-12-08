@@ -1,12 +1,9 @@
 #include "domains/systems/calendar.h"
 #include "domains/systems/coordinates.h"
-#include "domains/systems/ret_val.h"
 #include "domains/systems/translation.h"
 #include "domains/systems/type_id.h"
 #include <algorithm>
 #include <cstdlib>
-#include <ostream>
-#include <unordered_set>
 
 #include "domains/systems/achievement.h"
 #include "domains/systems/debug.h"
@@ -17,7 +14,6 @@
 #include "domains/missions/mission.h"
 #include "domains/character/mutation.h"
 #include "domains/systems/options.h"
-#include "domains/systems/past_achievements_info.h"
 #include "domains/systems/profession.h"
 #include "domains/systems/rng.h"
 #include "domains/systems/scenario.h"

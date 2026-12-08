@@ -22,6 +22,7 @@
 #include "activities/activity_actor_definitions.h"
 #include "avatar.h"
 #include "cata_catch.h"
+#include "game.h"
 #include "domains/systems/cata_scope_helpers.h"
 #include "domains/character/character.h"
 #include "domains/character/character_id.h"
@@ -85,7 +86,13 @@ TEST_CASE( "lua_platform_knowledge_semantics_match_both_dialogue_participants",
 {
     cata::lua_platform::clear_active_runtimes();
     avatar player;
+    if( g != nullptr ) {
+        player.bind_world( &g->runtime() );
+    }
     npc partner;
+    if( g != nullptr ) {
+        partner.bind_world( &g->runtime() );
+    }
     player.normalize();
     partner.normalize();
     ccb::domains::character::setID( player,  character_id( 4301 ), true );
@@ -97,6 +104,9 @@ TEST_CASE( "lua_platform_knowledge_semantics_match_both_dialogue_participants",
         cata::lua_platform::retire_npc_handle_identity( partner );
     } );
     dialogue conversation( get_talker_for( player ), get_talker_for( partner ) );
+    if( g != nullptr ) {
+        conversation.bind_world( &g->runtime() );
+    }
     sol::state lua;
     sol::table ccb = lua.create_table();
     const auto runtime = cata::lua_platform::make_runtime( "knowledge_semantics", 4303, lua );
@@ -489,7 +499,13 @@ TEST_CASE( "lua_platform_proficiency_query_matches_native_id_sources",
 {
     cata::lua_platform::clear_active_runtimes();
     avatar player;
+    if( g != nullptr ) {
+        player.bind_world( &g->runtime() );
+    }
     npc partner;
+    if( g != nullptr ) {
+        partner.bind_world( &g->runtime() );
+    }
     player.normalize();
     partner.normalize();
     ccb::domains::character::setID( player,  character_id( 4321 ), true );
@@ -499,6 +515,9 @@ TEST_CASE( "lua_platform_proficiency_query_matches_native_id_sources",
         cata::lua_platform::retire_npc_handle_identity( partner );
     } );
     dialogue conversation( get_talker_for( player ), get_talker_for( partner ) );
+    if( g != nullptr ) {
+        conversation.bind_world( &g->runtime() );
+    }
     sol::state lua;
     sol::table ccb = lua.create_table();
     const auto runtime = cata::lua_platform::make_runtime( "proficiency_id_sources", 4323, lua );
@@ -1096,6 +1115,9 @@ TEST_CASE( "lua_platform_proficiency_query_matches_native_id_sources",
             // A non-Character speaker inherits the native empty-ID fallback,
             // rather than being converted into a fictitious Character handle.
             dialogue topic_speaker( std::make_unique<talker_topic>(), get_talker_for( partner ) );
+            if( g != nullptr ) {
+                topic_speaker.bind_world( &g->runtime() );
+            }
             cata::lua_platform::dialogue::begin_session( topic_speaker, runtime_identity, world_generation );
             const on_out_of_scope retire_topic_speaker( [&]() {
                 cata::lua_platform::dialogue::end_session( topic_speaker );
@@ -1120,6 +1142,9 @@ TEST_CASE( "lua_platform_proficiency_query_matches_native_id_sources",
             // Native callers must supply a Creature target. An invalid pair
             // fails before selection instead of dereferencing a null target.
             dialogue topic_target( get_talker_for( player ), std::make_unique<talker_topic>() );
+            if( g != nullptr ) {
+                topic_target.bind_world( &g->runtime() );
+            }
             cata::lua_platform::dialogue::begin_session( topic_target, runtime_identity, world_generation );
             const on_out_of_scope retire_topic_target( [&]() {
                 cata::lua_platform::dialogue::end_session( topic_target );
@@ -1557,9 +1582,15 @@ TEST_CASE( "lua_platform_roll_contested_matches_native_rng_semantics",
 {
     cata::lua_platform::clear_active_runtimes();
     avatar player;
+    if( g != nullptr ) {
+        player.bind_world( &g->runtime() );
+    }
     player.normalize();
     ccb::domains::character::setID( player,  character_id( 4311 ), true );
     dialogue conversation( get_talker_for( player ), get_talker_for( player ) );
+    if( g != nullptr ) {
+        conversation.bind_world( &g->runtime() );
+    }
     const cata_default_random_engine saved_rng = rng_get_engine(); // NOLINT(cata-determinism)
     const on_out_of_scope restore_rng( [&saved_rng]() {
         rng_get_engine() = saved_rng;

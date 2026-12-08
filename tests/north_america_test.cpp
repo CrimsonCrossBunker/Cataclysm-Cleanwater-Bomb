@@ -159,8 +159,8 @@ TEST_CASE( "reusing_climate_normals_preserves_water_freeze_temperature_samples",
     const time_point start = calendar::turn_zero + calendar::year_length() + 8_hours;
     for( int day = 1; day <= 10; ++day ) {
         const time_point sample = start - day * 1_days;
-        CHECK( generator.get_weather_temperature( water, sample, 1326, &climate ) ==
-               generator.get_weather_temperature( water, sample, 1326 ) );
+        CHECK( generator.get_weather_temperature( water, sample, 1326, &climate, &g->runtime() ) ==
+               generator.get_weather_temperature( water, sample, 1326, nullptr, &g->runtime() ) );
     }
 }
 
@@ -177,7 +177,7 @@ TEST_CASE( "atlas_subsoil_uses_permafrost_and_annual_normals", "[north_america][
     const time_point winter = calendar::turn_zero + calendar::season_length() * 3.5;
     const auto temperature = [&]( int z, const time_point & turn ) {
         return units::to_celsius( generator.get_ground_temperature( tripoint_abs_ms( 0, 0, z ),
-                                  turn, 0 ) );
+                                  turn, 0, &g->runtime() ) );
     };
     CHECK( std::abs( temperature( -1, summer ) - temperature( -1, winter ) ) > 1.0 );
     CHECK( temperature( -6, summer ) == Approx( temperature( -6, winter ) ) );

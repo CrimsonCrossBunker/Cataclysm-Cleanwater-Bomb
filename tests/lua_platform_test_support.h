@@ -115,6 +115,7 @@ extern "C" {
 #include "domains/npc/npc.h"
 #include "domains/npc/npctalk.h"
 #include "legacy_frontends/legacy_world_globals.h"
+#include "sim/world/world_runtime.h"
 #include "domains/npc/npctrade.h"
 #include "domains/systems/overmapbuffer.h"
 #include "player_helpers.h"
@@ -324,6 +325,12 @@ npc_ptr make_platform_test_npc( const character_id id, const faction_id &owner,
                                 const tripoint_abs_omt &position )
 {
     npc_ptr result = make_shared_fast<npc>();
+    if( g != nullptr ) {
+        if( g->runtime().factions() != nullptr ) {
+            g->runtime().factions()->create_if_needed();
+        }
+        result->bind_world( &g->runtime() );
+    }
     result->normalize();
     ccb::domains::character::setID( *(result),  id, true );
     result->set_fac( owner );
@@ -574,9 +581,11 @@ struct platform_recipe_task_fixture {
         task = make_platform_recipe_work_test_task(
                    camp, owner, get_avatar().getID(), *worker, work.recipe_id,
                    work.duration_turns );
-        item component( itype_id( "stick" ), calendar::turn_zero );
+        item component( itype_id( "stick" ), calendar::turn_zero, item::default_charges_tag{},
+                        g != nullptr ? &g->runtime() : nullptr );
         escrow.push_back( make_platform_recipe_escrow_test_item( component, holder ) );
-        item tool( itype_id( "knife_combat" ), calendar::turn_zero );
+        item tool( itype_id( "knife_combat" ), calendar::turn_zero, item::default_charges_tag{},
+                   g != nullptr ? &g->runtime() : nullptr );
         escrow.push_back( make_platform_recipe_escrow_test_item( tool, holder, true ) );
     }
 
@@ -921,7 +930,8 @@ struct platform_trade_commit_fixture {
     }
 
     item *add_buyer_item( const itype_id &id, const int charges = -1 ) {
-        item value( id, calendar::turn_zero );
+        item value( id, calendar::turn_zero, item::default_charges_tag{},
+                    g != nullptr ? &g->runtime() : nullptr );
         if( charges > 0 && value.count_by_charges() ) {
             value.charges = charges;
         }

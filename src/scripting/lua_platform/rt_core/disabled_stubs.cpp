@@ -1,4 +1,3 @@
-#include "scripting/lua_platform/lua_platform_runtime.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 #else

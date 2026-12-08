@@ -6,10 +6,8 @@
 
 #include "domains/character/character_id.h"
 #include "domains/systems/coordinates.h"
-#include "domains/creatures/creature.h"
 #include "domains/creatures/creature_tracker.h"
 #include "domains/dialogue/dialogue.h"
-#include "domains/map/line.h"
 #include "domains/systems/memory_fast.h"
 #include "domains/npc/npc.h"
 #include "domains/systems/overmapbuffer.h"

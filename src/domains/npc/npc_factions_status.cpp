@@ -173,8 +173,9 @@ bool npc::is_ally( const Character &p ) const
     if( p.getID() == getID() ) {
         return true;
     }
-    if( p.world() != nullptr && p.world()->controls() != nullptr ?
-        p.world()->controls()->controlled( p ) : p.has_native_player_control() ) {
+    if( p.has_native_player_control() ||
+        ( p.world() != nullptr && p.world()->controls() != nullptr &&
+          p.world()->controls()->controlled( p ) ) ) {
         if( identity_.my_fac && identity_.my_fac->id == faction_your_followers ) {
             return true;
         }
@@ -220,8 +221,9 @@ bool npc::is_player_ally() const
 
 bool npc::is_friendly( const Character &p ) const
 {
-    const bool controlled = p.world() != nullptr && p.world()->controls() != nullptr ?
-                            p.world()->controls()->controlled( p ) : p.has_native_player_control();
+    const bool controlled = p.has_native_player_control() ||
+                            ( p.world() != nullptr && p.world()->controls() != nullptr &&
+                              p.world()->controls()->controlled( p ) );
     return is_ally( p ) || ( controlled && ( is_walking_with() || is_player_ally() ) );
 }
 
@@ -274,8 +276,9 @@ int npc::desired_follow_radius() const
 
 bool npc::is_obeying( const Character &p ) const
 {
-    const bool controlled = p.world() != nullptr && p.world()->controls() != nullptr ?
-                            p.world()->controls()->controlled( p ) : p.has_native_player_control();
+    const bool controlled = p.has_native_player_control() ||
+                            ( p.world() != nullptr && p.world()->controls() != nullptr &&
+                              p.world()->controls()->controlled( p ) );
     return is_ally( p ) && ( ( controlled && is_walking_with() ) || is_stationary( true ) );
 }
 
@@ -687,8 +690,9 @@ Character *npc::follower_leader() const
     cata_assert( rt->creatures() != nullptr );
     Character *leader = rt->creatures()->critter_by_id<Character>( follower_leader_ );
     if( !leader || leader->is_dead_state() ||
-        !( leader->world() != nullptr && leader->world()->controls() != nullptr ?
-           leader->world()->controls()->controlled( *leader ) : leader->has_native_player_control() ) ) {
+        !( leader->has_native_player_control() ||
+           ( leader->world() != nullptr && leader->world()->controls() != nullptr &&
+             leader->world()->controls()->controlled( *leader ) ) ) ) {
         return nullptr;
     }
     cata_assert( rt->active_map_context() != nullptr );
@@ -718,9 +722,9 @@ bool npc::is_autonomy_teammate( const Character &other ) const
     }
     const npc *peer = other.as_npc();
     const bool peer_controlled = peer != nullptr &&
-                                 ( peer->world() != nullptr && peer->world()->controls() != nullptr ?
-                                   peer->world()->controls()->controlled( *peer ) :
-                                   peer->has_native_player_control() );
+                                 ( peer->has_native_player_control() ||
+                                   ( peer->world() != nullptr && peer->world()->controls() != nullptr &&
+                                     peer->world()->controls()->controlled( *peer ) ) );
     return peer && !peer_controlled && peer->is_player_ally() &&
            peer->follower_leader_id() == follower_leader_id();
 }

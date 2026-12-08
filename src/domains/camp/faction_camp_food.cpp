@@ -21,7 +21,6 @@
 #include "domains/items/item_group.h"
 #include "domains/items/item_pocket.h"
 #include "domains/items/itype.h"
-#include "domains/combat/kill_tracker.h"
 #include "domains/systems/list.h"
 #include "domains/systems/messages.h"
 #include "domains/systems/options.h"

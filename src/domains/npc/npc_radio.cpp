@@ -4,7 +4,6 @@
 
 #include "domains/camp/basecamp.h"
 #include "domains/camp/faction_camp.h"
-#include "domains/map/line.h"
 #include "domains/npc/npc.h"
 #include "domains/systems/overmapbuffer.h"
 #include "sim/world/world_runtime.h"

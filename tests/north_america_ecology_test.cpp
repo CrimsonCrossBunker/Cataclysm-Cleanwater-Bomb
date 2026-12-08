@@ -134,7 +134,7 @@ TEST_CASE( "winnipeg_city_blocks_fill_across_a_whole_overmap", "[north_america][
     g->sim_world().north_america_world = true;
     rng_set_engine_seed( 1320 );
     const point_abs_om location = project_to<coords::om>( point_abs_omt( -76078, -46705 ) );
-    const auto om = std::make_unique<overmap>( location );
+    const auto om = std::make_unique<overmap>( overmap_buffer, location );
     REQUIRE( overmap_test_helper::generate_atlas_streets_and_buildings( *om ) );
 
     const overmap_location_id land( "land" );
@@ -188,7 +188,7 @@ TEST_CASE( "atlas_special_placement_does_not_generate_neighbor_overmaps",
     rng_set_engine_seed( 1326 );
 
     const point_abs_om origin( -951, 582 );
-    auto om = std::make_unique<overmap>( origin );
+    auto om = std::make_unique<overmap>( overmap_buffer, origin );
     const oter_id water( "ocean_surface" );
     for( int y = 0; y < OMAPY; ++y ) {
         for( int x = 0; x < OMAPX; ++x ) {

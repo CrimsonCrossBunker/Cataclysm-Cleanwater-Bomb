@@ -1,16 +1,15 @@
 #include "domains/npc/faction.h"
+#include "sim/scripting/domain_content_registries.h" // IWYU pragma: keep
 
 #include "domains/character/character_id.h"
 #include "domains/systems/color.h"
 #include "domains/systems/generic_factory.h"
-#include <plf/list.h>
 #include "domains/systems/shop_cons_rate.h"
 #include "domains/character/stomach.h"
 #include "domains/systems/translation.h"
 #include <algorithm>
 #include <bitset>
 #include <map>
-#include <memory>
 #include <optional>
 #include <string>
 #include <utility>
@@ -21,7 +20,6 @@
 #include "domains/systems/flexbuffer_json.h"
 #include "domains/game/sim_world.h"
 #include "sim/world/world_runtime.h"
-#include "sim/scripting/domain_content_registries.h"
 #include "domains/character/pimpl.h"
 #include "domains/systems/string_formatter.h"
 #include "domains/systems/translations.h"
@@ -47,6 +45,7 @@ faction_template::faction_template()
     trusts_u = 0;
     known_by_u = true;
     _food_supply.clear();
+    consumes_food = false;
     wealth = 0;
     size = 0;
     power = 0;
@@ -583,6 +582,7 @@ faction *faction_manager::get( const faction_id &id, const bool complain )
                         elem.second.price_rules = fac_temp.price_rules;
                         elem.second.lone_wolf_faction = fac_temp.lone_wolf_faction;
                         elem.second.limited_area_claim = fac_temp.limited_area_claim;
+                        elem.second.consumes_food = fac_temp.consumes_food;
                         elem.second.set_name( fac_temp.get_name() );
                         elem.second.desc = fac_temp.desc;
                         elem.second.mon_faction = fac_temp.mon_faction;

@@ -72,7 +72,7 @@ void arm_firearm_shooter( Character &actor, const tripoint_bub_ms &position )
 {
     clear_character( actor, true );
     actor.setpos( get_map(), position );
-    item pistol( itype_id( "glock_19" ) );
+    item pistol( itype_id( "glock_19" ), calendar::turn, -1, actor.world() );
     pistol.ammo_set( itype_id( "9mm" ), 15 );
     actor.set_wielded_item( pistol );
     REQUIRE( actor.get_wielded_item()->ammo_remaining() == 15 );
@@ -527,7 +527,7 @@ TEST_CASE( "client_firearm_result_finishes_view_without_firing_again", "[multipl
     CHECK( actor.get_wielded_item()->ammo_remaining() == 14 );
     CHECK( actor.get_wielded_item()->uid().get_value() == id );
     REQUIRE( actor.get_moves() == 0 );
-    cata_mp::client_finish_ready_firearm_activity();
+    cata_mp::client_finish_ready_firearm_activity( g->runtime() );
     CHECK_FALSE( actor.mind().activity );
     CHECK( cata_mp::client_firearm_phase() == cata_mp::firearm_view_phase::inactive );
     CHECK( actor.get_wielded_item()->ammo_remaining() == 14 );
@@ -732,8 +732,10 @@ TEST_CASE( "saved_bionic_aim_resolves_its_operator_instead_of_the_avatar",
     std::ostringstream encoded;
     JsonOut out( encoded );
     activity.serialize( out );
+    JsonValue encoded_val = json_loader::from_string( encoded.str() );
+    encoded_val.bind_world( &g->runtime() );
     player_activity restored;
-    restored.deserialize( json_loader::from_string( encoded.str() ).get_object() );
+    restored.deserialize( encoded_val.get_object() );
     auto *aim = dynamic_cast<aim_activity_actor *>( restored.actor.get() );
     REQUIRE( aim );
     CHECK( aim->bionic_source() == intent.bionic );

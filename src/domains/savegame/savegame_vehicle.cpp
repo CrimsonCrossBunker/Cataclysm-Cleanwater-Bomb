@@ -1,17 +1,13 @@
 #include "domains/savegame/savegame_internal.h"
 
-#include <algorithm>
-#include <list>
 #include <map>
 #include <optional>
-#include <set>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "domains/systems/calendar.h"
 #include "domains/character/character_id.h"
-#include "domains/systems/colony.h"
 #include "domains/systems/coordinates.h"
 #include "domains/creatures/creature_tracker.h"
 #include "domains/systems/debug.h"
@@ -19,13 +15,11 @@
 #include "domains/npc/faction.h"
 #include "domains/items/inventory.h"
 #include "domains/items/itype.h"
-#include "domains/systems/json.h"
 #include "domains/npc/npc.h"
 #include "domains/map/point.h"
 #include "domains/map/tileray.h"
 #include "domains/systems/type_id.h"
 #include "domains/systems/units.h"
-#include "domains/systems/units_utility.h"
 #include "domains/vehicles/veh_type.h"
 #include "domains/vehicles/vehicle.h"
 #include "domains/vehicles/vpart_position.h"

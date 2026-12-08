@@ -10,7 +10,6 @@
 #include <optional>
 #include <string>
 #include <utility>
-#include <vector>
 
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_utility.h"
@@ -35,16 +34,13 @@
 #include "domains/systems/messages.h"
 #include "domains/creatures/monster.h"
 #include "domains/items/pickup.h"
-#include "domains/character/pimpl.h"
 #include "domains/character/player_control.h"
 #include "domains/systems/rng.h"
 #include "domains/character/stomach.h"
 #include "domains/systems/translations.h"
 #include "domains/systems/type_id.h"
 #include "domains/systems/units.h"
-#include "domains/systems/value_ptr.h"
 #include "domains/items/visitable.h"
-#include "domains/character/vitamin.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_combat_ops.h"
@@ -234,10 +230,11 @@ void apply_hibernation_and_slimespawner_effects( Character &char_self,
         char_self.mod_pain( 5 );
         int numslime = 1;
         ccb::sim::WorldRuntime *const wr = char_self.world();
-        for( int i = 0; i < numslime; i++ ) {
-            if( wr != nullptr ) {
+        if( wr != nullptr && wr->active_map_context() != nullptr ) {
+            const tripoint_bub_ms spawn_pos = char_self.pos_bub( wr->current_map() );
+            for( int i = 0; i < numslime; i++ ) {
                 if( monster *const slime = ccb::domains::game::place_critter_around(
-                                               *wr, mon_player_blob, char_self.pos_bub(), 1 ) ) {
+                                               *wr, mon_player_blob, spawn_pos, 1 ) ) {
                     slime->friendly = -1;
                 }
             }
@@ -512,8 +509,8 @@ static bool consume_med( item &target, Character &you )
         map *const here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
                           &you.world()->current_map() : nullptr;
         amount_used = ( here != nullptr ?
-                        target.type->invoke( &you, target, here, you.pos_bub() ) :
-                        target.type->invoke( &you, target, you.pos_bub() ) ).value_or( 0 );
+                        target.type->invoke( &you, target, here, you.pos_bub( *here ) ) :
+                        target.type->invoke( &you, target, tripoint_bub_ms::zero ) ).value_or( 0 );
         if( amount_used <= 0 ) {
             // Casting use actions register ACT_SPELLCASTING and return 0 to defer
             // consumption.  Returning false here would leave the medication

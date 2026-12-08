@@ -2,23 +2,23 @@
 #ifndef CATA_SRC_DOMAINS_CAMP_CAMP_INTERNAL_H
 #define CATA_SRC_DOMAINS_CAMP_CAMP_INTERNAL_H
 
-#include <cstddef>
-#include <cstdint>
-#include <functional>
-#include <map>
-#include <optional>
-#include <string>
-#include <string_view>
-#include <unordered_set>
-#include <vector>
+#include <cstddef> // IWYU pragma: export
+#include <cstdint> // IWYU pragma: export
+#include <functional> // IWYU pragma: export
+#include <map> // IWYU pragma: export
+#include <optional> // IWYU pragma: export
+#include <string> // IWYU pragma: export
+#include <string_view> // IWYU pragma: export
+#include <unordered_set> // IWYU pragma: export
+#include <vector> // IWYU pragma: export
 
-#include "domains/camp/basecamp.h"
-#include "domains/systems/calendar.h"
-#include "domains/camp/faction_camp.h"
-#include "item.h"
-#include "domains/systems/output_text.h"
-#include "domains/systems/type_id.h"
-#include "domains/systems/units.h"
+#include "domains/camp/basecamp.h" // IWYU pragma: export
+#include "domains/systems/calendar.h" // IWYU pragma: export
+#include "domains/camp/faction_camp.h" // IWYU pragma: export
+#include "item.h" // IWYU pragma: export
+#include "domains/systems/output_text.h" // IWYU pragma: export
+#include "domains/systems/type_id.h" // IWYU pragma: export
+#include "domains/systems/units.h" // IWYU pragma: export
 
 namespace pf
 {

@@ -139,7 +139,8 @@ struct MonsterGroup {
     std::map<holiday, int> event_freq; // total freq for each event
     // Get the total frequency of entries that are valid for the specified event.
     // This includes entries that have an event of "none". By default, use the current holiday.
-    int event_adjusted_freq_total( holiday event = holiday::num_holiday ) const;
+    int event_adjusted_freq_total( holiday event = holiday::num_holiday,
+                                   const ccb::sim::WorldRuntime *world = nullptr ) const;
 };
 
 /**
@@ -312,7 +313,8 @@ class MonsterGroupManager
         static bool IsMonsterInGroup( const mongroup_id &group, const mtype_id &monster );
         static bool isValidMonsterGroup( const mongroup_id &group );
         static const mongroup_id &Monster2Group( const mtype_id &monster );
-        static std::vector<mtype_id> GetMonstersFromGroup( const mongroup_id &group, bool from_subgroups );
+        static std::vector<mtype_id> GetMonstersFromGroup( const mongroup_id &group,
+                bool from_subgroups, const ccb::sim::WorldRuntime *world = nullptr );
         static const MonsterGroup &GetMonsterGroup( const mongroup_id &group );
         /**
          * Gets a random monster, weighted by frequency.

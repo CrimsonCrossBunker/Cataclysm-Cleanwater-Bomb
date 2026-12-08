@@ -2,7 +2,7 @@
 #ifndef CATA_SRC_NPC_HDR_INL_H
 #define CATA_SRC_NPC_HDR_INL_H
 
-#include "domains/npc/npc_hdr_class.h"
+#include "domains/npc/npc_hdr_class.h" // IWYU pragma: export
 #include "domains/character/player_control.h"
 
 inline bool npc::is_hallucination() const

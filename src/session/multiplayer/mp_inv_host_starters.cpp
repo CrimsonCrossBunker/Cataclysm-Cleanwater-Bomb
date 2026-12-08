@@ -1,23 +1,13 @@
 #include "session/multiplayer/mp_internal.h"
 #include "session/multiplayer/mp_inventory_activity.h"
 
-#include <algorithm>
-#include <cstdint>
 #include <functional>
-#include <initializer_list>
-#include <iterator>
-#include <limits>
-#include <list>
 #include <map>
 #include <memory>
 #include <optional>
-#include <set>
 #include <sstream>
 #include <string>
-#include <tuple>
-#include <unordered_map>
 #include <utility>
-#include <variant>
 #include <vector>
 
 #include "activities/activity_actor.h"
@@ -37,7 +27,6 @@
 #include "domains/systems/safe_reference.h"
 #include "sim/world/world_mutation_log.h"
 #include "sim/world/world_runtime.h"
-#include "domains/systems/string_formatter.h"
 #include "domains/systems/translations.h"
 #include "domains/systems/type_id.h"
 #include "domains/character/avatar_action.h"
@@ -56,13 +45,10 @@
 #include "domains/items/itype.h"
 #include "domains/systems/magic.h"
 #include "domains/character/martialarts.h"
-#include "session/multiplayer/mp_item_source.h"
 #include "domains/crafting/recipe.h"
 #include "domains/movement/vertical_movement.h"
 #include "domains/movement/walking.h"
-#include "domains/map/line.h"
 #include "domains/systems/cata_scope_helpers.h"
-#include "domains/systems/input_enums.h"
 #include "protocol/handles.h"
 #include "sim/session/session_domain_ops.h"
 

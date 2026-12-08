@@ -11,8 +11,6 @@
 #include "domains/map/clzones.h"
 #include "domains/crafting/craft_reservation.h"
 #include "domains/creatures/creature_tracker.h"
-#include "domains/systems/game_constants.h"
-#include "domains/items/flag.h"
 #include "domains/items/item_contents.h"
 #include "domains/items/item_pocket.h"
 #include "domains/items/itype.h"

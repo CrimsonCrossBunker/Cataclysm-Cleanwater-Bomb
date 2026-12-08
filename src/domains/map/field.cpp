@@ -1,7 +1,6 @@
 #include "domains/map/field.h"
 
 #include <algorithm>
-#include <cmath>
 #include <random>
 #include <utility>
 

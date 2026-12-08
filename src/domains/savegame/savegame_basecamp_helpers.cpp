@@ -15,9 +15,7 @@
 #include "domains/systems/calendar.h"
 #include "domains/systems/coordinates.h"
 #include "domains/systems/debug.h"
-#include "domains/systems/json.h"
 #include "domains/systems/json_loader.h"
-#include "domains/map/point.h"
 #include "domains/systems/type_id.h"
 #include "sim/world/world_runtime.h"
 

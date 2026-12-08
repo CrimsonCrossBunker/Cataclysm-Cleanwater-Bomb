@@ -1,37 +1,23 @@
-#include "sim/scripting/domain_content_registries.h"
 #include "sim/session/viewport_presentation_port.h"
 
 #include "domains/savegame/savegame.h"
-#include "domains/game/game_internal.h"
-#include "domains/game/sim_world.h"
 
-#include <algorithm>
-#include <fstream>
-#include <map>
-#include <sstream>
 #include <string>
 #include <type_traits>
 #include <unordered_map>
 #include <unordered_set>
-#include <utility>
 #include <vector>
 
 #include "domains/systems/achievement.h"
 #include "domains/camp/basecamp.h"
-#include "domains/systems/cata_io.h"
 #include "domains/systems/cata_path.h"
 #include "domains/worldgen/city.h"
-#include "domains/systems/colony.h"
 #include "domains/systems/coordinates.h"
 #include "domains/creatures/creature_tracker.h"
 #include "domains/systems/debug.h"
 #include "domains/npc/faction.h"
-#include "domains/systems/hash_utils.h"
-#include "domains/creatures/horde_entity.h"
 #include "domains/items/item_wakeup.h"
-#include "domains/systems/json.h"
 #include "domains/systems/json_loader.h"
-#include "domains/combat/kill_tracker.h"
 #include "domains/worldgen/mapgen_post_process.h"
 #include "domains/systems/messages.h"
 #include "domains/missions/mission.h"
@@ -42,16 +28,12 @@
 #include "domains/systems/options.h"
 #include "domains/worldgen/overmap.h"
 #include "domains/systems/overmapbuffer.h"
-#include "domains/worldgen/overmap_types.h"
 #include "domains/worldgen/overmap_map_data_cache.h"
-#include "domains/systems/path_info.h"
 #include "domains/map/power_network.h"
 #include "domains/worldgen/regional_settings.h"
 #include "domains/creatures/scent_map.h"
-#include "sim/world/world_runtime.h"
 #include "domains/systems/stats_tracker.h"
 #include "domains/systems/timed_event.h"
-#include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/game/world_ops.h"
 #include "domains/savegame/savegame_split_internal.h"

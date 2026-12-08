@@ -1,7 +1,6 @@
 #include "domains/map/zone_edit.h"
 
 #include <algorithm>
-#include <limits>
 #include <set>
 #include <sstream>
 #include <tuple>
@@ -11,7 +10,6 @@
 #include "domains/crafting/construction.h"
 #include "domains/crafting/construction_group.h"
 #include "domains/systems/debug.h"
-#include "domains/systems/game_constants.h"
 #include "domains/items/item_group.h"
 #include "domains/items/itype.h"
 #include "domains/systems/json_loader.h"
@@ -19,7 +17,6 @@
 #include "domains/map/map_scale_constants.h"
 #include "sim/world/world_runtime.h"
 #include "domains/character/skill.h"
-#include "domains/systems/json.h"
 #include "domains/map/map.h"
 #include "domains/vehicles/vehicle.h"
 #include "domains/vehicles/vpart_position.h"

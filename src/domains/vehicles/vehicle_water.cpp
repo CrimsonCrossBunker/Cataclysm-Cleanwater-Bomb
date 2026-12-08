@@ -21,7 +21,6 @@
 #include "domains/map/map.h"
 #include "sim/world/world_session_hooks.h"
 #include "activities/player_activity.h"
-#include "domains/systems/string_formatter.h"
 #include "domains/crafting/temp_crafting_inventory.h"
 #include "domains/systems/translations.h"
 #include "sim/prompts/vehicle_map_prompt_port.h"

@@ -1,24 +1,17 @@
 #include <algorithm>
 #include <array>
-#include <climits>
 #include <cmath>
 #include <functional>
-#include <iterator>
-#include <list>
-#include <map>
 #include <memory>
 #include <optional>
 #include <set>
-#include <string>
 #include <utility>
 #include <vector>
 
 #include "domains/character/body_part_set.h"
 #include "domains/character/bodypart.h"
 #include "domains/items/item_armor_split_internal.h"
-#include "domains/character/character_id.h"
 #include "domains/crafting/clothing_mod.h"
-#include "domains/creatures/creature.h"
 #include "domains/combat/damage.h"
 #include "domains/systems/debug.h"
 #include "domains/systems/enum_traits.h"
@@ -29,10 +22,8 @@
 #include "domains/items/item_contents.h"
 #include "domains/items/item_pocket.h"
 #include "domains/items/itype.h"
-#include "domains/items/material.h"
 #include "domains/character/subbodypart.h"
 #include "domains/systems/type_id.h"
-#include "domains/systems/units.h"
 #include "domains/systems/value_ptr.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"

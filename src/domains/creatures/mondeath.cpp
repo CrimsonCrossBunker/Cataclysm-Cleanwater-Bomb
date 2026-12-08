@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
-#include <map>
 #include <memory>
 #include <set>
 #include <string>
@@ -12,7 +11,6 @@
 
 #include "domains/systems/calendar.h"
 #include "domains/systems/coordinates.h"
-#include "domains/creatures/creature.h"
 #include "domains/systems/enums.h"
 #include "domains/items/harvest.h"
 #include "item.h"
@@ -31,7 +29,6 @@
 #include "domains/systems/translations.h"
 #include "domains/systems/type_id.h"
 #include "domains/systems/units.h"
-#include "domains/systems/value_ptr.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_thermal_ops.h"
 #include "domains/map/map_destruction_ops.h"
@@ -53,11 +50,11 @@ item_location mdeath::normal( map *here, monster &z )
     }
 
     if( !z.quiet_death && !z.has_flag( mon_flag_QUIETDEATH ) ) {
-        if( z.type->in_species( species_ZOMBIE ) && here->inbounds( z.pos_abs() ) ) {
+        if( z.type->in_species( species_ZOMBIE ) && here != nullptr && here->inbounds( z.pos_abs() ) ) {
             const ccb::sim::WorldRuntime *const wr =
-                ( here != nullptr && here->world() != nullptr ) ? here->world() : z.world();
+                ( here->world() != nullptr ) ? here->world() : z.world();
             sfx::play_variant_sound( wr, "mon_death", "zombie_death",
-                                     sfx::get_heard_volume( wr, z.pos_bub() ) );
+                                     sfx::get_heard_volume( wr, z.pos_bub( *here ) ) );
         }
 
         //Currently it is possible to get multiple messages that a monster died.
@@ -159,7 +156,7 @@ item_location mdeath::splatter( map *here, monster &z )
                                       ( wr != nullptr ? wr->primary_map() : nullptr ) );
             if( bubble_map != nullptr && bubble_map->inbounds( z.pos_abs() ) ) {
                 sfx::play_variant_sound( wr, "mon_death", "zombie_gibbed",
-                                         sfx::get_heard_volume( wr, z.pos_bub() ) );
+                                         sfx::get_heard_volume( wr, z.pos_bub( *bubble_map ) ) );
             }
         }
 
@@ -222,7 +219,8 @@ item_location mdeath::splatter( map *here, monster &z )
 
 void mdeath::disappear( monster &z )
 {
-    if( !z.type->has_flag( mon_flag_SILENT_DISAPPEAR ) ) {
+    if( !z.type->has_flag( mon_flag_SILENT_DISAPPEAR ) &&
+        z.world() != nullptr && z.world()->active_map_context() != nullptr ) {
         add_msg_if_player_sees( z.world(), z.pos_bub(), m_good, _( "The %s disappears." ), z.name() );
     }
 }
@@ -307,10 +305,10 @@ void mdeath::broken( map *here, monster &z )
     // TODO: make mdeath::splatter work for robots
     const ccb::sim::WorldRuntime *const msg_wr =
         here != nullptr && here->world() != nullptr ? here->world() : z.world();
-    if( broken_mon.damage() >= broken_mon.max_damage() ) {
-        add_msg_if_player_sees( msg_wr, z.pos_bub(), m_good, _( "The %s is destroyed!" ), z.name() );
-    } else {
-        add_msg_if_player_sees( msg_wr, z.pos_bub(), m_good, _( "The %s collapses!" ), z.name() );
+    if( here != nullptr && broken_mon.damage() >= broken_mon.max_damage() ) {
+        add_msg_if_player_sees( msg_wr, z.pos_bub( *here ), m_good, _( "The %s is destroyed!" ), z.name() );
+    } else if( here != nullptr ) {
+        add_msg_if_player_sees( msg_wr, z.pos_bub( *here ), m_good, _( "The %s collapses!" ), z.name() );
     }
 }
 

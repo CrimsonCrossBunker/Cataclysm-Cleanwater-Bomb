@@ -24,6 +24,7 @@
 #include "domains/map/map.h"
 #include "domains/map/map_helpers.h"
 #include "domains/creatures/monster.h"
+#include "session/multiplayer/mp_command_bridge.h"
 #include "session/multiplayer/mp_throw.h"
 #include "domains/items/pickup.h"
 #include "player_helpers.h"
@@ -262,8 +263,8 @@ TEST_CASE( "wave2b_domain_events_bridges_and_capabilities", "[modifier_stack][re
     ti.target = tripoint_abs_ms( 5, 6, 0 );
     ti.item.kind = "wielded";
     ti.wielded = 42;
-    const ccb::protocol::ThrowCmd tcmd = ccb::domains::game::to_throw_cmd( ti );
-    const cata_mp::throw_intent restored_ti = ccb::domains::game::from_throw_cmd( tcmd );
+    const ccb::protocol::ThrowCmd tcmd = ccb::session::mp::to_throw_cmd( ti );
+    const cata_mp::throw_intent restored_ti = ccb::session::mp::from_throw_cmd( tcmd );
     CHECK( restored_ti.origin == ti.origin );
     CHECK( restored_ti.target == ti.target );
     CHECK( restored_ti.wielded == 42 );

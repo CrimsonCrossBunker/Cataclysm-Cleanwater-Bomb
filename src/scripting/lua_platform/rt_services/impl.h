@@ -2,27 +2,27 @@
 #ifndef CATA_SRC_SCRIPTING_LUA_PLATFORM_RT_SERVICES_IMPL_H
 #define CATA_SRC_SCRIPTING_LUA_PLATFORM_RT_SERVICES_IMPL_H
 
-#include "scripting/lua_platform/lua_platform_runtime.h"
-#include "scripting/lua_platform/lua_platform_runtime_internal.h"
+#include "scripting/lua_platform/lua_platform_runtime.h" // IWYU pragma: export
+#include "scripting/lua_platform/lua_platform_runtime_internal.h" // IWYU pragma: export
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
-#include <cstddef>
-#include <cstdint>
-#include <functional>
-#include <map>
-#include <memory>
-#include <optional>
-#include <set>
-#include <string>
-#include <string_view>
-#include <vector>
+#include <cstddef> // IWYU pragma: export
+#include <cstdint> // IWYU pragma: export
+#include <functional> // IWYU pragma: export
+#include <map> // IWYU pragma: export
+#include <memory> // IWYU pragma: export
+#include <optional> // IWYU pragma: export
+#include <set> // IWYU pragma: export
+#include <string> // IWYU pragma: export
+#include <string_view> // IWYU pragma: export
+#include <vector> // IWYU pragma: export
 
-#include "domains/systems/coordinates.h"
-#include "domains/systems/enums.h"
-#include "scripting/lua_platform/lua_platform_bindings_coords.h"
-#include "scripting/lua_platform/lua_platform_bindings_values.h"
-#include "scripting/lua_platform/lua_platform_sol.h"
+#include "domains/systems/coordinates.h" // IWYU pragma: export
+#include "domains/systems/enums.h" // IWYU pragma: export
+#include "scripting/lua_platform/lua_platform_bindings_coords.h" // IWYU pragma: export
+#include "scripting/lua_platform/lua_platform_bindings_values.h" // IWYU pragma: export
+#include "scripting/lua_platform/lua_platform_sol.h" // IWYU pragma: export
 
 class Character;
 class computer;

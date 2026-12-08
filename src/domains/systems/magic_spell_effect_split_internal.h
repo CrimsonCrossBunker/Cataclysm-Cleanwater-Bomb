@@ -2,11 +2,11 @@
 #ifndef CATA_SRC_MAGIC_SPELL_EFFECT_SPLIT_INTERNAL_H
 #define CATA_SRC_MAGIC_SPELL_EFFECT_SPLIT_INTERNAL_H
 
-#include <set>
+#include <set> // IWYU pragma: export
 
-#include "domains/systems/coordinates.h"
-#include "core/map_fwd.h"
-#include "domains/systems/magic.h"
+#include "domains/systems/coordinates.h" // IWYU pragma: export
+#include "core/map_fwd.h" // IWYU pragma: export
+#include "domains/systems/magic.h" // IWYU pragma: export
 #include "item.h" // IWYU pragma: export
 #include "domains/map/map.h" // IWYU pragma: export
 #include "domains/npc/npc.h" // IWYU pragma: export

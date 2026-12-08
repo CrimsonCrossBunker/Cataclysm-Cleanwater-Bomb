@@ -17,7 +17,6 @@
 #include "domains/game/gamemode.h"
 #include "domains/game/sim_world.h"
 #include "domains/items/item_location.h"
-#include "domains/map/line.h"
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/systems/magic.h"
 #include "domains/systems/messages.h"

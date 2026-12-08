@@ -2,22 +2,22 @@
 #ifndef CATA_SRC_SCRIPTING_LUA_PLATFORM_LOADER_LOADER_INTERNAL_H
 #define CATA_SRC_SCRIPTING_LUA_PLATFORM_LOADER_LOADER_INTERNAL_H
 
-#include <cstddef>
-#include <cstdint>
-#include <filesystem>
-#include <memory>
-#include <optional>
-#include <set>
-#include <stdexcept>
-#include <string>
-#include <string_view>
-#include <utility>
-#include <vector>
+#include <cstddef> // IWYU pragma: export
+#include <cstdint> // IWYU pragma: export
+#include <filesystem> // IWYU pragma: export
+#include <memory> // IWYU pragma: export
+#include <optional> // IWYU pragma: export
+#include <set> // IWYU pragma: export
+#include <stdexcept> // IWYU pragma: export
+#include <string> // IWYU pragma: export
+#include <string_view> // IWYU pragma: export
+#include <utility> // IWYU pragma: export
+#include <vector> // IWYU pragma: export
 
-#include "domains/systems/json.h"
-#include "scripting/lua_platform/lua_platform_loader.h"
-#include "scripting/lua_platform/lua_platform_runtime.h"
-#include "scripting/lua_platform/lua_platform_sol.h"
+#include "domains/systems/json.h" // IWYU pragma: export
+#include "scripting/lua_platform/lua_platform_loader.h" // IWYU pragma: export
+#include "scripting/lua_platform/lua_platform_runtime.h" // IWYU pragma: export
+#include "scripting/lua_platform/lua_platform_sol.h" // IWYU pragma: export
 
 namespace cata::lua_platform
 {

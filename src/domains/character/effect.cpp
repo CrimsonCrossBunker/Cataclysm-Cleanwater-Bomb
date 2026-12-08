@@ -1,11 +1,9 @@
 #include "domains/character/effect.h"
-#include "sim/effects/periodic_effect_engine.h"
 
 #include "domains/systems/calendar.h"
 #include "domains/systems/translation.h"
 #include "domains/systems/type_id.h"
 #include <algorithm>
-#include <cmath>
 #include <map>
 #include <optional>
 #include <unordered_set>
@@ -22,19 +20,16 @@
 #include "domains/systems/flexbuffer_json.h"
 #include "domains/systems/generic_factory.h"
 #include "domains/game/init.h"
-#include "domains/systems/json.h"
 #include "sim/scripting/domain_content_registries.h"
 #include "domains/systems/magic_enchantment.h"
 #include "domains/systems/messages.h"
 #include "domains/systems/mod_manager.h"
 #include "domains/systems/mod_tracker.h"
 #include "domains/systems/options.h"
-#include "domains/systems/output_text.h"
 #include "domains/systems/rng.h"
 #include "domains/systems/string_formatter.h"
 #include "domains/systems/text_snippets.h"
 #include "domains/systems/translations.h"
-#include "domains/systems/units.h"
 enum class cata_variant_type : int;
 
 

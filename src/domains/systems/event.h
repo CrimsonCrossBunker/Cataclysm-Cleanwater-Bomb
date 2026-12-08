@@ -706,6 +706,6 @@ template<> struct event_spec<event_type::triggers_alarm> : event_spec_character 
 
 } // namespace cata
 
-#include "domains/systems/event_hdr_class.h"
+#include "domains/systems/event_hdr_class.h" // IWYU pragma: export
 
 #endif // CATA_SRC_EVENT_H

@@ -240,6 +240,16 @@ bool invoke_technique_combat_predicate(
     return result.get<bool>();
 }
 
+static bool is_grabbed_player_actor( const Character &character )
+{
+    const bool player_actor = character.script_actor_kind() == "avatar" ||
+                              character.has_native_player_control() ||
+                              ( character.world() != nullptr &&
+                                character.world()->controls() != nullptr &&
+                                character.world()->controls()->controlled( character ) );
+    return player_actor && character.get_grab_type() != object_type::NONE;
+}
+
 std::optional<bool> invoke_technique_condition_handler(
     const std::string_view technique_id, const std::string_view mod_id,
     const std::string_view handler_id, const Character &character,
@@ -277,11 +287,7 @@ std::optional<bool> invoke_technique_condition_handler(
     payload["activity_active"] = !character.mind().activity.is_null();
     payload["activity_id"] = character.mind().activity.is_null() ? std::string() :
                              character.mind().activity.id().str();
-    payload["grabbed"] = ( character.world() != nullptr &&
-                           character.world()->controls() != nullptr ? character.world()->controls()->controlled(
-                               character ) : ( character.script_actor_kind() == "avatar" ||
-                                   character.has_native_player_control() ) ) &&
-                         character.get_grab_type() != object_type::NONE;
+    payload["grabbed"] = is_grabbed_player_actor( character );
     payload["auto_moving"] = character.is_auto_moving();
     payload["hauling"] = character.is_hauling();
     payload["in_vehicle"] = character.body_state().in_vehicle;

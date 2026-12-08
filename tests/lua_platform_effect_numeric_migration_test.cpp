@@ -21,6 +21,7 @@
 #include "avatar.h"
 #include "domains/character/bodypart.h"
 #include "cata_catch.h"
+#include "game.h"
 #include "domains/systems/cata_scope_helpers.h"
 #include "domains/character/character.h"
 #include "domains/character/character_id.h"
@@ -376,7 +377,13 @@ TEST_CASE( "lua_platform_dynamic_effect_numeric_matches_native_talk_effect",
     } );
 
     avatar alpha;
+    if( g != nullptr ) {
+        alpha.bind_world( &g->runtime() );
+    }
     npc beta;
+    if( g != nullptr ) {
+        beta.bind_world( &g->runtime() );
+    }
     alpha.normalize();
     beta.normalize();
     ccb::domains::character::setID( alpha,  character_id( 7931 ), true );
@@ -386,6 +393,9 @@ TEST_CASE( "lua_platform_dynamic_effect_numeric_matches_native_talk_effect",
         platform::retire_npc_handle_identity( beta );
     } );
     dialogue conversation( get_talker_for( alpha ), get_talker_for( beta ) );
+    if( g != nullptr ) {
+        conversation.bind_world( &g->runtime() );
+    }
 
     std::vector<talk_effect_t> native_effects;
     native_effects.reserve( effect_cases.size() );

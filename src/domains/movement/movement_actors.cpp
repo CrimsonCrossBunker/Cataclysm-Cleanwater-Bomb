@@ -1,6 +1,5 @@
 #include "domains/movement/movement_system.h"
 
-#include <algorithm>
 #include <cmath>
 #include <string>
 
@@ -12,7 +11,6 @@
 #include "domains/creatures/creature_tracker.h"
 #include "domains/game/game_internal.h"
 #include "domains/systems/enums.h"
-#include "domains/items/flag.h"
 #include "domains/map/gates.h"
 #include "domains/map/map.h"
 #include "domains/systems/messages.h"
@@ -26,7 +24,6 @@
 #include "domains/systems/translations.h"
 #include "domains/systems/units.h"
 #include "domains/vehicles/vpart_position.h"
-#include "domains/vehicles/vpart_range.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/map/map_destruction_ops.h"
 #include "domains/map/map_fields_scent_ops.h"

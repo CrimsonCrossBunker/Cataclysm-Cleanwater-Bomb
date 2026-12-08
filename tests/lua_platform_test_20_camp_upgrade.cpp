@@ -35,7 +35,7 @@ TEST_CASE( "lua_platform_upgrade_commit_state_unknown_for_partial_or_unloaded_ta
     const tripoint_abs_omt position{ 170, 170, 0 };
     overmap_buffer.ter_set( position, oter_id( "field" ) );
 
-    basecamp camp( "Upgrade Commit State Camp", position );
+    basecamp camp( "Upgrade Commit State Camp", position, &g->runtime() );
     camp.set_owner( owner );
     camp.define_camp( position, "faction_base_bare_bones_basecamp_0", false );
 
@@ -188,7 +188,7 @@ TEST_CASE( "lua_platform_upgrade_owner_transition_is_idempotent",
     const tripoint_abs_omt expansion_position{ 173, 172, 0 };
     overmap_buffer.ter_set( expansion_position, oter_id( "field" ) );
 
-    basecamp camp( "Idempotent Upgrade Owner Camp", camp_position );
+    basecamp camp( "Idempotent Upgrade Owner Camp", camp_position, &g->runtime() );
     camp.set_owner( old_owner );
     std::string error;
     basecamp_platform_expansion expansion;

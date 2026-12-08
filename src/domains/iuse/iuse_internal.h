@@ -2,19 +2,19 @@
 #ifndef CATA_SRC_DOMAINS_IUSE_IUSE_INTERNAL_H
 #define CATA_SRC_DOMAINS_IUSE_IUSE_INTERNAL_H
 
-#include <optional>
-#include <string>
-#include <string_view>
-#include <unordered_map>
-#include <unordered_set>
-#include <utility>
-#include <vector>
+#include <optional> // IWYU pragma: export
+#include <string> // IWYU pragma: export
+#include <string_view> // IWYU pragma: export
+#include <unordered_map> // IWYU pragma: export
+#include <unordered_set> // IWYU pragma: export
+#include <utility> // IWYU pragma: export
+#include <vector> // IWYU pragma: export
 
-#include "domains/systems/coordinates.h"
-#include "domains/items/item_location.h"
-#include "domains/systems/ret_val.h"
-#include "domains/systems/type_id.h"
-#include "domains/systems/units.h"
+#include "domains/systems/coordinates.h" // IWYU pragma: export
+#include "domains/items/item_location.h" // IWYU pragma: export
+#include "domains/systems/ret_val.h" // IWYU pragma: export
+#include "domains/systems/type_id.h" // IWYU pragma: export
+#include "domains/systems/units.h" // IWYU pragma: export
 
 class Character;
 class Creature;

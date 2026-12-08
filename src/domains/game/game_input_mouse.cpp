@@ -6,19 +6,14 @@
 #include "domains/game/world_ops.h"
 
 #include <algorithm>
-#include <array>
-#include <chrono>
-#include <climits>
 #include <optional>
 #include <string>
-#include <utility>
 #include <vector>
 
 #include "domains/game/action.h"
 #include "activities/activity_actor_definitions.h"
 #include "activities/activity_item_handling.h"
 #include "activities/activity_type.h"
-#include "core/android_ui_mode.h"
 #include "domains/character/avatar_action.h"
 #include "domains/character/bionics.h"
 #include "domains/crafting/butchery.h"
@@ -27,17 +22,12 @@
 #include "domains/computer/computer.h"
 #include "domains/systems/coordinates.h"
 #include "domains/creatures/creature_tracker.h"
-#include "domains/map/cuboid_rectangle.h"
 #include "domains/map/current_map.h"
 #include "domains/combat/damage.h"
 #include "domains/systems/debug.h"
-#include "domains/systems/debug_capture.h"
 #include "domains/systems/debug_menu.h"
-#include "domains/character/diary.h"
 #include "domains/systems/enums.h"
-#include "domains/systems/event.h"
 #include "domains/systems/event_bus.h"
-#include "domains/systems/flexbuffer_json-inl.h"
 #include "domains/items/game_inventory.h"
 #include "domains/map/gates.h"
 #include "domains/iexamine/iexamine.h"
@@ -52,12 +42,9 @@
 #include "domains/iuse/iuse_actor.h"
 #include "domains/systems/json.h"
 #include "domains/map/level_cache.h"
-#include "domains/map/line.h"
-#include "domains/systems/loading_ui.h"
 #include "domains/systems/magic.h"
 #include "domains/systems/magic_enchantment.h"
 #include "domains/map/map.h"
-#include "domains/map/map_iterator.h"
 #include "domains/map/map_selector.h"
 #include "domains/map/map_viewpoint.h"
 #include "domains/map/mapbuffer.h"
@@ -68,8 +55,6 @@
 #include "domains/creatures/mtype.h"
 #include "domains/worldgen/north_america.h"
 #include "domains/worldgen/omdata.h"
-#include "domains/systems/options.h"
-#include "domains/systems/output_text.h"
 #include "domains/worldgen/overmap.h"
 #include "domains/worldgen/overmap_ui.h"
 #include "domains/systems/overmapbuffer.h"
@@ -78,7 +63,6 @@
 #include "activities/player_activity.h"
 #include "domains/map/power_network.h"
 #include "domains/systems/rng.h"
-#include "domains/systems/safe_reference.h"
 #include "domains/systems/safemode_ui.h"
 #include "domains/creatures/scent_map.h"
 #include "domains/systems/sounds.h"
@@ -101,7 +85,6 @@
 #include "domains/game/worldfactory.h"
 #include "domains/character/char_movement_ops.h"
 #include "sim/prompts/vehicle_map_prompt_port.h"
-#include "sim/prompts/gameplay_prompt_port.h"
 #if defined(__ANDROID__)
 #endif
 

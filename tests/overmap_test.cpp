@@ -163,7 +163,7 @@ TEST_CASE( "overmap_location_flags_match_terrain_flags", "[overmap][flags]" )
 
 TEST_CASE( "set_and_get_overmap_scents", "[overmap]" )
 {
-    std::unique_ptr<overmap> test_overmap = std::make_unique<overmap>( point_abs_om() );
+    std::unique_ptr<overmap> test_overmap = std::make_unique<overmap>( overmap_buffer, point_abs_om() );
 
     // By default there are no scents set.
     for( int x = 0; x < 180; ++x ) {
@@ -356,7 +356,7 @@ TEST_CASE( "mutable_overmap_placement", "[overmap][slow]" )
     for( int j = 0; j < num_overmaps; ++j ) {
         // overmap objects are really large, so we don't want them on the
         // stack.  Use unique_ptr and put it on the heap
-        std::unique_ptr<overmap> om = std::make_unique<overmap>( point_abs_om::zero );
+        std::unique_ptr<overmap> om = std::make_unique<overmap>( overmap_buffer, point_abs_om::zero );
         om_direction::type dir = om_direction::type::north;
 
         int successes = 0;
@@ -962,7 +962,7 @@ TEST_CASE( "highway_connections_default_to_invalid", "[overmap][highway]" )
     REQUIRE( found );
 
     // Heap-allocated because overmap's map_layer arrays overflow the stack.
-    auto om = std::make_unique<overmap>( pos );
+    auto om = std::make_unique<overmap>( overmap_buffer, pos );
     const auto &conns = overmap_test_helper::get_highway_connections( *om );
     for( int i = 0; i < 4; i++ ) {
         CAPTURE( i );
@@ -983,9 +983,9 @@ TEST_CASE( "highway_neighbor_missing_connections_no_crash", "[overmap][highway]"
         tripoint_om_omt( OMAPX / 2, 0, 0 ), tripoint_om_omt( OMAPX - 1, OMAPY / 2, 0 ),
         tripoint_om_omt( OMAPX / 2, OMAPY - 1, 0 ), tripoint_om_omt( 0, OMAPY / 2, 0 )
     };
-    auto victim = std::make_unique<overmap>( point_abs_om::zero );
-    auto broken_neighbor = std::make_unique<overmap>( point_abs_om::zero );
-    auto valid_neighbor = std::make_unique<overmap>( point_abs_om::zero );
+    auto victim = std::make_unique<overmap>( overmap_buffer, point_abs_om::zero );
+    auto broken_neighbor = std::make_unique<overmap>( overmap_buffer, point_abs_om::zero );
+    auto valid_neighbor = std::make_unique<overmap>( overmap_buffer, point_abs_om::zero );
     std::array<tripoint_om_omt, 4> broken_connections;
     broken_connections.fill( missing_connection );
     overmap_test_helper::set_highway_connections( *broken_neighbor, broken_connections );
@@ -1129,7 +1129,7 @@ TEST_CASE( "railroad_stations_join_the_network", "[.][overmap][railroads]" )
     CAPTURE( id.str(), direction );
     REQUIRE( id.is_valid() );
     REQUIRE( overmap_connection_local_railroad.is_valid() );
-    auto om = std::make_unique<overmap>( point_abs_om::zero );
+    auto om = std::make_unique<overmap>( overmap_buffer, point_abs_om::zero );
     fill_railroad_test_overmap( *om );
     const tripoint_om_omt origin( 60, 60, 0 );
     const city cit( point_om_omt( 100, 120 ), 4 );
@@ -1176,7 +1176,7 @@ TEST_CASE( "railroad_stations_join_the_network", "[.][overmap][railroads]" )
 TEST_CASE( "railroad_special_connection_skips_unreachable_track", "[.][overmap][railroads]" )
 {
     REQUIRE( overmap_connection_local_railroad.is_valid() );
-    auto om = std::make_unique<overmap>( point_abs_om::zero );
+    auto om = std::make_unique<overmap>( overmap_buffer, point_abs_om::zero );
     fill_railroad_test_overmap( *om );
     for( int x = 29; x <= 31; ++x ) {
         for( int y = 29; y <= 31; ++y ) {
@@ -1198,7 +1198,7 @@ TEST_CASE( "railroad_special_connection_skips_unreachable_track", "[.][overmap][
 
 TEST_CASE( "special_road_connections_keep_their_city_target", "[overmap][connections]" )
 {
-    auto om = std::make_unique<overmap>( point_abs_om::zero );
+    auto om = std::make_unique<overmap>( overmap_buffer, point_abs_om::zero );
     fill_railroad_test_overmap( *om );
     const tripoint_om_omt entrance( 40, 40, 0 );
     const point_om_omt target( 70, 70 );
@@ -1238,7 +1238,7 @@ static const string_id<map_data_summary> map_data_summary_full_omt( "full_omt" )
 
 TEST_CASE( "default_OMT_is_passable", "[hordes][overmap][map_data]" )
 {
-    std::unique_ptr<overmap> test_overmap = std::make_unique<overmap>( point_abs_om() );
+    std::unique_ptr<overmap> test_overmap = std::make_unique<overmap>( overmap_buffer, point_abs_om() );
     // Pick an arbitrary OMT.weapname_
     tripoint_om_omt arbitrary_omt{ rng( 0, 179 ), rng( 0, 179 ), 0 };
     CAPTURE( test_overmap->ter( arbitrary_omt ) );

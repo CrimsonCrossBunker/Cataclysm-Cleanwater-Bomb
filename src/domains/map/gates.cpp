@@ -5,7 +5,6 @@
 #include <array>
 #include <functional>
 #include <iterator>
-#include <memory>
 #include <optional>
 #include <string_view>
 #include <vector>
@@ -22,7 +21,6 @@
 #include "domains/systems/generic_factory.h"
 #include "domains/iexamine/iexamine.h"
 #include "domains/items/itype.h"
-#include "domains/map/line.h"
 #include "sim/scripting/domain_content_registries.h"
 #include "domains/map/map.h"
 #include "domains/map/mapdata.h"

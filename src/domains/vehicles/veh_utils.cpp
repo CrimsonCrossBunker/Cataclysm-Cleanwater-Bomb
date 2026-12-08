@@ -6,9 +6,7 @@
 #include <cstdint>
 #include "domains/systems/color.h"
 #include <functional>
-#include <list>
 #include <map>
-#include <memory>
 #include "domains/systems/type_id.h"
 #include <utility>
 #include <vector>
@@ -27,7 +25,6 @@
 #include "item.h"
 #include "domains/items/item_location.h"
 #include "domains/map/map.h"
-#include "domains/systems/memory_fast.h"
 #include "domains/character/player_control.h"
 #include "domains/map/point.h"
 #include "domains/crafting/requirements.h"

@@ -11,7 +11,6 @@
 #include "domains/systems/enums.h"
 #include "domains/items/flag.h"
 #include "domains/systems/json.h"
-#include "domains/map/line.h"
 #include "domains/map/map.h"
 #include "domains/map/map_selector.h"
 #include "domains/map/mapdata.h"

@@ -2,23 +2,17 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
-#include <functional>
 #include <initializer_list>
-#include <iterator>
 #include <optional>
 #include <string>
-#include <string_view>
 #include <unordered_map>
 #include <unordered_set>
-#include <utility>
 #include <vector>
 
 #include "domains/worldgen/city.h"
 #include "domains/systems/common_types.h"
 #include "domains/systems/coordinates.h"
-#include "domains/map/cuboid_rectangle.h"
 #include "domains/systems/debug.h"
-#include "domains/map/flood_fill.h"
 #include "domains/map/line.h"
 #include "domains/map/map_iterator.h"
 #include "domains/map/map_scale_constants.h"
@@ -33,8 +27,6 @@
 #include "domains/map/point.h"
 #include "domains/worldgen/regional_settings.h"
 #include "domains/systems/rng.h"
-#include "sim/world/world_runtime.h"
-#include "domains/map/simple_pathfinding.h"
 #include "domains/systems/text_snippets.h"
 #include "domains/systems/type_id.h"
 

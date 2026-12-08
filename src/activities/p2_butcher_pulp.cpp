@@ -21,7 +21,6 @@
 #include "domains/map/mapdata.h"
 #include "domains/systems/messages.h"
 #include "domains/creatures/mtype.h"
-#include "domains/systems/output_text.h"
 #include "activities/player_activity.h"
 #include "domains/character/player_control.h"
 #include "domains/crafting/requirements.h"

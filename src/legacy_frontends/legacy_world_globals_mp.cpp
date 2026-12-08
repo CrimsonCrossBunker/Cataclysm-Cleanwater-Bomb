@@ -19,6 +19,7 @@
 #include "domains/systems/json.h"
 #include "scripting/lua_platform/lua_platform_loader.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
+#include "scripting/lua_platform/lua_platform_handle.h"
 #include "scripting/lua_platform/lua_platform_runtime.h"
 #include "scripting/lua_platform/lua_platform_weather.h"
 #endif
@@ -74,8 +75,24 @@ void runtime_world_ready( bool new_game, const std::function<void()> &finish_nat
 {
     runtime_world_ready( new_game, g != nullptr ? &g->runtime() : nullptr, finish_native_load );
 }
+game_handle_runtime_owner_ptr make_game_handle_runtime_owner()
+{
+    return make_game_handle_runtime_owner( g != nullptr ? &g->runtime() : nullptr );
+}
 #endif // CATA_ENABLE_LUA_PLATFORM
 
+bool apply_prepared_content( std::string &error )
+{
+    return apply_prepared_content( error, g != nullptr ? &g->runtime() : nullptr );
+}
+void commit_prepared_mods()
+{
+    commit_prepared_mods( g != nullptr ? &g->runtime() : nullptr );
+}
+void protect_baseline_session_for_tests()
+{
+    protect_baseline_session_for_tests( g != nullptr ? &g->runtime() : nullptr );
+}
 void on_world_ready( bool new_game, const std::function<void()> &finish_native_load )
 {
     on_world_ready( new_game, g != nullptr ? &g->runtime() : nullptr, finish_native_load );

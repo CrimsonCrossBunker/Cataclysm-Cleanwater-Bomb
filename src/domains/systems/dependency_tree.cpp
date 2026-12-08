@@ -3,7 +3,6 @@
 #include "domains/systems/type_id.h"
 #include <algorithm>
 #include <array>
-#include <ostream>
 #include <set>
 #include <string>
 #include <utility>

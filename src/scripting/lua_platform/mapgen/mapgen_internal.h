@@ -2,26 +2,26 @@
 #ifndef CATA_SRC_SCRIPTING_LUA_PLATFORM_MAPGEN_MAPGEN_INTERNAL_H
 #define CATA_SRC_SCRIPTING_LUA_PLATFORM_MAPGEN_MAPGEN_INTERNAL_H
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <stdexcept>
-#include <string>
-#include <string_view>
-#include <utility>
-#include <vector>
+#include <array> // IWYU pragma: export
+#include <cstddef> // IWYU pragma: export
+#include <cstdint> // IWYU pragma: export
+#include <optional> // IWYU pragma: export
+#include <stdexcept> // IWYU pragma: export
+#include <string> // IWYU pragma: export
+#include <string_view> // IWYU pragma: export
+#include <utility> // IWYU pragma: export
+#include <vector> // IWYU pragma: export
 
-#include "domains/map/clzones.h"
-#include "domains/systems/coordinates.h"
-#include "domains/worldgen/mapgen.h"
-#include "domains/worldgen/mapgen_functions.h"
-#include "scripting/lua_platform/lua_platform_sol.h"
-#include "domains/map/map_scale_constants.h"
-#include "domains/systems/memory_fast.h"
-#include "domains/npc/npc.h"
-#include "domains/map/point.h"
-#include "domains/systems/type_id.h"
+#include "domains/map/clzones.h" // IWYU pragma: export
+#include "domains/systems/coordinates.h" // IWYU pragma: export
+#include "domains/worldgen/mapgen.h" // IWYU pragma: export
+#include "domains/worldgen/mapgen_functions.h" // IWYU pragma: export
+#include "scripting/lua_platform/lua_platform_sol.h" // IWYU pragma: export
+#include "domains/map/map_scale_constants.h" // IWYU pragma: export
+#include "domains/systems/memory_fast.h" // IWYU pragma: export
+#include "domains/npc/npc.h" // IWYU pragma: export
+#include "domains/map/point.h" // IWYU pragma: export
+#include "domains/systems/type_id.h" // IWYU pragma: export
 
 class mapgendata;
 

@@ -2,7 +2,7 @@
 #ifndef CATA_SRC_CREATURE_HDR_HOOKS_H
 #define CATA_SRC_CREATURE_HDR_HOOKS_H
 
-#include "domains/creatures/creature_hdr_types.h"
+#include "domains/creatures/creature_hdr_types.h" // IWYU pragma: export
 
 /**
  * Default no-op virtual hooks implemented selectively by Creature subclasses.

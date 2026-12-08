@@ -700,6 +700,7 @@ TEST_CASE( "door_intents_ignore_attached_client_mutations", "[gates][multiplayer
 {
     clear_avatar();
     clear_map_without_vision();
+    get_avatar().setpos( get_map(), tripoint_bub_ms( 50, 50, 0 ) );
     cata_mp::world_session &session = g->multiplayer_session();
     session.reset();
     const on_out_of_scope cleanup( [&]() {

@@ -4,7 +4,6 @@
 #include <optional>
 #include <set>
 #include <string>
-#include <utility>
 
 #include "domains/systems/coordinates.h"
 #include "domains/systems/flat_set.h" // IWYU pragma: keep

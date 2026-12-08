@@ -1,7 +1,6 @@
 #include "domains/items/item_group.h"
 
 #include <algorithm>
-#include <functional>
 #include <iterator>
 #include <set>
 #include <string>
@@ -11,14 +10,11 @@
 
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_assert.h"
-#include "domains/systems/cata_scope_helpers.h"
 #include "domains/systems/cata_utility.h"
 #include "domains/systems/debug.h"
 #include "domains/systems/enum_traits.h"
 #include "domains/systems/enums.h"
 #include "domains/items/flag.h"
-#include "domains/systems/flexbuffer_json.h"
-#include "domains/systems/generic_factory.h"
 #include "domains/game/init.h"
 #include "domains/items/item_components.h"
 #include "domains/items/item_contents.h"
@@ -26,15 +22,12 @@
 #include "domains/items/item_pocket.h"
 #include "domains/items/itype.h"
 #include "domains/iuse/iuse.h"
-#include "domains/iuse/iuse_actor.h"
 #include "domains/systems/math_parser_diag_value.h"
 #include "domains/worldgen/north_america.h"
 #include "domains/systems/options.h"
 #include "domains/items/pocket_type.h"
 #include "domains/items/relic.h"
-#include "domains/systems/ret_val.h"
 #include "domains/systems/rng.h"
-#include "domains/systems/string_formatter.h"
 #include "domains/systems/type_id.h"
 #include "domains/systems/units.h"
 #include "domains/items/item_combat_ops.h"

@@ -316,6 +316,7 @@ void save_activity( Character &who )
     JsonOut out( encoded );
     who.mind().activity.serialize( out );
     JsonValue value = json_loader::from_string( encoded.str() );
+    value.bind_world( &g->runtime() );
     player_activity restored;
     restored.deserialize( value.get_object() );
     who.mind().activity = std::move( restored );
@@ -1794,7 +1795,7 @@ TEST_CASE( "current_item_replica_preserves_zero_charges_and_timers",
            "[multiplayer][item_turn]" )
 {
     reload_fixture fixture;
-    item ammo( itype_id( "556" ), calendar::turn, 5 );
+    item ammo( itype_id( "556" ), calendar::turn, 5, &g->runtime() );
     ammo.charges = 0;
     ammo.active = true;
     ammo.item_counter = 7;
@@ -1819,7 +1820,7 @@ TEST_CASE( "current_item_replica_preserves_zero_charges_and_timers",
 
     CHECK_THROWS_AS( item::from_current_state( json_loader::from_string(
                 R"({"typeid":"556","uid":0})" ).get_object() ), JsonError );
-    item rock( itype_id( "rock" ) );
+    item rock( itype_id( "rock" ), calendar::turn, -1, &g->runtime() );
     rock.charges = -1;
     const std::string rock_wire = encode( rock );
     CHECK( rock.charges == -1 );
@@ -1831,9 +1832,9 @@ TEST_CASE( "current_item_replica_preserves_zero_charges_and_timers",
     legacy.deserialize( json_loader::from_string( wire ).get_object() );
     CHECK( legacy.charges > 0 );
 
-    item bag( itype_id( "backpack" ) );
+    item bag( itype_id( "backpack" ), calendar::turn, -1, &g->runtime() );
     REQUIRE( bag.put_in( ammo, pocket_type::CONTAINER ).success() );
-    item cable( itype_id( "power_cord" ) );
+    item cable( itype_id( "power_cord" ), calendar::turn, -1, &g->runtime() );
     ccb::domains::items::link( cable ).last_processed = calendar::turn - 17_turns;
     REQUIRE( bag.put_in( cable, pocket_type::CONTAINER ).success() );
     const std::string nested = encode( bag );
@@ -2858,6 +2859,7 @@ TEST_CASE( "construction_site_save_preserves_identity_and_loads_legacy_layout",
     // Two legacy entries exercise the optional metadata delimiter between sites.
     const JsonValue legacy = json_loader::from_string(
                                  R"([0,1,0,5000000,"constr_pit_shallow",[],2,3,0,0,"constr_wall_half",[]])" );
+    legacy.bind_world( &g->runtime() );
     original.load( legacy, "partial_constructions", 0 );
     REQUIRE( original.partial_constructions.size() == 2 );
     const tripoint_sm_ms first( 0, 1, 0 );
@@ -2872,6 +2874,7 @@ TEST_CASE( "construction_site_save_preserves_identity_and_loads_legacy_layout",
     original.store( out );
     out.end_object();
     JsonValue saved = json_loader::from_string( stream.str() );
+    saved.bind_world( &g->runtime() );
     const JsonObject object = saved.get_object();
     object.allow_omitted_members();
     submap restored;
@@ -3816,6 +3819,7 @@ TEST_CASE( "bionic_identity_is_not_recycled_after_character_restore", "[mp_bioni
     const JsonObject data = json_loader::from_string( saved.str() ).get_object();
     if( mode == "save" ) {
         npc restored;
+        restored.bind_world( &g->runtime() );
         restored.deserialize( data );
         CHECK( restored.add_bionic( id ) > uid );
         return;
@@ -4533,6 +4537,7 @@ TEST_CASE( "martial_preferences_are_owned_replay_safe_and_survive_save", "[mp_ma
     JsonOut out( saved );
     remote.serialize( out );
     npc restored;
+    restored.bind_world( &g->runtime() );
     restored.deserialize( json_loader::from_string( saved.str() ).get_object() );
     REQUIRE( restored.progression().martial_arts_data->auto_style );
     REQUIRE( restored.progression().martial_arts_data->keep_hands_free );
@@ -6508,6 +6513,7 @@ TEST_CASE( "owned_autopilot_follow_uses_operator_startup_and_persists_target",
     JsonOut out( encoded );
     target.serialize( out );
     vehicle restored( vproto_id( "" ) );
+    restored.bind_world( &g->runtime() );
     restored.deserialize( json_loader::from_string( encoded.str() ).get_object() );
     CHECK( restored.following_character == who.getID() );
     CHECK( ccb::domains::vehicles::autopilot::get_follow_target( restored ) == &who );
@@ -6701,6 +6707,7 @@ TEST_CASE( "owned_autopilot_patrol_uses_initiating_faction_zones_and_survives_sa
     JsonOut out( encoded );
     target.serialize( out );
     vehicle restored( vproto_id( "" ) );
+    restored.bind_world( &g->runtime() );
     restored.deserialize( json_loader::from_string( encoded.str() ).get_object() );
     CHECK( restored.patrol_faction == who.get_faction()->id );
     ccb::domains::vehicles::autopilot::autopilot_patrol( target,  &here );
@@ -8330,6 +8337,7 @@ TEST_CASE( "legacy_actorless_liquid_save_still_executes_its_native_transfer",
     JsonOut out( encoded );
     who.mind().activity.serialize( out );
     JsonValue value = json_loader::from_string( encoded.str() );
+    value.bind_world( &g->runtime() );
     player_activity restored;
     restored.deserialize( value.get_object() );
     who.mind().activity = std::move( restored );
@@ -8350,7 +8358,7 @@ vehicle_control_selection heating_choice( Character &who, vehicle &target,
     REQUIRE( who.wear_item( item( itype_id( "backpack" ) ), false ).has_value() );
     const int part = install_test_appliance( who, target, "veh_tools_kitchen" );
     auto &tools = target.get_tools( target.part( part ) );
-    tools.emplace_back( itype_id( tool ), calendar::turn );
+    tools.emplace_back( itype_id( tool ), calendar::turn, -1, &g->runtime() );
     ccb::domains::vehicles::power_grid::discharge_battery( target,  get_map(), INT_MAX );
     ccb::domains::vehicles::power_grid::charge_battery( target,  get_map(), 10000 );
     auto choice = control_choice( who, target, "heating" );
@@ -8452,7 +8460,8 @@ TEST_CASE( "mounted_heating_cancels_without_loss_when_inputs_or_access_change",
     }
     SECTION( "installed tool replaced" ) {
         target.get_tools( target.part( index ) ).clear();
-        target.get_tools( target.part( index ) ).emplace_back( itype_id( "hotplate" ) );
+        target.get_tools( target.part( index ) ).emplace_back(
+            itype_id( "hotplate" ), calendar::turn, -1, &g->runtime() );
     }
     SECTION( "operator moved away" ) {
         who.setpos( get_map(), who.pos_bub() + tripoint_rel_ms( 5, 0, 0 ) );
@@ -8604,6 +8613,7 @@ TEST_CASE( "legacy_portable_heating_actor_still_loads_and_finishes",
     JsonOut out( encoded );
     who.mind().activity.serialize( out );
     JsonValue value = json_loader::from_string( encoded.str() );
+    value.bind_world( &g->runtime() );
     player_activity restored;
     restored.deserialize( value.get_object() );
     REQUIRE( dynamic_cast<heat_activity_actor *>( restored.actor.get() ) );
@@ -8750,7 +8760,7 @@ vehicle_control_selection mounted_repair_choice( Character &who, vehicle &target
 {
     const int part = install_test_appliance( who, target, "veh_tools_workshop" );
     auto &tools = target.get_tools( target.part( part ) );
-    tools.emplace_back( type );
+    tools.emplace_back( type, calendar::turn, -1, &g->runtime() );
     ccb::domains::vehicles::power_grid::discharge_battery( target,  get_map(), INT_MAX );
     ccb::domains::vehicles::power_grid::charge_battery( target,  get_map(), 10000 );
     auto result = control_choice( who, target, "repair" );
@@ -8971,7 +8981,8 @@ TEST_CASE( "mounted_repair_rechecks_hardware_access_and_materials_before_attempt
         for( const vpart_reference &part : car.get_all_parts() ) {
             if( part.part().get_base().uid().get_value() == selected.repair->part ) {
                 car.get_tools( part.part() ).clear();
-                car.get_tools( part.part() ).emplace_back( itype_id( "test_owned_repair_tool" ) );
+                car.get_tools( part.part() ).emplace_back(
+                    itype_id( "test_owned_repair_tool" ), calendar::turn, -1, &g->runtime() );
                 break;
             }
         }
@@ -9044,6 +9055,7 @@ TEST_CASE( "actorless_legacy_repair_still_loads_and_completes",
     JsonOut out( encoded );
     legacy.serialize( out );
     JsonValue value = json_loader::from_string( encoded.str() );
+    value.bind_world( &g->runtime() );
     player_activity restored;
     restored.deserialize( value.get_object() );
     REQUIRE( restored.id() == activity_id( "ACT_REPAIR_ITEM" ) );
@@ -9156,7 +9168,7 @@ namespace
 {
 item empty_station_tool()
 {
-    item tool( itype_id( "welder" ) );
+    item tool( itype_id( "welder" ), calendar::turn, -1, &g->runtime() );
     ccb::domains::items::clear_items( tool );
     tool.set_damage( itype::damage_scale );
     tool.set_var( "station_test_owner", "remote" );
@@ -9356,7 +9368,8 @@ TEST_CASE( "vehicle_tool_menu_does_not_eject_items_before_an_explicit_detach",
     avatar &who = get_avatar();
     vehicle &target = electronic_vehicle( who );
     const int station = install_test_appliance( who, target, "veh_tools_workshop" );
-    target.get_tools( target.part( station ) ).emplace_back( itype_id( "rock" ) );
+    target.get_tools( target.part( station ) ).emplace_back(
+        itype_id( "rock" ), calendar::turn, -1, &g->runtime() );
     const int64_t identity = target.get_tools( target.part( station ) ).front().uid().get_value();
     veh_menu menu( target, "toolstation" );
     ccb::domains::vehicles::interaction::build_interact_menu( target,  menu, &get_map(), get_map().get_bub( target.abs_part_pos(
@@ -9395,7 +9408,8 @@ TEST_CASE( "mounted_towels_clean_only_the_operator_and_do_not_repeat_requests",
     const int part = install_test_appliance( who, target,
         installed ? "veh_tools_kitchen" : "towel_hanger" );
     if( installed ) {
-        target.get_tools( target.part( part ) ).emplace_back( itype_id( "towel" ) );
+        target.get_tools( target.part( part ) ).emplace_back(
+            itype_id( "towel" ), calendar::turn, -1, &g->runtime() );
     }
     auto choice = instant_tool_choice( who, target, part );
     CHECK( ( choice.tool_use->installed_tool != 0 ) == installed );
@@ -9575,7 +9589,8 @@ vehicle_control_selection mounted_saw_choice( Character &who, vehicle &car,
         const std::string &type = "reciprocating_saw" )
 {
     const int part = install_test_appliance( who, car, "veh_tools_workshop" );
-    car.get_tools( car.part( part ) ).emplace_back( itype_id( type ) );
+    car.get_tools( car.part( part ) ).emplace_back(
+        itype_id( type ), calendar::turn, -1, &g->runtime() );
     auto choice = control_choice( who, car, "tool_use" );
     choice.position = car.abs_part_pos( car.part( part ) );
     const auto source = capture_mounted_tool( car, choice.position, itype_id( type ), "HACKSAW" );
@@ -9654,7 +9669,7 @@ TEST_CASE( "owned_sawing_cancels_stale_hardware_and_changed_targets_without_char
                 } else {
                     auto &tools = car.get_tools( part.part() );
                     tools.clear();
-                    tools.emplace_back( itype_id( "reciprocating_saw" ) );
+                    tools.emplace_back( itype_id( "reciprocating_saw" ), calendar::turn, -1, &g->runtime() );
                 }
                 break;
             }
@@ -9809,6 +9824,7 @@ TEST_CASE( "legacy_saw_saves_acquire_owned_sources_and_resume_saved_progress",
     out.member( "moves_left", 500 );
     out.end_object();
     JsonValue value = json_loader::from_string( stream.str() );
+    value.bind_world( &g->runtime() );
     const auto actor = hacksaw_activity_actor::deserialize( value );
     who.mind().activity = player_activity( *actor );
     who.mind().activity.moves_total = 1000;
@@ -12404,6 +12420,7 @@ TEST_CASE( "remote_book_discovery_survives_save_and_authoritative_projection",
         JsonOut out( saved );
         who.serialize( out );
         npc restored;
+        restored.bind_world( &g->runtime() );
         restored.deserialize( json_loader::from_string( saved.str() ).get_object() );
         CHECK( restored.Character::has_identified( book.typeId() ) );
         CHECK_FALSE( restored.Character::has_identified( itype_id( "child_book" ) ) );
@@ -12689,6 +12706,7 @@ TEST_CASE( "grab_state_belongs_to_the_character_and_survives_save_and_projection
     if( mode == "save" ) {
         who.serialize( out );
         npc restored;
+        restored.bind_world( &g->runtime() );
         restored.deserialize( json_loader::from_string( stream.str() ).get_object() );
         CHECK( restored.get_grab_type() == object_type::VEHICLE );
         CHECK( restored.body_state().grab_point == tripoint_rel_ms::east );
@@ -13070,12 +13088,14 @@ TEST_CASE( "continued_vehicle_drag_keeps_the_saved_vehicle_and_part_identity",
         veh = create();
     }
     SECTION( "a replacement part on the same vehicle" ) {
-        veh->part( held_part ).set_base( item( veh->part( held_part ).info().base_item ) );
+        veh->part( held_part ).set_base( item( veh->part( held_part ).info().base_item,
+                                               calendar::turn, -1, &g->runtime() ) );
     }
     SECTION( "the removed part is still waiting for cache cleanup" ) {
         veh->part( held_part ).removed = true;
     }
     npc restored;
+    restored.bind_world( &g->runtime() );
     restored.deserialize( json_loader::from_string( saved.str() ).get_object() );
     CHECK( ccb::domains::character::grab_generation( restored ) == generation );
     CHECK( ccb::domains::character::validate_grab( restored,  here ) == unchanged );

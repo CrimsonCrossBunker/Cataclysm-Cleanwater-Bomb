@@ -223,6 +223,7 @@ TEST_CASE( "npc_followers_keep_their_leader_across_reload_and_reconnect",
     JsonOut out( buffer );
     follower.serialize( out );
     npc loaded;
+    loaded.bind_world( follower.world() );
     loaded.deserialize( json_loader::from_string( buffer.str() ).get_object() );
     CHECK( loaded.follower_leader_id() == remote.getID() );
 

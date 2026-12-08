@@ -9,7 +9,6 @@
 
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_assert.h"
-#include "domains/map/map_iterator.h"
 #include "domains/map/map.h"
 #include "domains/map/map_scale_constants.h"
 #include "domains/worldgen/mapgen_functions.h"

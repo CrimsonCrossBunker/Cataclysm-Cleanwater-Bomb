@@ -92,9 +92,13 @@ monster &setup_mounted_weapon( avatar &player, const itype_id &weapon_type )
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
     const std::string runtime_mod = tec_mounted_charge->lua_platform_mod;
     if( !cata::lua_platform::detail::find_active_runtime( runtime_mod ) ) {
+        REQUIRE( world_generator != nullptr );
+        const mod_manager &manager = world_generator->get_mod_manager();
         const mod_id core( runtime_mod );
-        REQUIRE( core.is_valid() );
-        const MOD_INFORMATION &mod = *core;
+        REQUIRE( manager.has_mod( core ) );
+        const MOD_INFORMATION *const mod_ptr = manager.find_mod( core );
+        REQUIRE( mod_ptr != nullptr );
+        const MOD_INFORMATION &mod = *mod_ptr;
         const cata::lua_platform::mod_source source = {
             mod.ident.str(), mod.mod_root_path.get_unrelative_path(),
             mod.lua_platform_entry.get_unrelative_path()

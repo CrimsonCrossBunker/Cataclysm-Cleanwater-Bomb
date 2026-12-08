@@ -4,10 +4,8 @@
 #include <cstdlib>
 #include <functional>
 #include <initializer_list>
-#include <string>
 #include <string_view>
 #include <unordered_map>
-#include <utility>
 
 #include "domains/systems/cata_path.h"
 #include "domains/systems/cata_utility.h"

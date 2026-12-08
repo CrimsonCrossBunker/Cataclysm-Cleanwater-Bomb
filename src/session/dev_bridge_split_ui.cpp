@@ -1,32 +1,22 @@
 #define ASIO_STANDALONE
 #include "session/dev_bridge.h"
 
-#include <asio.hpp>
+#include <asio.hpp> // IWYU pragma: keep
+
 
 #include <algorithm>
 #include <atomic>
-#include <chrono>
-#include <cmath>
-#include <condition_variable>
 #include <cstdint>
 #include <deque>
 #include <fstream>
 #include <future>
 #include <iomanip>
-#include <limits>
-#include <list>
 #include <memory>
 #include <mutex>
-#include <optional>
 #include <random>
 #include <sstream>
 #include <string>
-#include <system_error>
-#include <thread>
-#include <type_traits>
-#include <unordered_set>
 #include <utility>
-#include <variant>
 #include <vector>
 
 #if defined(_WIN32)
@@ -48,15 +38,12 @@
 #include "domains/character/effect.h"
 #include "domains/systems/flexbuffer_json.h"
 #include "domains/game/sim_world.h"
-#include "protocol/command.h"
 #include "sim/world/command_dispatcher.h"
-#include "sim/world/world_mutation_log.h"
 #include "sim/world/world_runtime.h"
 #include "domains/systems/get_version.h"
 #include "domains/systems/input_enums.h"
 #include "domains/items/itype.h"
 #include "domains/systems/json.h"
-#include "domains/systems/json_loader.h"
 #include "scripting/lua_platform/lua_platform_loader.h"
 #include "domains/systems/messages.h"
 #include "domains/creatures/monster.h"
@@ -64,18 +51,10 @@
 #include "domains/character/mutation.h"
 #include "domains/systems/overmapbuffer.h"
 #include "domains/map/point.h"
-#include "protocol/commands.h"
-#include "protocol/handles.h"
-#include "protocol/inspect_schema.h"
-#include "protocol/play_commands.h"
-#include "protocol/world_view.h"
-#include "protocol/zeus_commands.h"
 #include "session/live_sim_session.h"
 #include "sim/prompts/prompt_types.h"
 #include "sim/prompts/gameplay_prompt_port.h"
 #include "sim/session/viewport_presentation_port.h"
-#include "domains/systems/type_id.h"
-#include "domains/systems/units.h"
 #include "domains/game/worldfactory.h"
 #include "domains/game/world_ops.h"
 #include "domains/items/item_pockets_ops.h"

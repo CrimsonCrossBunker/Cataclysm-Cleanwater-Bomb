@@ -1721,6 +1721,7 @@ TEST_CASE( "dialogue_opinions_belong_to_the_interlocutor", "[npc_talk][multiplay
     host_dialogue.actor( true )->add_debt( 900 );
 
     npc remote;
+    remote.bind_world( provider.world() );
     remote.normalize();
     ccb::domains::character::setID( remote,  character_id( 700001 ) );
     REQUIRE( remote.getID() != get_avatar().getID() );
@@ -1799,6 +1800,7 @@ TEST_CASE( "npc_opinion_writes_require_a_live_character_interlocutor",
     provider.op_of_u.owed = 123;
     monster target( mon_zombie );
     npc speaker;
+    speaker.bind_world( provider.world() );
     speaker.normalize();
     ccb::domains::character::setID( speaker,  character_id( 700091 ) );
     dialogue d;
@@ -1849,6 +1851,7 @@ TEST_CASE( "dialogue_trials_and_hostility_use_the_same_player_opinion", "[npc_ta
     provider.op_of_u.fear = 20;
     provider.op_of_u.anger = 25;
     npc remote;
+    remote.bind_world( provider.world() );
     remote.normalize();
     ccb::domains::character::setID( remote,  character_id( 700001 ) );
     dialogue remote_dialogue( get_talker_for( remote ), get_talker_for( provider ) );
@@ -1900,6 +1903,7 @@ TEST_CASE( "npc_opinions_keep_their_owners_across_save_and_reload",
     provider.serialize( out );
 
     npc restored;
+    restored.bind_world( provider.world() );
     restored.deserialize( json_loader::from_string( encoded.str() ).get_object() );
     CHECK( restored.opinion_of( host ).trust == 14 );
     CHECK( restored.opinion_of( remote ).trust == -3 );
@@ -1913,6 +1917,7 @@ TEST_CASE( "npc_opinions_keep_their_owners_across_save_and_reload",
     } );
     ccb::domains::character::setID( get_avatar(),  remote, true );
     npc replica;
+    replica.bind_world( provider.world() );
     replica.deserialize( json_loader::from_string( encoded.str() ).get_object() );
     const int replica_host_debt = replica.opinion_of( host ).owed;
     const int replica_remote_debt = replica.opinion_of( remote ).owed;
@@ -2604,6 +2609,7 @@ TEST_CASE( "dialogue_choice_rejects_mission_taken_by_another_player",
     get_missions().clear_all();
     npc &provider = create_test_talker();
     npc remote;
+    remote.bind_world( provider.world() );
     remote.normalize();
     ccb::domains::character::setID( remote,  character_id( 87433 ) );
     const on_out_of_scope cleanup( [&]() {

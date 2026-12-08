@@ -8,14 +8,12 @@
 #include <cstddef>
 #include <memory>
 #include <optional>
-#include <set>
 #include <utility>
 #include <vector>
 
 #include "domains/items/ammo_effect.h"
 #include "domains/systems/cached_options.h"
 #include "domains/systems/calendar.h"
-#include "domains/systems/cata_scope_helpers.h"
 #include "domains/character/character.h"
 #include "domains/character/character_action_guard.h"
 #include "domains/dialogue/condition.h"
@@ -33,7 +31,6 @@
 #include "item.h"
 #include "domains/items/item_location.h"
 #include "domains/items/itype.h"
-#include "domains/systems/json.h"
 #include "domains/iexamine/iexamine_internal.h"
 #include "domains/map/line.h"
 #include "protocol/command.h"
@@ -50,7 +47,6 @@
 #include "sim/world/world_session_hooks.h"
 #include "domains/creatures/monster.h"
 #include "domains/creatures/mtype.h"
-#include "domains/systems/output_text.h"
 #include "domains/worldgen/overmap_ui.h"
 #include "domains/systems/overmapbuffer.h"
 #include "domains/map/point.h"

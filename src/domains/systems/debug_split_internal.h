@@ -2,7 +2,7 @@
 #ifndef CATA_SRC_DEBUG_SPLIT_INTERNAL_H
 #define CATA_SRC_DEBUG_SPLIT_INTERNAL_H
 
-#include <string>
+#include <string> // IWYU pragma: export
 
 namespace ccb::internal::debug_split
 {

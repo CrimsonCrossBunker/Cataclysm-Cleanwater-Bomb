@@ -6,25 +6,15 @@
 #include <bitset>
 #include <cstdlib>
 #include <functional>
-#include <memory>
-#include <numeric>
 #include <optional>
-#include <queue>
-#include <set>
-#include <string>
 #include <utility>
 #include <vector>
 
 #include "domains/systems/cata_assert.h"
 #include "domains/systems/cata_utility.h"
 #include "domains/systems/coordinates.h"
-#include "domains/creatures/creature.h"
-#include "domains/combat/damage.h"
 #include "domains/systems/debug.h"
 #include "domains/game/world_ops.h"
-#include "domains/systems/enums.h"
-#include "domains/map/line.h"
-#include "domains/map/map_scale_constants.h"
 #include "domains/map/mapdata.h"
 #include "domains/systems/messages.h"
 #include "domains/map/maptile_fwd.h"
@@ -33,16 +23,13 @@
 #include "sim/world/world_runtime.h"
 #include "domains/map/submap.h"
 #include "domains/map/trap.h"
-#include "domains/vehicles/veh_type.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_progression_social_ops.h"
-#include "domains/map/map_destruction_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/map/map_vision_ops.h"
 #include "domains/map/map_world_ops.h"
-#include "domains/vehicles/vehicle_interaction_ops.h"
 #include "domains/vehicles/vehicle_kinematics.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
 

@@ -15,7 +15,6 @@
 #include <string_view>
 #include <vector>
 
-#include "domains/systems/output_text.h"
 
 json_error_output_colors_t json_error_output_colors = json_error_output_colors_t::unset;
 

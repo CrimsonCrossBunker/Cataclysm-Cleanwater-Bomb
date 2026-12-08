@@ -1,19 +1,14 @@
 #include "domains/vehicles/vehicle.h" // IWYU pragma: associated
 
 #include "domains/systems/calendar.h"
-#include "domains/character/character_id.h"
-#include "domains/systems/coordinates.h"
-#include "domains/map/point.h"
 #include "domains/systems/type_id.h"
 #include "domains/vehicles/vpart_position.h"
 
 #include <algorithm>
 #include <memory>
-#include <set>
 #include <string>
 
 #include "domains/items/ammo.h"
-#include "domains/creatures/creature_tracker.h"
 #include "domains/systems/debug.h"
 #include "domains/systems/enums.h"
 #include "domains/items/fault.h"
@@ -22,18 +17,13 @@
 #include "domains/vehicles/vehicle_part_split_internal.h"
 #include "domains/items/itype.h"
 #include "domains/map/mapdata.h"
-#include "domains/systems/messages.h"
 #include "domains/items/pocket_type.h"
 #include "domains/crafting/requirements.h"
-#include "domains/systems/ret_val.h"
-#include "sim/world/world_runtime.h"
 #include "domains/systems/string_formatter.h"
 #include "domains/systems/translations.h"
 #include "domains/systems/units.h"
-#include "domains/systems/value_ptr.h"
 #include "domains/vehicles/veh_type.h"
 #include "domains/vehicles/vehicle_electronics.h"
-#include "domains/vehicles/vpart_range.h"
 #include "domains/worldgen/weather.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_crafting_ops.h"

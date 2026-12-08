@@ -3,17 +3,12 @@
 #include "domains/systems/type_id.h"
 #include <algorithm>
 #include <array>
-#include <cmath>
-#include <cstdint>
-#include <cstdlib>
 #include <iterator>
 #include <map>
-#include <optional>
 #include <set>
 #include <string>
 #include <unordered_set>
 #include <utility>
-#include <variant>
 #include <vector>
 
 #include "domains/systems/calendar.h"
@@ -23,22 +18,18 @@
 #include "domains/map/cuboid_rectangle.h"
 #include "domains/map/flood_fill.h"
 #include "domains/worldgen/mapgen_functions_split_internal.h"
-#include "domains/map/map_iterator.h"
 #include "domains/map/map_scale_constants.h"
 #include "domains/map/mapdata.h"
 #include "domains/worldgen/mapgen.h"
 #include "domains/systems/mapgendata.h"
 #include "domains/systems/mapgenformat.h"
-#include "domains/systems/math_defines.h"
 #include "domains/worldgen/omdata.h"
 #include "domains/worldgen/overmap.h"
-#include "domains/map/point.h"
 #include "domains/worldgen/regional_settings.h"
 #include "domains/systems/rng.h"
 #include "domains/map/submap.h"
 #include "domains/map/trap.h"
 #include "domains/vehicles/vehicle_group.h"
-#include "domains/systems/weighted_list.h"
 #include "domains/map/map_world_ops.h"
 #include "sim/world/world_runtime.h"
 

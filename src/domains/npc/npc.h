@@ -72,7 +72,7 @@ struct Target_attributes;
 struct const_dialogue;
 struct faction_price_rule;
 
-#include "domains/npc/npc_hdr_types.h"
+#include "domains/npc/npc_hdr_types.h" // IWYU pragma: export
 
 const std::unordered_map<std::string, combat_engagement> combat_engagement_strs = { {
         { "ENGAGE_NONE", combat_engagement::NONE },
@@ -250,9 +250,9 @@ const std::unordered_map<std::string, ally_rule_data> ally_rule_strs = { {
     }
 };
 
-#include "domains/npc/npc_hdr_cache.h"
-#include "domains/npc/npc_hdr_class.h"
-#include "domains/npc/npc_hdr_inl.h"
-#include "domains/npc/npc_hdr_templates.h"
+#include "domains/npc/npc_hdr_cache.h" // IWYU pragma: export
+#include "domains/npc/npc_hdr_class.h" // IWYU pragma: export
+#include "domains/npc/npc_hdr_inl.h" // IWYU pragma: export
+#include "domains/npc/npc_hdr_templates.h" // IWYU pragma: export
 
 #endif // CATA_SRC_NPC_H

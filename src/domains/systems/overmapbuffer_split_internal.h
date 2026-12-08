@@ -2,7 +2,7 @@
 #ifndef CATA_SRC_OVERMAPBUFFER_SPLIT_INTERNAL_H
 #define CATA_SRC_OVERMAPBUFFER_SPLIT_INTERNAL_H
 
-#include "domains/map/map_scale_constants.h"
+#include "domains/map/map_scale_constants.h" // IWYU pragma: export
 #include "domains/npc/npc.h" // IWYU pragma: export
 #include "domains/vehicles/vehicle.h" // IWYU pragma: export
 

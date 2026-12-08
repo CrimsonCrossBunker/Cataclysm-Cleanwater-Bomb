@@ -2,7 +2,7 @@
 #ifndef CATA_SRC_JSON_HDR_OUT_H
 #define CATA_SRC_JSON_HDR_OUT_H
 
-#include "domains/systems/json_hdr_core.h"
+#include "domains/systems/json_hdr_core.h" // IWYU pragma: export
 
 /* JsonOut
  * =======

@@ -11,6 +11,8 @@
 #include "domains/creatures/creature.h"
 #include "domains/combat/dispersion.h"
 #include "domains/systems/flexbuffer_json.h"
+#include "game.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "domains/items/gun_mode.h"
 #include "item.h"
 #include "domains/items/itype.h"
@@ -91,12 +93,14 @@ TEST_CASE( "trained_rifle_shooters_can_hold_a_close_automatic_burst",
     const bool battle_rifle = GENERATE( false, true );
     const int strength = battle_rifle ? 14 : 8;
     avatar shooter;
+    shooter.bind_world( &g->runtime() );
     shooter.normalize();
     shooter.set_str_base( strength );
     shooter.reset_stats();
     shooter.set_skill_level( skill_gun, 7 );
     shooter.set_skill_level( skill_rifle, 7 );
-    item rifle( battle_rifle ? itype_m14ebr : itype_modular_m16_auto_rifle );
+    item rifle( battle_rifle ? itype_m14ebr : itype_modular_m16_auto_rifle,
+                calendar::turn, item::default_charges_tag{}, &g->runtime() );
     rifle.ammo_set( battle_rifle ? itype_308 : itype_223, 12 );
     REQUIRE( rifle.ammo_remaining() == 12 );
     REQUIRE( ccb::domains::items::gun_set_mode( rifle,  gun_mode_AUTO ) );
@@ -150,12 +154,13 @@ TEST_CASE( "faster_cyclic_rate_and_lower_weapon_kick_tighten_the_second_shot",
            "[ranged][gun_rpm][recoil]" )
 {
     avatar shooter;
+    shooter.bind_world( &g->runtime() );
     shooter.normalize();
     shooter.set_skill_level( skill_gun, 7 );
     shooter.set_skill_level( skill_rifle, 7 );
-    item m16( itype_modular_m16a4 );
+    item m16( itype_modular_m16a4, calendar::turn, item::default_charges_tag{}, &g->runtime() );
     m16.ammo_set( itype_223, 3 );
-    item kord( itype_kord );
+    item kord( itype_kord, calendar::turn, item::default_charges_tag{}, &g->runtime() );
     kord.ammo_set( itype_545, 2 );
     REQUIRE( m16.ammo_remaining() == 3 );
     REQUIRE( kord.ammo_remaining() == 2 );

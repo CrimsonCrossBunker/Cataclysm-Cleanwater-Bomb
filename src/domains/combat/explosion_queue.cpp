@@ -1,5 +1,4 @@
 #include "domains/combat/explosion.h"
-#include "sim/combat/combat_pipeline.h"
 #include "sim/session/viewport_presentation_port.h" // IWYU pragma: associated
 #include "sim/world/world_runtime.h"
 #include "domains/combat/fragment_cloud.h" // IWYU pragma: associated
@@ -7,18 +6,9 @@
 #include "domains/combat/explosion_split_internal.h"
 #include "domains/systems/safe_reference.h"
 #include <algorithm>
-#include <array>
-#include <cmath>
-#include <cstddef>
-#include <cstdint>
-#include <map>
 #include <memory>
 #include <optional>
-#include <queue>
-#include <random>
-#include <set>
 #include <string>
-#include <utility>
 #include <vector>
 
 #include "domains/character/bodypart.h"
@@ -34,36 +24,24 @@
 #include "domains/combat/damage.h"
 #include "domains/systems/debug.h"
 #include "domains/game/world_ops.h"
-#include "domains/systems/enums.h"
-#include "domains/combat/explosion_light.h"
-#include "domains/map/field_type.h"
-#include "domains/items/flag.h"
-#include "domains/systems/flexbuffer_json.h"
-#include "domains/systems/generic_factory.h"
 #include "domains/items/item_factory.h"
 #include "domains/items/item_location.h"
 #include "domains/items/itype.h"
 #include "domains/map/line.h"
 #include "sim/scripting/domain_script_port.h"
-#include "domains/map/map_iterator.h"
 #include "domains/map/map_scale_constants.h"
 #include "domains/map/map_selector.h"
 #include "domains/map/map_simulation_regions.h"
 #include "domains/map/mapdata.h"
-#include "domains/systems/math_defines.h"
-#include "domains/systems/mdarray.h"
 #include "domains/systems/messages.h"
 #include "domains/creatures/mongroup.h"
 #include "domains/creatures/monster.h"
 #include "sim/world/world_session_hooks.h"
 #include "domains/creatures/mtype.h"
-#include "domains/systems/options.h"
 #include "domains/character/player_control.h"
-#include "domains/map/point.h"
 #include "domains/combat/projectile.h"
 #include "domains/systems/rng.h"
 #include "sim/session/viewport_presentation_port.h"
-#include "domains/map/shadowcasting.h"
 #include "domains/systems/sounds.h"
 #include "domains/systems/translations.h"
 #include "domains/systems/type_id.h"
@@ -79,7 +57,6 @@
 #include "domains/map/map_items_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
 #include "domains/map/map_vision_ops.h"
-#include "domains/vehicles/vehicle_collision.h"
 
 namespace explosion_handler
 {

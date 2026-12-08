@@ -10,7 +10,6 @@
 #include "domains/systems/cata_utility.h"
 #include "domains/systems/coordinates.h"
 #include "domains/map/map_scale_constants.h"
-#include "domains/map/point.h"
 #include "domains/systems/string_formatter.h"
 #include "domains/systems/translations.h"
 

@@ -2,10 +2,10 @@
 #ifndef CATA_SRC_SCRIPTING_LUA_PLATFORM_DIALOGUE_DIALOGUE_INTERNAL_H
 #define CATA_SRC_SCRIPTING_LUA_PLATFORM_DIALOGUE_DIALOGUE_INTERNAL_H
 
-#include <memory>
-#include <vector>
+#include <memory> // IWYU pragma: export
+#include <vector> // IWYU pragma: export
 
-#include "scripting/lua_platform/lua_platform_dialogue.h"
+#include "scripting/lua_platform/lua_platform_dialogue.h" // IWYU pragma: export
 
 class dialogue;
 

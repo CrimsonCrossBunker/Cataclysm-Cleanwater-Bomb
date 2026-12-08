@@ -358,14 +358,21 @@ talk_effect_fun_t::func dialogue_action::record_turn( bool is_npc, std::string k
     };
 }
 
+static bool is_notify_player_recipient( const Character *actor )
+{
+    return actor != nullptr &&
+           ( actor->script_actor_kind() == "avatar" ||
+             actor->has_native_player_control() ||
+             ( actor->world() != nullptr && actor->world()->controls() != nullptr &&
+               actor->world()->controls()->controlled( *actor ) ) );
+}
+
 talk_effect_fun_t::func dialogue_action::notify_player( translation_or_var message,
         game_message_type severity )
 {
     return [message = std::move( message ), severity]( const dialogue & d ) {
         Character *actor = d.actor( false )->get_character();
-        if( actor && ( actor->world() != nullptr &&
-                       actor->world()->controls() != nullptr ? actor->world()->controls()->controlled(
-                           *actor ) : actor->has_native_player_control() ) ) {
+        if( is_notify_player_recipient( actor ) ) {
             std::string text = message.evaluate( d ).translated();
             expand_dialogue_variable_tags( text, d );
             ccb::sim::WorldRuntime *const rt =

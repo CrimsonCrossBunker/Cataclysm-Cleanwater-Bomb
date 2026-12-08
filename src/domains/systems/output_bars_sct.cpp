@@ -6,15 +6,10 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include <cwctype>
 #include <map>
-#include <sstream>
-#include <stack>
-#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -22,7 +17,6 @@
 #include "domains/systems/cata_utility.h"
 #include "domains/systems/catacharset.h"
 #include "domains/systems/color.h"
-#include "domains/systems/game_constants.h"
 #include "domains/game/init.h"
 #include "domains/map/line.h"
 #include "domains/systems/options.h"
@@ -31,8 +25,6 @@
 #include "domains/systems/string_formatter.h"
 #include "domains/systems/unicode.h"
 #include "domains/systems/units_utility.h"
-#include "domains/systems/wcwidth.h"
-#include "sim/world/world_runtime.h"
 
 
 

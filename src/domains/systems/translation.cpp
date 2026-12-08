@@ -6,7 +6,6 @@
 #include "domains/systems/cata_utility.h"
 #include "domains/systems/debug.h"
 #include "domains/systems/generic_factory.h"
-#include "domains/systems/json.h"
 #include "domains/systems/localized_comparator.h"
 #include "domains/systems/rng.h"
 #include "domains/systems/translations.h"

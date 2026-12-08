@@ -11,7 +11,6 @@
 #include "domains/systems/cata_assert.h"
 #include "domains/systems/coordinates.h"
 #include "domains/systems/debug.h"
-#include "domains/map/line.h"
 #include "domains/map/mapdata.h"
 #include "domains/worldgen/mapgen_functions.h"
 #include "domains/systems/rng.h"

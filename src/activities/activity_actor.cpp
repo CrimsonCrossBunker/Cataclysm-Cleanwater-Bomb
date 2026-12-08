@@ -1,6 +1,5 @@
 #include "activities/activity_actor.h"
 
-#include <algorithm>
 #include <vector>
 
 #include "activities/activity_actor_definitions.h"

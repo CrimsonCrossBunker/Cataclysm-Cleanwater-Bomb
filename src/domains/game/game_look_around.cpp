@@ -2,21 +2,15 @@
 #include "domains/game/sim_world.h"
 #include "domains/game/world_ops.h"
 
-#include <algorithm>
 #include <functional>
-#include <memory>
 #include <optional>
 #include <string>
-#include <utility>
 #include <vector>
 
 #include "domains/game/action.h"
-#include "activities/activity_actor_definitions.h"
 #include "activities/activity_item_handling.h"
-#include "core/android_ui_mode.h"
 #include "domains/items/auto_pickup.h"
 #include "domains/character/avatar_action.h"
-#include "domains/systems/cached_options.h"
 #include "domains/systems/cata_utility.h"
 #include "domains/character/character.h"
 #include "domains/character/character_attire.h"
@@ -27,14 +21,10 @@
 #include "domains/crafting/construction.h"
 #include "domains/systems/coordinates.h"
 #include "domains/creatures/creature_tracker.h"
-#include "domains/map/cuboid_rectangle.h"
 #include "domains/map/current_map.h"
 #include "domains/combat/damage.h"
 #include "domains/systems/debug.h"
-#include "domains/systems/debug_capture.h"
-#include "domains/systems/enums.h"
 #include "domains/systems/event_bus.h"
-#include "domains/systems/flexbuffer_json-inl.h"
 #include "domains/systems/game_constants.h"
 #include "domains/map/gates.h"
 #include "domains/iexamine/iexamine.h"
@@ -49,14 +39,9 @@
 #include "domains/items/item_wakeup.h"
 #include "domains/items/itype.h"
 #include "domains/iuse/iuse.h"
-#include "domains/iuse/iuse_actor.h"
-#include "domains/systems/json.h"
-#include "domains/map/level_cache.h"
 #include "domains/map/line.h"
-#include "domains/systems/loading_ui.h"
 #include "domains/systems/magic_enchantment.h"
 #include "domains/map/map.h"
-#include "domains/map/map_iterator.h"
 #include "domains/map/map_selector.h"
 #include "domains/map/map_viewpoint.h"
 #include "domains/map/mapbuffer.h"
@@ -68,8 +53,6 @@
 #include "sim/world/world_session_hooks.h"
 #include "domains/creatures/mtype.h"
 #include "domains/worldgen/omdata.h"
-#include "domains/systems/options.h"
-#include "domains/systems/output_text.h"
 #include "domains/worldgen/overmap.h"
 #include "domains/worldgen/overmap_ui.h"
 #include "domains/systems/overmapbuffer.h"
@@ -81,7 +64,6 @@
 #include "domains/creatures/scent_map.h"
 #include "domains/systems/sounds.h"
 #include "domains/worldgen/start_location.h"
-#include "domains/systems/string_formatter.h"
 #include "sim/prompts/vehicle_map_prompt_port.h"
 #include "domains/dialogue/talker.h"
 #include "domains/crafting/temp_crafting_inventory.h"

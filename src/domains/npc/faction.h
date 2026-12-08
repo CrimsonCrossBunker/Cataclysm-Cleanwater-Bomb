@@ -179,7 +179,7 @@ class faction_template
         ccb::sim::WorldRuntime *world() const noexcept {
             return world_.get();
         }
-        bool consumes_food; //Whether this faction actually draws down the food_supply when eating from it
+        bool consumes_food = false; //Whether this faction actually draws down the food_supply when eating from it
         int wealth;  //Total trade currency
         bool lone_wolf_faction; // is this a faction for just one person?
         bool limited_area_claim;

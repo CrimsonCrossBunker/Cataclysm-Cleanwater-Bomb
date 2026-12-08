@@ -4,7 +4,6 @@
 
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_utility.h"
-#include "domains/systems/json.h"
 #include "domains/systems/string_formatter.h"
 #include "domains/systems/translations.h"
 

@@ -12,16 +12,9 @@
 
 #include <algorithm>
 #include <chrono>
-#include <cstddef>
-#include <functional>
-#include <map>
 #include <memory>
 #include <optional>
-#include <ostream>
-#include <ratio>
 #include <string>
-#include <unordered_map>
-#include <utility>
 #include <vector>
 
 #include "domains/game/action.h"
@@ -48,15 +41,11 @@
 #include "domains/game/game_internal.h"
 #include "domains/game/sim_world.h"
 #include "domains/game/world_ops.h"
-#include "domains/systems/game_constants.h"
 #include "domains/game/gamemode.h"
-#include "domains/systems/help.h"
-#include "domains/items/item_wakeup.h"
 #include "sim/prompts/gameplay_prompt_port.h"
 #include "sim/prompts/session_prompt_port.h"
 #include "domains/systems/magic_enchantment.h"
 #include "domains/game/do_turn_split_internal.h"
-#include "domains/map/map_iterator.h"
 #include "domains/map/map_scale_constants.h"
 #include "domains/map/mapbuffer.h"
 #include "domains/map/mapdata.h"
@@ -66,20 +55,14 @@
 #include "domains/creatures/monster.h"
 #include "domains/creatures/mtype.h"
 #include "domains/systems/options.h"
-#include "domains/systems/output_text.h"
 #include "domains/worldgen/overmap_ui.h"
 #include "domains/systems/overmapbuffer.h"
-#include "domains/character/pimpl.h"
 #include "activities/player_activity.h"
-#include "domains/map/point.h"
-#include "domains/systems/profiling.h"
 #include "domains/systems/rng.h"
 #include "domains/creatures/scent_map.h"
-#include "domains/map/simple_pathfinding.h"
 #include "domains/systems/sounds.h"
 #include "domains/systems/stats_tracker.h"
 #include "domains/systems/string_formatter.h"
-#include "domains/systems/timed_event.h"
 #include "domains/systems/translations.h"
 #include "domains/systems/type_id.h"
 #include "domains/systems/units.h"
@@ -89,16 +72,11 @@
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_movement_ops.h"
-#include "domains/character/char_mutations_ops.h"
 #include "domains/character/char_progression_social_ops.h"
-#include "domains/map/map_destruction_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
-#include "domains/map/map_items_ops.h"
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/map/map_vision_ops.h"
 #include "sim/prompts/vehicle_map_prompt_port.h"
-#include "sim/prompts/prompt_port_registry.h"
-#include "sim/prompts/gameplay_bridge_port.h"
 
 class Creature;
 

@@ -2,35 +2,22 @@
 
 #include "domains/map/pathfinding_split_internal.h"
 #include <algorithm>
-#include <array>
-#include <bitset>
-#include <cstdlib>
-#include <functional>
 #include <memory>
 #include <numeric>
 #include <optional>
-#include <queue>
-#include <set>
-#include <string>
 #include <utility>
 #include <vector>
 
 #include "domains/systems/cata_assert.h"
-#include "domains/systems/cata_utility.h"
 #include "domains/systems/coordinates.h"
 #include "domains/creatures/creature.h"
 #include "domains/combat/damage.h"
 #include "domains/systems/debug.h"
 #include "domains/game/world_ops.h"
-#include "domains/systems/enums.h"
-#include "domains/map/line.h"
 #include "domains/map/map_scale_constants.h"
 #include "domains/map/mapdata.h"
 #include "domains/systems/messages.h"
 #include "domains/map/maptile_fwd.h"
-#include "domains/map/point.h"
-#include "domains/systems/profiling.h"
-#include "sim/world/world_runtime.h"
 #include "domains/map/submap.h"
 #include "domains/map/trap.h"
 #include "domains/vehicles/veh_type.h"

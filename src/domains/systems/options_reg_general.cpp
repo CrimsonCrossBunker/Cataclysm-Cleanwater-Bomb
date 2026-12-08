@@ -4,7 +4,6 @@
 #include <string>
 #include <vector>
 
-#include "domains/systems/game_constants.h"
 #include "domains/map/map_scale_constants.h"
 #include "domains/systems/translations.h"
 

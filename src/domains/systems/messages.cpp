@@ -5,27 +5,21 @@
 #include <array>
 #include <cmath>
 #include <deque>
-#include <functional>
-#include <iterator>
 #include <limits>
 #include <memory>
 #include <optional>
-#include <ostream>
 #include <random>
 #include <string>
-#include <type_traits>
 #include <unordered_set>
 
 #include "domains/systems/cached_options.h"
 #include "domains/systems/calendar.h"
-#include "domains/systems/catacharset.h"
 #include "domains/systems/cata_utility.h"
 #include "domains/character/character.h"
 #include "domains/systems/color.h"
 #include "domains/systems/debug.h"
 #include "domains/systems/enums.h"
 #include "domains/systems/flexbuffer_json.h"
-#include "domains/systems/json.h"
 #include "domains/systems/options.h"
 #include "domains/systems/output_text.h"
 #include "domains/map/point.h"

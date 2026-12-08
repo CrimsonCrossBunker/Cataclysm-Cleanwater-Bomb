@@ -91,6 +91,9 @@ class residency_map : public map
 {
     public:
         explicit residency_map( const tripoint_abs_sm &origin ) {
+            if( g != nullptr ) {
+                bind_world( &g->runtime() );
+            }
             set_abs_sub( origin );
         }
 };
@@ -99,6 +102,9 @@ class simulation_test_map : public map
 {
     public:
         explicit simulation_test_map( const tripoint_abs_sm &origin ) : map( 2, false ) {
+            if( g != nullptr ) {
+                bind_world( &g->runtime() );
+            }
             set_abs_sub( origin );
         }
 
@@ -279,7 +285,9 @@ TEST_CASE( "queued_sound_keeps_its_world_position_across_map_views",
         sounds::reset_sounds();
     } );
     simulation_test_map first( tripoint_abs_sm( -2, -1, 0 ) );
+    first.bind_world( &g->runtime() );
     simulation_test_map second( tripoint_abs_sm( -1, -1, 0 ) );
+    second.bind_world( &g->runtime() );
     const tripoint_bub_ms source( SEEX + 1, 1, 0 );
     {
         const swap_map context( first );
@@ -333,6 +341,9 @@ TEST_CASE( "npc_activation_uses_the_requested_map_and_shared_tracker",
     simulation_test_map remote( origin );
     remote.attach( tripoint_rel_sm( 0, 0, origin.z() ), empty );
     const auto inhabitant = make_shared_fast<npc>();
+    if( g != nullptr ) {
+        inhabitant->bind_world( &g->runtime() );
+    }
     inhabitant->normalize();
     const character_id id = g->assign_npc_id();
     ccb::domains::character::setID( *(inhabitant),  id );

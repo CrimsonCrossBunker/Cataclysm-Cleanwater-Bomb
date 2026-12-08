@@ -15,6 +15,7 @@
 #include "avatar.h"
 #include "domains/systems/calendar.h"
 #include "cata_catch.h"
+#include "game.h"
 #include "domains/systems/cata_scope_helpers.h"
 #include "domains/character/character_id.h"
 #include "domains/dialogue/dialogue.h"
@@ -84,7 +85,13 @@ TEST_CASE( "lua_platform_variable_assignment_matches_literal_legacy_effects",
     } );
 
     avatar player;
+    if( g != nullptr ) {
+        player.bind_world( &g->runtime() );
+    }
     npc partner;
+    if( g != nullptr ) {
+        partner.bind_world( &g->runtime() );
+    }
     player.normalize();
     partner.normalize();
     ccb::domains::character::setID( player,  character_id( 9051 ), true );
@@ -98,6 +105,9 @@ TEST_CASE( "lua_platform_variable_assignment_matches_literal_legacy_effects",
     } cleanup{ partner };
 
     dialogue context( get_talker_for( player ), get_talker_for( partner ) );
+    if( g != nullptr ) {
+        context.bind_world( &g->runtime() );
+    }
     // These are literal storage keys even though their text resembles the
     // legacy u_val/context_val variable-reference prefixes.
     const std::string u_key = "u_val";

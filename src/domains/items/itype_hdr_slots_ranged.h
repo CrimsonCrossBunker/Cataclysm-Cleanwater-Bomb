@@ -16,8 +16,8 @@
 #include "domains/combat/damage.h"
 #include "domains/systems/flexbuffer_json.h"
 #include "item.h"
-#include "domains/items/itype_hdr_slots_armor_book.h"
-#include "domains/items/itype_hdr_slots_base.h"
+#include "domains/items/itype_hdr_slots_armor_book.h" // IWYU pragma: export
+#include "domains/items/itype_hdr_slots_base.h" // IWYU pragma: export
 #include "domains/map/mapdata.h"
 #include "domains/systems/translation.h"
 #include "domains/systems/type_id.h"

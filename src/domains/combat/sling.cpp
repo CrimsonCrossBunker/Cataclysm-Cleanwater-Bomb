@@ -6,8 +6,6 @@
 #include <algorithm>
 #include <cmath>
 #include <functional>
-#include <map>
-#include <memory>
 #include <set>
 #include <string>
 #include <utility>
@@ -34,7 +32,6 @@
 #include "domains/items/item_transformation.h"
 #include "domains/items/itype.h"
 #include "domains/iuse/iuse.h"
-#include "domains/iuse/iuse_actor.h"
 #include "sim/scripting/domain_script_port.h"
 #include "domains/map/map.h"
 #include "domains/systems/messages.h"
@@ -42,14 +39,12 @@
 #include "sim/world/world_session_hooks.h"
 #include "domains/creatures/mtype.h"
 #include "domains/items/pocket_type.h"
-#include "domains/map/point.h"
 #include "domains/combat/projectile.h"
 #include "domains/combat/ranged.h"
 #include "sim/world/world_runtime.h"
 #include "domains/systems/ret_val.h"
 #include "domains/systems/translations.h"
 #include "domains/systems/type_id.h"
-#include "domains/systems/units.h"
 #include "domains/combat/weakpoint.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_health_ops.h"

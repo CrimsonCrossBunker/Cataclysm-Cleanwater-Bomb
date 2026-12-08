@@ -1,14 +1,11 @@
 #include "domains/systems/output_text.h"
 #include "scripting/lua_platform/loader/static_writers.h"
 
-#include <algorithm>
 #include <limits>
-#include <set>
 #include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
-#include <vector>
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 

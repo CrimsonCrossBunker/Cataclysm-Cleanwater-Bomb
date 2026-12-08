@@ -2,27 +2,27 @@
 #ifndef CATA_SRC_SCRIPTING_LUA_PLATFORM_ACTIVITIES_ACTIVITIES_INTERNAL_H
 #define CATA_SRC_SCRIPTING_LUA_PLATFORM_ACTIVITIES_ACTIVITIES_INTERNAL_H
 
-#include <cstddef>
-#include <cstdint>
-#include <functional>
-#include <limits>
-#include <optional>
-#include <set>
-#include <string>
-#include <string_view>
-#include <vector>
+#include <cstddef> // IWYU pragma: export
+#include <cstdint> // IWYU pragma: export
+#include <functional> // IWYU pragma: export
+#include <limits> // IWYU pragma: export
+#include <optional> // IWYU pragma: export
+#include <set> // IWYU pragma: export
+#include <string> // IWYU pragma: export
+#include <string_view> // IWYU pragma: export
+#include <vector> // IWYU pragma: export
 
-#include "activities/activity_type.h"
-#include "domains/systems/calendar.h"
-#include "domains/creatures/creature_tracker.h"
-#include "domains/items/item_location.h"
-#include "scripting/lua_platform/lua_platform_activities.h"
-#include "scripting/lua_platform/lua_platform_handle.h"
-#include "scripting/lua_platform/lua_platform_sol.h"
-#include "domains/systems/memory_fast.h"
-#include "domains/npc/npctalk.h"
-#include "domains/map/point.h"
-#include "sim/world/world_runtime.h"
+#include "activities/activity_type.h" // IWYU pragma: export
+#include "domains/systems/calendar.h" // IWYU pragma: export
+#include "domains/creatures/creature_tracker.h" // IWYU pragma: export
+#include "domains/items/item_location.h" // IWYU pragma: export
+#include "scripting/lua_platform/lua_platform_activities.h" // IWYU pragma: export
+#include "scripting/lua_platform/lua_platform_handle.h" // IWYU pragma: export
+#include "scripting/lua_platform/lua_platform_sol.h" // IWYU pragma: export
+#include "domains/systems/memory_fast.h" // IWYU pragma: export
+#include "domains/npc/npctalk.h" // IWYU pragma: export
+#include "domains/map/point.h" // IWYU pragma: export
+#include "sim/world/world_runtime.h" // IWYU pragma: export
 
 class Character;
 class player_activity;

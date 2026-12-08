@@ -58515,7 +58515,7 @@
         "lua_name": "GameHandle",
         "registration": {
           "installer": "shared.install_game_handle_api",
-          "line": 692,
+          "line": 694,
           "namespace": "global",
           "path": "src/scripting/lua_platform/lua_platform_handle.cpp"
         },

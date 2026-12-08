@@ -29,7 +29,7 @@ bool could_see_items( const map &map_self, const tripoint_bub_ms &p, const Creat
 bool could_see_items( const map &map_self, const tripoint_bub_ms &p, const tripoint_bub_ms &from );
 bool only_liquid_in_liquidcont( map &map_self, const tripoint_bub_ms &p );
 void add_corpse( map &map_self, const tripoint_bub_ms &p );
-item liquid_from( const map &map_self, const tripoint_bub_ms &p );
+item liquid_from( map &map_self, const tripoint_bub_ms &p );
 void spawn_artifact( map &map_self, const tripoint_bub_ms &p, const relic_procgen_id &id, int max_attributes = 5, int power_level = 1000, int max_negative_power = -2000, bool is_resonant = false );
 units::volume max_volume( map &map_self, const tripoint_bub_ms &p );
 units::volume free_volume( map &map_self, const tripoint_bub_ms &p );

@@ -7,6 +7,7 @@
 #include "cata_catch.h"
 #include "domains/systems/cata_scope_helpers.h"
 #include "domains/character/character.h"
+#include "game.h"
 #include "domains/items/flag.h"
 #include "item.h"
 #include "domains/items/itype.h"
@@ -107,6 +108,7 @@ static void expect_will_eat( avatar &dummy, item &food, const std::string &expec
 TEST_CASE( "cannot_eat_non-comestible", "[can_eat][will_eat][edible_rating][nonfood]" )
 {
     avatar dummy;
+    dummy.bind_world( &g->runtime() );
     GIVEN( "something not edible" ) {
         item sheet_cotton( itype_sheet_cotton );
 
@@ -119,6 +121,7 @@ TEST_CASE( "cannot_eat_non-comestible", "[can_eat][will_eat][edible_rating][nonf
 TEST_CASE( "cannot_eat_dirty_food", "[can_eat][edible_rating][dirty]" )
 {
     avatar dummy;
+    dummy.bind_world( &g->runtime() );
 
     GIVEN( "food that is dirty" ) {
         item chocolate( itype_chocolate );
@@ -134,6 +137,7 @@ TEST_CASE( "cannot_eat_dirty_food", "[can_eat][edible_rating][dirty]" )
 TEST_CASE( "who_can_eat_while_underwater", "[can_eat][edible_rating][underwater]" )
 {
     avatar dummy;
+    dummy.bind_world( &g->runtime() );
     dummy.set_body();
     item sushi( itype_sushi_fishroll );
     item water( itype_water_clean );
@@ -175,6 +179,7 @@ TEST_CASE( "who_can_eat_while_underwater", "[can_eat][edible_rating][underwater]
 TEST_CASE( "when_frozen_food_can_be_eaten", "[can_eat][edible_rating][frozen]" )
 {
     avatar dummy;
+    dummy.bind_world( &g->runtime() );
 
     GIVEN( "food that is not edible when frozen" ) {
         item apple( itype_apple );
@@ -258,6 +263,7 @@ TEST_CASE( "when_frozen_food_can_be_eaten", "[can_eat][edible_rating][frozen]" )
 TEST_CASE( "who_can_eat_inedible_animal_food", "[can_eat][edible_rating][inedible][animal]" )
 {
     avatar dummy;
+    dummy.bind_world( &g->runtime() );
     dummy.set_body();
     // Note: There are similar conditions for INEDIBLE food with FELINE or LUPINE flags, but
     // "birdfood" and "cattlefodder" are the only INEDIBLE items that exist in the game.
@@ -310,6 +316,7 @@ TEST_CASE( "who_can_eat_inedible_animal_food", "[can_eat][edible_rating][inedibl
 TEST_CASE( "what_herbivores_can_eat", "[can_eat][edible_rating][herbivore]" )
 {
     avatar dummy;
+    dummy.bind_world( &g->runtime() );
     dummy.set_body();
 
     GIVEN( "character is an herbivore" ) {
@@ -337,6 +344,7 @@ TEST_CASE( "what_herbivores_can_eat", "[can_eat][edible_rating][herbivore]" )
 TEST_CASE( "what_carnivores_can_eat", "[can_eat][edible_rating][carnivore]" )
 {
     avatar dummy;
+    dummy.bind_world( &g->runtime() );
     dummy.set_body();
 
     GIVEN( "character is a carnivore" ) {
@@ -386,6 +394,7 @@ TEST_CASE( "what_carnivores_can_eat", "[can_eat][edible_rating][carnivore]" )
 TEST_CASE( "what_you_can_eat_with_a_mycus_dependency", "[can_eat][edible_rating][mycus]" )
 {
     avatar dummy;
+    dummy.bind_world( &g->runtime() );
     dummy.set_body();
 
     GIVEN( "character is mycus-dependent" ) {
@@ -411,6 +420,7 @@ TEST_CASE( "what_you_can_eat_with_a_mycus_dependency", "[can_eat][edible_rating]
 TEST_CASE( "what_you_can_drink_with_a_proboscis", "[can_eat][edible_rating][proboscis]" )
 {
     avatar dummy;
+    dummy.bind_world( &g->runtime() );
     dummy.set_body();
 
     GIVEN( "character has a proboscis" ) {
@@ -463,6 +473,7 @@ TEST_CASE( "what_you_can_drink_with_a_proboscis", "[can_eat][edible_rating][prob
 TEST_CASE( "can_eat_with_nausea", "[will_eat][edible_rating][nausea]" )
 {
     avatar dummy;
+    dummy.bind_world( &g->runtime() );
     item toastem( itype_toastem );
 
     GIVEN( "character has nausea" ) {
@@ -480,6 +491,7 @@ TEST_CASE( "can_eat_with_nausea", "[will_eat][edible_rating][nausea]" )
 TEST_CASE( "can_eat_with_allergies", "[will_eat][edible_rating][allergy]" )
 {
     avatar dummy;
+    dummy.bind_world( &g->runtime() );
     dummy.set_body();
     item fruit( itype_apple );
     REQUIRE( fruit.has_flag( flag_ALLERGEN_FRUIT ) );
@@ -498,6 +510,7 @@ TEST_CASE( "can_eat_with_allergies", "[will_eat][edible_rating][allergy]" )
 TEST_CASE( "who_will_eat_rotten_food", "[will_eat][edible_rating][rotten]" )
 {
     avatar dummy;
+    dummy.bind_world( &g->runtime() );
     dummy.set_body();
 
     GIVEN( "food just barely rotten" ) {
@@ -549,6 +562,7 @@ TEST_CASE( "who_will_eat_rotten_food", "[will_eat][edible_rating][rotten]" )
 TEST_CASE( "who_will_eat_cooked_human_flesh", "[will_eat][edible_rating][cannibal]" )
 {
     avatar dummy;
+    dummy.bind_world( &g->runtime() );
     dummy.set_body();
 
     GIVEN( "some cooked human flesh" ) {

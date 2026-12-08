@@ -19,7 +19,6 @@
 #include "domains/items/item_pocket.h"
 #include "domains/items/item_source.h"
 #include "domains/items/item_uid.h"
-#include "domains/systems/json.h"
 #include "domains/map/map.h"
 #include "domains/map/map_selector.h"
 #include "domains/items/pickup.h"

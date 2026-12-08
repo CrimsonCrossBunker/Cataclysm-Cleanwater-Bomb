@@ -65,6 +65,7 @@ static const event_statistic_id event_statistic_num_avatar_wake_ups( "num_avatar
 TEST_CASE( "math_parser_parsing", "[math_parser]" )
 {
     dialogue d( std::make_unique<talker>(), std::make_unique<talker>() );
+    d.bind_world( &g->runtime() );
     math_exp testexp;
 
     std::locale const &oldloc = std::locale();

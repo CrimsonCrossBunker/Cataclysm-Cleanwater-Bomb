@@ -7,6 +7,7 @@
 #include "domains/systems/calendar.h"
 #include "cata_catch.h"
 #include "domains/character/character.h"
+#include "game.h"
 #include "domains/systems/options.h"
 #include "domains/systems/type_id.h"
 #include "domains/character/char_combat_ops.h"
@@ -61,6 +62,7 @@ static float healing_rate_at_health( Character &dummy, const int healthy_value,
 TEST_CASE( "baseline_healing_rate_with_no_healing_traits", "[heal][baseline]" )
 {
     avatar dummy;
+    dummy.bind_world( &g->runtime() );
     dummy.set_stored_kcal( dummy.get_healthy_kcal() );
     // What is considered normal baseline healing rate comes from game_balance.json.
     const float normal = get_option<float>( "PLAYER_HEALING_RATE" );
@@ -91,6 +93,7 @@ TEST_CASE( "baseline_healing_rate_with_no_healing_traits", "[heal][baseline]" )
 TEST_CASE( "traits_and_mutations_affecting_healing_rate", "[heal][trait][mutation]" )
 {
     avatar dummy;
+    dummy.bind_world( &g->runtime() );
     dummy.set_stored_kcal( dummy.get_healthy_kcal() );
 
     // TODO: Include `healing_rate_medicine` for trait-related healing effects, since many of these
@@ -201,6 +204,7 @@ TEST_CASE( "traits_and_mutations_affecting_healing_rate", "[heal][trait][mutatio
 TEST_CASE( "health_effects_on_healing_rate", "[heal][health]" )
 {
     avatar dummy;
+    dummy.bind_world( &g->runtime() );
     dummy.set_stored_kcal( dummy.get_healthy_kcal() );
 
     // Normal healing rate from game_balance.json
@@ -253,6 +257,7 @@ TEST_CASE( "health_effects_on_healing_rate", "[heal][health]" )
 static float untreated_rate( const std::string &bp_name, const float rest_quality )
 {
     avatar dummy;
+    dummy.bind_world( &g->runtime() );
     dummy.set_stored_kcal( dummy.get_healthy_kcal() );
     return dummy.healing_rate_medicine( rest_quality, bodypart_id( bp_name ) );
 }
@@ -261,6 +266,7 @@ static float untreated_rate( const std::string &bp_name, const float rest_qualit
 static float bandaged_rate( const std::string &bp_name, const float rest_quality )
 {
     avatar dummy;
+    dummy.bind_world( &g->runtime() );
     dummy.set_stored_kcal( dummy.get_healthy_kcal() );
     const bodypart_id &bp = bodypart_id( bp_name );
     dummy.add_effect( effect_bandaged, 1_turns, bp );
@@ -272,6 +278,7 @@ static float bandaged_rate_with_extras( const std::string &bp_name,
                                         const std::vector<std::string> &extra_bps, const float rest_quality )
 {
     avatar dummy;
+    dummy.bind_world( &g->runtime() );
     dummy.set_stored_kcal( dummy.get_healthy_kcal() );
     const bodypart_id &bp = bodypart_id( bp_name );
     dummy.add_effect( effect_bandaged, 1_turns, bp );
@@ -287,6 +294,7 @@ static float bandaged_rate_with_extras( const std::string &bp_name,
 static float disinfected_rate( const std::string &bp_name, const float rest_quality )
 {
     avatar dummy;
+    dummy.bind_world( &g->runtime() );
     dummy.set_stored_kcal( dummy.get_healthy_kcal() );
     const bodypart_id &bp = bodypart_id( bp_name );
     dummy.add_effect( effect_disinfected, 1_turns, bp );
@@ -297,6 +305,7 @@ static float disinfected_rate( const std::string &bp_name, const float rest_qual
 static float together_rate( const std::string &bp_name, const float rest_quality )
 {
     avatar dummy;
+    dummy.bind_world( &g->runtime() );
     dummy.set_stored_kcal( dummy.get_healthy_kcal() );
     const bodypart_id &bp = bodypart_id( bp_name );
     dummy.add_effect( effect_bandaged, 1_turns, bp );
@@ -309,6 +318,7 @@ static float together_rate_with_extras( const std::string &bp_name,
                                         const std::vector<std::string> &extra_bps, const float rest_quality )
 {
     avatar dummy;
+    dummy.bind_world( &g->runtime() );
     dummy.set_stored_kcal( dummy.get_healthy_kcal() );
     const bodypart_id &bp = bodypart_id( bp_name );
     dummy.add_effect( effect_bandaged, 1_turns, bp );

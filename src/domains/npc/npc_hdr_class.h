@@ -31,8 +31,8 @@
 #include "domains/systems/memory_fast.h"
 #include "domains/npc/npc_attack.h"
 #include "domains/npc/npc_autonomy.h"
-#include "domains/npc/npc_hdr_cache.h"
-#include "domains/npc/npc_hdr_types.h"
+#include "domains/npc/npc_hdr_cache.h" // IWYU pragma: export
+#include "domains/npc/npc_hdr_types.h" // IWYU pragma: export
 #include "domains/npc/npc_opinion.h"
 #include "domains/systems/ret_val.h"
 #include "sim/world/world_runtime.h"
@@ -512,7 +512,7 @@ class npc : public Character
         void shift( const point_rel_sm &s );
         void update_ai_map_origin( const map &terrain );
 
-#include "domains/npc/npc_hdr_ai_members.h"
+#include "domains/npc/npc_hdr_ai_members.h" // IWYU pragma: export
         // Where we last saw the player
         std::optional < tripoint_abs_ms > last_player_seen_pos;
         // Player orders a friendly NPC to move to this position

@@ -186,6 +186,9 @@ TEST_CASE( "proficiency_callback_can_destroy_its_character", "[activity_callback
             }
         }
     } observer;
+    if( g != nullptr ) {
+        observer.character->bind_world( &g->runtime() );
+    }
     observer.character->normalize();
     ccb::domains::character::setID( *(observer.character),  character_id( 13370 ), true );
     get_event_bus().subscribe( &observer );

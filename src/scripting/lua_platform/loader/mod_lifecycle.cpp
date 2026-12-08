@@ -482,7 +482,7 @@ void shutdown()
     s.active_states.clear();
 }
 
-void protect_baseline_session_for_tests()
+void protect_baseline_session_for_tests( ccb::sim::WorldRuntime *const world )
 {
     loader_detail::loader_session_state &s = loader_detail::session_state();
     test_baseline_stash &stash = baseline_stash();
@@ -490,6 +490,7 @@ void protect_baseline_session_for_tests()
     stash.stashed = false;
     stash.states.clear();
     stash.generation_counter = s.generation_counter;
+    set_active_runtimes( detail::active_runtime_values(), world );
     detail::set_protected_test_baseline_runtimes( detail::active_runtime_values() );
 }
 
@@ -517,11 +518,9 @@ void restore_baseline_session_for_tests()
             owner->tasks.clear();
         }
     }
-    if( detail::active_runtime_values() != baseline ) {
-        set_active_runtimes(
-            baseline, !baseline.empty() && baseline.front()
-            ? baseline.front()->world_runtime : nullptr );
-    }
+    ccb::sim::WorldRuntime *const baseline_world =
+        !baseline.empty() && baseline.front() ? baseline.front()->world_runtime : nullptr;
+    set_active_runtimes( baseline, baseline_world );
 }
 
 void release_baseline_session_for_tests()

@@ -2,11 +2,9 @@
 
 #include <algorithm>
 #include <array>
-#include <cmath>
 #include <memory>
 #include <optional>
 #include <tuple>
-#include <type_traits>
 #include <vector>
 
 #include "domains/camp/basecamp.h"
@@ -21,29 +19,20 @@
 #include "domains/npc/faction.h"
 #include "domains/systems/game_constants.h"
 #include "domains/game/init.h"
-#include "domains/character/mood_face.h"
-#include "domains/movement/move_mode.h"
 #include "domains/creatures/mtype.h"
 #include "domains/systems/display_split_internal.h"
 #include "domains/worldgen/omdata.h"
 #include "domains/systems/options.h"
-#include "domains/systems/output_text.h"
-#include "domains/worldgen/overmap.h"
 #include "domains/systems/overmapbuffer.h"
-#include "domains/systems/safe_reference.h"
 #include "sim/world/world_runtime.h"
 #include "domains/systems/string_formatter.h"
 #include "domains/character/subbodypart.h"
-#include "domains/map/tileray.h"
-#include "domains/systems/timed_event.h"
 #include "domains/systems/translation.h"
 #include "domains/systems/translations.h"
 #include "domains/systems/type_id.h"
 #include "domains/systems/units.h"
-#include "domains/systems/units_utility.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/worldgen/weather.h"
-#include "domains/worldgen/weather_type.h"
 #include "domains/systems/widget.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_health_ops.h"
@@ -51,7 +40,6 @@
 #include "domains/character/player_session_state.h"
 #include "domains/vehicles/vehicle_fuel_solver.h"
 #include "domains/vehicles/vehicle_kinematics.h"
-#include "sim/prompts/vehicle_map_prompt_port.h"
 
 
 static const efftype_id effect_bite( "bite" );

@@ -2,18 +2,18 @@
 #ifndef CATA_SRC_SCRIPTING_LUA_PLATFORM_MAGIC_MAGIC_INTERNAL_H
 #define CATA_SRC_SCRIPTING_LUA_PLATFORM_MAGIC_MAGIC_INTERNAL_H
 
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <set>
-#include <stdexcept>
-#include <string>
-#include <utility>
-#include <vector>
+#include <cstddef> // IWYU pragma: export
+#include <cstdint> // IWYU pragma: export
+#include <optional> // IWYU pragma: export
+#include <set> // IWYU pragma: export
+#include <stdexcept> // IWYU pragma: export
+#include <string> // IWYU pragma: export
+#include <utility> // IWYU pragma: export
+#include <vector> // IWYU pragma: export
 
-#include "scripting/lua_platform/lua_platform_bindings_values.h"
-#include "scripting/lua_platform/lua_platform_sol.h"
-#include "domains/systems/type_id.h"
+#include "scripting/lua_platform/lua_platform_bindings_values.h" // IWYU pragma: export
+#include "scripting/lua_platform/lua_platform_sol.h" // IWYU pragma: export
+#include "domains/systems/type_id.h" // IWYU pragma: export
 
 class Character;
 class spell;

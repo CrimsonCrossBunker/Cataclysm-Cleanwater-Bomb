@@ -9,7 +9,6 @@
 #include <utility>
 #include <vector>
 
-#include "domains/creatures/creature.h"
 #include "domains/systems/debug.h"
 #include "domains/systems/flexbuffer_json.h"
 #include "domains/systems/generic_factory.h"
@@ -20,7 +19,6 @@
 #include "domains/systems/translation.h"
 #include "domains/systems/type_id.h"
 #include "domains/systems/units.h"
-#include "domains/systems/value_ptr.h"
 #include "domains/items/item_armor_ops.h"
 #include "domains/items/item_pockets_ops.h"
 

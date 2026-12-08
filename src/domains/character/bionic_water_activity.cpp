@@ -15,7 +15,6 @@
 #include "domains/systems/color.h"
 #include "domains/items/item_uid.h"
 #include "domains/items/item_unload.h"
-#include "domains/systems/json.h"
 #include "protocol/command.h"
 #include "sim/world/choice_session.h"
 #include "domains/map/map_query_ops.h"

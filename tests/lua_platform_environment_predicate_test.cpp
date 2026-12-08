@@ -114,6 +114,9 @@ TEST_CASE( "lua_platform_environment_strings_match_native_predicates",
     runtime_world_ready( true );
     lua["services"] = ccb["services"];
     dialogue context;
+    if( g != nullptr ) {
+        context.bind_world( &g->runtime() );
+    }
     sol::protected_function season_query = lua.load(
             "return services.time_snapshot().season_id == wanted" );
     for( const bool eternal : {
@@ -381,6 +384,9 @@ TEST_CASE( "lua_platform_environment_set_furniture_matches_bounded_map_semantics
     edge_native_effect.parse_sub_effect( json_loader::from_string( edge_effect_json ).get_object(),
                                          "lua_platform_set_furniture_edge_semantics" );
     dialogue edge_native_context;
+    if( g != nullptr ) {
+        edge_native_context.bind_world( &g->runtime() );
+    }
     const std::string native_edge_diagnostic = capture_debugmsg_during( [&]() {
         for( const talk_effect_fun_t &operation : edge_native_effect.effects ) {
             operation( edge_native_context );
@@ -445,6 +451,9 @@ TEST_CASE( "lua_platform_environment_set_furniture_matches_bounded_map_semantics
             native_effect.parse_sub_effect( json_loader::from_string( effect_json ).get_object(),
                                             "lua_platform_set_furniture_z_semantics" );
             dialogue native_context;
+            if( g != nullptr ) {
+                native_context.bind_world( &g->runtime() );
+            }
             for( const talk_effect_fun_t &operation : native_effect.effects ) {
                 operation( native_context );
             }
@@ -520,6 +529,9 @@ TEST_CASE( "lua_platform_environment_set_furniture_matches_bounded_map_semantics
         native_effect.parse_sub_effect( json_loader::from_string( effect_json ).get_object(),
                                         "lua_platform_set_furniture_loaded_z_semantics" );
         dialogue native_context;
+        if( g != nullptr ) {
+            native_context.bind_world( &g->runtime() );
+        }
         for( const talk_effect_fun_t &operation : native_effect.effects ) {
             operation( native_context );
         }
@@ -755,6 +767,9 @@ TEST_CASE( "lua_platform_environment_set_terrain_matches_native_eoc_area_semanti
         native_effect.parse_sub_effect( json_loader::from_string( effect_json ).get_object(),
                                         "lua_platform_set_terrain_semantics" );
         dialogue native_context;
+        if( g != nullptr ) {
+            native_context.bind_world( &g->runtime() );
+        }
         for( const talk_effect_fun_t &operation : native_effect.effects ) {
             operation( native_context );
         }
@@ -851,6 +866,9 @@ TEST_CASE( "lua_platform_environment_set_terrain_matches_native_eoc_area_semanti
     edge_native_effect.parse_sub_effect( json_loader::from_string( edge_effect_json ).get_object(),
                                          "lua_platform_set_terrain_edge_semantics" );
     dialogue edge_native_context;
+    if( g != nullptr ) {
+        edge_native_context.bind_world( &g->runtime() );
+    }
     for( const talk_effect_fun_t &operation : edge_native_effect.effects ) {
         operation( edge_native_context );
     }
@@ -930,6 +948,9 @@ TEST_CASE( "lua_platform_environment_set_terrain_matches_native_eoc_area_semanti
             native_effect.parse_sub_effect( json_loader::from_string( z_effect_json ).get_object(),
                                             "lua_platform_set_terrain_z_semantics" );
             dialogue native_context;
+            if( g != nullptr ) {
+                native_context.bind_world( &g->runtime() );
+            }
             for( const talk_effect_fun_t &operation : native_effect.effects ) {
                 operation( native_context );
             }
@@ -982,6 +1003,9 @@ TEST_CASE( "lua_platform_environment_set_terrain_matches_native_eoc_area_semanti
         native_effect.parse_sub_effect( json_loader::from_string( z_effect_json ).get_object(),
                                         "lua_platform_set_terrain_loaded_z_semantics" );
         dialogue native_context;
+        if( g != nullptr ) {
+            native_context.bind_world( &g->runtime() );
+        }
         for( const talk_effect_fun_t &operation : native_effect.effects ) {
             operation( native_context );
         }
@@ -1093,6 +1117,9 @@ TEST_CASE( "lua_platform_environment_add_field_area_matches_native_f_field",
     tripoint_abs_ms native_target_position = center_abs;
     auto run_native_field_effect = [&]( const std::string & effect_json ) {
         dialogue context( get_talker_for( get_avatar() ), nullptr );
+        if( g != nullptr ) {
+            context.bind_world( &g->runtime() );
+        }
         context.set_value( "field_center", native_target_position );
         talk_effect_t native_effect;
         native_effect.parse_sub_effect(
@@ -1461,6 +1488,9 @@ TEST_CASE( "lua_platform_environment_set_trap_area_matches_native_f_set_trap",
         }
         effect_json += "}";
         dialogue context( get_talker_for( get_avatar() ), nullptr );
+        if( g != nullptr ) {
+            context.bind_world( &g->runtime() );
+        }
         context.set_value( "trap_center", absolute );
         talk_effect_t native_effect;
         native_effect.parse_sub_effect(
@@ -1562,6 +1592,9 @@ TEST_CASE( "lua_platform_environment_set_trap_area_matches_native_f_set_trap",
                                coords::origin::abs, coords::scale::map_square,
                                upper_absolute.raw() );
     dialogue upper_native_context( get_talker_for( get_avatar() ), nullptr );
+    if( g != nullptr ) {
+        upper_native_context.bind_world( &g->runtime() );
+    }
     upper_native_context.set_value( "trap_center", upper_absolute );
     talk_effect_t upper_native_effect;
     upper_native_effect.parse_sub_effect(
@@ -1648,6 +1681,9 @@ TEST_CASE( "lua_platform_environment_set_trap_area_matches_native_f_set_trap",
     here.ter_set( builtin_center, ter_t_pit );
     REQUIRE( here.ter( builtin_center ) == ter_t_pit.id() );
     dialogue builtin_context( get_talker_for( get_avatar() ), nullptr );
+    if( g != nullptr ) {
+        builtin_context.bind_world( &g->runtime() );
+    }
     const tripoint_abs_ms builtin_absolute = here.get_abs( builtin_center );
     builtin_context.set_value( "trap_center", builtin_absolute );
     talk_effect_t builtin_native_effect;
@@ -1694,6 +1730,9 @@ TEST_CASE( "lua_platform_environment_set_trap_area_matches_native_f_set_trap",
         R"(\u0000tail", "location":{"context_val":"trap_center"}, "radius":0})";
     const std::string long_trap_bytes = std::string( 320, 'x' ) + std::string( "\0tail", 5 );
     dialogue long_id_context( get_talker_for( get_avatar() ), nullptr );
+    if( g != nullptr ) {
+        long_id_context.bind_world( &g->runtime() );
+    }
     long_id_context.set_value( "trap_center", here.get_abs( center ) );
     talk_effect_t long_id_native_effect;
     long_id_native_effect.parse_sub_effect( json_loader::from_string( native_trap_json ).get_object(),
@@ -1861,6 +1900,9 @@ TEST_CASE( "lua_platform_mod_world_query_matches_native_alias_predicate",
         }
     };
     dialogue context;
+    if( g != nullptr ) {
+        context.bind_world( &g->runtime() );
+    }
     for( const auto &test_case : legacy_world_cases ) {
         const std::string &id = test_case.first;
         CAPTURE( id );

@@ -1,9 +1,7 @@
 #include "domains/creatures/fungal_effects.h"
 
 #include <algorithm>
-#include <memory>
 #include <optional>
-#include <ostream>
 #include <string>
 #include <utility>
 
@@ -22,13 +20,11 @@
 #include "domains/map/field_type.h"
 #include "item.h"
 #include "domains/map/map.h"
-#include "domains/map/map_iterator.h"
 #include "domains/map/mapdata.h"
 #include "domains/systems/messages.h"
 #include "domains/creatures/monster.h"
 #include "domains/creatures/mtype.h"
 #include "domains/character/player_control.h"
-#include "domains/map/point.h"
 #include "domains/systems/rng.h"
 #include "sim/world/world_runtime.h"
 #include "domains/systems/translations.h"
@@ -69,8 +65,16 @@ namespace
 {
 bool fungal_player( const Creature &who )
 {
+    const Character *const ch = who.as_character();
+    if( ch == nullptr ) {
+        return false;
+    }
     const ccb::sim::WorldRuntime *const rt = who.world();
-    return rt != nullptr && rt->controls() != nullptr && rt->controls()->controlled( who );
+    if( rt != nullptr && rt->controls() != nullptr && rt->controls()->controlled( *ch ) ) {
+        return true;
+    }
+    return ch->has_native_player_control() || ch->script_actor_kind() == "avatar" ||
+           ch->get_value( "mp_proxy" ) == "1";
 }
 
 

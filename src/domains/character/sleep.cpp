@@ -1,6 +1,5 @@
 #include "domains/character/sleep.h"
 
-#include <list>
 #include <optional>
 #include <string>
 

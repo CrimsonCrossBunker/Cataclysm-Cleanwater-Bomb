@@ -110,7 +110,7 @@ enum class zone_options_kind {
     ignorable,
 };
 
-#include "domains/map/clzones_hdr_options.h"
+#include "domains/map/clzones_hdr_options.h" // IWYU pragma: export
 
 /**
  * These are zones the player can designate.

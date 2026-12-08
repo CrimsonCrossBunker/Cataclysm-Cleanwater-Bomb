@@ -1,52 +1,37 @@
-#include "domains/systems/cata_scope_helpers.h"
 #include "domains/items/item_uid.h"
-#include "domains/systems/ret_val.h"
 #include "domains/systems/safe_reference.h"
 #include "activities/tool_activity_target.h"
 #include "domains/systems/type_id.h"
 #include <algorithm>
 #include <stdexcept>
-#include <array>
-#include <climits>
-#include <cmath>
-#include <cstdint>
-#include <cstdio>
 #include <functional>
-#include <iterator>
 #include <map>
 #include <memory>
-#include <set>
 #include <string>
 #include <utility>
 
 #include "activities/activity_actor_definitions.h"
-#include "domains/items/ammo.h"
 #include "domains/crafting/arc_furnace.h"
 #include "domains/crafting/autoclave.h"
 #include "domains/camp/basecamp.h"
 #include "domains/character/bionic_activation.h"
 #include "domains/character/bionics.h"
 #include "domains/character/bodypart.h"
-#include "domains/systems/cached_options.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_utility.h"
 #include "domains/crafting/charcoal_kiln.h"
 #include "domains/character/character_action_guard.h"
 #include "domains/systems/color.h"
-#include "domains/dialogue/condition.h"
 #include "domains/crafting/construction.h"
 #include "domains/systems/coordinates.h"
 #include "domains/crafting/craft_command.h"
 #include "domains/crafting/craft_reservation.h"
 #include "domains/crafting/crafting.h"
-#include "domains/crafting/crafting_enums.h"
 #include "domains/creatures/creature.h"
 #include "domains/creatures/creature_tracker.h"
 #include "domains/combat/damage.h"
 #include "domains/systems/debug.h"
 #include "domains/map/deployed_furniture.h"
-#include "domains/dialogue/dialogue.h"
-#include "domains/dialogue/dialogue_helpers.h"
 #include "domains/character/effect.h"
 #include "domains/systems/enums.h"
 #include "domains/systems/event.h"
@@ -54,19 +39,15 @@
 #include "domains/npc/faction.h"
 #include "domains/crafting/farming.h"
 #include "domains/crafting/fermentation_vessel.h"
-#include "domains/map/field_type.h"
 #include "domains/map/finite_water.h"
 #include "domains/crafting/fireplace.h"
-#include "domains/items/flag.h"
 #include "domains/systems/flat_set.h" // IWYU pragma: keep
 #include "domains/creatures/fungal_effects.h"
 #include "domains/items/furniture_reload.h"
 #include "domains/systems/game_constants.h"
 #include "domains/items/game_inventory.h"
 #include "domains/items/handle_liquid.h"
-#include "domains/items/harvest.h"
 #include "domains/iexamine/iexamine.h"
-#include "domains/systems/input_enums.h"
 #include "domains/items/inventory.h"
 #include "domains/items/item_components.h"
 #include "domains/items/item_consumption.h"
@@ -82,24 +63,17 @@
 #include "domains/items/liquid_transfer.h"
 #include "sim/scripting/domain_script_port.h"
 #include "domains/systems/magic_teleporter_list.h"
-#include "domains/map/map_iterator.h"
-#include "domains/map/map_scale_constants.h"
 #include "domains/map/map_selector.h"
 #include "domains/map/mapdata.h"
-#include "domains/systems/memory_fast.h"
 #include "domains/systems/messages.h"
 #include "domains/crafting/mill.h"
 #include "domains/missions/mission_companion.h"
-#include "domains/creatures/mtype.h"
 #include "domains/character/mutation.h"
 #include "domains/npc/npc_class.h"
 #include "domains/worldgen/omdata.h"
 #include "domains/systems/options.h"
-#include "domains/systems/output_text.h"
 #include "domains/systems/overmapbuffer.h"
-#include "domains/character/pimpl.h"
 #include "activities/player_activity.h"
-#include "domains/map/point.h"
 #include "domains/crafting/recipe.h"
 #include "domains/crafting/requirements.h"
 #include "domains/systems/rng.h"
@@ -110,20 +84,14 @@
 #include "domains/systems/string_formatter.h"
 #include "domains/dialogue/talker.h"  // IWYU pragma: keep
 #include "domains/crafting/temp_crafting_inventory.h"
-#include "domains/map/tileray.h"
-#include "domains/systems/timed_event.h"
 #include "domains/systems/translation.h"
 #include "domains/systems/translations.h"
 #include "domains/map/trap.h"
-#include "domains/systems/try_parse_integer.h"
 #include "domains/systems/units.h"
-#include "domains/systems/units_utility.h"
-#include "domains/systems/value_ptr.h"
 #include "domains/vehicles/vehicle_selector.h"
 #include "domains/movement/vertical_movement.h"
 #include "domains/items/visitable.h"
 #include "domains/vehicles/vpart_position.h"
-#include "domains/vehicles/vpart_range.h"
 #include "domains/worldgen/weather.h"
 #include "domains/worldgen/weather_type.h"
 
@@ -255,8 +223,10 @@ void iexamine::set_plant_effective_growth_time( item &seed, time_duration effect
     effective = std::max( 0_seconds, effective );
     set_plant_effective_growth_turns( seed, to_turns<int>( effective ) );
     if( growth_multiplier > 0.0f && crop_growth_speed > 0.0f ) {
+        const ccb::sim::WorldRuntime *const effective_rt =
+            rt != nullptr ? rt : seed.runtime_state().world;
         ccb::domains::items::set_birthday( seed,
-                                           calendar::now( rt ) - effective / ( growth_multiplier * crop_growth_speed ) );
+                                           calendar::now( effective_rt ) - effective / ( growth_multiplier * crop_growth_speed ) );
     }
 }
 

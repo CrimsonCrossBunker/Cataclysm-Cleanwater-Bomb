@@ -1,4 +1,3 @@
-#include "domains/systems/mod_id_compat.h"
 #include "domains/character/mutation.h" // IWYU pragma: associated
 
 #include "domains/character/bodypart.h"
@@ -10,13 +9,10 @@
 #include "domains/systems/type_id.h"
 #include "domains/systems/units.h"
 #include "domains/systems/value_ptr.h"
-#include <algorithm>
 #include <cstdlib>
 #include <map>
 #include <memory>
 #include <set>
-#include <stdexcept>
-#include <type_traits>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -29,14 +25,12 @@
 #include "domains/systems/enums.h"
 #include "domains/systems/flexbuffer_json.h"
 #include "domains/systems/generic_factory.h"
-#include "domains/systems/json.h"
 #include "domains/systems/localized_comparator.h"
 #include "sim/scripting/domain_content_registries.h"
 #include "protocol/command.h"
 #include "sim/world/choice_session.h"
 #include "sim/scripting/domain_script_port.h"
 #include "domains/systems/magic_enchantment.h"
-#include "domains/systems/memory_fast.h"
 #include "domains/systems/string_formatter.h"
 #include "domains/character/trait_group.h"
 #include "domains/systems/translations.h"

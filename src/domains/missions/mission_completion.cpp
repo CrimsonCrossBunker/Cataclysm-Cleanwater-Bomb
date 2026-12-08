@@ -8,14 +8,11 @@
 #include "domains/systems/type_id.h"
 #include <algorithm>
 #include <cstddef>
-#include <istream>
 #include <iterator>
 #include <list>
 #include <memory>
 #include <numeric>
 #include <set>
-#include <unordered_map>
-#include <unordered_set>
 #include <utility>
 
 #include "domains/systems/cata_assert.h"
@@ -26,17 +23,14 @@
 #include "domains/dialogue/dialogue.h"
 #include "domains/dialogue/dialogue_chatbin.h"
 #include "domains/game/world_ops.h"
-#include "domains/systems/enum_conversions.h"
 #include "domains/missions/mission_split_internal.h"
 #include "domains/items/item_group.h"
-#include "domains/combat/kill_tracker.h"
 #include "sim/scripting/domain_script_port.h"
 #include "domains/creatures/monster.h"
 #include "domains/npc/npc_lifetime.h"
 #include "domains/worldgen/omdata.h"
 #include "domains/systems/overmapbuffer.h"
 #include "activities/player_activity.h"
-#include "domains/map/point.h"
 #include "domains/crafting/requirements.h"
 #include "domains/dialogue/talker.h"
 #include "domains/crafting/temp_crafting_inventory.h"

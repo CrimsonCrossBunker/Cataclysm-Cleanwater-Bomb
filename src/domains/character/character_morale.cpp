@@ -1,6 +1,4 @@
 #include <cmath>
-#include <list>
-#include <map>
 #include <memory>
 #include <string>
 #include <unordered_map>
@@ -19,8 +17,6 @@
 #include "domains/map/map_iterator.h"
 #include "domains/systems/messages.h"
 #include "domains/character/morale.h"
-#include "domains/character/pimpl.h"
-#include "domains/map/point.h"
 #include "domains/systems/type_id.h"
 #include "domains/systems/units.h"
 #include "domains/character/char_health_ops.h"

@@ -2,8 +2,8 @@
 #ifndef CATA_SRC_JSON_SPLIT_INTERNAL_H
 #define CATA_SRC_JSON_SPLIT_INTERNAL_H
 
-#include <iosfwd>
-#include <string>
+#include <iosfwd> // IWYU pragma: export
+#include <string> // IWYU pragma: export
 
 namespace json_detail
 {

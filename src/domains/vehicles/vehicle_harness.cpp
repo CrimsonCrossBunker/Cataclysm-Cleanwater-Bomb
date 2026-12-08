@@ -10,8 +10,6 @@
 #include "domains/character/character_action_guard.h"
 #include "domains/creatures/creature_tracker.h"
 #include "domains/game/world_ops.h"
-#include "domains/systems/json.h"
-#include "domains/map/line.h"
 #include "domains/map/map.h"
 #include "domains/systems/messages.h"
 #include "domains/creatures/monster.h"

@@ -1,14 +1,9 @@
 #include "domains/savegame/savegame_internal.h"
 
-#include <array>
-#include <cstdint>
 #include <string>
-#include <vector>
 
 #include "domains/systems/coordinates.h"
 #include "domains/systems/debug.h"
-#include "domains/systems/game_constants.h"
-#include "domains/systems/json.h"
 #include "domains/map/map_memory.h"
 #include "domains/map/point.h"
 #include "domains/systems/type_id.h"

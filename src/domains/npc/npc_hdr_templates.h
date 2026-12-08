@@ -12,8 +12,8 @@
 #include "domains/systems/coordinates.h"
 #include "domains/dialogue/dialogue_chatbin.h"
 #include "domains/map/map_scale_constants.h"
-#include "domains/npc/npc_hdr_class.h"
-#include "domains/npc/npc_hdr_types.h"
+#include "domains/npc/npc_hdr_class.h" // IWYU pragma: export
+#include "domains/npc/npc_hdr_types.h" // IWYU pragma: export
 #include "domains/systems/translation.h"
 #include "domains/systems/type_id.h"
 

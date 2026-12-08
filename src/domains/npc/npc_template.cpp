@@ -280,7 +280,7 @@ void npc::load_npc_template( const string_id<npc_template> &ident )
         identity_.male = tem.gender_override == npc_template::gender::male;
     }
     identity_.name = SNIPPET.expand( identity_.male ? "<male_full_name>" : "<female_full_name>",
-                                     tguy.world() );
+                                     world() );
     if( !tem.name_unique.empty() ) {
         identity_.name = tem.name_unique.translated();
     }

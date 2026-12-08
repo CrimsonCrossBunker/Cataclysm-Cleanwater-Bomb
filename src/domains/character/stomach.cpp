@@ -2,11 +2,9 @@
 #include <cmath>
 #include <limits>
 #include <memory>
-#include <ostream>
 #include <string>
 #include <string_view>
 #include <utility>
-#include <vector>
 
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_utility.h"
@@ -14,7 +12,6 @@
 #include "domains/systems/debug.h"
 #include "domains/systems/flexbuffer_json.h"
 #include "domains/items/itype.h"
-#include "domains/systems/json.h"
 #include "domains/systems/magic_enchantment.h"
 #include "domains/character/pimpl.h"
 #include "domains/character/stomach.h"

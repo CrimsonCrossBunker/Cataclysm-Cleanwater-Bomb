@@ -5,9 +5,6 @@
 #include <cmath>
 #include <cstdlib>
 #include <optional>
-#include <string>
-#include <unordered_map>
-#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -15,23 +12,16 @@
 #include "domains/systems/coordinates.h"
 #include "domains/map/cuboid_rectangle.h"
 #include "domains/systems/debug.h"
-#include "domains/systems/flexbuffer_json.h"
-#include "domains/systems/hash_utils.h"
-#include "domains/game/init.h"
-#include "domains/systems/json.h"
-#include "domains/map/line.h"
 #include "domains/map/map_iterator.h"
 #include "domains/map/map_scale_constants.h"
 #include "domains/systems/messages.h"
 #include "domains/worldgen/omdata.h"
-#include "domains/systems/options.h"
 #include "domains/worldgen/north_america.h"
 #include "domains/worldgen/overmap.h"
 #include "domains/systems/overmapbuffer.h"
 #include "domains/map/point.h"
 #include "domains/worldgen/regional_settings.h"
 #include "domains/systems/rng.h"
-#include "sim/world/world_runtime.h"
 #include "domains/map/simple_pathfinding.h"
 #include "domains/systems/type_id.h"
 #include "domains/worldgen/overmap_highway_split_internal.h"

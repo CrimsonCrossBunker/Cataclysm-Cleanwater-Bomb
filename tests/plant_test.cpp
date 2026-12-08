@@ -1675,6 +1675,7 @@ TEST_CASE( "delayed_planting_owns_the_character_and_unoccupied_plot",
         host.mind().activity.set_to_null();
         clear_npcs();
     } );
+    here.i_clear( plot );
     here.ter_set( plot, ter_t_dirtmound );
     item seeds( itype_test_seed_eoc );
     seeds.charges = 5;

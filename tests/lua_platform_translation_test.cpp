@@ -190,6 +190,9 @@ TEST_CASE( "lua_platform_text_expansion_matches_native_dialogue_tags",
     player.normalize();
     const_dialogue native_dialogue(
         get_const_talker_for( player ), get_const_talker_for( player ) );
+    if( g != nullptr ) {
+        native_dialogue.bind_world( &g->runtime() );
+    }
     std::string native_text = "<u_name> / <npc_name>";
     parse_tags( native_text, *native_dialogue.const_actor( false ),
                 *native_dialogue.const_actor( true ), native_dialogue );
@@ -266,7 +269,13 @@ TEST_CASE( "lua_platform_dialogue_text_preserves_raw_bytes_context_and_native_rn
         rng_get_engine() = saved_rng;
     } );
     avatar alpha;
+    if( g != nullptr ) {
+        alpha.bind_world( &g->runtime() );
+    }
     npc beta;
+    if( g != nullptr ) {
+        beta.bind_world( &g->runtime() );
+    }
     alpha.normalize();
     beta.normalize();
     ccb::domains::character::setID( alpha,  character_id( 4851 ), true );
@@ -536,7 +545,13 @@ TEST_CASE( "lua_platform_text_missing_participants_match_native_avatar_fallback"
         }
     } );
     avatar local_alpha;
+    if( g != nullptr ) {
+        local_alpha.bind_world( &g->runtime() );
+    }
     npc local_beta;
+    if( g != nullptr ) {
+        local_beta.bind_world( &g->runtime() );
+    }
     local_alpha.normalize();
     local_beta.normalize();
     ccb::domains::character::setID( local_alpha,  character_id( 4861 ), true );
@@ -606,6 +621,9 @@ TEST_CASE( "lua_platform_text_missing_participants_match_native_avatar_fallback"
          } ) {
         dialogue native( pair.alpha ? get_talker_for( *pair.alpha ) : nullptr,
                          pair.beta ? get_talker_for( *pair.beta ) : nullptr );
+        if( g != nullptr ) {
+            native.bind_world( &g->runtime() );
+        }
         native.set_value( "number", 41.0 );
         for( const unsigned int seed : {
                  4864U, 4865U

@@ -63,7 +63,7 @@ TEST_CASE( "npc_shopkeeper_item_groups", "[npc][trade]" )
             std::pair<bool, bool> har_pants = has_and_can_restock( guy, pants );
             REQUIRE( har_pants.first == true );
             REQUIRE( har_pants.second == true );
-            REQUIRE( guy.wants_to_sell( { map_cursor{ tripoint_bub_ms::zero }, &pants } ) );
+            REQUIRE( guy.wants_to_sell( { map_cursor{ get_map(), tripoint_bub_ms::zero }, &pants } ) );
         }
     }
 
@@ -73,14 +73,14 @@ TEST_CASE( "npc_shopkeeper_item_groups", "[npc][trade]" )
         REQUIRE( creatures.creature_at<npc>( npc_pos ) != nullptr );
         item backpack( itype_test_backpack );
         backpack.set_owner( guy );
-        REQUIRE( guy.wants_to_sell( { map_cursor{ tripoint_bub_ms::zero }, &backpack } ) );
+        REQUIRE( guy.wants_to_sell( { map_cursor{ get_map(), tripoint_bub_ms::zero }, &backpack } ) );
         WHEN( "backpack is worn - not available for sale" ) {
             auto backpack_iter = *guy.wear_item( backpack );
             item &it = *backpack_iter;
-            REQUIRE( !guy.wants_to_sell( { map_cursor{ tripoint_bub_ms::zero }, &it } ) );
+            REQUIRE( !guy.wants_to_sell( { map_cursor{ get_map(), tripoint_bub_ms::zero }, &it } ) );
             item scrap( itype_scrap );
             scrap.set_owner( guy );
-            REQUIRE( guy.wants_to_sell( { map_cursor{ tripoint_bub_ms::zero }, &scrap } ) );
+            REQUIRE( guy.wants_to_sell( { map_cursor{ get_map(), tripoint_bub_ms::zero }, &scrap } ) );
             item_location const scrap_inv = guy.i_add( scrap );
             REQUIRE( scrap_inv );
             THEN( "sell_belongings is true - item in inventory available for sale" ) {
@@ -103,7 +103,7 @@ TEST_CASE( "npc_shopkeeper_item_groups", "[npc][trade]" )
             THEN( "item is available for restocking but not selling" ) {
                 REQUIRE( har_hammer.first == true );
                 REQUIRE( har_hammer.second == true );
-                REQUIRE( !guy.wants_to_sell( { map_cursor{ tripoint_bub_ms::zero }, &hammer } ) );
+                REQUIRE( !guy.wants_to_sell( { map_cursor{ get_map(), tripoint_bub_ms::zero }, &hammer } ) );
             }
         }
         WHEN( "condition met" ) {
@@ -112,7 +112,7 @@ TEST_CASE( "npc_shopkeeper_item_groups", "[npc][trade]" )
             THEN( "item is available for selling and restocking" ) {
                 REQUIRE( har_hammer.first == true );
                 REQUIRE( har_hammer.second == true );
-                REQUIRE( guy.wants_to_sell( { map_cursor{ tripoint_bub_ms::zero }, &hammer } ) );
+                REQUIRE( guy.wants_to_sell( { map_cursor{ get_map(), tripoint_bub_ms::zero }, &hammer } ) );
             }
         }
     }
@@ -125,7 +125,7 @@ TEST_CASE( "npc_shopkeeper_item_groups", "[npc][trade]" )
             THEN( "item is not available for selling or restocking" ) {
                 REQUIRE( har_multitool.first == true );
                 REQUIRE( har_multitool.second == false );
-                REQUIRE( !guy.wants_to_sell( { map_cursor{ tripoint_bub_ms::zero }, &multitool } ) );
+                REQUIRE( !guy.wants_to_sell( { map_cursor{ get_map(), tripoint_bub_ms::zero }, &multitool } ) );
             }
         }
         WHEN( "condition met" ) {
@@ -134,7 +134,7 @@ TEST_CASE( "npc_shopkeeper_item_groups", "[npc][trade]" )
             THEN( "item is available for selling and restocking" ) {
                 REQUIRE( har_multitool.first == true );
                 REQUIRE( har_multitool.second == true );
-                REQUIRE( guy.wants_to_sell( { map_cursor{ tripoint_bub_ms::zero }, &multitool } ) );
+                REQUIRE( guy.wants_to_sell( { map_cursor{ get_map(), tripoint_bub_ms::zero }, &multitool } ) );
             }
         }
     }
@@ -150,7 +150,7 @@ TEST_CASE( "npc_shopkeeper_item_groups", "[npc][trade]" )
         CAPTURE( num, bag.display_name() );
         REQUIRE( ret );
         bag.set_owner( guy );
-        item_location const loc( map_cursor{ tripoint_bub_ms::zero}, &bag );
+        item_location const loc( map_cursor{ get_map(), tripoint_bub_ms::zero }, &bag );
         WHEN( "condition for contents not met" ) {
             THEN( "container can't be sold" ) {
                 REQUIRE( !guy.wants_to_sell( loc ) );

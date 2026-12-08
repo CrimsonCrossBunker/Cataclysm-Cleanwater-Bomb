@@ -6,31 +6,18 @@
 #include <array>
 #include <chrono>
 #include <cmath>
-#include <cstdint>
 #include <ctime>
-#include <exception>
-#include <functional>
-#include <iostream>
 #include <iterator>
-#include <limits>
 #include <map>
-#include <memory>
-#include <optional>
 #include <set>
-#include <sstream>
-#include <stdexcept>
 #include <string>
 #include <string_view>
-#include <thread>
 #include <unordered_map>
-#include <unordered_set>
 #include <utility>
 #include <vector>
 
 #include "domains/systems/calendar.h"
-#include "domains/systems/cata_scope_helpers.h"
 #include "domains/systems/coordinates.h"
-#include "domains/systems/json.h"
 #include "domains/systems/json_loader.h"
 #include "domains/map/map.h"
 #include "domains/systems/messages.h"
@@ -41,13 +28,11 @@
 #include "activities/player_activity.h"
 #include "domains/map/point.h"
 #include "domains/systems/rng.h"
-#include "domains/systems/string_formatter.h"
 #include "domains/systems/translations.h"
 #include "domains/worldgen/city.h"
 #include "domains/map/map_scale_constants.h"
 #include "domains/systems/overmapbuffer.h"
 #include "domains/worldgen/overmap.h"
-#include "session/multiplayer/mp_log.h"
 #include "sim/world/world_runtime.h"
 #include "domains/systems/type_id.h"
 

@@ -6,60 +6,36 @@
 #include "domains/map/point.h"
 #include "domains/systems/safe_reference.h"
 #include "domains/systems/translation.h"
-#include "domains/systems/translation_cache.h"
 #include "domains/systems/type_id.h"
 #include <algorithm>
-#include <climits>
-#include <cmath>
-#include <cstdint>
-#include <functional>
-#include <iterator>
 #include <optional>
-#include <sstream>
 #include <string>
-#include <tuple>
 #include <vector>
 
-#include "activities/activity_actor_definitions.h"
 #include "domains/systems/calendar.h"
-#include "domains/systems/cata_path.h"
 #include "domains/systems/cata_utility.h"
 #include "domains/character/character_action_guard.h"
 #include "domains/systems/color.h"
 #include "domains/crafting/construction.h"
-#include "domains/crafting/construction_group.h"
 #include "domains/systems/debug.h"
-#include "domains/map/field_type.h"
-#include "domains/systems/flexbuffer_json.h"
-#include "domains/systems/generic_factory.h"
 #include "domains/iexamine/iexamine.h"
-#include "domains/systems/identity_random.h"
-#include "domains/items/item_category.h"
 #include "domains/items/item_group.h"
 #include "domains/items/item_location.h"
 #include "domains/items/item_pocket.h"
 #include "domains/items/item_search.h"
 #include "domains/items/itype.h"
-#include "domains/systems/json.h"
-#include "domains/systems/json_loader.h"
-#include "sim/prompts/gameplay_prompt_port.h"
 #include "domains/systems/localized_comparator.h"
-#include "sim/scripting/domain_content_registries.h"
 #include "domains/map/map_iterator.h"
 #include "domains/map/map_selector.h"
 #include "domains/systems/memory_fast.h"
 #include "domains/systems/messages.h"
-#include "domains/systems/output_text.h"
 #include "domains/systems/path_info.h"
 #include "domains/character/player_control.h"
 #include "protocol/command.h"
 #include "sim/world/choice_session.h"
-#include "domains/systems/string_formatter.h"
-#include "domains/systems/study_zone_ui.h"
 #include "domains/dialogue/talker.h"
 #include "domains/dialogue/talker_zone.h"
 #include "domains/systems/translations.h"
-#include "domains/systems/value_ptr.h"
 #include "domains/items/visitable.h"
 #include "sim/world/world_runtime.h"
 #include "domains/vehicles/vpart_position.h"
@@ -70,7 +46,6 @@
 #include "domains/items/item_thermal_ops.h"
 #include "domains/map/map_vehicle_ops.h"
 #include "sim/prompts/vehicle_map_prompt_port.h"
-#include "sim/prompts/prompt_port_registry.h"
 #include "domains/map/clzones_split_internal.h"
 
 static const zone_type_id zone_type_CONSTRUCTION_BLUEPRINT( "CONSTRUCTION_BLUEPRINT" );
@@ -226,16 +201,16 @@ zone_data *zone_manager::add( const std::string &name, const zone_type_id &type,
             // TODO:Allow for loot zones on vehicles to be larger than 1x1
             if( start == end ) {
                 bool bind_vehicle = silent;
-                if( !silent ) {
+                if( !silent && ccb::sim::active_choice_session( world() ) != nullptr ) {
                     const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
                             world(),
                             ccb::protocol::ChoiceSpec::confirm(
                                 "clzones::bind_vehicle_cargo",
                                 _( "Bind this zone to the cargo part here?" ), false ) );
-                    if( ans == nullptr ) {
+                    if( ans == nullptr || ans->cancelled ) {
                         return nullptr;
                     }
-                    bind_vehicle = !ans->cancelled && ans->confirmed;
+                    bind_vehicle = ans->confirmed;
                 }
                 if( bind_vehicle ) {
                     // TODO: refactor zone options for proper validation code

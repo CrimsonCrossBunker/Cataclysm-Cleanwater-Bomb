@@ -23,14 +23,12 @@
 #include "domains/character/mutation.h"
 #include "domains/npc/npc.h"
 #include "domains/systems/options.h"
-#include "domains/character/pimpl.h"
 #include "domains/crafting/recipe.h"
 #include "domains/crafting/recipe_dictionary.h"
 #include "domains/crafting/requirements.h"
 #include "domains/character/stomach.h"
 #include "domains/systems/type_id.h"
 #include "domains/systems/units.h"
-#include "domains/systems/value_ptr.h"
 #include "domains/character/vitamin.h"
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_health_ops.h"
@@ -160,7 +158,7 @@ static nutrients compute_default_effective_nutrients( const item &comest,
 
 extern nutrients default_character_compute_effective_nutrients( const item &comest )
 {
-    static npc dummy;
+    const npc dummy;
     return ccb::domains::character::compute_effective_nutrients( dummy,  comest );
 }
 

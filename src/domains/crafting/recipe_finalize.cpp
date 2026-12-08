@@ -1,20 +1,14 @@
 #include "domains/crafting/recipe.h"
 
 #include "domains/crafting/build_reqs.h"
-#include "domains/crafting/crafting_enums.h"
 #include "domains/systems/translation.h"
 #include <algorithm>
-#include <array>
-#include <cmath>
-#include <initializer_list>
 #include <memory>
-#include <numeric>
 #include <optional>
 #include <set>
 #include <sstream>
 #include <unordered_map>
 
-#include "domains/combat/bonuses.h"
 #include "domains/systems/cached_options.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/cartesian_product.h"
@@ -23,23 +17,17 @@
 #include "domains/systems/cata_variant.h"
 #include "domains/systems/color.h"
 #include "domains/systems/debug.h"
-#include "domains/systems/enum_traits.h"
-#include "domains/items/flag.h"
-#include "domains/systems/flexbuffer_json.h"
 #include "domains/systems/game_constants.h"
-#include "domains/systems/generic_factory.h"
 #include "domains/crafting/recipe_split_internal.h"
 #include "domains/items/item_components.h"
 #include "domains/items/item_contents.h"
 #include "domains/items/item_group.h"
 #include "domains/items/item_tname.h"
 #include "domains/items/itype.h"
-#include "domains/systems/json.h"
 #include "domains/worldgen/mapgen.h"
 #include "domains/worldgen/mapgen_functions.h"
 #include "domains/worldgen/mapgen_parameter.h"
 #include "domains/systems/mapgendata.h"
-#include "domains/systems/math_defines.h"
 #include "domains/systems/output_text.h"
 #include "domains/character/proficiency.h"
 #include "domains/crafting/recipe_categories.h"
@@ -47,12 +35,8 @@
 #include "domains/crafting/requirements.h"
 #include "domains/character/skill.h"
 #include "domains/systems/string_formatter.h"
-#include "domains/systems/string_id_utils.h"
-#include "domains/crafting/temp_crafting_inventory.h"
 #include "domains/systems/translations.h"
 #include "domains/systems/type_id.h"
-#include "domains/character/world_ui_session.h"
-#include "domains/systems/units.h"
 #include "domains/systems/value_ptr.h"
 #include "domains/items/visitable.h"
 #include "domains/character/char_combat_ops.h"

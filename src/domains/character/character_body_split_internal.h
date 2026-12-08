@@ -2,7 +2,7 @@
 #ifndef CATA_SRC_CHARACTER_BODY_SPLIT_INTERNAL_H
 #define CATA_SRC_CHARACTER_BODY_SPLIT_INTERNAL_H
 
-#include "domains/systems/calendar.h"
+#include "domains/systems/calendar.h" // IWYU pragma: export
 #include "domains/character/character.h" // IWYU pragma: export
 
 namespace character_body_detail

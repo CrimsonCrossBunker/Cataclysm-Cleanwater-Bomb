@@ -78,7 +78,7 @@ static void test_projectile_attack( const std::string &target_type, bool killabl
                                     const bool headshot )
 {
     for( int i = 0; i < 10; ++i ) {
-        monster target{ mtype_id( target_type ), tripoint_bub_ms::zero };
+        monster target{ get_map(), mtype_id( target_type ), tripoint_bub_ms::zero };
         //the missed_by field is modified by deal_projectile_attack() and must be reset
         attack.missed_by = headshot ? accuracy_headshot * 0.75 : accuracy_critical;
         target.deal_projectile_attack( &get_map(), nullptr, attack, attack.missed_by, false );

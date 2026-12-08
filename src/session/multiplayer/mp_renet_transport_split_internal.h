@@ -1,14 +1,14 @@
 #pragma once
 
-#include <cstdint>
-#include <string>
-#include <vector>
+#include <cstdint> // IWYU pragma: export
+#include <string> // IWYU pragma: export
+#include <vector> // IWYU pragma: export
 
-#include "../../../rust/coop_ecs/include/ccb_coop_ffi.h"
-#include "session/multiplayer/mp_renet_transport.h"
+#include "../../../rust/coop_ecs/include/ccb_coop_ffi.h" // IWYU pragma: export
+#include "session/multiplayer/mp_renet_transport.h" // IWYU pragma: export
 
 #if defined(_WIN32)
-    #include "domains/systems/platform_win.h"
+    #include "domains/systems/platform_win.h" // IWYU pragma: export
 #endif
 
 namespace cata_mp::internal_renet_split

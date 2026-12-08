@@ -2,19 +2,14 @@
 
 #include "domains/systems/coordinates.h"
 #include <algorithm>
-#include <climits>
 #include <cstdint>
 #include <cstdlib>
 #include <functional>
-#include <limits>
-#include <list>
-#include <map>
 #include <optional>
 #include <string>
 #include <utility>
 #include <vector>
 
-#include "activities/activity_actor_definitions.h"
 #include "domains/systems/cached_options.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_assert.h"
@@ -31,14 +26,11 @@
 #include "domains/items/item_location.h"
 #include "domains/items/item_pocket.h"
 #include "domains/items/itype.h"
-#include "domains/systems/json.h"
 #include "domains/systems/messages.h"
 #include "protocol/command.h"
 #include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
-#include "domains/map/line.h"
 #include "core/map_fwd.h"
-#include "domains/map/map_iterator.h"
 #include "sim/world/world_session_hooks.h"
 #include "domains/systems/output_text.h"
 #include "domains/items/pocket_type.h"
@@ -50,7 +42,6 @@
 #include "domains/systems/translations.h"
 #include "domains/systems/type_id.h"
 #include "domains/character/world_ui_session.h"
-#include "domains/systems/units.h"
 #include "domains/items/visitable.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/worldgen/weather.h"
@@ -342,12 +333,22 @@ const char *craft_command::spoilage_warning( const item &preview ) const
     return nullptr;
 }
 
-bool craft_command::prepare_owned_start()
+namespace
+{
+bool is_local_choice_player( const Character *const crafter, ccb::sim::WorldRuntime *const wr )
+{
+    return crafter != nullptr && wr != nullptr && wr->primary_avatar() != nullptr &&
+           crafter == &wr->u() && ccb::sim::active_choice_session( wr ) != nullptr;
+}
+} // namespace
+
+bool craft_command::prepare_start_choices( const bool remote_owned )
 {
     placement.reset();
     disposition.reset();
     start_weapon = {};
     allow_nonempty = allow_spoilage = false;
+    owned_start = false;
     item preview = preview_start();
     if( preview.is_null() ) {
         return false;
@@ -379,7 +380,21 @@ bool craft_command::prepare_owned_start()
             return false;
         }
     }
-    return validate_owned_start();
+    if( !validate_owned_start() ) {
+        return false;
+    }
+    owned_start = remote_owned;
+    return true;
+}
+
+bool craft_command::prepare_owned_start()
+{
+    return prepare_start_choices( true );
+}
+
+bool craft_command::prepare_local_start()
+{
+    return prepare_start_choices( false );
 }
 
 bool craft_command::validate_owned_start() const
@@ -421,6 +436,9 @@ void craft_command::execute( bool only_cache_comps )
         return;
     }
     if( !select_components( only_cache_comps ) || only_cache_comps ) {
+        return;
+    }
+    if( is_local_choice_player( crafter, wr ) && !prepare_local_start() ) {
         return;
     }
     execute_prepared();

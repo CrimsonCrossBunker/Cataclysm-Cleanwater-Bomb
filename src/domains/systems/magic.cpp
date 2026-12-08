@@ -20,10 +20,8 @@
 #include "domains/npc/npc_attack.h"
 #include "domains/systems/output_text.h"
 #include "domains/combat/ranged.h"
-#include "domains/systems/string_formatter.h"
 #include "domains/systems/translations.h"
 #include "sim/prompts/gameplay_prompt_port.h"
-#include "sim/prompts/prompt_port_registry.h"
 #include "sim/world/world_runtime.h"
 
 namespace ccb::internal::magic_split

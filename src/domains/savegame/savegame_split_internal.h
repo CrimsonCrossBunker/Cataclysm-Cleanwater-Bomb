@@ -2,8 +2,8 @@
 #ifndef CATA_SRC_SAVEGAME_SPLIT_INTERNAL_H
 #define CATA_SRC_SAVEGAME_SPLIT_INTERNAL_H
 
-#include <cstddef>
-#include <iosfwd>
+#include <cstddef> // IWYU pragma: export
+#include <iosfwd> // IWYU pragma: export
 #include "domains/npc/npc.h" // IWYU pragma: export
 
 namespace savegame_detail

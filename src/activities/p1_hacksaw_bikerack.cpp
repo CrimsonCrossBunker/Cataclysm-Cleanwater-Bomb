@@ -19,7 +19,6 @@
 #include "domains/crafting/craft_command.h"
 #include "domains/systems/debug.h"
 #include "domains/dialogue/dialogue.h"
-#include "domains/systems/event.h"
 #include "domains/map/field_type.h"
 #include "domains/systems/flexbuffer_json.h"
 #include "domains/items/game_inventory.h"
@@ -31,7 +30,6 @@
 #include "domains/iuse/iuse.h"
 #include "domains/iuse/iuse_actor.h"
 #include "domains/systems/json.h"
-#include "domains/map/line.h"
 #include "domains/systems/magic.h"
 #include "domains/map/map.h"
 #include "domains/map/mapdata.h"
@@ -54,7 +52,6 @@
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
-#include "sim/world/world_runtime.h"
 
 namespace
 {

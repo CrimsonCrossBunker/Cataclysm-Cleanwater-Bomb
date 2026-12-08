@@ -1,6 +1,6 @@
 #pragma once
 
-#include "item.h"
+#include "item.h" // IWYU pragma: export
 #include "domains/character/character.h" // IWYU pragma: export
 
 namespace ccb::internal::item_container_split

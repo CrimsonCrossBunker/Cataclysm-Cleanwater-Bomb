@@ -2,35 +2,22 @@
 #include "sim/world/choice_session.h"
 #include "session/multiplayer/mp_gamestate.h"
 
-#include <algorithm>
-#include <array>
-#include <chrono>
-#include <cmath>
 #include <cstdint>
 #include <ctime>
 #include <exception>
 #include <functional>
 #include <iostream>
-#include <iterator>
 #include <limits>
-#include <map>
-#include <memory>
 #include <optional>
 #include <set>
 #include <sstream>
-#include <stdexcept>
 #include <string>
 #include <string_view>
-#include <thread>
-#include <unordered_map>
-#include <unordered_set>
 #include <utility>
 #include <vector>
 
 #include "domains/systems/calendar.h"
-#include "domains/systems/cata_scope_helpers.h"
 #include "domains/systems/coordinates.h"
-#include "domains/systems/json.h"
 #include "domains/systems/json_loader.h"
 #include "domains/systems/messages.h"
 #include "session/multiplayer/mp_client_conn.h"
@@ -56,7 +43,6 @@
 #include "domains/character/sleep.h"
 #include "domains/systems/sounds.h"
 #include "session/multiplayer/mp_pickup.h"
-#include "session/multiplayer/mp_log.h"
 #include "domains/systems/type_id.h"
 
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)

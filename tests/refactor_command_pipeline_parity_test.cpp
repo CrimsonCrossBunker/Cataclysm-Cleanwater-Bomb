@@ -18,6 +18,7 @@
 #include "sim/world/command_dispatcher.h"
 #include "sim/world/world_mutation_log.h"
 #include "sim/world/world_runtime.h"
+#include "domains/game/world_ops.h"
 #include "domains/systems/type_id.h"
 
 namespace
@@ -117,7 +118,7 @@ TEST_CASE( "unified_command_dispatcher_parity_across_local_and_mcp",
 
         const ccb::protocol::CommandResult r3 = dispatcher.dispatch( rt, direct_log, {
             3, actor_ref, ccb::protocol::command_authority::player,
-            ccb::protocol::EquipItemCmd{ "hat_cotton", true, {} }
+            ccb::protocol::EquipItemCmd{ "hat_cotton", true, {}, std::nullopt }
         } );
         REQUIRE( r3.status == ccb::protocol::CommandStatus::applied );
 
@@ -170,4 +171,116 @@ TEST_CASE( "unified_command_dispatcher_parity_across_local_and_mcp",
 
     const world_state_fingerprint mcp_fp = capture_fingerprint( you, here );
     CHECK( mcp_fp == direct_fp );
+}
+
+TEST_CASE( "craft_command_armed_actor_replay_preserves_components_before_choices",
+           "[refactor_safety][command_pipeline]" )
+{
+    avatar &you = get_avatar();
+    map &here = get_map();
+    ccb::sim::WorldRuntime &rt = g->runtime();
+    ccb::sim::CommandDispatcher &dispatcher = rt.commands();
+
+    clear_map_without_vision();
+    clear_avatar();
+    const tripoint_bub_ms center( 60, 60, 0 );
+    for( int dx = -2; dx <= 2; ++dx ) {
+        for( int dy = -2; dy <= 2; ++dy ) {
+            const tripoint_bub_ms pt = center + tripoint( dx, dy, 0 );
+            here.ter_set( pt, ter_id( "t_floor" ) );
+            here.furn_set( pt, furn_id( "f_null" ) );
+            here.i_clear( pt );
+        }
+    }
+    you.setpos( here, center );
+    you.set_moves( 1000 );
+    you.wear_item( item( itype_id( "duffelbag" ) ), false );
+    you.i_add( item( itype_id( "crowbar" ) ) );
+    you.i_add( item( itype_id( "sheet_cotton" ) ) );
+
+    const ccb::protocol::ActorRef actor_ref =
+        ccb::protocol::ActorRef::from_character( you.getID().get_value() );
+    {
+        ccb::sim::WorldMutationLog setup_log;
+        const ccb::protocol::CommandResult wield_res = dispatcher.dispatch( rt, setup_log, {
+            1, actor_ref, ccb::protocol::command_authority::player,
+            ccb::protocol::WieldItemCmd{ "crowbar", std::nullopt }
+        } );
+        REQUIRE( wield_res.status == ccb::protocol::CommandStatus::applied );
+    }
+    REQUIRE( you.is_armed() );
+    REQUIRE( you.charges_of( itype_id( "sheet_cotton" ) ) == 1 );
+    const int moves_before = you.get_moves();
+
+    ccb::protocol::WorldCommand cmd{
+        10, actor_ref, ccb::protocol::command_authority::player,
+        ccb::protocol::CraftRecipeCmd{ "bandages_makeshift", 1 }
+    };
+
+    {
+        ccb::sim::WorldMutationLog log0;
+        const ccb::protocol::CommandResult r0 = dispatcher.dispatch( rt, log0, cmd );
+        REQUIRE( r0.status == ccb::protocol::CommandStatus::need_choice );
+        REQUIRE( r0.choice.has_value() );
+        CHECK( r0.choice->choice_id == "crafting::place_craft_or_disassembly" );
+        REQUIRE( you.charges_of( itype_id( "sheet_cotton" ) ) == 1 );
+        CHECK( you.get_moves() == moves_before );
+
+        ccb::protocol::ChoiceAnswer ans0;
+        ans0.choice_id = r0.choice->choice_id;
+        ans0.confirmed = true;
+        ans0.selected_index = 0;
+        ans0.selected_id = "wield_craft";
+        cmd.choices.push_back( std::move( ans0 ) );
+    }
+
+    {
+        ccb::sim::WorldMutationLog log1;
+        const ccb::protocol::CommandResult r1 = dispatcher.dispatch( rt, log1, cmd );
+        REQUIRE( r1.status == ccb::protocol::CommandStatus::need_choice );
+        REQUIRE( r1.choice.has_value() );
+        CHECK( r1.choice->choice_id == "character_inventory::query_item_disposition" );
+        REQUIRE( you.charges_of( itype_id( "sheet_cotton" ) ) == 1 );
+        CHECK( you.get_moves() == moves_before );
+
+        ccb::protocol::ChoiceAnswer ans1;
+        ans1.choice_id = r1.choice->choice_id;
+        ans1.confirmed = true;
+        ans1.selected_index = 0;
+        ans1.selected_id = "0";
+        cmd.choices.push_back( std::move( ans1 ) );
+    }
+
+    {
+        ccb::sim::WorldMutationLog log2;
+        const ccb::protocol::CommandResult r2 = dispatcher.dispatch( rt, log2, cmd );
+        REQUIRE( r2.status == ccb::protocol::CommandStatus::applied );
+        CHECK( you.charges_of( itype_id( "sheet_cotton" ) ) == 0 );
+        REQUIRE( you.is_armed() );
+        CHECK( you.get_wielded_item()->is_craft() );
+        CHECK( you.has_amount( itype_id( "crowbar" ), 1 ) );
+        CHECK( static_cast<bool>( you.mind().activity ) );
+    }
+}
+
+TEST_CASE( "place_player_vertical_shift_updates_active_map_zlevel",
+           "[refactor_safety][command_pipeline]" )
+{
+    ccb::sim::WorldRuntime &rt = g->runtime();
+    clear_map_without_vision( -2, 1 );
+    clear_avatar();
+
+    avatar &you = get_avatar();
+    const tripoint_bub_ms above = you.pos_bub() + tripoint( 0, 0, 1 );
+    rt.current_map().ter_set( above, ter_id( "t_floor" ) );
+    REQUIRE( you.pos_abs().z() == 0 );
+    REQUIRE( rt.current_map().get_abs_sub().z() == 0 );
+
+    ccb::domains::game::place_player( rt, above, true );
+    CHECK( you.pos_abs().z() == 1 );
+    CHECK( rt.current_map().get_abs_sub().z() == 1 );
+
+    ccb::domains::game::place_player( rt, you.pos_bub() + tripoint( 0, 0, -1 ), true );
+    CHECK( you.pos_abs().z() == 0 );
+    CHECK( rt.current_map().get_abs_sub().z() == 0 );
 }

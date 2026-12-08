@@ -2,18 +2,18 @@
 #ifndef CATA_SRC_ITEM_LOCATION_SPLIT_INTERNAL_H
 #define CATA_SRC_ITEM_LOCATION_SPLIT_INTERNAL_H
 
-#include <cstdint>
-#include <memory>
-#include <string>
-#include <utility>
+#include <cstdint> // IWYU pragma: export
+#include <memory> // IWYU pragma: export
+#include <string> // IWYU pragma: export
+#include <utility> // IWYU pragma: export
 
-#include "domains/character/character_id.h"
-#include "domains/systems/coordinates.h"
-#include "domains/systems/debug.h"
-#include "item.h"
-#include "domains/items/item_location.h"
-#include "domains/systems/safe_reference.h"
-#include "domains/items/visitable.h"
+#include "domains/character/character_id.h" // IWYU pragma: export
+#include "domains/systems/coordinates.h" // IWYU pragma: export
+#include "domains/systems/debug.h" // IWYU pragma: export
+#include "item.h" // IWYU pragma: export
+#include "domains/items/item_location.h" // IWYU pragma: export
+#include "domains/systems/safe_reference.h" // IWYU pragma: export
+#include "domains/items/visitable.h" // IWYU pragma: export
 #include "domains/map/map.h" // IWYU pragma: export
 #include "domains/npc/npc.h" // IWYU pragma: export
 #include "domains/vehicles/vehicle.h" // IWYU pragma: export

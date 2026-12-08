@@ -2,74 +2,74 @@
 #ifndef CATA_SRC_SCRIPTING_LUA_PLATFORM_WORLD_SERVICES_WORLD_SERVICES_INTERNAL_H
 #define CATA_SRC_SCRIPTING_LUA_PLATFORM_WORLD_SERVICES_WORLD_SERVICES_INTERNAL_H
 
-#include "scripting/lua_platform/lua_platform_world_services.h"
+#include "scripting/lua_platform/lua_platform_world_services.h" // IWYU pragma: export
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
-#include "domains/systems/enums.h"
-#include "domains/items/item_uid.h"
+#include "domains/systems/enums.h" // IWYU pragma: export
+#include "domains/items/item_uid.h" // IWYU pragma: export
 extern "C" {
-#include <lua.h>
+#include <lua.h> // IWYU pragma: export
 }
-#include "domains/map/map_iterator.h"
-#include "domains/map/map_selector.h"
-#include "domains/systems/memory_fast.h"
-#include "domains/map/map_scale_constants.h"
-#include "domains/creatures/monster_uid.h"
-#include "activities/player_activity.h"
-#include "domains/vehicles/veh_type.h"
-#include "domains/vehicles/vpart_position.h"
-#include "domains/vehicles/vpart_range.h"
-#include <algorithm>
-#include <cmath>
-#include <cstddef>
-#include <cstdint>
-#include <exception>
-#include <filesystem>
-#include <functional>
-#include <limits>
-#include <memory>
-#include <optional>
-#include <set>
-#include <stdexcept>
-#include <string>
-#include <string_view>
-#include <system_error>
-#include <unordered_set>
-#include <utility>
-#include <vector>
+#include "domains/map/map_iterator.h" // IWYU pragma: export
+#include "domains/map/map_selector.h" // IWYU pragma: export
+#include "domains/systems/memory_fast.h" // IWYU pragma: export
+#include "domains/map/map_scale_constants.h" // IWYU pragma: export
+#include "domains/creatures/monster_uid.h" // IWYU pragma: export
+#include "activities/player_activity.h" // IWYU pragma: export
+#include "domains/vehicles/veh_type.h" // IWYU pragma: export
+#include "domains/vehicles/vpart_position.h" // IWYU pragma: export
+#include "domains/vehicles/vpart_range.h" // IWYU pragma: export
+#include <algorithm> // IWYU pragma: export
+#include <cmath> // IWYU pragma: export
+#include <cstddef> // IWYU pragma: export
+#include <cstdint> // IWYU pragma: export
+#include <exception> // IWYU pragma: export
+#include <filesystem> // IWYU pragma: export
+#include <functional> // IWYU pragma: export
+#include <limits> // IWYU pragma: export
+#include <memory> // IWYU pragma: export
+#include <optional> // IWYU pragma: export
+#include <set> // IWYU pragma: export
+#include <stdexcept> // IWYU pragma: export
+#include <string> // IWYU pragma: export
+#include <string_view> // IWYU pragma: export
+#include <system_error> // IWYU pragma: export
+#include <unordered_set> // IWYU pragma: export
+#include <utility> // IWYU pragma: export
+#include <vector> // IWYU pragma: export
 
-#include "domains/systems/calendar.h"
-#include "domains/systems/cata_path.h"
-#include "domains/character/character.h"
-#include "domains/character/character_id.h"
-#include "domains/systems/coordinates.h"
-#include "domains/creatures/creature.h"
-#include "domains/creatures/creature_tracker.h"
-#include "domains/map/current_map.h"
-#include "item.h"
-#include "domains/items/item_location.h"
-#include "scripting/lua_platform/lua_platform_bindings_coords.h"
-#include "scripting/lua_platform/lua_platform_bindings_values.h"
-#include "scripting/lua_platform/lua_platform_handle.h"
-#include "scripting/lua_platform/lua_platform_overmap.h"
-#include "scripting/lua_platform/lua_platform_world.h"
-#include "domains/map/map.h"
-#include "domains/creatures/mongroup.h"
-#include "domains/creatures/monster.h"
-#include "session/multiplayer/mp_gamestate.h"
-#include "domains/creatures/mtype.h"
-#include "domains/npc/npc.h"
-#include "domains/systems/path_info.h"
-#include "domains/map/point.h"
-#include "domains/systems/rng.h"
-#include "sim/world/world_runtime.h"
-#include "sim/world/world_sim_ops.h"
-#include "domains/map/submap.h"
-#include "domains/combat/teleport.h"
-#include "domains/systems/type_id.h"
-#include "domains/vehicles/vehicle.h"
-#include "domains/items/visitable.h"
+#include "domains/systems/calendar.h" // IWYU pragma: export
+#include "domains/systems/cata_path.h" // IWYU pragma: export
+#include "domains/character/character.h" // IWYU pragma: export
+#include "domains/character/character_id.h" // IWYU pragma: export
+#include "domains/systems/coordinates.h" // IWYU pragma: export
+#include "domains/creatures/creature.h" // IWYU pragma: export
+#include "domains/creatures/creature_tracker.h" // IWYU pragma: export
+#include "domains/map/current_map.h" // IWYU pragma: export
+#include "item.h" // IWYU pragma: export
+#include "domains/items/item_location.h" // IWYU pragma: export
+#include "scripting/lua_platform/lua_platform_bindings_coords.h" // IWYU pragma: export
+#include "scripting/lua_platform/lua_platform_bindings_values.h" // IWYU pragma: export
+#include "scripting/lua_platform/lua_platform_handle.h" // IWYU pragma: export
+#include "scripting/lua_platform/lua_platform_overmap.h" // IWYU pragma: export
+#include "scripting/lua_platform/lua_platform_world.h" // IWYU pragma: export
+#include "domains/map/map.h" // IWYU pragma: export
+#include "domains/creatures/mongroup.h" // IWYU pragma: export
+#include "domains/creatures/monster.h" // IWYU pragma: export
+#include "session/multiplayer/mp_gamestate.h" // IWYU pragma: export
+#include "domains/creatures/mtype.h" // IWYU pragma: export
+#include "domains/npc/npc.h" // IWYU pragma: export
+#include "domains/systems/path_info.h" // IWYU pragma: export
+#include "domains/map/point.h" // IWYU pragma: export
+#include "domains/systems/rng.h" // IWYU pragma: export
+#include "sim/world/world_runtime.h" // IWYU pragma: export
+#include "sim/world/world_sim_ops.h" // IWYU pragma: export
+#include "domains/map/submap.h" // IWYU pragma: export
+#include "domains/combat/teleport.h" // IWYU pragma: export
+#include "domains/systems/type_id.h" // IWYU pragma: export
+#include "domains/vehicles/vehicle.h" // IWYU pragma: export
+#include "domains/items/visitable.h" // IWYU pragma: export
 
 namespace cata::lua_platform::world_services_detail
 {

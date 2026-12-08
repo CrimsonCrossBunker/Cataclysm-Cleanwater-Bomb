@@ -10,7 +10,6 @@
 #include <optional>
 #include <set>
 #include <string>
-#include <type_traits>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -27,19 +26,16 @@
 #include "domains/character/bodypart.h"
 #include "domains/crafting/butchery.h"
 #include "domains/systems/cata_utility.h"
-#include "domains/systems/cata_variant.h"
 #include "domains/character/character_action_guard.h"
 #include "domains/character/character_martial_arts.h"
 #include "domains/map/clzones.h"
 #include "domains/systems/color.h"
 #include "domains/computer/computer.h"
-#include "domains/dialogue/condition.h"
 #include "domains/crafting/construction.h"
 #include "domains/systems/coordinates.h"
 #include "domains/creatures/creature_tracker.h"
 #include "domains/map/current_map.h"
 #include "domains/combat/damage.h"
-#include "domains/dialogue/dialogue.h"
 #include "domains/systems/enums.h"
 #include "domains/systems/event_bus.h"
 #include "domains/npc/faction.h"
@@ -50,7 +46,6 @@
 #include "domains/map/field.h"
 #include "domains/map/field_type.h"
 #include "domains/items/flag.h"
-#include "domains/systems/flexbuffer_json-inl.h"
 #include "domains/map/gates.h"
 #include "domains/iexamine/iexamine.h"
 #include "domains/items/inventory.h"
@@ -95,7 +90,6 @@
 #include "domains/systems/profession.h"
 #include "domains/crafting/recipe.h"
 #include "domains/systems/rng.h"
-#include "domains/systems/safe_reference.h"
 #include "domains/systems/safemode_ui.h"
 #include "domains/creatures/scent_map.h"
 #include "domains/systems/sounds.h"

@@ -2,15 +2,15 @@
 #ifndef CATA_SRC_SCRIPTING_LUA_PLATFORM_VEHICLES_VEHICLES_INTERNAL_H
 #define CATA_SRC_SCRIPTING_LUA_PLATFORM_VEHICLES_VEHICLES_INTERNAL_H
 
-#include <cstddef>
-#include <optional>
-#include <string>
-#include <string_view>
-#include <utility>
-#include <vector>
+#include <cstddef> // IWYU pragma: export
+#include <optional> // IWYU pragma: export
+#include <string> // IWYU pragma: export
+#include <string_view> // IWYU pragma: export
+#include <utility> // IWYU pragma: export
+#include <vector> // IWYU pragma: export
 
-#include "domains/systems/coordinates.h"
-#include "scripting/lua_platform/lua_platform_sol.h"
+#include "domains/systems/coordinates.h" // IWYU pragma: export
+#include "scripting/lua_platform/lua_platform_sol.h" // IWYU pragma: export
 
 class npc;
 class vehicle;

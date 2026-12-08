@@ -2,7 +2,7 @@
 #ifndef CATA_SRC_JSON_HDR_CONTAINERS_H
 #define CATA_SRC_JSON_HDR_CONTAINERS_H
 
-#include "domains/systems/json_hdr_in.h"
+#include "domains/systems/json_hdr_in.h" // IWYU pragma: export
 
 /* TextJsonObject
  * ==========

@@ -40,11 +40,11 @@ TEST_CASE( "Rate_of_rotting", "[rot]" )
             calendar::turn = calendar::start_of_cataclysm + 1_minutes;
         }
 
-        item normal_item( itype_meat_cooked );
+        item normal_item( itype_meat_cooked, calendar::turn );
 
-        item freeze_item( itype_offal_canned );
+        item freeze_item( itype_offal_canned, calendar::turn );
 
-        item sealed_item( itype_offal_canned );
+        item sealed_item( itype_offal_canned, calendar::turn );
         sealed_item = ccb::domains::items::in_its_container( sealed_item );
 
         set_map_temperature( units::from_fahrenheit( 65 ) ); // 18,3 C
@@ -94,7 +94,7 @@ TEST_CASE( "Items_rot_away", "[rot]" )
             calendar::turn = calendar::start_of_cataclysm + 1_minutes;
         }
 
-        item test_item( itype_meat_cooked );
+        item test_item( itype_meat_cooked, calendar::turn );
 
         // Process item once to set all of its values.
         ccb::domains::items::process( test_item,  get_map(), nullptr, tripoint_bub_ms::zero, 1, temperature_flag::HEATER );

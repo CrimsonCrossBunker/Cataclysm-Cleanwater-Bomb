@@ -1,4 +1,5 @@
 #include "domains/systems/hsv_color.h"
+#include "sim/scripting/domain_content_registries.h" // IWYU pragma: keep
 
 // Implementation of the vehicle-coloring color primitives (see hsv_color.h).
 // hsv2rgb/rgb2hsv use a fixed-point integer HSV representation (HSVColor) ported
@@ -15,7 +16,6 @@
 
 #include "domains/systems/debug.h"
 #include "domains/systems/rng.h"
-#include "sim/scripting/domain_content_registries.h"
 #include "sim/session/viewport_presentation_port.h"
 #include "domains/systems/string_formatter.h"
 #include "domains/systems/translations.h"

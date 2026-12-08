@@ -36,7 +36,6 @@
 #include "domains/npc/faction.h"
 #include "domains/items/fault.h"
 #include "domains/items/flag.h"
-#include "domains/systems/flexbuffer_json-inl.h"
 #include "domains/map/gates.h"
 #include "domains/iexamine/iexamine.h"
 #include "domains/items/inventory.h"
@@ -101,11 +100,9 @@
 #include "domains/movement/walking.h"
 #include "domains/combat/weakpoint.h"
 #include "domains/worldgen/weather.h"
-#include "domains/systems/zzip.h"
 #include "domains/character/char_bionics_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/map/map_vehicle_ops.h"
-#include "sim/prompts/gameplay_prompt_port.h"
 #include "domains/game/sim_world.h"
 
 static const efftype_id effect_downed( "downed" );

@@ -1,7 +1,6 @@
 #include "domains/vehicles/veh_appliance.h"
 
 #include <optional>
-#include <set>
 #include <string>
 #include <unordered_set>
 #include <utility>
@@ -13,9 +12,7 @@
 #include "item.h"
 #include "domains/items/itype.h"
 #include "domains/map/map.h"
-#include "domains/map/map_iterator.h"
 #include "domains/systems/messages.h"
-#include "domains/map/point.h"
 #include "domains/systems/translations.h"
 #include "domains/systems/type_id.h"
 #include "domains/systems/units.h"

@@ -1,13 +1,11 @@
 #include <string>
 #include "sim/session/viewport_presentation_port.h"
 
-#include "domains/systems/cata_utility.h"
 #include "domains/systems/debug.h"
 #include "domains/systems/get_version.h"
 #include "domains/systems/path_info.h"
 #include "domains/systems/text_snippets.h"
 #include "domains/systems/translations.h"
-#include "domains/systems/translation_gendered.h"
 
 // int version/generation that is incremented each time language is changed
 // used to invalidate translation cache

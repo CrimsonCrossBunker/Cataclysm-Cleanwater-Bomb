@@ -16,7 +16,7 @@
 #include "core/world_services_fwd.h"
 #include "domains/map/map_scale_constants.h"
 #include "domains/worldgen/omdata.h"
-#include "domains/worldgen/overmap_hdr_types.h"
+#include "domains/worldgen/overmap_hdr_types.h" // IWYU pragma: export
 #include "domains/systems/type_id.h"
 
 struct oter_t;

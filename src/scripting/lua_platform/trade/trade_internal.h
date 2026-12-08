@@ -2,18 +2,18 @@
 #ifndef CATA_SRC_SCRIPTING_LUA_PLATFORM_TRADE_TRADE_INTERNAL_H
 #define CATA_SRC_SCRIPTING_LUA_PLATFORM_TRADE_TRADE_INTERNAL_H
 
-#include <cstddef>
-#include <cstdint>
-#include <memory>
-#include <optional>
-#include <string>
-#include <string_view>
-#include <unordered_map>
-#include <vector>
+#include <cstddef> // IWYU pragma: export
+#include <cstdint> // IWYU pragma: export
+#include <memory> // IWYU pragma: export
+#include <optional> // IWYU pragma: export
+#include <string> // IWYU pragma: export
+#include <string_view> // IWYU pragma: export
+#include <unordered_map> // IWYU pragma: export
+#include <vector> // IWYU pragma: export
 
-#include "scripting/lua_platform/lua_platform_handle.h"
-#include "scripting/lua_platform/lua_platform_sol.h"
-#include "scripting/lua_platform/lua_platform_trade.h"
+#include "scripting/lua_platform/lua_platform_handle.h" // IWYU pragma: export
+#include "scripting/lua_platform/lua_platform_sol.h" // IWYU pragma: export
+#include "scripting/lua_platform/lua_platform_trade.h" // IWYU pragma: export
 
 namespace ccb::sim
 {
@@ -22,6 +22,7 @@ class WorldRuntime;
 
 class Character;
 class item;
+class npc;
 
 namespace cata::lua_platform
 {
@@ -123,6 +124,13 @@ struct trade_commit_settlement {
     std::string currency;
 };
 
+struct trade_resolved_parties {
+    Character &seller;
+    Character &buyer;
+    const npc *seller_npc = nullptr;
+    const npc *buyer_npc = nullptr;
+};
+
 struct trade_settlement_plan {
     std::int64_t amount = 0;
     std::int64_t buyer_cash_before = 0;
@@ -158,18 +166,19 @@ void hash_trade_optional_double( std::uint64_t &value,
 void hash_trade_optional_int( std::uint64_t &value,
                               const std::optional<int> &part );
 void hash_trade_faction_inputs( std::uint64_t &value, const Character &party );
-void hash_trade_npc_inputs( std::uint64_t &value, const Character &party );
-void hash_trade_opinion_inputs( std::uint64_t &value, const Character &party );
-void hash_trade_debt_inputs( std::uint64_t &value, const Character &party );
+void hash_trade_npc_inputs( std::uint64_t &value, const Character &party,
+                            const npc *entry );
+void hash_trade_opinion_inputs( std::uint64_t &value, const npc *entry );
+void hash_trade_debt_inputs( std::uint64_t &value, const npc *entry );
 void hash_trade_item_inputs( std::uint64_t &value, const item &entry,
                              const Character &pricing_buyer,
                              const Character &pricing_seller );
 std::uint64_t trade_faction_generation( const Character &seller,
                                         const Character &buyer );
-std::uint64_t trade_debt_generation( const Character &seller,
-                                     const Character &buyer );
-std::uint64_t trade_opinion_generation( const Character &seller,
-                                        const Character &buyer );
+std::uint64_t trade_debt_generation( const npc *seller_npc,
+                                     const npc *buyer_npc );
+std::uint64_t trade_opinion_generation( const npc *seller_npc,
+                                        const npc *buyer_npc );
 std::optional<game_handle_error> read_trade_holder(
     const sol::table &requested, const std::string_view api_name,
     trade_holder_input &result );
@@ -191,9 +200,9 @@ std::vector<trade_line_input> read_trade_lines( const sol::table &requested );
 trade_quote_options read_trade_quote_options( const sol::table &requested );
 trade_commit_settlement read_trade_commit_settlement( const sol::table &requested );
 std::optional<game_handle_error> bind_allowance_offer(
-    Character &seller, Character &buyer, const game_handle &item_handle,
-    const std::string &direction, const std::int64_t quantity,
-    const game_handle_runtime &runtime, const std::size_t world_generation,
+    npc *provider, Character &buyer, const game_handle &item_handle,
+    const std::string &direction, std::int64_t quantity,
+    const game_handle_runtime &runtime, std::size_t world_generation,
     double &price );
 std::optional<game_handle_error> prepare_trade_settlement(
     const trade_quote_options &options, Character &seller, Character &buyer,

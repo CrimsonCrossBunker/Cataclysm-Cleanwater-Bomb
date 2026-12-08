@@ -1,12 +1,8 @@
 #include <algorithm>
 #include "sim/session/viewport_presentation_port.h"
 #include <array>
-#include <cstdlib>
-#include <functional>
 #include <iterator>
-#include <list>
 #include <map>
-#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
@@ -15,21 +11,16 @@
 #include "domains/character/bodypart.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/coordinates.h"
-#include "domains/creatures/creature.h"
 #include "domains/creatures/creature_tracker.h"
 #include "domains/combat/damage.h"
 #include "domains/game/world_ops.h"
 #include "domains/character/effect.h"
 #include "domains/character/effect_source.h"
 #include "domains/systems/enums.h"
-#include "domains/systems/event.h"
 #include "domains/systems/event_bus.h"
-#include "domains/map/field_type.h"
 #include "domains/creatures/fungal_effects.h"
-#include "domains/systems/game_constants.h"
 #include "domains/items/item_location.h"
 #include "domains/systems/magic_enchantment.h"
-#include "domains/map/map_iterator.h"
 #include "domains/map/mapdata.h"
 #include "domains/character/martialarts.h"
 #include "domains/systems/messages.h"
@@ -37,29 +28,22 @@
 #include "activities/player_activity.h"
 #include "domains/character/player_control.h"
 #include "domains/map/point.h"
-#include "domains/systems/ret_val.h"
 #include "domains/systems/rng.h"
-#include "sim/effects/periodic_effect_engine.h"
 #include "sim/stats/modifier_stack.h"
 #include "sim/world/world_runtime.h"
 #include "domains/systems/sounds.h"
 #include "domains/character/stomach.h"
 #include "domains/systems/string_formatter.h"
-#include "domains/combat/teleport.h"
 #include "domains/systems/translation.h"
 #include "domains/systems/translations.h"
 #include "domains/systems/type_id.h"
 #include "domains/systems/units.h"
-#include "domains/character/vitamin.h"
 #include "domains/worldgen/weather.h"
-#include "domains/systems/weighted_list.h"
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
-#include "domains/character/char_mutations_ops.h"
-#include "domains/map/map_destruction_ops.h"
 
 #include "domains/systems/player_hardcoded_effects_split_internal.h"
 
@@ -172,9 +156,11 @@ void eff_fun_fake_common_cold( Character &u, effect & )
         ccb::domains::character::cough( u,  true );
     }
 
-    if( u.world() != nullptr ) {
+    if( u.world() != nullptr && u.world()->primary_avatar() != nullptr &&
+        u.world()->active_map_context() != nullptr ) {
+        map &here = u.active_map();
         Character &you = u.world()->u(); // No NPCs for now.
-        if( rl_dist( u.pos_bub(), you.pos_bub() ) <= 1 ) {
+        if( rl_dist( u.pos_bub( here ), you.pos_bub( here ) ) <= 1 ) {
             ccb::domains::character::get_sick( you, false );
         }
     }
@@ -187,9 +173,11 @@ void eff_fun_fake_flu( Character &u, effect & )
         ccb::domains::character::cough( u,  true );
     }
 
-    if( u.world() != nullptr ) {
+    if( u.world() != nullptr && u.world()->primary_avatar() != nullptr &&
+        u.world()->active_map_context() != nullptr ) {
+        map &here = u.active_map();
         Character &you = u.world()->u(); // No NPCs for now.
-        if( rl_dist( u.pos_bub(), you.pos_bub() ) <= 1 ) {
+        if( rl_dist( u.pos_bub( here ), you.pos_bub( here ) ) <= 1 ) {
             ccb::domains::character::get_sick( you, true );
         }
     }
@@ -251,13 +239,16 @@ void eff_fun_fungus( Character &u, effect &it )
                                          _( "<npcname> vomits thousands of live spores!" ) );
 
                 u.set_moves( -to_moves<int>( 5_seconds ) );
-                map &here = u.active_map();
-                fungal_effects fe;
-                for( const tripoint_bub_ms &sporep : here.points_in_radius( u.pos_bub(), 1 ) ) {
-                    if( sporep == u.pos_bub() ) {
-                        continue;
+                if( u.world() != nullptr && u.world()->active_map_context() != nullptr ) {
+                    map &here = u.active_map();
+                    fungal_effects fe;
+                    const tripoint_bub_ms u_pos = u.pos_bub( here );
+                    for( const tripoint_bub_ms &sporep : here.points_in_radius( u_pos, 1 ) ) {
+                        if( sporep == u_pos ) {
+                            continue;
+                        }
+                        fe.fungalize( here, sporep, &u, 0.25 );
                     }
-                    fe.fungalize( here, sporep, &u, 0.25 );
                 }
                 // We're fucked
             } else if( ccb::sim::random::chance( u.world(),  36000 + bonus * 240 ) ) {
@@ -321,8 +312,6 @@ void eff_fun_rat( Character &u, effect &it )
 }
 void eff_fun_bleed( Character &u, effect &it )
 {
-    map &here = u.active_map();
-
     if( u.has_flag( json_flag_CANNOT_TAKE_DAMAGE ) ) {
         return;
     }
@@ -349,8 +338,8 @@ void eff_fun_bleed( Character &u, effect &it )
             u.mod_pain( 1 );
         }
         if( ccb::sim::random::chance( u.world(),  120 / intense ) ) {
-            static const translation blood_str = !u.has_trait( trait_ACIDBLOOD ) ?
-                                                 to_translation( "bleed_message", "Blood" ) : to_translation( "bleed_message", "Acid" );
+            const translation blood_str = !u.has_trait( trait_ACIDBLOOD ) ?
+                                          to_translation( "bleed_message", "Blood" ) : to_translation( "bleed_message", "Acid" );
             // the numerical values here coincide with the intensity thresholds at which the name of the effect changes
             // i.e. 0-5 intensity is displayed as "Minor Bleeding", 11-20 intensity is displayed as "Bad Bleeding", etc
             static const std::map<int, translation> intensity_strings = {
@@ -368,7 +357,9 @@ void eff_fun_bleed( Character &u, effect &it )
                 }
                 suffer_string = iter->second;
             }
-            u.bleed( here );
+            if( u.world() != nullptr && u.world()->active_map_context() != nullptr ) {
+                u.bleed( u.active_map() );
+            }
             bodypart_id bp = it.get_bp();
             // piece together the final displayed message here instead of inline, for readability's sake
             // format the chosen string with the relevant variables to make it human-readable, then translate everything we have so far
@@ -380,9 +371,11 @@ void eff_fun_bleed( Character &u, effect &it )
             u.add_msg_player_or_npc( m_bad,
                                      final_message,
                                      _( "<npcname> loses some blood." ) );
-            if( ( ( u.world() != nullptr && u.world()->controls() != nullptr ) ?
-                  u.world()->controls()->controlled( u ) :
-                  ( u.world() != nullptr && &u == &u.world()->u() ) ) &&
+            const bool is_controlled = u.world() != nullptr &&
+                                       ( ( u.world()->controls() != nullptr ) ?
+                                         u.world()->controls()->controlled( u ) :
+                                         ( u.world()->primary_avatar() != nullptr && &u == &u.world()->u() ) );
+            if( is_controlled &&
                 ccb::sim::random::chance( u.world(),  10 ) && it.get_duration() > 1_turns ) {
                 bodypart_id bp_id = ccb::domains::character::most_staunchable_bp( u );
                 if( bp_id == bp ) {
@@ -449,10 +442,12 @@ void eff_fun_hallu( Character &u, effect &it )
             int loudness = 20 + u.get_str() - u.get_int();
             loudness = ( loudness > 5 ? loudness : 5 );
             loudness = ( loudness < 30 ? loudness : 30 );
-            sounds::sound( u.world(), u.pos_bub(), loudness, sounds::sound_t::speech,
-                           _( random_entry_ref( u.world(), npc_hallu ) ),
-                           false, "speech",
-                           loudness < 15 ? ( u.identity().male ? "NPC_m" : "NPC_f" ) : ( u.identity().male ? "NPC_m_loud" : "NPC_f_loud" ) );
+            if( u.world() != nullptr && u.world()->active_map_context() != nullptr ) {
+                sounds::sound( u.world(), u.pos_bub(), loudness, sounds::sound_t::speech,
+                               _( random_entry_ref( u.world(), npc_hallu ) ),
+                               false, "speech",
+                               loudness < 15 ? ( u.identity().male ? "NPC_m" : "NPC_f" ) : ( u.identity().male ? "NPC_m_loud" : "NPC_f_loud" ) );
+            }
         }
     } else if( dur == peakTime ) {
         // Visuals start
@@ -469,7 +464,8 @@ void eff_fun_hallu( Character &u, effect &it )
         ccb::domains::character::add_miss_reason( u,  _( "Dancing fractals distract you." ), 2 );
         ccb::domains::character::set_stat_modifier( u,  ccb::sim::StatId::str, "hardcoded_effect:hallu",
                              "Hallucination", -1 );
-        if( u.world() != nullptr && &u == &u.world()->u() &&
+        if( u.world() != nullptr && u.world()->primary_avatar() != nullptr &&
+            u.world()->active_map_context() != nullptr && &u == &u.world()->u() &&
             ccb::sim::random::chance( u.world(),  50 ) ) {
             ccb::domains::game::spawn_hallucination( *u.world(),
                     u.pos_bub() + tripoint( ccb::sim::random::range( u.world(), -10, 10 ),

@@ -407,7 +407,7 @@ TEST_CASE( "client_autoattack_submits_intent_without_local_damage_or_rng", "[mul
     cata_mp::set_client_mode( true );
     avatar &actor = get_avatar();
     actor.setpos( get_map(), tripoint_bub_ms( 60, 60, 0 ) );
-    monster source( mtype_id( "mon_test_zombie" ), tripoint_bub_ms( 61, 60, 0 ) );
+    monster source( get_map(), mtype_id( "mon_test_zombie" ), tripoint_bub_ms( 61, 60, 0 ) );
     REQUIRE( cata_mp::client_apply_message( state_message( { { 81, &source, 100 } } ) ) );
     monster *target = session.replication.client.monsters.find( 81 );
     REQUIRE( target );

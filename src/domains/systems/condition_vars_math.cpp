@@ -1,37 +1,24 @@
 #include "domains/dialogue/condition.h"
 #include "domains/systems/systems_internal.h"
 
-#include <algorithm>
-#include <array>
-#include <climits>
 #include <cstddef>
 #include <functional>
-#include <map>
 #include <memory>
-#include <optional>
 #include <queue>
-#include <set>
-#include <stdexcept>
 #include <string>
 #include <type_traits>
 #include <unordered_map>
-#include <unordered_set>
 #include <utility>
 #include <vector>
 
 #include "domains/camp/basecamp.h"
 #include "domains/character/bodypart.h"
-#include "domains/systems/cached_options.h"
 #include "domains/systems/calendar.h"
-#include "domains/character/character_id.h"
 #include "domains/systems/coordinates.h"
-#include "domains/creatures/creature.h"
 #include "domains/systems/debug.h"
 #include "domains/dialogue/dialogue.h"
 #include "domains/dialogue/dialogue_helpers.h"
 #include "domains/character/effect.h"
-#include "domains/systems/enum_conversions.h"
-#include "domains/systems/enum_traits.h"
 #include "domains/npc/faction.h"
 #include "domains/map/field.h"
 #include "domains/items/flag.h"
@@ -40,18 +27,14 @@
 #include "domains/systems/global_vars.h"
 #include "domains/items/item_category.h"
 #include "domains/items/item_location.h"
-#include "domains/map/map_iterator.h"
-#include "domains/map/map_scale_constants.h"
 #include "domains/map/mapdata.h"
 #include "domains/character/martialarts.h"
 #include "domains/systems/math_parser.h"
 #include "domains/systems/math_parser_diag_value.h"
 #include "domains/systems/math_parser_type.h"
-#include "domains/systems/memory_fast.h"
 #include "domains/systems/messages.h"
 #include "domains/missions/mission.h"
 #include "domains/missions/mission_dialogue.h"
-#include "domains/systems/mod_id_compat.h"
 #include "domains/creatures/mtype.h"
 #include "domains/character/mutation.h"
 #include "domains/systems/options.h"
@@ -68,7 +51,6 @@
 #include "domains/systems/translation.h"
 #include "domains/systems/type_id.h"
 #include "domains/systems/units.h"
-#include "domains/game/viewer.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/worldgen/weather.h"
 #include "domains/systems/widget.h"
@@ -351,9 +333,9 @@ static std::function<T( const_dialogue const & )> get_get_str_( const JsonObject
     } else if( mutator == "game_option" ) {
         str_or_var option = get_str_or_var( jo.get_member( "option" ), "option" );
         return [option, ret_func]( const_dialogue const & d ) {
-            return ret_func( options_manager::get_option<std::string>(
-                                 d.world() != nullptr ? d.world()->options() : nullptr,
-                                 option.evaluate( d ) ) );
+            const options_manager *const opts = d.world() != nullptr ? d.world()->options() : nullptr;
+            return ret_func( opts != nullptr ? opts->get_option<std::string>( option.evaluate( d ) )
+                                             : std::string() );
         };
     } else if( mutator == "valid_technique" ) {
         std::vector<str_or_var> blacklist;

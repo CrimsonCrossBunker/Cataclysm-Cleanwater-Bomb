@@ -24,6 +24,7 @@
 
 #include "avatar.h"
 #include "cata_catch.h"
+#include "game.h"
 #include "domains/systems/cata_scope_helpers.h"
 #include "domains/character/character_id.h"
 #include "domains/dialogue/condition.h"
@@ -388,6 +389,9 @@ return values[8] end)()
                 for( int shape = 0; shape < ( &number == &numbers.front() ? 6 : 1 ); ++shape ) {
                     CAPTURE( row.source, seed, number.bound, number.lower, number.upper, number.choose, shape );
                     dialogue conversation;
+                    if( g != nullptr ) {
+                        conversation.bind_world( &g->runtime() );
+                    }
                     sol::table data = lua.create_table();
                     conversation.set_value( "choose", diag_value( number.choose ) );
                     data["choose"] = number.choose;
@@ -466,6 +470,9 @@ TEST_CASE( "lua_platform_duration_ranges_match_native_value_pair_and_rng_state",
         R"([{"context_val":"left","default":"infinite"},{"global_val":"right","default":"-3 turns"}])"
     };
     dialogue conversation;
+    if( g != nullptr ) {
+        conversation.bind_world( &g->runtime() );
+    }
     conversation.set_value( "left", -3.9 );
     get_globals().set_global_value( "right", 2.9 );
     constexpr unsigned int seed = 58168;
@@ -563,6 +570,9 @@ TEST_CASE( "lua_platform_single_axis_location_ranges_match_native_coordinates_an
     CAPTURE( seed );
     get_globals().set_global_value( "location_range_source", tripoint_abs_ms::zero );
     dialogue conversation;
+    if( g != nullptr ) {
+        conversation.bind_world( &g->runtime() );
+    }
     rng_set_engine_seed( seed );
     std::vector<tripoint> expected;
     for( const location_range_case &range : cases ) {
@@ -683,7 +693,13 @@ TEST_CASE( "lua_platform_variable_numeric_ranges_match_native_presence_types_and
         get_globals().set_global_values( std::move( saved_globals ) );
     } );
     avatar alpha;
+    if( g != nullptr ) {
+        alpha.bind_world( &g->runtime() );
+    }
     avatar beta;
+    if( g != nullptr ) {
+        beta.bind_world( &g->runtime() );
+    }
     alpha.normalize();
     beta.normalize();
     ccb::domains::character::setID( alpha,  character_id( 4914 ), true );
@@ -753,6 +769,9 @@ TEST_CASE( "lua_platform_variable_numeric_ranges_match_native_presence_types_and
     std::vector<std::string> expected_diagnostics;
     for( const bound_case &bound : cases ) {
         dialogue conversation( get_talker_for( alpha ), get_talker_for( beta ) );
+        if( g != nullptr ) {
+            conversation.bind_world( &g->runtime() );
+        }
         reset_case( bound, conversation );
         std::ostringstream input;
         {
@@ -801,6 +820,9 @@ TEST_CASE( "lua_platform_variable_numeric_ranges_match_native_presence_types_and
                       owner->handle_runtime(), world_generation );
         const bound_case &bound = cases.at( index - 1 );
         dialogue conversation( get_talker_for( alpha ), get_talker_for( beta ) );
+        if( g != nullptr ) {
+            conversation.bind_world( &g->runtime() );
+        }
         reset_case( bound, conversation ); // Construct a fresh legacy value, with no conversion cache.
         sol::table data = lua.create_table();
         if( bound.scope == var_type::var ) {
@@ -1045,6 +1067,9 @@ TEST_CASE( "lua_platform_sample_range_matches_native_draw_order_and_state",
         "sample_range_a", "sample_range_b", "sample_range_c", "sample_range_d"
     };
     avatar native_actor;
+    if( g != nullptr ) {
+        native_actor.bind_world( &g->runtime() );
+    }
     native_actor.normalize();
     ccb::domains::character::setID( native_actor,  character_id( 4910 ), true );
     talk_effect_t native_effect;
@@ -1058,6 +1083,9 @@ TEST_CASE( "lua_platform_sample_range_matches_native_draw_order_and_state",
     finalize_conditions();
 
     dialogue native_dialogue( get_talker_for( native_actor ), nullptr );
+    if( g != nullptr ) {
+        native_dialogue.bind_world( &g->runtime() );
+    }
     rng_set_engine_seed( seed );
     for( const talk_effect_fun_t &operation : native_effect.effects ) {
         operation( native_dialogue );
@@ -1071,6 +1099,9 @@ TEST_CASE( "lua_platform_sample_range_matches_native_draw_order_and_state",
 
     clear_active_runtimes();
     avatar platform_actor;
+    if( g != nullptr ) {
+        platform_actor.bind_world( &g->runtime() );
+    }
     platform_actor.normalize();
     ccb::domains::character::setID( platform_actor,  character_id( 4911 ), true );
     sol::state lua;

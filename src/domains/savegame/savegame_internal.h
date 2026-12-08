@@ -2,14 +2,14 @@
 #ifndef CATA_SRC_DOMAINS_SAVEGAME_SAVEGAME_INTERNAL_H
 #define CATA_SRC_DOMAINS_SAVEGAME_SAVEGAME_INTERNAL_H
 
-#include <list>
-#include <set>
-#include <unordered_map>
-#include <utility>
-#include <vector>
+#include <list> // IWYU pragma: export
+#include <set> // IWYU pragma: export
+#include <unordered_map> // IWYU pragma: export
+#include <utility> // IWYU pragma: export
+#include <vector> // IWYU pragma: export
 
-#include "domains/systems/coordinates.h"
-#include "domains/systems/type_id.h"
+#include "domains/systems/coordinates.h" // IWYU pragma: export
+#include "domains/systems/type_id.h" // IWYU pragma: export
 
 class Character;
 class JsonObject;

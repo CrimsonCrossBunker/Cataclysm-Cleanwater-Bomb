@@ -7,6 +7,9 @@ TEST_CASE( "lua_platform_recipe_item_staging_is_atomic_and_rejects_double_spend"
            "[lua][platform][camp][tasks][recipe_work][items]" )
 {
     avatar source;
+    if( g != nullptr ) {
+        source.bind_world( &g->runtime() );
+    }
     source.normalize();
     ccb::domains::character::setID( source,  character_id( 99501 ), true );
     item charge_stack( itype_id( "tinder" ), calendar::turn_zero );
@@ -65,6 +68,9 @@ TEST_CASE( "lua_platform_recipe_work_staging_keeps_nonconsumed_tools_whole",
            "[lua][platform][camp][tasks][recipe_work][items]" )
 {
     avatar source;
+    if( g != nullptr ) {
+        source.bind_world( &g->runtime() );
+    }
     source.normalize();
     ccb::domains::character::setID( source,  character_id( 99502 ), true );
     item &added_tool = source.inventory_state().inv->add_item(
@@ -264,6 +270,9 @@ TEST_CASE( "lua_platform_recipe_work_refund_pending_rejects_stale_holder_and_rec
            original_escrow.size() );
 
     avatar fallback;
+    if( g != nullptr ) {
+        fallback.bind_world( &g->runtime() );
+    }
     fallback.normalize();
     ccb::domains::character::setID( fallback,  character_id( 99505 ), true );
     const cata::lua_platform::game_handle fallback_handle =
@@ -477,10 +486,11 @@ TEST_CASE( "lua_platform_recipe_work_escrow_refuses_camp_removal_and_clear_until
            "[lua][platform][camp][tasks][recipe_work][lifecycle]" )
 {
     const faction_id owner( "your_followers" );
+    g->runtime().factions()->create_if_needed();
     const tripoint_abs_omt position{ 117, 117, 0 };
     const std::unique_ptr<overmap> local_overmap =
-        std::make_unique<overmap>( project_to<coords::om>( position.xy() ) );
-    basecamp seed( "Recipe Removal Camp", position );
+        std::make_unique<overmap>( overmap_buffer, project_to<coords::om>( position.xy() ) );
+    basecamp seed( "Recipe Removal Camp", position, &g->runtime() );
     seed.set_owner( owner );
     local_overmap->add_camp( position.xy(), seed );
     const std::optional<basecamp *> found = local_overmap->find_camp( position.xy() );
@@ -504,9 +514,11 @@ TEST_CASE( "lua_platform_recipe_work_escrow_refuses_camp_removal_and_clear_until
     task.recipe_work->destination_holder = holder;
     const std::vector<basecamp_platform_recipe_escrow_item> escrow = {
         make_platform_recipe_escrow_test_item(
-            item( itype_id( "stick" ), calendar::turn_zero ), holder ),
+            item( itype_id( "stick" ), calendar::turn_zero, item::default_charges_tag{}, &g->runtime() ),
+            holder ),
         make_platform_recipe_escrow_test_item(
-            item( itype_id( "knife_combat" ), calendar::turn_zero ), holder, true )
+            item( itype_id( "knife_combat" ), calendar::turn_zero, item::default_charges_tag{}, &g->runtime() ),
+            holder, true )
     };
     std::string error;
     REQUIRE( camp->platform_create_task( task, error ) );

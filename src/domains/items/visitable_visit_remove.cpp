@@ -1,17 +1,9 @@
 #include "domains/items/visitable.h"
 
 #include "domains/systems/type_id.h"
-#include <algorithm>
-#include <climits>
-#include <cstdint>
 #include <functional>
-#include <limits>
-#include <map>
 #include <memory>
 #include <string>
-#include <unordered_map>
-#include <utility>
-#include <vector>
 
 #include "domains/character/bionics.h"
 #include "domains/character/bodypart.h"
@@ -21,7 +13,6 @@
 #include "domains/systems/coordinates.h"
 #include "domains/crafting/craft_reservation.h"
 #include "domains/systems/debug.h"
-#include "domains/items/flag.h"
 #include "domains/items/inventory.h"
 #include "domains/items/item_contents.h"
 #include "domains/items/item_location.h"
@@ -31,14 +22,11 @@
 #include "domains/map/map_selector.h"
 #include "domains/map/mapdata.h"
 #include "domains/character/mutation.h"
-#include "domains/character/pimpl.h"
 #include "domains/items/pocket_type.h"
-#include "domains/map/point.h"
 #include "domains/crafting/requirements.h"
 #include "domains/character/stomach.h"
 #include "domains/map/submap.h"
 #include "domains/crafting/temp_crafting_inventory.h"
-#include "domains/systems/units.h"
 #include "domains/vehicles/veh_type.h"
 #include "domains/vehicles/vehicle_selector.h"
 #include "domains/character/char_bionics_ops.h"

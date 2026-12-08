@@ -1,8 +1,6 @@
 #include "domains/npc/npc_autonomy_split_internal.h"
 
 #include <algorithm>
-#include <cmath>
-#include <limits>
 #include <vector>
 
 #include "activities/activity_type.h"
@@ -12,18 +10,13 @@
 #include "domains/character/character_attire.h"
 #include "domains/crafting/craft_reservation.h"
 #include "domains/creatures/creature_tracker.h"
-#include "domains/items/flag.h"
-#include "domains/map/field_type.h"
 #include "domains/character/stomach.h"
 #include "domains/items/itype.h"
 #include "domains/map/mapdata.h"
 #include "domains/map/map_selector.h"
 #include "domains/creatures/monster.h"
-#include "domains/items/pocket_type.h"
 #include "domains/creatures/mtype.h"
-#include "domains/systems/ret_val.h"
 #include "domains/systems/translations.h"
-#include "domains/systems/units.h"
 #include "domains/items/visitable.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_health_ops.h"

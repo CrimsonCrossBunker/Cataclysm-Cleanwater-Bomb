@@ -15,7 +15,6 @@
 #include "session/multiplayer/mp_gamestate.h"
 #include "session/multiplayer/mp_world_session.h"
 #include "domains/npc/npc.h"
-#include "domains/character/player_identity.h"
 #include "sim/session/session_domain_ops.h"
 #include "sim/world/world_runtime.h"
 

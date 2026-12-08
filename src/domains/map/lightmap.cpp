@@ -1,5 +1,4 @@
 #include "domains/map/lightmap.h"
-#include "domains/systems/vision_preparation.h"
 #include <system_error> // IWYU pragma: associated
 #include "domains/map/shadowcasting.h" // IWYU pragma: associated
 
@@ -9,44 +8,33 @@
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
-#include <map>
 #include <memory>
 #include <optional>
 #include <tuple>
 #include <utility>
-#include <vector>
 
-#include "domains/systems/cached_options.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_utility.h"
 #include "domains/map/lightmap_split_internal.h"
-#include "domains/systems/colony.h"
 #include "domains/creatures/creature_tracker.h"
-#include "domains/map/cuboid_rectangle.h"
 #include "domains/systems/debug.h"
 #include "domains/map/field.h"
 #include "domains/combat/fragment_cloud.h" // IWYU pragma: keep
 #include "domains/items/item_stack.h"
 #include "domains/map/level_cache.h"
-#include "domains/map/line.h"
-#include "domains/map/map_iterator.h"
 #include "domains/map/map_visibility.h"
 #include "domains/map/mapdata.h"
 #include "domains/systems/messages.h"
 #include "domains/creatures/monster.h"
-#include "domains/creatures/mtype.h"
 #include "domains/systems/profiling.h"
 #include "domains/map/point.h"
 #include "sim/world/world_runtime.h"
 #include "domains/systems/string_formatter.h"
 #include "domains/map/submap.h"
-#include "domains/map/tileray.h"
 #include "domains/systems/type_id.h"
 #include "domains/systems/units.h"
-#include "domains/systems/units_utility.h"
 #include "domains/vehicles/veh_type.h"
 #include "domains/vehicles/vpart_position.h"
-#include "domains/vehicles/vpart_range.h"
 #include "domains/worldgen/weather.h"
 #include "domains/worldgen/weather_type.h"
 #include "domains/character/char_movement_ops.h"
@@ -58,7 +46,6 @@
 #include "domains/map/map_world_ops.h"
 #include "domains/vehicles/vehicle_power_grid_solver.h"
 #include "domains/game/init.h"
-#include "domains/systems/options.h"
 
 static const efftype_id effect_haslight( "haslight" );
 static const efftype_id effect_onfire( "onfire" );
@@ -127,7 +114,7 @@ bool ccb::domains::maps::build_transparency_cache( map &map_self,  const int zle
     }
 
     const float sight_penalty = ( map_self.world() != nullptr && map_self.world()->weather() != nullptr )
-                                ? map_self.world()->weather()->weather_id->sight_penalty : 0.0f;
+                                ? map_self.world()->weather()->weather_id->sight_penalty : 1.0f;
 
     // Traverse the submaps in order
     for( int smx = 0; smx < map_self.getmapsize(); ++smx ) {
@@ -416,7 +403,7 @@ void ccb::domains::maps::build_sunlight_cache( map &map_self,  int pzlev )
         const auto &outside_cache = map_cache.outside_cache;
         const float sight_penalty = ( map_self.world() != nullptr &&
                                       map_self.world()->weather() != nullptr ) ?
-                                    map_self.world()->weather()->weather_id->sight_penalty : 0.0f;
+                                    map_self.world()->weather()->weather_id->sight_penalty : 1.0f;
         // TODO: Replace these with a lookup inside the four_quadrants class.
         constexpr std::array<point, 5> cardinals = {
             { point::zero, point::north, point::west, point::east, point::south }

@@ -17,6 +17,7 @@
 
 #include "avatar.h"
 #include "cata_catch.h"
+#include "game.h"
 #include "domains/systems/cata_scope_helpers.h"
 #include "domains/character/character_id.h"
 #include "domains/dialogue/condition.h"
@@ -467,7 +468,13 @@ TEST_CASE( "lua_platform_dynamic_assignment_migration_matches_native_math",
     platform::clear_active_runtimes();
 
     avatar alpha;
+    if( g != nullptr ) {
+        alpha.bind_world( &g->runtime() );
+    }
     npc beta;
+    if( g != nullptr ) {
+        beta.bind_world( &g->runtime() );
+    }
     alpha.normalize();
     beta.normalize();
     ccb::domains::character::setID( alpha,  character_id( 7811 ), true );
@@ -478,6 +485,9 @@ TEST_CASE( "lua_platform_dynamic_assignment_migration_matches_native_math",
     } );
 
     dialogue native_pair( get_talker_for( alpha ), get_talker_for( beta ) );
+    if( g != nullptr ) {
+        native_pair.bind_world( &g->runtime() );
+    }
     saved_global_values restore_globals;
 
     sol::state lua;

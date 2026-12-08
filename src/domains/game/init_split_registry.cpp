@@ -1,17 +1,10 @@
 #include "domains/game/init.h"
-#include "sim/session/viewport_presentation_port.h"
 
 #include "domains/systems/cata_path.h"
-#include "domains/systems/memory_fast.h"
 #include <algorithm>
-#include <chrono>
-#include <cstddef>
 #include <cstdint>
-#include <cstring>
 #include <exception>
 #include <filesystem>
-#include <fstream>
-#include <memory>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -35,9 +28,7 @@
 #include "domains/character/bodygraph.h"
 #include "domains/character/bodypart.h"
 #include "domains/crafting/butchery_requirements.h"
-#include "domains/systems/cached_options.h"
 #include "domains/systems/cata_assert.h"
-#include "domains/systems/cata_scope_helpers.h"
 #include "domains/character/character_modifier.h"
 #include "domains/worldgen/city.h"
 #include "domains/movement/climbing.h"
@@ -48,7 +39,6 @@
 #include "domains/crafting/construction_category.h"
 #include "domains/crafting/construction_group.h"
 #include "domains/crafting/recipe_categories.h"
-#include "domains/creatures/creature.h"
 #include "domains/combat/damage.h"
 #include "domains/systems/debug.h"
 #include "domains/dialogue/dialogue.h"
@@ -67,7 +57,6 @@
 #include "domains/systems/flexbuffer_json.h"
 #include "domains/map/gates.h"
 #include "domains/systems/get_version.h"
-#include "domains/systems/global_vars.h"
 #include "domains/items/harvest.h"
 #include "domains/systems/help.h"
 #include "domains/systems/hsv_color.h"
@@ -76,8 +65,6 @@
 #include "domains/items/item_factory.h"
 #include "domains/items/itype.h"
 #include "domains/systems/json_loader.h"
-#include "domains/systems/loading_ui.h"
-#include "domains/systems/lru_cache.h"
 #include "domains/systems/magic.h"
 #include "domains/systems/magic_enchantment.h"
 #include "domains/systems/magic_ter_furn_transform.h"
@@ -137,7 +124,6 @@
 #include "domains/worldgen/start_location.h"
 #include "domains/systems/string_formatter.h"
 #include "domains/character/subbodypart.h"
-#include "domains/systems/test_data.h"
 #include "domains/systems/text_snippets.h"
 #include "domains/systems/translations.h"
 #include "domains/map/trap.h"

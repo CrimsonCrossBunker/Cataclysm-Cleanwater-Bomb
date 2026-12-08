@@ -1,5 +1,12 @@
-#include "domains/systems/sounds.h"
 
+
+#include "domains/systems/cached_options.h" // IWYU pragma: keep
+#include "domains/systems/debug.h"
+#include "domains/items/itype.h" // IWYU pragma: keep
+#include "domains/systems/translations.h"
+#include "domains/vehicles/veh_type.h" // IWYU pragma: keep
+
+#if defined(SDL_SOUND)
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -14,21 +21,19 @@
 #include <utility>
 
 #include "activities/activity_type.h"
-#include "domains/systems/cached_options.h" // IWYU pragma: keep
 #include "domains/systems/calendar.h"
 #include "domains/systems/coordinates.h"
 #include "domains/creatures/creature_tracker.h"
 #include "domains/map/current_map.h"
-#include "domains/systems/debug.h"
 #include "domains/character/effect.h"
 #include "domains/systems/enums.h"
 #include "domains/systems/game_constants.h"
-#include "domains/items/itype.h" // IWYU pragma: keep
 #include "domains/map/line.h"
 #include "domains/map/map_iterator.h"
 #include "domains/map/map_simulation_regions.h"
 #include "domains/systems/messages.h"
 #include "domains/creatures/monster.h"
+#include "domains/worldgen/north_america_soil.h"
 #include "domains/systems/output_text.h"
 #include "activities/player_activity.h"
 #include "domains/map/point.h"
@@ -36,10 +41,8 @@
 #include "sim/session/viewport_presentation_port.h"
 #include "sim/world/world_runtime.h"
 #include "domains/systems/string_formatter.h"
-#include "domains/systems/translations.h"
 #include "domains/systems/type_id.h"
 #include "domains/systems/units.h"
-#include "domains/vehicles/veh_type.h" // IWYU pragma: keep
 #include "domains/vehicles/vpart_position.h"
 #include "domains/worldgen/weather.h"
 #include "domains/worldgen/weather_type.h"
@@ -50,8 +53,6 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/map/map_world_ops.h"
 #include "domains/systems/sounds_split_internal.h"
-
-#if defined(SDL_SOUND)
 namespace
 {
 void set_sfx_volume_multiplier( const ccb::sim::WorldRuntime *const world,
@@ -161,7 +162,7 @@ void sfx::generate_melee_sound( const ccb::sim::WorldRuntime *const world, const
     if( test_mode || world == nullptr ) {
         return;
     }
-    process_queued_sounds();
+    ccb::sim::session::process_queued_sounds();
     const int heard_volume = get_heard_volume( world, source );
     const ccb::sim::WorldRuntime &rt = *world;
     const npc *np = ( *rt.creatures() ).creature_at<npc>( source );

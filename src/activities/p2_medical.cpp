@@ -1,5 +1,4 @@
 #include "activities/activity_actor.h"
-#include "sim/prompts/inventory_prompt_port.h"
 #include "activities/activity_actor_definitions.h"
 
 #include <list>

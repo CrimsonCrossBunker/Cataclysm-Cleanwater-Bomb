@@ -2,22 +2,22 @@
 #ifndef CATA_SRC_DOMAINS_CRAFTING_CRAFTING_INTERNAL_H
 #define CATA_SRC_DOMAINS_CRAFTING_CRAFTING_INTERNAL_H
 
-#include <map>
-#include <optional>
-#include <string>
-#include <utility>
-#include <vector>
+#include <map> // IWYU pragma: export
+#include <optional> // IWYU pragma: export
+#include <string> // IWYU pragma: export
+#include <utility> // IWYU pragma: export
+#include <vector> // IWYU pragma: export
 
-#include "domains/systems/coordinates.h"
-#include "domains/systems/calendar.h"
-#include "domains/items/item_location.h"
-#include "domains/systems/type_id.h"
-#include "domains/crafting/requirements.h"
-#include "item.h"
-#include "domains/crafting/crafting_enums.h"
-#include "domains/crafting/craft_reservation.h"
-#include "domains/crafting/craft_reservation_search.h"
-#include <cstdint>
+#include "domains/systems/coordinates.h" // IWYU pragma: export
+#include "domains/systems/calendar.h" // IWYU pragma: export
+#include "domains/items/item_location.h" // IWYU pragma: export
+#include "domains/systems/type_id.h" // IWYU pragma: export
+#include "domains/crafting/requirements.h" // IWYU pragma: export
+#include "item.h" // IWYU pragma: export
+#include "domains/crafting/crafting_enums.h" // IWYU pragma: export
+#include "domains/crafting/craft_reservation.h" // IWYU pragma: export
+#include "domains/crafting/craft_reservation_search.h" // IWYU pragma: export
+#include <cstdint> // IWYU pragma: export
 
 class Character;
 class nc_color;

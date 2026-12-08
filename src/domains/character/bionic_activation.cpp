@@ -23,7 +23,6 @@
 #include "item.h"
 #include "domains/items/item_location.h"
 #include "domains/systems/string_formatter.h"
-#include "domains/map/line.h"
 #include "domains/map/map.h"
 #include "activities/player_activity.h"
 #include "sim/world/world_runtime.h"

@@ -3,7 +3,6 @@
 
 #include <algorithm>
 #include <functional>
-#include <list>
 #include <map>
 #include <set>
 #include <string>
@@ -23,7 +22,6 @@
 #include "domains/systems/global_vars.h"
 #include "domains/items/item_components.h"
 #include "domains/items/itype.h"
-#include "domains/map/map_iterator.h"
 #include "domains/map/map_scale_constants.h"
 #include "domains/systems/mapgendata.h"
 #include "domains/worldgen/mapgen_functions.h"
@@ -33,7 +31,6 @@
 #include "domains/systems/overmapbuffer.h"
 #include "domains/crafting/recipe.h"
 #include "domains/crafting/requirements.h"
-#include "domains/systems/ret_val.h"
 #include "domains/systems/rng.h"
 #include "domains/character/skill.h"
 #include "domains/systems/string_formatter.h"

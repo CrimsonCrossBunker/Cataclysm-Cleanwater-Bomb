@@ -1,20 +1,12 @@
 #include "domains/map/mapdata.h"
 
-#include "domains/systems/clone_ptr.h"
-#include "domains/map/coords_fwd.h"
-#include "domains/systems/enum_bitset.h"
-#include "domains/map/lightmap.h"
 #include "domains/crafting/requirements.h"
 #include "domains/systems/translation.h"
 #include "domains/systems/units.h"
 #include "domains/systems/value_ptr.h"
 #include <algorithm>
 #include <exception>
-#include <iterator>
-#include <map>
 #include <memory>
-#include <set>
-#include <unordered_map>
 #include <utility>
 
 #include "domains/systems/cached_options.h"
@@ -22,25 +14,18 @@
 #include "domains/map/mapdata_split_internal.h"
 #include "domains/systems/color.h"
 #include "domains/systems/debug.h"
-#include "domains/systems/enum_conversions.h"
 #include "domains/items/flag.h"
 #include "domains/systems/flexbuffer_json.h"
 #include "domains/systems/generic_factory.h"
 #include "domains/items/harvest.h"
 #include "domains/iexamine/iexamine.h"
-#include "domains/iexamine/iexamine_actors.h"
 #include "domains/game/init.h"
 #include "domains/items/item_group.h"
-#include "domains/items/iteminfo_query.h"
-#include "sim/prompts/gameplay_prompt_port.h"
-#include "sim/scripting/domain_content_registries.h"
 #include "domains/systems/mod_manager.h"
 #include "domains/systems/options.h"
-#include "domains/systems/output_text.h"
 #include "domains/systems/rng.h"
 #include "sim/world/world_runtime.h"
 #include "domains/character/skill.h"
-#include "domains/systems/string_formatter.h"
 #include "domains/systems/translations.h"
 #include "domains/game/worldfactory.h"
 #include "domains/map/trap.h"

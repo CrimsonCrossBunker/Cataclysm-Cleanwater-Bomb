@@ -2,8 +2,8 @@
 #ifndef CATA_SRC_CREATURE_H
 #define CATA_SRC_CREATURE_H
 
-#include "domains/creatures/creature_hdr_types.h"
-#include "domains/creatures/creature_hdr_hooks.h"
+#include "domains/creatures/creature_hdr_types.h" // IWYU pragma: export
+#include "domains/creatures/creature_hdr_hooks.h" // IWYU pragma: export
 
 class Creature : public creature_hooks
 {
@@ -730,6 +730,6 @@ class Creature : public creature_hooks
 };
 std::unique_ptr<const_talker> get_const_talker_for( const Creature &me );
 
-#include "domains/creatures/creature_hdr_inl.h"
+#include "domains/creatures/creature_hdr_inl.h" // IWYU pragma: export
 
 #endif // CATA_SRC_CREATURE_H

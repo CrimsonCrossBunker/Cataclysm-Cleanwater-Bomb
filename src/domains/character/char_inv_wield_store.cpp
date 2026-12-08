@@ -1,31 +1,20 @@
 #include <algorithm>
 #include <climits>
 #include <cstddef>
-#include <functional>
-#include <initializer_list>
 #include <iterator>
-#include <limits>
 #include <list>
 #include <map>
 #include <memory>
 #include <optional>
-#include <ostream>
-#include <set>
 #include <string>
-#include <unordered_map>
-#include <unordered_set>
 #include <utility>
 #include <vector>
 
 #include "activities/activity_actor_definitions.h"
 #include "domains/character/avatar_action.h"
 #include "domains/character/bionics.h"
-#include "domains/character/body_part_set.h"
 #include "domains/character/bodypart.h"
-#include "domains/systems/cached_options.h"
 #include "domains/systems/calendar.h"
-#include "domains/systems/cata_scope_helpers.h"
-#include "domains/systems/catacharset.h"
 #include "domains/character/character_action_guard.h"
 #include "domains/items/item_source.h"
 #include "domains/items/item_move.h"
@@ -34,7 +23,6 @@
 #include "domains/character/character_attire.h"
 #include "domains/character/character_martial_arts.h"
 #include "domains/systems/color.h"
-#include "domains/systems/coordinates.h"
 #include "domains/systems/debug.h"
 #include "domains/character/effect.h"
 #include "domains/systems/enums.h"
@@ -58,8 +46,6 @@
 #include "domains/items/itype.h"
 #include "domains/iuse/iuse.h"
 #include "domains/iuse/iuse_actor.h"
-#include "domains/map/line.h"
-#include "domains/map/map_iterator.h"
 #include "domains/map/map_selector.h"
 #include "domains/map/mapdata.h"
 #include "domains/systems/messages.h"
@@ -69,7 +55,6 @@
 #include "domains/character/mutation.h"
 #include "domains/systems/overmapbuffer.h"
 #include "domains/items/pickup.h"
-#include "domains/character/pimpl.h"
 #include "sim/world/world_runtime.h"
 #include "domains/items/pocket_type.h"
 #include "domains/systems/profession.h"
@@ -83,10 +68,8 @@
 #include "domains/map/trap.h"
 #include "domains/systems/type_id.h"
 #include "domains/systems/units.h"
-#include "domains/systems/value_ptr.h"
 #include "domains/items/visitable.h"
 #include "domains/vehicles/vpart_position.h"
-#include "domains/vehicles/vpart_range.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_inventory_ops.h"

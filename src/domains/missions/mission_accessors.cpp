@@ -6,21 +6,11 @@
 #include "domains/dialogue/dialogue_helpers.h"
 #include "domains/systems/translation.h"
 #include "domains/systems/type_id.h"
-#include <algorithm>
 #include <cstddef>
-#include <istream>
-#include <iterator>
-#include <list>
-#include <memory>
-#include <numeric>
-#include <set>
-#include <unordered_map>
-#include <unordered_set>
 #include <utility>
 
 #include "domains/systems/cata_assert.h"
 #include "domains/character/character_action_guard.h"
-#include "domains/creatures/creature.h"
 #include "domains/creatures/creature_tracker.h"
 #include "domains/systems/debug.h"
 #include "domains/dialogue/dialogue.h"
@@ -29,23 +19,17 @@
 #include "domains/systems/enum_conversions.h"
 #include "domains/missions/mission_split_internal.h"
 #include "domains/items/item_group.h"
-#include "domains/combat/kill_tracker.h"
 #include "domains/creatures/monster.h"
-#include "domains/npc/npc_lifetime.h"
 #include "domains/worldgen/omdata.h"
 #include "domains/systems/overmapbuffer.h"
 #include "activities/player_activity.h"
-#include "domains/map/point.h"
 #include "domains/crafting/requirements.h"
 #include "domains/dialogue/talker.h"
 #include "domains/crafting/temp_crafting_inventory.h"
 #include "domains/items/visitable.h"
-#include "domains/character/char_crafting_ops.h"
-#include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_pockets_ops.h"
-#include "domains/map/map_pathfinding_ops.h"
 #include "sim/world/world_runtime.h"
 
 

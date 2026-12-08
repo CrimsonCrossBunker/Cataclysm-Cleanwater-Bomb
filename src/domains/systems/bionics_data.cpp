@@ -6,34 +6,15 @@
 #include "domains/systems/magic.h"
 #include "domains/systems/translation.h"
 #include "domains/systems/type_id.h"
-#include <algorithm>
-#include <climits>
-#include <cmath>
-#include <cstdint>
 #include <cstdlib>
-#include <forward_list>
-#include <functional>
-#include <iterator>
-#include <list>
-#include <memory>
 #include <optional>
-#include <ostream>
-#include <set>
 #include <string>
-#include <unordered_map>
 #include <utility>
 #include <vector>
 
-#include "domains/game/action.h"
-#include "activities/activity_actor_definitions.h"
 #include "domains/character/avatar_action.h"
-#include "domains/combat/ballistics.h"
 #include "domains/character/bionics.h"
 #include "domains/character/bionic_activation.h"
-#include "domains/items/item_disposition.h"
-#include "domains/character/bionic_water_activity.h"
-#include "domains/character/bionic_world_effects.h"
-#include "domains/character/character_action_guard.h"
 #include "domains/character/bodypart.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_utility.h"
@@ -42,17 +23,12 @@
 #include "domains/systems/color.h"
 #include "domains/dialogue/condition.h"
 #include "domains/systems/coordinates.h"
-#include "domains/creatures/creature.h"
 #include "domains/combat/damage.h"
 #include "domains/systems/debug.h"
 #include "domains/dialogue/dialogue.h"
-#include "domains/dialogue/dialogue_helpers.h"
-#include "domains/combat/dispersion.h"
 #include "domains/character/effect.h"
 #include "domains/character/effect_source.h"
 #include "domains/systems/enums.h"
-#include "domains/systems/event.h"
-#include "domains/systems/event_bus.h"
 #include "domains/combat/explosion.h"
 #include "domains/map/field_type.h"
 #include "domains/items/flag.h"
@@ -60,37 +36,25 @@
 #include "domains/systems/generic_factory.h"
 #include "domains/items/handle_liquid.h"
 #include "domains/items/item_location.h"
-#include "domains/items/itype.h"
-#include "domains/systems/json.h"
 #include "sim/scripting/domain_content_registries.h"
 #include "domains/systems/magic_enchantment.h"
-#include "domains/map/map_iterator.h"
 #include "domains/map/mapdata.h"
 #include "domains/items/material.h"
 #include "domains/systems/messages.h"
 #include "domains/creatures/monster.h"
 #include "domains/character/mutation.h"
 #include "domains/systems/options.h"
-#include "domains/worldgen/overmap_ui.h"
 #include "domains/systems/overmapbuffer.h"
 #include "domains/character/pimpl.h"
-#include "domains/items/pocket_type.h"
 #include "domains/map/point.h"
 #include "domains/combat/projectile.h"
 #include "domains/crafting/requirements.h"
-#include "domains/systems/ret_val.h"
 #include "domains/systems/rng.h"
-#include "domains/systems/safe_reference.h"
 #include "domains/systems/sounds.h"
-#include "domains/systems/string_formatter.h"
-#include "domains/dialogue/talker.h"
-#include "domains/combat/teleport.h"
 #include "domains/systems/translations.h"
 #include "domains/systems/units.h"
 #include "domains/systems/value_ptr.h"
 #include "domains/vehicles/vehicle_control.h"
-#include "domains/game/viewer.h"
-#include "domains/vehicles/vpart_position.h"
 #include "domains/worldgen/weather.h"
 #include "domains/worldgen/weather_gen.h"
 
@@ -526,6 +490,9 @@ static bionic_id migrate_bionic_id( const bionic_id &original )
 
 void bionic::deserialize( const JsonObject &jo )
 {
+    if( jo.world() != nullptr ) {
+        world_ = jo.world();
+    }
     id = migrate_bionic_id( bionic_id( jo.get_string( "id" ) ) );
     if( !id.is_valid() ) {
         debugmsg( "deserialized bionic id '%s' doesn't exist and has no migration", id.str() );
@@ -589,6 +556,9 @@ void bionic::deserialize( const JsonObject &jo )
     }
 
     initialize_pseudo_items();
+    if( world_ != nullptr ) {
+        bind_world( world_ );
+    }
 }
 
 

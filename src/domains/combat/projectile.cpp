@@ -4,22 +4,16 @@
 #include "domains/systems/coordinates.h"
 #include "domains/combat/damage.h"
 #include <algorithm>
-#include <limits>
-#include <list>
 #include <memory>
 #include <string>
-#include <vector>
 
 #include "domains/items/ammo_effect.h"
 #include "domains/character/bodypart.h"
 #include "domains/systems/calendar.h"
 #include "domains/character/character.h"
-#include "domains/dialogue/condition.h"
 #include "domains/creatures/creature.h"
 #include "domains/creatures/creature_tracker.h"
 #include "domains/systems/debug.h"
-#include "domains/dialogue/dialogue.h"
-#include "domains/dialogue/dialogue_helpers.h"
 #include "domains/character/effect_source.h"
 #include "domains/systems/enums.h"
 #include "domains/combat/explosion.h"
@@ -27,7 +21,6 @@
 #include "domains/map/field_type.h"
 #include "item.h"
 #include "sim/world/world_runtime.h"
-#include "domains/map/line.h"
 #include "sim/scripting/domain_script_port.h"
 #include "domains/systems/magic.h"
 #include "domains/map/map.h"

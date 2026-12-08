@@ -1,9 +1,5 @@
 #include "domains/worldgen/mapgen_post_process.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <functional>
-#include <list>
 #include <map>
 #include <string>
 #include <string_view>
@@ -15,23 +11,14 @@
 #include "sim/scripting/domain_content_registries.h"
 #include "domains/systems/coordinates.h"
 #include "domains/systems/debug.h"
-#include "domains/map/drawing_primitives.h"
 #include "domains/systems/enum_conversions.h"
 #include "domains/systems/flexbuffer_json.h"
 #include "domains/systems/generic_factory.h"
 #include "domains/worldgen/mapgen_post_process_split_internal.h"
-#include "domains/items/item_stack.h"
-#include "domains/systems/json.h"
 #include "domains/systems/magic_ter_furn_transform.h"
-#include "domains/map/map_scale_constants.h"
 #include "domains/map/mapdata.h"
 #include "domains/systems/overmapbuffer.h"
-#include "domains/map/point.h"
-#include "domains/systems/rng.h"
-#include "sim/world/world_runtime.h"
 #include "domains/systems/type_id.h"
-#include "domains/map/map_destruction_ops.h"
-#include "domains/map/map_pathfinding_ops.h"
 
 namespace
 {

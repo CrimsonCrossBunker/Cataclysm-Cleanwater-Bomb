@@ -112,6 +112,9 @@ struct active_activity_npc {
     shared_ptr_fast<npc> target = make_shared_fast<npc>();
 
     explicit active_activity_npc( const int id ) {
+        if( g != nullptr ) {
+            target->bind_world( &g->runtime() );
+        }
         target->normalize();
         ccb::domains::character::setID( *(target),  character_id( id ), true );
         cata::lua_platform::register_npc_handle_identity( *target );
@@ -129,6 +132,10 @@ struct active_activity_npc {
 
 struct effect_fixture {
     explicit effect_fixture( const int first_id = 3100 ) {
+        if( g != nullptr ) {
+            player.bind_world( &g->runtime() );
+            other.bind_world( &g->runtime() );
+        }
         player.normalize();
         ccb::domains::character::setID( player,  character_id( first_id + 1 ), true );
         other.normalize();
@@ -172,12 +179,18 @@ struct effect_fixture {
 
     bool legacy_condition( const std::string &source ) {
         dialogue context( get_talker_for( player ), get_talker_for( other ) );
+        if( g != nullptr ) {
+            context.bind_world( &g->runtime() );
+        }
         const conditional_t condition( json_loader::from_string( source ).get_object() );
         return condition( context );
     }
 
     void legacy_effect( const std::string &source ) {
         dialogue context( get_talker_for( player ), get_talker_for( other ) );
+        if( g != nullptr ) {
+            context.bind_world( &g->runtime() );
+        }
         talk_effect_t effect;
         effect.parse_sub_effect( json_loader::from_string( source ).get_object(), "effect_acceptance" );
         finalize_conditions();
@@ -215,6 +228,9 @@ TEST_CASE( "lua_platform_first_topic_matches_native_beta_alpha_fallback",
 {
     effect_fixture fixture;
     npc native;
+    if( g != nullptr ) {
+        native.bind_world( &g->runtime() );
+    }
     native.normalize();
     ccb::domains::character::setID( native,  character_id( 3199 ), true );
     native.chatbin.first_topic = "TALK_BEFORE";
@@ -228,6 +244,9 @@ TEST_CASE( "lua_platform_first_topic_matches_native_beta_alpha_fallback",
     // This is the event bridge shape used by npc_becomes_hostile: one NPC alpha,
     // no beta, so native actor(true) falls back to the same NPC.
     dialogue native_context( get_talker_for( native ), nullptr );
+    if( g != nullptr ) {
+        native_context.bind_world( &g->runtime() );
+    }
     CHECK( native_context.has_alpha );
     CHECK_FALSE( native_context.has_beta );
     const std::string diagnostic = capture_debugmsg_during( [&]() {
@@ -261,6 +280,9 @@ TEST_CASE( "lua_platform_faction_numeric_writes_match_native_fallback",
 {
     effect_fixture fixture;
     npc native;
+    if( g != nullptr ) {
+        native.bind_world( &g->runtime() );
+    }
     native.normalize();
     ccb::domains::character::setID( native,  character_id( 3199 ), true );
     faction *const shared_faction = native.get_faction();
@@ -284,6 +306,9 @@ TEST_CASE( "lua_platform_faction_numeric_writes_match_native_fallback",
     shared_faction->lone_wolf_faction = false;
 
     dialogue native_context( get_talker_for( native ), nullptr );
+    if( g != nullptr ) {
+        native_context.bind_world( &g->runtime() );
+    }
     CHECK( native_context.has_alpha );
     CHECK_FALSE( native_context.has_beta );
     const auto run_native = [&]( const std::string & source ) {
@@ -382,6 +407,9 @@ TEST_CASE( "native_open_dialogue_skips_ui_for_non_avatar_alpha",
            "[lua][platform][npc][dialogue][semantic]" )
 {
     npc interlocutor;
+    if( g != nullptr ) {
+        interlocutor.bind_world( &g->runtime() );
+    }
     interlocutor.normalize();
     ccb::domains::character::setID( interlocutor,  character_id( 3200 ), true );
     interlocutor.chatbin.first_topic = "TALK_BEFORE";
@@ -390,6 +418,9 @@ TEST_CASE( "native_open_dialogue_skips_ui_for_non_avatar_alpha",
     talk_effect_t native_effect;
     native_effect.parse_sub_effect( native_json.get_object(), "open_dialogue_semantics" );
     dialogue native_context( get_talker_for( interlocutor ), nullptr );
+    if( g != nullptr ) {
+        native_context.bind_world( &g->runtime() );
+    }
     CHECK( native_context.has_alpha );
     CHECK_FALSE( native_context.has_beta );
     for( const talk_effect_fun_t &operation : native_effect.effects ) {
@@ -549,6 +580,9 @@ TEST_CASE( "lua_platform_add_wet_matches_native_dialogue_actor_selection",
         legacy_beta = get_talker_for( legacy.other );
     }
     dialogue native_dialogue( get_talker_for( legacy_alpha ), std::move( legacy_beta ) );
+    if( g != nullptr ) {
+        native_dialogue.bind_world( &g->runtime() );
+    }
     const std::string selector = npc_selector ? "npc_add_wet" : "u_add_wet";
     talk_effect_t native_effect;
     native_effect.parse_sub_effect(
@@ -1091,6 +1125,9 @@ TEST_CASE( "lua_platform_cancel_idle_npc_runs_native_backlog_cleanup",
             target, { "npc", target.getID().get_value(), 0, 0, 0, {} },
             fixture.runtime, fixture.world );
     npc native;
+    if( g != nullptr ) {
+        native.bind_world( &g->runtime() );
+    }
     native.normalize();
     native.mind().backlog.emplace_back( ACT_WAIT, 100 );
     target.mind().backlog.emplace_back( ACT_WAIT, 100 );
@@ -1383,6 +1420,9 @@ TEST_CASE( "lua_platform_cancel_idle_npc_clears_native_auto_resume_guard",
             target, { "npc", target.getID().get_value(), 0, 0, 0, {} },
             fixture.runtime, fixture.world );
     npc native;
+    if( g != nullptr ) {
+        native.bind_world( &g->runtime() );
+    }
     native.normalize();
     native.mind().backlog.emplace_back( ACT_WAIT, 100 );
     target.mind().backlog.emplace_back( ACT_WAIT, 100 );
@@ -1421,6 +1461,9 @@ TEST_CASE( "lua_platform_revert_idle_npc_restores_native_state",
 {
     effect_fixture fixture;
     npc native;
+    if( g != nullptr ) {
+        native.bind_world( &g->runtime() );
+    }
     const auto prepare = []( npc & worker ) {
         worker.normalize();
         worker.set_mission( NPC_MISSION_GUARD );
@@ -1488,6 +1531,9 @@ TEST_CASE( "lua_platform_npc_jobs_match_native_assignment",
         active_activity_npc owned_target( 941733 );
         npc &target = *owned_target.target;
         npc native;
+        if( g != nullptr ) {
+            native.bind_world( &g->runtime() );
+        }
         native.normalize();
         job.second( native );
         cata::lua_platform::install_activity_api(
@@ -1531,6 +1577,9 @@ TEST_CASE( "lua_platform_find_mount_no_match_restores_active_npc",
         active_activity_npc owned_target( 941731 );
         npc &target = *owned_target.target;
         npc native;
+        if( g != nullptr ) {
+            native.bind_world( &g->runtime() );
+        }
         const auto prepare = [active]( npc & worker ) {
             worker.normalize();
             worker.set_mission( NPC_MISSION_GUARD );
@@ -1643,6 +1692,9 @@ TEST_CASE( "lua_platform_wake_and_rule_reset_match_native_orders",
 {
     effect_fixture fixture;
     npc native;
+    if( g != nullptr ) {
+        native.bind_world( &g->runtime() );
+    }
     const auto prepare = []( npc & worker ) {
         worker.normalize();
         worker.rules.enable_override( ally_rule::allow_sleep );
@@ -1705,6 +1757,9 @@ TEST_CASE( "lua_platform_npc_drop_weapon_matches_native_talk_effect",
     const tripoint_bub_ms npc_position( 60, 60, 0 );
     fixture.other.spawn_at_precise( get_map().get_abs( npc_position ) );
     npc native;
+    if( g != nullptr ) {
+        native.bind_world( &g->runtime() );
+    }
     native.normalize();
     ccb::domains::character::setID( native,  character_id( 9100 ), true );
     native.spawn_at_precise( get_map().get_abs( tripoint_bub_ms( 62, 60, 0 ) ) );
@@ -1729,6 +1784,9 @@ TEST_CASE( "lua_platform_npc_drop_weapon_matches_native_talk_effect",
     finalize_conditions();
     dialogue native_dialogue(
         get_talker_for( fixture.player ), get_talker_for( native ) );
+    if( g != nullptr ) {
+        native_dialogue.bind_world( &g->runtime() );
+    }
     const std::size_t native_empty_before = count_items_at( native.pos_bub() );
     const int native_before = count_rocks_at( native.pos_bub() );
     native_effect.apply( native_dialogue );
@@ -1834,6 +1892,9 @@ TEST_CASE( "lua_platform_finish_dialogue_matches_native_topic_change",
 {
     effect_fixture fixture;
     npc native;
+    if( g != nullptr ) {
+        native.bind_world( &g->runtime() );
+    }
     native.normalize();
     native.chatbin.first_topic = "TALK_TEST";
     fixture.other.chatbin.first_topic = "TALK_TEST";
@@ -1871,6 +1932,9 @@ TEST_CASE( "lua_platform_combat_insult_matches_native_topic_and_attitude",
 {
     effect_fixture fixture;
     npc native;
+    if( g != nullptr ) {
+        native.bind_world( &g->runtime() );
+    }
     native.normalize();
     native.chatbin.first_topic = "TALK_TEST";
     fixture.other.chatbin.first_topic = "TALK_TEST";
@@ -1901,6 +1965,9 @@ TEST_CASE( "lua_platform_stop_following_and_neutral_match_native_state",
     const bool allied = GENERATE( false, true );
     effect_fixture fixture;
     npc native;
+    if( g != nullptr ) {
+        native.bind_world( &g->runtime() );
+    }
     const auto prepare = [allied]( npc & worker ) {
         worker.normalize();
         if( allied ) {
@@ -1953,6 +2020,9 @@ TEST_CASE( "lua_platform_confrontation_preserves_native_messages_and_patience",
 {
     effect_fixture fixture;
     npc native;
+    if( g != nullptr ) {
+        native.bind_world( &g->runtime() );
+    }
     native.normalize();
     native.identity().name = fixture.other.identity().name = "Test confrontation";
     native.personality.aggression = fixture.other.personality.aggression = 7;
@@ -1993,6 +2063,9 @@ TEST_CASE( "lua_platform_stop_guard_matches_allied_and_independent_state",
     const bool allied = GENERATE( false, true );
     effect_fixture fixture;
     npc native;
+    if( g != nullptr ) {
+        native.bind_world( &g->runtime() );
+    }
     const auto prepare = [allied]( npc & worker ) {
         worker.normalize();
         worker.identity().name = "Test guard";
@@ -2050,6 +2123,9 @@ TEST_CASE( "lua_platform_gratitude_matches_native_attitude_topic_and_bounds",
     const bool friend_topic = GENERATE( false, true );
     effect_fixture fixture;
     npc native;
+    if( g != nullptr ) {
+        native.bind_world( &g->runtime() );
+    }
     const auto prepare = [&]( npc & worker ) {
         worker.normalize();
         worker.set_attitude( attitude );
@@ -2153,6 +2229,9 @@ TEST_CASE( "lua_platform_purchased_pet_matches_native_spawn_and_disposition",
     const bool expected_permanent = native_pets.front()->get_effect( effect_pet ).is_permanent();
     dialogue native_dialogue( get_talker_for( fixture.other ),
                               get_talker_for( *native_pets.front() ) );
+    if( g != nullptr ) {
+        native_dialogue.bind_world( &g->runtime() );
+    }
     talk_effect_t native_remove_effect;
     native_remove_effect.parse_sub_effect(
         json_loader::from_string( R"({"npc_lose_effect":"pet"})" ).get_object(),
@@ -2292,6 +2371,9 @@ TEST_CASE( "lua_platform_refusal_cooldowns_match_native_repeated_requests",
     };
     effect_fixture fixture;
     npc native;
+    if( g != nullptr ) {
+        native.bind_world( &g->runtime() );
+    }
     native.normalize();
     cata::lua_platform::install_npc_api(
     fixture.services, [&]() {
@@ -2704,6 +2786,9 @@ TEST_CASE( "lua_platform_npc_rule_setters_match_native_effects",
         fixture.other.rules = npc_follower_rules();
         dialogue native_context( get_talker_for( fixture.other ),
                                  std::unique_ptr<talker>() );
+        if( g != nullptr ) {
+            native_context.bind_world( &g->runtime() );
+        }
         talk_effect_t native_effect;
         native_effect.parse_sub_effect(
             json_loader::from_string( entry.native_effect ).get_object(),
@@ -2844,6 +2929,9 @@ TEST_CASE( "lua_platform_temporary_follow_clears_native_guard_state",
 {
     effect_fixture fixture;
     npc native;
+    if( g != nullptr ) {
+        native.bind_world( &g->runtime() );
+    }
     const auto prepare = []( npc & worker ) {
         worker.normalize();
         worker.set_mission( NPC_MISSION_GUARD );

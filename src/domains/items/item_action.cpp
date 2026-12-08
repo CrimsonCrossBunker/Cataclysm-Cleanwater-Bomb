@@ -1,16 +1,8 @@
 #include "domains/items/item_action.h"
-#include "sim/scripting/domain_content_registries.h"
 
 #include "domains/systems/translation.h"
-#include <algorithm>
-#include <functional>
-#include <iterator>
-#include <list>
-#include <memory>
 #include <optional>
 #include <set>
-#include <tuple>
-#include <type_traits>
 #include <unordered_set>
 #include <utility>
 
@@ -29,13 +21,9 @@
 #include "domains/items/item_pocket.h"
 #include "domains/items/itype.h"
 #include "domains/iuse/iuse.h"
-#include "domains/iuse/iuse_actor.h"
-#include "domains/systems/output_text.h"
-#include "domains/character/pimpl.h"
 #include "domains/items/pocket_type.h"
 #include "domains/systems/ret_val.h"
 #include "sim/world/world_runtime.h"
-#include "domains/systems/string_formatter.h"
 #include "domains/systems/translations.h"
 #include "domains/systems/type_id.h"
 #include "domains/items/visitable.h"

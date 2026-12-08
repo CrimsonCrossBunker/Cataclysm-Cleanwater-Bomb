@@ -2,11 +2,11 @@
 #ifndef CATA_SRC_DOMAINS_GAME_GAME_INTERNAL_H
 #define CATA_SRC_DOMAINS_GAME_GAME_INTERNAL_H
 
-#include <optional>
-#include <string>
-#include <vector>
+#include <optional> // IWYU pragma: export
+#include <string> // IWYU pragma: export
+#include <vector> // IWYU pragma: export
 
-#include "domains/movement/climbing.h"
+#include "domains/movement/climbing.h" // IWYU pragma: export
 
 class Character;
 class item_location;

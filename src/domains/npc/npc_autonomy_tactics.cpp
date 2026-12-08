@@ -5,7 +5,6 @@
 
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_assert.h"
-#include "domains/items/flag.h"
 #include "domains/map/line.h"
 #include "domains/map/map.h"
 #include "domains/systems/translations.h"

@@ -2,27 +2,27 @@
 #ifndef CATA_SRC_SCRIPTING_LUA_PLATFORM_HORDES_HORDES_INTERNAL_H
 #define CATA_SRC_SCRIPTING_LUA_PLATFORM_HORDES_HORDES_INTERNAL_H
 
-#include <array>
-#include <atomic>
-#include <cstddef>
-#include <cstdint>
-#include <memory>
-#include <optional>
-#include <stdexcept>
-#include <string>
-#include <string_view>
-#include <vector>
+#include <array> // IWYU pragma: export
+#include <atomic> // IWYU pragma: export
+#include <cstddef> // IWYU pragma: export
+#include <cstdint> // IWYU pragma: export
+#include <memory> // IWYU pragma: export
+#include <optional> // IWYU pragma: export
+#include <stdexcept> // IWYU pragma: export
+#include <string> // IWYU pragma: export
+#include <string_view> // IWYU pragma: export
+#include <vector> // IWYU pragma: export
 
-#include "domains/systems/coordinates.h"
-#include "domains/creatures/horde_entity.h"
-#include "domains/creatures/horde_map.h"
-#include "scripting/lua_platform/lua_platform_bindings_coords.h"
-#include "scripting/lua_platform/lua_platform_bindings_values.h"
-#include "scripting/lua_platform/lua_platform_handle.h"
-#include "scripting/lua_platform/lua_platform_sol.h"
-#include "domains/creatures/mongroup.h"
-#include "domains/map/point.h"
-#include "domains/systems/type_id.h"
+#include "domains/systems/coordinates.h" // IWYU pragma: export
+#include "domains/creatures/horde_entity.h" // IWYU pragma: export
+#include "domains/creatures/horde_map.h" // IWYU pragma: export
+#include "scripting/lua_platform/lua_platform_bindings_coords.h" // IWYU pragma: export
+#include "scripting/lua_platform/lua_platform_bindings_values.h" // IWYU pragma: export
+#include "scripting/lua_platform/lua_platform_handle.h" // IWYU pragma: export
+#include "scripting/lua_platform/lua_platform_sol.h" // IWYU pragma: export
+#include "domains/creatures/mongroup.h" // IWYU pragma: export
+#include "domains/map/point.h" // IWYU pragma: export
+#include "domains/systems/type_id.h" // IWYU pragma: export
 
 enum class holiday : int;
 

@@ -17,7 +17,6 @@
 #include "sim/prompts/item_prompt_port.h"
 #include "domains/map/map_query_ops.h"
 #include "domains/systems/messages.h"
-#include "domains/systems/output_text.h"
 #include "activities/player_activity.h"
 #include "domains/systems/rng.h"
 #include "sim/world/world_runtime.h"

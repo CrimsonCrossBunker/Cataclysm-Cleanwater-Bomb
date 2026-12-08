@@ -2,162 +2,162 @@
 #ifndef CATA_SRC_DOMAINS_NPC_NPC_INTERNAL_H
 #define CATA_SRC_DOMAINS_NPC_NPC_INTERNAL_H
 
-#include "domains/npc/npc.h"
-#include "domains/npc/npc_lifetime.h"
-#include "domains/items/item_disposition.h"
+#include "domains/npc/npc.h" // IWYU pragma: export
+#include "domains/npc/npc_lifetime.h" // IWYU pragma: export
+#include "domains/items/item_disposition.h" // IWYU pragma: export
 
-#include <algorithm>
-#include <array>
-#include <atomic>
-#include <cfloat>
-#include <climits>
-#include <cmath>
-#include <cstddef>
-#include <cstdint>
-#include <cstdlib>
-#include <exception>
-#include <functional>
-#include <initializer_list>
-#include <iterator>
-#include <limits>
-#include <list>
-#include <map>
-#include <memory>
-#include <numeric>
-#include <optional>
-#include <ostream>
-#include <set>
-#include <string>
-#include <string_view>
-#include <tuple>
-#include <unordered_map>
-#include <unordered_set>
-#include <utility>
-#include <vector>
+#include <algorithm> // IWYU pragma: export
+#include <array> // IWYU pragma: export
+#include <atomic> // IWYU pragma: export
+#include <cfloat> // IWYU pragma: export
+#include <climits> // IWYU pragma: export
+#include <cmath> // IWYU pragma: export
+#include <cstddef> // IWYU pragma: export
+#include <cstdint> // IWYU pragma: export
+#include <cstdlib> // IWYU pragma: export
+#include <exception> // IWYU pragma: export
+#include <functional> // IWYU pragma: export
+#include <initializer_list> // IWYU pragma: export
+#include <iterator> // IWYU pragma: export
+#include <limits> // IWYU pragma: export
+#include <list> // IWYU pragma: export
+#include <map> // IWYU pragma: export
+#include <memory> // IWYU pragma: export
+#include <numeric> // IWYU pragma: export
+#include <optional> // IWYU pragma: export
+#include <ostream> // IWYU pragma: export
+#include <set> // IWYU pragma: export
+#include <string> // IWYU pragma: export
+#include <string_view> // IWYU pragma: export
+#include <tuple> // IWYU pragma: export
+#include <unordered_map> // IWYU pragma: export
+#include <unordered_set> // IWYU pragma: export
+#include <utility> // IWYU pragma: export
+#include <vector> // IWYU pragma: export
 
-#include "domains/items/active_item_cache.h"
-#include "activities/activity_actor_definitions.h"
-#include "activities/activity_type.h"
-#include "domains/items/auto_pickup.h"
-#include "domains/camp/basecamp.h"
-#include "domains/creatures/behavior.h"
-#include "domains/character/bionics.h"
-#include "domains/character/body_part_set.h"
-#include "domains/character/bodypart.h"
-#include "domains/systems/calendar.h"
-#include "domains/systems/cata_algo.h"
-#include "domains/systems/cata_assert.h"
-#include "domains/systems/catacharset.h"
-#include "domains/character/character.h"
-#include "domains/character/character_action_guard.h"
-#include "domains/character/character_attire.h"
-#include "domains/character/character_id.h"
-#include "domains/character/character_martial_arts.h"
-#include "domains/character/character_oracle.h"
-#include "domains/map/clzones.h"
-#include "domains/systems/color.h"
-#include "domains/systems/compatibility.h"
-#include "domains/systems/coordinates.h"
-#include "domains/crafting/craft_reservation.h"
-#include "domains/creatures/creature.h"
-#include "domains/creatures/creature_tracker.h"
-#include "domains/combat/damage.h"
-#include "domains/systems/debug.h"
-#include "domains/dialogue/dialogue.h"
-#include "domains/dialogue/dialogue_chatbin.h"
-#include "domains/combat/dispersion.h"
-#include "domains/character/effect.h"
-#include "domains/systems/enum_conversions.h"
-#include "domains/systems/enum_traits.h"
-#include "domains/systems/enums.h"
-#include "domains/systems/event.h"
-#include "domains/systems/event_bus.h"
-#include "domains/combat/explosion.h"
-#include "domains/npc/faction.h"
-#include "domains/map/field.h"
-#include "domains/map/field_type.h"
-#include "domains/map/finite_water.h"
-#include "domains/items/flag.h"
-#include "domains/systems/flat_set.h"
-#include "domains/systems/flexbuffer_json.h"
-#include "domains/systems/game_constants.h"
-#include "domains/items/game_inventory.h"
-#include "domains/map/gates.h"
-#include "domains/items/gun_mode.h"
-#include "domains/items/harvest.h"
-#include "domains/iexamine/iexamine.h"
-#include "domains/items/inventory.h"
-#include "item.h"
-#include "domains/items/item_group.h"
-#include "domains/items/item_location.h"
-#include "domains/items/item_transformation.h"
-#include "domains/items/itype.h"
-#include "domains/iuse/iuse.h"
-#include "domains/iuse/iuse_actor.h"
-#include "domains/map/line.h"
-#include "domains/systems/lru_cache.h"
-#include "domains/systems/magic.h"
-#include "domains/map/map.h"
-#include "domains/map/map_iterator.h"
-#include "domains/map/map_scale_constants.h"
-#include "domains/map/map_selector.h"
-#include "domains/map/mapdata.h"
-#include "domains/systems/memory_fast.h"
-#include "domains/systems/message_routing.h"
-#include "domains/systems/messages.h"
-#include "domains/missions/mission.h"
-#include "domains/missions/mission_companion.h"
-#include "domains/creatures/monster.h"
-#include "domains/creatures/mtype.h"
-#include "domains/character/mutation.h"
-#include "domains/npc/npc_attack.h"
-#include "domains/npc/npc_autonomy.h"
-#include "domains/npc/npc_class.h"
-#include "domains/npc/npc_decision_category.h"
-#include "domains/npc/npc_opinion.h"
-#include "domains/npc/npctalk.h"
-#include "domains/npc/npctrade.h"
-#include "domains/npc/npctrade_utils.h"
-#include "domains/worldgen/omdata.h"
-#include "domains/systems/options.h"
-#include "domains/systems/output_text.h"
-#include "domains/worldgen/overmap.h"
-#include "domains/worldgen/overmap_location.h"
-#include "domains/systems/overmapbuffer.h"
-#include "domains/map/pathfinding.h"
-#include "domains/character/pimpl.h"
-#include "activities/player_activity.h"
-#include "domains/map/point.h"
-#include "domains/combat/projectile.h"
-#include "domains/combat/ranged.h"
-#include "domains/worldgen/regional_settings.h"
-#include "domains/systems/ret_val.h"
-#include "domains/systems/rng.h"
-#include "domains/systems/safe_reference.h"
-#include "domains/systems/shop_cons_rate.h"
-#include "domains/map/simple_pathfinding.h"
-#include "domains/character/skill.h"
-#include "domains/character/sleep.h"
-#include "domains/systems/sounds.h"
-#include "domains/character/stomach.h"
-#include "domains/systems/string_formatter.h"
-#include "domains/dialogue/talker.h"
-#include "domains/dialogue/talker_npc.h"
-#include "domains/systems/text_snippets.h"
-#include "domains/character/trait_group.h"
-#include "domains/systems/translation.h"
-#include "domains/systems/translations.h"
-#include "domains/systems/type_id.h"
-#include "domains/systems/units.h"
-#include "domains/systems/value_ptr.h"
-#include "domains/vehicles/veh_type.h"
-#include "domains/vehicles/vehicle.h"
-#include "domains/vehicles/vehicle_selector.h"
-#include "domains/game/viewer.h"
-#include "domains/items/visitable.h"
-#include "domains/vehicles/vpart_position.h"
-#include "domains/vehicles/vpart_range.h"
-#include "domains/worldgen/weather.h"
+#include "domains/items/active_item_cache.h" // IWYU pragma: export
+#include "activities/activity_actor_definitions.h" // IWYU pragma: export
+#include "activities/activity_type.h" // IWYU pragma: export
+#include "domains/items/auto_pickup.h" // IWYU pragma: export
+#include "domains/camp/basecamp.h" // IWYU pragma: export
+#include "domains/creatures/behavior.h" // IWYU pragma: export
+#include "domains/character/bionics.h" // IWYU pragma: export
+#include "domains/character/body_part_set.h" // IWYU pragma: export
+#include "domains/character/bodypart.h" // IWYU pragma: export
+#include "domains/systems/calendar.h" // IWYU pragma: export
+#include "domains/systems/cata_algo.h" // IWYU pragma: export
+#include "domains/systems/cata_assert.h" // IWYU pragma: export
+#include "domains/systems/catacharset.h" // IWYU pragma: export
+#include "domains/character/character.h" // IWYU pragma: export
+#include "domains/character/character_action_guard.h" // IWYU pragma: export
+#include "domains/character/character_attire.h" // IWYU pragma: export
+#include "domains/character/character_id.h" // IWYU pragma: export
+#include "domains/character/character_martial_arts.h" // IWYU pragma: export
+#include "domains/character/character_oracle.h" // IWYU pragma: export
+#include "domains/map/clzones.h" // IWYU pragma: export
+#include "domains/systems/color.h" // IWYU pragma: export
+#include "domains/systems/compatibility.h" // IWYU pragma: export
+#include "domains/systems/coordinates.h" // IWYU pragma: export
+#include "domains/crafting/craft_reservation.h" // IWYU pragma: export
+#include "domains/creatures/creature.h" // IWYU pragma: export
+#include "domains/creatures/creature_tracker.h" // IWYU pragma: export
+#include "domains/combat/damage.h" // IWYU pragma: export
+#include "domains/systems/debug.h" // IWYU pragma: export
+#include "domains/dialogue/dialogue.h" // IWYU pragma: export
+#include "domains/dialogue/dialogue_chatbin.h" // IWYU pragma: export
+#include "domains/combat/dispersion.h" // IWYU pragma: export
+#include "domains/character/effect.h" // IWYU pragma: export
+#include "domains/systems/enum_conversions.h" // IWYU pragma: export
+#include "domains/systems/enum_traits.h" // IWYU pragma: export
+#include "domains/systems/enums.h" // IWYU pragma: export
+#include "domains/systems/event.h" // IWYU pragma: export
+#include "domains/systems/event_bus.h" // IWYU pragma: export
+#include "domains/combat/explosion.h" // IWYU pragma: export
+#include "domains/npc/faction.h" // IWYU pragma: export
+#include "domains/map/field.h" // IWYU pragma: export
+#include "domains/map/field_type.h" // IWYU pragma: export
+#include "domains/map/finite_water.h" // IWYU pragma: export
+#include "domains/items/flag.h" // IWYU pragma: export
+#include "domains/systems/flat_set.h" // IWYU pragma: export
+#include "domains/systems/flexbuffer_json.h" // IWYU pragma: export
+#include "domains/systems/game_constants.h" // IWYU pragma: export
+#include "domains/items/game_inventory.h" // IWYU pragma: export
+#include "domains/map/gates.h" // IWYU pragma: export
+#include "domains/items/gun_mode.h" // IWYU pragma: export
+#include "domains/items/harvest.h" // IWYU pragma: export
+#include "domains/iexamine/iexamine.h" // IWYU pragma: export
+#include "domains/items/inventory.h" // IWYU pragma: export
+#include "item.h" // IWYU pragma: export
+#include "domains/items/item_group.h" // IWYU pragma: export
+#include "domains/items/item_location.h" // IWYU pragma: export
+#include "domains/items/item_transformation.h" // IWYU pragma: export
+#include "domains/items/itype.h" // IWYU pragma: export
+#include "domains/iuse/iuse.h" // IWYU pragma: export
+#include "domains/iuse/iuse_actor.h" // IWYU pragma: export
+#include "domains/map/line.h" // IWYU pragma: export
+#include "domains/systems/lru_cache.h" // IWYU pragma: export
+#include "domains/systems/magic.h" // IWYU pragma: export
+#include "domains/map/map.h" // IWYU pragma: export
+#include "domains/map/map_iterator.h" // IWYU pragma: export
+#include "domains/map/map_scale_constants.h" // IWYU pragma: export
+#include "domains/map/map_selector.h" // IWYU pragma: export
+#include "domains/map/mapdata.h" // IWYU pragma: export
+#include "domains/systems/memory_fast.h" // IWYU pragma: export
+#include "domains/systems/message_routing.h" // IWYU pragma: export
+#include "domains/systems/messages.h" // IWYU pragma: export
+#include "domains/missions/mission.h" // IWYU pragma: export
+#include "domains/missions/mission_companion.h" // IWYU pragma: export
+#include "domains/creatures/monster.h" // IWYU pragma: export
+#include "domains/creatures/mtype.h" // IWYU pragma: export
+#include "domains/character/mutation.h" // IWYU pragma: export
+#include "domains/npc/npc_attack.h" // IWYU pragma: export
+#include "domains/npc/npc_autonomy.h" // IWYU pragma: export
+#include "domains/npc/npc_class.h" // IWYU pragma: export
+#include "domains/npc/npc_decision_category.h" // IWYU pragma: export
+#include "domains/npc/npc_opinion.h" // IWYU pragma: export
+#include "domains/npc/npctalk.h" // IWYU pragma: export
+#include "domains/npc/npctrade.h" // IWYU pragma: export
+#include "domains/npc/npctrade_utils.h" // IWYU pragma: export
+#include "domains/worldgen/omdata.h" // IWYU pragma: export
+#include "domains/systems/options.h" // IWYU pragma: export
+#include "domains/systems/output_text.h" // IWYU pragma: export
+#include "domains/worldgen/overmap.h" // IWYU pragma: export
+#include "domains/worldgen/overmap_location.h" // IWYU pragma: export
+#include "domains/systems/overmapbuffer.h" // IWYU pragma: export
+#include "domains/map/pathfinding.h" // IWYU pragma: export
+#include "domains/character/pimpl.h" // IWYU pragma: export
+#include "activities/player_activity.h" // IWYU pragma: export
+#include "domains/map/point.h" // IWYU pragma: export
+#include "domains/combat/projectile.h" // IWYU pragma: export
+#include "domains/combat/ranged.h" // IWYU pragma: export
+#include "domains/worldgen/regional_settings.h" // IWYU pragma: export
+#include "domains/systems/ret_val.h" // IWYU pragma: export
+#include "domains/systems/rng.h" // IWYU pragma: export
+#include "domains/systems/safe_reference.h" // IWYU pragma: export
+#include "domains/systems/shop_cons_rate.h" // IWYU pragma: export
+#include "domains/map/simple_pathfinding.h" // IWYU pragma: export
+#include "domains/character/skill.h" // IWYU pragma: export
+#include "domains/character/sleep.h" // IWYU pragma: export
+#include "domains/systems/sounds.h" // IWYU pragma: export
+#include "domains/character/stomach.h" // IWYU pragma: export
+#include "domains/systems/string_formatter.h" // IWYU pragma: export
+#include "domains/dialogue/talker.h" // IWYU pragma: export
+#include "domains/dialogue/talker_npc.h" // IWYU pragma: export
+#include "domains/systems/text_snippets.h" // IWYU pragma: export
+#include "domains/character/trait_group.h" // IWYU pragma: export
+#include "domains/systems/translation.h" // IWYU pragma: export
+#include "domains/systems/translations.h" // IWYU pragma: export
+#include "domains/systems/type_id.h" // IWYU pragma: export
+#include "domains/systems/units.h" // IWYU pragma: export
+#include "domains/systems/value_ptr.h" // IWYU pragma: export
+#include "domains/vehicles/veh_type.h" // IWYU pragma: export
+#include "domains/vehicles/vehicle.h" // IWYU pragma: export
+#include "domains/vehicles/vehicle_selector.h" // IWYU pragma: export
+#include "domains/game/viewer.h" // IWYU pragma: export
+#include "domains/items/visitable.h" // IWYU pragma: export
+#include "domains/vehicles/vpart_position.h" // IWYU pragma: export
+#include "domains/vehicles/vpart_range.h" // IWYU pragma: export
+#include "domains/worldgen/weather.h" // IWYU pragma: export
 
 enum class direction : unsigned int;
 enum class side : int;

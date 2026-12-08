@@ -4,38 +4,38 @@
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
-#include "scripting/lua_platform/lua_platform_runtime.h"
-#include "scripting/lua_platform/lua_platform_runtime_internal.h"
-#include "scripting/lua_platform/lua_platform_content_text.h"
+#include "scripting/lua_platform/lua_platform_runtime.h" // IWYU pragma: export
+#include "scripting/lua_platform/lua_platform_runtime_internal.h" // IWYU pragma: export
+#include "scripting/lua_platform/lua_platform_content_text.h" // IWYU pragma: export
 
-#include <algorithm>
-#include <cmath>
-#include <cstddef>
-#include <cstdint>
-#include <functional>
-#include <limits>
-#include <memory>
-#include <optional>
-#include <set>
-#include <stdexcept>
-#include <string>
-#include <string_view>
-#include <unordered_map>
-#include <utility>
-#include <vector>
+#include <algorithm> // IWYU pragma: export
+#include <cmath> // IWYU pragma: export
+#include <cstddef> // IWYU pragma: export
+#include <cstdint> // IWYU pragma: export
+#include <functional> // IWYU pragma: export
+#include <limits> // IWYU pragma: export
+#include <memory> // IWYU pragma: export
+#include <optional> // IWYU pragma: export
+#include <set> // IWYU pragma: export
+#include <stdexcept> // IWYU pragma: export
+#include <string> // IWYU pragma: export
+#include <string_view> // IWYU pragma: export
+#include <unordered_map> // IWYU pragma: export
+#include <utility> // IWYU pragma: export
+#include <vector> // IWYU pragma: export
 
-#include "domains/systems/catacharset.h"
-#include "domains/systems/enum_conversions.h"
-#include "scripting/lua_platform/lua_platform_content_character.h"
-#include "scripting/lua_platform/lua_platform_content_creatures.h"
-#include "scripting/lua_platform/lua_platform_content_items.h"
-#include "scripting/lua_platform/lua_platform_content_presentation.h"
-#include "scripting/lua_platform/lua_platform_content_worldgen.h"
-#include "scripting/lua_platform/lua_platform_world_content.h"
-#include "domains/map/map_scale_constants.h"
-#include "scripting/lua_platform/runtime/definition_data.h"
-#include "scripting/lua_platform/runtime/definition_data_world.h"
-#include "domains/systems/type_id.h"
+#include "domains/systems/catacharset.h" // IWYU pragma: export
+#include "domains/systems/enum_conversions.h" // IWYU pragma: export
+#include "scripting/lua_platform/lua_platform_content_character.h" // IWYU pragma: export
+#include "scripting/lua_platform/lua_platform_content_creatures.h" // IWYU pragma: export
+#include "scripting/lua_platform/lua_platform_content_items.h" // IWYU pragma: export
+#include "scripting/lua_platform/lua_platform_content_presentation.h" // IWYU pragma: export
+#include "scripting/lua_platform/lua_platform_content_worldgen.h" // IWYU pragma: export
+#include "scripting/lua_platform/lua_platform_world_content.h" // IWYU pragma: export
+#include "domains/map/map_scale_constants.h" // IWYU pragma: export
+#include "scripting/lua_platform/runtime/definition_data.h" // IWYU pragma: export
+#include "scripting/lua_platform/runtime/definition_data_world.h" // IWYU pragma: export
+#include "domains/systems/type_id.h" // IWYU pragma: export
 
 namespace cata::lua_platform::rt_core_detail
 {

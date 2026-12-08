@@ -2,7 +2,7 @@
 #ifndef CATA_SRC_CLZONES_SPLIT_INTERNAL_H
 #define CATA_SRC_CLZONES_SPLIT_INTERNAL_H
 
-#include "core/map_fwd.h"
+#include "core/map_fwd.h" // IWYU pragma: export
 #include "domains/character/character.h" // IWYU pragma: export
 #include "item.h" // IWYU pragma: export
 #include "domains/map/map.h" // IWYU pragma: export

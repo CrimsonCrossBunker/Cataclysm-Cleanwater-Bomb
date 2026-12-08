@@ -6,7 +6,6 @@
 
 #include "domains/systems/coordinates.h"
 #include "domains/map/line.h"
-#include "domains/map/point.h"
 #include "domains/systems/rng.h"
 
 void draw_line( const std::function<void( const point_bub_ms & )> &set, const point_bub_ms &p1,

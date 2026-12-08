@@ -21,7 +21,7 @@
 #include "game.h"
 #include "domains/items/inventory.h"
 #include "item.h"
-#include "domains/systems/json_loader.h"
+#include "domains/systems/filesystem.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "scripting/lua_platform/lua_platform_handle.h"
 #include "scripting/lua_platform/lua_platform_runtime.h"
@@ -47,33 +47,22 @@ TEST_CASE( "lua_platform_character_messages_match_native_actor_targeted_hook",
         Messages::clear_messages();
     } );
 
-    // Use the real static message shape that currently accompanies
-    // u_roll_remainder in Xedra_Evolved. Its plain JSON string is parsed by
-    // translation_or_var as no_translation, so translated() returns this
-    // literal unchanged.
+    // Use the real static message shape from Xedra_Evolved changeling research.
     const cata_path source_path(
         cata_path::root_path::data,
-        "mods/Xedra_Evolved/mutations/"
-        "playable_changeling_seasonal_magic_research_eocs.json" );
-    const JsonArray eocs = json_loader::from_path( source_path ).get_array();
+        "mods/Xedra_Evolved/changeling_research.lua" );
+    const std::string lua_source = read_entire_file( source_path.get_unrelative_path() );
+    REQUIRE_FALSE( lua_source.empty() );
     std::string translated_format;
-    for( const JsonObject eoc : eocs ) {
-        eoc.allow_omitted_members();
-        if( eoc.get_string( "id", "" ) !=
-            "EOC_CHANGELING_RESEARCH_SEASONAL_MAGIC_SPRING_TIER_1" ) {
-            continue;
-        }
-        for( const JsonObject effect : eoc.get_array( "effect" ) ) {
-            effect.allow_omitted_members();
-            if( effect.has_array( "u_roll_remainder" ) &&
-                effect.get_string( "type", "" ) == "spell" &&
-                effect.has_string( "message" ) ) {
-                translated_format = effect.get_string( "message" );
-                break;
-            }
-        }
-        break;
-    }
+    const std::string glamour_marker = "%s glamour";
+    const std::size_t marker_pos = lua_source.find( glamour_marker );
+    REQUIRE( marker_pos != std::string::npos );
+    const std::size_t start_quote = lua_source.rfind( '"', marker_pos );
+    const std::size_t end_quote = lua_source.find( '"', marker_pos );
+    REQUIRE( start_quote != std::string::npos );
+    REQUIRE( end_quote != std::string::npos );
+    REQUIRE( end_quote > start_quote + 1 );
+    translated_format = lua_source.substr( start_quote + 1, end_quote - start_quote - 1 );
     REQUIRE_FALSE( translated_format.empty() );
     const std::size_t placeholder = translated_format.find( "%s" );
     REQUIRE( placeholder != std::string::npos );

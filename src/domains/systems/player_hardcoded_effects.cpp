@@ -1,12 +1,6 @@
-#include <algorithm>
 #include "sim/session/viewport_presentation_port.h"
 #include <array>
-#include <cstdlib>
-#include <functional>
-#include <iterator>
 #include <list>
-#include <map>
-#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
@@ -15,9 +9,7 @@
 #include "domains/character/bodypart.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/coordinates.h"
-#include "domains/creatures/creature.h"
 #include "domains/creatures/creature_tracker.h"
-#include "domains/combat/damage.h"
 #include "domains/game/world_ops.h"
 #include "domains/character/effect.h"
 #include "domains/character/effect_source.h"
@@ -29,14 +21,12 @@
 #include "domains/systems/game_constants.h"
 #include "domains/items/item_location.h"
 #include "domains/systems/magic_enchantment.h"
-#include "domains/map/map_iterator.h"
 #include "domains/map/mapdata.h"
 #include "domains/character/martialarts.h"
 #include "domains/systems/messages.h"
 #include "domains/creatures/mongroup.h"
 #include "activities/player_activity.h"
 #include "domains/character/player_control.h"
-#include "domains/map/point.h"
 #include "domains/systems/ret_val.h"
 #include "domains/systems/rng.h"
 #include "sim/effects/periodic_effect_engine.h"
@@ -45,20 +35,15 @@
 #include "domains/systems/sounds.h"
 #include "domains/character/stomach.h"
 #include "domains/systems/string_formatter.h"
-#include "domains/combat/teleport.h"
 #include "domains/systems/translation.h"
 #include "domains/systems/translations.h"
 #include "domains/systems/type_id.h"
-#include "domains/systems/units.h"
-#include "domains/character/vitamin.h"
 #include "domains/worldgen/weather.h"
-#include "domains/systems/weighted_list.h"
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
-#include "domains/character/char_mutations_ops.h"
 #include "domains/map/map_destruction_ops.h"
 
 #include "domains/systems/player_hardcoded_effects_split_internal.h"
@@ -107,10 +92,11 @@ void eff_fun_formication( Character &char_self, effect &it )
     if( ccb::sim::random::ratio( char_self.world(),  it.get_intensity(),
                                  600 + 300 * char_self.get_int() ) &&
         !char_self.has_effect( effect_narcosis ) ) {
-        if( char_self.world() != nullptr && &char_self == &char_self.world()->u() ) {
+        if( char_self.world() != nullptr && char_self.world()->primary_avatar() != nullptr &&
+            &char_self == &char_self.world()->u() ) {
             ccb::sim::messages::push( char_self.world(),  m_warning, _( "You start scratching your %s!" ),
                                       body_part_name_accusative( bp ) );
-        } else {
+        } else if( char_self.world() != nullptr && char_self.world()->active_map_context() != nullptr ) {
             add_msg_if_player_sees( char_self.world(), char_self.pos_bub(),
                                     _( "%1$s starts scratching their %2$s!" ),
                                     char_self.get_name(), body_part_name_accusative( bp ) );
@@ -144,6 +130,9 @@ void eff_fun_attention( Character &char_self, effect &it )
         !ccb::sim::random::chance( char_self.world(),  100000 / to_turns<int>( dur ) ) ||
         !ccb::sim::random::chance( char_self.world(),  100000 / to_turns<int>( dur ) ) ||
         !ccb::sim::random::chance( char_self.world(),  250 ) ) {
+        return;
+    }
+    if( char_self.world() == nullptr || char_self.world()->active_map_context() == nullptr ) {
         return;
     }
     map &here = char_self.active_map();
@@ -208,6 +197,9 @@ void eff_fun_meth( Character &char_self, effect &it )
 
 void eff_fun_tindrift( Character &char_self, effect &it )
 {
+    if( char_self.world() == nullptr || char_self.world()->active_map_context() == nullptr ) {
+        return;
+    }
     map &here = char_self.active_map();
     const tripoint_bub_ms pos = char_self.pos_bub( here );
     char_self.add_msg_if_player( m_bad, _( "You are beset with a vision of a prowling beast." ) );
@@ -428,7 +420,9 @@ void eff_fun_lying_down( Character &char_self, effect &it )
 void eff_fun_alarm_clock( Character &char_self, effect &it )
 {
     const time_duration dur = it.get_duration();
-    const tripoint_bub_ms pos = char_self.pos_bub();
+    const tripoint_bub_ms pos =
+        ( char_self.world() != nullptr && char_self.world()->active_map_context() != nullptr )
+        ? char_self.pos_bub() : tripoint_bub_ms::zero;
     if( char_self.in_sleep_state() ) {
         const bool asleep = char_self.has_effect( effect_sleep );
         if( char_self.has_flag( json_flag_ALARMCLOCK ) ) {
@@ -469,7 +463,8 @@ void eff_fun_alarm_clock( Character &char_self, effect &it )
     } else if( dur == 2_turns && char_self.has_alarm_clock() ) {
         sounds::sound( char_self.world(), pos, 16, sounds::sound_t::alarm, _( "beep-beep-beep!" ),
                        false, "tool", "alarm_clock" );
-        if( char_self.world() != nullptr && &char_self == &char_self.world()->u() ) {
+        if( char_self.world() != nullptr && char_self.world()->primary_avatar() != nullptr &&
+            &char_self == &char_self.world()->u() ) {
             ccb::domains::game::cancel_activity_or_ignore_query( *char_self.world(),
                     distraction_type::noise, _( "Your alarm is going off." ) );
         }

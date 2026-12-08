@@ -1,7 +1,6 @@
 #include "domains/character/player_session_state.h"
 
 #include <cmath>
-#include <cstddef>
 #include <optional>
 #include <set>
 #include <string>
@@ -15,7 +14,6 @@
 #include "domains/systems/debug.h"
 #include "domains/map/map_items_ops.h"
 #include "domains/map/map_vision_ops.h"
-#include "domains/systems/game_constants.h"
 #include "item.h"
 #include "domains/items/item_location.h"
 #include "domains/map/level_cache.h"
@@ -211,10 +209,12 @@ void refresh_grab_memory( Character &who, const bool erase )
     const auto update_memory =
     [&who]( const object_type gtype, const tripoint_rel_ms & gpoint, const bool erase_flag ) {
         const ccb::sim::WorldRuntime *const wr = who.world();
-        cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+        if( gtype == object_type::NONE || wr == nullptr || wr->active_map_context() == nullptr ) {
+            return;
+        }
         map &m = wr->current_map();
         if( gtype == object_type::VEHICLE ) {
-            if( const optional_vpart_position ovp = ccb::domains::maps::veh_at( m, who.pos_bub() + gpoint ) ) {
+            if( const optional_vpart_position ovp = ccb::domains::maps::veh_at( m, who.pos_bub( m ) + gpoint ) ) {
                 for( const tripoint_abs_ms &target : ovp->vehicle().get_points() ) {
                     if( erase_flag ) {
                         memorize_clear_decoration( who, target, /* prefix = */ "vp_" );
@@ -224,9 +224,9 @@ void refresh_grab_memory( Character &who, const bool erase )
             }
         } else if( gtype != object_type::NONE ) {
             if( erase_flag ) {
-                memorize_clear_decoration( who, ccb::domains::maps::get_abs( m, who.pos_bub() + gpoint ) );
+                memorize_clear_decoration( who, ccb::domains::maps::get_abs( m, who.pos_bub( m ) + gpoint ) );
             }
-            ccb::domains::maps::memory_cache_dec_set_dirty( m, who.pos_bub() + gpoint, true );
+            ccb::domains::maps::memory_cache_dec_set_dirty( m, who.pos_bub( m ) + gpoint, true );
         }
     };
     update_memory( who.get_grab_type(), who.body_state().grab_point, erase );

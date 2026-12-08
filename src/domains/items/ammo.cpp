@@ -1,5 +1,4 @@
 #include "domains/items/ammo.h"
-#include "sim/scripting/domain_content_registries.h"
 
 #include <algorithm>
 #include <limits>

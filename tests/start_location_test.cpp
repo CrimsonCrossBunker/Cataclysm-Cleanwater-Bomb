@@ -68,6 +68,7 @@ TEST_CASE( "start_location_prepare_map_spills_decayed_corpse_contents_onto_tinym
     calendar::turn = calendar::start_of_cataclysm + 365_days;
 
     map unloaded_main_map;
+    unloaded_main_map.bind_world( &g->runtime() );
     swap_map swap_unloaded( unloaded_main_map );
 
     const std::string err = capture_debugmsg_during( [&]() {

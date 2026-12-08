@@ -3,17 +3,9 @@
 */
 
 #include <algorithm>
-#include <cmath>
-#include <cstddef>
 #include <cstdint>
-#include <functional>
-#include <iterator>
-#include <limits>
-#include <list>
-#include <map>
 #include <memory>
 #include <optional>
-#include <set>
 #include <string>
 #include <tuple>
 #include <utility>
@@ -21,7 +13,6 @@
 
 #include "domains/character/body_part_set.h"
 #include "domains/character/bodypart.h"
-#include "domains/systems/cached_options.h"
 #include "domains/systems/calendar.h"
 #include "domains/items/item_degrade_split_internal.h"
 #include "domains/systems/color.h"
@@ -32,7 +23,6 @@
 #include "domains/game/world_ops.h"
 #include "domains/systems/enums.h"
 #include "domains/items/fault.h"
-#include "domains/map/fire.h"
 #include "domains/items/flag.h"
 #include "domains/systems/flexbuffer_json.h"
 #include "domains/systems/game_constants.h"
@@ -615,6 +605,7 @@ bool ccb::domains::items::process_temperature_rot( item &item_self,  float insul
     // Just now created items will get here.
     if( units::to_joule_per_gram( item_self.specific_energy ) < 0 ) {
         ccb::domains::items::set_item_temperature( item_self,  temp );
+        ccb::domains::items::reset_temp_check( item_self, now );
     }
     return false;
 }

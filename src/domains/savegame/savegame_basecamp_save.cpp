@@ -1,7 +1,6 @@
 #include <cstdint>
 #include <map>
 #include <optional>
-#include <string>
 #include <utility>
 #include <vector>
 
@@ -9,8 +8,6 @@
 #include "domains/systems/calendar.h"
 #include "domains/character/character_id.h"
 #include "domains/systems/coordinates.h"
-#include "domains/systems/json.h"
-#include "domains/map/mapdata.h"
 #include "domains/missions/mission.h"
 #include "domains/map/point.h"
 #include "domains/systems/type_id.h"

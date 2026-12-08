@@ -19,9 +19,7 @@
 #include "domains/character/effect_source.h"
 #include "domains/map/field.h"
 #include "domains/map/field_type.h"
-#include "domains/systems/game_constants.h"
 #include "domains/items/itype.h"
-#include "domains/systems/json.h"
 #include "domains/map/mapdata.h"
 #include "domains/creatures/mtype.h"
 #include "domains/map/point.h"
@@ -680,6 +678,12 @@ void load_submap_structures(
                 } else {
                     ccb::domains::game::observe_construction_uid( *world, pc.uid );
                 }
+            } else if( pc.uid <= 0 ) {
+                int64_t next_uid = 1;
+                for( const auto &entry : sm.partial_constructions ) {
+                    next_uid = std::max( next_uid, entry.second.uid + 1 );
+                }
+                pc.uid = next_uid;
             }
             sm.partial_constructions[pt] = pc;
         }

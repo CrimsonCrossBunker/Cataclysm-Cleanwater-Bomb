@@ -2,14 +2,11 @@
 #include "domains/systems/systems_internal.h"
 
 #include "domains/vehicles/radio_car_control.h"
-#include "domains/systems/flat_set.h"
 #include "domains/systems/magic.h"
 #include "domains/systems/translation.h"
 #include "domains/systems/type_id.h"
 #include <algorithm>
-#include <climits>
 #include <cmath>
-#include <cstdint>
 #include <cstdlib>
 #include <forward_list>
 #include <functional>
@@ -17,7 +14,6 @@
 #include <list>
 #include <memory>
 #include <optional>
-#include <ostream>
 #include <set>
 #include <string>
 #include <unordered_map>
@@ -31,7 +27,6 @@
 #include "domains/character/bionics.h"
 #include "domains/character/bionic_activation.h"
 #include "domains/items/item_disposition.h"
-#include "domains/character/bionic_water_activity.h"
 #include "domains/character/bionic_world_effects.h"
 #include "domains/character/character_action_guard.h"
 #include "domains/character/bodypart.h"
@@ -40,15 +35,12 @@
 #include "domains/character/character_attire.h"
 #include "domains/character/character_martial_arts.h"
 #include "domains/systems/color.h"
-#include "domains/dialogue/condition.h"
 #include "domains/systems/coordinates.h"
 #include "sim/world/world_runtime.h"
 #include "domains/character/player_control.h"
 #include "domains/creatures/creature.h"
 #include "domains/combat/damage.h"
 #include "domains/systems/debug.h"
-#include "domains/dialogue/dialogue.h"
-#include "domains/dialogue/dialogue_helpers.h"
 #include "domains/combat/dispersion.h"
 #include "domains/character/effect.h"
 #include "domains/character/effect_source.h"
@@ -56,27 +48,18 @@
 #include "domains/systems/event.h"
 #include "domains/systems/event_bus.h"
 #include "domains/combat/explosion.h"
-#include "domains/map/field_type.h"
 #include "domains/items/flag.h"
-#include "domains/systems/flexbuffer_json.h"
-#include "domains/systems/generic_factory.h"
 #include "domains/items/handle_liquid.h"
 #include "domains/items/item_location.h"
 #include "domains/items/itype.h"
 #include "domains/systems/json.h"
 #include "domains/systems/magic_enchantment.h"
-#include "domains/map/map_iterator.h"
 #include "domains/map/mapdata.h"
-#include "domains/items/material.h"
 #include "domains/systems/messages.h"
 #include "domains/creatures/monster.h"
 #include "domains/character/mutation.h"
-#include "domains/systems/options.h"
 #include "domains/worldgen/overmap_ui.h"
 #include "domains/systems/overmapbuffer.h"
-#include "domains/character/pimpl.h"
-#include "domains/items/pocket_type.h"
-#include "domains/map/point.h"
 #include "domains/combat/projectile.h"
 #include "domains/crafting/requirements.h"
 #include "domains/systems/ret_val.h"
@@ -88,7 +71,6 @@
 #include "domains/combat/teleport.h"
 #include "domains/systems/translations.h"
 #include "domains/systems/units.h"
-#include "domains/systems/value_ptr.h"
 #include "domains/vehicles/vehicle_control.h"
 #include "domains/game/viewer.h"
 #include "domains/vehicles/vpart_position.h"
@@ -102,7 +84,6 @@
 #include "domains/items/item_crafting_ops.h"
 #include "sim/prompts/gameplay_prompt_port.h"
 #include "sim/prompts/item_prompt_port.h"
-#include "sim/prompts/prompt_port_registry.h"
 
 static const bionic_id bio_painkiller( "bio_painkiller" );
 static const efftype_id effect_assisted( "assisted" );

@@ -18,10 +18,8 @@
 #include "domains/systems/coordinates.h"
 #include "domains/systems/debug.h"
 #include "domains/npc/faction.h"
-#include "domains/systems/json.h"
 #include "domains/map/mapdata.h"
 #include "domains/missions/mission.h"
-#include "domains/map/point.h"
 #include "domains/systems/type_id.h"
 #include "sim/world/world_runtime.h"
 

@@ -1,23 +1,13 @@
 #include "session/multiplayer/mp_internal.h"
 #include "session/multiplayer/mp_inventory_activity.h"
 
-#include <algorithm>
 #include <cstdint>
 #include <functional>
 #include <initializer_list>
-#include <iterator>
-#include <limits>
-#include <list>
-#include <map>
 #include <memory>
 #include <optional>
-#include <set>
-#include <sstream>
 #include <string>
-#include <tuple>
-#include <unordered_map>
 #include <utility>
-#include <variant>
 #include <vector>
 
 #include "activities/activity_actor.h"
@@ -26,15 +16,12 @@
 #include "domains/character/character_action_guard.h"
 #include "domains/systems/coordinates.h"
 #include "domains/items/item_location.h"
-#include "domains/systems/json.h"
 #include "domains/systems/messages.h"
 #include "session/multiplayer/mp_gamestate.h"
 #include "session/multiplayer/mp_world_session.h"
 #include "activities/player_activity.h"
 #include "domains/map/point.h"
 #include "domains/systems/rng.h"
-#include "domains/systems/safe_reference.h"
-#include "domains/systems/string_formatter.h"
 #include "domains/systems/translations.h"
 #include "domains/systems/type_id.h"
 #include "domains/iexamine/iexamine_actors.h"
@@ -71,7 +58,6 @@
 #include "domains/combat/melee.h"
 #include "domains/crafting/mill.h"
 #include "session/multiplayer/mp_equipment.h"
-#include "session/multiplayer/mp_item_source.h"
 #include "session/multiplayer/mp_peek.h"
 #include "session/multiplayer/mp_pickup.h"
 #include "session/multiplayer/mp_unload.h"

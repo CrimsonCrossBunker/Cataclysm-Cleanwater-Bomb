@@ -1,31 +1,18 @@
 #include "activities/activity_tracker.h"
 #include "domains/character/world_ui_session.h"
-#include "domains/character/body_part_set.h"
 #include "domains/character/bodypart.h"
-#include "domains/character/character_id.h"
-#include "domains/systems/compatibility.h"
 #include "domains/crafting/craft_command.h"
-#include "domains/creatures/creature.h"
 #include "domains/combat/damage.h"
-#include "domains/systems/flat_set.h"
-#include "domains/systems/global_vars.h"
 #include "domains/movement/grab.h"
 #include "domains/items/item_source.h"
-#include "domains/combat/kill_statistics.h"
 #include "sim/scripting/domain_script_port.h"
-#include "domains/systems/memory_fast.h"
-#include "domains/character/pimpl.h"
 #include "activities/player_activity.h"
-#include "domains/items/pocket_type.h"
-#include "domains/map/point.h"
 #include "domains/combat/ranged.h"
 #include "domains/systems/safe_reference.h"
 #include "domains/character/sleep.h"
-#include "domains/character/subbodypart.h"
 #include "activities/tool_activity_target.h"
 #include "domains/systems/type_id.h"
 #include "domains/items/visitable.h"
-#include "domains/systems/weighted_list.h"
 
 #include "domains/character/character_action_guard.h"
 #include "domains/character/character_actions.h"
@@ -37,56 +24,39 @@
 #include "sim/world/world_runtime.h"
 
 #include <algorithm>
-#include <array>
-#include <climits>
-#include <cmath>
-#include <cstddef>
-#include <cstdlib>
 #include <functional>
-#include <iterator>
 #include <memory>
-#include <numeric>
 #include <optional>
-#include <tuple>
 #include <utility>
 #include <vector>
 
 #include "domains/game/action.h"
 #include "activities/activity_actor.h"
-#include "activities/activity_actor_definitions.h"
 #include "domains/character/addiction.h"
 #include "domains/character/anatomy.h"
 #include "domains/character/avatar_action.h"
 #include "domains/character/bionics.h"
 #include "domains/combat/bonuses.h"
-#include "domains/systems/cached_options.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_utility.h"
-#include "domains/systems/catacharset.h"
 #include "domains/character/character_attire.h"
 #include "domains/character/character_martial_arts.h"
 #include "domains/worldgen/city.h"
-#include "domains/systems/clone_ptr.h"
 #include "domains/systems/color.h"
-#include "domains/combat/combat_training.h"
 #include "domains/systems/coordinates.h"
 #include "domains/crafting/craft_reservation.h"
 #include "domains/creatures/creature_tracker.h"
 #include "domains/map/current_map.h"
 #include "domains/systems/debug.h"
-#include "domains/dialogue/dialogue.h"
 #include "domains/systems/display.h"
 #include "domains/character/effect.h"
 #include "domains/character/effect_source.h"
 #include "domains/systems/enums.h"
-#include "domains/systems/event.h"
 #include "domains/systems/event_bus.h"
 #include "domains/npc/faction.h"
 #include "domains/items/fault.h"
 #include "domains/map/field.h"
-#include "domains/map/field_type.h"
 #include "domains/items/flag.h"
-#include "domains/systems/game_constants.h"
 #include "domains/items/gunmod_ui.h"
 #include "domains/items/inventory.h"
 #include "domains/items/item_location.h"
@@ -95,30 +65,19 @@
 #include "domains/items/item_repair.h"
 #include "domains/items/item_stack.h"
 #include "domains/items/itype.h"
-#include "domains/iuse/iuse_actor.h"
-#include "domains/map/line.h"
 #include "domains/systems/magic.h"
 #include "domains/systems/magic_enchantment.h"
-#include "domains/map/map_iterator.h"
-#include "domains/map/map_scale_constants.h"
 #include "domains/map/map_selector.h"
 #include "domains/map/mapdata.h"
 #include "domains/character/martialarts.h"
-#include "domains/systems/math_defines.h"
-#include "domains/systems/math_parser_diag_value.h"
-#include "domains/systems/memorial_logger.h"
 #include "domains/systems/messages.h"
 #include "domains/creatures/monster.h"
 #include "domains/character/morale.h"
 #include "sim/world/world_session_hooks.h"
-#include "domains/movement/move_mode.h"
 #include "domains/creatures/mtype.h"
 #include "domains/character/mutation.h"
 #include "domains/worldgen/omdata.h"
-#include "domains/systems/options.h"
 #include "domains/systems/output_text.h"
-#include "domains/systems/overlay_ordering.h"
-#include "domains/worldgen/overmap_types.h"
 #include "domains/systems/overmapbuffer.h"
 #include "domains/map/pathfinding.h"
 #include "domains/systems/profession.h"
@@ -126,7 +85,6 @@
 #include "domains/crafting/recipe_dictionary.h"
 #include "domains/crafting/requirements.h"
 #include "domains/systems/ret_val.h"
-#include "domains/creatures/riding_config.h"
 #include "domains/systems/rng.h"
 #include "domains/creatures/scent_map.h"
 #include "domains/character/skill.h"
@@ -138,12 +96,9 @@
 #include "domains/systems/translation.h"
 #include "domains/systems/translations.h"
 #include "domains/map/trap.h"
-#include "domains/systems/units.h"
-#include "domains/systems/value_ptr.h"
 #include "domains/vehicles/veh_type.h"
 #include "domains/vehicles/vehicle_selector.h"
 #include "domains/game/viewer.h"
-#include "domains/character/vitamin.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/worldgen/weather.h"
 #include "domains/game/worldfactory.h"
@@ -431,12 +386,14 @@ bool Character::invoke_item( item *used, const std::string &method, const tripoi
     }
     const auto used_reference = actually_used->get_safe_reference();
     const itype_id used_type = actually_used->typeId();
-    map &here = active_map();
-    const auto context = here.get_context_reference();
+    map *const here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
+                      &active_map() : nullptr;
+    const auto context =
+        here != nullptr ? here->get_context_reference() : decltype( here->get_context_reference() ) {};
     const std::uint64_t activity_generation = mind_.activity.identity_generation();
     std::optional < int > charges_used = actually_used->type->invoke( this, *actually_used,
-        &here, pt, method, choices );
-    if( !lifetime || !context ) {
+        here, pt, method, choices );
+    if( !lifetime || ( here != nullptr && !context ) ) {
         return false;
     }
     if( !charges_used.has_value() ) {
@@ -609,7 +566,8 @@ void Character::use( int inventory_position )
 
 void Character::use( item_location loc, int pre_obtain_moves, std::string const &method )
 {
-    map &here = active_map();
+    map *const here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
+                      &active_map() : nullptr;
 
     if( has_effect( effect_incorporeal ) ) {
         add_msg_if_player( m_bad, _( "You can't use anything while incorporeal." ) );
@@ -621,7 +579,8 @@ void Character::use( item_location loc, int pre_obtain_moves, std::string const 
         pre_obtain_moves = get_moves();
     }
     if( !loc ) {
-        ccb::sim::messages::push( here.world(),  m_info, _( "You don't have that item." ) );
+        ccb::sim::messages::push( here != nullptr ? here->world() : world(), m_info,
+                                  _( "You don't have that item." ) );
         set_moves( pre_obtain_moves );
         return;
     }
@@ -646,13 +605,15 @@ void Character::use( item_location loc, int pre_obtain_moves, std::string const 
                 set_moves( pre_obtain_moves );
                 return;
             }
-            invoke_item( &used, method, loc.pos_bub( here ), pre_obtain_moves );
+            invoke_item( &used, method, here != nullptr ? loc.pos_bub( *here ) : tripoint_bub_ms::zero,
+                         pre_obtain_moves );
             break;
         }
         case item_use_dispatch_kind::petfood:
         case item_use_dispatch_kind::custom_use:
         case item_use_dispatch_kind::relic:
-            invoke_item( &used, method, loc.pos_bub( here ), pre_obtain_moves );
+            invoke_item( &used, method, here != nullptr ? loc.pos_bub( *here ) : tripoint_bub_ms::zero,
+                         pre_obtain_moves );
             break;
         case item_use_dispatch_kind::consumable: {
             if( used.is_medication() && !ccb::domains::character::can_use_heal_item( *this,  used ) ) {
@@ -694,16 +655,18 @@ void Character::use( item_location loc, int pre_obtain_moves, std::string const 
                 wear_item( used );
                 loc.remove_item();
             } else {
-                ccb::sim::messages::push( here.world(),  m_info, need_splint.str() );
+                ccb::sim::messages::push( here != nullptr ? here->world() : world(), m_info,
+                                          need_splint.str() );
             }
             break;
         }
         case item_use_dispatch_kind::none: {
+            ccb::sim::WorldRuntime *const msg_wr = here != nullptr ? here->world() : world();
             if( !is_armed() ) {
-                ccb::sim::messages::push( here.world(),  m_info,
+                ccb::sim::messages::push( msg_wr, m_info,
                                           _( "You are not wielding anything you could use." ) );
             } else {
-                ccb::sim::messages::push( here.world(),  m_info,
+                ccb::sim::messages::push( msg_wr, m_info,
                                           _( "You can't do anything interesting with your %s." ), used.tname() );
             }
             set_moves( pre_obtain_moves );

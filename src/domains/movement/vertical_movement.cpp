@@ -2,11 +2,8 @@
 #include "domains/map/deployed_furniture.h"
 
 #include <algorithm>
-#include <array>
-#include <cmath>
 
 #include "domains/game/action.h"
-#include "activities/activity_actor_definitions.h"
 #include "domains/systems/cata_assert.h"
 #include "domains/creatures/creature_tracker.h"
 #include "domains/systems/cata_scope_helpers.h"
@@ -16,14 +13,11 @@
 #include "domains/items/flag.h"
 #include "domains/items/item_location.h"
 #include "domains/items/item_uid.h"
-#include "domains/systems/json.h"
 #include "protocol/command.h"
 #include "sim/world/choice_session.h"
-#include "domains/map/map_iterator.h"
 #include "domains/map/mapdata.h"
 #include "domains/creatures/monster.h"
 #include "domains/creatures/mtype.h"
-#include "domains/systems/output_text.h"
 #include "domains/character/player_control.h"
 #include "domains/map/line.h"
 #include "domains/systems/string_formatter.h"

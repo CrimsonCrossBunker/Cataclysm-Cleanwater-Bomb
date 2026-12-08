@@ -2,6 +2,7 @@
 
 #include "scripting/lua_platform/lua_platform_handle.h"
 
+#include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_uid.h"
 #include "domains/creatures/monster_uid.h"
 #include "domains/systems/safe_reference.h"
@@ -246,6 +247,9 @@ game_handle game_handle::from_creature(
     Creature &value, game_handle_locator locator,
     const game_handle_runtime &runtime, const std::size_t world_generation )
 {
+    if( value.world() == nullptr && runtime.world_runtime() != nullptr ) {
+        value.bind_world( runtime.world_runtime() );
+    }
     game_handle result;
     result.kind_ = game_handle_kind::creature;
     result.locator_ = std::move( locator );
@@ -279,6 +283,9 @@ game_handle game_handle::from_item(
     item &value, game_handle_locator locator,
     const game_handle_runtime &runtime, const std::size_t world_generation )
 {
+    if( value.runtime_state().world == nullptr && runtime.world_runtime() != nullptr ) {
+        ccb::domains::items::bind_item_world( value, runtime.world_runtime() );
+    }
     game_handle result;
     result.kind_ = game_handle_kind::item;
     result.locator_ = std::move( locator );
@@ -298,6 +305,9 @@ game_handle game_handle::from_vehicle(
     vehicle &value, game_handle_locator locator,
     const game_handle_runtime &runtime, const std::size_t world_generation )
 {
+    if( value.world() == nullptr && runtime.world_runtime() != nullptr ) {
+        value.bind_world( runtime.world_runtime() );
+    }
     game_handle result;
     result.kind_ = game_handle_kind::vehicle;
     result.locator_ = std::move( locator );
@@ -316,6 +326,9 @@ game_handle game_handle::from_vehicle_part(
     vehicle_part &value, vehicle &owner, game_handle_locator locator,
     const game_handle_runtime &runtime, const std::size_t world_generation )
 {
+    if( owner.world() == nullptr && runtime.world_runtime() != nullptr ) {
+        owner.bind_world( runtime.world_runtime() );
+    }
     const std::int64_t part_uid = value.get_base().uid().get_value();
     if( part_uid <= 0 || value.removed || value.is_fake ||
         owner.index_of_part( &value, true ) < 0 ) {

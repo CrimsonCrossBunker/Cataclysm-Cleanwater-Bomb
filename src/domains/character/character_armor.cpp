@@ -5,7 +5,6 @@
 #include <optional>
 #include <string>
 #include <utility>
-#include <vector>
 
 #include "domains/character/bionics.h"
 #include "domains/character/bodypart.h"
@@ -26,7 +25,6 @@
 #include "domains/systems/memorial_logger.h"
 #include "domains/character/mutation.h"
 #include "domains/systems/output_text.h"
-#include "domains/character/pimpl.h"
 #include "domains/systems/rng.h"
 #include "sim/world/world_runtime.h"
 #include "domains/character/subbodypart.h"

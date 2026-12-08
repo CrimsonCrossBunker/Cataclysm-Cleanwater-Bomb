@@ -2,7 +2,7 @@
 #ifndef CATA_SRC_OVERMAP_TERRAIN_SPLIT_INTERNAL_H
 #define CATA_SRC_OVERMAP_TERRAIN_SPLIT_INTERNAL_H
 
-#include "domains/worldgen/omdata.h"
+#include "domains/worldgen/omdata.h" // IWYU pragma: export
 
 namespace overmap_terrain_internal
 {

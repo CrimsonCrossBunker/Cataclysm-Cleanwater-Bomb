@@ -5,13 +5,10 @@
 #include "domains/systems/type_id.h"
 #include <algorithm>
 #include <cstdlib>
-#include <ostream>
 #include <unordered_set>
 
 #include "domains/systems/achievement.h"
 #include "domains/systems/debug.h"
-#include "domains/systems/flexbuffer_json.h"
-#include "domains/systems/generic_factory.h"
 #include "domains/game/init.h"
 #include "domains/systems/localized_comparator.h"
 #include "domains/missions/mission.h"

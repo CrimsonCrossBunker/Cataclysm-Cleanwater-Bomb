@@ -3,7 +3,6 @@
 // functions are serialization functions.  This allows IWYU to check the
 // includes in such headers.
 
-#include "sim/scripting/domain_content_registries.h"
 
 #include "domains/systems/enums.h" // IWYU pragma: associated
 #include "domains/npc/npc_favor.h" // IWYU pragma: associated
@@ -24,8 +23,6 @@
 #include "domains/character/effect_source.h"
 #include "domains/systems/event.h"
 #include "domains/systems/event_bus.h"
-#include "domains/systems/json.h"
-#include "domains/combat/kill_tracker.h"
 #include "domains/creatures/monster.h"
 #include "domains/creatures/mtype.h"
 #include "domains/map/point.h"

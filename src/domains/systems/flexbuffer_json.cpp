@@ -8,12 +8,9 @@
 #include <memory>
 #include <optional>
 #include <sstream>
-#include <stdexcept>
 #include <vector>
 
 #include "domains/systems/cata_unreachable.h"
-#include "domains/systems/filesystem.h"
-#include "domains/systems/json.h"
 
 namespace
 {

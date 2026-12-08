@@ -7,9 +7,7 @@
 #include <cstdlib>
 #include <limits>
 #include <list>
-#include <memory>
 #include <optional>
-#include <ostream>
 #include <string>
 #include <tuple>
 #include <unordered_set>
@@ -32,14 +30,12 @@
 #include "domains/items/item_location.h"
 #include "domains/items/item_pocket.h"
 #include "domains/map/map.h"
-#include "domains/map/map_iterator.h"
 #include "domains/map/map_selector.h"
 #include "domains/npc/npc.h"
 #include "domains/npc/npc_class.h"
 #include "domains/npc/npc_opinion.h"
 #include "domains/npc/npctrade_utils.h"
 #include "domains/systems/options.h"
-#include "domains/systems/output_text.h"
 #include "domains/character/player_control.h"
 #include "domains/items/pocket_type.h"
 #include "domains/systems/ret_val.h"

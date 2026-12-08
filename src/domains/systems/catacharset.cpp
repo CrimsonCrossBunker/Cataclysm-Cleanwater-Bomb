@@ -1,6 +1,5 @@
 #include "domains/systems/catacharset.h"
 
-#include <algorithm>
 #include <array>
 #include <climits>
 #include <cstdlib>

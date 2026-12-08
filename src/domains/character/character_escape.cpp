@@ -1,7 +1,5 @@
 #include <algorithm>
-#include <functional>
 #include <memory>
-#include <string>
 #include <vector>
 
 #include "domains/character/bodypart.h"
@@ -26,9 +24,6 @@
 #include "domains/systems/messages.h"
 #include "domains/creatures/monster.h"
 #include "domains/creatures/mtype.h"
-#include "domains/systems/output_text.h"
-#include "domains/character/pimpl.h"
-#include "domains/map/point.h"
 #include "domains/systems/rng.h"
 #include "domains/systems/translation.h"
 #include "domains/systems/translations.h"

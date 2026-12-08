@@ -5,7 +5,6 @@
 #include <array>
 #include <cmath>
 #include <cstdlib>
-#include <map>
 #include <optional>
 #include <string>
 #include <utility>
@@ -22,7 +21,6 @@
 #include "domains/systems/debug.h"
 #include "domains/systems/enums.h"
 #include "domains/map/field.h"
-#include "domains/systems/game_constants.h"
 #include "domains/map/level_cache.h"
 #include "domains/map/lightmap.h"
 #include "domains/map/line.h"
@@ -34,7 +32,6 @@
 #include "domains/creatures/mtype.h"
 #include "domains/systems/output_text.h"
 #include "domains/character/player_control.h"
-#include "domains/map/point.h"
 #include "domains/systems/translation.h"
 #include "domains/systems/translations.h"
 #include "domains/systems/type_id.h"

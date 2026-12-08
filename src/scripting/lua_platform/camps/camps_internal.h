@@ -2,56 +2,56 @@
 #ifndef CATA_SRC_SCRIPTING_LUA_PLATFORM_CAMPS_CAMPS_INTERNAL_H
 #define CATA_SRC_SCRIPTING_LUA_PLATFORM_CAMPS_CAMPS_INTERNAL_H
 
-#include "scripting/lua_platform/lua_platform_camps.h"
+#include "scripting/lua_platform/lua_platform_camps.h" // IWYU pragma: export
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
-#include "domains/character/character.h"
-#include "domains/character/character_id.h"
+#include "domains/character/character.h" // IWYU pragma: export
+#include "domains/character/character_id.h" // IWYU pragma: export
 
 extern "C" {
-#include <lua.h>
+#include <lua.h> // IWYU pragma: export
 }
-#include "domains/map/map_scale_constants.h"
-#include "domains/systems/mapgendata.h"
-#include "domains/worldgen/overmap.h"
-#include "domains/character/pimpl.h"
-#include "domains/map/point.h"
-#include "domains/systems/type_id.h"
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
-#include <exception>
-#include <functional>
-#include <limits>
-#include <map>
-#include <memory>
-#include <optional>
-#include <set>
-#include <stdexcept>
-#include <string>
-#include <string_view>
-#include <tuple>
-#include <unordered_map>
-#include <unordered_set>
-#include <utility>
-#include <vector>
+#include "domains/map/map_scale_constants.h" // IWYU pragma: export
+#include "domains/systems/mapgendata.h" // IWYU pragma: export
+#include "domains/worldgen/overmap.h" // IWYU pragma: export
+#include "domains/character/pimpl.h" // IWYU pragma: export
+#include "domains/map/point.h" // IWYU pragma: export
+#include "domains/systems/type_id.h" // IWYU pragma: export
+#include <algorithm> // IWYU pragma: export
+#include <cstddef> // IWYU pragma: export
+#include <cstdint> // IWYU pragma: export
+#include <exception> // IWYU pragma: export
+#include <functional> // IWYU pragma: export
+#include <limits> // IWYU pragma: export
+#include <map> // IWYU pragma: export
+#include <memory> // IWYU pragma: export
+#include <optional> // IWYU pragma: export
+#include <set> // IWYU pragma: export
+#include <stdexcept> // IWYU pragma: export
+#include <string> // IWYU pragma: export
+#include <string_view> // IWYU pragma: export
+#include <tuple> // IWYU pragma: export
+#include <unordered_map> // IWYU pragma: export
+#include <unordered_set> // IWYU pragma: export
+#include <utility> // IWYU pragma: export
+#include <vector> // IWYU pragma: export
 
-#include "domains/camp/basecamp.h"
-#include "domains/systems/calendar.h"
-#include "domains/systems/cata_variant.h"
-#include "domains/systems/coordinates.h"
-#include "domains/npc/faction.h"
-#include "sim/world/world_runtime.h"
-#include "scripting/lua_platform/lua_platform_bindings_coords.h"
-#include "scripting/lua_platform/lua_platform_bindings_values.h"
-#include "scripting/lua_platform/lua_platform_content.h"
-#include "scripting/lua_platform/lua_platform_handle.h"
-#include "scripting/lua_platform/lua_platform_items.h"
-#include "scripting/lua_platform/lua_platform_world.h"
-#include "domains/npc/npc.h"
-#include "domains/systems/overmapbuffer.h"
-#include "domains/character/stomach.h"
+#include "domains/camp/basecamp.h" // IWYU pragma: export
+#include "domains/systems/calendar.h" // IWYU pragma: export
+#include "domains/systems/cata_variant.h" // IWYU pragma: export
+#include "domains/systems/coordinates.h" // IWYU pragma: export
+#include "domains/npc/faction.h" // IWYU pragma: export
+#include "sim/world/world_runtime.h" // IWYU pragma: export
+#include "scripting/lua_platform/lua_platform_bindings_coords.h" // IWYU pragma: export
+#include "scripting/lua_platform/lua_platform_bindings_values.h" // IWYU pragma: export
+#include "scripting/lua_platform/lua_platform_content.h" // IWYU pragma: export
+#include "scripting/lua_platform/lua_platform_handle.h" // IWYU pragma: export
+#include "scripting/lua_platform/lua_platform_items.h" // IWYU pragma: export
+#include "scripting/lua_platform/lua_platform_world.h" // IWYU pragma: export
+#include "domains/npc/npc.h" // IWYU pragma: export
+#include "domains/systems/overmapbuffer.h" // IWYU pragma: export
+#include "domains/character/stomach.h" // IWYU pragma: export
 
 namespace cata::lua_platform::camps_service_detail
 {

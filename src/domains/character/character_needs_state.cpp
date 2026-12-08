@@ -1,7 +1,6 @@
 #include "domains/character/character.h"
 
 #include "domains/character/addiction.h"
-#include "domains/systems/json.h"
 #include "domains/character/morale.h"
 #include "domains/character/char_progression_social_ops.h"
 

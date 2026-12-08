@@ -12,26 +12,19 @@
 #include <functional>
 #include <iterator>
 #include <iostream>
-#include <memory>
-#include <queue>
 #include <system_error>
 
 #include "domains/systems/builtin_mods.h" // IWYU pragma: keep
 #include "domains/systems/cached_options.h"
 #include "domains/systems/cata_utility.h"
 #include "domains/systems/debug.h"
-#include "domains/systems/dependency_tree.h"
+#include "domains/systems/dependency_tree.h" // IWYU pragma: keep
 #include "domains/systems/filesystem.h"
-#include "domains/systems/flexbuffer_json.h"
-#include "domains/systems/generic_factory.h"
 #include "domains/systems/get_version.h"
-#include "sim/session/viewport_presentation_port.h"
 #include "domains/systems/json.h"
 #include "sim/prompts/gameplay_prompt_port.h"
-#include "sim/world/world_runtime.h"
 #include "domains/systems/localized_comparator.h"
 #include "sim/scripting/domain_script_port.h"
-#include "domains/systems/output_text.h"
 #include "domains/systems/path_info.h"
 #include "domains/systems/string_formatter.h"
 #include "domains/game/worldfactory.h"

@@ -2,15 +2,15 @@
 #ifndef CATA_SRC_DOMAINS_MISSIONS_MISSION_INTERNAL_H
 #define CATA_SRC_DOMAINS_MISSIONS_MISSION_INTERNAL_H
 
-#include <array>
-#include <map>
-#include <set>
-#include <string>
-#include <unordered_set>
-#include <vector>
+#include <array> // IWYU pragma: export
+#include <map> // IWYU pragma: export
+#include <set> // IWYU pragma: export
+#include <string> // IWYU pragma: export
+#include <unordered_set> // IWYU pragma: export
+#include <vector> // IWYU pragma: export
 
-#include "domains/missions/mission_companion.h"
-#include "domains/systems/translation.h"
+#include "domains/missions/mission_companion.h" // IWYU pragma: export
+#include "domains/systems/translation.h" // IWYU pragma: export
 
 namespace ccb::sim
 {

@@ -2,9 +2,9 @@
 #ifndef CATA_SRC_CONSUMPTION_SPLIT_INTERNAL_H
 #define CATA_SRC_CONSUMPTION_SPLIT_INTERNAL_H
 
-#include <array>
+#include <array> // IWYU pragma: export
 
-#include "domains/systems/type_id.h"
+#include "domains/systems/type_id.h" // IWYU pragma: export
 #include "domains/character/character.h" // IWYU pragma: export
 #include "item.h" // IWYU pragma: export
 

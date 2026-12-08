@@ -2,19 +2,19 @@
 #ifndef CATA_SRC_PATHFINDING_SPLIT_INTERNAL_H
 #define CATA_SRC_PATHFINDING_SPLIT_INTERNAL_H
 
-#include <array>
-#include <bitset>
-#include <functional>
-#include <memory>
-#include <queue>
-#include <utility>
-#include <vector>
+#include <array> // IWYU pragma: export
+#include <bitset> // IWYU pragma: export
+#include <functional> // IWYU pragma: export
+#include <memory> // IWYU pragma: export
+#include <queue> // IWYU pragma: export
+#include <utility> // IWYU pragma: export
+#include <vector> // IWYU pragma: export
 
-#include "domains/systems/cata_utility.h"
-#include "domains/systems/coordinates.h"
-#include "domains/map/map_scale_constants.h"
-#include "domains/map/pathfinding.h"
-#include "domains/map/point.h"
+#include "domains/systems/cata_utility.h" // IWYU pragma: export
+#include "domains/systems/coordinates.h" // IWYU pragma: export
+#include "domains/map/map_scale_constants.h" // IWYU pragma: export
+#include "domains/map/pathfinding.h" // IWYU pragma: export
+#include "domains/map/point.h" // IWYU pragma: export
 #include "domains/map/map.h" // IWYU pragma: export
 #include "domains/vehicles/vehicle.h" // IWYU pragma: export
 

@@ -1,5 +1,4 @@
 #include <cstring>
-#include <set>
 #include <vector>
 
 #if defined(_WIN32)

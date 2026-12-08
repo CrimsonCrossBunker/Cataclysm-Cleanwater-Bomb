@@ -4,25 +4,14 @@
 
 #include "domains/character/bodypart.h"
 #include "domains/systems/calendar.h"
-#include "domains/character/character_id.h"
 #include "domains/systems/coordinates.h"
 #include "domains/creatures/creature.h"
-#include "domains/systems/memory_fast.h"
-#include "domains/creatures/monster_goal_policy.h"
-#include "domains/systems/safe_reference.h"
 #include <algorithm>
 #include <cfloat>
-#include <climits>
-#include <cmath>
 #include <cstdlib>
-#include <iterator>
-#include <list>
-#include <map>
-#include <memory>
 #include <optional>
 #include <string>
 
-#include "domains/creatures/behavior.h"
 #include "domains/character/bionics.h"
 #include "domains/systems/cata_assert.h"
 #include "domains/systems/cata_utility.h"
@@ -36,32 +25,23 @@
 #include "domains/map/field_type.h"
 #include "domains/map/gates.h"
 #include "domains/map/line.h"
-#include "domains/map/map_iterator.h"
 #include "domains/map/map_movement_query.h"
 #include "domains/map/map_scale_constants.h"
 #include "domains/map/mapdata.h"
 #include "domains/creatures/mattack_common.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monfaction.h"
 #include "domains/creatures/mongroup.h"
 #include "domains/creatures/monster_destination_plan.h"
-#include "domains/creatures/monster_local_cache.h"
 #include "domains/creatures/monster_movement_plan.h"
 #include "domains/creatures/monster_oracle.h"
-#include "domains/creatures/monster_planning_reaction.h"
-#include "domains/creatures/monster_step_selection.h"
 #include "domains/creatures/monster_target_selection.h"
 #include "domains/creatures/mtype.h"
-#include "domains/systems/options.h"
 #include "domains/map/pathfinding.h"
-#include "domains/character/pimpl.h"
 #include "domains/character/player_control.h"
 #include "domains/map/point.h"
-#include "domains/systems/profiling.h"
 #include "domains/systems/rng.h"
 #include "domains/creatures/scent_map.h"
 #include "domains/systems/sounds.h"
-#include "domains/systems/string_formatter.h"
 #include "domains/map/tileray.h"
 #include "domains/systems/translations.h"
 #include "domains/map/trap.h"
@@ -80,7 +60,6 @@
 #include "domains/map/map_world_ops.h"
 #include "domains/vehicles/vehicle_collision.h"
 #include "domains/vehicles/vehicle_kinematics.h"
-#include "sim/creatures/ai_planner.h"
 #include "sim/world/world_runtime.h"
 
 #include "domains/creatures/monmove_split_internal.h"
@@ -230,15 +209,14 @@ bool monster::will_move_to( map *here, const tripoint_bub_ms &p ) const
             !( tile.has_flag( ter_furn_flag::TFLAG_SWIMMABLE ) ||
                tile.has_flag( ter_furn_flag::TFLAG_SWIM_UNDER ) ) ||
             // AQUATIC (confined to water) monster avoid vehicles, unless they are already underneath one
-            ( here->veh_at( p ) && !here->veh_at( pos_bub() ) )
+            ( here->veh_at( p ) && !here->veh_at( pos_bub( *here ) ) )
         ) ) {
         return false;
     }
 
     ccb::sim::WorldRuntime *const rt = ( here != nullptr && here->world() != nullptr ) ? here->world() :
                                        world();
-    cata_assert( rt != nullptr );
-    if( has_flag( mon_flag_SUNDEATH ) && ccb::domains::game::is_in_sunlight( *rt, here, p ) ) {
+    if( rt != nullptr && has_flag( mon_flag_SUNDEATH ) && ccb::domains::game::is_in_sunlight( *rt, here, p ) ) {
         return false;
     }
 
@@ -292,11 +270,11 @@ bool monster::know_danger_at( map *here, const tripoint_bub_ms &p ) const
             }
 
             // Some things are only avoided if we're not attacking
-            const ccb::sim::WorldRuntime *const rt = world();
-            cata_assert( rt != nullptr && rt->primary_character() != nullptr );
-            const Character &player_character = rt->player();
-            if( player_character.pos_abs() != get_dest() ||
-                attitude( &player_character ) != MATT_ATTACK ) {
+            const ccb::sim::WorldRuntime *const rt =
+                ( here != nullptr && here->world() != nullptr ) ? here->world() : world();
+            const Character *const player_character = rt != nullptr ? rt->primary_character() : nullptr;
+            if( player_character == nullptr || player_character->pos_abs() != get_dest() ||
+                attitude( player_character ) != MATT_ATTACK ) {
                 // Sharp terrain is ignored while attacking
                 if( avoid_sharp && here->has_flag( ter_furn_flag::TFLAG_SHARP, p ) &&
                     !( type->size == creature_size::tiny || flies() ||

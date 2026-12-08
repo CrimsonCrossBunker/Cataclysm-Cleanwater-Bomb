@@ -17,6 +17,7 @@
 #include "domains/systems/coordinates.h"
 #include "domains/systems/enums.h"
 #include "domains/items/flag.h"
+#include "game.h"
 #include "domains/items/handle_liquid.h"
 #include "domains/items/inventory.h"
 #include "item.h"
@@ -1800,6 +1801,10 @@ static void update_efiles( std::vector<item_location> &edevice_locs,
 TEST_CASE( "edevice", "[activity][edevice]" )
 {
     avatar dummy;
+    if( g != nullptr ) {
+        dummy.bind_world( &g->runtime() );
+    }
+    dummy.normalize();
     dummy.set_skill_level( skill_computer, 1 );
     clear_map_without_vision();
     std::vector<item_location> edevice_locs;

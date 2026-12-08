@@ -1,7 +1,6 @@
 #include "domains/systems/pinyin.h"
 
 #include <algorithm>
-#include <map>
 #include <string>
 #include <unordered_map>
 #include <utility>

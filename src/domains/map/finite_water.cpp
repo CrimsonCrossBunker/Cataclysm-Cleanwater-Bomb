@@ -497,13 +497,13 @@ void refresh_adjacent_waterways_on_map( map &here, const tripoint_abs_ms &p )
     }
 }
 
-bool can_pour_into_on_map( const map &here, const tripoint_abs_ms &p )
+bool can_pour_into_on_map( map &here, const tripoint_abs_ms &p )
 {
     const ter_id tid = terrain_at( here, p );
     if( is_channel_ter( tid ) || is_pond_or_pool_ter( tid ) || is_legacy_pool_ter( tid ) ) {
         return true;
     }
-    const tile_water_kind kind = classify_uncached_readonly( here, p );
+    const tile_water_kind kind = classify_uncached( here, p );
     return kind == tile_water_kind::channel_dry || kind == tile_water_kind::channel_fresh ||
            kind == tile_water_kind::channel_salt || kind == tile_water_kind::pond_water ||
            kind == tile_water_kind::pond_dry || kind == tile_water_kind::salt_pond_water ||
@@ -511,9 +511,9 @@ bool can_pour_into_on_map( const map &here, const tripoint_abs_ms &p )
            kind == tile_water_kind::other_dry;
 }
 
-bool manages_liquid_source_on_map( const map &here, const tripoint_abs_ms &p )
+bool manages_liquid_source_on_map( map &here, const tripoint_abs_ms &p )
 {
-    const tile_water_kind kind = classify_uncached_readonly( here, p );
+    const tile_water_kind kind = classify_uncached( here, p );
     return kind == tile_water_kind::natural_fresh || kind == tile_water_kind::natural_salt ||
            kind == tile_water_kind::channel_fresh || kind == tile_water_kind::channel_salt ||
            kind == tile_water_kind::channel_dry || kind == tile_water_kind::pond_water ||
@@ -564,12 +564,12 @@ void refresh_adjacent_waterways( map &here, const tripoint_abs_ms &p )
     refresh_adjacent_waterways_on_map( here, p );
 }
 
-bool can_pour_into( const map &here, const tripoint_abs_ms &p )
+bool can_pour_into( map &here, const tripoint_abs_ms &p )
 {
     return can_pour_into_on_map( here, p );
 }
 
-bool manages_liquid_source( const map &here, const tripoint_abs_ms &p )
+bool manages_liquid_source( map &here, const tripoint_abs_ms &p )
 {
     return manages_liquid_source_on_map( here, p );
 }

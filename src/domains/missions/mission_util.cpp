@@ -4,7 +4,6 @@
 #include <optional>
 #include <string>
 #include <string_view>
-#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -16,11 +15,9 @@
 #include "domains/systems/debug.h"
 #include "domains/dialogue/dialogue.h"
 #include "domains/dialogue/dialogue_helpers.h"
-#include "domains/systems/enum_conversions.h"
 #include "domains/systems/enums.h"
 #include "domains/systems/flexbuffer_json.h"
 #include "domains/systems/generic_factory.h"
-#include "sim/scripting/domain_content_registries.h"
 #include "sim/scripting/domain_script_port.h"
 #include "domains/map/map_iterator.h"
 #include "domains/map/map_scale_constants.h"

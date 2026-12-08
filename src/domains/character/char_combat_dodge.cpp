@@ -1,30 +1,19 @@
 #include "activities/activity_tracker.h"
-#include "domains/character/body_part_set.h"
 #include "domains/character/bodypart.h"
-#include "domains/character/character_id.h"
-#include "domains/systems/compatibility.h"
 #include "domains/crafting/craft_command.h"
 #include "domains/creatures/creature.h"
 #include "domains/combat/damage.h"
-#include "domains/systems/flat_set.h"
-#include "domains/systems/global_vars.h"
 #include "domains/movement/grab.h"
 #include "domains/items/item_source.h"
-#include "domains/combat/kill_statistics.h"
 #include "sim/scripting/domain_script_port.h"
 #include "domains/systems/memory_fast.h"
-#include "domains/character/pimpl.h"
 #include "activities/player_activity.h"
-#include "domains/items/pocket_type.h"
-#include "domains/map/point.h"
 #include "domains/combat/ranged.h"
-#include "domains/systems/safe_reference.h"
 #include "domains/character/sleep.h"
 #include "domains/character/subbodypart.h"
 #include "activities/tool_activity_target.h"
 #include "domains/systems/type_id.h"
 #include "domains/items/visitable.h"
-#include "domains/systems/weighted_list.h"
 
 #include "domains/character/character_action_guard.h"
 #include "domains/game/world_ops.h"
@@ -34,54 +23,38 @@
 #include "sim/world/world_runtime.h"
 
 #include <algorithm>
-#include <array>
-#include <climits>
 #include <cmath>
-#include <cstddef>
-#include <cstdlib>
 #include <functional>
-#include <iterator>
 #include <memory>
-#include <numeric>
-#include <optional>
-#include <tuple>
 #include <utility>
 #include <vector>
 
 #include "domains/game/action.h"
 #include "activities/activity_actor.h"
-#include "activities/activity_actor_definitions.h"
 #include "domains/character/addiction.h"
 #include "domains/character/anatomy.h"
 #include "domains/character/avatar_action.h"
 #include "domains/character/bionics.h"
 #include "domains/combat/bonuses.h"
-#include "domains/systems/cached_options.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_utility.h"
-#include "domains/systems/catacharset.h"
 #include "domains/character/character_attire.h"
 #include "domains/character/character_martial_arts.h"
 #include "domains/worldgen/city.h"
-#include "domains/systems/clone_ptr.h"
 #include "domains/systems/color.h"
-#include "domains/combat/combat_training.h"
 #include "domains/systems/coordinates.h"
 #include "domains/crafting/craft_reservation.h"
 #include "domains/creatures/creature_tracker.h"
 #include "domains/map/current_map.h"
 #include "domains/systems/debug.h"
-#include "domains/dialogue/dialogue.h"
 #include "domains/systems/display.h"
 #include "domains/character/effect.h"
 #include "domains/character/effect_source.h"
 #include "domains/systems/enums.h"
-#include "domains/systems/event.h"
 #include "domains/systems/event_bus.h"
 #include "domains/npc/faction.h"
 #include "domains/items/fault.h"
 #include "domains/map/field.h"
-#include "domains/map/field_type.h"
 #include "domains/items/flag.h"
 #include "domains/systems/game_constants.h"
 #include "domains/items/inventory.h"
@@ -91,29 +64,18 @@
 #include "domains/items/item_repair.h"
 #include "domains/items/item_stack.h"
 #include "domains/items/itype.h"
-#include "domains/iuse/iuse_actor.h"
-#include "domains/map/line.h"
 #include "domains/systems/magic.h"
 #include "domains/systems/magic_enchantment.h"
-#include "domains/map/map_iterator.h"
-#include "domains/map/map_scale_constants.h"
 #include "domains/map/map_selector.h"
 #include "domains/map/mapdata.h"
 #include "domains/character/martialarts.h"
-#include "domains/systems/math_defines.h"
-#include "domains/systems/math_parser_diag_value.h"
-#include "domains/systems/memorial_logger.h"
 #include "domains/systems/messages.h"
 #include "domains/creatures/monster.h"
 #include "domains/character/morale.h"
-#include "domains/movement/move_mode.h"
 #include "domains/creatures/mtype.h"
 #include "domains/character/mutation.h"
 #include "domains/worldgen/omdata.h"
 #include "domains/systems/options.h"
-#include "domains/systems/output_text.h"
-#include "domains/systems/overlay_ordering.h"
-#include "domains/worldgen/overmap_types.h"
 #include "domains/systems/overmapbuffer.h"
 #include "domains/map/pathfinding.h"
 #include "domains/systems/profession.h"
@@ -121,24 +83,20 @@
 #include "domains/crafting/recipe_dictionary.h"
 #include "domains/crafting/requirements.h"
 #include "domains/systems/ret_val.h"
-#include "domains/creatures/riding_config.h"
 #include "domains/systems/rng.h"
 #include "domains/creatures/scent_map.h"
 #include "domains/character/skill.h"
 #include "domains/systems/sounds.h"
 #include "domains/character/stomach.h"
-#include "domains/systems/string_formatter.h"
 #include "domains/map/submap.h"  // IWYU pragma: keep
 #include "domains/crafting/temp_crafting_inventory.h"
 #include "domains/systems/translation.h"
 #include "domains/systems/translations.h"
 #include "domains/map/trap.h"
 #include "domains/systems/units.h"
-#include "domains/systems/value_ptr.h"
 #include "domains/vehicles/veh_type.h"
 #include "domains/vehicles/vehicle_selector.h"
 #include "domains/game/viewer.h"
-#include "domains/character/vitamin.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/worldgen/weather.h"
 #include "domains/game/worldfactory.h"
@@ -296,10 +254,13 @@ void Character::on_dodge( Creature *source, float difficulty, float training_lev
         return;
     }
 
+    ccb::sim::WorldRuntime *const rng_wr =
+        world() != nullptr ? world() : ( source != nullptr ? source->world() : nullptr );
+
     // dodging throws of our aim unless we are either skilled at dodging or using a small weapon
     if( is_armed() && inventory_.weapon.is_gun() ) {
         body_state_.recoil += std::max( inventory_.weapon.volume() / 250_ml - get_skill_level(
-                                            skill_dodge ), 0.0f ) * ccb::sim::random::range( ( source != nullptr ? source->world() : nullptr ),
+                                            skill_dodge ), 0.0f ) * ccb::sim::random::range( rng_wr,
                                                     0,
                                                     100 );
         body_state_.recoil = std::min( MAX_RECOIL, body_state_.recoil );
@@ -321,12 +282,18 @@ void Character::on_dodge( Creature *source, float difficulty, float training_lev
     progression_.magic->break_channeling( *this );
 
     // For adjacent attackers check for techniques usable upon successful dodge
-    if( source && square_dist( pos_bub(), source->pos_bub() ) == 1 ) {
+    const map *const here =
+        ( world() != nullptr && world()->active_map_context() != nullptr ) ? &active_map() :
+        ( ( source != nullptr && source->world() != nullptr &&
+            source->world()->active_map_context() != nullptr ) ?
+          &source->world()->current_map() : nullptr );
+    if( source != nullptr && here != nullptr &&
+        square_dist( pos_bub( *here ), source->pos_bub( *here ) ) == 1 ) {
         matec_id tec = std::get<0>( pick_technique( *source, used_weapon(), false, true, false ) );
 
         if( tec != tec_none && !is_dead_state() ) {
             if( get_stamina() < get_stamina_max() / 3 ) {
-                ccb::sim::messages::push( ( source != nullptr ? source->world() : nullptr ),  m_bad,
+                ccb::sim::messages::push( rng_wr, m_bad,
                                           _( "You try to counterattack, but you are too exhausted!" ) );
             } else {
                 melee_attack( *source, false, tec );

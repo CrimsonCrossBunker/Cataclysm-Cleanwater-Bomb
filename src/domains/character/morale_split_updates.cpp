@@ -3,26 +3,15 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
-#include <numeric>
-#include <set>
 #include <string>
 #include <utility>
 
 #include "domains/character/body_part_set.h"
 #include "domains/character/bodypart.h"
-#include "domains/systems/cata_utility.h"
-#include "domains/systems/catacharset.h"
 #include "domains/character/morale_split_internal.h"
-#include "domains/systems/color.h"
 #include "domains/systems/debug.h"
-#include "domains/systems/enums.h"
 #include "domains/systems/localized_comparator.h"
 #include "domains/systems/messages.h"
-#include "domains/character/morale_types.h"
-#include "domains/systems/output_text.h"
-#include "domains/map/point.h"
-#include "sim/world/world_runtime.h"
-#include "domains/systems/string_formatter.h"
 #include "domains/systems/translations.h"
 #include "domains/items/item_armor_ops.h"
 

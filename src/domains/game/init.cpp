@@ -4,21 +4,14 @@
 
 #include "domains/systems/cata_path.h"
 #include "domains/systems/memory_fast.h"
-#include <algorithm>
-#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
-#include <exception>
 #include <filesystem>
-#include <fstream>
 #include <memory>
 #include <sstream>
-#include <stdexcept>
 #include <string>
 #include <string_view>
-#include <variant>
-#include <vector>
 
 #if !defined(_WIN32)
     #include <sys/stat.h>
@@ -36,9 +29,7 @@
 #include "domains/character/bodygraph.h"
 #include "domains/character/bodypart.h"
 #include "domains/crafting/butchery_requirements.h"
-#include "domains/systems/cached_options.h"
 #include "domains/systems/cata_assert.h"
-#include "domains/systems/cata_scope_helpers.h"
 #include "domains/character/character_modifier.h"
 #include "domains/worldgen/city.h"
 #include "domains/movement/climbing.h"
@@ -67,7 +58,6 @@
 #include "domains/items/flag.h"
 #include "domains/systems/flexbuffer_json.h"
 #include "domains/map/gates.h"
-#include "domains/systems/get_version.h"
 #include "domains/systems/global_vars.h"
 #include "domains/items/harvest.h"
 #include "domains/systems/help.h"
@@ -76,8 +66,6 @@
 #include "domains/items/item_category.h"
 #include "domains/items/item_factory.h"
 #include "domains/items/itype.h"
-#include "domains/systems/json_loader.h"
-#include "domains/systems/loading_ui.h"
 #include "domains/systems/lru_cache.h"
 #include "domains/systems/magic.h"
 #include "domains/systems/magic_enchantment.h"
@@ -92,7 +80,6 @@
 #include "domains/items/material.h"
 #include "domains/systems/math_parser_jmath.h"
 #include "domains/missions/mission.h"
-#include "domains/systems/mod_id_compat.h"
 #include "domains/systems/mod_manager.h"
 #include "domains/worldgen/mod_tileset.h"
 #include "domains/creatures/monfaction.h"
@@ -103,7 +90,6 @@
 #include "domains/movement/move_mode.h"
 #include "domains/creatures/mtype.h"
 #include "domains/character/mutation.h"
-#include "domains/systems/native_file_path.h"
 #include "domains/npc/npc_class.h"
 #include "domains/worldgen/omdata.h"
 #include "domains/systems/options.h"
@@ -135,7 +121,6 @@
 #include "domains/dialogue/speech.h"
 #include "domains/systems/speed_description.h"
 #include "domains/worldgen/start_location.h"
-#include "domains/systems/string_formatter.h"
 #include "domains/character/subbodypart.h"
 #include "domains/systems/test_data.h"
 #include "domains/systems/text_snippets.h"

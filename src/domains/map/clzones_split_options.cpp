@@ -1,28 +1,17 @@
 #include "domains/map/clzones.h"
 
 #include "domains/systems/coordinates.h"
-#include "domains/map/cuboid_rectangle.h"
 #include "domains/map/map_scale_constants.h"
 #include "domains/map/point.h"
-#include "domains/systems/safe_reference.h"
 #include "domains/systems/translation.h"
-#include "domains/systems/translation_cache.h"
 #include "domains/systems/type_id.h"
 #include <algorithm>
-#include <climits>
-#include <cmath>
-#include <cstdint>
-#include <functional>
-#include <iterator>
 #include <optional>
-#include <sstream>
 #include <string>
-#include <tuple>
 #include <vector>
 
 #include "activities/activity_actor_definitions.h"
 #include "domains/systems/calendar.h"
-#include "domains/systems/cata_path.h"
 #include "domains/systems/cata_utility.h"
 #include "domains/character/character_action_guard.h"
 #include "domains/systems/color.h"
@@ -31,9 +20,7 @@
 #include "domains/systems/debug.h"
 #include "domains/map/field_type.h"
 #include "domains/systems/flexbuffer_json.h"
-#include "domains/systems/generic_factory.h"
 #include "domains/iexamine/iexamine.h"
-#include "domains/systems/identity_random.h"
 #include "domains/items/item_category.h"
 #include "domains/items/item_group.h"
 #include "domains/items/item_location.h"
@@ -41,13 +28,10 @@
 #include "domains/items/item_search.h"
 #include "domains/items/itype.h"
 #include "domains/systems/json.h"
-#include "domains/systems/json_loader.h"
-#include "sim/prompts/gameplay_prompt_port.h"
 #include "domains/systems/localized_comparator.h"
 #include "sim/scripting/domain_content_registries.h"
 #include "sim/session/session_domain_ops.h"
 #include "sim/world/world_session_hooks.h"
-#include "domains/map/map_iterator.h"
 #include "domains/map/map_selector.h"
 #include "domains/systems/memory_fast.h"
 #include "domains/systems/output_text.h"
@@ -56,7 +40,6 @@
 #include "domains/systems/string_formatter.h"
 #include "domains/systems/study_zone_ui.h"
 #include "domains/dialogue/talker.h"
-#include "domains/dialogue/talker_zone.h"
 #include "domains/systems/translations.h"
 #include "domains/systems/value_ptr.h"
 #include "domains/items/visitable.h"
@@ -71,7 +54,6 @@
 #include "domains/items/item_thermal_ops.h"
 #include "domains/map/map_vehicle_ops.h"
 #include "sim/prompts/vehicle_map_prompt_port.h"
-#include "sim/prompts/prompt_port_registry.h"
 #include "domains/map/clzones_split_internal.h"
 
 static const zone_type_id zone_type_CONSTRUCTION_BLUEPRINT( "CONSTRUCTION_BLUEPRINT" );

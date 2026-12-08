@@ -8,7 +8,6 @@
 
 #include "domains/crafting/butchery.h"
 #include "domains/systems/cata_utility.h"
-#include "domains/creatures/creature.h"
 #include "domains/systems/debug.h"
 #include "domains/systems/enum_conversions.h"
 #include "domains/systems/flexbuffer_json.h"

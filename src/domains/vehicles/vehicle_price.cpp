@@ -4,7 +4,6 @@
 
 #include "domains/systems/calendar.h"
 #include "item.h"
-#include "domains/items/itype.h"
 #include "domains/systems/type_id.h"
 #include "domains/vehicles/veh_type.h"
 #include "domains/vehicles/vehicle.h"

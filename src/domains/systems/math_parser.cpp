@@ -1,13 +1,10 @@
 #include "domains/systems/math_parser.h"
 
 #include <algorithm>
-#include <array>
 #include <cstddef>
-#include <locale>
 #include <map>
 #include <memory>
 #include <optional>
-#include <sstream>
 #include <stack>
 #include <string>
 #include <string_view>
@@ -20,7 +17,6 @@
 #include "domains/systems/cata_compiler_support.h"
 #include "domains/systems/cata_utility.h"
 #include "domains/dialogue/condition.h"
-#include "domains/systems/coordinates.h"
 #include "domains/systems/debug.h"
 #include "domains/dialogue/dialogue.h"
 #include "domains/dialogue/dialogue_helpers.h"
@@ -33,7 +29,6 @@
 #include "domains/systems/math_parser_type.h"
 #include "domains/systems/string_formatter.h"
 #include "domains/systems/type_id.h"
-#include "domains/map/point.h"
 #include "domains/systems/math_parser_split_internal.h"
 
 class math_exp::math_exp_impl

@@ -3,12 +3,10 @@
 #include "domains/systems/coordinates.h"
 #include <algorithm>
 #include <climits>
-#include <cstdint>
 #include <cstdlib>
 #include <functional>
 #include <limits>
 #include <list>
-#include <map>
 #include <optional>
 #include <string>
 #include <utility>
@@ -18,15 +16,11 @@
 #include "domains/systems/cached_options.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_assert.h"
-#include "domains/systems/cata_scope_helpers.h"
 #include "domains/crafting/craft_command_split_internal.h"
 #include "domains/crafting/crafting.h"
 #include "domains/crafting/crafting_enums.h"
 #include "domains/systems/debug.h"
-#include "domains/systems/enum_conversions.h"
 #include "domains/systems/enum_traits.h"
-#include "domains/items/flag.h"
-#include "domains/systems/flexbuffer_json.h"
 #include "domains/items/item_components.h"
 #include "domains/items/item_contents.h"
 #include "domains/items/item_location.h"
@@ -36,19 +30,14 @@
 #include "protocol/command.h"
 #include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
-#include "domains/map/line.h"
-#include "domains/map/map_iterator.h"
-#include "domains/systems/output_text.h"
 #include "domains/items/pocket_type.h"
 #include "domains/crafting/recipe.h"
 #include "domains/crafting/requirements.h"
-#include "domains/systems/ret_val.h"
 #include "domains/systems/rng.h"
 #include "domains/crafting/temp_crafting_inventory.h"
 #include "domains/systems/translations.h"
 #include "domains/systems/type_id.h"
 #include "domains/character/world_ui_session.h"
-#include "domains/systems/units.h"
 #include "domains/items/visitable.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/worldgen/weather.h"
@@ -294,11 +283,11 @@ item craft_command::create_in_progress_craft()
 
     cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
     map &here = wr->current_map();
-    consume_craft_components( crafter, here, batch_size, item_selections, filter, !placement,
+    consume_craft_components( crafter, here, batch_size, item_selections, filter, !is_owned_start(),
                               used, comps_used );
 
     item new_craft( rec, batch_size, used, comps_used, should_add_crafting_faults( crafter, rec ) );
-    if( placement ) {
+    if( is_owned_start() ) {
         ccb::domains::items::get_craft_results( new_craft ).owner_selects_destination = true;
         ccb::domains::items::get_craft_results( new_craft ).components_pending = true;
     }

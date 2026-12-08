@@ -4,25 +4,20 @@
 #include "domains/systems/color.h"
 #include "domains/systems/flat_set.h"
 #include "domains/systems/translation.h"
-#include <array>
 #include <cstdlib>
-#include <functional>
 #include <map>
 #include <optional>
 #include <set>
-#include <unordered_map>
 #include <utility>
 #include <vector>
 
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_utility.h"
 #include "domains/map/cellular_automata.h"
-#include "domains/character/character_id.h"
 #include "domains/worldgen/city.h"
 #include "domains/systems/coordinates.h"
 #include "domains/systems/debug.h"
 #include "domains/systems/enum_conversions.h"
-#include "domains/systems/enums.h"
 #include "domains/map/field_type.h"
 #include "domains/systems/flexbuffer_json.h"
 #include "domains/creatures/fungal_effects.h"
@@ -31,8 +26,6 @@
 #include "domains/map/line.h"
 #include "sim/scripting/domain_content_registries.h"
 #include "domains/worldgen/north_america_soil.h"
-#include "domains/map/map_iterator.h"
-#include "domains/map/map_scale_constants.h"
 #include "domains/map/mapdata.h"
 #include "domains/worldgen/mapgen.h"
 #include "domains/worldgen/mapgen_functions.h"
@@ -41,7 +34,6 @@
 #include "domains/worldgen/omdata.h"
 #include "domains/worldgen/overmap.h"
 #include "domains/systems/overmapbuffer.h"
-#include "domains/map/point.h"
 #include "domains/worldgen/regional_settings.h"
 #include "domains/systems/ret_val.h"
 #include "domains/systems/rng.h"
@@ -49,20 +41,14 @@
 #include "domains/systems/string_formatter.h"
 #include "domains/systems/translations.h"
 #include "domains/systems/type_id.h"
-#include "domains/systems/units.h"
 #include "domains/vehicles/veh_type.h"
 #include "domains/vehicles/vehicle_group.h"
 #include "domains/vehicles/vpart_position.h"
-#include "domains/vehicles/vpart_range.h"
 #include "domains/systems/weighted_list.h"
-#include "domains/map/map_destruction_ops.h"
 #include "sim/world/world_runtime.h"
 #include "domains/map/map_fields_scent_ops.h"
-#include "domains/map/map_items_ops.h"
 #include "domains/map/map_world_ops.h"
-#include "domains/vehicles/vehicle_collision.h"
 #include "domains/vehicles/vehicle_kinematics.h"
-#include "domains/vehicles/vehicle_topology_ops.h"
 
 #include "domains/map/map_extras_split_internal.h"
 

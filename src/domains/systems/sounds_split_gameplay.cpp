@@ -1,15 +1,9 @@
 #include "domains/systems/sounds.h"
 
 #include <algorithm>
-#include <chrono>
-#include <cmath>
 #include <cstdlib>
-#include <functional>
-#include <memory>
 #include <optional>
 #include <string>
-#include <string_view>
-#include <type_traits>
 #include <unordered_map>
 #include <utility>
 
@@ -22,20 +16,16 @@
 #include "domains/systems/debug.h"
 #include "domains/character/effect.h"
 #include "domains/systems/enums.h"
-#include "domains/systems/game_constants.h"
 #include "domains/items/itype.h" // IWYU pragma: keep
 #include "domains/map/line.h"
-#include "domains/map/map_iterator.h"
 #include "domains/map/map_simulation_regions.h"
 #include "domains/systems/messages.h"
 #include "domains/creatures/monster.h"
 #include "sim/session/viewport_presentation_port.h"
 #include "sim/world/world_session_hooks.h"
-#include "domains/worldgen/north_america_soil.h"
 #include "domains/systems/output_text.h"
 #include "domains/systems/overmapbuffer.h"
 #include "activities/player_activity.h"
-#include "domains/map/point.h"
 #include "domains/systems/rng.h"
 #include "domains/systems/safemode_ui.h"
 #include "sim/world/world_runtime.h"
@@ -43,7 +33,6 @@
 #include "domains/systems/translations.h"
 #include "domains/map/trap.h"
 #include "domains/systems/type_id.h"
-#include "domains/systems/units.h"
 #include "domains/vehicles/veh_type.h" // IWYU pragma: keep
 #include "domains/vehicles/vpart_position.h"
 #include "domains/worldgen/weather.h"
@@ -73,6 +62,7 @@ using ccb::internal::sounds_split::centroid;
 using ccb::internal::sounds_split::cluster_sounds;
 using ccb::internal::sounds_split::find_sound_state;
 using ccb::internal::sounds_split::monster_sound_event;
+using ccb::internal::sounds_split::season_str;
 using ccb::internal::sounds_split::sound_distance;
 using ccb::internal::sounds_split::sound_event;
 using ccb::internal::sounds_split::SoundWorldState;
@@ -416,7 +406,7 @@ void sounds::reset_sounds( const ccb::sim::WorldRuntime *const world )
         }
     }
 #if defined(SDL_SOUND)
-    sfx::clear_queued_sounds();
+    ccb::sim::session::clear_queued_sounds();
 #endif
 }
 

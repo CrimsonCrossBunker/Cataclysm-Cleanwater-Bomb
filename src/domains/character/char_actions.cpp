@@ -3,7 +3,6 @@
 
 #include <algorithm>
 #include <cstddef>
-#include <iterator>
 #include <map>
 #include <optional>
 #include <set>
@@ -35,11 +34,8 @@
 #include "sim/world/world_session_hooks.h"
 #include "domains/character/mutation.h"
 #include "domains/systems/output_text.h"
-#include "domains/character/pimpl.h"
 #include "activities/player_activity.h"
-#include "domains/map/point.h"
 #include "domains/combat/ranged.h"
-#include "domains/systems/ret_val.h"
 #include "sim/world/world_runtime.h"
 #include "domains/character/skill.h"
 #include "domains/systems/string_formatter.h"

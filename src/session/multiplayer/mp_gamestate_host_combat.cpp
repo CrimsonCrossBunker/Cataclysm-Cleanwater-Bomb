@@ -2,36 +2,18 @@
 #include "sim/session/viewport_presentation_port.h"
 #include "session/multiplayer/mp_gamestate.h"
 
-#include <algorithm>
-#include <array>
-#include <chrono>
-#include <cmath>
 #include <cstdint>
-#include <ctime>
 #include <exception>
-#include <functional>
-#include <iostream>
-#include <iterator>
 #include <limits>
-#include <map>
-#include <memory>
 #include <optional>
-#include <set>
 #include <sstream>
-#include <stdexcept>
 #include <string>
 #include <string_view>
-#include <thread>
-#include <unordered_map>
-#include <unordered_set>
 #include <utility>
 #include <vector>
 
 #include "domains/systems/calendar.h"
-#include "domains/systems/cata_scope_helpers.h"
 #include "domains/systems/coordinates.h"
-#include "domains/systems/json.h"
-#include "domains/systems/json_loader.h"
 #include "domains/map/map.h"
 #include "domains/systems/messages.h"
 #include "session/multiplayer/mp_client_conn.h"
@@ -41,7 +23,6 @@
 #include "activities/player_activity.h"
 #include "domains/map/point.h"
 #include "domains/systems/rng.h"
-#include "domains/systems/string_formatter.h"
 #include "domains/systems/translations.h"
 #include "domains/creatures/creature_tracker.h"
 #include "domains/creatures/creature.h"
@@ -59,7 +40,6 @@
 #include "session/multiplayer/mp_player_feedback.h"
 #include "session/multiplayer/mp_throw.h"
 #include "session/multiplayer/mp_pickup.h"
-#include "session/multiplayer/mp_log.h"
 #include "sim/world/command_dispatcher.h"
 #include "sim/world/world_mutation_log.h"
 #include "sim/world/world_runtime.h"

@@ -8,10 +8,7 @@
 #include "domains/systems/type_id.h"
 #include <algorithm>
 #include <cstdlib>
-#include <functional>
 #include <iterator>
-#include <limits>
-#include <memory>
 #include <optional>
 #include <set>
 #include <string>
@@ -26,7 +23,6 @@
 #include "domains/creatures/creature_tracker.h"
 #include "domains/systems/debug.h"
 #include "domains/dialogue/dialogue.h"
-#include "domains/dialogue/dialogue_helpers.h"
 #include "domains/character/effect.h"
 #include "domains/systems/enums.h"
 #include "domains/systems/flexbuffer_json.h"
@@ -34,13 +30,10 @@
 #include "sim/world/world_runtime.h"
 
 #include "domains/systems/generic_factory.h"
-#include "domains/items/gun_mode.h"
 #include "domains/items/item_factory.h"
 #include "domains/items/item_location.h"
 #include "domains/items/item_pocket.h"
-#include "sim/prompts/gameplay_prompt_port.h"
 #include "domains/map/line.h"
-#include "domains/map/map_iterator.h"
 #include "domains/map/map_scale_constants.h"
 #include "domains/map/mapdata.h"
 #include "domains/systems/math_parser_diag_value.h"
@@ -49,12 +42,8 @@
 #include "domains/creatures/monster.h"
 #include "domains/creatures/mtype.h"
 #include "domains/systems/options.h"
-#include "domains/systems/output_text.h"
-#include "domains/items/pocket_type.h"
-#include "domains/map/point.h"
 #include "domains/combat/projectile.h"
 #include "domains/combat/ranged.h"
-#include "domains/systems/ret_val.h"
 #include "domains/systems/rng.h"
 #include "domains/systems/sounds.h"
 #include "domains/dialogue/talker.h"
@@ -64,7 +53,6 @@
 #include "domains/vehicles/veh_type.h"
 #include "domains/game/viewer.h"
 #include "domains/vehicles/vpart_position.h"
-#include "domains/systems/weighted_list.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/map/map_pathfinding_ops.h"

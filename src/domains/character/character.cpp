@@ -1,30 +1,20 @@
 #include "activities/activity_tracker.h"
-#include "domains/character/body_part_set.h"
 #include "domains/character/bodypart.h"
 #include "domains/character/character_id.h"
 #include "domains/systems/compatibility.h"
 #include "domains/crafting/craft_command.h"
 #include "domains/creatures/creature.h"
 #include "domains/combat/damage.h"
-#include "domains/systems/flat_set.h"
-#include "domains/systems/global_vars.h"
 #include "domains/movement/grab.h"
 #include <item.h>
 #include "domains/items/item_source.h"
 #include "domains/combat/kill_statistics.h"
-#include "domains/systems/memory_fast.h"
-#include "domains/character/pimpl.h"
 #include "activities/player_activity.h"
-#include "domains/items/pocket_type.h"
-#include "domains/map/point.h"
 #include "domains/combat/ranged.h"
-#include "domains/systems/safe_reference.h"
 #include "domains/character/sleep.h"
-#include "domains/character/subbodypart.h"
 #include "activities/tool_activity_target.h"
 #include "domains/systems/type_id.h"
 #include "domains/items/visitable.h"
-#include "domains/systems/weighted_list.h"
 
 #include "domains/character/character_split_internal.h"
 #include "domains/character/character_action_guard.h"
@@ -33,39 +23,28 @@
 #include "domains/items/item_consumption.h"
 
 #include <algorithm>
-#include <array>
-#include <climits>
-#include <cmath>
 #include <cstddef>
 #include <cstdlib>
 #include <functional>
-#include <iterator>
 #include <memory>
-#include <numeric>
 #include <optional>
-#include <tuple>
 #include <utility>
 #include <vector>
 
 #include "domains/game/action.h"
 #include "activities/activity_actor.h"
-#include "activities/activity_actor_definitions.h"
 #include "domains/character/addiction.h"
 #include "domains/character/anatomy.h"
 #include "domains/character/avatar_action.h"
 #include "domains/character/bionics.h"
 #include "domains/combat/bonuses.h"
-#include "domains/systems/cached_options.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_assert.h"
 #include "domains/systems/cata_utility.h"
-#include "domains/systems/catacharset.h"
 #include "domains/character/character_attire.h"
 #include "domains/character/character_martial_arts.h"
 #include "domains/worldgen/city.h"
-#include "domains/systems/clone_ptr.h"
 #include "domains/systems/color.h"
-#include "domains/combat/combat_training.h"
 #include "domains/systems/coordinates.h"
 #include "domains/crafting/craft_reservation.h"
 #include "domains/creatures/creature_tracker.h"
@@ -76,14 +55,11 @@
 #include "domains/character/effect.h"
 #include "domains/character/effect_source.h"
 #include "domains/systems/enums.h"
-#include "domains/systems/event.h"
 #include "domains/systems/event_bus.h"
 #include "domains/npc/faction.h"
 #include "domains/items/fault.h"
 #include "domains/map/field.h"
-#include "domains/map/field_type.h"
 #include "domains/items/flag.h"
-#include "domains/systems/game_constants.h"
 #include "domains/game/init.h"
 #include "domains/items/inventory.h"
 #include "domains/items/item_location.h"
@@ -92,33 +68,20 @@
 #include "domains/items/item_repair.h"
 #include "domains/items/item_stack.h"
 #include "domains/items/itype.h"
-#include "domains/iuse/iuse_actor.h"
 #include "protocol/command.h"
 #include "sim/world/choice_session.h"
-#include "domains/map/lightmap.h"
-#include "domains/map/line.h"
 #include "domains/systems/magic.h"
 #include "domains/systems/magic_enchantment.h"
-#include "domains/map/map_iterator.h"
-#include "domains/map/map_scale_constants.h"
 #include "domains/map/map_selector.h"
 #include "domains/map/mapdata.h"
 #include "domains/character/martialarts.h"
-#include "domains/systems/math_defines.h"
-#include "domains/systems/math_parser_diag_value.h"
-#include "domains/systems/memorial_logger.h"
 #include "domains/systems/messages.h"
 #include "domains/creatures/monster.h"
 #include "domains/character/morale.h"
 #include "sim/world/world_runtime.h"
-#include "domains/movement/move_mode.h"
 #include "domains/creatures/mtype.h"
 #include "domains/character/mutation.h"
 #include "domains/worldgen/omdata.h"
-#include "domains/systems/options.h"
-#include "domains/systems/output_text.h"
-#include "domains/systems/overlay_ordering.h"
-#include "domains/worldgen/overmap_types.h"
 #include "domains/systems/overmapbuffer.h"
 #include "domains/map/pathfinding.h"
 #include "domains/systems/profession.h"
@@ -126,7 +89,6 @@
 #include "domains/crafting/recipe_dictionary.h"
 #include "domains/crafting/requirements.h"
 #include "domains/systems/ret_val.h"
-#include "domains/creatures/riding_config.h"
 #include "domains/systems/rng.h"
 #include "domains/creatures/scent_map.h"
 #include "domains/character/skill.h"
@@ -139,7 +101,6 @@
 #include "domains/systems/translations.h"
 #include "domains/map/trap.h"
 #include "domains/systems/units.h"
-#include "domains/systems/value_ptr.h"
 #include "domains/vehicles/veh_type.h"
 #include "domains/vehicles/vehicle_selector.h"
 #include "domains/game/viewer.h"
@@ -303,6 +264,9 @@ void Character::bind_world( ccb::sim::WorldRuntime *const w ) noexcept
     }
     for( item &worn_it : inventory_.worn.worn_items() ) {
         ccb::domains::items::bind_item_world( worn_it, w );
+    }
+    for( bionic &bio : *body_state_.my_bionics ) {
+        bio.bind_world( w );
     }
 }
 

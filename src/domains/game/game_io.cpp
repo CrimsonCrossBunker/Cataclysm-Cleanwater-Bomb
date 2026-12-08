@@ -4,29 +4,21 @@
 */
 
 #include <algorithm>
-#include <chrono>
-#include <cstdio>
-#include <ctime>
 #include <exception>
 #include <filesystem>
 #include <functional>
 #include <iostream>
 #include <iterator>
-#include <locale>
 #include <map>
 #include <memory>
-#include <optional>
-#include <ratio>
 #include <set>
 #include <sstream>
 #include <stdexcept>
 #include <string>
 #include <string_view>
-#include <unordered_map>
 #include <utility>
 #include <vector>
 
-#include "domains/systems/achievement.h"
 #include "domains/items/ammo.h"
 #include "domains/systems/auto_note.h"
 #include "domains/items/auto_pickup.h"
@@ -35,63 +27,43 @@
 #include "domains/systems/cata_path.h"
 #include "domains/systems/cata_scope_helpers.h"
 #include "domains/systems/cata_utility.h"
-#include "domains/systems/cata_variant.h"
 #include "domains/systems/catacharset.h"
 #include "sim/scripting/domain_script_port.h"
-#include "domains/systems/char_validity_check.h"
-#include "domains/character/character_id.h"
 #include "domains/map/clzones.h"
 #include "domains/systems/coordinates.h"
 #include "domains/map/current_map.h"
 #include "domains/systems/debug.h"
 #include "domains/systems/dependency_tree.h"
-#include "domains/character/diary.h"
-#include "domains/systems/enums.h"
-#include "domains/systems/event.h"
 #include "domains/systems/event_bus.h"
 #include "domains/systems/filesystem.h"
-#include "domains/systems/flexbuffer_json.h"
 #include "domains/character/player_session_state.h"
 #include "domains/game/game_internal.h"
 #include "domains/game/sim_world.h"
 #include "domains/savegame/savegame.h"
-#include "domains/game/gamemode.h"
-#include "domains/systems/get_version.h"
-#include "domains/systems/hash_utils.h"
 #include "domains/game/init.h"
-#include "domains/systems/json.h"
-#include "domains/systems/loading_ui.h"
-#include "domains/systems/magic_enchantment.h"
 #include "domains/map/mapbuffer.h"
-#include "sim/prompts/gameplay_prompt_port.h"
-#include "domains/systems/memorial_logger.h"
 #include "domains/systems/messages.h"
 #include "domains/systems/mod_id_compat.h"
 #include "domains/systems/mod_manager.h"
 #include "sim/world/world_session_hooks.h"
 #include "domains/systems/options.h"
-#include "domains/systems/output_text.h"
 #include "domains/systems/overmapbuffer.h"
 #include "domains/systems/path_info.h"
 #include "domains/systems/perf.h"
-#include "domains/character/pimpl.h"
 #include "domains/crafting/requirements.h"
 #include "sim/session/viewport_presentation_port.h"
 #include "domains/systems/safemode_ui.h"
 #include "domains/savegame/save_snapshot.h"
 #include "sim/world/world_runtime.h"
 #include "sim/world/world_sim_ops.h"
-#include "domains/systems/stats_tracker.h"
 #include "domains/systems/string_formatter.h"
 #include "domains/systems/translations.h"
 #include "domains/systems/type_id.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/game/worldfactory.h"
-#include "domains/systems/zzip.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/game/world_ops.h"
-#include "domains/map/map_vision_ops.h"
 
 #include "domains/game/game_io_split_internal.h"
 
@@ -344,7 +316,7 @@ bool check_mod_data( const ccb::sim::WorldRuntime &wr, const std::vector<mod_id>
             on_out_of_scope discard_platform_candidate( [&script_port]() {
                 script_port.discard_prepared_mods();
             } );
-            if( !script_port.apply_prepared_content( platform_error ) ) {
+            if( !script_port.apply_prepared_content( platform_error, &mutable_wr ) ) {
                 throw std::runtime_error( "Error applying Lua-first native content: " +
                                           platform_error );
             }
@@ -550,7 +522,7 @@ void load_world_modfiles( ccb::sim::WorldRuntime &wr )
     if( !prepare_lua_platform_mods( wr, mman, mods, platform_error ) ) {
         throw std::runtime_error( "Error loading Lua-first Platform Mods: " + platform_error );
     }
-    if( !script_port.apply_prepared_content( platform_error ) ) {
+    if( !script_port.apply_prepared_content( platform_error, &wr ) ) {
         script_port.discard_prepared_mods();
         throw std::runtime_error( "Error applying Lua-first native content: " + platform_error );
     }

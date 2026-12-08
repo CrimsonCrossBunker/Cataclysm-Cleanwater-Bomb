@@ -1,8 +1,8 @@
 #pragma once
 
-#include <string>
+#include <string> // IWYU pragma: export
 
-#include "domains/crafting/craft_reservation_search.h"
+#include "domains/crafting/craft_reservation_search.h" // IWYU pragma: export
 #include "domains/character/character.h" // IWYU pragma: export
 
 namespace ccb::internal::craft_reservation_search_split

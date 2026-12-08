@@ -10,14 +10,9 @@
 #include "domains/systems/type_id.h"
 #include "domains/systems/units.h"
 #include <algorithm>
-#include <array>
 #include <climits>
-#include <cmath>
 #include <iterator>
-#include <memory>
-#include <numeric>
 #include <optional>
-#include <ostream>
 
 #include "domains/character/avatar_action.h"
 #include "domains/character/bodygraph.h"
@@ -28,7 +23,6 @@
 #include "domains/systems/coordinates.h"
 #include "domains/crafting/craft_reservation.h"
 #include "domains/items/item_source.h"
-#include "domains/creatures/creature.h"
 #include "domains/combat/damage.h"
 #include "domains/systems/debug.h"
 #include "domains/systems/display.h"
@@ -38,19 +32,15 @@
 #include "domains/systems/event_bus.h"
 #include "domains/map/fire.h"
 #include "domains/items/flag.h"
-#include "domains/systems/flexbuffer_json.h"
-#include "domains/systems/game_constants.h"
 #include "domains/items/inventory.h"
 #include "domains/items/item_contents.h"
 #include "domains/items/item_pocket.h"
 #include "domains/items/itype.h"
-#include "domains/systems/json.h"
 #include "domains/map/line.h"
 #include "domains/combat/melee.h"
 #include "domains/systems/messages.h"
 #include "domains/character/mutation.h"
 #include "domains/systems/output_text.h"
-#include "domains/character/pimpl.h"
 #include "domains/items/pocket_type.h"
 #include "domains/items/relic.h"
 #include "domains/systems/rng.h"

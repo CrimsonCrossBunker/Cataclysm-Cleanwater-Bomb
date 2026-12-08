@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <cstddef>
-#include <map>
 #include <set>
 #include <string>
 #include <utility>
@@ -36,11 +35,17 @@
 
 namespace
 {
-map &target_map( const Creature &who )
+map *resolve_defense_map( const monster &m, const Creature *source )
 {
-    ccb::sim::WorldRuntime *const wr = who.world();
-    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
-    return wr->current_map();
+    ccb::sim::WorldRuntime *const m_wr = m.world();
+    if( m_wr != nullptr && m_wr->active_map_context() != nullptr ) {
+        return &m_wr->current_map();
+    }
+    ccb::sim::WorldRuntime *const s_wr = source != nullptr ? source->world() : nullptr;
+    if( s_wr != nullptr && s_wr->active_map_context() != nullptr ) {
+        return &s_wr->current_map();
+    }
+    return nullptr;
 }
 } // namespace
 
@@ -77,7 +82,11 @@ bool Character::avoids_electric_melee_shock() const
 void mdefense::zapback( monster &m, Creature *const source,
                         dealt_projectile_attack const *proj )
 {
-    map &here = target_map( m );
+    map *const here_ptr = resolve_defense_map( m, source );
+    if( here_ptr == nullptr ) {
+        return;
+    }
+    map &here = *here_ptr;
 
     if( source == nullptr ) {
         return;
@@ -119,7 +128,11 @@ void mdefense::zapback( monster &m, Creature *const source,
 void mdefense::acidsplash( monster &m, Creature *const source,
                            dealt_projectile_attack const *const proj )
 {
-    map &here = target_map( m );
+    map *const here_ptr = resolve_defense_map( m, source );
+    if( here_ptr == nullptr ) {
+        return;
+    }
+    map &here = *here_ptr;
 
     if( source == nullptr ) {
         return;
@@ -156,7 +169,7 @@ void mdefense::acidsplash( monster &m, Creature *const source,
 
     // Don't splatter directly on the `m`, that doesn't work well
     std::vector<tripoint_bub_ms> pts = closest_points_first( source->pos_bub( here ), 1 );
-    pts.erase( std::remove( pts.begin(), pts.end(), m.pos_bub() ), pts.end() );
+    pts.erase( std::remove( pts.begin(), pts.end(), m.pos_bub( here ) ), pts.end() );
 
     projectile prj;
     prj.speed = 10;
@@ -182,7 +195,11 @@ void mdefense::acidsplash( monster &m, Creature *const source,
 
 void mdefense::return_fire( monster &m, Creature *source, const dealt_projectile_attack *proj )
 {
-    const map &here = target_map( m );
+    const map *const here_ptr = resolve_defense_map( m, source );
+    if( here_ptr == nullptr ) {
+        return;
+    }
+    const map &here = *here_ptr;
 
     // No return fire for untargeted projectiles, i.e. from explosions.
     if( source == nullptr ) {
@@ -200,11 +217,12 @@ void mdefense::return_fire( monster &m, Creature *source, const dealt_projectile
     const Character *const foe = dynamic_cast<Character *>( source );
     // No return fire for quiet or completely silent projectiles (bows, throwing etc).
     if( foe == nullptr || !foe->get_wielded_item() ||
-        ccb::domains::items::gun_noise( *(foe->get_wielded_item()) ).volume < rl_dist( m.pos_bub(), source->pos_bub() ) ) {
+        ccb::domains::items::gun_noise( *(foe->get_wielded_item()) ).volume < rl_dist( m.pos_bub( here ),
+                source->pos_bub( here ) ) ) {
         return;
     }
 
-    const tripoint_bub_ms fire_point = source->pos_bub();
+    const tripoint_bub_ms fire_point = source->pos_bub( here );
     // If target actually was not damaged by projectile - then do not bother
     // Also it covers potential exploit - peek throwing potentially can be used to exhaust turret ammo
     if( proj != nullptr && proj->dealt_dam.total_damage() == 0 ) {
@@ -216,7 +234,7 @@ void mdefense::return_fire( monster &m, Creature *source, const dealt_projectile
         return;
     }
 
-    const int distance_to_source = rl_dist( m.pos_bub(), source->pos_bub() );
+    const int distance_to_source = rl_dist( m.pos_bub( here ), source->pos_bub( here ) );
 
     // TODO: implement different rule, dependent on sound and probably some other things
     // Add some inaccuracy since it is blind fire (at a tile, not the player directly)

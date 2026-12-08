@@ -3,21 +3,13 @@
 #include "domains/items/item_wakeup.h"
 
 #include <algorithm>
-#include <climits>
-#include <cmath>
 #include <cstdint>
 #include <cstdlib>
-#include <functional>
 #include <initializer_list>
-#include <iterator>
-#include <limits>
-#include <map>
 #include <memory>
 #include <optional>
-#include <set>
 #include <string>
 #include <string_view>
-#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -30,7 +22,6 @@
 #include "domains/character/character.h"
 #include "domains/character/character_action_guard.h"
 #include "domains/character/character_attire.h"
-#include "domains/character/character_id.h"
 #include "domains/systems/color.h"
 #include "domains/systems/coordinates.h"
 #include "domains/crafting/craft_command.h"
@@ -40,14 +31,10 @@
 #include "domains/creatures/creature.h"
 #include "domains/systems/debug.h"
 #include "domains/crafting/disassembly.h"
-#include "domains/dialogue/dialogue.h"
-#include "domains/systems/enum_traits.h"
 #include "domains/systems/enums.h"
 #include "domains/npc/faction.h"
 #include "domains/map/finite_water.h"
-#include "domains/items/flag.h"
 #include "domains/systems/flat_set.h" // IWYU pragma: keep
-#include "domains/systems/game_constants.h"
 #include "domains/items/game_inventory.h"
 #include "domains/items/handle_liquid.h"
 #include "domains/iexamine/iexamine.h"
@@ -62,30 +49,20 @@
 #include "domains/items/item_uid.h"
 #include "domains/items/itype.h"
 #include "domains/iuse/iuse.h"
-#include "domains/map/line.h"
 #include "domains/systems/magic.h"
 #include "domains/systems/magic_enchantment.h"
-#include "domains/systems/magic_type.h"
 #include "domains/map/map_query_ops.h"
-#include "domains/map/map_iterator.h"
 #include "domains/map/map_selector.h"
 #include "domains/map/mapdata.h"
 #include "domains/systems/messages.h"
 #include "domains/character/mutation.h"
-#include "domains/systems/options.h"
-#include "domains/systems/output_text.h"
-#include "domains/character/pimpl.h"
 #include "activities/player_activity.h"
-#include "domains/items/pocket_type.h"
-#include "domains/map/point.h"
 #include "domains/character/proficiency.h"
 #include "domains/crafting/recipe.h"
-#include "domains/systems/safe_reference.h"
 #include "domains/items/item_unload.h"
 #include "domains/crafting/recipe_categories.h"
 #include "domains/crafting/recipe_dictionary.h"
 #include "domains/crafting/requirements.h"
-#include "domains/systems/ret_val.h"
 #include "domains/systems/rng.h"
 #include "domains/character/skill.h"
 #include "domains/systems/sounds.h"
@@ -96,11 +73,9 @@
 #include "domains/systems/translations.h"
 #include "domains/systems/type_id.h"
 #include "domains/systems/units.h"
-#include "domains/systems/value_ptr.h"
 #include "domains/vehicles/veh_type.h"
 #include "domains/vehicles/vehicle_selector.h"
 #include "domains/items/visitable.h"
-#include "domains/character/vitamin.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/worldgen/weather.h"
 

@@ -20,7 +20,7 @@
 #include "domains/systems/demangle.h"
 #include "domains/systems/flat_set.h"
 #include "domains/systems/flexbuffer_json.h"
-#include "domains/systems/generic_factory_hdr_loaders.h"
+#include "domains/systems/generic_factory_hdr_loaders.h" // IWYU pragma: export
 #include "domains/systems/json.h"
 #include "domains/systems/string_formatter.h"
 

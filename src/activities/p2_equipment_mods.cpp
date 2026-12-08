@@ -20,7 +20,6 @@
 #include "domains/items/gunmod_ui.h"
 #include "domains/items/item_pocket.h"
 #include "domains/systems/json.h"
-#include "domains/systems/json_loader.h"
 #include "domains/map/map.h"
 #include "domains/systems/messages.h"
 #include "activities/player_activity.h"

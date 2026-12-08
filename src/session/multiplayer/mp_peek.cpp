@@ -3,10 +3,8 @@
 #include <algorithm>
 #include <cmath>
 
-#include "domains/systems/cached_options.h"
 #include "domains/character/character.h"
 #include "domains/systems/game_constants.h"
-#include "domains/systems/json.h"
 #include "domains/systems/type_id.h"
 #include "domains/movement/vertical_movement.h"
 

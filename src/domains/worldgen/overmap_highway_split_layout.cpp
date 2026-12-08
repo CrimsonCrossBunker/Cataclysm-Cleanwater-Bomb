@@ -1,7 +1,6 @@
 #include <algorithm>
 #include <array>
 #include <bitset>
-#include <climits>
 #include <cmath>
 #include <cstdlib>
 #include <optional>
@@ -13,12 +12,10 @@
 
 #include "domains/systems/cata_assert.h"
 #include "domains/systems/coordinates.h"
-#include "domains/map/cuboid_rectangle.h"
 #include "domains/systems/debug.h"
 #include "domains/systems/flexbuffer_json.h"
 #include "domains/systems/hash_utils.h"
 #include "domains/game/init.h"
-#include "domains/systems/json.h"
 #include "domains/map/line.h"
 #include "domains/map/map_iterator.h"
 #include "domains/map/map_scale_constants.h"

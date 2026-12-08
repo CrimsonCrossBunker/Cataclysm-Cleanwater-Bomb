@@ -13,6 +13,7 @@
 #include "avatar.h"
 #include "domains/character/bodypart.h"
 #include "domains/creatures/creature.h"
+#include "game.h"
 #include "domains/creatures/monster.h"
 #include "domains/npc/npc.h"
 #include "options_helpers.h"
@@ -241,6 +242,7 @@ TEST_CASE( "native_player_needs_do_not_inherit_foodless_npc_policy",
 {
     const override_option no_npc_food( "NO_NPC_FOOD", "true" );
     npc actor;
+    actor.bind_world( &g->runtime() );
     prepare( actor, 12108 );
     REQUIRE_FALSE( ccb::domains::character::needs_food( actor ) );
     player_control_registry world;

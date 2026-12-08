@@ -4,22 +4,13 @@
 #include "domains/systems/translation.h"
 #include "domains/systems/type_id.h"
 #include <algorithm>
-#include <array>
-#include <climits>
 #include <cstdlib>
-#include <exception>
-#include <iterator>
-#include <limits>
 #include <list>
 #include <memory>
 #include <optional>
 #include <set>
-#include <sstream>
-#include <stack>
 #include <unordered_map>
-#include <unordered_set>
 
-#include "domains/systems/cached_options.h"
 #include "domains/systems/cata_assert.h"
 #include "domains/systems/cata_utility.h"
 #include "domains/crafting/requirements_split_internal.h"
@@ -27,29 +18,18 @@
 #include "domains/systems/coordinates.h"
 #include "domains/systems/debug.h"
 #include "domains/systems/debug_menu.h"
-#include "domains/systems/enum_traits.h"
 #include "domains/systems/flexbuffer_json.h"
 #include "domains/systems/generic_factory.h"
 #include "domains/items/inventory.h"
 #include "domains/items/item_factory.h"
 #include "domains/items/item_pocket.h"
-#include "domains/items/item_tname.h"
 #include "domains/items/itype.h"
-#include "domains/systems/json.h"
 #include "domains/systems/localized_comparator.h"
 #include "sim/scripting/domain_content_registries.h"
-#include "domains/systems/output_text.h"
-#include "domains/items/pocket_type.h"
-#include "domains/systems/string_formatter.h"
-#include "domains/crafting/temp_crafting_inventory.h"
 #include "domains/systems/translations.h"
-#include "domains/systems/units.h"
 #include "domains/systems/value_ptr.h"
-#include "domains/items/visitable.h"
 #include "domains/character/char_crafting_ops.h"
 #include "domains/character/char_progression_social_ops.h"
-#include "domains/items/item_firearm_ops.h"
-#include "domains/items/item_pockets_ops.h"
 
 static std::map<requirement_id, requirement_data> requirements_all;
 

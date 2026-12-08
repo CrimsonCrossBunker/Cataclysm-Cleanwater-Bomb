@@ -91,6 +91,7 @@ item_locator_hint hint_unknown()
 TEST_CASE( "item_wakeup_lifecycle_basic", "[item_wakeup][lifecycle]" )
 {
     item_wakeup_manager mgr;
+    mgr.bind_world( &g->runtime() );
     const time_point t = calendar::turn_zero + 5_minutes;
     mgr.schedule_or_update( 1, t, item_wakeup_kind::ready_check, hint_unknown() );
 
@@ -128,6 +129,7 @@ TEST_CASE( "item_wakeup_lifecycle_basic", "[item_wakeup][lifecycle]" )
 TEST_CASE( "item_wakeup_schedule_or_update_overwrites", "[item_wakeup][lifecycle]" )
 {
     item_wakeup_manager mgr;
+    mgr.bind_world( &g->runtime() );
     const time_point t1 = calendar::turn_zero + 5_minutes;
     const time_point t2 = calendar::turn_zero + 10_minutes;
     mgr.schedule_or_update( 1, t1, item_wakeup_kind::ready_check, hint_unknown() );
@@ -140,6 +142,7 @@ TEST_CASE( "item_wakeup_schedule_or_update_overwrites", "[item_wakeup][lifecycle
 TEST_CASE( "item_wakeup_clear_resets_state", "[item_wakeup][lifecycle]" )
 {
     item_wakeup_manager mgr;
+    mgr.bind_world( &g->runtime() );
     mgr.schedule_or_update( 1, calendar::turn_zero + 5_minutes,
                             item_wakeup_kind::ready_check, hint_unknown() );
     mgr.clear();
@@ -162,6 +165,7 @@ TEST_CASE( "item_wakeup_fires_at_or_after_when", "[item_wakeup][firing]" )
     const int64_t uid = on_map.uid().get_value();
 
     item_wakeup_manager mgr;
+    mgr.bind_world( &g->runtime() );
     const time_point fire_at = calendar::turn + 5_minutes;
     mgr.schedule_or_update( uid, fire_at, item_wakeup_kind::ready_check,
                             hint_for_map( here.get_abs( origin ) ) );
@@ -201,6 +205,7 @@ TEST_CASE( "item_wakeup_fires_in_time_order", "[item_wakeup][firing]" )
     const int64_t uid_b = b.uid().get_value();
 
     item_wakeup_manager mgr;
+    mgr.bind_world( &g->runtime() );
     const time_point t1 = calendar::turn + 1_minutes;
     const time_point t2 = calendar::turn + 2_minutes;
     const item_locator_hint h = hint_for_map( here.get_abs( origin ) );
@@ -269,6 +274,7 @@ TEST_CASE( "item_wakeup_handler_called_once_per_fire", "[item_wakeup][idempotenc
     const int64_t uid = on_map.uid().get_value();
 
     item_wakeup_manager mgr;
+    mgr.bind_world( &g->runtime() );
     const time_point t = calendar::turn + 1_minutes;
     mgr.schedule_or_update( uid, t, item_wakeup_kind::ready_check,
                             hint_for_map( here.get_abs( origin ) ) );
@@ -298,6 +304,7 @@ TEST_CASE( "item_wakeup_rebuild_schedules_from_item", "[item_wakeup][rebuild]" )
     const int64_t uid = on_map.uid().get_value();
 
     item_wakeup_manager mgr;
+    mgr.bind_world( &g->runtime() );
     mgr.schedule_or_update( uid, calendar::turn + 5_minutes,
                             item_wakeup_kind::ready_check,
                             hint_for_map( here.get_abs( origin ) ) );
@@ -393,6 +400,7 @@ TEST_CASE( "item_wakeup_wrong_hint_falls_back_to_avatar", "[item_wakeup][resolve
 TEST_CASE( "item_wakeup_save_load_roundtrip", "[item_wakeup][persistence]" )
 {
     item_wakeup_manager src;
+    src.bind_world( &g->runtime() );
     const time_point t = calendar::turn_zero + 10_minutes;
     src.schedule_or_update( 100, t, item_wakeup_kind::ready_check,
                             hint_for_map( tripoint_abs_ms{ 1, 2, 0 } ) );
@@ -404,6 +412,7 @@ TEST_CASE( "item_wakeup_save_load_roundtrip", "[item_wakeup][persistence]" )
     src.serialize( jsout );
 
     item_wakeup_manager dst;
+    dst.bind_world( &g->runtime() );
     JsonValue jv = json_loader::from_string( os.str() );
     JsonObject jo = jv.get_object();
     dst.deserialize( jo );
@@ -417,6 +426,7 @@ TEST_CASE( "item_wakeup_save_load_roundtrip", "[item_wakeup][persistence]" )
 TEST_CASE( "item_wakeup_save_load_character_hint", "[item_wakeup][persistence]" )
 {
     item_wakeup_manager src;
+    src.bind_world( &g->runtime() );
     item_locator_hint hint;
     hint.where = item_locator_hint::place::character;
     hint.location = character_id( 42 );
@@ -428,6 +438,7 @@ TEST_CASE( "item_wakeup_save_load_character_hint", "[item_wakeup][persistence]" 
     src.serialize( jsout );
 
     item_wakeup_manager dst;
+    dst.bind_world( &g->runtime() );
     JsonValue jv = json_loader::from_string( os.str() );
     JsonObject jo = jv.get_object();
     dst.deserialize( jo );
@@ -438,6 +449,7 @@ TEST_CASE( "item_wakeup_save_load_character_hint", "[item_wakeup][persistence]" 
 TEST_CASE( "item_wakeup_save_load_vehicle_hint", "[item_wakeup][persistence]" )
 {
     item_wakeup_manager src;
+    src.bind_world( &g->runtime() );
     vehicle_hint vh;
     vh.cargo_square = tripoint_abs_ms{ 10, 20, 0 };
     vh.part_index = 3;
@@ -453,6 +465,7 @@ TEST_CASE( "item_wakeup_save_load_vehicle_hint", "[item_wakeup][persistence]" )
     src.serialize( jsout );
 
     item_wakeup_manager dst;
+    dst.bind_world( &g->runtime() );
     JsonValue jv = json_loader::from_string( os.str() );
     JsonObject jo = jv.get_object();
     dst.deserialize( jo );
@@ -472,6 +485,7 @@ TEST_CASE( "item_wakeup_load_absent_version_treats_as_v1",
     )";
 
     item_wakeup_manager mgr;
+    mgr.bind_world( &g->runtime() );
     const std::string dmsg = capture_debugmsg_during( [&]() {
         JsonValue jv = json_loader::from_string( raw );
         JsonObject jo = jv.get_object();
@@ -495,6 +509,7 @@ TEST_CASE( "item_wakeup_load_dedupe_increments_duplicate_event_counter",
     )";
 
     item_wakeup_manager mgr;
+    mgr.bind_world( &g->runtime() );
     JsonValue jv = json_loader::from_string( raw );
     JsonObject jo = jv.get_object();
     mgr.deserialize( jo );
@@ -517,6 +532,7 @@ TEST_CASE( "item_wakeup_load_drops_bad_entries", "[item_wakeup][persistence]" )
     )";
 
     item_wakeup_manager mgr;
+    mgr.bind_world( &g->runtime() );
     JsonValue jv = json_loader::from_string( raw );
     JsonObject jo = jv.get_object();
     mgr.deserialize( jo );
@@ -539,6 +555,7 @@ TEST_CASE( "item_wakeup_load_unknown_version_drops_queue",
     )";
 
     item_wakeup_manager mgr;
+    mgr.bind_world( &g->runtime() );
     const std::string dmsg = capture_debugmsg_during( [&]() {
         JsonValue jv = json_loader::from_string( raw );
         JsonObject jo = jv.get_object();
@@ -562,6 +579,7 @@ TEST_CASE( "item_wakeup_load_dedupes_uid_kind_keeping_latest",
     )";
 
     item_wakeup_manager mgr;
+    mgr.bind_world( &g->runtime() );
     JsonValue jv = json_loader::from_string( raw );
     JsonObject jo = jv.get_object();
     mgr.deserialize( jo );
@@ -575,6 +593,7 @@ TEST_CASE( "item_wakeup_load_dedupes_uid_kind_keeping_latest",
 TEST_CASE( "item_wakeup_dump_is_sorted_deterministically", "[item_wakeup][diag]" )
 {
     item_wakeup_manager mgr;
+    mgr.bind_world( &g->runtime() );
     const time_point t = calendar::turn_zero + 5_minutes;
     mgr.schedule_or_update( 3, t + 1_minutes, item_wakeup_kind::ready_check, hint_unknown() );
     mgr.schedule_or_update( 1, t + 1_minutes, item_wakeup_kind::ready_check, hint_unknown() );
@@ -595,6 +614,7 @@ TEST_CASE( "item_wakeup_dump_is_sorted_deterministically", "[item_wakeup][diag]"
 TEST_CASE( "item_wakeup_peek_matches_dump_front", "[item_wakeup][diag]" )
 {
     item_wakeup_manager mgr;
+    mgr.bind_world( &g->runtime() );
     const time_point t = calendar::turn_zero + 5_minutes;
 
     SECTION( "empty manager returns nullopt" ) {
@@ -615,6 +635,7 @@ TEST_CASE( "item_wakeup_peek_matches_dump_front", "[item_wakeup][diag]" )
 TEST_CASE( "item_wakeup_total_pending_tracks_entry_count", "[item_wakeup][diag]" )
 {
     item_wakeup_manager mgr;
+    mgr.bind_world( &g->runtime() );
     CHECK( mgr.wakeup_stats().total_pending == 0 );
     mgr.schedule_or_update( 1, calendar::turn_zero + 1_minutes,
                             item_wakeup_kind::alarm, hint_unknown() );
@@ -643,6 +664,7 @@ TEST_CASE( "item_wakeup_no_registered_handler_is_noop",
     const int64_t uid = on_map.uid().get_value();
 
     item_wakeup_manager mgr;
+    mgr.bind_world( &g->runtime() );
     mgr.schedule_or_update( uid, calendar::turn + 1_minutes,
                             item_wakeup_kind::ready_check,
                             hint_for_map( here.get_abs( origin ) ) );
@@ -679,6 +701,7 @@ TEST_CASE( "item_wakeup_rebuild_schedules_from_producer", "[item_wakeup][rebuild
     const int64_t uid = on_map.uid().get_value();
 
     item_wakeup_manager mgr;
+    mgr.bind_world( &g->runtime() );
     mgr.rebuild_for_item( item_location( map_cursor( here, here.get_abs( origin ) ), &on_map ) );
 
     CHECK( mgr.is_scheduled( uid, item_wakeup_kind::ready_check ) );
@@ -703,6 +726,7 @@ TEST_CASE( "item_wakeup_rebuild_updates_existing_when", "[item_wakeup][rebuild]"
     const int64_t uid = on_map.uid().get_value();
 
     item_wakeup_manager mgr;
+    mgr.bind_world( &g->runtime() );
     // Pre-existing entry with a different time.
     mgr.schedule_or_update( uid, calendar::turn_zero + 1_minutes,
                             item_wakeup_kind::ready_check,
@@ -865,6 +889,7 @@ TEST_CASE( "item_wakeup_resolve_off_bubble_returns_invalid",
 TEST_CASE( "item_wakeup_update_displaces_top", "[item_wakeup][heap]" )
 {
     item_wakeup_manager mgr;
+    mgr.bind_world( &g->runtime() );
     const time_point t_early = calendar::turn_zero + 1_minutes;
     const time_point t_late = calendar::turn_zero + 10_minutes;
 
@@ -883,6 +908,7 @@ TEST_CASE( "item_wakeup_update_displaces_top", "[item_wakeup][heap]" )
 TEST_CASE( "item_wakeup_cancel_top_lets_next_fire", "[item_wakeup][heap]" )
 {
     item_wakeup_manager mgr;
+    mgr.bind_world( &g->runtime() );
     const time_point t_early = calendar::turn_zero + 1_minutes;
     const time_point t_late = calendar::turn_zero + 5_minutes;
 
@@ -900,6 +926,7 @@ TEST_CASE( "item_wakeup_serialize_after_update_drops_tombstones",
            "[item_wakeup][heap][persistence]" )
 {
     item_wakeup_manager src;
+    src.bind_world( &g->runtime() );
     src.schedule_or_update( 5, calendar::turn_zero + 1_minutes,
                             item_wakeup_kind::ready_check, hint_unknown() );
     src.schedule_or_update( 5, calendar::turn_zero + 10_minutes,
@@ -911,6 +938,7 @@ TEST_CASE( "item_wakeup_serialize_after_update_drops_tombstones",
     src.serialize( jsout );
 
     item_wakeup_manager dst;
+    dst.bind_world( &g->runtime() );
     JsonValue jv = json_loader::from_string( os.str() );
     JsonObject jo = jv.get_object();
     dst.deserialize( jo );
@@ -922,6 +950,7 @@ TEST_CASE( "item_wakeup_serialize_after_update_drops_tombstones",
 TEST_CASE( "item_wakeup_peek_tiebreak_matches_dump_order", "[item_wakeup][heap]" )
 {
     item_wakeup_manager mgr;
+    mgr.bind_world( &g->runtime() );
     const time_point t = calendar::turn_zero + 5_minutes;
     mgr.schedule_or_update( 5, t, item_wakeup_kind::ready_check, hint_unknown() );
     mgr.schedule_or_update( 5, t, item_wakeup_kind::alarm, hint_unknown() );
@@ -954,6 +983,7 @@ TEST_CASE( "item_wakeup_dispatch_order_with_equal_when", "[item_wakeup][heap]" )
     const int64_t large_uid = std::max( uid_a, uid_b );
 
     item_wakeup_manager mgr;
+    mgr.bind_world( &g->runtime() );
     const time_point fire_at = calendar::turn + 1_minutes;
     const item_locator_hint h = hint_for_map( here.get_abs( origin ) );
     mgr.schedule_or_update( large_uid, fire_at, item_wakeup_kind::ready_check, h );
@@ -969,6 +999,7 @@ TEST_CASE( "item_wakeup_deserialize_restores_heap_invariant",
            "[item_wakeup][heap][persistence]" )
 {
     item_wakeup_manager src;
+    src.bind_world( &g->runtime() );
     src.schedule_or_update( 9, calendar::turn_zero + 5_minutes,
                             item_wakeup_kind::ready_check, hint_unknown() );
     src.schedule_or_update( 1, calendar::turn_zero + 1_minutes,
@@ -979,6 +1010,7 @@ TEST_CASE( "item_wakeup_deserialize_restores_heap_invariant",
     src.serialize( jsout );
 
     item_wakeup_manager dst;
+    dst.bind_world( &g->runtime() );
     JsonValue jv = json_loader::from_string( os.str() );
     JsonObject jo = jv.get_object();
     dst.deserialize( jo );
@@ -1033,6 +1065,7 @@ TEST_CASE( "item_wakeup_handler_observes_resolved_location",
     const tripoint_abs_ms expected_abs = here.get_abs( origin );
 
     item_wakeup_manager mgr;
+    mgr.bind_world( &g->runtime() );
     const time_point t = calendar::turn + 1_minutes;
     mgr.schedule_or_update( uid, t, item_wakeup_kind::ready_check,
                             hint_for_map( expected_abs ) );
@@ -1074,6 +1107,7 @@ TEST_CASE( "item_wakeup_enumerator_observes_resolved_location",
     const tripoint_abs_ms expected_abs = here.get_abs( origin );
 
     item_wakeup_manager mgr;
+    mgr.bind_world( &g->runtime() );
     mgr.rebuild_for_item( item_location( map_cursor( here, expected_abs ), &on_map ) );
 
     REQUIRE( seen_locs.size() == 1 );

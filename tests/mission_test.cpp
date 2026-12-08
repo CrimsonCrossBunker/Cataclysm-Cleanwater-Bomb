@@ -331,6 +331,7 @@ TEST_CASE( "npc_characters_keep_independent_mission_ledgers", "[mission][multipl
         get_missions().clear_all();
     } );
     npc remote;
+    remote.bind_world( host.world() );
     ccb::domains::character::setID( remote,  character_id( 700010 ) );
     mission *host_task = get_missions().reserve_new(
                              mission_TEST_MISSION_GENERIC_REWARD, character_id() );
@@ -370,6 +371,7 @@ TEST_CASE( "remote_character_missions_round_trip_without_replaying_effects",
         get_missions().clear_all();
     } );
     npc remote;
+    remote.bind_world( host.world() );
     ccb::domains::character::setID( remote,  character_id( 700010 ) );
     mission *task = get_missions().reserve_new( mission_TEST_MISSION_GENERIC_REWARD, character_id() );
     task->set_assigned_player_id( remote.getID() );
@@ -379,6 +381,7 @@ TEST_CASE( "remote_character_missions_round_trip_without_replaying_effects",
     remote.serialize( out );
 
     npc restored;
+    restored.bind_world( host.world() );
     const auto rng_before = rng_get_engine();
     restored.deserialize( json_loader::from_string( saved.str() ).get_object() );
     CHECK( restored.getID() == remote.getID() );
@@ -409,11 +412,13 @@ TEST_CASE( "saved_character_reconciles_a_failed_mission_once", "[mission][save][
         get_missions().clear_all();
     } );
     avatar owner;
+    owner.bind_world( host.world() );
     clear_character( owner, true );
     ccb::domains::character::setID( owner,  character_id( 700010 ), true );
     mission *task = get_missions().reserve_new( mission_TEST_MISSION_GENERIC_REWARD, character_id() );
     task->assign( owner );
     npc stored_owner;
+    stored_owner.bind_world( host.world() );
     ccb::domains::character::setID( stored_owner,  owner.getID() );
     ccb::domains::character::on_mission_assignment( stored_owner,  *task );
     std::ostringstream saved;
@@ -424,6 +429,7 @@ TEST_CASE( "saved_character_reconciles_a_failed_mission_once", "[mission][save][
     REQUIRE( host.get_failed_missions().empty() );
 
     npc restored;
+    restored.bind_world( host.world() );
     restored.deserialize( json_loader::from_string( saved.str() ).get_object() );
     ccb::domains::character::on_mission_finished( restored,  *task );
     CHECK( restored.get_active_missions().empty() );
@@ -446,6 +452,7 @@ TEST_CASE( "portable_character_import_cannot_replace_world_mission_ownership",
         get_missions().clear_all();
     } );
     npc remote;
+    remote.bind_world( host.world() );
     clear_character( remote, true );
     ccb::domains::character::setID( remote,  character_id( 700010 ) );
     mission *host_task = get_missions().reserve_new(
@@ -826,7 +833,7 @@ TEST_CASE( "nemesis_hordes_persist_and_follow_their_own_quest_owner",
     mission *remote_task = get_missions().reserve_new( definition.id, character_id() );
     host_task->assign( host );
     remote_task->assign( remote );
-    auto region = std::make_unique<overmap>( point_abs_om::zero );
+    auto region = std::make_unique<overmap>( overmap_buffer, point_abs_om::zero );
     overmap_test_helper::place_nemesis( *region, tripoint_abs_omt( 5, 5, 0 ), host_task->get_id() );
     overmap_test_helper::place_nemesis( *region, tripoint_abs_omt( 15, 15, 0 ), remote_task->get_id() );
     overmap_test_helper::place_nemesis( *region, tripoint_abs_omt( 25, 25, 0 ) );

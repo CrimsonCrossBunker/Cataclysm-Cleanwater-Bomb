@@ -8,30 +8,21 @@
 #include "domains/systems/type_id.h"
 #include <algorithm>
 #include <climits>
-#include <cmath>
-#include <cstdint>
 #include <cstdlib>
-#include <forward_list>
 #include <functional>
-#include <iterator>
-#include <list>
 #include <memory>
 #include <optional>
-#include <ostream>
 #include <set>
 #include <string>
-#include <unordered_map>
 #include <utility>
 #include <vector>
 
-#include "domains/game/action.h"
 #include "activities/activity_actor_definitions.h"
 #include "domains/character/avatar_action.h"
 #include "domains/combat/ballistics.h"
 #include "domains/character/bionics.h"
 #include "domains/character/bionic_activation.h"
 #include "domains/items/item_disposition.h"
-#include "domains/character/bionic_water_activity.h"
 #include "domains/character/bionic_world_effects.h"
 #include "domains/character/character_action_guard.h"
 #include "domains/character/bodypart.h"
@@ -40,45 +31,31 @@
 #include "domains/character/character_attire.h"
 #include "domains/character/character_martial_arts.h"
 #include "domains/systems/color.h"
-#include "domains/dialogue/condition.h"
-#include "domains/systems/coordinates.h"
 #include "domains/creatures/creature.h"
 #include "domains/combat/damage.h"
 #include "domains/systems/debug.h"
-#include "domains/dialogue/dialogue.h"
-#include "domains/dialogue/dialogue_helpers.h"
 #include "domains/combat/dispersion.h"
 #include "domains/character/effect.h"
 #include "domains/character/effect_source.h"
 #include "domains/systems/enums.h"
-#include "domains/systems/event.h"
 #include "domains/systems/event_bus.h"
 #include "domains/combat/explosion.h"
-#include "domains/map/field_type.h"
 #include "domains/items/flag.h"
 #include "domains/game/world_ops.h"
-#include "domains/systems/flexbuffer_json.h"
-#include "domains/systems/generic_factory.h"
 #include "domains/items/handle_liquid.h"
 #include "domains/items/item_location.h"
 #include "domains/items/itype.h"
 #include "domains/systems/json.h"
 #include "domains/systems/magic_enchantment.h"
-#include "domains/map/map_iterator.h"
 #include "domains/map/mapdata.h"
-#include "domains/items/material.h"
 #include "domains/systems/messages.h"
 #include "domains/creatures/monster.h"
 #include "domains/character/mutation.h"
 #include "domains/systems/options.h"
 #include "domains/worldgen/overmap_ui.h"
 #include "domains/systems/overmapbuffer.h"
-#include "domains/character/pimpl.h"
-#include "domains/items/pocket_type.h"
-#include "domains/map/point.h"
 #include "domains/combat/projectile.h"
 #include "domains/crafting/requirements.h"
-#include "domains/systems/ret_val.h"
 #include "domains/systems/rng.h"
 #include "domains/systems/safe_reference.h"
 #include "sim/world/world_runtime.h"
@@ -88,7 +65,6 @@
 #include "domains/combat/teleport.h"
 #include "domains/systems/translations.h"
 #include "domains/systems/units.h"
-#include "domains/systems/value_ptr.h"
 #include "domains/vehicles/vehicle_control.h"
 #include "domains/game/viewer.h"
 #include "domains/vehicles/vpart_position.h"
@@ -100,6 +76,7 @@
 #include "domains/character/char_mutations_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
 
 static const json_character_flag json_flag_BIONIC_GUN( "BIONIC_GUN" );
 static const json_character_flag json_flag_BIONIC_POWER_SOURCE( "BIONIC_POWER_SOURCE" );
@@ -118,7 +95,7 @@ void bionic::initialize_pseudo_items( bool create_weapon )
 
     if( bid.has_flag( json_flag_BIONIC_GUN ) || bid.has_flag( json_flag_BIONIC_WEAPON ) ) {
         if( create_weapon && !id->fake_weapon.is_empty() && id->fake_weapon.is_valid() ) {
-            item new_weapon = item( id->fake_weapon );
+            item new_weapon( id->fake_weapon, calendar::now( world_ ), -1, world_ );
             install_weapon( new_weapon, true );
         } else {
             update_weapon_flags();
@@ -126,14 +103,14 @@ void bionic::initialize_pseudo_items( bool create_weapon )
     } else if( bid.has_flag( json_flag_BIONIC_TOGGLED ) ) {
         for( const itype_id &id : bid.toggled_pseudo_items ) {
             if( !id.is_empty() && id.is_valid() ) {
-                toggled_pseudo_items.emplace_back( id );
+                toggled_pseudo_items.emplace_back( id, calendar::now( world_ ), -1, world_ );
             }
         }
     }
     //integrated armor uses pseudo item structure to be convenient but these should be visible in inventory
     for( const itype_id &id : bid.passive_pseudo_items ) {
         if( !id.is_empty() && id.is_valid() ) {
-            item pseudo( id );
+            item pseudo( id, calendar::now( world_ ), -1, world_ );
             if( !pseudo.has_flag( flag_INTEGRATED ) ) {
                 pseudo.set_flag( flag_PSEUDO );
             }
@@ -291,6 +268,7 @@ bionic_uid Character::add_bionic( const bionic_id &b, bionic_uid parent_uid,
     const char invlet = bionic_type->activated ? get_free_invlet( *this ) : ' ';
     body_state_.my_bionics->emplace_back( bionic_type, invlet, bio_uid, parent_uid, source_item );
     bionic &bio = body_state_.my_bionics->back();
+    bio.bind_world( world() );
     if( bio.id->activated_on_install ) {
         activate_bionic( bio );
         if( !still_installed() ) {
@@ -544,7 +522,36 @@ const item &bionic::weapon_view() const
 void bionic::set_weapon( const item &new_weapon )
 {
     weapon = new_weapon;
+    if( world_ != nullptr ) {
+        if( !weapon.is_null() ) {
+            ccb::domains::items::bind_item_world( weapon, world_ );
+        } else {
+            weapon.runtime_state().world = world_;
+        }
+    }
     update_weapon_flags();
+}
+
+void bionic::bind_world( const ccb::sim::WorldRuntime *const w ) noexcept
+{
+    world_ = w;
+    if( w == nullptr ) {
+        return;
+    }
+    if( !weapon.is_null() ) {
+        ccb::domains::items::bind_item_world( weapon, w );
+    } else {
+        weapon.runtime_state().world = w;
+    }
+    for( item &pseudo : toggled_pseudo_items ) {
+        ccb::domains::items::bind_item_world( pseudo, w );
+    }
+    for( item &pseudo : passive_pseudo_items ) {
+        ccb::domains::items::bind_item_world( pseudo, w );
+    }
+    if( source_item.has_value() ) {
+        ccb::domains::items::bind_item_world( *source_item, w );
+    }
 }
 
 bool bionic::install_weapon( const item &new_weapon, bool skip_checks )

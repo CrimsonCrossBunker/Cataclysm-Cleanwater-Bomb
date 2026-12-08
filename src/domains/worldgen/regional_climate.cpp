@@ -7,11 +7,9 @@
 #include <numeric>
 #include <string_view>
 #include <utility>
-#include <vector>
 
 #include "domains/worldgen/climate_seasons.h"
 #include "domains/systems/flexbuffer_json.h"
-#include "domains/systems/math_defines.h"
 #include "domains/map/point.h"
 
 namespace regional_climate

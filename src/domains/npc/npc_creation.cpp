@@ -67,6 +67,9 @@ static void apply_npc_class_traits_and_abilities( npc &who )
 
 void npc::randomize( const npc_class_id &type, const npc_template_id &tem_id )
 {
+    if( world() != nullptr ) {
+        last_updated = calendar::now( world() );
+    }
     if( !getID().is_valid() ) {
         if( ccb::sim::WorldRuntime *const rt = world(); rt != nullptr ) {
             ccb::domains::character::setID( *this, ccb::domains::game::assign_npc_id( *rt ) );

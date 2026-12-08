@@ -16,7 +16,6 @@
 #include "domains/items/item_unload.h"
 #include "domains/items/itype.h"
 #include "domains/iuse/iuse.h"
-#include "domains/systems/json.h"
 #include "sim/prompts/gameplay_prompt_port.h"
 #include "domains/items/liquid_transfer.h"
 #include "domains/map/map.h"

@@ -1,4 +1,4 @@
-#include "scripting/lua_platform/worldgen/impl.h"
+#include "scripting/lua_platform/worldgen/impl.h" // IWYU pragma: keep
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 

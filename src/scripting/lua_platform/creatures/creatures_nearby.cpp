@@ -53,9 +53,10 @@ bool nearby_character_attitude_matches(
             if( candidate.attitude_to( observer ) == Creature::Attitude::HOSTILE ) {
                 return true;
             }
-            if( ( observer.world() != nullptr &&
-                  observer.world()->controls() != nullptr ? observer.world()->controls()->controlled( observer ) :
-                  ( observer.script_actor_kind() == "avatar" || observer.has_native_player_control() ) ) ) {
+            if( observer.script_actor_kind() == "avatar" ||
+                observer.has_native_player_control() ||
+                ( observer.world() != nullptr && observer.world()->controls() != nullptr &&
+                  observer.world()->controls()->controlled( observer ) ) ) {
                 return candidate.is_guaranteed_hostile_npc();
             }
             return false;

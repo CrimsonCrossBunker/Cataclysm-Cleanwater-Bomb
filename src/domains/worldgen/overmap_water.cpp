@@ -2,7 +2,6 @@
 #include <climits>
 #include <cmath>
 #include <cstdlib>
-#include <memory>
 #include <optional>
 #include <unordered_set>
 #include <vector>
@@ -11,8 +10,6 @@
 #include "domains/map/cuboid_rectangle.h"
 #include "domains/game/world_ops.h"
 #include "domains/map/flood_fill.h"
-#include "domains/map/line.h"
-#include "domains/map/map_iterator.h"
 #include "domains/map/map_scale_constants.h"
 #include "domains/worldgen/north_america.h"
 #include "domains/worldgen/omdata.h"
@@ -21,7 +18,6 @@
 #include "domains/map/point.h"
 #include "domains/worldgen/regional_settings.h"
 #include "domains/systems/rng.h"
-#include "sim/world/world_runtime.h"
 #include "domains/systems/type_id.h"
 
 bool overmap::place_north_american_water( std::vector<north_america::terrain> &tiles )

@@ -1,7 +1,6 @@
 #include "session/multiplayer/mp_internal.h"
 #include "sim/session/viewport_presentation_port.h"
 
-#include <algorithm>
 #include <cctype>
 #include <chrono>
 #include <cstdint>
@@ -21,7 +20,6 @@
 #include "domains/character/bodypart.h"
 #include "domains/systems/color.h"
 #include "domains/creatures/creature_tracker.h"
-#include "domains/systems/json.h"
 #include "domains/systems/json_loader.h"
 #include "domains/map/map.h"
 #include "domains/systems/messages.h"

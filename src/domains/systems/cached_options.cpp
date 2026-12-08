@@ -1,5 +1,4 @@
 #include "domains/systems/cached_options.h"
-#include "domains/systems/output_text.h"
 #include "domains/systems/units.h"
 
 bool keycode_mode;

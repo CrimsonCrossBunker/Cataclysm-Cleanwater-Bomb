@@ -16,20 +16,15 @@
 #include <variant>
 #include <vector>
 
-#include "domains/systems/calendar.h"
 #include "domains/systems/cata_utility.h"
 #include "domains/systems/coordinates.h"
 #include "domains/creatures/creature_tracker.h"
-#include "domains/map/cuboid_rectangle.h"
-#include "domains/map/flood_fill.h"
 #include "domains/worldgen/mapgen_functions_split_internal.h"
-#include "domains/map/map_iterator.h"
 #include "domains/map/map_scale_constants.h"
 #include "domains/map/mapdata.h"
 #include "domains/worldgen/mapgen.h"
 #include "domains/systems/mapgendata.h"
 #include "domains/systems/mapgenformat.h"
-#include "domains/systems/math_defines.h"
 #include "domains/worldgen/omdata.h"
 #include "domains/worldgen/overmap.h"
 #include "domains/map/point.h"
@@ -40,7 +35,6 @@
 #include "domains/vehicles/vehicle_group.h"
 #include "domains/systems/weighted_list.h"
 #include "domains/map/map_world_ops.h"
-#include "sim/world/world_runtime.h"
 
 class Creature;
 

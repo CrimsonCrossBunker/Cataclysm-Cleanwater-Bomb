@@ -2,10 +2,10 @@
 #ifndef CATA_SRC_ITEM_TNAME_SPLIT_INTERNAL_H
 #define CATA_SRC_ITEM_TNAME_SPLIT_INTERNAL_H
 
-#include <string>
+#include <string> // IWYU pragma: export
 
-#include "item.h"
-#include "domains/items/item_tname.h"
+#include "item.h" // IWYU pragma: export
+#include "domains/items/item_tname.h" // IWYU pragma: export
 #include "domains/character/character.h" // IWYU pragma: export
 
 namespace ccb::sim

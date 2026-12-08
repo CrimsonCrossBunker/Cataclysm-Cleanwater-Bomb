@@ -12,7 +12,6 @@
 
 #include "domains/character/character_id.h"
 #include "domains/systems/coordinates.h"
-#include "domains/creatures/creature.h"
 #include "domains/map/cube_direction.h"
 #include "domains/systems/debug.h"
 #include "domains/character/player_session_state.h"

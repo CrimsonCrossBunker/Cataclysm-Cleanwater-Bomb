@@ -1,7 +1,6 @@
 #include "domains/systems/stats_tracker.h"
 
 #include <algorithm>
-#include <cstdlib>
 #include <map>
 #include <optional>
 #include <string>

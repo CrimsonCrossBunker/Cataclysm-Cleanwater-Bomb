@@ -7,7 +7,6 @@
 #include "domains/items/flag.h"
 #include "domains/iexamine/iexamine.h"
 #include "domains/systems/json.h"
-#include "domains/map/line.h"
 #include "domains/map/map.h"
 #include "domains/map/mapdata.h"
 #include "domains/systems/messages.h"

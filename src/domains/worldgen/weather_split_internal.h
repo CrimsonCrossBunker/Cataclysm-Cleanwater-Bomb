@@ -2,9 +2,9 @@
 #ifndef CATA_SRC_WEATHER_SPLIT_INTERNAL_H
 #define CATA_SRC_WEATHER_SPLIT_INTERNAL_H
 
-#include <optional>
+#include <optional> // IWYU pragma: export
 
-#include "domains/systems/type_id.h"
+#include "domains/systems/type_id.h" // IWYU pragma: export
 #include "domains/character/character.h" // IWYU pragma: export
 #include "domains/map/map.h" // IWYU pragma: export
 

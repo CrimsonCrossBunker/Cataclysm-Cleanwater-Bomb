@@ -1,23 +1,13 @@
 #include "session/multiplayer/mp_internal.h"
 #include "session/multiplayer/mp_inventory_activity.h"
 
-#include <algorithm>
 #include <cstdint>
 #include <functional>
-#include <initializer_list>
-#include <iterator>
-#include <limits>
-#include <list>
 #include <map>
-#include <memory>
 #include <optional>
-#include <set>
-#include <sstream>
 #include <string>
 #include <tuple>
-#include <unordered_map>
 #include <utility>
-#include <variant>
 #include <vector>
 
 #include "activities/activity_actor.h"
@@ -50,7 +40,6 @@
 #include "domains/combat/melee.h"
 #include "session/multiplayer/mp_equipment.h"
 #include "session/multiplayer/mp_item_source.h"
-#include "domains/systems/output_text.h"
 #include "domains/vehicles/radio_car_control.h"
 #include "activities/remote_vehicle_activity.h"
 #include "activities/repair_activity.h"

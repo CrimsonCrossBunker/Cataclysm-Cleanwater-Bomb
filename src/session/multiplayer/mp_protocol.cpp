@@ -1,6 +1,5 @@
 #include "session/multiplayer/mp_protocol.h"
 
-#include <cstdint>
 #include <sstream>
 #include <set>
 #include <zstd/zstd.h>

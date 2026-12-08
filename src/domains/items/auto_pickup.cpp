@@ -2,13 +2,11 @@
 
 #include "domains/systems/enums.h"
 #include <algorithm>
-#include <cstddef>
 #include <functional>
 #include <initializer_list>
 #include <iosfwd>
 #include <map>
 #include <memory>
-#include <optional>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -28,7 +26,6 @@
 #include "domains/items/item_location.h"
 #include "domains/items/item_stack.h"
 #include "domains/items/itype.h"
-#include "domains/systems/json.h"
 #include "sim/world/world_runtime.h"
 #include "domains/map/map.h"
 #include "domains/map/map_selector.h"
@@ -37,10 +34,8 @@
 #include "domains/systems/output_text.h"
 #include "domains/systems/path_info.h"
 #include "domains/map/point.h"
-#include "domains/systems/string_formatter.h"
 #include "domains/systems/translations.h"
 #include "domains/systems/type_id.h"
-#include "domains/systems/units.h"
 #include "domains/game/worldfactory.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"

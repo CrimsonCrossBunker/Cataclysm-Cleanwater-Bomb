@@ -1,17 +1,11 @@
 #include "domains/systems/event_statistics.h"
 
-#include "domains/systems/clone_ptr.h"
 #include "domains/systems/translation.h"
 #include "domains/systems/type_id.h"
-#include <algorithm>
-#include <list>
-#include <map>
 #include <memory>
 #include <optional>
 #include <stdexcept>
 #include <string>
-#include <unordered_map>
-#include <utility>
 
 #include "domains/systems/cata_assert.h"
 #include "domains/systems/cata_variant.h"
@@ -19,12 +13,9 @@
 #include "domains/systems/enum_conversions.h"
 #include "domains/systems/enums.h"
 #include "domains/systems/event.h"
-#include "domains/systems/event_field_transformations.h"
 #include "domains/systems/flexbuffer_json.h"
 #include "domains/systems/generic_factory.h"
-#include "domains/systems/hash_utils.h"
 #include "sim/scripting/domain_content_registries.h"
-#include "domains/systems/output_text.h"
 #include "domains/systems/stats_tracker.h"
 #include "domains/systems/string_formatter.h"
 #include "domains/systems/translations.h"

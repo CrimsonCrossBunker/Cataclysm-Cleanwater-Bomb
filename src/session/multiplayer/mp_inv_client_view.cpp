@@ -2,23 +2,15 @@
 #include "sim/world/choice_session.h"
 #include "session/multiplayer/mp_inventory_activity.h"
 
-#include <algorithm>
 #include <cstdint>
 #include <functional>
 #include <initializer_list>
-#include <iterator>
-#include <limits>
 #include <list>
-#include <map>
 #include <memory>
 #include <optional>
-#include <set>
 #include <sstream>
 #include <string>
-#include <tuple>
-#include <unordered_map>
 #include <utility>
-#include <variant>
 #include <vector>
 
 #include "activities/activity_actor.h"
@@ -33,7 +25,6 @@
 #include "activities/player_activity.h"
 #include "domains/map/point.h"
 #include "domains/systems/rng.h"
-#include "domains/systems/safe_reference.h"
 #include "sim/world/world_runtime.h"
 #include "domains/systems/string_formatter.h"
 #include "domains/systems/translations.h"
@@ -46,15 +37,11 @@
 #include "domains/crafting/crafting.h"
 #include "domains/map/deployed_furniture.h"
 #include "domains/crafting/disassembly.h"
-#include "domains/items/flag.h"
 #include "domains/items/game_inventory.h"
 #include "domains/items/handle_liquid.h"
 #include "domains/items/item_disposition.h"
 #include "domains/items/item_source.h"
 #include "domains/systems/magic.h"
-#include "session/multiplayer/mp_item_source.h"
-#include "session/multiplayer/mp_unload.h"
-#include "domains/systems/output_text.h"
 #include "domains/crafting/recipe.h"
 #include "activities/remote_vehicle_activity.h"
 #include "domains/vehicles/vehicle_control.h"

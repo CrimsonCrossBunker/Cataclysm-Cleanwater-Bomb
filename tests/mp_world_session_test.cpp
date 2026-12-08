@@ -1917,8 +1917,10 @@ TEST_CASE( "melee_result_preserves_weapon_identity_and_skill_progress_without_st
 {
     clear_avatar();
     clear_map();
+    g->multiplayer_session().reset();
     npc &actor = spawn_npc( { 61, 60 }, "test_talker" );
     const on_out_of_scope cleanup( [&]() {
+        g->multiplayer_session().reset();
         clear_npcs();
         clear_avatar();
     } );

@@ -36,6 +36,7 @@
 #include "domains/systems/value_ptr.h"
 #include "domains/vehicles/veh_type.h"
 #include "cata_catch.h"
+#include "game.h"
 #include "scripting/lua_platform/lua_platform_sol.h"
 #include <limits>
 #include <stdexcept>
@@ -386,6 +387,9 @@ ccb.content.add(enchantment)
     cata::lua_platform::commit_prepared_mods();
 
     npc restoring_npc;
+    if( g != nullptr ) {
+        restoring_npc.bind_world( &g->runtime() );
+    }
     restoring_npc.set_skill_level( skill_id( "cooking" ), 4 );
     const enchantment_id id( "ccb_platform_load_enchantment" );
     REQUIRE( id.is_valid() );
@@ -480,6 +484,9 @@ ccb.content.add(ccb.content.Enchantment {
     cata::lua_platform::commit_prepared_mods();
 
     npc restoring_npc;
+    if( g != nullptr ) {
+        restoring_npc.bind_world( &g->runtime() );
+    }
     const enchantment_id id( "ccb_platform_load_activation" );
     REQUIRE( id.is_valid() );
     REQUIRE( get_globals().maybe_get_global_value( "lua_test_enchantment_bonus" ) == nullptr );
@@ -578,6 +585,9 @@ ccb.content.add(ccb.content.Enchantment {
     const enchantment_id id( "lua_test_enchantment_environment" );
     REQUIRE( id.is_valid() );
     npc restoring_npc;
+    if( g != nullptr ) {
+        restoring_npc.bind_world( &g->runtime() );
+    }
     map &here = get_map();
     const tripoint_bub_ms where( 60, 60, 0 );
     restoring_npc.setpos( here, where, false );
@@ -650,11 +660,20 @@ ccb.content.add(ccb.content.Enchantment {
     cata::lua_platform::commit_prepared_mods();
 
     npc observer;
+    if( g != nullptr ) {
+        observer.bind_world( &g->runtime() );
+    }
     npc target;
+    if( g != nullptr ) {
+        target.bind_world( &g->runtime() );
+    }
     map &here = get_map();
     observer.setpos( here, tripoint_bub_ms( 60, 60, 0 ), false );
     target.setpos( here, tripoint_bub_ms( 62, 60, 0 ), false );
     const_dialogue dialogue( get_const_talker_for( observer ), get_const_talker_for( target ) );
+    if( g != nullptr ) {
+        dialogue.bind_world( &g->runtime() );
+    }
     const enchantment_id id( "lua_test_enchantment_vision" );
     REQUIRE( id.is_valid() );
     CHECK( id->is_active( observer, false ) );
@@ -716,6 +735,9 @@ ccb.content.add(ccb.content.Enchantment {
     const enchantment_id id( "lua_test_enchantment_native_order" );
     REQUIRE( id.is_valid() );
     npc subject;
+    if( g != nullptr ) {
+        subject.bind_world( &g->runtime() );
+    }
     const restore_on_out_of_scope restore_rng( rng_get_engine() );
     rng_set_engine_seed( 70731 );
     const cata_default_random_engine start = rng_get_engine();
@@ -773,6 +795,9 @@ ccb.content.add(ccb.content.Enchantment {
     cata::lua_platform::commit_prepared_mods();
 
     npc subject;
+    if( g != nullptr ) {
+        subject.bind_world( &g->runtime() );
+    }
     const tripoint_bub_ms origin( 60, 60, 0 );
     subject.setpos( get_map(), origin, false );
     spawn_test_monster( "mon_zombie", origin + tripoint::east ).friendly = 0;
@@ -819,6 +844,9 @@ TEST_CASE( "lua_first_enchantment_upsert_uses_active_mod_order",
     REQUIRE( cata::lua_platform::validate_finalized_prepared_content( error ) );
     REQUIRE( id.is_valid() );
     npc subject;
+    if( g != nullptr ) {
+        subject.bind_world( &g->runtime() );
+    }
     CHECK( id->get_value_add( enchant_vals::mod::STRENGTH, subject ) == ( reversed ? 1 : 2 ) );
     cata::lua_platform::discard_prepared_mods();
     CHECK_FALSE( id.is_valid() );
@@ -885,9 +913,17 @@ end
     const shopkeeper_whitelist &whitelist = class_id->get_shopkeeper_whitelist();
 
     npc trader;
+    if( g != nullptr ) {
+        trader.bind_world( &g->runtime() );
+    }
+    trader.normalize();
     trader.myclass = class_id;
     REQUIRE_FALSE( trader.will_exchange_items_freely() );
     npc seller;
+    if( g != nullptr ) {
+        seller.bind_world( &g->runtime() );
+    }
+    seller.normalize();
     const auto check_acceptance = [&]( const item &candidate, const bool expected ) {
         CAPTURE( candidate.typeId().str(), expected );
         const icg_entry *legacy = whitelist.matches( candidate, trader );

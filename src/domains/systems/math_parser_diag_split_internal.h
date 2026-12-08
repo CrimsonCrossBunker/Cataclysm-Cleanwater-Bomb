@@ -2,19 +2,19 @@
 #ifndef CATA_SRC_MATH_PARSER_DIAG_SPLIT_INTERNAL_H
 #define CATA_SRC_MATH_PARSER_DIAG_SPLIT_INTERNAL_H
 
-#include <array>
-#include <cstddef>
-#include <string_view>
-#include <type_traits>
-#include <utility>
-#include <vector>
+#include <array> // IWYU pragma: export
+#include <cstddef> // IWYU pragma: export
+#include <string_view> // IWYU pragma: export
+#include <type_traits> // IWYU pragma: export
+#include <utility> // IWYU pragma: export
+#include <vector> // IWYU pragma: export
 
-#include "domains/systems/cata_compiler_support.h"
-#include "domains/systems/json.h"
-#include "domains/systems/math_parser_diag.h"
-#include "domains/systems/calendar.h"
-#include "domains/systems/math_parser_type.h"
-#include "domains/systems/units.h"
+#include "domains/systems/cata_compiler_support.h" // IWYU pragma: export
+#include "domains/systems/json.h" // IWYU pragma: export
+#include "domains/systems/math_parser_diag.h" // IWYU pragma: export
+#include "domains/systems/calendar.h" // IWYU pragma: export
+#include "domains/systems/math_parser_type.h" // IWYU pragma: export
+#include "domains/systems/units.h" // IWYU pragma: export
 #include "domains/character/character.h" // IWYU pragma: export
 #include "item.h" // IWYU pragma: export
 #include "domains/map/map.h" // IWYU pragma: export

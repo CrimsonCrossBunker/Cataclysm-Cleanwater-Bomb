@@ -2,22 +2,22 @@
 #ifndef CATA_SRC_DOMAINS_IEXAMINE_IEXAMINE_INTERNAL_H
 #define CATA_SRC_DOMAINS_IEXAMINE_IEXAMINE_INTERNAL_H
 
-#include <functional>
-#include <map>
-#include <optional>
-#include <string>
-#include <string_view>
-#include <utility>
-#include <vector>
+#include <functional> // IWYU pragma: export
+#include <map> // IWYU pragma: export
+#include <optional> // IWYU pragma: export
+#include <string> // IWYU pragma: export
+#include <string_view> // IWYU pragma: export
+#include <utility> // IWYU pragma: export
+#include <vector> // IWYU pragma: export
 
-#include "domains/systems/coordinates.h"
-#include "domains/items/item_location.h"
-#include "domains/items/item_types.h"
-#include "domains/iuse/iuse_actor.h"
-#include "domains/systems/safe_reference.h"
-#include "domains/crafting/smoking_rack.h"
-#include "domains/systems/string_formatter.h"
-#include "protocol/command.h"
+#include "domains/systems/coordinates.h" // IWYU pragma: export
+#include "domains/items/item_location.h" // IWYU pragma: export
+#include "domains/items/item_types.h" // IWYU pragma: export
+#include "domains/iuse/iuse_actor.h" // IWYU pragma: export
+#include "domains/systems/safe_reference.h" // IWYU pragma: export
+#include "domains/crafting/smoking_rack.h" // IWYU pragma: export
+#include "domains/systems/string_formatter.h" // IWYU pragma: export
+#include "protocol/command.h" // IWYU pragma: export
 
 namespace ccb::sim
 {

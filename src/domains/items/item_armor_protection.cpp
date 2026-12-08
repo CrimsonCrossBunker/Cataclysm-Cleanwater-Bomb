@@ -1,8 +1,6 @@
 #include <algorithm>
 #include <array>
 #include <climits>
-#include <cmath>
-#include <functional>
 #include <iterator>
 #include <list>
 #include <map>
@@ -13,19 +11,13 @@
 #include <utility>
 #include <vector>
 
-#include "domains/character/body_part_set.h"
 #include "domains/character/bodypart.h"
 #include "domains/items/item_armor_split_internal.h"
-#include "domains/character/character_id.h"
 #include "domains/crafting/clothing_mod.h"
-#include "domains/creatures/creature.h"
 #include "domains/combat/damage.h"
 #include "domains/systems/debug.h"
-#include "domains/systems/enum_traits.h"
-#include "domains/systems/enums.h"
 #include "domains/items/fault.h"
 #include "domains/items/flag.h"
-#include "domains/systems/flat_set.h"
 #include "domains/items/item_contents.h"
 #include "domains/items/item_pocket.h"
 #include "domains/items/itype.h"
@@ -33,7 +25,6 @@
 #include "domains/character/subbodypart.h"
 #include "domains/systems/type_id.h"
 #include "domains/systems/units.h"
-#include "domains/systems/value_ptr.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_armor_ops.h"
@@ -41,7 +32,6 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
-#include "sim/world/world_runtime.h"
 
 
 static const std::string CLOTHING_MOD_VAR_PREFIX( "clothing_mod_" );

@@ -29,7 +29,6 @@
 #include "sim/scripting/domain_script_port.h"
 #include "domains/systems/mod_tracker.h"
 #include "domains/systems/string_formatter.h"
-#include "domains/dialogue/talker.h"
 
 static const overmap_location_id overmap_location_land( "land" );
 static const overmap_location_id overmap_location_swamp( "swamp" );

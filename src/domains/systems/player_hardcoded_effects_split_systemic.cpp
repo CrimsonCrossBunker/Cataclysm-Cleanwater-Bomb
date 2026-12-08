@@ -1,14 +1,7 @@
-#include <algorithm>
 #include "sim/session/viewport_presentation_port.h"
-#include <array>
 #include <cstdlib>
-#include <functional>
-#include <iterator>
-#include <list>
 #include <map>
-#include <memory>
 #include <string>
-#include <utility>
 #include <vector>
 
 #include "activities/activity_helpers.h"
@@ -24,27 +17,20 @@
 #include "domains/systems/enums.h"
 #include "domains/systems/event.h"
 #include "domains/systems/event_bus.h"
-#include "domains/map/field_type.h"
 #include "domains/creatures/fungal_effects.h"
-#include "domains/systems/game_constants.h"
 #include "domains/items/item_location.h"
 #include "domains/systems/magic_enchantment.h"
-#include "domains/map/map_iterator.h"
 #include "domains/map/mapdata.h"
 #include "domains/character/martialarts.h"
 #include "domains/systems/messages.h"
 #include "domains/creatures/mongroup.h"
 #include "activities/player_activity.h"
 #include "domains/character/player_control.h"
-#include "domains/map/point.h"
-#include "domains/systems/ret_val.h"
 #include "domains/systems/rng.h"
 #include "sim/effects/periodic_effect_engine.h"
-#include "sim/stats/modifier_stack.h"
 #include "sim/world/world_runtime.h"
 #include "domains/systems/sounds.h"
 #include "domains/character/stomach.h"
-#include "domains/systems/string_formatter.h"
 #include "domains/combat/teleport.h"
 #include "domains/systems/translation.h"
 #include "domains/systems/translations.h"
@@ -102,17 +88,17 @@ namespace ccb::internal::hardcoded_effects_split
 {
 void eff_fun_teleglow( Character &u, effect &it )
 {
-    map &here = u.active_map();
-    const tripoint_bub_ms pos = u.pos_bub( here );
-
     // Default we get around 300 duration points per teleport (possibly more
     // depending on the source).
     // TODO: Include a chance to teleport to the nether realm.
     // TODO: This with regards to NPCS
-    if( u.world() == nullptr || &u != &u.world()->u() ) {
+    if( u.world() == nullptr || u.world()->active_map_context() == nullptr ||
+        u.world()->primary_avatar() == nullptr || &u != &u.world()->u() ) {
         // NO, no teleporting around the player because an NPC has teleglow!
         return;
     }
+    map &here = u.active_map();
+    const tripoint_bub_ms pos = u.pos_bub( here );
     const time_duration dur = it.get_duration();
     Character &player_character = u.world()->player();
     if( dur > 10_hours ) {
@@ -561,7 +547,7 @@ static void sleep_outdoor_trait_effects( Character &u, map &here )
     if( !calendar::once_every( u.world(), 10_minutes ) ||
         !( u.has_trait( trait_CHLOROMORPH ) || u.has_trait( trait_M_SKIN3 ) ||
            u.has_trait( trait_WATERSLEEP ) ) ||
-        !here.is_outside( u.pos_bub() ) ) {
+        !here.is_outside( u.pos_bub( here ) ) ) {
         return;
     }
     if( u.has_trait( trait_CHLOROMORPH ) ) {
@@ -583,7 +569,7 @@ static void sleep_outdoor_trait_effects( Character &u, map &here )
         u.vitamin_mod( vitamin_calcium, 2 );
     }
     if( u.has_trait( trait_M_SKIN3 ) &&
-        here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_FUNGUS, u.pos_bub() ) ) {
+        here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_FUNGUS, u.pos_bub( here ) ) ) {
         if( u.get_sleepiness() >= 0 ) {
             u.mod_sleepiness( -5 );
         }
@@ -641,7 +627,7 @@ static bool sleep_check_light_wake( Character &u, effect &it, map &here,
         } else if( u.has_trait( trait_HIBERNATE ) ) {
             threshold = tiredness_val * 5.0;
         }
-        if( threshold < here.ambient_light_at( u.pos_bub() ) &&
+        if( threshold < here.ambient_light_at( u.pos_bub( here ) ) &&
             ( current_sleepiness < 10 || ccb::sim::random::chance( u.world(),  current_sleepiness / 2 ) ) ) {
             u.add_msg_if_player( _( "It's too bright to sleep." ) );
             it.set_duration( 0_turns );
@@ -701,10 +687,11 @@ static bool sleep_check_temp_and_thirst_wake( Character &u, effect &it,
 void eff_fun_sleep( Character &u, effect &it )
 {
     const int intense = it.get_intensity();
-    map &here = u.active_map();
+    map *const here = ( u.world() != nullptr && u.world()->active_map_context() != nullptr )
+                      ? &u.active_map() : nullptr;
 
     u.set_moves( 0 );
-    if( u.world() != nullptr && &u == &u.world()->u() ) {
+    if( u.world() != nullptr && u.world()->primary_avatar() != nullptr && &u == &u.world()->u() ) {
         ccb::sim::session::pump_input_events();
     }
 
@@ -737,14 +724,16 @@ void eff_fun_sleep( Character &u, effect &it )
         it.set_duration( 1_turns * dice( u.world(),  3, 100 ) );
     }
 
-    sleep_outdoor_trait_effects( u, here );
+    if( here != nullptr ) {
+        sleep_outdoor_trait_effects( u, *here );
+    }
 
     bool woke_up = false;
     const int tiredness_val = ccb::sim::random::range( u.world(),  5,
                               200 ) + ccb::sim::random::range( u.world(),  0, std::abs( u.get_sleepiness() * 2 * 5 ) );
     if( !anesthetized ) {
         sleep_try_dream( u, current_sleepiness );
-        woke_up = sleep_check_light_wake( u, it, here, current_sleepiness, tiredness_val );
+        woke_up = here != nullptr && sleep_check_light_wake( u, it, *here, current_sleepiness, tiredness_val );
         if( !woke_up ) {
             woke_up = sleep_check_temp_and_thirst_wake( u, it, current_sleepiness );
         }

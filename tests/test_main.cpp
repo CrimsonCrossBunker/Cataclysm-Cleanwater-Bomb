@@ -189,6 +189,7 @@ static void init_global_game_state( const std::vector<mod_id> &mods,
     overmap_buffer.init_region_layout();
 
     get_avatar() = avatar();
+    get_avatar().bind_world( &g->runtime() );
     ccb::legacy_frontends::create_avatar( get_avatar(), character_type::NOW );
     ccb::domains::character::setID( get_avatar(),  g->assign_npc_id(), false );
     ccb::domains::character::ensure_player_id( get_avatar() );

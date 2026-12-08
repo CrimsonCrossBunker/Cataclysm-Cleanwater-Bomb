@@ -1,7 +1,4 @@
-#include <algorithm>
 #include <map>
-#include <optional>
-#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -11,13 +8,11 @@
 #include "domains/systems/coordinates.h"
 #include "domains/systems/debug.h"
 #include "domains/npc/faction.h"
-#include "domains/systems/json.h"
 #include "domains/missions/mission.h"
 #include "domains/creatures/mtype.h"
 #include "domains/systems/overmapbuffer.h"
 #include "domains/map/point.h"
 #include "domains/systems/type_id.h"
-#include "domains/systems/units.h"
 
 struct oter_type_t;
 

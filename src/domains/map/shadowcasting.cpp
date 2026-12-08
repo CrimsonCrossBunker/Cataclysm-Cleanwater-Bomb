@@ -3,16 +3,13 @@
 #include <chrono>
 #include <cstdint>
 #include <cstdlib>
-#include <functional>
 #include <iterator>
-#include <vector>
 
 #include "domains/systems/coordinates.h"
 #include "domains/map/cuboid_rectangle.h"
 #include "domains/combat/fragment_cloud.h" // IWYU pragma: keep
 #include "domains/map/line.h"
 #include "domains/systems/list.h"
-#include "domains/map/point.h"
 #include "domains/systems/profiling.h"
 #include "domains/systems/vision_preparation.h"
 

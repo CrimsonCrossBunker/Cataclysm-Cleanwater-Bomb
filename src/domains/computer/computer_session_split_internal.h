@@ -2,16 +2,16 @@
 #ifndef CATA_SRC_COMPUTER_SESSION_SPLIT_INTERNAL_H
 #define CATA_SRC_COMPUTER_SESSION_SPLIT_INTERNAL_H
 
-#include <cstddef>
-#include <string>
-#include <utility>
-#include <vector>
+#include <cstddef> // IWYU pragma: export
+#include <string> // IWYU pragma: export
+#include <utility> // IWYU pragma: export
+#include <vector> // IWYU pragma: export
 
-#include "domains/systems/color.h"
-#include "domains/computer/computer_session.h"
-#include "domains/systems/output_text.h"
-#include "sim/prompts/gameplay_prompt_port.h"
-#include "domains/systems/string_formatter.h"
+#include "domains/systems/color.h" // IWYU pragma: export
+#include "domains/computer/computer_session.h" // IWYU pragma: export
+#include "domains/systems/output_text.h" // IWYU pragma: export
+#include "sim/prompts/gameplay_prompt_port.h" // IWYU pragma: export
+#include "domains/systems/string_formatter.h" // IWYU pragma: export
 #include "domains/character/character.h" // IWYU pragma: export
 #include "item.h" // IWYU pragma: export
 #include "domains/map/map.h" // IWYU pragma: export

@@ -2,8 +2,8 @@
 #ifndef CATA_SRC_SCRIPTING_LUA_PLATFORM_BINDINGS_VALUES_VALUES_INTERNAL_H
 #define CATA_SRC_SCRIPTING_LUA_PLATFORM_BINDINGS_VALUES_VALUES_INTERNAL_H
 
-#include <cstdint>
-#include <string_view>
+#include <cstdint> // IWYU pragma: export
+#include <string_view> // IWYU pragma: export
 
 namespace cata::lua_platform::values_detail
 {

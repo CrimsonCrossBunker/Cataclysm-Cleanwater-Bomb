@@ -1,7 +1,8 @@
 #define ASIO_STANDALONE
 #include "session/multiplayer/mp_client_conn.h"
 
-#include <asio.hpp>
+#include <asio.hpp> // IWYU pragma: keep
+
 #include <atomic>
 #include <chrono>
 #include <deque>
@@ -9,10 +10,10 @@
 #include <stdexcept>
 #include <thread>
 
+#include "domains/game/world_identity.h"
 #include "session/multiplayer/mp_protocol.h"
 #include "session/multiplayer/mp_player_identity.h"
 #include "session/multiplayer/mp_renet_transport.h"
-#include "session/multiplayer/mp_server.h"
 
 namespace cata_mp
 {

@@ -290,7 +290,7 @@ TEST_CASE( "lua_platform_contained_trade_preserves_exact_source_and_rollback_ord
     const int mode = GENERATE( 0, 1, 2, 3, 4, 5 );
     platform_trade_quote_fixture fixture( 981, 982, 983001, 983002 );
     REQUIRE( fixture.ready() );
-    item bag( itype_backpack, calendar::turn );
+    item bag( itype_backpack, calendar::turn, item::default_charges_tag{}, &g->runtime() );
     for( int i = 0; i < 3; ++i ) {
         item child( itype_bandages, calendar::turn, item::default_charges_tag{}, &g->runtime() );
         child.set_var( "trade_fixture_position", std::to_string( i ) );

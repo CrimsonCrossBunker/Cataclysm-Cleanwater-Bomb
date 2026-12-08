@@ -1,7 +1,6 @@
 #include "domains/camp/camp_internal.h"
 #include "domains/missions/mission_internal.h"
 
-#include <algorithm>
 #include <map>
 #include <string>
 #include <vector>

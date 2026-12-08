@@ -1,11 +1,7 @@
 #include "domains/vehicles/vehicle_control.h"
 
-#include <algorithm>
-#include <set>
-#include <charconv>
 #include <cstdlib>
 #include <string>
-#include <system_error>
 #include <utility>
 
 #include "domains/map/clzones.h"
@@ -13,31 +9,24 @@
 #include "domains/npc/faction.h"
 #include "sim/world/world_session_hooks.h"
 #include "domains/systems/debug.h"
-#include "activities/activity_actor_definitions.h"
 #include "domains/crafting/temp_crafting_inventory.h"
 #include "domains/character/skill.h"
 #include "domains/items/itype.h"
 #include "domains/items/item_uid.h"
 #include "domains/vehicles/veh_utils.h"
 #include "domains/vehicles/vehicle_uid.h"
-#include "domains/systems/input_enums.h"
 #include "sim/prompts/gameplay_prompt_port.h"
 #include "sim/prompts/item_prompt_port.h"
 #include "sim/world/world_runtime.h"
 #include "domains/vehicles/veh_type.h"
 #include "domains/character/character_action_guard.h"
-#include "domains/systems/cata_scope_helpers.h"
-#include "domains/systems/game_constants.h"
 #include "domains/items/flag.h"
 #include "domains/items/item_consumption.h"
 #include "domains/items/item_location.h"
-#include "domains/systems/json.h"
 #include "activities/player_activity.h"
 #include "domains/character/player_control.h"
 #include "domains/systems/translations.h"
-#include "domains/map/line.h"
 #include "domains/systems/rng.h"
-#include "domains/systems/math_parser_diag_value.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/vehicles/vpart_range.h"
 #include "domains/character/char_bionics_ops.h"
@@ -49,8 +38,6 @@
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/map/map_vehicle_ops.h"
-#include "domains/vehicles/vehicle_autopilot_planner.h"
-#include "domains/vehicles/vehicle_collision.h"
 #include "domains/vehicles/vehicle_fuel_solver.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
 #include "domains/vehicles/vehicle_kinematics.h"

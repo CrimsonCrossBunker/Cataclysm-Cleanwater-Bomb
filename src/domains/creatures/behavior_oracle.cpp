@@ -3,7 +3,6 @@
 #include <functional>
 #include <string>
 #include <unordered_map>
-#include <utility>
 
 #include "domains/creatures/behavior.h"
 #include "domains/character/character_oracle.h"

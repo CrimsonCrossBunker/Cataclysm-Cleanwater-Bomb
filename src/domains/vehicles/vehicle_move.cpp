@@ -14,7 +14,6 @@
 #include "domains/map/mapdata.h"
 #include "domains/creatures/monster.h"
 #include "domains/systems/options.h"
-#include "domains/map/point.h"
 #include "domains/systems/rng.h"
 #include "domains/systems/safe_reference.h"
 #include "domains/systems/translations.h"

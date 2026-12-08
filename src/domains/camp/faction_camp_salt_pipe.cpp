@@ -8,7 +8,6 @@
 #include "domains/systems/debug.h"
 #include "domains/worldgen/mapgen_functions.h"
 #include "domains/systems/mdarray.h"
-#include "domains/worldgen/overmap.h"
 #include "domains/systems/overmapbuffer.h"
 #include "domains/crafting/recipe.h"
 #include "domains/systems/messages.h"

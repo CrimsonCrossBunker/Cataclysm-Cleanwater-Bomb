@@ -2,8 +2,8 @@
 #ifndef CATA_SRC_MAP_EXTRAS_SPLIT_INTERNAL_H
 #define CATA_SRC_MAP_EXTRAS_SPLIT_INTERNAL_H
 
-#include "domains/systems/coordinates.h"
-#include "domains/systems/type_id.h"
+#include "domains/systems/coordinates.h" // IWYU pragma: export
+#include "domains/systems/type_id.h" // IWYU pragma: export
 #include "domains/map/map.h" // IWYU pragma: export
 #include "domains/vehicles/vehicle.h" // IWYU pragma: export
 

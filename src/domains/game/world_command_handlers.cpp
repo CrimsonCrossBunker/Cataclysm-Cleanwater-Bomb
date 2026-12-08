@@ -3,11 +3,9 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstdlib>
-#include <limits>
 #include <optional>
 #include <string>
 #include <utility>
-#include <vector>
 
 #include "activities/activity_actor_definitions.h"
 #include "domains/character/character_action_guard.h"
@@ -36,7 +34,6 @@
 #include "domains/items/pickup.h"
 #include "domains/combat/projectile.h"
 #include "domains/crafting/recipe.h"
-#include "domains/systems/ret_val.h"
 #include "sim/world/world_session_hooks.h"
 #include "sim/world/command_dispatcher.h"
 #include "sim/world/world_mutation_log.h"

@@ -180,7 +180,7 @@ void npc::starting_weapon( const npc_class_id &type )
             rt->events()->send_with_talker( this, &weapon, e );
         }
 
-        weapon->set_owner( get_faction()->id );
+        weapon->set_owner( *this );
     }
 }
 

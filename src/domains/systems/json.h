@@ -2,10 +2,10 @@
 #ifndef CATA_SRC_JSON_H
 #define CATA_SRC_JSON_H
 
-#include "domains/systems/json_hdr_core.h"
-#include "domains/systems/json_hdr_in.h"
-#include "domains/systems/json_hdr_out.h"
-#include "domains/systems/json_hdr_containers.h"
+#include "domains/systems/json_hdr_core.h" // IWYU pragma: export
+#include "domains/systems/json_hdr_in.h" // IWYU pragma: export
+#include "domains/systems/json_hdr_out.h" // IWYU pragma: export
+#include "domains/systems/json_hdr_containers.h" // IWYU pragma: export
 
 // NOLINTNEXTLINE(google-explicit-constructor)
 inline TextJsonValue::operator std::string() const

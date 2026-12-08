@@ -19,7 +19,6 @@
 #include "domains/items/item_group.h"
 #include "domains/items/itype.h"
 #include "domains/map/level_cache.h"
-#include "domains/map/map_iterator.h"
 #include "domains/map/map_scale_constants.h"
 #include "domains/map/mapdata.h"
 #include "domains/creatures/mongroup.h"

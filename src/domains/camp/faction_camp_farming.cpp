@@ -31,7 +31,6 @@
 #include "domains/map/map_query_ops.h"
 #include "domains/map/map.h"
 #include "domains/map/tinymap.h"
-#include "domains/map/map_iterator.h"
 #include "domains/map/map_scale_constants.h"
 #include "domains/systems/mapgendata.h"
 #include "domains/worldgen/mapgen_functions.h"

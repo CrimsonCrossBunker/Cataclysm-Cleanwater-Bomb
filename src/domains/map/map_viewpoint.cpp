@@ -2,7 +2,6 @@
 
 #include <algorithm>
 
-#include "domains/systems/cached_options.h"
 #include "domains/systems/game_constants.h"
 #include "domains/character/character.h"
 #include "domains/creatures/creature.h"

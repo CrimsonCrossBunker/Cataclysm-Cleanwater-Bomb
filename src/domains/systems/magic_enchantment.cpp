@@ -7,7 +7,6 @@
 #include <map>
 #include <memory>
 #include <optional>
-#include <set>
 #include <string>
 #include <string_view>
 
@@ -21,15 +20,12 @@
 #include "domains/dialogue/dialogue.h"
 #include "domains/dialogue/dialogue_helpers.h"
 #include "domains/systems/enum_conversions.h"
-#include "domains/systems/enums.h"
 #include "domains/systems/flexbuffer_json.h"
 #include "domains/systems/generic_factory.h"
-#include "domains/systems/json.h"
 #include "sim/scripting/domain_content_registries.h"
 #include "domains/systems/mod_tracker.h"
 #include "domains/creatures/monster.h"
 #include "domains/dialogue/talker.h"
-#include "domains/systems/units.h"
 #include "domains/character/char_progression_social_ops.h"
 
 namespace io

@@ -13,15 +13,11 @@
 #include "domains/character/character_action_guard.h"
 #include "domains/movement/climbing.h"
 #include "domains/game/game_internal.h"
-#include "domains/items/flag.h"
 #include "domains/items/item_location.h"
 #include "domains/items/item_uid.h"
-#include "domains/systems/json.h"
-#include "domains/map/map_iterator.h"
 #include "domains/map/mapdata.h"
 #include "domains/creatures/monster.h"
 #include "domains/creatures/mtype.h"
-#include "domains/systems/output_text.h"
 #include "domains/character/player_control.h"
 #include "domains/map/line.h"
 #include "domains/systems/string_formatter.h"
@@ -40,7 +36,6 @@
 #include "domains/map/map_destruction_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
 #include "domains/map/map_vehicle_ops.h"
-#include "domains/vehicles/vehicle_topology_ops.h"
 
 #include "domains/movement/vertical_movement_split_internal.h"
 

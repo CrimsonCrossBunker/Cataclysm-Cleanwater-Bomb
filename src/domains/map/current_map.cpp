@@ -1,4 +1,3 @@
-#include <memory>
 #include <stdexcept>
 
 #include "domains/map/current_map.h"
@@ -34,7 +33,19 @@ map &ccb::sim::WorldRuntime::current_map() const
     return services_.active_map->get();
 }
 
-swap_map::swap_map( map &new_map ) : swap_map( *ccb::sim::map_world( new_map )->active_map_context(), new_map )
+namespace
+{
+current_map &resolve_map_context( map &new_map )
+{
+    ccb::sim::WorldRuntime *const wr = ccb::sim::map_world( new_map );
+    if( wr == nullptr || wr->active_map_context() == nullptr ) {
+        throw std::logic_error( "No active WorldRuntime map context" );
+    }
+    return *wr->active_map_context();
+}
+} // namespace
+
+swap_map::swap_map( map &new_map ) : swap_map( resolve_map_context( new_map ), new_map )
 {
 }
 

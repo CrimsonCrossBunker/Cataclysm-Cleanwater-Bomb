@@ -3,19 +3,16 @@
 #include "domains/systems/translation.h"
 #include "domains/systems/translation_cache.h"
 #include <algorithm>
-#include <cctype>
 #include <cstddef>
 #include <memory>
 #include <stdexcept>
 #include <string>
-#include <string_view>
 #include <unordered_map>
 #include <utility>
 #include <vector>
 
 #include "domains/character/bionics.h"
 #include "domains/character/bodypart.h"
-#include "domains/systems/enum_conversions.h"
 #include "domains/items/flag.h"
 #include "domains/items/item_factory.h"
 #include "domains/items/itype.h"
@@ -24,11 +21,9 @@
 #include "domains/creatures/monstergenerator.h"
 #include "domains/creatures/mtype.h"
 #include "domains/character/mutation.h"
-#include "domains/crafting/recipe.h"
 #include "domains/crafting/recipe_dictionary.h"
 #include "domains/character/skill.h"
 #include "domains/systems/type_id.h"
-#include "domains/systems/units.h"
 
 #include "scripting/lua_platform/registry/registry_internal.h"
 

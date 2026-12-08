@@ -4,7 +4,7 @@
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
-#include "scripting/lua_platform/content_presentation/handles.h"
+#include "scripting/lua_platform/content_presentation/handles.h" // IWYU pragma: export
 
 namespace cata::lua_platform
 {

@@ -13,7 +13,6 @@
 #include "domains/systems/event.h"
 #include "domains/systems/event_bus.h"
 #include "domains/character/pimpl.h"
-#include "domains/systems/json.h"
 #include "domains/character/skill.h"
 #include "domains/character/proficiency.h"
 #include "domains/crafting/recipe_dictionary.h"

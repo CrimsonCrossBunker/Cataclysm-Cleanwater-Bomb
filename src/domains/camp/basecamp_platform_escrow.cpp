@@ -16,6 +16,7 @@
 #include "domains/crafting/requirements.h"
 #include "domains/crafting/temp_crafting_inventory.h"
 #include "domains/systems/cata_utility.h"
+#include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_pockets_ops.h"
 
 using namespace ccb::internal::camp_split;
@@ -389,6 +390,21 @@ bool basecamp::platform_prepare_recipe_refund(
     return true;
 }
 
+static std::vector<item> create_bound_recipe_results(
+    const recipe &making, const int batch, item_components *const used, const time_point now,
+    ccb::sim::WorldRuntime *const camp_world, const npc *const worker )
+{
+    std::vector<item> items = making.create_results( batch, used, now );
+    ccb::sim::WorldRuntime *const rt =
+        camp_world != nullptr ? camp_world : ( worker != nullptr ? worker->world() : nullptr );
+    if( rt != nullptr ) {
+        for( item &it : items ) {
+            ccb::domains::items::bind_item_world( it, rt );
+        }
+    }
+    return items;
+}
+
 bool basecamp::platform_prepare_recipe_completion(
     const std::uint64_t task_id, const std::uint64_t task_generation,
     const npc_ptr &worker, const time_point now,
@@ -451,9 +467,9 @@ bool basecamp::platform_prepare_recipe_completion(
 
     // The recipe result helper receives the exact detached component values,
     // preserving the engine's food/uncraft component inheritance semantics.
-    const std::vector<item> result_items = making.create_results(
-            task_it->recipe_work->batch,
-            &consumed_components, now );
+    const std::vector<item> result_items = create_bound_recipe_results(
+            making, task_it->recipe_work->batch, &consumed_components, now,
+            world(), worker.get() );
     if( result_items.empty() || result_items.size() > maximum_platform_recipe_escrow_items ) {
         error = "recipe_work authoritative recipe result is empty or unbounded";
         return false;

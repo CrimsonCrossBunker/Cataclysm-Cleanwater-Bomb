@@ -35,7 +35,6 @@
 #include "domains/creatures/monster.h"
 #include "domains/creatures/mtype.h"
 #include "domains/systems/output_text.h"
-#include "domains/character/pimpl.h"
 #include "domains/systems/rng.h"
 #include "sim/world/world_runtime.h"
 #include "domains/character/skill.h"

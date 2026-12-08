@@ -1,29 +1,16 @@
 #include "activities/activity_tracker.h"
-#include "domains/character/body_part_set.h"
 #include "domains/character/bodypart.h"
-#include "domains/character/character_id.h"
-#include "domains/systems/compatibility.h"
 #include "domains/crafting/craft_command.h"
 #include "domains/creatures/creature.h"
 #include "domains/combat/damage.h"
-#include "domains/systems/flat_set.h"
-#include "domains/systems/global_vars.h"
 #include "domains/movement/grab.h"
 #include "domains/items/item_source.h"
-#include "domains/combat/kill_statistics.h"
-#include "domains/systems/memory_fast.h"
-#include "domains/character/pimpl.h"
 #include "activities/player_activity.h"
-#include "domains/items/pocket_type.h"
-#include "domains/map/point.h"
 #include "domains/combat/ranged.h"
-#include "domains/systems/safe_reference.h"
 #include "domains/character/sleep.h"
-#include "domains/character/subbodypart.h"
 #include "activities/tool_activity_target.h"
 #include "domains/systems/type_id.h"
 #include "domains/items/visitable.h"
-#include "domains/systems/weighted_list.h"
 
 #include "domains/character/character_action_guard.h"
 #include "domains/items/item_activation.h"
@@ -31,38 +18,28 @@
 #include "domains/character/player_control.h"
 
 #include <algorithm>
-#include <array>
-#include <climits>
 #include <cmath>
 #include <cstddef>
 #include <cstdlib>
 #include <functional>
-#include <iterator>
 #include <memory>
-#include <numeric>
 #include <optional>
-#include <tuple>
 #include <utility>
 #include <vector>
 
 #include "domains/game/action.h"
 #include "activities/activity_actor.h"
-#include "activities/activity_actor_definitions.h"
 #include "domains/character/addiction.h"
 #include "domains/character/anatomy.h"
 #include "domains/character/avatar_action.h"
 #include "domains/character/bionics.h"
 #include "domains/combat/bonuses.h"
-#include "domains/systems/cached_options.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_utility.h"
-#include "domains/systems/catacharset.h"
 #include "domains/character/character_attire.h"
 #include "domains/character/character_martial_arts.h"
 #include "domains/worldgen/city.h"
-#include "domains/systems/clone_ptr.h"
 #include "domains/systems/color.h"
-#include "domains/combat/combat_training.h"
 #include "domains/systems/coordinates.h"
 #include "domains/crafting/craft_reservation.h"
 #include "domains/creatures/creature_tracker.h"
@@ -72,15 +49,11 @@
 #include "domains/systems/display.h"
 #include "domains/character/effect.h"
 #include "domains/character/effect_source.h"
-#include "domains/systems/enums.h"
-#include "domains/systems/event.h"
 #include "domains/systems/event_bus.h"
 #include "domains/npc/faction.h"
 #include "domains/items/fault.h"
 #include "domains/map/field.h"
-#include "domains/map/field_type.h"
 #include "domains/items/flag.h"
-#include "domains/systems/game_constants.h"
 #include "domains/items/inventory.h"
 #include "domains/items/item_location.h"
 #include "domains/items/item_pocket.h"
@@ -88,30 +61,20 @@
 #include "domains/items/item_repair.h"
 #include "domains/items/item_stack.h"
 #include "domains/items/itype.h"
-#include "domains/iuse/iuse_actor.h"
 #include "domains/map/lightmap.h"
-#include "domains/map/line.h"
 #include "domains/systems/magic.h"
 #include "domains/systems/magic_enchantment.h"
-#include "domains/map/map_iterator.h"
 #include "domains/map/map_scale_constants.h"
 #include "domains/map/map_selector.h"
 #include "domains/map/mapdata.h"
 #include "domains/character/martialarts.h"
-#include "domains/systems/math_defines.h"
 #include "domains/systems/math_parser_diag_value.h"
-#include "domains/systems/memorial_logger.h"
 #include "domains/systems/messages.h"
 #include "domains/creatures/monster.h"
 #include "domains/character/morale.h"
-#include "domains/movement/move_mode.h"
 #include "domains/creatures/mtype.h"
 #include "domains/character/mutation.h"
 #include "domains/worldgen/omdata.h"
-#include "domains/systems/options.h"
-#include "domains/systems/output_text.h"
-#include "domains/systems/overlay_ordering.h"
-#include "domains/worldgen/overmap_types.h"
 #include "domains/systems/overmapbuffer.h"
 #include "domains/map/pathfinding.h"
 #include "sim/world/world_runtime.h"
@@ -119,25 +82,19 @@
 #include "domains/character/proficiency.h"
 #include "domains/crafting/recipe_dictionary.h"
 #include "domains/crafting/requirements.h"
-#include "domains/systems/ret_val.h"
-#include "domains/creatures/riding_config.h"
 #include "domains/systems/rng.h"
 #include "domains/creatures/scent_map.h"
 #include "domains/character/skill.h"
 #include "domains/systems/sounds.h"
 #include "domains/character/stomach.h"
-#include "domains/systems/string_formatter.h"
 #include "domains/map/submap.h"  // IWYU pragma: keep
 #include "domains/crafting/temp_crafting_inventory.h"
 #include "domains/systems/translation.h"
 #include "domains/systems/translations.h"
 #include "domains/map/trap.h"
-#include "domains/systems/units.h"
-#include "domains/systems/value_ptr.h"
 #include "domains/vehicles/veh_type.h"
 #include "domains/vehicles/vehicle_selector.h"
 #include "domains/game/viewer.h"
-#include "domains/character/vitamin.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/worldgen/weather.h"
 #include "domains/game/worldfactory.h"
@@ -202,9 +159,11 @@ int Character::sight_range( float light_level ) const
      * log(LIGHT_AMBIENT_LOW / light_level) * (1 / LIGHT_TRANSPARENCY_OPEN_AIR) <= distance
      */
 
-    const map &here = active_map();
+    const float ambient_at_pos =
+        ( world() != nullptr && world()->active_map_context() != nullptr ) ?
+        active_map().ambient_light_at( pos_bub() ) : light_level;
     int range = static_cast<int>( -std::log( ccb::domains::character::get_vision_threshold( *this,
-                                  here.ambient_light_at( pos_bub() ) ) / light_level ) /
+                                  ambient_at_pos ) / light_level ) /
                                   LIGHT_TRANSPARENCY_OPEN_AIR );
 
     // Clamp to [1, sight_max].
@@ -507,20 +466,16 @@ float Character::fine_detail_vision_mod( const tripoint_bub_ms &p, bool ignore_l
     float own_light = std::max( 1.0f, LIGHT_AMBIENT_LIT - ccb::domains::character::active_light( *this ) - 2.0f );
 
     // Same calculation as above, but with a result 3 lower.
-    float ambient_light{};
-    tripoint_bub_ms const check_p = p.is_invalid() ? pos_bub() : p;
-    const bool is_u = world() != nullptr && world()->primary_character() == this;
-    if( is_u || ( world() != nullptr && world()->primary_character() != nullptr &&
-                  check_p.z() == world()->primary_character()->pos_bub().z() ) ) {
-        const map &here = active_map();
-        ambient_light = std::max( 1.0f,
-                                  LIGHT_AMBIENT_LIT - here.ambient_light_at( check_p ) + 1.0f );
-    } else {
-        // light map is not calculated outside the player character's z-level
-        // even if fov_3d_z_range > 0, and building light map on multiple levels
-        // could be expensive, so make NPCs able to see things in this case to
-        // not interfere with NPC activity.
-        ambient_light = 1.0f;
+    float ambient_light = 1.0f;
+    if( world() != nullptr && world()->active_map_context() != nullptr ) {
+        const tripoint_bub_ms check_p = p.is_invalid() ? pos_bub() : p;
+        const bool is_u = world()->primary_character() == this;
+        if( is_u || ( world()->primary_character() != nullptr &&
+                      check_p.z() == world()->primary_character()->pos_bub().z() ) ) {
+            const map &here = active_map();
+            ambient_light = std::max( 1.0f,
+                                      LIGHT_AMBIENT_LIT - here.ambient_light_at( check_p ) + 1.0f );
+        }
     }
 
     return std::min( own_light, ambient_light );

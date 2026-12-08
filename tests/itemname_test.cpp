@@ -6,6 +6,7 @@
 #include "domains/character/character.h"
 #include "domains/systems/color.h"
 #include "domains/items/flag.h"
+#include "game.h"
 #include "item.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "player_helpers.h"
@@ -37,21 +38,24 @@ TEST_CASE( "item_sizing_display", "[item][iteminfo][display_name][sizing]" )
         ccb::domains::character::clear_mutations( player_character );
 
         WHEN( "the item is a normal size" ) {
-            std::string name = item( itype_bookplate ).display_name();
+            std::string name = item( itype_bookplate, calendar::turn, item::default_charges_tag{},
+                                     &g->runtime() ).display_name();
             THEN( "the item name has no qualifier" ) {
                 CHECK( name == "<color_c_green>++</color>\u00A0bookplate" );
             }
         }
 
         WHEN( "the item is oversized" ) {
-            std::string name = item( itype_bootsheath ).display_name();
+            std::string name = item( itype_bootsheath, calendar::turn, item::default_charges_tag{},
+                                     &g->runtime() ).display_name();
             THEN( "the item name has no qualifier" ) {
                 CHECK( name == "<color_c_green>++</color>\u00A0ankle sheath" );
             }
         }
 
         WHEN( "the item is undersized" ) {
-            item i = item( itype_tunic );
+            item i = item( itype_tunic, calendar::turn, item::default_charges_tag{},
+                           &g->runtime() );
             i.set_flag( flag_UNDERSIZE );
             i.set_flag( flag_FIT );
             std::string name = i.display_name();
@@ -73,21 +77,24 @@ TEST_CASE( "item_sizing_display", "[item][iteminfo][display_name][sizing]" )
         player_character.toggle_trait( trait_HUGE_OK );
 
         WHEN( "the item is a normal size" ) {
-            std::string name = item( itype_bookplate ).display_name();
+            std::string name = item( itype_bookplate, calendar::turn, item::default_charges_tag{},
+                                     &g->runtime() ).display_name();
             THEN( "the item name says its too small" ) {
                 CHECK( name == "<color_c_green>++</color>\u00A0bookplate (too small)" );
             }
         }
 
         WHEN( "the item is oversized" ) {
-            std::string name = item( itype_bootsheath ).display_name();
+            std::string name = item( itype_bootsheath, calendar::turn, item::default_charges_tag{},
+                                     &g->runtime() ).display_name();
             THEN( "the item name has no qualifier" ) {
                 CHECK( name == "<color_c_green>++</color>\u00A0ankle sheath" );
             }
         }
 
         WHEN( "the item is undersized" ) {
-            item i = item( itype_tunic );
+            item i = item( itype_tunic, calendar::turn, item::default_charges_tag{},
+                           &g->runtime() );
             i.set_flag( flag_UNDERSIZE );
             i.set_flag( flag_FIT );
             std::string name = i.display_name();
@@ -109,21 +116,24 @@ TEST_CASE( "item_sizing_display", "[item][iteminfo][display_name][sizing]" )
         player_character.toggle_trait( trait_SMALL_OK );
 
         WHEN( "the item is a normal size" ) {
-            std::string name = item( itype_bookplate ).display_name();
+            std::string name = item( itype_bookplate, calendar::turn, item::default_charges_tag{},
+                                     &g->runtime() ).display_name();
             THEN( "the item name says its too big" ) {
                 CHECK( name == "<color_c_green>++</color>\u00A0bookplate (too big)" );
             }
         }
 
         WHEN( "the item is oversized" ) {
-            std::string name = item( itype_bootsheath ).display_name();
+            std::string name = item( itype_bootsheath, calendar::turn, item::default_charges_tag{},
+                                     &g->runtime() ).display_name();
             THEN( "the item name has no qualifier" ) {
                 CHECK( name == "<color_c_green>++</color>\u00A0ankle sheath (huge!)" );
             }
         }
 
         WHEN( "the item is undersized" ) {
-            item i = item( itype_tunic );
+            item i = item( itype_tunic, calendar::turn, item::default_charges_tag{},
+                           &g->runtime() );
             i.set_flag( flag_UNDERSIZE );
             i.set_flag( flag_FIT );
             std::string name = i.display_name();

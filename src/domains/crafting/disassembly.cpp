@@ -1,6 +1,5 @@
 #include "domains/crafting/disassembly.h"
 
-#include <algorithm>
 #include <set>
 #include <string>
 #include <utility>
@@ -11,7 +10,6 @@
 #include "domains/character/character.h"
 #include "domains/systems/cata_utility.h"
 #include "domains/crafting/crafting.h"
-#include "domains/systems/game_constants.h"
 #include "item.h"
 #include "domains/items/item_location.h"
 #include "domains/systems/json.h"
@@ -21,7 +19,6 @@
 #include "domains/map/map_query_ops.h"
 #include "sim/world/world_session_hooks.h"
 #include "domains/systems/options.h"
-#include "domains/systems/output_text.h"
 #include "activities/player_activity.h"
 #include "domains/crafting/recipe.h"
 #include "domains/crafting/recipe_dictionary.h"

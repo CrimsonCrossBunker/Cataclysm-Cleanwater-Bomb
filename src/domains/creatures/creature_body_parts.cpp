@@ -1,4 +1,5 @@
 #include "domains/creatures/creature.h"
+#include "domains/character/character.h" // IWYU pragma: keep
 
 #include <array>
 #include <map>
@@ -6,9 +7,7 @@
 
 #include "domains/character/anatomy.h"
 #include "domains/character/bodypart.h"
-#include "domains/character/character.h"
 #include "domains/systems/debug.h"
-#include "domains/systems/enum_traits.h"
 #include "domains/systems/event.h"
 #include "domains/systems/event_bus.h"
 #include "domains/character/player_control.h"

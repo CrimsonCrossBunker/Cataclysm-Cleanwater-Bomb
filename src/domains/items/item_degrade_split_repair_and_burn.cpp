@@ -4,18 +4,12 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstddef>
 #include <cstdint>
-#include <functional>
 #include <iterator>
-#include <limits>
-#include <list>
 #include <map>
 #include <memory>
-#include <optional>
 #include <set>
 #include <string>
-#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -25,7 +19,6 @@
 #include "domains/systems/calendar.h"
 #include "domains/items/item_degrade_split_internal.h"
 #include "domains/systems/color.h"
-#include "domains/systems/coordinates.h"
 #include "domains/combat/damage.h"
 #include "domains/systems/debug.h"
 #include "domains/game/sim_world.h"
@@ -34,9 +27,6 @@
 #include "domains/items/fault.h"
 #include "domains/map/fire.h"
 #include "domains/items/flag.h"
-#include "domains/systems/flexbuffer_json.h"
-#include "domains/systems/game_constants.h"
-#include "domains/systems/generic_factory.h"
 #include "domains/game/init.h"
 #include "domains/items/item_category.h"
 #include "domains/items/item_components.h"
@@ -55,11 +45,9 @@
 #include "domains/systems/translations.h"
 #include "domains/systems/type_id.h"
 #include "domains/systems/units.h"
-#include "domains/systems/value_ptr.h"
 #include "domains/items/visitable.h"
 #include "domains/worldgen/weather.h"
 #include "domains/worldgen/weather_gen.h"
-#include "domains/systems/weighted_list.h"
 #include "domains/items/item_armor_ops.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_crafting_ops.h"

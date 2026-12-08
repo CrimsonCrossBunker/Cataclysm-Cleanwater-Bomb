@@ -4,67 +4,67 @@
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
-#include "scripting/lua_platform/lua_platform_npcs.h"
+#include "scripting/lua_platform/lua_platform_npcs.h" // IWYU pragma: export
 
-#include "domains/character/character.h"
-#include "domains/character/character_id.h"
-#include "domains/creatures/creature.h"
-#include "domains/dialogue/dialogue_chatbin.h"
-#include "domains/items/inventory.h"
-#include "domains/items/item_uid.h"
-#include "domains/map/map_scale_constants.h"
-#include "domains/npc/npc_opinion.h"
-#include "domains/worldgen/overmap.h"
-#include "domains/character/pimpl.h"
-#include "domains/map/point.h"
-#include "domains/map/simple_pathfinding.h"
-#include "domains/systems/translation.h"
-#include "domains/systems/type_id.h"
-#include "domains/items/visitable.h"
-#include <algorithm>
-#include <cctype>
-#include <cstddef>
-#include <cstdint>
-#include <functional>
-#include <limits>
-#include <memory>
-#include <optional>
-#include <set>
-#include <stdexcept>
-#include <string>
-#include <string_view>
-#include <unordered_map>
-#include <utility>
-#include <vector>
+#include "domains/character/character.h" // IWYU pragma: export
+#include "domains/character/character_id.h" // IWYU pragma: export
+#include "domains/creatures/creature.h" // IWYU pragma: export
+#include "domains/dialogue/dialogue_chatbin.h" // IWYU pragma: export
+#include "domains/items/inventory.h" // IWYU pragma: export
+#include "domains/items/item_uid.h" // IWYU pragma: export
+#include "domains/map/map_scale_constants.h" // IWYU pragma: export
+#include "domains/npc/npc_opinion.h" // IWYU pragma: export
+#include "domains/worldgen/overmap.h" // IWYU pragma: export
+#include "domains/character/pimpl.h" // IWYU pragma: export
+#include "domains/map/point.h" // IWYU pragma: export
+#include "domains/map/simple_pathfinding.h" // IWYU pragma: export
+#include "domains/systems/translation.h" // IWYU pragma: export
+#include "domains/systems/type_id.h" // IWYU pragma: export
+#include "domains/items/visitable.h" // IWYU pragma: export
+#include <algorithm> // IWYU pragma: export
+#include <cctype> // IWYU pragma: export
+#include <cstddef> // IWYU pragma: export
+#include <cstdint> // IWYU pragma: export
+#include <functional> // IWYU pragma: export
+#include <limits> // IWYU pragma: export
+#include <memory> // IWYU pragma: export
+#include <optional> // IWYU pragma: export
+#include <set> // IWYU pragma: export
+#include <stdexcept> // IWYU pragma: export
+#include <string> // IWYU pragma: export
+#include <string_view> // IWYU pragma: export
+#include <unordered_map> // IWYU pragma: export
+#include <utility> // IWYU pragma: export
+#include <vector> // IWYU pragma: export
 
-#include "domains/items/auto_pickup.h"
-#include "domains/camp/basecamp.h"
-#include "domains/systems/calendar.h"
-#include "domains/systems/coordinates.h"
-#include "domains/creatures/creature_tracker.h"
-#include "domains/npc/faction.h"
-#include "domains/systems/game_constants.h"
-#include "item.h"
-#include "domains/items/item_location.h"
-#include "domains/map/line.h"
-#include "scripting/lua_platform/lua_platform_bindings_coords.h"
-#include "scripting/lua_platform/lua_platform_bindings_values.h"
-#include "scripting/lua_platform/lua_platform_handle.h"
-#include "scripting/lua_platform/lua_platform_missions.h"
-#include "scripting/lua_platform/lua_platform_npc_services.h"
-#include "scripting/lua_platform/lua_platform_runtime.h"
-#include "domains/map/map.h"
-#include "domains/systems/messages.h"
-#include "domains/missions/mission.h"
-#include "domains/missions/mission_companion.h"
-#include "domains/npc/npc.h"
-#include "domains/npc/npc_class.h"
-#include "domains/npc/npctalk.h"
-#include "domains/npc/npctalk_rules.h"
-#include "domains/systems/overmapbuffer.h"
-#include "domains/dialogue/talker_npc.h"
-#include "domains/systems/translations.h"
-#include "domains/game/viewer.h"
+#include "domains/items/auto_pickup.h" // IWYU pragma: export
+#include "domains/camp/basecamp.h" // IWYU pragma: export
+#include "domains/systems/calendar.h" // IWYU pragma: export
+#include "domains/systems/coordinates.h" // IWYU pragma: export
+#include "domains/creatures/creature_tracker.h" // IWYU pragma: export
+#include "domains/npc/faction.h" // IWYU pragma: export
+#include "domains/systems/game_constants.h" // IWYU pragma: export
+#include "item.h" // IWYU pragma: export
+#include "domains/items/item_location.h" // IWYU pragma: export
+#include "domains/map/line.h" // IWYU pragma: export
+#include "scripting/lua_platform/lua_platform_bindings_coords.h" // IWYU pragma: export
+#include "scripting/lua_platform/lua_platform_bindings_values.h" // IWYU pragma: export
+#include "scripting/lua_platform/lua_platform_handle.h" // IWYU pragma: export
+#include "scripting/lua_platform/lua_platform_missions.h" // IWYU pragma: export
+#include "scripting/lua_platform/lua_platform_npc_services.h" // IWYU pragma: export
+#include "scripting/lua_platform/lua_platform_runtime.h" // IWYU pragma: export
+#include "domains/map/map.h" // IWYU pragma: export
+#include "domains/systems/messages.h" // IWYU pragma: export
+#include "domains/missions/mission.h" // IWYU pragma: export
+#include "domains/missions/mission_companion.h" // IWYU pragma: export
+#include "domains/npc/npc.h" // IWYU pragma: export
+#include "domains/npc/npc_class.h" // IWYU pragma: export
+#include "domains/npc/npctalk.h" // IWYU pragma: export
+#include "domains/npc/npctalk_rules.h" // IWYU pragma: export
+#include "domains/systems/overmapbuffer.h" // IWYU pragma: export
+#include "domains/dialogue/talker_npc.h" // IWYU pragma: export
+#include "domains/systems/translations.h" // IWYU pragma: export
+#include "domains/game/viewer.h" // IWYU pragma: export
 
 namespace cata::lua_platform::npcs_detail
 {

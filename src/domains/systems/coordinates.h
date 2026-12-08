@@ -419,7 +419,7 @@ class coord_point_ib : public coord_point_ob<Point, Origin, Scale>
 
 } // namespace coords
 
-#include "domains/systems/coordinates_hdr_projection.h"
-#include "domains/systems/coordinates_hdr_algorithms.h"
+#include "domains/systems/coordinates_hdr_projection.h" // IWYU pragma: export
+#include "domains/systems/coordinates_hdr_algorithms.h" // IWYU pragma: export
 
 #endif // CATA_SRC_COORDINATES_H

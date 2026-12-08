@@ -3,18 +3,9 @@
 #include "domains/systems/enums.h"
 #include "domains/dialogue/talker.h"
 #include "domains/systems/type_id.h"
-#include <algorithm>
-#include <bitset>
 #include <cmath>
-#include <cstddef>
-#include <functional>
-#include <list>
-#include <map>
 #include <memory>
 #include <optional>
-#include <set>
-#include <tuple>
-#include <unordered_set>
 #include <utility>
 
 #include "domains/character/addiction.h"
@@ -23,9 +14,7 @@
 #include "domains/systems/cata_assert.h"
 #include "domains/systems/cata_utility.h"
 #include "domains/character/character_attire.h"
-#include "domains/character/character_id.h"
 #include "domains/character/character_martial_arts.h"
-#include "domains/systems/coordinates.h"
 #include "domains/creatures/creature.h"
 #include "domains/combat/damage.h"
 #include "domains/systems/debug.h"
@@ -40,17 +29,14 @@
 #include "domains/systems/magic_enchantment.h"
 #include "core/map_fwd.h"
 #include "domains/character/martialarts.h"
-#include "domains/systems/math_parser_diag_value.h"
 #include "domains/systems/messages.h"
 #include "domains/creatures/monster.h"
 #include "domains/creatures/mtype.h"
 #include "domains/npc/npctalk.h"
 #include "domains/npc/npctrade.h"
 #include "domains/systems/output_text.h"
-#include "domains/character/pimpl.h"
 #include "activities/player_activity.h"
 #include "domains/character/proficiency.h"
-#include "domains/systems/ret_val.h"
 #include "domains/character/skill.h"
 #include "domains/systems/string_formatter.h"
 #include "domains/dialogue/talker_character.h"

@@ -18,7 +18,7 @@
 #include "domains/systems/enums.h"
 #include "domains/systems/flexbuffer_json.h"
 #include "domains/items/item_pocket.h"
-#include "domains/items/itype_hdr_slots_base.h"
+#include "domains/items/itype_hdr_slots_base.h" // IWYU pragma: export
 #include "domains/character/proficiency.h"
 #include "domains/systems/translation.h"
 #include "domains/systems/type_id.h"

@@ -4,7 +4,6 @@
 #include "domains/systems/debug.h"
 #include "domains/systems/flexbuffer_json.h"
 #include "domains/items/item_pocket.h"
-#include "domains/systems/json.h"
 #include "domains/character/char_inventory_ops.h"
 
 void contents_change_handler::add_unsealed( const item_location &loc )

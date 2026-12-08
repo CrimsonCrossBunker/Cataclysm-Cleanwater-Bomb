@@ -15,7 +15,6 @@
 #include "domains/systems/debug.h"
 #include "domains/systems/flexbuffer_json.h"
 #include "domains/systems/generic_factory.h"
-#include "domains/systems/json.h"
 #include "sim/scripting/domain_content_registries.h"
 #include "domains/systems/rng.h"
 

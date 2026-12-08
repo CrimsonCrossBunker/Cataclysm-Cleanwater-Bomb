@@ -1,5 +1,4 @@
 #include <initializer_list>
-#include <string>
 
 #include "domains/systems/lang_stats.h"
 

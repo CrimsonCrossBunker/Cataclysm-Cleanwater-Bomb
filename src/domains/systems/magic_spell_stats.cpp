@@ -2,7 +2,6 @@
 #include "domains/systems/systems_internal.h"
 
 
-#include "domains/character/body_part_set.h"
 #include "domains/systems/coordinates.h"
 #include "domains/dialogue/dialogue_helpers.h"
 #include "domains/systems/enum_bitset.h"
@@ -11,46 +10,31 @@
 #include "domains/systems/type_id.h"
 #include <algorithm>
 #include <cmath>
-#include <cstdint>
 #include <cstdlib>
-#include <cstring>
-#include <limits>
 #include <map>
 #include <memory>
 #include <optional>
-#include <ostream>
 #include <set>
-#include <utility>
 #include <vector>
 
 #include "domains/character/bodypart.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_utility.h"
-#include "domains/systems/catacharset.h"
-#include "domains/character/character_id.h"
 #include "domains/systems/color.h"
-#include "domains/dialogue/condition.h"
 #include "domains/creatures/creature.h"
 #include "domains/creatures/creature_tracker.h"
 #include "domains/combat/damage.h"
 #include "domains/systems/debug.h"
 #include "domains/dialogue/dialogue.h"
-#include "domains/systems/enum_conversions.h"
 #include "domains/systems/enums.h"
-#include "domains/systems/event.h"
 #include "domains/systems/event_bus.h"
 #include "domains/map/field.h"
-#include "domains/systems/flexbuffer_json.h"
-#include "domains/systems/game_constants.h"
 #include "domains/systems/generic_factory.h"
 #include "sim/world/world_runtime.h"
-#include "domains/systems/input_enums.h"
 #include "domains/items/inventory.h"
-#include "domains/systems/json.h"
 #include "domains/systems/localized_comparator.h"
 #include "domains/systems/magic_enchantment.h"
 #include "domains/map/map_query_ops.h"
-#include "domains/map/map_iterator.h"
 #include "domains/systems/math_parser_jmath.h"
 #include "domains/systems/messages.h"
 #include "domains/creatures/mongroup.h"
@@ -58,8 +42,6 @@
 #include "domains/creatures/mtype.h"
 #include "domains/character/mutation.h"
 #include "domains/npc/npc_attack.h"
-#include "domains/character/pimpl.h"
-#include "domains/map/point.h"
 #include "domains/combat/projectile.h"
 #include "domains/combat/ranged.h"
 #include "domains/crafting/requirements.h"
@@ -69,11 +51,8 @@
 #include "domains/systems/string_formatter.h"
 #include "domains/dialogue/talker.h"
 #include "domains/crafting/temp_crafting_inventory.h"
-#include "domains/systems/text.h"
 #include "domains/systems/text_snippets.h"
 #include "domains/systems/translations.h"
-#include "domains/systems/units.h"
-#include "domains/character/vitamin.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_crafting_ops.h"

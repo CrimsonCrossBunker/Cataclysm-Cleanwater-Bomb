@@ -31,6 +31,7 @@
 
 #include "cata_catch.h"
 #include "domains/dialogue/condition.h"
+#include "game.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "scripting/lua_platform/lua_platform_sol.h"
 #include "lua_platform_test_support.h"
@@ -44,7 +45,7 @@ TEST_CASE( "lua_platform_camp_handles_reject_replacement_and_removal",
     const cata::lua_platform::game_handle_runtime_owner_ptr owner =
         cata::lua_platform::make_game_handle_runtime_owner();
     const cata::lua_platform::game_handle_runtime runtime( owner, 61 );
-    basecamp original( "Platform Camp", tripoint_abs_omt{ 10, 10, 0 } );
+    basecamp original( "Platform Camp", tripoint_abs_omt{ 10, 10, 0 }, &g->runtime() );
     cata::lua_platform::register_camp_handle_identity( original );
     const cata::lua_platform::game_handle original_handle =
         cata::lua_platform::game_handle::from_camp( original, {}, runtime, 12 );
@@ -54,7 +55,7 @@ TEST_CASE( "lua_platform_camp_handles_reject_replacement_and_removal",
            static_cast<std::int64_t>( original.platform_id() ) );
     CHECK_FALSE( original_handle.validation_error( runtime, 12 ) );
 
-    basecamp replacement( "Replacement Camp", tripoint_abs_omt{ 10, 10, 0 } );
+    basecamp replacement( "Replacement Camp", tripoint_abs_omt{ 10, 10, 0 }, &g->runtime() );
     replacement.set_platform_id( original.platform_id() );
     cata::lua_platform::register_camp_handle_identity( replacement );
     const std::optional<cata::lua_platform::game_handle_error> replaced =
@@ -82,7 +83,7 @@ TEST_CASE( "lua_platform_camp_handles_bind_runtime_and_world_generation",
     const cata::lua_platform::game_handle_runtime runtime( owner, 62 );
     const cata::lua_platform::game_handle_runtime other_runtime( other_owner, 62 );
     const cata::lua_platform::game_handle_runtime newer_runtime( owner, 63 );
-    basecamp camp( "Generation Camp", tripoint_abs_omt{ 11, 11, 0 } );
+    basecamp camp( "Generation Camp", tripoint_abs_omt{ 11, 11, 0 }, &g->runtime() );
     cata::lua_platform::register_camp_handle_identity( camp );
     const cata::lua_platform::game_handle handle =
         cata::lua_platform::game_handle::from_camp( camp, {}, runtime, 13 );
@@ -103,7 +104,7 @@ TEST_CASE( "lua_platform_camp_handles_bind_runtime_and_world_generation",
 TEST_CASE( "lua_platform_camp_assignment_preflight_is_exact_and_atomic",
            "[lua][platform][camp]" )
 {
-    basecamp camp( "Assignment Camp", tripoint_abs_omt{ 12, 12, 0 } );
+    basecamp camp( "Assignment Camp", tripoint_abs_omt{ 12, 12, 0 }, &g->runtime() );
     CHECK( camp.exact_worker_count() == 0 );
     CHECK_FALSE( camp.assign_exact_worker( nullptr ) );
     CHECK( camp.exact_worker_count() == 0 );
@@ -138,7 +139,7 @@ TEST_CASE( "lua_platform_camp_api_requires_explicit_manager_and_handles",
     const cata::lua_platform::game_handle_runtime_owner_ptr owner =
         cata::lua_platform::make_game_handle_runtime_owner();
     const cata::lua_platform::game_handle_runtime runtime( owner, 64 );
-    basecamp camp( "API Camp", tripoint_abs_omt{ 13, 13, 0 } );
+    basecamp camp( "API Camp", tripoint_abs_omt{ 13, 13, 0 }, &g->runtime() );
     cata::lua_platform::register_camp_handle_identity( camp );
     const cata::lua_platform::game_handle camp_handle =
         cata::lua_platform::game_handle::from_camp( camp, {}, runtime, 15 );
@@ -220,7 +221,10 @@ TEST_CASE( "lua_platform_player_owned_camp_query_matches_native_condition",
     []() {}, []() {} );
 
     const conditional_t native_condition( "u_has_camp" );
-    const dialogue conversation( get_talker_for( player ), get_talker_for( player ) );
+    dialogue conversation( get_talker_for( player ), get_talker_for( player ) );
+    if( g != nullptr ) {
+        conversation.bind_world( &g->runtime() );
+    }
     const sol::protected_function query = services["camps"]["has_player_owned_camp"];
     const auto compare_with_native = [&]() {
         const bool native_result = native_condition( conversation );
@@ -249,7 +253,7 @@ TEST_CASE( "lua_platform_camp_write_gate_precedes_camp_resolution",
     const cata::lua_platform::game_handle_runtime_owner_ptr owner =
         cata::lua_platform::make_game_handle_runtime_owner();
     const cata::lua_platform::game_handle_runtime runtime( owner, 65 );
-    basecamp camp( "Write Gate Camp", tripoint_abs_omt{ 14, 14, 0 } );
+    basecamp camp( "Write Gate Camp", tripoint_abs_omt{ 14, 14, 0 }, &g->runtime() );
     cata::lua_platform::register_camp_handle_identity( camp );
     const cata::lua_platform::game_handle camp_handle =
         cata::lua_platform::game_handle::from_camp( camp, {}, runtime, 16 );
@@ -330,7 +334,7 @@ TEST_CASE( "lua_platform_camp_resource_keys_reject_ambiguous_duplicates",
 TEST_CASE( "lua_platform_camp_resource_batch_preflight_is_atomic",
            "[lua][platform][camp][resources]" )
 {
-    basecamp camp( "Resource Camp", tripoint_abs_omt{ 15, 15, 0 } );
+    basecamp camp( "Resource Camp", tripoint_abs_omt{ 15, 15, 0 }, &g->runtime() );
     std::vector<basecamp_resource> before;
     std::string error;
     REQUIRE( camp.platform_resource_snapshot( before, error ) );
@@ -380,7 +384,7 @@ TEST_CASE( "lua_platform_camp_inventory_exposes_only_explicit_storage_holders",
     const cata::lua_platform::game_handle_runtime_owner_ptr owner =
         cata::lua_platform::make_game_handle_runtime_owner();
     const cata::lua_platform::game_handle_runtime runtime( owner, 66 );
-    basecamp camp( "Storage Camp", tripoint_abs_omt{ 16, 16, 0 } );
+    basecamp camp( "Storage Camp", tripoint_abs_omt{ 16, 16, 0 }, &g->runtime() );
     cata::lua_platform::register_camp_handle_identity( camp );
     const cata::lua_platform::game_handle camp_handle =
         cata::lua_platform::game_handle::from_camp( camp, {}, runtime, 17 );
@@ -416,7 +420,7 @@ TEST_CASE( "lua_platform_camp_food_mutations_enter_the_write_gate_first",
     const cata::lua_platform::game_handle_runtime_owner_ptr owner =
         cata::lua_platform::make_game_handle_runtime_owner();
     const cata::lua_platform::game_handle_runtime runtime( owner, 67 );
-    basecamp camp( "Food Camp", tripoint_abs_omt{ 17, 17, 0 } );
+    basecamp camp( "Food Camp", tripoint_abs_omt{ 17, 17, 0 }, &g->runtime() );
     cata::lua_platform::register_camp_handle_identity( camp );
     const cata::lua_platform::game_handle camp_handle =
         cata::lua_platform::game_handle::from_camp( camp, {}, runtime, 18 );

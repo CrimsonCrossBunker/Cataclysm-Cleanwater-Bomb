@@ -7,7 +7,6 @@
 #include "domains/systems/cata_scope_helpers.h"
 #include "domains/items/item_location.h"
 #include "domains/items/item_uid.h"
-#include "domains/systems/json.h"
 #include "sim/world/choice_session.h"
 #include "domains/map/map.h"
 #include "domains/npc/npc.h"

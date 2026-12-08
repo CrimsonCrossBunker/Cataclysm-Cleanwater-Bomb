@@ -2,17 +2,17 @@
 #ifndef CATA_SRC_SCRIPTING_LUA_PLATFORM_VARIABLES_VARIABLES_INTERNAL_H
 #define CATA_SRC_SCRIPTING_LUA_PLATFORM_VARIABLES_VARIABLES_INTERNAL_H
 
-#include <cstddef>
-#include <functional>
-#include <memory>
-#include <optional>
-#include <string>
-#include <string_view>
+#include <cstddef> // IWYU pragma: export
+#include <functional> // IWYU pragma: export
+#include <memory> // IWYU pragma: export
+#include <optional> // IWYU pragma: export
+#include <string> // IWYU pragma: export
+#include <string_view> // IWYU pragma: export
 
-#include "scripting/lua_platform/lua_platform_handle.h"
-#include "scripting/lua_platform/lua_platform_sol.h"
-#include "domains/systems/math_parser_diag_value.h"
-#include "domains/dialogue/talker.h"
+#include "scripting/lua_platform/lua_platform_handle.h" // IWYU pragma: export
+#include "scripting/lua_platform/lua_platform_sol.h" // IWYU pragma: export
+#include "domains/systems/math_parser_diag_value.h" // IWYU pragma: export
+#include "domains/dialogue/talker.h" // IWYU pragma: export
 
 class item;
 

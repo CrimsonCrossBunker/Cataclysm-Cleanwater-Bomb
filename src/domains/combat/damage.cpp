@@ -6,9 +6,6 @@
 #include "domains/systems/type_id.h"
 #include <algorithm>
 #include <map>
-#include <memory>
-#include <numeric>
-#include "domains/systems/safe_reference.h"
 #include <string>
 #include <utility>
 #include "domains/character/bodypart.h"
@@ -18,7 +15,6 @@
 #include "domains/dialogue/dialogue.h"
 #include "domains/systems/flexbuffer_json.h"
 #include "domains/systems/generic_factory.h"
-#include "domains/systems/json.h"
 #include "sim/scripting/domain_content_registries.h"
 #include "sim/scripting/domain_script_port.h"
 #include "sim/world/world_runtime.h"
@@ -26,7 +22,6 @@
 #include "domains/creatures/mtype.h"
 #include "domains/character/subbodypart.h"
 #include "domains/dialogue/talker.h"
-#include "domains/systems/units.h"
 
 static std::map<damage_info_order::info_type, std::vector<damage_info_order>> sorted_order_lists;
 

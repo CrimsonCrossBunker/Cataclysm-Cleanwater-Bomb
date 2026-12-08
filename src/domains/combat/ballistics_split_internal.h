@@ -2,11 +2,11 @@
 #ifndef CATA_SRC_BALLISTICS_SPLIT_INTERNAL_H
 #define CATA_SRC_BALLISTICS_SPLIT_INTERNAL_H
 
-#include <cstddef>
-#include <set>
+#include <cstddef> // IWYU pragma: export
+#include <set> // IWYU pragma: export
 
-#include "domains/systems/coordinates.h"
-#include "domains/systems/type_id.h"
+#include "domains/systems/coordinates.h" // IWYU pragma: export
+#include "domains/systems/type_id.h" // IWYU pragma: export
 #include "domains/character/character.h" // IWYU pragma: export
 #include "item.h" // IWYU pragma: export
 #include "domains/map/map.h" // IWYU pragma: export

@@ -1,16 +1,13 @@
 #include <algorithm>
 #include <array>
-#include <bitset>
 #include <cmath>
 #include <cstddef>
-#include <functional>
 #include <list>
 #include <map>
 #include <memory>
 #include <optional>
 #include <queue>
 #include <set>
-#include <string>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -32,13 +29,11 @@
 #include "domains/systems/enums.h"
 #include "domains/map/field.h"
 #include "domains/map/field_type.h"
-#include "domains/map/fire.h"
 #include "domains/creatures/fungal_effects.h"
 #include "domains/items/itype.h"
 #include "domains/map/map_field.h"
 #include "sim/world/world_runtime.h"
 #include "sim/map/field_rule_registry.h"
-#include "domains/map/map_iterator.h"
 #include "domains/map/map_scale_constants.h"
 #include "domains/map/map_simulation_regions.h"
 #include "domains/map/mapdata.h"
@@ -54,7 +49,6 @@
 #include "domains/systems/rng.h"
 #include "domains/creatures/scent_block.h"
 #include "domains/creatures/scent_map.h"
-#include "domains/systems/string_formatter.h"
 #include "domains/map/submap.h"
 #include "domains/dialogue/talker.h"
 #include "domains/combat/teleport.h"
@@ -74,7 +68,6 @@
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/map/map_vision_ops.h"
 #include "domains/map/map_world_ops.h"
-#include "domains/vehicles/vehicle_collision.h"
 
 #include "domains/map/map_field_split_internal.h"
 

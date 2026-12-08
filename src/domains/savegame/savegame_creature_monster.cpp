@@ -1,6 +1,5 @@
 #include "domains/savegame/savegame_internal.h"
 
-#include <algorithm>
 #include <cstdint>
 #include <map>
 #include <optional>
@@ -22,10 +21,8 @@
 #include "domains/game/world_ops.h"
 #include "domains/savegame/savegame.h"
 #include "domains/items/itype.h"
-#include "domains/systems/json.h"
 #include "domains/map/map_query_ops.h"
 #include "domains/creatures/mattack_common.h"
-#include "domains/systems/memory_fast.h"
 #include "domains/missions/mission.h"
 #include "domains/creatures/monster.h"
 #include "domains/character/morale.h"
@@ -34,8 +31,6 @@
 #include "domains/map/point.h"
 #include "domains/dialogue/talker.h"
 #include "domains/systems/type_id.h"
-#include "domains/systems/units.h"
-#include "domains/systems/units_utility.h"
 #include "domains/systems/value_ptr.h"
 #include "sim/world/world_runtime.h"
 #include "domains/systems/global_vars.h"

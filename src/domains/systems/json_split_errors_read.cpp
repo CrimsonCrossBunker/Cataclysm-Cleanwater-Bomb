@@ -1,4 +1,3 @@
-#include "domains/systems/json.h"
 #include "domains/systems/json_split_internal.h"
 
 #include <algorithm>
@@ -15,7 +14,6 @@
 
 #include "domains/systems/cached_options.h"
 #include "domains/systems/cata_scope_helpers.h"
-#include "domains/systems/cata_utility.h"
 #include "domains/systems/debug.h"
 #include "domains/systems/output_text.h"
 #include "domains/systems/wcwidth.h"

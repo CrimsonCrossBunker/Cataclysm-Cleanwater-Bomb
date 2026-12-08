@@ -30,8 +30,6 @@
 #include "domains/systems/json_loader_buffer.h"
 #include "domains/map/map_query_ops.h"
 #include "domains/map/map_storage_context.h"
-#include "domains/systems/output_text.h"
-#include "domains/worldgen/overmap_types.h"
 #include "domains/systems/overmapbuffer.h"
 #include "domains/systems/path_info.h"
 #include "sim/prompts/gameplay_prompt_port.h"
@@ -39,7 +37,7 @@
 #include "domains/map/point.h"
 #include "domains/systems/profiling.h"
 #include "domains/savegame/savegame.h"
-#include "domains/systems/std_hash_fs_path.h"
+#include "domains/systems/std_hash_fs_path.h" // IWYU pragma: keep
 #include "domains/systems/string_formatter.h"
 #include "domains/map/submap.h"
 #include "domains/map/submap_prefetch.h"

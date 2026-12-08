@@ -168,13 +168,13 @@ std::optional<game_handle_error> verify_post_stage_trade_state(
             "faction_changed", "The quoted faction pricing inputs changed"
         };
     }
-    if( trade_debt_generation( *post_seller, *post_buyer ) !=
+    if( trade_debt_generation( post_seller_npc, post_buyer_npc ) !=
         snapshot.debt_generation ) {
         return game_handle_error{
             "debt_changed", "The quoted debt inputs changed during Item commit"
         };
     }
-    if( trade_opinion_generation( *post_seller, *post_buyer ) !=
+    if( trade_opinion_generation( post_seller_npc, post_buyer_npc ) !=
         snapshot.opinion_generation ) {
         return game_handle_error{
             "opinion_changed", "The quoted NPC opinion inputs changed during Item commit"
@@ -260,16 +260,18 @@ sol::table publish_committed_trade(
 std::optional<game_handle_error> populate_quote_lines(
     const std::vector<trade_line_input> &input_lines,
     const trade_quote_options &options,
-    Character &seller, Character &buyer,
+    const trade_resolved_parties &parties,
     const game_handle_runtime &runtime, const std::size_t world_generation,
     trade_quote_token::state &snapshot,
     std::optional<std::size_t> &error_line_index )
 {
+    Character &seller = parties.seller;
+    Character &buyer = parties.buyer;
     std::set<std::int64_t> seen_uids;
     std::set<std::int64_t> ancestor_uids;
     std::uint64_t pricing_generation = 1469598103934665603ULL;
-    hash_trade_npc_inputs( pricing_generation, seller );
-    hash_trade_npc_inputs( pricing_generation, buyer );
+    hash_trade_npc_inputs( pricing_generation, seller, parties.seller_npc );
+    hash_trade_npc_inputs( pricing_generation, buyer, parties.buyer_npc );
     for( std::size_t index = 0; index < input_lines.size(); ++index ) {
         const trade_line_input &input = input_lines[index];
         item *entry = nullptr;
@@ -346,8 +348,10 @@ std::optional<game_handle_error> populate_quote_lines(
     snapshot.net = snapshot.seller_to_buyer_total - snapshot.buyer_to_seller_total;
     snapshot.pricing_generation = pricing_generation;
     snapshot.faction_generation = trade_faction_generation( seller, buyer );
-    snapshot.debt_generation = trade_debt_generation( seller, buyer );
-    snapshot.opinion_generation = trade_opinion_generation( seller, buyer );
+    snapshot.debt_generation =
+        trade_debt_generation( parties.seller_npc, parties.buyer_npc );
+    snapshot.opinion_generation =
+        trade_opinion_generation( parties.seller_npc, parties.buyer_npc );
     return std::nullopt;
 }
 
@@ -516,7 +520,7 @@ sol::table quote_trade(
         }
         double price = 0;
         const trade_line_input &line = input_lines.front();
-        if( const auto offer_error = bind_allowance_offer( *seller, *buyer, line.item, line.direction,
+        if( const auto offer_error = bind_allowance_offer( seller_npc, *buyer, line.item, line.direction,
             line.quantity, runtime, world_generation, price ) ) {
             return make_game_error_result( state, *offer_error );
         }
@@ -550,7 +554,9 @@ sol::table quote_trade(
 
     std::optional<std::size_t> error_line_index;
     if( const std::optional<game_handle_error> line_error = populate_quote_lines(
-            input_lines, options, *seller, *buyer, runtime, world_generation,
+            input_lines, options,
+            trade_resolved_parties{ *seller, *buyer, seller_npc, buyer_npc },
+            runtime, world_generation,
             *snapshot, error_line_index ) ) {
         return error_line_index ? trade_error_result( state, *line_error, *error_line_index )
                : make_game_error_result( state, *line_error );

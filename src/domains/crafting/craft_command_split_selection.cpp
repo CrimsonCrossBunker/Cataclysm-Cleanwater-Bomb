@@ -6,24 +6,17 @@
 #include <cstdint>
 #include <cstdlib>
 #include <functional>
-#include <limits>
-#include <list>
 #include <map>
 #include <optional>
-#include <string>
 #include <utility>
 #include <vector>
 
-#include "activities/activity_actor_definitions.h"
 #include "domains/systems/cached_options.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_assert.h"
-#include "domains/systems/cata_scope_helpers.h"
 #include "domains/crafting/crafting.h"
 #include "domains/crafting/crafting_enums.h"
 #include "domains/systems/debug.h"
-#include "domains/systems/enum_conversions.h"
-#include "domains/systems/enum_traits.h"
 #include "domains/items/flag.h"
 #include "domains/systems/flexbuffer_json.h"
 #include "domains/items/item_components.h"
@@ -31,21 +24,14 @@
 #include "domains/items/item_location.h"
 #include "domains/items/item_pocket.h"
 #include "domains/items/itype.h"
-#include "domains/systems/json.h"
 #include "sim/world/world_runtime.h"
-#include "domains/map/line.h"
-#include "domains/map/map_iterator.h"
-#include "domains/systems/output_text.h"
-#include "domains/items/pocket_type.h"
 #include "domains/crafting/recipe.h"
 #include "domains/crafting/requirements.h"
-#include "domains/systems/ret_val.h"
 #include "domains/systems/rng.h"
 #include "domains/crafting/temp_crafting_inventory.h"
 #include "domains/systems/translations.h"
 #include "domains/systems/type_id.h"
 #include "domains/character/world_ui_session.h"
-#include "domains/systems/units.h"
 #include "domains/items/visitable.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/worldgen/weather.h"
@@ -387,6 +373,7 @@ std::optional<craft_command> craft_command::from_selection( Character &who, cons
             return std::nullopt;
         }
         command.placement = static_cast<craft_placement>( selected );
+        command.owned_start = true;
         command.allow_nonempty = start.get_bool( "allow_nonempty", false );
         command.allow_spoilage = start.get_bool( "allow_spoilage", false );
         start.read( "weapon", command.start_weapon );

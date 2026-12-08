@@ -4,88 +4,88 @@
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
-#include "scripting/lua_platform/lua_platform_creatures.h"
-#include "scripting/lua_platform/lua_platform_values.h"
+#include "scripting/lua_platform/lua_platform_creatures.h" // IWYU pragma: export
+#include "scripting/lua_platform/lua_platform_values.h" // IWYU pragma: export
 
-#include "domains/character/character_attire.h"
-#include "domains/character/character_id.h"
-#include "domains/systems/enum_traits.h"
-#include "domains/systems/enums.h"
-#include "domains/items/item_location.h"
+#include "domains/character/character_attire.h" // IWYU pragma: export
+#include "domains/character/character_id.h" // IWYU pragma: export
+#include "domains/systems/enum_traits.h" // IWYU pragma: export
+#include "domains/systems/enums.h" // IWYU pragma: export
+#include "domains/items/item_location.h" // IWYU pragma: export
 extern "C" {
-#include <lua.h>
+#include <lua.h> // IWYU pragma: export
 }
-#include "domains/map/map_scale_constants.h"
-#include "domains/creatures/monster_uid.h"
-#include "domains/character/pimpl.h"
-#include "activities/player_activity.h"
-#include "domains/map/point.h"
-#include "domains/systems/type_id.h"
-#include "domains/systems/value_ptr.h"
-#include <algorithm>
-#include <array>
-#include <bitset>
-#include <cmath>
-#include <cstddef>
-#include <cstdint>
-#include <initializer_list>
-#include <limits>
-#include <list>
-#include <map>
-#include <memory>
-#include <optional>
-#include <set>
-#include <stdexcept>
-#include <string>
-#include <string_view>
-#include <unordered_map>
-#include <utility>
-#include <vector>
+#include "domains/map/map_scale_constants.h" // IWYU pragma: export
+#include "domains/creatures/monster_uid.h" // IWYU pragma: export
+#include "domains/character/pimpl.h" // IWYU pragma: export
+#include "activities/player_activity.h" // IWYU pragma: export
+#include "domains/map/point.h" // IWYU pragma: export
+#include "domains/systems/type_id.h" // IWYU pragma: export
+#include "domains/systems/value_ptr.h" // IWYU pragma: export
+#include <algorithm> // IWYU pragma: export
+#include <array> // IWYU pragma: export
+#include <bitset> // IWYU pragma: export
+#include <cmath> // IWYU pragma: export
+#include <cstddef> // IWYU pragma: export
+#include <cstdint> // IWYU pragma: export
+#include <initializer_list> // IWYU pragma: export
+#include <limits> // IWYU pragma: export
+#include <list> // IWYU pragma: export
+#include <map> // IWYU pragma: export
+#include <memory> // IWYU pragma: export
+#include <optional> // IWYU pragma: export
+#include <set> // IWYU pragma: export
+#include <stdexcept> // IWYU pragma: export
+#include <string> // IWYU pragma: export
+#include <string_view> // IWYU pragma: export
+#include <unordered_map> // IWYU pragma: export
+#include <utility> // IWYU pragma: export
+#include <vector> // IWYU pragma: export
 
-#include "domains/character/bodypart.h"
-#include "domains/systems/calendar.h"
-#include "domains/character/character.h"
-#include "domains/systems/coordinates.h"
-#include "domains/creatures/creature.h"
-#include "domains/creatures/creature_tracker.h"
-#include "domains/combat/damage.h"
-#include "domains/systems/enum_conversions.h"
-#include "domains/combat/explosion.h"
-#include "domains/npc/faction.h"
-#include "domains/items/gun_mode.h"
-#include "sim/world/world_runtime.h"
-#include "sim/world/world_sim_ops.h"
-#include "item.h"
-#include "domains/items/itype.h"
-#include "scripting/lua_platform/lua_platform_bindings_coords.h"
-#include "scripting/lua_platform/lua_platform_bindings_values.h"
-#include "scripting/lua_platform/lua_platform_handle.h"
-#include "scripting/lua_platform/lua_platform_items.h"
-#include "domains/systems/magic.h"
-#include "domains/systems/magic_enchantment.h"
-#include "domains/character/martialarts.h"
-#include "domains/map/map.h"
-#include "domains/systems/memorial_logger.h"
-#include "domains/systems/memory_fast.h"
-#include "domains/creatures/mongroup.h"
-#include "domains/creatures/monster.h"
-#include "domains/npc/npctalk.h"
-#include "domains/movement/move_mode.h"
-#include "domains/creatures/mtype.h"
-#include "domains/npc/npc.h"
-#include "domains/systems/overmapbuffer.h"
-#include "domains/systems/profession.h"
-#include "domains/systems/rng.h"
-#include "domains/systems/safe_reference.h"
-#include "domains/dialogue/talker_character.h"
-#include "domains/dialogue/talker_topic.h"
-#include "domains/systems/translation.h"
-#include "domains/systems/units.h"
-#include "domains/vehicles/vehicle.h"
-#include "domains/vehicles/vpart_position.h"
-#include "domains/worldgen/weather.h"
-#include "domains/systems/widget.h"
-#include "domains/game/viewer.h"
+#include "domains/character/bodypart.h" // IWYU pragma: export
+#include "domains/systems/calendar.h" // IWYU pragma: export
+#include "domains/character/character.h" // IWYU pragma: export
+#include "domains/systems/coordinates.h" // IWYU pragma: export
+#include "domains/creatures/creature.h" // IWYU pragma: export
+#include "domains/creatures/creature_tracker.h" // IWYU pragma: export
+#include "domains/combat/damage.h" // IWYU pragma: export
+#include "domains/systems/enum_conversions.h" // IWYU pragma: export
+#include "domains/combat/explosion.h" // IWYU pragma: export
+#include "domains/npc/faction.h" // IWYU pragma: export
+#include "domains/items/gun_mode.h" // IWYU pragma: export
+#include "sim/world/world_runtime.h" // IWYU pragma: export
+#include "sim/world/world_sim_ops.h" // IWYU pragma: export
+#include "item.h" // IWYU pragma: export
+#include "domains/items/itype.h" // IWYU pragma: export
+#include "scripting/lua_platform/lua_platform_bindings_coords.h" // IWYU pragma: export
+#include "scripting/lua_platform/lua_platform_bindings_values.h" // IWYU pragma: export
+#include "scripting/lua_platform/lua_platform_handle.h" // IWYU pragma: export
+#include "scripting/lua_platform/lua_platform_items.h" // IWYU pragma: export
+#include "domains/systems/magic.h" // IWYU pragma: export
+#include "domains/systems/magic_enchantment.h" // IWYU pragma: export
+#include "domains/character/martialarts.h" // IWYU pragma: export
+#include "domains/map/map.h" // IWYU pragma: export
+#include "domains/systems/memorial_logger.h" // IWYU pragma: export
+#include "domains/systems/memory_fast.h" // IWYU pragma: export
+#include "domains/creatures/mongroup.h" // IWYU pragma: export
+#include "domains/creatures/monster.h" // IWYU pragma: export
+#include "domains/npc/npctalk.h" // IWYU pragma: export
+#include "domains/movement/move_mode.h" // IWYU pragma: export
+#include "domains/creatures/mtype.h" // IWYU pragma: export
+#include "domains/npc/npc.h" // IWYU pragma: export
+#include "domains/systems/overmapbuffer.h" // IWYU pragma: export
+#include "domains/systems/profession.h" // IWYU pragma: export
+#include "domains/systems/rng.h" // IWYU pragma: export
+#include "domains/systems/safe_reference.h" // IWYU pragma: export
+#include "domains/dialogue/talker_character.h" // IWYU pragma: export
+#include "domains/dialogue/talker_topic.h" // IWYU pragma: export
+#include "domains/systems/translation.h" // IWYU pragma: export
+#include "domains/systems/units.h" // IWYU pragma: export
+#include "domains/vehicles/vehicle.h" // IWYU pragma: export
+#include "domains/vehicles/vpart_position.h" // IWYU pragma: export
+#include "domains/worldgen/weather.h" // IWYU pragma: export
+#include "domains/systems/widget.h" // IWYU pragma: export
+#include "domains/game/viewer.h" // IWYU pragma: export
 
 namespace cata::lua_platform::creatures_service_detail
 {

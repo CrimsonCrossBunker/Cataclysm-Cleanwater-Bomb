@@ -52,6 +52,7 @@
 
 #include "domains/systems/calendar.h"
 #include "cata_catch.h"
+#include "game.h"
 #include "domains/items/flag.h"
 #include "domains/systems/global_vars.h"
 #include "scripting/lua_platform/lua_platform_sol.h"
@@ -303,6 +304,9 @@ TEST_CASE( "lua_platform_place_override_matches_native_event_queue_and_range",
                                                  "lua_place_override_native" );
                     } );
                     dialogue conversation;
+                    if( g != nullptr ) {
+                        conversation.bind_world( &g->runtime() );
+                    }
                     native.apply( conversation );
                     REQUIRE( events.get_all().size() == 1 );
                     const time_point expected_when = events.get_all().back().when;
@@ -379,6 +383,9 @@ TEST_CASE( "lua_platform_location_revert_matches_native_queue_and_range",
     get_globals().set_global_value( "lua_platform_revert_source",
                                     project_to<coords::ms>( source ) );
     dialogue conversation( get_talker_for( get_avatar() ), get_talker_for( get_avatar() ) );
+    if( g != nullptr ) {
+        conversation.bind_world( &g->runtime() );
+    }
     const sol::protected_function revert = fixture.services["world"]["schedule_location_revert"];
     REQUIRE( revert.valid() );
     const point_sm_ms sample( 0, 0 );
@@ -600,6 +607,9 @@ TEST_CASE( "lua_platform_location_revert_survives_native_save_and_actualizes",
                                     project_to<coords::ms>( source ) );
     const sol::protected_function revert = fixture.services["world"]["schedule_location_revert"];
     dialogue conversation( get_talker_for( get_avatar() ), get_talker_for( get_avatar() ) );
+    if( g != nullptr ) {
+        conversation.bind_world( &g->runtime() );
+    }
     for( const bool native_authoring : {
              true, false
          } ) {
@@ -832,6 +842,9 @@ TEST_CASE( "lua_platform_location_copy_matches_native_timed_submap_copy",
     get_globals().set_global_value( "lua_platform_copy_source", source_position );
     get_globals().set_global_value( "lua_platform_copy_destination", destination_position );
     dialogue conversation( get_talker_for( get_avatar() ), get_talker_for( get_avatar() ) );
+    if( g != nullptr ) {
+        conversation.bind_world( &g->runtime() );
+    }
     struct parity_case {
         std::string key;
         std::string copy_delay_text;

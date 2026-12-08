@@ -9,26 +9,15 @@
 #include "activities/remote_vehicle_activity.h"
 #include "activities/tool_activity_target.h"
 
-#include "domains/systems/clone_ptr.h"
 #include <algorithm>
 #include <array>
-#include <climits>
-#include <cmath>
 #include <cstdlib>
-#include <exception>
-#include <functional>
 #include <initializer_list>
-#include <iterator>
-#include <list>
 #include <map>
 #include <optional>
-#include <set>
-#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <string_view>
-#include <unordered_map>
-#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -41,8 +30,6 @@
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_assert.h"
 #include "domains/systems/cata_utility.h"
-#include "domains/systems/catacharset.h"
-#include "activities/chopping_activity.h"
 #include "domains/character/character_action_guard.h"
 #include "domains/character/character_id.h"
 #include "domains/character/character_martial_arts.h"
@@ -51,15 +38,12 @@
 #include "domains/crafting/construction.h"
 #include "domains/systems/coordinates.h"
 #include "domains/crafting/crafting.h"
-#include "domains/crafting/crafting_enums.h"
 #include "domains/creatures/creature.h"
 #include "domains/creatures/creature_tracker.h"
-#include "domains/map/cuboid_rectangle.h"
 #include "domains/combat/damage.h"
 #include "domains/systems/debug.h"
 #include "domains/character/effect.h" // for weed_msg
 #include "domains/systems/enums.h"
-#include "domains/systems/event.h"
 #include "domains/systems/event_bus.h"
 #include "domains/combat/explosion.h"
 #include "domains/map/field.h"
@@ -69,28 +53,20 @@
 #include "domains/systems/flexbuffer_json.h"
 #include "activities/hacksaw_activity.h"
 #include "domains/vehicles/vehicle_tool_use.h"
-#include "domains/systems/game_constants.h"
 #include "domains/items/game_inventory.h"
 #include "domains/items/handle_liquid.h"
 #include "domains/iexamine/iexamine.h"
-#include "domains/systems/input_enums.h"
 #include "domains/items/inventory.h"
 #include "domains/items/item_contents.h"
 #include "domains/items/item_location.h"
 #include "domains/items/item_pocket.h"
 #include "domains/items/item_transformation.h"
-#include "domains/items/iteminfo_query.h"
 #include "domains/items/itype.h"
 #include "domains/systems/json.h"
-#include "domains/systems/json_loader.h"
-#include "domains/map/line.h"
 #include "domains/systems/magic_enchantment.h"
-#include "domains/map/map_iterator.h"
-#include "domains/map/map_scale_constants.h"
 #include "domains/map/map_selector.h"
 #include "domains/map/mapdata.h"
 #include "domains/character/martialarts.h"
-#include "domains/systems/memory_fast.h"
 #include "domains/systems/messages.h"
 #include "domains/creatures/mongroup.h"
 #include "domains/creatures/monster.h"
@@ -98,7 +74,6 @@
 #include "domains/character/mutation.h"
 #include "domains/worldgen/omdata.h"
 #include "domains/systems/options.h"
-#include "domains/systems/output_text.h"
 #include "domains/worldgen/overmap.h"
 #include "domains/worldgen/overmap_ui.h"
 #include "domains/systems/overmapbuffer.h"
@@ -110,7 +85,6 @@
 #include "domains/crafting/recipe.h"
 #include "domains/crafting/recipe_dictionary.h"
 #include "domains/crafting/requirements.h"
-#include "domains/systems/ret_val.h"
 #include "domains/systems/rng.h"
 #include "domains/systems/safe_reference.h"
 #include "domains/systems/sounds.h"
@@ -123,7 +97,6 @@
 #include "domains/systems/translation.h"
 #include "domains/systems/translations.h"
 #include "domains/map/trap.h"
-#include "domains/systems/try_parse_integer.h"
 #include "domains/systems/type_id.h"
 #include "domains/systems/units.h"
 #include "domains/systems/units_utility.h"

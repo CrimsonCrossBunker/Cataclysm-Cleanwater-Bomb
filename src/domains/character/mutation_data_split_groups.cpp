@@ -8,7 +8,6 @@
 #include "domains/character/sleep.h"
 #include "domains/systems/translation.h"
 #include "domains/systems/type_id.h"
-#include "domains/systems/units.h"
 #include "domains/systems/value_ptr.h"
 #include <algorithm>
 #include <cstdlib>
@@ -16,29 +15,20 @@
 #include <memory>
 #include <set>
 #include <stdexcept>
-#include <type_traits>
-#include <unordered_map>
 #include <utility>
 #include <vector>
 
-#include "domains/systems/cata_scope_helpers.h"
 #include "domains/systems/color.h"
 #include "domains/dialogue/condition.h"
 #include "domains/systems/debug.h"
-#include "domains/systems/enum_conversions.h"
-#include "domains/systems/enums.h"
 #include "domains/systems/flexbuffer_json.h"
 #include "domains/systems/generic_factory.h"
-#include "domains/systems/json.h"
 #include "domains/systems/localized_comparator.h"
-#include "sim/scripting/domain_content_registries.h"
 #include "domains/systems/magic_enchantment.h"
 #include "domains/systems/memory_fast.h"
 #include "domains/systems/string_formatter.h"
 #include "domains/character/trait_group.h"
 #include "domains/systems/translations.h"
-#include "domains/systems/weighted_list.h"
-#include "domains/systems/rng.h"
 
 #include "domains/character/mutation_data_split_internal.h"
 

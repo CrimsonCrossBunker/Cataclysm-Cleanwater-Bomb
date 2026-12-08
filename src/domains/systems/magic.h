@@ -51,7 +51,7 @@ struct override_parameters;
 } // namespace spell_effect
 template <typename E> struct enum_traits;
 
-#include "domains/systems/magic_hdr_types.h"
+#include "domains/systems/magic_hdr_types.h" // IWYU pragma: export
 
 // NOLINTNEXTLINE(clang-analyzer-optin.performance.Padding)
 class spell_type
@@ -618,6 +618,6 @@ class spell
                 const tripoint_bub_ms &caster_pos ) const;
 };
 
-#include "domains/systems/magic_hdr_effects.h"
+#include "domains/systems/magic_hdr_effects.h" // IWYU pragma: export
 
 #endif // CATA_SRC_MAGIC_H

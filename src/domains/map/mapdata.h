@@ -54,8 +54,8 @@ connect_group get_connect_group( const std::string &name );
 template <typename E> struct enum_traits;
 struct map_data_common_t;
 
-#include "domains/map/mapdata_hdr_info.h"
-#include "domains/map/mapdata_hdr_flags.h"
+#include "domains/map/mapdata_hdr_info.h" // IWYU pragma: export
+#include "domains/map/mapdata_hdr_flags.h" // IWYU pragma: export
 
 struct connect_group {
     public:

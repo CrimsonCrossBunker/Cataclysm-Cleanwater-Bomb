@@ -1,15 +1,15 @@
 #pragma once
 
-#include <memory>
-#include "sim/scripting/domain_content_registries.h"
-#include <string>
+#include <memory> // IWYU pragma: export
+#include "sim/scripting/domain_content_registries.h" // IWYU pragma: export
+#include <string> // IWYU pragma: export
 
-#include "domains/systems/cata_variant.h"
-#include "domains/systems/clone_ptr.h"
-#include "domains/systems/event.h"
-#include "domains/systems/event_statistics.h"
-#include "domains/systems/stats_tracker.h"
-#include "domains/systems/type_id.h"
+#include "domains/systems/cata_variant.h" // IWYU pragma: export
+#include "domains/systems/clone_ptr.h" // IWYU pragma: export
+#include "domains/systems/event.h" // IWYU pragma: export
+#include "domains/systems/event_statistics.h" // IWYU pragma: export
+#include "domains/systems/stats_tracker.h" // IWYU pragma: export
+#include "domains/systems/type_id.h" // IWYU pragma: export
 
 class JsonObject;
 enum class monotonically : int;

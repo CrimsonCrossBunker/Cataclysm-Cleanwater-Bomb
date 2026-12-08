@@ -7,7 +7,6 @@
 #include "domains/systems/coordinates.h"
 #include "domains/map/map.h"
 #include "domains/systems/math_parser_diag_value.h"
-#include "domains/map/point.h"
 #include "domains/systems/safe_reference.h"
 
 talker_furniture_const::talker_furniture_const( computer *new_me )

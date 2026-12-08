@@ -1,4 +1,5 @@
 #include "domains/map/emit.h"
+#include "sim/scripting/domain_content_registries.h" // IWYU pragma: keep
 
 #include "domains/systems/type_id.h"
 #include <map>
@@ -7,7 +8,6 @@
 #include "domains/systems/debug.h"
 #include "domains/systems/flexbuffer_json.h"
 #include "domains/systems/generic_factory.h"
-#include "sim/scripting/domain_content_registries.h"
 
 static std::map<emit_id, emit> emits_all;
 

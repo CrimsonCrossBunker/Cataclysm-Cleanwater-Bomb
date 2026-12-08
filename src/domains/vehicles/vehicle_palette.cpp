@@ -1,5 +1,4 @@
 #include "domains/vehicles/vehicle_palette.h"
-#include "sim/scripting/domain_content_registries.h"
 
 // VehiclePalette loading/lookup (see vehicle_palette.h). Each palette maps fuzzy
 // part-id prefixes to a weighted color group; fuzzy_to_index() finds a part's

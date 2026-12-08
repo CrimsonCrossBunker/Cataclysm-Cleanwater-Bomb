@@ -6,9 +6,7 @@
 #include <algorithm>
 #include <array>
 #include <functional>
-#include <list>
 #include <map>
-#include <memory>
 #include <optional>
 #include <string>
 #include <utility>
@@ -29,7 +27,6 @@
 #include "domains/game/sim_world.h"
 #include "sim/world/world_runtime.h"
 #include "domains/systems/game_constants.h"
-#include "domains/systems/input_enums.h"
 #include "item.h"
 #include "domains/items/item_contents.h"
 #include "domains/items/item_location.h"

@@ -6,14 +6,12 @@
 #include <cstdint>
 #include <functional>
 #include <map>
-#include <memory>
 #include <optional>
 #include <string>
 #include <utility>
 
 #include "domains/systems/calendar.h"
 #include "domains/character/character.h"
-#include "domains/creatures/creature.h"
 #include "domains/systems/debug.h"
 #include "domains/dialogue/dialogue.h"
 #include "domains/systems/enums.h"

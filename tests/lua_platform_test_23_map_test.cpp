@@ -54,6 +54,7 @@ extern "C" {
 #include <vector>
 
 #include "cata_catch.h"
+#include "game.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "scripting/lua_platform/lua_platform_creatures.h"
 #include "scripting/lua_platform/lua_platform_sol.h"
@@ -304,6 +305,9 @@ TEST_CASE( "lua_platform_character_snapshot_matches_npc_movement_conditions",
     fixture.services, current_runtime, current_world, []() {}, []() {} );
 
     npc beta;
+    if( g != nullptr ) {
+        beta.bind_world( &g->runtime() );
+    }
     beta.normalize();
     ccb::domains::character::setID( beta,  character_id( 7334 ), true );
     beta.spawn_at_precise( fixture.get_map().get_abs( fixture.source_local ) );

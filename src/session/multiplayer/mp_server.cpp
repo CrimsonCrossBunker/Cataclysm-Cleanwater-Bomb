@@ -18,7 +18,6 @@
 #include "session/multiplayer/mp_renet_transport.h"
 #include "session/multiplayer/mp_admission.h"
 #include "session/multiplayer/mp_player_identity.h"
-#include "domains/character/player_identity.h"
 #include "domains/game/world_identity.h"
 
 namespace cata_mp

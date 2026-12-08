@@ -100,6 +100,7 @@ TEST_CASE( "late_map_scope_cannot_restore_into_a_replacement_owner", "[current_m
 TEST_CASE( "legacy_map_scope_restores_its_captured_owner_without_active_game", "[current_map]" )
 {
     map temporary;
+    temporary.bind_world( &g->runtime() );
     map *original = &get_map();
     auto scope = std::make_unique<swap_map>( temporary );
     REQUIRE( &get_map() == &temporary );

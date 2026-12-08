@@ -4,7 +4,6 @@
 #include "domains/systems/event_bus.h"
 #include "sim/vehicles/vehicle_ops.h"
 #include "sim/world/world_mutation_log.h"
-#include "sim/prompts/gameplay_prompt_port.h"
 #include "domains/vehicles/vehicle_autopilot_planner.h"
 #include "domains/vehicles/vehicle_collision.h"
 #include "domains/vehicles/vehicle_fuel_solver.h"

@@ -442,6 +442,30 @@ int npc::confident_shoot_range( const item &it, int recoil ) const
     return res;
 }
 
+static item_location resolve_held_gun_mode_location( npc &owner, item &mode_target )
+{
+    if( owner.has_item( mode_target ) ) {
+        return form_loc_recursive( owner, mode_target );
+    }
+    item *host_gun = nullptr;
+    owner.visit_items( [&mode_target, &host_gun]( item * node, item * ) {
+        if( !node->is_gun() ) {
+            return VisitResponse::NEXT;
+        }
+        for( const item *mod : ccb::domains::items::gunmods( *node ) ) {
+            if( mod == &mode_target ) {
+                host_gun = node;
+                return VisitResponse::ABORT;
+            }
+        }
+        return VisitResponse::NEXT;
+    } );
+    if( host_gun == nullptr ) {
+        return item_location();
+    }
+    return item_location( form_loc_recursive( owner, *host_gun ), &mode_target );
+}
+
 int npc::confident_gun_mode_range( const gun_mode &gun, int at_recoil ) const
 {
     if( !gun || gun.melee() ) {
@@ -452,8 +476,9 @@ int npc::confident_gun_mode_range( const gun_mode &gun, int at_recoil ) const
     std::optional<item> prepared;
     const item *weapon = gun.target;
     if( !ccb::domains::items::ammo_sufficient( *(weapon),  this ) ) {
-        const item_location ammo = find_usable_ammo(
-                                       form_loc_recursive( const_cast<npc &>( *this ), *gun.target ) );
+        const item_location mode_loc = resolve_held_gun_mode_location(
+                                           const_cast<npc &>( *this ), *gun.target );
+        const item_location ammo = mode_loc ? find_usable_ammo( mode_loc ) : item_location();
         if( !ammo ) {
             return 0;
         }

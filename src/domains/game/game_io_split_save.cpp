@@ -16,10 +16,8 @@
 #include <map>
 #include <memory>
 #include <optional>
-#include <ratio>
 #include <set>
 #include <sstream>
-#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -27,7 +25,6 @@
 #include <vector>
 
 #include "domains/systems/achievement.h"
-#include "domains/items/ammo.h"
 #include "domains/systems/auto_note.h"
 #include "domains/items/auto_pickup.h"
 #include "domains/systems/cached_options.h"
@@ -44,36 +41,27 @@
 #include "domains/systems/coordinates.h"
 #include "domains/map/current_map.h"
 #include "domains/systems/debug.h"
-#include "domains/systems/dependency_tree.h"
 #include "domains/character/diary.h"
 #include "domains/systems/enums.h"
 #include "domains/systems/event.h"
 #include "domains/systems/event_bus.h"
 #include "domains/systems/filesystem.h"
-#include "domains/systems/flexbuffer_json.h"
 #include "domains/character/player_session_state.h"
 #include "domains/game/game_internal.h"
 #include "domains/game/sim_world.h"
 #include "domains/savegame/savegame.h"
 #include "domains/game/gamemode.h"
 #include "domains/systems/get_version.h"
-#include "domains/systems/hash_utils.h"
 #include "domains/game/init.h"
-#include "domains/systems/json.h"
-#include "domains/systems/loading_ui.h"
 #include "domains/systems/magic_enchantment.h"
 #include "domains/map/mapbuffer.h"
-#include "sim/prompts/gameplay_prompt_port.h"
 #include "domains/systems/memorial_logger.h"
 #include "domains/systems/messages.h"
-#include "domains/systems/mod_id_compat.h"
 #include "domains/systems/mod_manager.h"
 #include "sim/world/world_session_hooks.h"
 #include "domains/systems/options.h"
-#include "domains/systems/output_text.h"
 #include "domains/systems/overmapbuffer.h"
 #include "domains/systems/path_info.h"
-#include "domains/systems/perf.h"
 #include "domains/character/pimpl.h"
 #include "domains/crafting/requirements.h"
 #include "sim/session/viewport_presentation_port.h"
@@ -84,14 +72,15 @@
 #include "domains/systems/stats_tracker.h"
 #include "domains/systems/string_formatter.h"
 #include "domains/systems/translations.h"
-#include "domains/systems/type_id.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/game/worldfactory.h"
 #include "domains/systems/zzip.h"
+#include "domains/character/char_combat_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/game/world_ops.h"
 #include "domains/map/map_vision_ops.h"
+#include "sim/stats/modifier_stack.h"
 
 #include "domains/game/game_io_split_internal.h"
 
@@ -149,6 +138,27 @@ void finalize_loaded_world_entities( ccb::sim::WorldRuntime &wr, map &here )
     bind_local_player_control( wr );
 }
 
+struct saved_stat_bonuses {
+    int str = 0;
+    int dex = 0;
+    int per = 0;
+    int intel = 0;
+};
+
+void restore_loaded_stat_bonus_residuals( Character &u, const saved_stat_bonuses &saved )
+{
+    const auto restore_one = [&u]( const ccb::sim::StatId stat, const int target, const int cur ) {
+        if( target != cur ) {
+            ccb::domains::character::set_stat_modifier(
+                u, stat, "loaded:turn_residual", "Loaded", static_cast<double>( target - cur ) );
+        }
+    };
+    restore_one( ccb::sim::StatId::str, saved.str, u.get_str_bonus() );
+    restore_one( ccb::sim::StatId::dex, saved.dex, u.get_dex_bonus() );
+    restore_one( ccb::sim::StatId::per, saved.per, u.get_per_bonus() );
+    restore_one( ccb::sim::StatId::intel, saved.intel, u.get_int_bonus() );
+}
+
 void finalize_loaded_world_caches( ccb::sim::WorldRuntime &wr, map &here, event_bus &ev_bus )
 {
     ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
@@ -167,12 +177,17 @@ void finalize_loaded_world_caches( ccb::sim::WorldRuntime &wr, map &here, event_
         options_manager::get_option<std::string>( wr.options(),
                 "ETERNAL_TIME_OF_DAY" ) == "day" );
 
+    const saved_stat_bonuses saved_bonuses{
+        sw.u.get_str_bonus(), sw.u.get_dex_bonus(),
+        sw.u.get_per_bonus(), sw.u.get_int_bonus()
+    };
     sw.u.reset();
     auto &script_port = ccb::sim::scripting::domain_script_port( &wr );
     script_port.on_world_ready_with_callback( &wr, false, [&sw]() {
         sw.u.recalculate_enchantment_cache();
         sw.u.enchantment_cache->activate_passive( sw.u );
     } );
+    restore_loaded_stat_bonus_residuals( sw.u, saved_bonuses );
     for( const cata::event &event : wr.stats()->take_restored_avatar_events() ) {
         script_port.on_restored_avatar_event( event );
     }

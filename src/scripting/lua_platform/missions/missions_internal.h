@@ -2,13 +2,13 @@
 #ifndef CATA_SRC_SCRIPTING_LUA_PLATFORM_MISSIONS_MISSIONS_INTERNAL_H
 #define CATA_SRC_SCRIPTING_LUA_PLATFORM_MISSIONS_MISSIONS_INTERNAL_H
 
-#include <cstddef>
-#include <optional>
-#include <string>
+#include <cstddef> // IWYU pragma: export
+#include <optional> // IWYU pragma: export
+#include <string> // IWYU pragma: export
 
-#include "domains/systems/coordinates.h"
-#include "scripting/lua_platform/lua_platform_sol.h"
-#include "domains/missions/mission.h"
+#include "domains/systems/coordinates.h" // IWYU pragma: export
+#include "scripting/lua_platform/lua_platform_sol.h" // IWYU pragma: export
+#include "domains/missions/mission.h" // IWYU pragma: export
 
 class Character;
 

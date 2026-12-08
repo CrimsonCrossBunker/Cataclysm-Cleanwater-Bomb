@@ -19,6 +19,7 @@
 
 #include "avatar.h"
 #include "cata_catch.h"
+#include "game.h"
 #include "domains/systems/cata_scope_helpers.h"
 #include "domains/character/character.h"
 #include "domains/character/character_id.h"
@@ -59,6 +60,10 @@ namespace
 {
 struct mutation_fixture {
     explicit mutation_fixture( const int first_id = 1800 ) {
+        if( g != nullptr ) {
+            player.bind_world( &g->runtime() );
+            other.bind_world( &g->runtime() );
+        }
         player.normalize();
         ccb::domains::character::setID( player,  character_id( first_id + 1 ), true );
         other.normalize();
@@ -118,6 +123,9 @@ struct mutation_fixture {
 
     bool legacy_condition( const std::string &source ) {
         dialogue context( get_talker_for( player ), get_talker_for( other ) );
+        if( g != nullptr ) {
+            context.bind_world( &g->runtime() );
+        }
         const conditional_t condition( json_loader::from_string( source ).get_object() );
         return condition( context );
     }
@@ -129,6 +137,9 @@ struct mutation_fixture {
         Character &beta = alpha_is_npc ? static_cast<Character &>( player ) :
                           static_cast<Character &>( other );
         dialogue context( get_talker_for( alpha ), get_talker_for( beta ) );
+        if( g != nullptr ) {
+            context.bind_world( &g->runtime() );
+        }
         if( !context_key.empty() ) {
             context.set_value( context_key, context_value );
         }
@@ -141,6 +152,9 @@ struct mutation_fixture {
 
     void legacy_alpha_only_effect( const std::string &source, Character &alpha ) {
         dialogue context( get_talker_for( alpha ), nullptr );
+        if( g != nullptr ) {
+            context.bind_world( &g->runtime() );
+        }
         REQUIRE_FALSE( context.has_actor( true ) );
         talk_effect_t effect;
         effect.parse_sub_effect(
@@ -427,6 +441,9 @@ TEST_CASE( "lua_platform_mutations_query_variable_owners_and_list_boundaries",
     fixture.player.set_value( "trait", "QUICK" );
     fixture.other.set_value( "trait", "FELINE_EARS" );
     dialogue context( get_talker_for( fixture.player ), get_talker_for( fixture.other ) );
+    if( g != nullptr ) {
+        context.bind_world( &g->runtime() );
+    }
     context.set_value( "trait", "FELINE_EARS" );
     const bool npc_target = GENERATE( false, true );
     const std::string prefix = npc_target ? "npc_" : "u_";

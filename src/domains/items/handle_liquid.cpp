@@ -4,8 +4,6 @@
 #include <algorithm>
 #include <cstddef>
 #include <functional>
-#include <iterator>
-#include <list>
 #include <optional>
 #include <ostream>
 #include <set>
@@ -14,7 +12,6 @@
 
 #include "domains/game/action.h"
 #include "activities/fill_liquid_activity.h"
-#include "activities/activity_actor_definitions.h"
 #include "domains/systems/cached_options.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_utility.h"
@@ -35,12 +32,10 @@
 #include "domains/map/line.h"
 #include "domains/items/liquid_transfer.h"
 #include "domains/map/map.h"
-#include "domains/map/map_iterator.h"
 #include "domains/map/map_selector.h"
 #include "domains/systems/messages.h"
 #include "domains/creatures/monster.h"
 #include "activities/player_activity.h"
-#include "domains/map/point.h"
 #include "domains/systems/string_formatter.h"
 #include "domains/systems/translations.h"
 #include "domains/systems/type_id.h"

@@ -41,6 +41,7 @@ monster &spawn_test_monster( const std::string &monster_type, const tripoint_bub
     REQUIRE( get_creature_tracker().creature_at( start ) == nullptr );
     monster mon( type );
     map &here = get_map();
+    mon.bind_world( here.world() );
     CAPTURE( here.ter( start ) );
     CAPTURE( here.furn( start ) );
     CAPTURE( here.tr_at( start ) );

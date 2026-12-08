@@ -2,16 +2,13 @@
 
 #include "domains/systems/coordinates.h"
 #include "domains/items/item_uid.h"
-#include "domains/character/pimpl.h"
 #include "domains/systems/translation.h"
 #include "domains/systems/type_id.h"
 #include <algorithm>
-#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <list>
-#include <map>
 #include <memory>
 #include <optional>
 #include <stdexcept>
@@ -25,19 +22,15 @@
 #include "domains/creatures/creature_tracker.h"
 #include "domains/character/effect.h"
 #include "domains/map/field.h"
-#include "domains/items/item_category.h"
 #include "scripting/lua_platform/lua_platform_handle.h"
 #include "domains/map/map.h"
 #include "domains/missions/mission.h"
-#include "domains/movement/move_mode.h"
 #include "domains/character/mutation.h"
 #include "activities/player_activity.h"
-#include "domains/map/point.h"
 #include "domains/character/skill.h"
 #include "domains/map/trap.h"
 #include "domains/systems/units.h"
 #include "domains/worldgen/weather.h"
-#include "domains/worldgen/weather_type.h"
 
 #include "sim/world/world_runtime.h"
 #include "scripting/lua_platform/snapshots/snapshots_internal.h"
@@ -240,14 +233,20 @@ sol::table snapshot_mission( sol::state_view &state, const mission &entry, const
     return snapshot;
 }
 
+static bool is_player_snapshot_actor( const Character &player )
+{
+    return player.script_actor_kind() == "avatar" ||
+           player.has_native_player_control() ||
+           ( player.world() != nullptr && player.world()->controls() != nullptr &&
+             player.world()->controls()->controlled( player ) );
+}
+
 sol::table missions_snapshot( sol::this_state lua, const Character &player,
                               sol::optional<int> requested_limit )
 {
     const int limit = bounded_limit( requested_limit, default_mission_snapshot_limit,
                                      maximum_snapshot_limit, "services.missions_snapshot" );
-    const bool track_missions = ( player.world() != nullptr &&
-                                  player.world()->controls() != nullptr ? player.world()->controls()->controlled( player ) :
-                                  ( player.script_actor_kind() == "avatar" || player.has_native_player_control() ) );
+    const bool track_missions = is_player_snapshot_actor( player );
     const std::vector<mission *> active = track_missions ?
                                           player.get_active_missions() :
                                           std::vector<mission *>();
@@ -297,9 +296,7 @@ sol::table snapshot_activity( sol::state_view &state, const Character &player,
     snapshot["interruptible"] = activity.is_interruptible();
     snapshot["interruptible_with_keyboard"] = activity.is_interruptible_with_kb();
     snapshot["auto_resume"] = activity.auto_resume;
-    const std::optional<std::string> progress = ( player.world() != nullptr &&
-        player.world()->controls() != nullptr ? player.world()->controls()->controlled( player ) :
-        ( player.script_actor_kind() == "avatar" || player.has_native_player_control() ) ) ?
+    const std::optional<std::string> progress = is_player_snapshot_actor( player ) ?
         activity.get_progress_message( player ) : std::nullopt;
     snapshot["progress_message"] = progress.value_or( std::string() );
     if( activity.moves_total > 0 && activity.moves_left >= 0 ) {

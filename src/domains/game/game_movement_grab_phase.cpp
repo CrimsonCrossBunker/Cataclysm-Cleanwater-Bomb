@@ -8,7 +8,6 @@
 #include <list>
 #include <optional>
 #include <string>
-#include <utility>
 
 #include "domains/game/action.h"
 #include "activities/activity_actor_definitions.h"
@@ -22,7 +21,6 @@
 #include "domains/character/character_martial_arts.h"
 #include "domains/map/clzones.h"
 #include "domains/computer/computer.h"
-#include "domains/dialogue/condition.h"
 #include "domains/crafting/construction.h"
 #include "domains/creatures/creature_tracker.h"
 #include "domains/map/current_map.h"
@@ -35,8 +33,6 @@
 #include "domains/items/fault.h"
 #include "domains/map/field_type.h"
 #include "domains/items/flag.h"
-#include "domains/systems/flexbuffer_json-inl.h"
-#include "domains/systems/game_constants.h"
 #include "domains/map/gates.h"
 #include "domains/iexamine/iexamine.h"
 #include "sim/world/world_runtime.h"
@@ -54,7 +50,6 @@
 #include "domains/iuse/iuse.h"
 #include "domains/iuse/iuse_actor.h"
 #include "domains/systems/json.h"
-#include "domains/map/level_cache.h"
 #include "domains/systems/magic.h"
 #include "domains/systems/magic_enchantment.h"
 #include "domains/map/map_selector.h"
@@ -71,7 +66,6 @@
 #include "domains/map/pathfinding.h"
 #include "domains/items/pickup.h"
 #include "activities/player_activity.h"
-#include "domains/map/power_network.h"
 #include "domains/systems/profession.h"
 #include "domains/crafting/recipe.h"
 #include "domains/systems/rng.h"
@@ -90,7 +84,6 @@
 #include "domains/game/viewer.h"
 #include "domains/items/visitable.h"
 #include "domains/vehicles/vpart_position.h"
-#include "domains/vehicles/vpart_range.h"
 #include "domains/movement/walking.h"
 #include "domains/combat/weakpoint.h"
 #include "domains/worldgen/weather.h"

@@ -215,8 +215,8 @@ TEST_CASE( "stacking_cash_cards", "[item]" )
 
 TEST_CASE( "stacking_over_time", "[item]" )
 {
-    item A( itype_neccowafers );
-    item B( itype_neccowafers );
+    item A( itype_neccowafers, calendar::turn, item::default_charges_tag{}, &g->runtime() );
+    item B( itype_neccowafers, calendar::turn, item::default_charges_tag{}, &g->runtime() );
 
     GIVEN( "Two items with the same birthday" ) {
         REQUIRE( A.stacks_with( B ) );

@@ -2,9 +2,7 @@
 
 #include "domains/combat/weakpoint.h"
 #include <algorithm>
-#include <cmath>
 #include <functional>
-#include <memory>
 #include <optional>
 #include <set>
 #include <string>
@@ -20,7 +18,6 @@
 #include "domains/combat/dispersion.h"
 #include "domains/systems/enums.h"
 #include "domains/combat/explosion.h"
-#include "domains/combat/explosion_light.h"
 #include "domains/items/item_location.h"
 #include "domains/items/itype.h"
 #include "domains/map/line.h"

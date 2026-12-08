@@ -6,7 +6,6 @@
 #include <array>
 #include <cmath>
 #include <cstdlib>
-#include <memory>
 #include <optional>
 #include <string>
 #include <unordered_set>
@@ -14,44 +13,31 @@
 #include <vector>
 
 #include "domains/systems/calendar.h"
-#include "domains/character/character_id.h"
 #include "domains/systems/color.h"
 #include "domains/computer/computer.h"
 #include "domains/systems/coordinates.h"
-#include "domains/creatures/creature.h"
 #include "domains/creatures/creature_tracker.h"
 #include "domains/systems/debug.h"
-#include "domains/computer/computer_fsm.h"
 #include "domains/game/world_ops.h"
 #include "domains/systems/enums.h"
 #include "domains/systems/event.h"
 #include "domains/systems/event_bus.h"
 #include "domains/combat/explosion.h"
 #include "domains/map/field_type.h"
-#include "domains/items/flag.h"
 #include "domains/map/flood_fill.h"
 #include "domains/items/game_inventory.h"
-#include "domains/systems/input_enums.h"
 #include "domains/items/item_location.h"
 #include "sim/prompts/gameplay_prompt_port.h"
-#include "domains/map/line.h"
 #include "domains/systems/localized_comparator.h"
-#include "domains/map/map_iterator.h"
-#include "domains/map/map_scale_constants.h"
 #include "domains/map/mapdata.h"
 #include "domains/systems/messages.h"
 #include "domains/missions/mission.h"
 #include "domains/creatures/monster.h"
-#include "domains/creatures/mtype.h"
 #include "domains/character/mutation.h"
 #include "domains/worldgen/omdata.h"
-#include "domains/systems/options.h"
-#include "domains/systems/output_text.h"
-#include "domains/worldgen/overmap.h"
 #include "domains/systems/overmapbuffer.h"
 #include "domains/items/pocket_type.h"
 #include "domains/map/point.h"
-#include "domains/systems/ret_val.h"
 #include "domains/systems/rng.h"
 #include "sim/prompts/session_prompt_port.h"
 #include "sim/session/viewport_presentation_port.h"
@@ -71,7 +57,6 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/map/map_world_ops.h"
-#include "sim/prompts/prompt_port_registry.h"
 #include "domains/computer/computer_session_split_internal.h"
 
 static const itype_id itype_black_box( "black_box" );

@@ -474,9 +474,7 @@ protocol::CommandResult handle_craft( sim::WorldRuntime &rt, sim::WorldMutationL
         return protocol::CommandResult::rejected(
                    "craft_failed", "Craft preparation cancelled or incomplete: " + craft.recipe_id );
     }
-    const item preview = craft_cmd.preview_start();
-    if( !preview.is_null() &&
-        !query_craft_placement( *who, preview, std::nullopt, craft_cmd.always_start_on_ground() ) ) {
+    if( !craft_cmd.prepare_local_start() ) {
         return protocol::CommandResult::rejected(
                    "craft_failed", "Craft placement choice required or cancelled: " + craft.recipe_id );
     }

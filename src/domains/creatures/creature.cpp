@@ -12,16 +12,12 @@
 #include "domains/systems/coordinates.h"
 #include "domains/map/current_map.h"
 #include "domains/systems/debug.h"
-#include "domains/systems/enums.h"
 #include "domains/systems/flexbuffer_json.h"
 #include "sim/session/viewport_presentation_port.h"
 #include "sim/world/world_runtime.h"
 #include "domains/map/map.h"
 #include "domains/creatures/monster.h"
 #include "domains/creatures/mtype.h"
-#include "domains/systems/output_text.h"
-#include "domains/character/pimpl.h"
-#include "domains/map/point.h"
 #include "domains/systems/safe_reference.h"
 #include "domains/dialogue/talker.h"
 #include "domains/systems/type_id.h"
@@ -106,6 +102,9 @@ tripoint_bub_ms Creature::pos_bub( const map &here ) const
 
 void Creature::setpos( map &here, const tripoint_bub_ms &p, bool check_gravity/* = true*/ )
 {
+    if( world() == nullptr && here.world() != nullptr ) {
+        bind_world( here.world() );
+    }
     const tripoint_abs_ms old_loc = pos_abs();
     set_pos_abs_only( here.get_abs( p ) );
     on_move( old_loc );

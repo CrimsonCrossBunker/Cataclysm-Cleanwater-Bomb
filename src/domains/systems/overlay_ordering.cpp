@@ -1,6 +1,5 @@
 #include "domains/systems/overlay_ordering.h"
 
-#include <set>
 #include <string>
 #include <utility>
 

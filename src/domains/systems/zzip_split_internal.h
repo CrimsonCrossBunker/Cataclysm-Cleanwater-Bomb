@@ -2,23 +2,23 @@
 #ifndef CATA_SRC_ZZIP_SPLIT_INTERNAL_H
 #define CATA_SRC_ZZIP_SPLIT_INTERNAL_H
 
-#include <cstddef>
-#include <cstdint>
-#include <filesystem>
-#include <istream>
-#include <memory>
-#include <optional>
-#include <string>
-#include <string_view>
-#include <utility>
-#include <vector>
+#include <cstddef> // IWYU pragma: export
+#include <cstdint> // IWYU pragma: export
+#include <filesystem> // IWYU pragma: export
+#include <istream> // IWYU pragma: export
+#include <memory> // IWYU pragma: export
+#include <optional> // IWYU pragma: export
+#include <string> // IWYU pragma: export
+#include <string_view> // IWYU pragma: export
+#include <utility> // IWYU pragma: export
+#include <vector> // IWYU pragma: export
 
-#include <zstd/zstd.h>
+#include <zstd/zstd.h> // IWYU pragma: export
 
-#include "domains/systems/flexbuffer_cache.h"
-#include "domains/systems/flexbuffer_json.h"
-#include "domains/systems/mmap_file.h"
-#include "domains/systems/zzip.h"
+#include "domains/systems/flexbuffer_cache.h" // IWYU pragma: export
+#include "domains/systems/flexbuffer_json.h" // IWYU pragma: export
+#include "domains/systems/mmap_file.h" // IWYU pragma: export
+#include "domains/systems/zzip.h" // IWYU pragma: export
 
 struct zzip::compressed_entry {
     std::string path;

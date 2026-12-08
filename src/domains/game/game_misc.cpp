@@ -3,36 +3,27 @@
 
 #include <algorithm>
 #include <chrono>
-#include <climits>
 #include <cmath>
 #include <cstdlib>
 #include <optional>
-#include <set>
 #include <string>
 #include <utility>
 
 #include "domains/game/action.h"
 #include "domains/character/avatar_action.h"
-#include "domains/systems/cached_options.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_utility.h"
-#include "domains/systems/catacharset.h"
 #include "domains/map/clzones.h"
 #include "domains/systems/color.h"
 #include "domains/computer/computer.h"
-#include "domains/dialogue/condition.h"
 #include "domains/crafting/construction.h"
 #include "domains/systems/coordinates.h"
 #include "domains/creatures/creature_tracker.h"
-#include "domains/map/cuboid_rectangle.h"
 #include "domains/map/current_map.h"
 #include "domains/systems/debug.h"
 #include "domains/systems/debug_menu.h"
-#include "domains/dialogue/dialogue.h"
-#include "domains/systems/end_screen.h"
 #include "domains/systems/enums.h"
 #include "domains/systems/event_bus.h"
-#include "domains/systems/flexbuffer_json-inl.h"
 #include "domains/game/world_ops.h"
 #include "domains/map/gates.h"
 #include "domains/iexamine/iexamine.h"
@@ -45,8 +36,6 @@
 #include "domains/items/item_stack.h"
 #include "domains/items/itype.h"
 #include "domains/iuse/iuse.h"
-#include "domains/iuse/iuse_actor.h"
-#include "domains/systems/json.h"
 #include "domains/map/level_cache.h"
 #include "domains/map/lightmap.h"
 #include "domains/map/line.h"
@@ -59,10 +48,8 @@
 #include "domains/missions/mission.h"
 #include "domains/creatures/monster.h"
 #include "sim/world/world_session_hooks.h"
-#include "domains/creatures/mtype.h"
 #include "domains/worldgen/omdata.h"
 #include "domains/systems/options.h"
-#include "domains/systems/output_text.h"
 #include "domains/systems/overmapbuffer.h"
 #include "domains/systems/path_info.h"
 #include "domains/map/pathfinding.h"
@@ -75,7 +62,6 @@
 #include "domains/systems/string_formatter.h"
 #include "domains/dialogue/talker.h"
 #include "domains/crafting/temp_crafting_inventory.h"
-#include "domains/map/tileray.h"
 #include "activities/tool_activity_target.h"
 #include "domains/systems/translations.h"
 #include "domains/map/trap.h"
@@ -90,10 +76,8 @@
 #include "domains/vehicles/vpart_position.h"
 #include "domains/vehicles/vpart_range.h"
 #include "domains/movement/walking.h"
-#include "domains/systems/wcwidth.h"
 #include "domains/combat/weakpoint.h"
 #include "domains/worldgen/weather.h"
-#include "domains/worldgen/weather_type.h"
 #include "domains/map/map_pathfinding_ops.h"
 #include "domains/vehicles/vehicle_kinematics.h"
 #include "domains/vehicles/vehicle_power_grid_solver.h"

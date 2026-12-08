@@ -6,7 +6,6 @@
 #include "domains/map/lightmap.h"
 #include "domains/systems/translation.h"
 #include "domains/systems/type_id.h"
-#include "domains/systems/units.h"
 
 #include "domains/dialogue/condition.h"
 #include "domains/systems/debug.h"

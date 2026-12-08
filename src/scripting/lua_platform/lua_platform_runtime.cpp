@@ -1,6 +1,5 @@
 #include "scripting/lua_platform/lua_platform_runtime.h"
 #include "scripting/lua_platform/lua_platform_runtime_internal.h"
-#include "scripting/lua_platform/lua_platform_content_text.h"
 #include "scripting/lua_platform/runtime/transaction_impl.h"
 #include "scripting/lua_platform/rt_core/rt_core_internal.h"
 #include "scripting/lua_platform/rt_core/handles.h"

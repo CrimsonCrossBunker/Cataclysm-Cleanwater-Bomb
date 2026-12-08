@@ -1,7 +1,6 @@
 #include "domains/map/mapdata.h"
 
 #include "domains/systems/clone_ptr.h"
-#include "domains/map/coords_fwd.h"
 #include "domains/systems/enum_bitset.h"
 #include "domains/map/lightmap.h"
 #include "domains/crafting/requirements.h"
@@ -14,10 +13,8 @@
 #include <map>
 #include <memory>
 #include <set>
-#include <unordered_map>
 #include <utility>
 
-#include "domains/systems/cached_options.h"
 #include "domains/systems/calendar.h"
 #include "domains/map/mapdata_split_internal.h"
 #include "domains/systems/color.h"
@@ -32,8 +29,6 @@
 #include "domains/game/init.h"
 #include "domains/items/item_group.h"
 #include "domains/items/iteminfo_query.h"
-#include "sim/prompts/gameplay_prompt_port.h"
-#include "sim/scripting/domain_content_registries.h"
 #include "domains/systems/mod_manager.h"
 #include "domains/systems/options.h"
 #include "domains/systems/output_text.h"

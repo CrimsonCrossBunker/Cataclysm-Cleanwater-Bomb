@@ -1,6 +1,5 @@
 #include "domains/character/effect_source.h"
 
-#include <memory>
 
 #include "domains/creatures/creature.h"
 #include "domains/creatures/creature_tracker.h"

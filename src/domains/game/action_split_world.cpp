@@ -1,14 +1,9 @@
 #include "domains/game/action.h"
 #include "sim/session/viewport_presentation_port.h"
 
-#include <algorithm>
 #include <climits>
-#include <iterator>
-#include <memory>
 #include <optional>
-#include <set>
 #include <string>
-#include <utility>
 
 #include "domains/systems/cached_options.h" // IWYU pragma: keep
 #include "domains/systems/cata_assert.h"
@@ -23,16 +18,10 @@
 #include "item.h"
 #include "domains/items/item_location.h"
 #include "domains/iuse/iuse.h"
-#include "domains/iuse/iuse_actor.h"
 #include "domains/map/map.h"
-#include "domains/map/map_iterator.h"
 #include "domains/map/map_scale_constants.h"
 #include "domains/map/mapdata.h"
-#include "domains/systems/memory_fast.h"
 #include "domains/systems/messages.h"
-#include "domains/systems/options.h"
-#include "domains/systems/output_text.h"
-#include "domains/map/point.h"
 #include "domains/systems/ret_val.h"
 #include "sim/world/world_runtime.h"
 #include "domains/combat/sling.h"

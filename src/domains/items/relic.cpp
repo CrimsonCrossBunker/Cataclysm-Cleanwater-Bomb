@@ -2,10 +2,8 @@
 
 #include <item.h>
 #include "domains/systems/translation.h"
-#include "domains/systems/weighted_list.h"
 #include <algorithm>
 #include <cstdlib>
-#include <initializer_list>
 #include <string>
 
 #include "domains/systems/calendar.h"
@@ -16,9 +14,6 @@
 #include "domains/systems/enum_conversions.h"
 #include "domains/systems/enums.h"
 #include "domains/systems/flexbuffer_json.h"
-#include "domains/systems/generic_factory.h"
-#include "domains/systems/json.h"
-#include "sim/scripting/domain_content_registries.h"
 #include "domains/systems/magic.h"
 #include "domains/systems/magic_enchantment.h"
 #include "domains/map/map.h"

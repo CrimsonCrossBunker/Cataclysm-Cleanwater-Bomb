@@ -1,19 +1,13 @@
 #include "domains/character/character.h"
 
 #include <algorithm>
-#include <climits>
 #include <cmath>
-#include <cstdint>
 #include <cstdlib>
-#include <functional>
-#include <limits>
-#include <list>
 #include <map>
 #include <memory>
 #include <optional>
 #include <set>
 #include <string>
-#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -37,56 +31,39 @@
 #include "domains/character/effect.h"
 #include "domains/character/effect_source.h"
 #include "domains/systems/enums.h"
-#include "domains/systems/event.h"
 #include "domains/systems/event_bus.h"
-#include "domains/map/field_type.h"
-#include "domains/items/flag.h"
 #include "domains/creatures/fungal_effects.h"
 #include "domains/systems/game_constants.h"
 #include "domains/items/inventory.h"
 #include "item.h"
 #include "domains/items/item_location.h"
 #include "domains/items/itype.h"
-#include "domains/map/line.h"
 #include "domains/systems/magic_enchantment.h"
 #include "sim/map/map_world_access.h"
-#include "domains/map/map_iterator.h"
 #include "domains/map/mapdata.h"
 #include "domains/game/world_ops.h"
 #include "sim/world/world_runtime.h"
-#include "domains/systems/math_parser_diag_value.h"
 #include "domains/systems/messages.h"
 #include "domains/missions/mission.h"
 #include "domains/creatures/monster.h"
 #include "domains/character/morale.h"
-#include "domains/movement/move_mode.h"
 #include "domains/character/mutation.h"
-#include "domains/systems/options.h"
-#include "domains/systems/output_text.h"
-#include "domains/character/pimpl.h"
 #include "activities/player_activity.h"
-#include "domains/map/point.h"
-#include "domains/systems/ret_val.h"
 #include "domains/systems/rng.h"
 #include "domains/systems/safe_reference.h"
 #include "domains/character/skill.h"
 #include "domains/character/sleep.h"
 #include "domains/systems/sounds.h"
 #include "domains/character/stomach.h"
-#include "domains/systems/string_formatter.h"
 #include "domains/systems/text_snippets.h"
 #include "domains/systems/translation.h"
 #include "domains/systems/translations.h"
 #include "domains/systems/type_id.h"
 #include "domains/systems/units.h"
-#include "domains/systems/value_ptr.h"
 #include "domains/vehicles/vehicle.h"
 #include "domains/game/viewer.h"
-#include "domains/character/vitamin.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/worldgen/weather.h"
-#include "domains/worldgen/weather_type.h"
-#include "domains/systems/weighted_list.h"
 #include "domains/character/wound.h"
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_health_ops.h"
@@ -394,21 +371,24 @@ std::pair<int, int> Character::climate_control_strength() const
     int power_chill = enchantment_cache->get_value_add( enchant_vals::mod::CLIMATE_CONTROL_CHILL );
 
     ccb::sim::WorldRuntime *const wr = world();
-    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    if( wr == nullptr || wr->active_map_context() == nullptr ) {
+        return { power_heat, power_chill };
+    }
     map &here = wr->current_map();
+    const tripoint_bub_ms cur_pos = pos_bub( here );
     if( has_trait( trait_M_SKIN3 ) &&
-        here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_FUNGUS, pos_bub() ) &&
+        here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_FUNGUS, cur_pos ) &&
         in_sleep_state() ) {
         power_heat += DEFAULT_STRENGTH;
         power_chill += DEFAULT_STRENGTH;
     }
 
     bool regulated_area = false;
-    const time_point now = calendar::now( world() );
+    const time_point now = calendar::now( wr );
     if( now >= body_state_.next_climate_control_check ) {
         // save CPU and simulate acclimation.
         body_state_.next_climate_control_check = now + 20_turns;
-        if( const optional_vpart_position vp = here.veh_at( pos_bub() ) ) {
+        if( const optional_vpart_position vp = here.veh_at( cur_pos ) ) {
             // TODO: (?) Force player to scrounge together an AC unit
             regulated_area = (
                                  (

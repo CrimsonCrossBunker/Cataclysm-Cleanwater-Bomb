@@ -4,7 +4,6 @@
 #include "domains/creatures/ai_reachability_fwd.h"
 #include "domains/systems/coordinates.h"
 #include "domains/map/map_scale_constants.h"
-#include "domains/map/point.h"
 #include <array>
 #include <bitset>
 #include <cstddef>

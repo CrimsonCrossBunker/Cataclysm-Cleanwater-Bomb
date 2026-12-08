@@ -16,6 +16,7 @@
 #include "avatar.h"
 #include "domains/character/bionics.h"
 #include "cata_catch.h"
+#include "game.h"
 #include "domains/systems/cata_scope_helpers.h"
 #include "domains/character/character.h"
 #include "domains/character/character_id.h"
@@ -78,6 +79,9 @@ void run_native_roll_remainder( Character &character, const std::string &kind,
                                  roll_remainder_effect_json( kind, ids ) ).get_object(),
                              "lua_platform_progression_semantics" );
     dialogue context( get_talker_for( character ), nullptr );
+    if( g != nullptr ) {
+        context.bind_world( &g->runtime() );
+    }
     for( const talk_effect_fun_t &operation : effect.effects ) {
         operation( context );
     }
@@ -105,7 +109,13 @@ TEST_CASE( "lua_platform_progression_grant_random_missing_matches_native_roll_re
     } );
 
     avatar native_actor;
+    if( g != nullptr ) {
+        native_actor.bind_world( &g->runtime() );
+    }
     avatar platform_actor;
+    if( g != nullptr ) {
+        platform_actor.bind_world( &g->runtime() );
+    }
     native_actor.normalize();
     platform_actor.normalize();
     ccb::domains::character::setID( native_actor,  character_id( 6401 ), true );

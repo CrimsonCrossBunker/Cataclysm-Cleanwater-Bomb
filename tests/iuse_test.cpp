@@ -11,6 +11,7 @@
 #include "domains/character/character_attire.h"
 #include "domains/systems/coordinates.h"
 #include "domains/items/flag.h"
+#include "game.h"
 #include "item.h"
 #include "domains/items/item_location.h"
 #include "domains/items/itype.h"
@@ -310,6 +311,9 @@ TEST_CASE( "anticonvulsant", "[iuse][anticonvulsant]" )
 TEST_CASE( "oxygen_tank", "[iuse][oxygen_bottle]" )
 {
     avatar dummy;
+    if( g != nullptr ) {
+        dummy.bind_world( &g->runtime() );
+    }
     dummy.normalize();
 
     item oxygen( itype_oxygen_tank );
@@ -447,6 +451,9 @@ TEST_CASE( "caffeine_and_atomic_caffeine", "[iuse][caff][atomic_caff]" )
 TEST_CASE( "towel", "[iuse][towel]" )
 {
     avatar dummy;
+    if( g != nullptr ) {
+        dummy.bind_world( &g->runtime() );
+    }
     dummy.normalize();
 
     item towel( itype_towel, calendar::turn_zero, item::default_charges_tag{} );
@@ -735,12 +742,14 @@ TEST_CASE( "xanax", "[iuse][xanax]" )
 TEST_CASE( "gasmask_filter_drains_on_full_absorption", "[iuse][gasmask]" )
 {
     avatar dummy;
+    dummy.bind_world( &g->runtime() );
     dummy.normalize();
     map &here = get_map();
     const tripoint_bub_ms pos = dummy.pos_bub( here );
 
-    item mask( itype_mask_gas );
-    REQUIRE( mask.put_in( item( itype_gasfilter_med ), pocket_type::MAGAZINE_WELL ).success() );
+    item mask( itype_mask_gas, calendar::turn, item::default_charges_tag{}, &g->runtime() );
+    REQUIRE( mask.put_in( item( itype_gasfilter_med, calendar::turn, item::default_charges_tag{},
+                                &g->runtime() ), pocket_type::MAGAZINE_WELL ).success() );
     const int charges_before = mask.ammo_remaining();
     REQUIRE( charges_before > 0 );
 

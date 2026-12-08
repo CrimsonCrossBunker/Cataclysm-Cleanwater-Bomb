@@ -104,9 +104,9 @@ void hash_trade_faction_inputs( std::uint64_t &value, const Character &party )
     }
 }
 
-void hash_trade_npc_inputs( std::uint64_t &value, const Character &party )
+void hash_trade_npc_inputs( std::uint64_t &value, const Character &party,
+                            const npc *entry )
 {
-    const npc *entry = party.as_npc();
     hash_trade_part( value, party.script_actor_kind() == "avatar" ? "avatar" :
                      party.trade_party_kind() );
     hash_trade_integer( value, party.get_int() );
@@ -128,9 +128,8 @@ void hash_trade_npc_inputs( std::uint64_t &value, const Character &party )
     hash_trade_faction_inputs( value, party );
 }
 
-void hash_trade_opinion_inputs( std::uint64_t &value, const Character &party )
+void hash_trade_opinion_inputs( std::uint64_t &value, const npc *entry )
 {
-    const npc *entry = party.as_npc();
     if( entry == nullptr ) {
         hash_trade_part( value, "no_opinion" );
         return;
@@ -142,9 +141,8 @@ void hash_trade_opinion_inputs( std::uint64_t &value, const Character &party )
     hash_trade_integer( value, entry->op_of_u.sold );
 }
 
-void hash_trade_debt_inputs( std::uint64_t &value, const Character &party )
+void hash_trade_debt_inputs( std::uint64_t &value, const npc *entry )
 {
-    const npc *entry = party.as_npc();
     if( entry == nullptr ) {
         hash_trade_part( value, "no_debt" );
         return;
@@ -187,21 +185,21 @@ std::uint64_t trade_faction_generation( const Character &seller,
     return result;
 }
 
-std::uint64_t trade_debt_generation( const Character &seller,
-                                     const Character &buyer )
+std::uint64_t trade_debt_generation( const npc *seller_npc,
+                                     const npc *buyer_npc )
 {
     std::uint64_t result = 1469598103934665603ULL;
-    hash_trade_debt_inputs( result, seller );
-    hash_trade_debt_inputs( result, buyer );
+    hash_trade_debt_inputs( result, seller_npc );
+    hash_trade_debt_inputs( result, buyer_npc );
     return result;
 }
 
-std::uint64_t trade_opinion_generation( const Character &seller,
-                                        const Character &buyer )
+std::uint64_t trade_opinion_generation( const npc *seller_npc,
+                                        const npc *buyer_npc )
 {
     std::uint64_t result = 1469598103934665603ULL;
-    hash_trade_opinion_inputs( result, seller );
-    hash_trade_opinion_inputs( result, buyer );
+    hash_trade_opinion_inputs( result, seller_npc );
+    hash_trade_opinion_inputs( result, buyer_npc );
     return result;
 }
 
@@ -624,12 +622,11 @@ trade_commit_settlement read_trade_commit_settlement( const sol::table &requeste
 }
 
 std::optional<game_handle_error> bind_allowance_offer(
-    Character &seller, Character &buyer, const game_handle &item_handle,
+    npc *provider, Character &buyer, const game_handle &item_handle,
     const std::string &direction, const std::int64_t quantity,
     const game_handle_runtime &runtime, const std::size_t world_generation,
     double &price )
 {
-    npc *provider = seller.as_npc();
     if( provider == nullptr || buyer.world() == nullptr ||
         buyer.world()->primary_avatar() == nullptr ||
         &buyer != &buyer.world()->u() ) {

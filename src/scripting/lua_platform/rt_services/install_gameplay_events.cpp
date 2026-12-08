@@ -233,14 +233,20 @@ void install_gameplay_options( sol::state &lua, sol::table &gameplay,
     gameplay_options.set_function(
     "get_string", [require_read, runtime_options]( const std::string & id ) {
         require_read();
-        return options_manager::get_option<std::string>(
-                   runtime_options(), id );
+        options_manager *opts = runtime_options();
+        if( opts == nullptr ) {
+            throw std::runtime_error( "services.gameplay.options requires an active game" );
+        }
+        return opts->get_option<std::string>( id );
     } );
     gameplay_options.set_function(
     "get_number", [require_read, runtime_options]( const std::string & id ) {
         require_read();
-        return options_manager::get_option<float>(
-                   runtime_options(), id, true );
+        options_manager *opts = runtime_options();
+        if( opts == nullptr ) {
+            throw std::runtime_error( "services.gameplay.options requires an active game" );
+        }
+        return opts->get_option<float>( id, true );
     } );
     gameplay_options.set_function(
     "get", [require_read, runtime_options]( sol::this_state lua_state, const std::string & id ) {

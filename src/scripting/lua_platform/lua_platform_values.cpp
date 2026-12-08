@@ -1,6 +1,5 @@
 #include "scripting/lua_platform/lua_platform_values.h"
 #include <algorithm>
-#include <optional>
 #include <vector>
 #include "scripting/lua_platform/lua_platform_bindings_coords.h"
 #include "domains/systems/math_parser_diag_value.h"
@@ -15,7 +14,6 @@ extern "C" {
 #include "domains/map/point.h"
 #include <cmath>
 #include <cstdint>
-#include <map>
 #include <stdexcept>
 #include <utility>
 #include <variant>

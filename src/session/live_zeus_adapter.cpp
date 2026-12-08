@@ -22,7 +22,6 @@
 #include "domains/map/map.h"
 #include "domains/map/mapdata.h"
 #include "domains/systems/memory_fast.h"
-#include "domains/creatures/monfaction.h"
 #include "domains/creatures/monster.h"
 #include "domains/creatures/mtype.h"
 #include "domains/npc/npc.h"
@@ -275,10 +274,10 @@ bool live_zeus_adapter::inspect_target( const world_target &target,
         return true;
     }
 
-    const bool controlled = rc.character->world() != nullptr &&
-                            rc.character->world()->controls() != nullptr ?
-                            rc.character->world()->controls()->controlled( *rc.character ) :
-                            rc.character->has_native_player_control();
+    const bool controlled = rc.character->has_native_player_control() ||
+                            ( rc.character->world() != nullptr &&
+                              rc.character->world()->controls() != nullptr &&
+                              rc.character->world()->controls()->controlled( *rc.character ) );
     out_snapshot.type_id = controlled ? "avatar" : "npc";
     out_snapshot.display_name = rc.character->disp_name();
     out_snapshot.fields = {

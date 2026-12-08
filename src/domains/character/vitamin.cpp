@@ -12,7 +12,6 @@
 #include "domains/game/init.h"
 #include "sim/scripting/domain_content_registries.h"
 #include "domains/systems/options.h"
-#include "domains/systems/units.h"
 #include "domains/systems/units_utility.h"
 namespace
 {

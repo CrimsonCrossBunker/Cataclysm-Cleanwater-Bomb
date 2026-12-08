@@ -2,23 +2,15 @@
 #include "sim/session/viewport_presentation_port.h"
 #include "session/multiplayer/mp_inventory_activity.h"
 
-#include <algorithm>
 #include <cstdint>
 #include <functional>
 #include <initializer_list>
-#include <iterator>
 #include <limits>
-#include <list>
-#include <map>
 #include <memory>
 #include <optional>
-#include <set>
 #include <sstream>
 #include <string>
-#include <tuple>
-#include <unordered_map>
 #include <utility>
-#include <variant>
 #include <vector>
 
 #include "activities/activity_actor.h"
@@ -33,9 +25,7 @@
 #include "activities/player_activity.h"
 #include "domains/map/point.h"
 #include "domains/systems/rng.h"
-#include "domains/systems/safe_reference.h"
 #include "sim/world/world_runtime.h"
-#include "domains/systems/string_formatter.h"
 #include "domains/systems/translations.h"
 #include "domains/systems/type_id.h"
 #include "domains/map/clzones.h"
@@ -53,14 +43,11 @@
 #include "session/multiplayer/mp_player_view.h"
 #include "domains/vehicles/radio_car_control.h"
 #include "domains/crafting/recipe.h"
-#include "activities/remote_vehicle_activity.h"
 #include "activities/repair_activity.h"
 #include "domains/systems/spell_casting_choice.h"
 #include "domains/dialogue/talker.h"
 #include "domains/movement/vertical_movement.h"
 #include "domains/systems/cata_scope_helpers.h"
-#include "domains/systems/output_text.h"
-#include "domains/systems/catacharset.h"
 
 #include "domains/creatures/mtype.h"
 #include "domains/vehicles/vehicle_control.h"

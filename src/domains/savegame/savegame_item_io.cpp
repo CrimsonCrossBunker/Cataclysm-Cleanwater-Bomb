@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <cstdint>
-#include <map>
 #include <optional>
 #include <set>
 #include <sstream>
@@ -23,10 +22,8 @@
 #include "domains/items/item_factory.h"
 #include "domains/items/item_pocket.h"
 #include "domains/items/itype.h"
-#include "domains/systems/json.h"
 #include "domains/systems/json_loader.h"
 #include "domains/map/mapdata.h"
-#include "domains/systems/memory_fast.h"
 #include "domains/creatures/mtype.h"
 #include "domains/items/relic.h"
 #include "domains/crafting/requirements.h"
@@ -36,7 +33,6 @@
 #include "domains/systems/text_snippets.h"
 #include "domains/systems/type_id.h"
 #include "domains/systems/units.h"
-#include "domains/systems/units_utility.h"
 #include "domains/systems/value_ptr.h"
 #include "domains/vehicles/vehicle.h"
 #include "domains/vehicles/vpart_position.h"
@@ -99,7 +95,7 @@ void io_item_vars_and_state_fields( item &it, Archive &archive, item_load_contex
     archive.io( "snip_id", it.snip_id, snippet_id::NULL_ID() );
     // NB! field is named `irridation` in legacy files
     archive.io( "irridation", it.irradiation, 0 );
-    archive.io( "bday", rt.bday, calendar::start_of_cataclysm_for( rt.world ) );
+    archive.io( "bday", rt.bday, calendar::turn_zero );
     archive.io( "mission_id", it.mission_id, -1 );
     archive.io( "player_id", it.player_id, -1 );
     archive.io( "item_vars", tags.item_vars, io::empty_default_tag() );
@@ -157,7 +153,7 @@ void io_item_vars_and_state_fields( item &it, Archive &archive, item_load_contex
         }
     }
     archive.io( "rot", rt.rot, 0_turns );
-    archive.io( "last_temp_check", rt.last_temp_check, calendar::start_of_cataclysm_for( rt.world ) );
+    archive.io( "last_temp_check", rt.last_temp_check, calendar::turn_zero );
     archive.io( "current_phase", cur_phase, static_cast<int>( it.type->phase ) );
     archive.io( "techniques", tags.techniques, io::empty_default_tag() );
     archive.io( "faults", it.faults, io::empty_default_tag() );
@@ -403,6 +399,65 @@ void finalize_loaded_item_phase_and_charges( item &it, int cur_phase )
     }
 }
 
+void migrate_loaded_item_ksg_and_edevices( item &it )
+{
+    // Restore the separate second tube in saves from the combined-magazine KSG.
+    // Do this after reading saved mods so an existing tube is never duplicated.
+    if( it.typeId() == itype_ksg && !ccb::domains::items::gunmod_find( it, itype_ksg_aux_shotgun ) ) {
+        it.put_in( item( itype_ksg_aux_shotgun, ccb::domains::items::birthday( it ) ), pocket_type::MOD );
+        item *second_tube = ccb::domains::items::gunmod_find( it, itype_ksg_aux_shotgun );
+        if( second_tube && it.ammo_remaining() > 0 &&
+            it.ammo_remaining() > ccb::domains::items::ammo_capacity( it,
+                    ccb::domains::items::first_ammo( it ).ammo_type(), false,
+                    it.runtime_state().world ) ) {
+            // Preserve rounds loaded into the former 14-round combined magazine.
+            const int excess = it.ammo_remaining() - ccb::domains::items::ammo_capacity( it,
+                               ccb::domains::items::first_ammo( it ).ammo_type(), false,
+                               it.runtime_state().world );
+            const int transfer = std::min( excess,
+                                           ccb::domains::items::remaining_ammo_capacity( *second_tube ) );
+            item rounds = ccb::domains::items::first_ammo( it );
+            rounds.charges = transfer;
+            if( transfer > 0 && second_tube->put_in( rounds, pocket_type::MAGAZINE ).success() ) {
+                ccb::domains::items::first_ammo( it ).charges -= transfer;
+            }
+        }
+    }
+
+    const std::set<itype_id> migrated_edevice_itypes = {
+        itype_camera, itype_camera_pro, itype_laptop, itype_eink_tablet_pc,
+        itype_smart_phone, itype_memory_card, itype_usb_drive
+    };
+    if( migrated_edevice_itypes.find( it.typeId() ) != migrated_edevice_itypes.end() ) {
+        item *recipe_catalog = ccb::domains::items::get_recipe_catalog( it );
+        const std::set<recipe_id> recipes = ccb::domains::items::get_saved_recipes( it );
+        if( !recipes.empty() && recipe_catalog == nullptr ) {
+            item new_recipe_catalog( itype_efile_recipes );
+            ccb::domains::items::set_saved_recipes( new_recipe_catalog, recipes );
+            it.put_in( new_recipe_catalog, pocket_type::E_FILE_STORAGE );
+        }
+        std::vector<item::extended_photo_def> extended_photos;
+        ccb::domains::items::read_extended_photos( it, extended_photos, "CAMERA_EXTENDED_PHOTOS", true );
+        ccb::domains::items::read_extended_photos( it, extended_photos, "MC_EXTENDED_PHOTOS", true );
+        ccb::domains::items::read_extended_photos( it, extended_photos, "EIPC_EXTENDED_PHOTOS", true );
+        item *photo_gallery = ccb::domains::items::get_photo_gallery( it );
+        if( !extended_photos.empty() && photo_gallery == nullptr ) {
+            item new_photo_gallery( itype_efile_photos );
+            ccb::domains::items::write_extended_photos( new_photo_gallery, extended_photos,
+                    "CAMERA_EXTENDED_PHOTOS" );
+            it.put_in( new_photo_gallery, pocket_type::E_FILE_STORAGE );
+        }
+    }
+    if( !ccb::domains::items::has_itype_variant( it, false ) &&
+        ccb::domains::items::can_have_itype_variant( it ) ) {
+        if( ccb::domains::items::possible_itype_variant( it, it.typeId().str() ) ) {
+            ccb::domains::items::set_itype_variant( it, it.typeId().str() );
+        } else {
+            ccb::domains::items::select_itype_variant( it );
+        }
+    }
+}
+
 } // namespace
 
 template<typename Archive>
@@ -476,6 +531,9 @@ void ccb::domains::items::migrate_content_item( item &item_self,  const item &co
 void item::deserialize( const JsonObject &data, item_load_context context )
 {
     data.allow_omitted_members();
+    if( runtime_state_.world == nullptr && data.world() != nullptr ) {
+        runtime_state_.world = data.world();
+    }
     // Since deserialization is handled by the archive, don't check it here.
     // CATA_DO_NOT_CHECK_SERIALIZE
     io::JsonObjectInputArchive archive( data );
@@ -520,63 +578,16 @@ void item::deserialize( const JsonObject &data, item_load_context context )
         contents = item_contents( type->pockets );
     }
 
+    if( runtime_state_.world != nullptr ) {
+        ccb::domains::items::bind_item_world( *this, runtime_state_.world );
+    }
     if( context == item_load_context::current_state ) {
         ccb::domains::items::update_inherited_flags( *this );
         ccb::domains::items::update_prefix_suffix_flags( *this );
         return;
     }
 
-    // Restore the separate second tube in saves from the combined-magazine KSG.
-    // Do this after reading saved mods so an existing tube is never duplicated.
-    if( typeId() == itype_ksg && !ccb::domains::items::gunmod_find( *this,  itype_ksg_aux_shotgun ) ) {
-        put_in( item( itype_ksg_aux_shotgun, ccb::domains::items::birthday( *this ) ), pocket_type::MOD );
-        item *second_tube = ccb::domains::items::gunmod_find( *this,  itype_ksg_aux_shotgun );
-        if( second_tube && ammo_remaining() > 0 &&
-            ammo_remaining() > ccb::domains::items::ammo_capacity( *this,
-                    ccb::domains::items::first_ammo( *this ).ammo_type(), false, runtime_state_.world ) ) {
-            // Preserve rounds loaded into the former 14-round combined magazine.
-            const int excess = ammo_remaining() - ccb::domains::items::ammo_capacity( *this,
-                               ccb::domains::items::first_ammo( *this ).ammo_type(), false, runtime_state_.world );
-            const int transfer = std::min( excess, ccb::domains::items::remaining_ammo_capacity( *(second_tube) ) );
-            item rounds = ccb::domains::items::first_ammo( *this );
-            rounds.charges = transfer;
-            if( transfer > 0 && second_tube->put_in( rounds, pocket_type::MAGAZINE ).success() ) {
-                ccb::domains::items::first_ammo( *this ).charges -= transfer;
-            }
-        }
-    }
-
-    std::set<itype_id> migrated_edevice_itypes = { itype_camera, itype_camera_pro,
-                                                   itype_laptop, itype_eink_tablet_pc, itype_smart_phone, itype_memory_card, itype_usb_drive
-                                                 };
-    if( migrated_edevice_itypes.find( typeId() ) != migrated_edevice_itypes.end() ) {
-        //move recipes to E_FILE_STORAGE
-        item *recipe_catalog = ccb::domains::items::get_recipe_catalog( *this );
-        std::set<recipe_id> recipes = ccb::domains::items::get_saved_recipes( *this );
-        if( !recipes.empty() && recipe_catalog == nullptr ) {
-            item new_recipe_catalog( itype_efile_recipes );
-            ccb::domains::items::set_saved_recipes( new_recipe_catalog,  recipes );
-            put_in( new_recipe_catalog, pocket_type::E_FILE_STORAGE );
-        }
-        //move photos to E_FILE_STORAGE
-        std::vector<item::extended_photo_def> extended_photos;
-        ccb::domains::items::read_extended_photos( *this,  extended_photos, "CAMERA_EXTENDED_PHOTOS", true );
-        ccb::domains::items::read_extended_photos( *this,  extended_photos, "MC_EXTENDED_PHOTOS", true );
-        ccb::domains::items::read_extended_photos( *this,  extended_photos, "EIPC_EXTENDED_PHOTOS", true );
-        item *photo_gallery = ccb::domains::items::get_photo_gallery( *this );
-        if( !extended_photos.empty() && photo_gallery == nullptr ) {
-            item new_photo_gallery( itype_efile_photos );
-            ccb::domains::items::write_extended_photos( new_photo_gallery,  extended_photos, "CAMERA_EXTENDED_PHOTOS" );
-            put_in( new_photo_gallery, pocket_type::E_FILE_STORAGE );
-        }
-    }
-    if( !ccb::domains::items::has_itype_variant( *this,  false ) && ccb::domains::items::can_have_itype_variant( *this ) ) {
-        if( ccb::domains::items::possible_itype_variant( *this,  typeId().str() ) ) {
-            ccb::domains::items::set_itype_variant( *this,  typeId().str() );
-        } else {
-            ccb::domains::items::select_itype_variant( *this );
-        }
-    }
+    migrate_loaded_item_ksg_and_edevices( *this );
     ccb::domains::items::update_inherited_flags( *this );
 }
 
@@ -601,12 +612,16 @@ void item::apply_current_state( item &&state, bool include_contents )
     // safe_reference_anchor intentionally invalidates references even on move.
     // Apply the archive fields in place instead of assigning the C++ object:
     // the lifetime/anchor stays untouched and new serialized fields are covered.
+    const ccb::sim::WorldRuntime *const target_world =
+        runtime_state_.world != nullptr ? runtime_state_.world : state.runtime_state_.world;
     std::ostringstream encoded;
     {
         JsonOut out( encoded );
         state.store_current_state( out );
     }
-    const JsonObject data = json_loader::from_string( encoded.str() ).get_object();
+    const JsonValue encoded_value = json_loader::from_string( encoded.str() );
+    encoded_value.bind_world( const_cast<ccb::sim::WorldRuntime *>( target_world ) );
+    const JsonObject data = encoded_value.get_object();
     if( include_contents ) {
         contents.apply_current_state( std::move( state.contents ) );
     }
@@ -617,6 +632,9 @@ void item::apply_current_state( item &&state, bool include_contents )
     archive.allow_omitted_members();
     data.allow_omitted_members();
     contents = std::move( retained_contents );
+    if( target_world != nullptr ) {
+        ccb::domains::items::bind_item_world( *this, target_world );
+    }
     on_contents_changed();
     ccb::domains::items::update_prefix_suffix_flags( *this );
 }

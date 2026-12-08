@@ -25,7 +25,6 @@
 #include "domains/items/item_location.h"
 #include "domains/items/item_pocket.h"
 #include "domains/items/itype.h"
-#include "domains/map/line.h"
 #include "domains/npc/npc_autonomy.h"
 #include "domains/systems/ret_val.h"
 #include "sim/world/world_runtime.h"

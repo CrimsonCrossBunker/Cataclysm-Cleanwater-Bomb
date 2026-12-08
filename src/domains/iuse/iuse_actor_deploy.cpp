@@ -1,6 +1,5 @@
 #include "domains/iuse/iuse_actor.h"
 
-#include <cstdint>
 
 #include "domains/items/item_activation.h"
 #include "domains/items/item_source.h"
@@ -9,18 +8,10 @@
 #include "domains/iuse/iuse.h"
 #include "domains/systems/ret_val.h"
 #include "domains/systems/translation.h"
-#include "domains/systems/units.h"
 #include <algorithm>
 #include <stdexcept>
-#include <array>
-#include <cmath>
-#include <cstddef>
 #include <functional>
-#include <iterator>
-#include <limits>
-#include <list>
 #include <memory>
-#include <unordered_map>
 #include <unordered_set>
 #include <utility>
 
@@ -33,7 +24,6 @@
 #include "domains/crafting/charcoal_kiln.h"
 #include "domains/crafting/smoking_rack.h"
 #include "activities/repair_activity.h"
-#include "domains/character/character_id.h"
 #include "domains/crafting/clothing_mod.h"
 #include "domains/map/clzones.h"
 #include "domains/dialogue/condition.h"
@@ -45,10 +35,8 @@
 #include "domains/combat/damage.h"
 #include "domains/systems/debug.h"
 #include "domains/dialogue/dialogue.h"
-#include "domains/dialogue/dialogue_helpers.h"
 #include "domains/character/effect.h"
 #include "domains/character/effect_source.h"
-#include "domains/systems/enum_conversions.h"
 #include "domains/systems/enums.h"
 #include "domains/combat/explosion.h"
 #include "domains/combat/explosion_light.h"
@@ -86,14 +74,12 @@
 #include "domains/systems/overmapbuffer.h"
 #include "domains/character/pimpl.h"
 #include "activities/player_activity.h"
-#include "domains/items/pocket_type.h"
 #include "domains/map/point.h"
 #include "domains/combat/projectile.h"
 #include "domains/crafting/recipe.h"
 #include "domains/crafting/recipe_dictionary.h"
 #include "domains/crafting/requirements.h"
 #include "domains/systems/rng.h"
-#include "domains/systems/safe_reference.h"
 #include "domains/systems/sounds.h"
 #include "domains/systems/string_formatter.h"
 #include "domains/dialogue/talker.h"
@@ -101,7 +87,6 @@
 #include "domains/systems/translations.h"
 #include "domains/map/trap.h"
 #include "domains/systems/type_id.h"
-#include "domains/systems/units_utility.h"
 #include "domains/systems/value_ptr.h"
 #include "domains/vehicles/veh_appliance.h"
 #include "domains/vehicles/veh_type.h"

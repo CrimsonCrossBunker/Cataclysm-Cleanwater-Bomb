@@ -5,7 +5,6 @@
 #include <cmath>
 #include <memory>
 #include <optional>
-#include <set>
 #include <string>
 #include <unordered_map>
 #include <utility>
@@ -28,7 +27,6 @@
 #include "domains/items/item_source.h"
 #include "domains/map/map.h"
 #include "domains/items/itype.h"
-#include "domains/systems/memory_fast.h"
 #include "domains/systems/messages.h"
 #include "domains/missions/mission.h"
 #include "domains/missions/mission_companion.h"
@@ -38,7 +36,6 @@
 #include "domains/npc/npctrade.h"
 #include "domains/systems/output_text.h"
 #include "domains/systems/overmapbuffer.h"
-#include "domains/character/pimpl.h"
 #include "activities/player_activity.h"
 #include "domains/systems/ret_val.h"
 #include "sim/world/world_runtime.h"
@@ -50,7 +47,6 @@
 #include "domains/systems/translations.h"
 #include "domains/systems/units.h"
 #include "domains/systems/units_utility.h"
-#include "domains/systems/value_ptr.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_inventory_ops.h"

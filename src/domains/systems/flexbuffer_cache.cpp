@@ -26,7 +26,6 @@
 #include "domains/game/init.h"
 #include "domains/systems/json.h"
 #include "domains/systems/mmap_file.h"
-#include "domains/systems/options.h"
 namespace
 {
 

@@ -2,22 +2,22 @@
 #ifndef CATA_SRC_DOMAINS_MULTIPLAYER_MP_INTERNAL_H
 #define CATA_SRC_DOMAINS_MULTIPLAYER_MP_INTERNAL_H
 
-#include <chrono>
-#include <cstdint>
-#include <functional>
-#include <memory>
-#include <optional>
-#include <string>
-#include <string_view>
-#include <utility>
-#include <vector>
+#include <chrono> // IWYU pragma: export
+#include <cstdint> // IWYU pragma: export
+#include <functional> // IWYU pragma: export
+#include <memory> // IWYU pragma: export
+#include <optional> // IWYU pragma: export
+#include <string> // IWYU pragma: export
+#include <string_view> // IWYU pragma: export
+#include <utility> // IWYU pragma: export
+#include <vector> // IWYU pragma: export
 
-#include "domains/character/character_id.h"
-#include "domains/systems/coordinates.h"
-#include "session/multiplayer/mp_apply_watchdog.h"
-#include "session/multiplayer/mp_gamestate.h"
-#include "session/multiplayer/mp_inventory_activity.h"
-#include "session/multiplayer/mp_world_session.h"
+#include "domains/character/character_id.h" // IWYU pragma: export
+#include "domains/systems/coordinates.h" // IWYU pragma: export
+#include "session/multiplayer/mp_apply_watchdog.h" // IWYU pragma: export
+#include "session/multiplayer/mp_gamestate.h" // IWYU pragma: export
+#include "session/multiplayer/mp_inventory_activity.h" // IWYU pragma: export
+#include "session/multiplayer/mp_world_session.h" // IWYU pragma: export
 
 class Character;
 class JsonObject;

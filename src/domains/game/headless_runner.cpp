@@ -3,12 +3,10 @@
 #include <exception>
 #include <filesystem>
 #include <system_error>
-#include <vector>
 
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_utility.h"
 #include "domains/character/character.h"
-#include "domains/character/character_id.h"
 #include "domains/character/character_martial_arts.h"
 #include "domains/systems/coordinates.h"
 #include "domains/character/char_progression_social_ops.h"

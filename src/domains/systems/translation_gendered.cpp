@@ -1,8 +1,8 @@
 #include <array>
 #include <vector>
 
+#include "domains/systems/cata_utility.h"
 #include "domains/systems/debug.h"
-#include "domains/systems/output_text.h"
 #include "domains/systems/translation_gendered.h"
 #include "domains/systems/translations.h"
 

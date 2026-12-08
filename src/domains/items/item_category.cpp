@@ -1,6 +1,5 @@
 #include "domains/items/item_category.h"
 
-#include "domains/systems/flat_set.h"
 #include "domains/systems/translation.h"
 #include "domains/systems/type_id.h"
 #include <algorithm>

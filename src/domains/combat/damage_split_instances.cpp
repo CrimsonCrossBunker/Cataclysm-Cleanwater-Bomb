@@ -1,12 +1,10 @@
 #include "domains/combat/damage.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/color.h"
-#include "domains/systems/flat_set.h"
 #include "domains/systems/translation.h"
 #include "domains/systems/type_id.h"
 #include <algorithm>
 #include <map>
-#include <memory>
 #include <numeric>
 #include "domains/systems/safe_reference.h"
 #include <string>
@@ -19,7 +17,6 @@
 #include "domains/systems/flexbuffer_json.h"
 #include "domains/systems/generic_factory.h"
 #include "item.h"
-#include "domains/systems/json.h"
 #include "domains/creatures/monster.h"
 #include "domains/creatures/mtype.h"
 #include "domains/character/subbodypart.h"

@@ -3,11 +3,8 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <cstddef>
-#include <cstdint>
 #include <cstdlib>
 #include <functional>
-#include <map>
 #include <memory>
 #include <optional>
 #include <queue>
@@ -21,20 +18,12 @@
 #include "domains/map/cuboid_rectangle.h"
 #include "domains/systems/debug.h"
 #include "domains/systems/enums.h"
-#include "domains/map/field.h"
-#include "domains/map/flood_fill.h"
-#include "domains/systems/hash_utils.h"
 #include "domains/map/line.h"
-#include "domains/map/map_iterator.h"
-#include "domains/map/map_memory.h"
-#include "domains/map/map_scale_constants.h"
 #include "domains/map/mapdata.h"
 #include "domains/systems/mdarray.h"
 #include "domains/map/point.h"
-#include "sim/world/world_runtime.h"
 #include "domains/map/tileray.h"
 #include "domains/systems/translations.h"
-#include "domains/systems/type_id.h"
 #include "domains/systems/units.h"
 #include "domains/vehicles/veh_type.h"
 #include "domains/vehicles/vpart_position.h"
@@ -42,7 +31,6 @@
 #include "domains/map/map_pathfinding_ops.h"
 #include "domains/vehicles/vehicle_autopilot_planner.h"
 #include "domains/vehicles/vehicle_kinematics.h"
-#include "domains/vehicles/vehicle_topology_ops.h"
 #include "domains/vehicles/vehicle_autodrive_split_internal.h"
 
 using namespace vehicle_autodrive_detail;

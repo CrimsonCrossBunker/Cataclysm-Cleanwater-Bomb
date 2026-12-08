@@ -4,15 +4,12 @@
 #include "domains/game/world_ops.h"
 
 #include <algorithm>
-#include <climits>
-#include <cmath>
 #include <limits>
 #include <optional>
 #include <string>
 #include <vector>
 
 #include "domains/game/action.h"
-#include "activities/activity_actor_definitions.h"
 #include "activities/activity_item_handling.h"
 #include "domains/items/auto_pickup.h"
 #include "domains/character/avatar_action.h"
@@ -24,7 +21,6 @@
 #include "domains/map/clzones.h"
 #include "domains/systems/color.h"
 #include "domains/computer/computer.h"
-#include "domains/dialogue/condition.h"
 #include "domains/crafting/construction.h"
 #include "domains/creatures/creature_tracker.h"
 #include "domains/map/current_map.h"
@@ -33,7 +29,6 @@
 #include "sim/world/choice_session.h"
 #include "domains/systems/enums.h"
 #include "domains/systems/event_bus.h"
-#include "domains/systems/flexbuffer_json-inl.h"
 #include "domains/map/gates.h"
 #include "domains/iexamine/iexamine.h"
 #include "sim/world/world_runtime.h"
@@ -47,9 +42,6 @@
 #include "domains/items/item_wakeup.h"
 #include "domains/items/itype.h"
 #include "domains/iuse/iuse.h"
-#include "domains/iuse/iuse_actor.h"
-#include "domains/systems/json.h"
-#include "domains/map/level_cache.h"
 #include "domains/map/lightmap.h"
 #include "domains/systems/magic.h"
 #include "domains/map/map.h"
@@ -60,7 +52,6 @@
 #include "domains/systems/messages.h"
 #include "domains/creatures/monster.h"
 #include "sim/world/world_session_hooks.h"
-#include "domains/systems/output_text.h"
 #include "domains/worldgen/overmap_ui.h"
 #include "domains/systems/path_info.h"
 #include "domains/map/pathfinding.h"
@@ -82,8 +73,6 @@
 #include "domains/movement/walking.h"
 #include "domains/worldgen/weather.h"
 #include "domains/map/map_vision_ops.h"
-#include "sim/prompts/gameplay_prompt_port.h"
-#include "sim/prompts/gameplay_bridge_port.h"
 
 namespace ccb::domains::game
 {

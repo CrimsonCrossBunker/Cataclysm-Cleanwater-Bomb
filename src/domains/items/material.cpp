@@ -4,10 +4,8 @@
 #include "domains/map/fire.h"
 #include "domains/systems/translation.h"
 #include "domains/systems/type_id.h"
-#include "domains/systems/units.h"
 #include <algorithm>
 #include <cmath>
-#include <map>
 #include <set>
 #include <unordered_map>
 

@@ -350,6 +350,9 @@ TEST_CASE( "pickup_activity_restores_its_targets_and_executes_on_its_owner",
     JsonOut out( text );
     activity.serialize( out );
     JsonValue value = json_loader::from_string( text.str() );
+    if( g != nullptr ) {
+        value.bind_world( &g->runtime() );
+    }
     const auto restored = pickup_activity_actor::deserialize( value );
     REQUIRE( restored );
     who.assign_activity( *restored );

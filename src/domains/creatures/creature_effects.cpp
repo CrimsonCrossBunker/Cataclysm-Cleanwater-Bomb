@@ -24,7 +24,6 @@
 #include "sim/map/map_world_access.h"
 #include "domains/systems/messages.h"
 #include "domains/creatures/monster.h"
-#include "domains/character/pimpl.h"
 #include "domains/character/player_control.h"
 #include "domains/systems/rng.h"
 #include "domains/systems/safe_reference.h"
@@ -398,8 +397,8 @@ int Creature::get_effect_int( const efftype_id &eff_id, const bodypart_id &bp ) 
 }
 void Creature::process_effects()
 {
-    cata_assert( world() != nullptr && world()->active_map_context() != nullptr );
-    map &here = world()->current_map();
+    map *const here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
+                      &world()->current_map() : nullptr;
 
     // id's and body_part's of all effects to be removed. If we ever get player or
     // monster specific removals these will need to be moved down to that level and then
@@ -440,7 +439,8 @@ void Creature::process_effects()
                       ( rt != nullptr && this == rt->primary_character() ) ) ) {
                     send_effect_death_event( *event );
                 }
-                die( &here, e.get_source().resolve_creature( ccb::sim::map_world( here ) ) );
+                die( here, e.get_source().resolve_creature( here != nullptr ?
+                     ccb::sim::map_world( *here ) : rt ) );
             }
         }
     }

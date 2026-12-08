@@ -5,12 +5,10 @@
 #include "domains/combat/fragment_cloud.h" // IWYU pragma: associated
 
 #include "domains/combat/explosion_split_internal.h"
-#include "domains/systems/safe_reference.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
-#include <cstdint>
 #include <map>
 #include <memory>
 #include <optional>
@@ -23,7 +21,6 @@
 
 #include "domains/character/bodypart.h"
 #include "domains/systems/calendar.h"
-#include "domains/systems/cata_scope_helpers.h"
 #include "domains/systems/cata_utility.h"
 #include "domains/character/character_action_guard.h"
 #include "domains/systems/color.h"
@@ -45,11 +42,9 @@
 #include "domains/items/itype.h"
 #include "domains/map/line.h"
 #include "domains/map/map_iterator.h"
-#include "domains/map/map_scale_constants.h"
 #include "domains/map/map_selector.h"
 #include "domains/map/map_simulation_regions.h"
 #include "domains/map/mapdata.h"
-#include "domains/systems/math_defines.h"
 #include "domains/systems/mdarray.h"
 #include "domains/systems/messages.h"
 #include "domains/creatures/mongroup.h"
@@ -64,7 +59,6 @@
 #include "domains/systems/sounds.h"
 #include "domains/systems/translations.h"
 #include "domains/systems/type_id.h"
-#include "domains/systems/units.h"
 #include "domains/combat/vfx_emit.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/combat/weakpoint.h"

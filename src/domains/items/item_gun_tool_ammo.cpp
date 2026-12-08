@@ -1,33 +1,19 @@
 #include <algorithm>
 #include <array>
-#include <cctype>
-#include <climits>
-#include <cmath>
-#include <cstddef>
-#include <cstdint>
-#include <functional>
 #include <initializer_list>
-#include <iterator>
-#include <limits>
-#include <list>
 #include <map>
 #include <memory>
-#include <optional>
 #include <set>
-#include <stack>
 #include <string>
 #include <unordered_map>
-#include <unordered_set>
 #include <utility>
 #include <vector>
 
-#include "domains/items/ammo.h"
 #include "domains/character/bodypart.h"
 #include "domains/systems/calendar.h"
 #include "domains/character/character.h"
 #include "domains/character/character_id.h"
 #include "domains/character/character_martial_arts.h"
-#include "domains/systems/coordinates.h"
 #include "domains/creatures/creature.h"
 #include "domains/combat/damage.h"
 #include "domains/systems/debug.h"
@@ -36,10 +22,6 @@
 #include "domains/combat/explosion.h"
 #include "domains/npc/faction.h"
 #include "domains/items/flag.h"
-#include "domains/systems/flat_set.h"
-#include "domains/systems/flexbuffer_json.h"
-#include "domains/systems/game_constants.h"
-#include "domains/systems/generic_factory.h"
 #include "domains/items/gun_mode.h"
 #include "item.h"
 #include "domains/items/item_category.h"
@@ -52,25 +34,15 @@
 #include "domains/items/item_transformation.h"
 #include "domains/items/itype.h"
 #include "domains/iuse/iuse.h"
-#include "domains/iuse/iuse_actor.h"
-#include "domains/map/line.h"
 #include "domains/systems/magic_enchantment.h"
-#include "domains/map/map_scale_constants.h"
-#include "domains/items/material.h"
-#include "domains/systems/math_defines.h"
 #include "domains/systems/messages.h"
 #include "domains/creatures/monster.h"
-#include "domains/systems/options.h"
 #include "domains/systems/output_text.h"
-#include "domains/character/pimpl.h"
 #include "domains/items/pocket_type.h"
-#include "domains/map/point.h"
 #include "domains/character/proficiency.h"
 #include "domains/combat/projectile.h"
 #include "domains/crafting/requirements.h"
-#include "domains/systems/ret_val.h"
 #include "domains/systems/rng.h"
-#include "domains/systems/safe_reference.h"
 #include "domains/systems/string_formatter.h"
 #include "domains/crafting/temp_crafting_inventory.h"
 #include "domains/systems/translation.h"
@@ -80,7 +52,6 @@
 #include "domains/systems/value_ptr.h"
 #include "domains/vehicles/veh_type.h"
 #include "domains/vehicles/vpart_position.h"
-#include "domains/vehicles/vpart_range.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_inventory_ops.h"
@@ -150,7 +121,8 @@ item &item::ammo_set( const itype_id &ammo, int qty )
 
             // else try to add a magazine using default ammo count property if set
         } else if( !ccb::domains::items::magazine_default( *this,  true ).is_null() ) {
-            item mag( ccb::domains::items::magazine_default( *this,  true ) );
+            item mag( ccb::domains::items::magazine_default( *this, true ),
+                      calendar::turn_zero, -1, runtime_state_.world );
             if( mag.type->magazine->count > 0 ) {
                 qty = mag.type->magazine->count;
             } else {
@@ -173,7 +145,8 @@ item &item::ammo_set( const itype_id &ammo, int qty )
             } else if( is_gun() ) {
                 const item temp_ammo( ammo_default(), ccb::domains::items::birthday( *this ),
                                       std::min( qty, ccb::domains::items::ammo_capacity( *this, ammo_type, false,
-                                                runtime_state_.world ) ) );
+                                                runtime_state_.world ) ),
+                                      runtime_state_.world );
                 put_in( temp_ammo, pocket_type::MAGAZINE );
             }
         }
@@ -195,7 +168,8 @@ item &item::ammo_set( const itype_id &ammo, int qty )
         ccb::domains::items::ammo_unset( *this );
         item set_ammo( ammo, ccb::domains::items::birthday( *this ),
                        std::min( qty, ccb::domains::items::ammo_capacity( *this, ammo_type, false,
-                                 runtime_state_.world ) ) );
+                                 runtime_state_.world ) ),
+                       runtime_state_.world );
         if( has_flag( flag_NO_UNLOAD ) ) {
             set_ammo.set_flag( flag_NO_DROP );
             set_ammo.set_flag( flag_IRREMOVABLE );
@@ -211,7 +185,7 @@ item &item::ammo_set( const itype_id &ammo, int qty )
                 return *this;
             }
 
-            item mag_item( mag );
+            item mag_item( mag, calendar::turn_zero, -1, runtime_state_.world );
             // if default magazine too small fetch instead closest available match
             if( ccb::domains::items::ammo_capacity( mag_item, ammo_type, false, runtime_state_.world ) < qty ) {
                 std::vector<item> opts;
@@ -248,7 +222,7 @@ item &item::ammo_set( const itype_id &ammo, int qty )
                     mag = opts.back().typeId();
                 }
             }
-            put_in( item( mag ), pocket_type::MAGAZINE_WELL );
+            put_in( item( mag, calendar::turn_zero, -1, runtime_state_.world ), pocket_type::MAGAZINE_WELL );
         }
         item *mag_cur = ccb::domains::items::magazine_current( *this );
         if( mag_cur != nullptr ) {

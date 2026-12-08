@@ -1,7 +1,6 @@
 #include "domains/items/active_item_cache.h"
 
 #include "domains/systems/coordinates.h"
-#include "domains/map/point.h"
 #include <algorithm>
 #include <numeric>
 #include <string>

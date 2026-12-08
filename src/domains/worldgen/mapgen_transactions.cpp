@@ -12,7 +12,6 @@
 #include <vector>
 
 #include "domains/systems/coordinates.h"
-#include "domains/systems/json.h"
 #include "domains/systems/json_loader.h"
 #include "domains/map/map_scale_constants.h"
 #include "domains/map/mapbuffer.h"

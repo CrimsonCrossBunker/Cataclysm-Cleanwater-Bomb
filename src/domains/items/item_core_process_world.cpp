@@ -1,14 +1,9 @@
 
-#include "domains/systems/cata_lazy.h"
-#include "domains/crafting/crafting_enums.h"
-#include "domains/systems/global_vars.h"
 #include "domains/items/item_components.h"
 #include "domains/items/item_contents.h"
 #include "domains/items/item_location.h"
 #include "domains/items/item_pocket.h"
 #include "domains/items/item_uid.h"
-#include "domains/systems/math_parser_diag_value.h"
-#include "domains/systems/safe_reference.h"
 #include "domains/systems/type_id.h"
 #include "domains/items/visitable.h"
 #include <algorithm>
@@ -16,22 +11,15 @@
 #include <cstdlib>
 #include <memory>
 #include <optional>
-#include <set>
-#include <sstream>
 #include <string>
 #include <string_view>
-#include <unordered_map>
-#include <utility>
 
 #include "activities/activity_actor_definitions.h"
-#include "domains/items/ammo.h"
 #include "domains/character/bionics.h"
 #include "domains/crafting/butchery.h"
-#include "domains/systems/cached_options.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_assert.h"
 #include "domains/systems/cata_utility.h"
-#include "domains/character/character_id.h"
 #include "domains/character/character_martial_arts.h"
 #include "domains/systems/color.h"
 #include "domains/systems/coordinates.h"
@@ -41,13 +29,11 @@
 #include "domains/systems/debug.h"
 #include "domains/game/world_ops.h"
 #include "domains/character/effect.h" // for weed_msg
-#include "domains/systems/enum_bitset.h"
 #include "domains/systems/enums.h"
 #include "domains/npc/faction.h"
 #include "domains/items/fault.h"
 #include "domains/map/field_type.h"
 #include "domains/items/flag.h"
-#include "domains/systems/flat_set.h"
 #include "domains/systems/game_constants.h"
 #include "domains/iexamine/iexamine.h"
 #include "domains/crafting/smoking_rack.h"
@@ -64,31 +50,23 @@
 #include "domains/systems/localized_comparator.h"
 #include "domains/systems/magic.h"
 #include "domains/systems/magic_enchantment.h"
-#include "domains/map/map_scale_constants.h"
 #include "domains/map/mapdata.h"
 #include "domains/character/martialarts.h"
-#include "domains/items/material.h"
 #include "domains/systems/messages.h"
 #include "domains/creatures/monster.h"
 #include "domains/creatures/mtype.h"
 #include "domains/character/mutation.h"
 #include "domains/systems/options.h"
-#include "domains/systems/output_text.h"
 #include "domains/systems/overmapbuffer.h"
-#include "domains/character/pimpl.h"
-#include "domains/items/pocket_type.h"
 #include "domains/map/point.h"
 #include "domains/character/proficiency.h"
 #include "domains/crafting/recipe.h"
 #include "domains/crafting/recipe_dictionary.h"
 #include "domains/items/relic.h"
 #include "domains/crafting/requirements.h"
-#include "domains/systems/ret_val.h"
 #include "domains/systems/rng.h"
 #include "domains/character/skill.h"
 #include "domains/character/stomach.h"
-#include "domains/systems/string_formatter.h"
-#include "domains/character/subbodypart.h"
 #include "domains/systems/text_snippets.h"
 #include "domains/character/trait_group.h"
 #include "domains/systems/translation.h"
@@ -96,12 +74,10 @@
 #include "domains/map/trap.h"
 #include "domains/systems/units.h"
 #include "domains/systems/value_ptr.h"
-#include "domains/character/vitamin.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/worldgen/weather.h"
 #include "domains/worldgen/weather_gen.h"
 #include "domains/worldgen/weather_type.h"
-#include "domains/systems/weighted_list.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_thermal_ops.h"
@@ -336,7 +312,11 @@ void ccb::domains::items::heat_up( item &item_self )
     item_self.temperature = units::from_celsius( 60 );
     item_self.specific_energy = ccb::domains::items::get_specific_energy_from_temperature( item_self,  units::from_celsius( 60 ) );
 
-    ccb::domains::items::reset_temp_check( item_self );
+    const ccb::sim::WorldRuntime *const wr = item_self.runtime_state().world;
+    ccb::domains::items::reset_temp_check(
+        item_self,
+        wr != nullptr ? calendar::now( wr ) :
+        std::max( item_self.runtime_state().last_temp_check, item_self.runtime_state().bday ) );
 }
 
 void ccb::domains::items::cold_up( item &item_self )
@@ -351,7 +331,11 @@ void ccb::domains::items::cold_up( item &item_self )
     item_self.temperature = units::from_celsius( 3 );
     item_self.specific_energy = ccb::domains::items::get_specific_energy_from_temperature( item_self,  units::from_celsius( 3 ) );
 
-    ccb::domains::items::reset_temp_check( item_self );
+    const ccb::sim::WorldRuntime *const wr = item_self.runtime_state().world;
+    ccb::domains::items::reset_temp_check(
+        item_self,
+        wr != nullptr ? calendar::now( wr ) :
+        std::max( item_self.runtime_state().last_temp_check, item_self.runtime_state().bday ) );
 }
 
 void ccb::domains::items::reset_temp_check( item &item_self, const time_point &now )

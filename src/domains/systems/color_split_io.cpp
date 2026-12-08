@@ -1,31 +1,14 @@
 #include "domains/systems/color.h"
 
-#include <algorithm>
 #include <array>
-#include <cmath>
-#include <cstddef>
-#include <deque>
-#include <filesystem>
-#include <iterator>
-#include <map>
-#include <memory>
-#include <optional>
 #include <string>
-#include <utility>
-#include <vector>
 
 #include "domains/systems/cata_path.h"
 #include "domains/systems/cata_utility.h"
 #include "domains/systems/debug.h"
-#include "domains/systems/filesystem.h"
-#include "domains/systems/flexbuffer_json-inl.h"
 #include "domains/systems/flexbuffer_json.h"
-#include "domains/systems/json.h"
-#include "domains/systems/output_text.h"
 #include "domains/systems/path_info.h"
 #include "domains/map/point.h"
-#include "domains/systems/rng.h"
-#include "domains/systems/string_formatter.h"
 #include "domains/systems/translations.h"
 
 void color_manager::clear()

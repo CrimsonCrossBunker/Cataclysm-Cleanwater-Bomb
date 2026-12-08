@@ -14,9 +14,7 @@
 #include "domains/items/item_activation.h"
 #include "domains/items/itype.h"
 #include "domains/iuse/iuse.h"
-#include "domains/systems/json.h"
 #include "sim/prompts/gameplay_prompt_port.h"
-#include "domains/map/line.h"
 #include "sim/world/world_session_hooks.h"
 #include "domains/systems/ret_val.h"
 #include "domains/systems/rng.h"
@@ -28,6 +26,7 @@
 #include "domains/vehicles/vehicle_control.h"
 #include "domains/vehicles/vpart_range.h"
 #include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/vehicles/vehicle_fuel_solver.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
@@ -86,6 +85,9 @@ std::vector<vehicle_tool_use_selection> vehicle_tool_use_options( const vehicle 
             }
         }
         for( const item &tool : target.get_tools( part.part() ) ) {
+            if( tool.runtime_state().world == nullptr && target.world() != nullptr ) {
+                ccb::domains::items::bind_item_world( const_cast<item &>( tool ), target.world() );
+            }
             if( !tool.is_broken() ) {
                 add( tool.typeId(), tool.uid().get_value() );
             }

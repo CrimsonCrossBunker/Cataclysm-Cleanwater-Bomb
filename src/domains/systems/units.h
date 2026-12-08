@@ -3,7 +3,7 @@
 #define CATA_SRC_UNITS_H
 
 #include "domains/systems/units_fwd.h" // IWYU pragma: export
-#include "domains/systems/units_hdr_quantity.h"
+#include "domains/systems/units_hdr_quantity.h" // IWYU pragma: export
 
 namespace units
 {
@@ -574,6 +574,6 @@ std::string display( units::power v );
 
 } // namespace units
 
-#include "domains/systems/units_hdr_literals_json.h"
+#include "domains/systems/units_hdr_literals_json.h" // IWYU pragma: export
 
 #endif // CATA_SRC_UNITS_H

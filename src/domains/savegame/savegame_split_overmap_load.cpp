@@ -1,4 +1,3 @@
-#include "sim/scripting/domain_content_registries.h"
 #include "sim/session/viewport_presentation_port.h"
 
 #include "domains/savegame/savegame.h"
@@ -6,11 +5,8 @@
 #include "domains/game/sim_world.h"
 
 #include <algorithm>
-#include <fstream>
 #include <map>
-#include <sstream>
 #include <string>
-#include <type_traits>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
@@ -18,7 +14,6 @@
 
 #include "domains/systems/achievement.h"
 #include "domains/camp/basecamp.h"
-#include "domains/systems/cata_io.h"
 #include "domains/systems/cata_path.h"
 #include "domains/worldgen/city.h"
 #include "domains/systems/colony.h"
@@ -26,12 +21,9 @@
 #include "domains/creatures/creature_tracker.h"
 #include "domains/systems/debug.h"
 #include "domains/npc/faction.h"
-#include "domains/systems/hash_utils.h"
 #include "domains/creatures/horde_entity.h"
 #include "domains/items/item_wakeup.h"
-#include "domains/systems/json.h"
 #include "domains/systems/json_loader.h"
-#include "domains/combat/kill_tracker.h"
 #include "domains/worldgen/mapgen_post_process.h"
 #include "domains/systems/messages.h"
 #include "domains/missions/mission.h"

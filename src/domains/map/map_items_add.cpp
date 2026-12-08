@@ -411,8 +411,7 @@ item &map::add_item_impl( const tripoint_bub_ms &p, item new_item, int copies,
 }
 
 
-// NOLINTNEXTLINE(readability-make-member-function-const)
-item ccb::domains::maps::liquid_from( const map &map_self,  const tripoint_bub_ms &p )
+item ccb::domains::maps::liquid_from( map &map_self, const tripoint_bub_ms &p )
 {
     weather_manager *const weather = map_self.world() != nullptr ? map_self.world()->weather() : nullptr;
     const tripoint_abs_ms abs_p = map_self.get_abs( p );

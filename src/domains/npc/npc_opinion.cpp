@@ -589,8 +589,9 @@ int npc::get_thirst() const
 {
     // The NPC planning estimate includes undigested water. A player-controlled
     // body uses the same physiological thirst value as a local avatar.
-    const bool controlled = world() != nullptr && world()->controls() != nullptr ?
-                            world()->controls()->controlled( *this ) : has_native_player_control();
+    const bool controlled = has_native_player_control() ||
+                            ( world() != nullptr && world()->controls() != nullptr &&
+                              world()->controls()->controlled( *this ) );
     return Character::get_thirst() - ( controlled ? 0 :
                                        units::to_milliliter<int>( metabolism_.stomach.get_water() ) / 5 );
 }

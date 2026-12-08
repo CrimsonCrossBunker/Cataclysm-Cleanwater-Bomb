@@ -194,7 +194,7 @@ TEST_CASE( "lua_platform_mapgen_deferred_npc_and_zones_publish_only_after_commit
         }
     } );
     REQUIRE( npc_template_test_talker.is_valid() );
-    REQUIRE( faction_your_followers.is_valid() );
+    REQUIRE( npc_factions::is_valid( faction_your_followers ) );
     const auto zone_count = [&]() {
         return zones.get_zones( faction_your_followers ).size();
     };
@@ -279,8 +279,8 @@ TEST_CASE( "lua_platform_mapgen_ground_item_ownership_is_bounded_and_transaction
 {
     platform_mapgen_callback_transaction_test_fixture fixture;
     map &here = fixture.native_map();
-    REQUIRE( faction_your_followers.is_valid() );
-    REQUIRE( faction_tacoma_commune.is_valid() );
+    REQUIRE( npc_factions::is_valid( faction_your_followers ) );
+    REQUIRE( npc_factions::is_valid( faction_tacoma_commune ) );
     const tripoint_bub_ms inside( 1, 1, 0 );
     const tripoint_bub_ms outside( 3, 3, 0 );
     item bottle( itype_bottle_plastic, calendar::turn );

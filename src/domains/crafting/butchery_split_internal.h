@@ -2,11 +2,11 @@
 #ifndef CATA_SRC_BUTCHERY_SPLIT_INTERNAL_H
 #define CATA_SRC_BUTCHERY_SPLIT_INTERNAL_H
 
-#include <optional>
-#include <vector>
+#include <optional> // IWYU pragma: export
+#include <vector> // IWYU pragma: export
 
-#include "domains/systems/coordinates.h"
-#include "item.h"
+#include "domains/systems/coordinates.h" // IWYU pragma: export
+#include "item.h" // IWYU pragma: export
 #include "domains/character/character.h" // IWYU pragma: export
 #include "domains/map/map.h" // IWYU pragma: export
 

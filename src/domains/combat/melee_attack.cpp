@@ -3,16 +3,9 @@
 
 #include "combat_internal.h"
 
-#include "domains/creatures/mounted_charge.h"
 #include <algorithm>
-#include <array>
-#include <climits>
 #include <cmath>
-#include <cstdint>
-#include <cstdlib>
-#include <functional>
 #include <initializer_list>
-#include <limits>
 #include <map>
 #include <memory>
 #include <optional>
@@ -26,15 +19,12 @@
 #include "activities/activity_actor_definitions.h"
 #include "domains/character/anatomy.h"
 #include "domains/character/bionics.h"
-#include "domains/character/body_part_set.h"
 #include "domains/character/bodypart.h"
 #include "domains/systems/cached_options.h"
 #include "domains/systems/calendar.h"
-#include "domains/systems/cata_scope_helpers.h"
 #include "domains/systems/cata_utility.h"
 #include "domains/character/character_action_guard.h"
 #include "domains/character/character_attire.h"
-#include "domains/character/character_id.h"
 #include "domains/character/character_martial_arts.h"
 #include "domains/systems/color.h"
 #include "domains/systems/coordinates.h"
@@ -44,14 +34,12 @@
 #include "domains/creatures/creature_tracker.h"
 #include "domains/combat/damage.h"
 #include "domains/systems/debug.h"
-#include "domains/dialogue/dialogue.h"
 #include "domains/character/effect.h"
 #include "domains/character/effect_source.h"
 #include "domains/systems/enums.h"
 #include "domains/systems/event.h"
 #include "domains/systems/event_bus.h"
 #include "domains/map/field.h"
-#include "domains/map/field_type.h"
 #include "domains/items/flag.h"
 #include "domains/systems/game_constants.h"
 #include "domains/items/game_inventory.h"
@@ -60,41 +48,28 @@
 #include "domains/items/item_group.h"
 #include "domains/items/item_location.h"
 #include "domains/items/itype.h"
-#include "domains/map/line.h"
 #include "sim/scripting/domain_script_port.h"
 #include "domains/systems/magic.h"
 #include "domains/systems/magic_enchantment.h"
-#include "domains/map/map_iterator.h"
 #include "domains/map/mapdata.h"
 #include "domains/character/martialarts.h"
 #include "domains/systems/messages.h"
 #include "domains/creatures/monattack.h"
 #include "domains/creatures/monster.h"
-#include "domains/movement/move_mode.h"
 #include "domains/creatures/mtype.h"
 #include "domains/character/mutation.h"
-#include "domains/systems/options.h"
-#include "domains/systems/output_text.h"
-#include "domains/character/pimpl.h"
 #include "activities/player_activity.h"
-#include "domains/items/pocket_type.h"
-#include "domains/map/point.h"
 #include "domains/character/proficiency.h"
 #include "domains/combat/projectile.h"
-#include "domains/systems/ret_val.h"
-#include "domains/creatures/riding_config.h"
 #include "domains/systems/rng.h"
 #include "domains/systems/sounds.h"
 #include "domains/systems/string_formatter.h"
-#include "domains/character/subbodypart.h"
 #include "domains/systems/translation.h"
 #include "domains/systems/translations.h"
 #include "domains/systems/type_id.h"
 #include "domains/systems/units.h"
-#include "domains/systems/value_ptr.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/combat/weakpoint.h"
-#include "domains/systems/weighted_list.h"
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_health_ops.h"
@@ -249,8 +224,9 @@ bool Character::melee_attack( Creature &t, bool allow_special, const matec_id &f
         add_msg_if_player( m_info, _( "You lack the substance to affect anything." ) );
         return false;
     }
+    map &here = target_map( *this );
     if( !is_adjacent( &t, false ) &&
-        !target_map( *this ).on_matching_stairs( pos_bub(), t.pos_bub() ) &&
+        !here.on_matching_stairs( pos_bub( here ), t.pos_bub( here ) ) &&
         !( body_state_.reach_attacking && validated_technique ) ) {
         return false;
     }
@@ -356,8 +332,8 @@ void resolve_melee_miss( Character &char_self, map &here, Creature &t, item_loca
                          int &move_cost )
 {
     const int stumble_pen = stumble( char_self, cur_weapon );
-    sfx::generate_melee_sound( here.world(), cur_weap, char_self.pos_bub(), t.pos_bub(), false,
-                               false );
+    sfx::generate_melee_sound( here.world(), cur_weap, char_self.pos_bub( here ), t.pos_bub( here ),
+                               false, false );
     const ma_technique miss_recovery =
         char_self.progression().martial_arts_data->get_miss_recovery( char_self );
     Character *const player_character = char_self.world() != nullptr ? char_self.world()->primary_character() : nullptr;
@@ -767,11 +743,17 @@ void monster::apply_character_venom( const bool strong )
 
 void Creature::emit_melee_hit_sfx( const item &weapon, const tripoint_bub_ms &attacker_pos ) const
 {
+    if( world() == nullptr || world()->active_map_context() == nullptr ) {
+        return;
+    }
     sfx::generate_melee_sound( world(), weapon, attacker_pos, pos_bub(), true, false, "flesh" );
 }
 
 void monster::emit_melee_hit_sfx( const item &weapon, const tripoint_bub_ms &attacker_pos ) const
 {
+    if( world() == nullptr || world()->active_map_context() == nullptr ) {
+        return;
+    }
     sfx::generate_melee_sound( world(), weapon, attacker_pos, pos_bub(), true, true,
                                made_of( material_steel ) ? "steel" : "flesh" );
 }

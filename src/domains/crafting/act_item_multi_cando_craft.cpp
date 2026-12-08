@@ -1,23 +1,14 @@
 #include "activities/activity_helpers.h" // IWYU pragma: associated
 #include "activities/activity_item_handling.h" // IWYU pragma: associated
 
-#include "domains/map/line.h"
 #include "domains/systems/type_id.h"
 #include <algorithm>
-#include <array>
-#include <climits>
-#include <cmath>
-#include <cstdlib>
 #include <deque>
 #include <functional>
-#include <list>
 #include <memory>
 #include <optional>
 #include <set>
 #include <string>
-#include <tuple>
-#include <unordered_map>
-#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -28,7 +19,6 @@
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_utility.h"
 #include "domains/character/character_action_guard.h"
-#include "activities/chopping_activity.h"
 #include "domains/map/clzones.h"
 #include "domains/map/zone_work.h"
 #include "domains/vehicles/vehicle_uid.h"
@@ -40,13 +30,8 @@
 #include "domains/creatures/creature.h"
 #include "domains/creatures/creature_tracker.h"
 #include "domains/systems/debug.h"
-#include "domains/systems/enums.h"
 #include "domains/npc/faction.h"
 #include "domains/map/field.h"
-#include "domains/map/field_type.h"
-#include "domains/map/fire.h"
-#include "domains/items/flag.h"
-#include "domains/systems/game_constants.h"
 #include "domains/iexamine/iexamine.h"
 #include "domains/items/item_components.h"
 #include "domains/items/item_contents.h"
@@ -55,19 +40,13 @@
 #include "domains/items/item_uid.h"
 #include "domains/items/itype.h"
 #include "domains/iuse/iuse.h"
-#include "domains/map/map_iterator.h"
-#include "domains/map/map_scale_constants.h"
 #include "domains/map/map_selector.h"
 #include "domains/map/mapdata.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/mtype.h"
-#include "domains/systems/options.h"
 #include "domains/systems/overmapbuffer.h"
 #include "domains/map/pathfinding.h"
 #include "domains/items/pickup.h"
 #include "activities/player_activity.h"
-#include "domains/items/pocket_type.h"
-#include "domains/map/point.h"
 #include "domains/character/proficiency.h"
 #include "domains/crafting/recipe.h"
 #include "domains/crafting/recipe_dictionary.h"
@@ -78,13 +57,10 @@
 #include "domains/crafting/temp_crafting_inventory.h"
 #include "domains/systems/translations.h"
 #include "domains/map/trap.h"
-#include "domains/systems/units.h"
-#include "domains/systems/value_ptr.h"
 #include "domains/vehicles/veh_type.h"
 #include "domains/vehicles/vehicle_selector.h"
 #include "domains/items/visitable.h"
 #include "domains/vehicles/vpart_position.h"
-#include "domains/vehicles/vpart_range.h"
 #include "domains/worldgen/weather.h"
 
 #include "domains/crafting/crafting_internal.h"

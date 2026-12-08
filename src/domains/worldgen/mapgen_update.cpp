@@ -13,7 +13,6 @@
 #include "domains/systems/debug.h"
 #include "domains/character/player_session_state.h"
 #include "domains/map/field_type.h"
-#include "domains/map/map_iterator.h"
 #include "domains/map/map_scale_constants.h"
 #include "domains/worldgen/mapgen_functions.h"
 #include "domains/missions/mission.h"

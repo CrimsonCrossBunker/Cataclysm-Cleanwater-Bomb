@@ -20,9 +20,6 @@
 #include <cstdlib>
 #include <cstring>
 
-#include "domains/systems/cata_scope_helpers.h"
-#include "domains/systems/cata_utility.h"
-#include "domains/systems/native_file_path.h"
 
 #ifdef __clang__
     #define CLANG_REINITIALIZES [[clang::reinitializes]]

@@ -9,6 +9,7 @@
 
 #include "domains/systems/calendar.h"
 #include "cata_catch.h"
+#include "game.h"
 #include "domains/systems/cata_scope_helpers.h"
 #include "domains/dialogue/condition.h"
 #include "domains/dialogue/dialogue.h"
@@ -46,6 +47,9 @@ TEST_CASE( "lua_platform_is_day_matches_legacy_calendar_boundaries",
                                             "return not services.gameplay.environment.is_night()" );
     conditional_t legacy( "is_day" );
     dialogue context;
+    if( g != nullptr ) {
+        context.bind_world( &g->runtime() );
+    }
     for( const bool eternal_day : {
              false, true
          } ) {

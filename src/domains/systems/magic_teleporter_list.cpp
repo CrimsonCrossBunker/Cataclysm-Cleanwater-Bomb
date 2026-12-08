@@ -1,10 +1,7 @@
 #include "domains/systems/magic_teleporter_list.h"
 #include "sim/prompts/session_prompt_port.h"
 
-#include <algorithm>
-#include <cstddef>
 #include <map>
-#include <memory>
 #include <string>
 #include <utility>
 
@@ -16,12 +13,10 @@
 #include "domains/game/world_ops.h"
 #include "domains/systems/enums.h"
 #include "domains/systems/flexbuffer_json.h"
-#include "domains/systems/json.h"
 #include "sim/prompts/gameplay_prompt_port.h"
 #include "sim/world/world_runtime.h"
 #include "domains/map/map.h"
 #include "domains/map/tinymap.h"
-#include "domains/map/map_iterator.h"
 #include "domains/map/mapdata.h"
 #include "domains/systems/messages.h"
 #include "domains/map/point.h"

@@ -1,5 +1,12 @@
-#include "domains/systems/sounds.h"
 
+
+#include "domains/systems/cached_options.h" // IWYU pragma: keep
+#include "domains/systems/debug.h"
+#include "domains/items/itype.h" // IWYU pragma: keep
+#include "domains/systems/translations.h"
+#include "domains/vehicles/veh_type.h" // IWYU pragma: keep
+
+#if defined(SDL_SOUND)
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -14,16 +21,13 @@
 #include <utility>
 
 #include "activities/activity_type.h"
-#include "domains/systems/cached_options.h" // IWYU pragma: keep
 #include "domains/systems/calendar.h"
 #include "domains/systems/coordinates.h"
 #include "domains/creatures/creature_tracker.h"
 #include "domains/map/current_map.h"
-#include "domains/systems/debug.h"
 #include "domains/character/effect.h"
 #include "domains/systems/enums.h"
 #include "domains/systems/game_constants.h"
-#include "domains/items/itype.h" // IWYU pragma: keep
 #include "domains/map/line.h"
 #include "domains/map/map_iterator.h"
 #include "domains/map/map_simulation_regions.h"
@@ -39,11 +43,9 @@
 #include "domains/systems/safemode_ui.h"
 #include "sim/world/world_runtime.h"
 #include "domains/systems/string_formatter.h"
-#include "domains/systems/translations.h"
 #include "domains/map/trap.h"
 #include "domains/systems/type_id.h"
 #include "domains/systems/units.h"
-#include "domains/vehicles/veh_type.h" // IWYU pragma: keep
 #include "domains/vehicles/vpart_position.h"
 #include "domains/worldgen/weather.h"
 #include "domains/worldgen/weather_type.h"
@@ -55,8 +57,6 @@
 #include "domains/map/map_world_ops.h"
 #include "domains/vehicles/vehicle_fuel_solver.h"
 #include "domains/systems/sounds_split_internal.h"
-
-#if defined(SDL_SOUND)
     static const itype_id fuel_type_battery( "battery" );
     static const itype_id fuel_type_muscle( "muscle" );
     static const itype_id fuel_type_wind( "wind" );
@@ -658,8 +658,7 @@ void sfx::generate_gun_sound( const ccb::sim::WorldRuntime *const world,
     }
 
     if( rpm <= 0 ) {
-        end_sfx_timestamp = std::chrono::high_resolution_clock::now();
-        sfx_time = end_sfx_timestamp - start_sfx_timestamp;
+        const auto sfx_time = ccb::internal::sounds_split::sample_sfx_elapsed( *world );
         if( sfx_time < std::chrono::milliseconds( 80 ) ) {
             return;
         }
@@ -726,7 +725,7 @@ void sfx::generate_gun_sound( const ccb::sim::WorldRuntime *const world,
     } else {
         ccb::sim::session::play_positional_variant_sound(
             id, variant, seas_str, indoors, night, heard_volume, to_degrees( angle ), 0.8, 1.2 );
-        start_sfx_timestamp = std::chrono::high_resolution_clock::now();
+        ccb::internal::sounds_split::mark_sfx_timestamp( *world );
     }
 }
 

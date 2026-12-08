@@ -3,18 +3,12 @@
 #include "domains/map/cube_direction.h"
 #include "domains/systems/flat_set.h"
 #include "domains/systems/flexbuffer_json.h"
-#include "domains/worldgen/mapgen_parameter.h"
 #include "domains/map/point.h"
 #include "domains/systems/translation.h"
 #include "domains/systems/type_id.h"
-#include <algorithm>
-#include <functional>
-#include <list>
 #include <optional>
-#include <unordered_set>
 #include <vector>
 
-#include "domains/systems/all_enum_values.h"
 #include "domains/camp/basecamp.h"
 #include "domains/systems/cata_assert.h"
 #include "domains/systems/cata_utility.h"

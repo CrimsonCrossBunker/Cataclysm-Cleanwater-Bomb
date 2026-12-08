@@ -51,12 +51,13 @@ static void spawn_x_monsters( int x, const mongroup_id &grp, const std::vector<m
     std::set<mtype_id> rand_results;
     calendar::turn = time_point( 1 );
     for( int i = 0; i < x; i++ ) {
-        mtype_id tmp_get = MonsterGroupManager::GetRandomMonsterFromGroup( grp );
+        mtype_id tmp_get = MonsterGroupManager::GetRandomMonsterFromGroup( grp, &g->runtime() );
         if( !tmp_get.is_null() ) {
             rand_gets.emplace( tmp_get );
         }
 
-        mtype_id tmp_res = MonsterGroupManager::GetResultFromGroup( grp ).front().id;
+        mtype_id tmp_res = MonsterGroupManager::GetResultFromGroup( grp, nullptr, nullptr, false, nullptr,
+                           false, &g->runtime() ).front().id;
         if( !tmp_res.is_null() ) {
             rand_results.emplace( tmp_res );
         }
@@ -92,7 +93,7 @@ TEST_CASE( "Event-based_monster_spawns_do_not_spawn_outside_event", "[monster][m
             holiday cur_event = get_holiday_from_time( 1614574800L, true );
             REQUIRE( cur_event == holiday::none );
             THEN( "only spawn non-event monsters" ) {
-                std::vector<mtype_id> mons = MonsterGroupManager::GetMonstersFromGroup( test_group, true );
+                std::vector<mtype_id> mons = MonsterGroupManager::GetMonstersFromGroup( test_group, true, &g->runtime() );
                 CHECK( mons.size() == 1 );
                 CHECK( mons[0] == mon_test_speed_desc_base_immobile );
 
@@ -106,7 +107,7 @@ TEST_CASE( "Event-based_monster_spawns_do_not_spawn_outside_event", "[monster][m
             holiday cur_event = get_holiday_from_time( 1640408400L, true );
             REQUIRE( cur_event == holiday::christmas );
             THEN( "only spawn christmas and non-event monsters" ) {
-                std::vector<mtype_id> mons = MonsterGroupManager::GetMonstersFromGroup( test_group, true );
+                std::vector<mtype_id> mons = MonsterGroupManager::GetMonstersFromGroup( test_group, true, &g->runtime() );
                 CHECK( mons.size() == 4 );
 
                 const std::vector<mtype_id> ylist = { mon_test_speed_desc_base_immobile, mon_test_non_shearable, mon_test_shearable, mon_test_bovine };
@@ -119,7 +120,7 @@ TEST_CASE( "Event-based_monster_spawns_do_not_spawn_outside_event", "[monster][m
             holiday cur_event = get_holiday_from_time( 1635652800L, true );
             REQUIRE( cur_event == holiday::halloween );
             THEN( "only spawn halloween and non-event monsters" ) {
-                std::vector<mtype_id> mons = MonsterGroupManager::GetMonstersFromGroup( test_group, true );
+                std::vector<mtype_id> mons = MonsterGroupManager::GetMonstersFromGroup( test_group, true, &g->runtime() );
                 CHECK( mons.size() == 3 );
 
                 const std::vector<mtype_id> ylist = { mon_test_speed_desc_base_immobile, mon_test_CBM, mon_test_speed_desc_base };
@@ -143,7 +144,7 @@ TEST_CASE( "Event-based_monsters_from_an_event-only_mongroup", "[monster][mongro
             holiday cur_event = get_holiday_from_time( 1614574800L, true );
             REQUIRE( cur_event == holiday::none );
             THEN( "don't spawn any monsters" ) {
-                std::vector<mtype_id> mons = MonsterGroupManager::GetMonstersFromGroup( test_group, true );
+                std::vector<mtype_id> mons = MonsterGroupManager::GetMonstersFromGroup( test_group, true, &g->runtime() );
                 CHECK( mons.empty() );
 
                 const std::vector<mtype_id> ylist = {};
@@ -156,7 +157,7 @@ TEST_CASE( "Event-based_monsters_from_an_event-only_mongroup", "[monster][mongro
             holiday cur_event = get_holiday_from_time( 1640408400L, true );
             REQUIRE( cur_event == holiday::christmas );
             THEN( "spawn all monsters" ) {
-                std::vector<mtype_id> mons = MonsterGroupManager::GetMonstersFromGroup( test_group, true );
+                std::vector<mtype_id> mons = MonsterGroupManager::GetMonstersFromGroup( test_group, true, &g->runtime() );
                 CHECK( mons.size() == 3 );
 
                 const std::vector<mtype_id> ylist = { mon_test_non_shearable, mon_test_shearable, mon_test_bovine };
@@ -211,7 +212,8 @@ TEST_CASE( "Nested_monster_groups_spawn_chance", "[mongroup]" )
     calendar::turn += 1_turns;
 
     for( int i = 0; i < iters; i++ ) {
-        MonsterGroupResult res = MonsterGroupManager::GetResultFromGroup( mg ).front();
+        MonsterGroupResult res = MonsterGroupManager::GetResultFromGroup( mg, nullptr, nullptr, false,
+                                 nullptr, false, &g->runtime() ).front();
         auto iter = results.find( res.id );
         CAPTURE( res.id.c_str() );
         REQUIRE( iter != results.end() );
@@ -244,7 +246,7 @@ TEST_CASE( "Nested_monster_group_pack_size", "[mongroup]" )
         for( int i = 0; i < iters; i++ ) {
             bool found = false;
             std::vector<MonsterGroupResult> res =
-                MonsterGroupManager::GetResultFromGroup( mg, nullptr, &found );
+                MonsterGroupManager::GetResultFromGroup( mg, nullptr, &found, false, nullptr, false, &g->runtime() );
             REQUIRE( found );
 
             // pack_size == [2, 4] * 1
@@ -262,7 +264,7 @@ TEST_CASE( "Nested_monster_group_pack_size", "[mongroup]" )
         for( int i = 0; i < iters; i++ ) {
             bool found = false;
             std::vector<MonsterGroupResult> res =
-                MonsterGroupManager::GetResultFromGroup( mg, nullptr, &found );
+                MonsterGroupManager::GetResultFromGroup( mg, nullptr, &found, false, nullptr, false, &g->runtime() );
             REQUIRE( found );
 
             // pack_size == [2, 4] * [4, 6]
@@ -284,7 +286,7 @@ TEST_CASE( "mongroup_sets_quantity_correctly", "[mongroup]" )
     int quantity = 10;
     bool found = false;
     std::vector<MonsterGroupResult> res =
-        MonsterGroupManager::GetResultFromGroup( mg, &quantity, &found );
+        MonsterGroupManager::GetResultFromGroup( mg, &quantity, &found, false, nullptr, false, &g->runtime() );
     CHECK( found );
     CHECK( 10 - quantity == static_cast<int>( res.size() ) );
 }

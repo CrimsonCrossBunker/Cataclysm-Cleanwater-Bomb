@@ -1,39 +1,31 @@
 #include "domains/systems/zzip.h"
 
-#include <algorithm>
 #include <array>
-#include <chrono>
 #include <cstddef>
 #include <cstdlib>
 #include <cstring>
 #include <exception>
-#include <iosfwd>
 #include <memory>
 #include <limits>
 #include <new>
 #include <optional>
 #include <string>
-#include <system_error>
 #include <tuple>
 #include <unordered_map>
-#include <unordered_set>
 #include <utility>
 #include <vector>
 
 #include <flatbuffers/flexbuffers.h>
 
 #include <zstd/zstd.h>
-#include <zstd/zstd_errors.h>
 #include <zstd/common/mem.h>
 #include <zstd/common/xxhash.h>
 
-#include "domains/systems/filesystem.h"
 #include "core/compute_budget.h"
 #include "domains/systems/flexbuffer_cache.h"
 #include "domains/systems/flexbuffer_json.h"
 #include "domains/systems/mmap_file.h"
 #include "sim/world/opaque_sync.h"
-#include "domains/systems/std_hash_fs_path.h"
 #include "domains/systems/zzip_split_internal.h"
 
 namespace

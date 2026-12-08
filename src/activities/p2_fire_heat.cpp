@@ -11,7 +11,6 @@
 #include "domains/items/flag.h"
 #include "domains/iuse/iuse_actor.h"
 #include "domains/systems/json.h"
-#include "domains/map/line.h"
 #include "domains/map/map.h"
 #include "domains/map/mapdata.h"
 #include "domains/systems/messages.h"

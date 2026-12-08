@@ -7,7 +7,6 @@
 #include <utility>
 #include <vector>
 
-#include "domains/systems/cata_utility.h"
 #include "domains/systems/debug.h"
 #include "domains/systems/mod_id_compat.h"
 #include "domains/systems/output_text.h"

@@ -2,18 +2,18 @@
 #ifndef CATA_SRC_SOUNDS_SPLIT_INTERNAL_H
 #define CATA_SRC_SOUNDS_SPLIT_INTERNAL_H
 
-#include <chrono>
-#include <cstdint>
-#include <optional>
-#include <string>
-#include <unordered_map>
-#include <utility>
-#include <vector>
+#include <chrono> // IWYU pragma: export
+#include <cstdint> // IWYU pragma: export
+#include <optional> // IWYU pragma: export
+#include <string> // IWYU pragma: export
+#include <unordered_map> // IWYU pragma: export
+#include <utility> // IWYU pragma: export
+#include <vector> // IWYU pragma: export
 
-#include "domains/systems/calendar.h"
-#include "domains/systems/coordinates.h"
-#include "domains/systems/sounds.h"
-#include "domains/systems/type_id.h"
+#include "domains/systems/calendar.h" // IWYU pragma: export
+#include "domains/systems/coordinates.h" // IWYU pragma: export
+#include "domains/systems/sounds.h" // IWYU pragma: export
+#include "domains/systems/type_id.h" // IWYU pragma: export
 #include "domains/map/map.h" // IWYU pragma: export
 #include "domains/npc/npc.h" // IWYU pragma: export
 #include "domains/vehicles/vehicle.h" // IWYU pragma: export

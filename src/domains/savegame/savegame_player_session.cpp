@@ -1,6 +1,5 @@
 #include "domains/savegame/savegame_internal.h"
 
-#include <list>
 #include <map>
 #include <memory>
 #include <stdexcept>
@@ -14,7 +13,6 @@
 #include "domains/character/char_mutations_ops.h"
 #include "domains/character/player_session_state.h"
 #include "domains/items/inventory.h"
-#include "domains/systems/json.h"
 #include "domains/npc/npc.h"
 #include "domains/character/player_identity.h"
 #include "domains/map/point.h"

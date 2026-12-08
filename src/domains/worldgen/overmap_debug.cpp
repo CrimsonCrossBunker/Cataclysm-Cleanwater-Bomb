@@ -1,22 +1,10 @@
 #include "domains/worldgen/overmap_debug.h"
 
-#include <cstddef>
 #include <filesystem>
 #include <fstream>
-#include <memory>
-#include <optional>
-#include <utility>
-#include <vector>
 
 #include "domains/systems/coordinates.h"
-#include "sim/prompts/gameplay_prompt_port.h"
-#include "domains/systems/overmapbuffer.h"
 #include "domains/worldgen/overmap_noise.h"
-#include "domains/map/point.h"
-#include "domains/worldgen/regional_settings.h"
-#include "sim/world/world_runtime.h"
-#include "domains/systems/string_formatter.h"
-#include "domains/systems/string_id.h"
 #include "domains/systems/translations.h"
 
 namespace om_debug

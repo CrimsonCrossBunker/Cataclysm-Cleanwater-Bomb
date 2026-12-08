@@ -7,8 +7,6 @@
 #include "domains/crafting/crafting.h"
 #include "domains/crafting/temp_crafting_inventory.h"
 #include "item.h"
-#include "domains/systems/json.h"
-#include "domains/map/line.h"
 #include "domains/systems/magic.h"
 #include "domains/map/map.h"
 #include "domains/systems/rng.h"

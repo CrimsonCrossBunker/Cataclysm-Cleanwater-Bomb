@@ -2,27 +2,27 @@
 #ifndef CATA_SRC_DOMAINS_COMBAT_COMBAT_INTERNAL_H
 #define CATA_SRC_DOMAINS_COMBAT_COMBAT_INTERNAL_H
 
-#include <array>
-#include <chrono>
-#include <cstddef>
-#include <map>
-#include <memory>
-#include <optional>
-#include <set>
-#include <string>
-#include <tuple>
-#include <utility>
-#include <vector>
+#include <array> // IWYU pragma: export
+#include <chrono> // IWYU pragma: export
+#include <cstddef> // IWYU pragma: export
+#include <map> // IWYU pragma: export
+#include <memory> // IWYU pragma: export
+#include <optional> // IWYU pragma: export
+#include <set> // IWYU pragma: export
+#include <string> // IWYU pragma: export
+#include <tuple> // IWYU pragma: export
+#include <utility> // IWYU pragma: export
+#include <vector> // IWYU pragma: export
 
-#include "domains/game/action.h"
-#include "domains/character/character.h"
-#include "domains/systems/color.h"
-#include "domains/systems/coordinates.h"
-#include "domains/systems/memory_fast.h"
-#include "domains/systems/options.h"
-#include "domains/combat/ranged.h"
-#include "domains/systems/type_id.h"
-#include "sim/world/world_runtime.h"
+#include "domains/game/action.h" // IWYU pragma: export
+#include "domains/character/character.h" // IWYU pragma: export
+#include "domains/systems/color.h" // IWYU pragma: export
+#include "domains/systems/coordinates.h" // IWYU pragma: export
+#include "domains/systems/memory_fast.h" // IWYU pragma: export
+#include "domains/systems/options.h" // IWYU pragma: export
+#include "domains/combat/ranged.h" // IWYU pragma: export
+#include "domains/systems/type_id.h" // IWYU pragma: export
+#include "sim/world/world_runtime.h" // IWYU pragma: export
 
 class Creature;
 class creature_tracker;

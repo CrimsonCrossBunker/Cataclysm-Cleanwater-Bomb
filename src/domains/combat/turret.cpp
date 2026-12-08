@@ -22,7 +22,6 @@
 #include "domains/systems/messages.h"
 #include "domains/npc/npc.h"
 #include "domains/items/pocket_type.h"
-#include "domains/map/point.h"
 #include "domains/combat/projectile.h"
 #include "domains/combat/ranged.h"
 #include "sim/world/world_runtime.h"
@@ -30,7 +29,6 @@
 #include "domains/systems/translations.h"
 #include "domains/systems/type_id.h"
 #include "domains/systems/units.h"
-#include "domains/systems/value_ptr.h"
 #include "domains/vehicles/veh_type.h"
 #include "domains/vehicles/vehicle_selector.h"
 #include "domains/vehicles/vehicle_turret_control.h"
@@ -616,11 +614,13 @@ void ccb::domains::vehicles::interaction::turrets_set_mode( vehicle &veh_self )
 npc &vehicle_part::get_targeting_npc( vehicle &veh )
 {
     map &here = turret_runtime_map( &veh );
+    ccb::sim::WorldRuntime *const target_wr = veh.world() != nullptr ? veh.world() : here.world();
 
     // Make a fake NPC to represent the targeting system
     if( !cpu.brain ) {
         cpu.brain = std::make_unique<npc>();
         npc &brain = *cpu.brain;
+        brain.bind_world( target_wr );
         brain.set_body();
         brain.set_fake( true );
         // turrets are subject only to recoil_vehicle()
@@ -635,6 +635,8 @@ npc &vehicle_part::get_targeting_npc( vehicle &veh )
         brain.set_skill_level( skill_gun, 4 );
         brain.identity().name = string_format( _( "The %s turret" ), get_base().tname( 1 ) );
         brain.set_skill_level( ccb::domains::items::gun_skill( get_base() ), 8 );
+    } else if( cpu.brain->world() == nullptr && target_wr != nullptr ) {
+        cpu.brain->bind_world( target_wr );
     }
     cpu.brain->setpos( here, veh.bub_part_pos( here, *this ) );
     ccb::domains::character::recalc_sight_limits( *(cpu.brain) );

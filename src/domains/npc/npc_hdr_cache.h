@@ -17,7 +17,7 @@
 #include "domains/systems/lru_cache.h"
 #include "domains/systems/memory_fast.h"
 #include "domains/npc/npc_attack.h"
-#include "domains/npc/npc_hdr_types.h"
+#include "domains/npc/npc_hdr_types.h" // IWYU pragma: export
 #include "domains/character/pimpl.h"
 #include "domains/systems/sounds.h"
 

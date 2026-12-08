@@ -1,7 +1,6 @@
 #include "domains/creatures/behavior_strategy.h"
 
 #include <unordered_map>
-#include <utility>
 
 #include "domains/creatures/behavior.h"
 

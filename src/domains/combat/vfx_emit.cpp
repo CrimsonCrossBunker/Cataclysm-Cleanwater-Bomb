@@ -4,7 +4,6 @@
 #include <map>
 #include <optional>
 #include <set>
-#include <string>
 #include <vector>
 
 #include "domains/systems/color.h"
@@ -12,7 +11,6 @@
 #include "domains/combat/explosion.h"
 #include "domains/map/line.h"
 #include "domains/map/map.h"
-#include "sim/world/world_runtime.h"
 #include "domains/systems/units.h"
 
 // Pure geometry. Reuses the same map-free primitives the spell shapes use

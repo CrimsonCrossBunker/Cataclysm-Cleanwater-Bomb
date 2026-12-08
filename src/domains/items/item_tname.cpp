@@ -1,15 +1,12 @@
 #include "domains/items/item_tname.h"
 #include "domains/items/item_tname_split_internal.h"
 
-#include "domains/systems/enum_bitset.h"
 #include <algorithm>
 #include <array>
-#include <cmath>
 #include <iomanip>
 #include <iterator>
 #include <memory>
 #include <optional>
-#include <set>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -18,14 +15,11 @@
 #include "domains/systems/cata_utility.h"
 #include "domains/worldgen/city.h"
 #include "domains/systems/color.h"
-#include "domains/systems/coordinates.h"
 #include "domains/crafting/craft_reservation.h"
 #include "domains/systems/debug.h"
 #include "domains/systems/enum_conversions.h"
-#include "domains/systems/enums.h"
 #include "domains/items/fault.h"
 #include "domains/items/flag.h"
-#include "domains/systems/flat_set.h"
 #include "domains/game/init.h"
 #include "domains/items/item_category.h"
 #include "domains/items/item_contents.h"
@@ -35,7 +29,6 @@
 #include "domains/character/mutation.h"
 #include "domains/systems/options.h"
 #include "domains/systems/overmapbuffer.h"
-#include "domains/map/point.h"
 #include "domains/crafting/recipe.h"
 #include "domains/items/relic.h"
 #include "domains/systems/string_formatter.h"
@@ -45,7 +38,6 @@
 #include "domains/systems/translations.h"
 #include "domains/systems/type_id.h"
 #include "domains/systems/units.h"
-#include "domains/systems/value_ptr.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_armor_ops.h"
 #include "domains/items/item_combat_ops.h"

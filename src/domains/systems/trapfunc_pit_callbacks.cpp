@@ -1,47 +1,34 @@
 #include "domains/map/trap.h" // IWYU pragma: associated
 
-#include <algorithm>
 #include <cmath>
-#include <memory>
 #include <string>
-#include <unordered_map>
-#include <utility>
 
 #include "domains/character/bodypart.h"
 #include "domains/systems/calendar.h"
-#include "domains/dialogue/condition.h"
 #include "domains/systems/coordinates.h"
 #include "domains/creatures/creature.h"
 #include "domains/creatures/creature_tracker.h"
 #include "domains/combat/damage.h"
 #include "domains/systems/debug.h"
-#include "domains/dialogue/dialogue.h"
-#include "domains/dialogue/dialogue_helpers.h"
 #include "domains/game/world_ops.h"
 #include "domains/systems/enums.h"
 #include "domains/combat/explosion.h"
 #include "domains/systems/trapfunc_split_internal.h"
 #include "sim/prompts/gameplay_prompt_port.h"
-#include "domains/map/map_iterator.h"
-#include "domains/map/map_scale_constants.h"
 #include "domains/map/mapdata.h"
 #include "domains/worldgen/mapgen_functions.h"
 #include "domains/systems/mapgendata.h"
 #include "domains/systems/messages.h"
 #include "domains/creatures/monster.h"
 #include "domains/creatures/mtype.h"
-#include "domains/systems/output_text.h"
 #include "domains/character/player_control.h"
-#include "domains/map/point.h"
 #include "domains/combat/ranged.h"
 #include "domains/systems/ret_val.h"
 #include "domains/systems/rng.h"
 #include "domains/systems/sounds.h"
 #include "domains/systems/string_formatter.h"
 #include "domains/dialogue/talker.h"
-#include "domains/systems/timed_event.h"
 #include "domains/systems/translations.h"
-#include "domains/systems/units.h"
 #include "domains/game/viewer.h"
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_health_ops.h"

@@ -4,7 +4,6 @@
 #include "domains/game/world_command_handlers.h"
 #include "domains/game/world_ops.h"
 
-#include <functional>
 #include <memory>
 #include <string>
 #include <utility>
@@ -14,7 +13,6 @@
 #include "domains/systems/cata_assert.h"
 #include "domains/character/character.h"
 #include "domains/systems/color.h"
-#include "domains/systems/coordinates.h"
 #include "domains/crafting/craft_reservation.h"
 #include "domains/creatures/creature_tracker.h"
 #include "domains/map/current_map.h"
@@ -22,24 +20,23 @@
 #include "domains/systems/event.h"
 #include "domains/systems/event_bus.h"
 #include "domains/npc/faction.h"
-#include "domains/game/gamemode.h"
+#include "domains/game/gamemode.h" // IWYU pragma: keep
 #include "domains/game/init.h"
 #include "domains/items/item_wakeup.h"
-#include "domains/combat/kill_tracker.h"
+#include "domains/combat/kill_tracker.h" // IWYU pragma: keep
 #include "domains/systems/magic.h"
 #include "core/map_fwd.h"
 #include "domains/map/mapbuffer.h"
 #include "domains/systems/memorial_logger.h"
 #include "domains/systems/messages.h"
 #include "domains/missions/mission.h"
-#include "domains/npc/npc_lifetime.h"
+#include "domains/npc/npc_lifetime.h" // IWYU pragma: keep
 #include "domains/systems/options.h"
 #include "domains/systems/overmapbuffer.h"
 #include "domains/systems/past_achievements_info.h"
 #include "domains/character/player_control.h"
-#include "domains/map/power_network.h"
+#include "domains/map/power_network.h" // IWYU pragma: keep
 #include "domains/creatures/scent_map.h"
-#include "sim/prompts/gameplay_prompt_port.h"
 #include "sim/session/session_domain_ops.h"
 #include "sim/world/content_database.h"
 #include "sim/world/sim_config.h"

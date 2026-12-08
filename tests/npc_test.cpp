@@ -221,6 +221,7 @@ static void test_needs( const npc &who, const numeric_interval<int> &hunger,
 static npc create_model()
 {
     npc model_npc;
+    model_npc.bind_world( &g->runtime() );
     model_npc.normalize();
     model_npc.randomize( npc_class_id::NULL_ID() );
     for( const trait_id &tr : model_npc.get_mutations() ) {
@@ -478,6 +479,7 @@ static npc *make_companion( const tripoint_bub_ms &npc_pos )
     map &here = get_map();
 
     shared_ptr_fast<npc> guy = make_shared_fast<npc>();
+    guy->bind_world( &g->runtime() );
     guy->normalize();
     guy->randomize();
     guy->spawn_at_precise( get_map().get_abs( npc_pos ) );
@@ -500,6 +502,7 @@ TEST_CASE( "npc-board-player-vehicle" )
         GIVEN( given.first ) {
             npc_boarding_test_data &data = given.second;
             g->place_player( data.player_pos );
+            set_time_to_day();
             clear_map_without_vision();
             map &here = get_map();
             Character &pc = get_player_character();
@@ -635,6 +638,7 @@ TEST_CASE( "npc-movement" )
                 || type == 'B' || type == 'C' ) {
 
                 shared_ptr_fast<npc> guy = make_shared_fast<npc>();
+                guy->bind_world( &g->runtime() );
                 guy->normalize();
                 guy->randomize();
                 ccb::domains::character::remove_worn_items_with( *(guy),  [&]( item & armor ) {
@@ -1351,6 +1355,7 @@ TEST_CASE( "npc_camp_water_through_stomach", "[npc][needs][camp]" )
 
 TEST_CASE( "npc_nonally_sleeps_when_tired", "[npc][needs]" )
 {
+    clear_avatar();
     clear_map_without_vision();
     // 30+ minutes past turn_zero so can_sleep()'s 30-minute cooldown
     // (anchored to last_sleep_check default of turn_zero) does not
@@ -2705,6 +2710,8 @@ static void make_npc_sleepy( npc &guy )
 
 TEST_CASE( "npc_sleep_spot_reachability", "[npc][needs]" )
 {
+    clear_avatar();
+    clear_npcs();
     clear_map_without_vision();
     calendar::turn = calendar::turn_zero + 1_hours;
     npc &guy = spawn_npc( { 50, 50 }, "test_talker" );
@@ -3968,7 +3975,7 @@ TEST_CASE( "recruited_follower_with_guard_pos_follows_player", "[npc][behavior]"
     guy.rules.set_flag( ally_rule::follow_close );
     const tripoint_abs_ms post = guy.pos_abs() + tripoint( 10, 0, 0 );
     guy.set_guard_pos( post );
-    calendar::turn = calendar::turn_zero + 12_hours;
+    set_time( calendar::turn_zero + 12_hours );
     guy.set_hunger( 0 );
     guy.set_thirst( 0 );
     guy.set_sleepiness( 0 );
@@ -5428,7 +5435,7 @@ TEST_CASE( "npc_find_food_candidates", "[npc][needs][forage]" )
     get_player_character().identity().camps.clear();
     get_weather().forced_temperature = 20_C;
     set_time_to_day();
-    calendar::turn = calendar::turn_zero + 2 * calendar::season_length() + 12_hours;
+    set_time( calendar::turn_zero + 2 * calendar::season_length() + 12_hours );
 
     npc &guy = spawn_npc( { 50, 50 }, "test_talker" );
     clear_character( guy, true );
@@ -5443,7 +5450,8 @@ TEST_CASE( "npc_find_food_candidates", "[npc][needs][forage]" )
     using need_source = npc_short_term_cache::need_source;
 
     SECTION( "ground food item yields ground_item candidate" ) {
-        here.add_item_or_charges( adj, item( itype_sandwich_cheese_grilled ) );
+        here.add_item_or_charges( adj, item( itype_sandwich_cheese_grilled, calendar::turn,
+                                             item::default_charges_tag{}, &g->runtime() ) );
         ccb::domains::maps::build_map_cache( here,  0 );
         auto cands = guy.find_food_candidates();
         REQUIRE_FALSE( cands.empty() );
@@ -5467,7 +5475,8 @@ TEST_CASE( "npc_find_food_candidates", "[npc][needs][forage]" )
     }
 
     SECTION( "drink-only item excluded (no calories)" ) {
-        item water_item( itype_water_clean );
+        item water_item( itype_water_clean, calendar::turn, item::default_charges_tag{},
+                         &g->runtime() );
         REQUIRE( water_item.is_food() );
         REQUIRE( water_item.get_comestible() );
         REQUIRE_FALSE( water_item.get_comestible()->has_calories() );
@@ -5481,7 +5490,8 @@ TEST_CASE( "npc_find_food_candidates", "[npc][needs][forage]" )
         guy.set_attitude( NPCATT_FOLLOW );
         REQUIRE( guy.is_player_ally() );
         guy.rules.clear_flag( ally_rule::allow_pick_up );
-        here.add_item_or_charges( adj, item( itype_sandwich_cheese_grilled ) );
+        here.add_item_or_charges( adj, item( itype_sandwich_cheese_grilled, calendar::turn,
+                                             item::default_charges_tag{}, &g->runtime() ) );
         ccb::domains::maps::build_map_cache( here,  0 );
         auto cands = guy.find_food_candidates();
         REQUIRE_FALSE( cands.empty() );
@@ -5507,13 +5517,15 @@ TEST_CASE( "npc_find_food_candidates", "[npc][needs][forage]" )
         const tripoint_abs_ms abs_adj = here.get_abs( adj );
         mapgen_place_zone( abs_adj, abs_adj, zone_type_NO_NPC_PICKUP,
                            faction_your_followers, {}, "no_pickup" );
-        here.add_item_or_charges( adj, item( itype_sandwich_cheese_grilled ) );
+        here.add_item_or_charges( adj, item( itype_sandwich_cheese_grilled, calendar::turn,
+                                             item::default_charges_tag{}, &g->runtime() ) );
         ccb::domains::maps::build_map_cache( here,  0 );
         CHECK( guy.find_food_candidates().empty() );
     }
 
     SECTION( "can_obtain_food predicate sees ground food" ) {
-        here.add_item_or_charges( adj, item( itype_sandwich_cheese_grilled ) );
+        here.add_item_or_charges( adj, item( itype_sandwich_cheese_grilled, calendar::turn,
+                                             item::default_charges_tag{}, &g->runtime() ) );
         ccb::domains::maps::build_map_cache( here,  0 );
         behavior::character_oracle_t oracle( &guy );
         CHECK( oracle.can_obtain_food( "" ) == behavior::status_t::running );
@@ -7440,11 +7452,13 @@ static npc_template_id const npc_template_test_npc_trader( "test_npc_trader" );
 TEST_CASE( "npc_blacklist", "[npc][trade]" )
 {
     npc guy;
+    guy.bind_world( &g->runtime() );
     guy.load_npc_template( npc_template_test_npc_trader );
 
-    REQUIRE( guy.wants_to_buy( item( itype_bow_saw ) ) );
+    const item bow( itype_bow_saw, calendar::turn, item::default_charges_tag{}, &g->runtime() );
+    REQUIRE( guy.wants_to_buy( bow ) );
     guy.set_value( "bool_bigotry_hates_bow_saws", "yes" );
-    REQUIRE( !guy.wants_to_buy( item( itype_bow_saw ) ) );
+    REQUIRE( !guy.wants_to_buy( bow ) );
 }
 
 } // namespace merged_npc_blacklist_test
@@ -7526,6 +7540,7 @@ TEST_CASE( "npc_lifetimes_reject_reload_replacement_and_late_unload", "[npc_life
 TEST_CASE( "native_npc_unload_retires_the_world_reference", "[npc_lifetime]" )
 {
     npc value;
+    value.bind_world( &g->runtime() );
     value.normalize();
     ccb::domains::character::setID( value,  character_id( 12005 ), true );
     auto &world = g->npc_lifetimes();
@@ -7550,6 +7565,7 @@ TEST_CASE( "npc_deserialization_does_not_require_loaded_terrain", "[npc][regress
 {
     clear_map( -4, 0 );
     npc original;
+    original.bind_world( &g->runtime() );
     original.randomize();
     // This serialization fixture is not registered in an overmap. Initialize
     // its position without trying to migrate a nonexistent registry entry.
@@ -7560,16 +7576,20 @@ TEST_CASE( "npc_deserialization_does_not_require_loaded_terrain", "[npc][regress
     original.personality.aggression = 10;
     original.set_mutation( trait_id( "TEST_ENCH_MUTATION" ) );
     map unloaded;
+    unloaded.bind_world( &g->runtime() );
     ccb::domains::character::set_pos_abs_only(
         original, unloaded.get_abs( tripoint_bub_ms( 59, 106, -4 ) ) );
     std::ostringstream saved;
     JsonOut out( saved );
     original.serialize( out );
     npc restored;
+    restored.bind_world( &g->runtime() );
     swap_map use_unloaded_map( unloaded );
     REQUIRE( unloaded.inbounds( original.pos_abs() ) );
     const std::string errors = capture_debugmsg_during( [&]() {
-        restored.deserialize( json_loader::from_string( saved.str() ).get_object() );
+        JsonValue jsin = json_loader::from_string( saved.str() );
+        jsin.bind_world( &g->runtime() );
+        restored.deserialize( jsin.get_object() );
     } );
     INFO( errors );
     CHECK( errors.empty() );
@@ -7595,39 +7615,44 @@ static npc_template_id const npc_template_test_npc_trader( "test_npc_trader" );
 TEST_CASE( "npc_shop_cons_rates", "[npc][trade]" )
 {
     npc guy;
+    guy.bind_world( &g->runtime() );
     guy.load_npc_template( npc_template_test_npc_trader );
 
     shopkeeper_cons_rates const &myrates = guy.myclass->get_shopkeeper_cons_rates();
+    const auto make_item = [&]( const itype_id & id ) {
+        return item( id, calendar::turn, item::default_charges_tag{}, &g->runtime() );
+    };
 
     WHEN( "item has no matches" ) {
-        REQUIRE( myrates.get_rate( item( itype_hammer ), guy ) == myrates.default_rate );
+        REQUIRE( myrates.get_rate( make_item( itype_hammer ), guy ) == myrates.default_rate );
     }
     WHEN( "item is matched by junk threshold" ) {
-        item const glass_shard( itype_glass_shard );
+        item const glass_shard( itype_glass_shard, calendar::turn, item::default_charges_tag{},
+                                &g->runtime() );
         REQUIRE( ccb::domains::items::price_no_contents( glass_shard,  true ) < units::to_cent( myrates.junk_threshold ) );
         REQUIRE( myrates.get_rate( glass_shard, guy ) == -1 );
     }
     WHEN( "item is matched by typeid" ) {
-        REQUIRE( myrates.get_rate( item( itype_bow_saw ), guy ) == 2 );
+        REQUIRE( myrates.get_rate( make_item( itype_bow_saw ), guy ) == 2 );
     }
     WHEN( "item is matched by typeid and condition is true" ) {
         guy.set_value( "bool_dinner_bow_saw_eater", "yes" );
-        REQUIRE( myrates.get_rate( item( itype_bow_saw ), guy ) == 99 );
+        REQUIRE( myrates.get_rate( make_item( itype_bow_saw ), guy ) == 99 );
     }
     WHEN( "item is matched by category" ) {
-        REQUIRE( myrates.get_rate( item( itype_coin_gold ), guy ) == 10 );
+        REQUIRE( myrates.get_rate( make_item( itype_coin_gold ), guy ) == 10 );
     }
     WHEN( "item is matched by category but it's junk" ) {
-        REQUIRE( myrates.get_rate( item( itype_coin_dollar ), guy ) == -1 );
+        REQUIRE( myrates.get_rate( make_item( itype_coin_dollar ), guy ) == -1 );
     }
     WHEN( "item is matched by item_group" ) {
-        REQUIRE( myrates.get_rate( item( itype_test_pipe ), guy ) == 100 );
+        REQUIRE( myrates.get_rate( make_item( itype_test_pipe ), guy ) == 100 );
     }
     WHEN( "item is matched by entry with both item_group and category" ) {
-        REQUIRE( myrates.get_rate( item( itype_test_nuclear_carafe ), guy ) == 50 );
+        REQUIRE( myrates.get_rate( make_item( itype_test_nuclear_carafe ), guy ) == 50 );
     }
     WHEN( "item is matched by category and an overriding entry" ) {
-        REQUIRE( myrates.get_rate( item( itype_FMCNote ), guy ) == 25 );
+        REQUIRE( myrates.get_rate( make_item( itype_FMCNote ), guy ) == 25 );
     }
 }
 

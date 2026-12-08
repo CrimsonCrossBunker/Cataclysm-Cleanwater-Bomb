@@ -6,31 +6,21 @@
 * functions, which is intended.
 */
 
-#include "domains/systems/string_formatter.h"
 #include "domains/systems/translations.h"
 #include <algorithm>
 #include <cmath>
 #include <functional>
 #include <list>
-#include <map>
-#include <memory>
-#include <optional>
-#include <ostream>
-#include <set>
 #include <string>
 #include <type_traits>
 #include <unordered_map>
 #include <utility>
-#include <vector>
 
 #include "domains/systems/calendar.h"
 #include "domains/systems/coordinates.h"
-#include "domains/creatures/creature.h"
 #include "domains/systems/debug.h"
-#include "domains/systems/enum_bitset.h"
 #include "domains/systems/enums.h"
 #include "domains/items/flag.h"
-#include "domains/systems/flat_set.h"
 #include "domains/items/gun_mode.h"
 #include "domains/items/item_category.h"
 #include "domains/items/item_contents.h"
@@ -39,14 +29,12 @@
 #include "domains/items/item_tname.h"
 #include "domains/items/itype.h"
 #include "domains/iuse/iuse.h"
-#include "domains/iuse/iuse_actor.h"
 #include "domains/systems/messages.h"
 #include "domains/items/pocket_type.h"
 #include "domains/systems/ret_val.h"
 #include "sim/world/world_runtime.h"
 #include "domains/systems/type_id.h"
 #include "domains/systems/units.h"
-#include "domains/systems/value_ptr.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"

@@ -8,6 +8,7 @@
 #include "domains/character/character.h"
 #include "domains/systems/color.h"
 #include "domains/items/flag.h"
+#include "game.h"
 #include "item.h"
 #include "domains/items/item_category.h"
 #include "domains/items/item_contents.h"
@@ -16,6 +17,7 @@
 #include "domains/items/itype.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "options_helpers.h"
+#include "player_helpers.h"
 #include "domains/items/pocket_type.h"
 #include "domains/systems/ret_val.h"
 #include "domains/systems/type_id.h"
@@ -97,7 +99,7 @@ TEST_CASE( "food_with_hidden_effects", "[item][tname][hidden]" )
     ccb::domains::character::clear_mutations( player_character );
 
     GIVEN( "food with hidden poison" ) {
-        item coffee = item( itype_coffee_pod );
+        item coffee = item( itype_coffee_pod, calendar::turn, -1, &g->runtime() );
         REQUIRE( coffee.is_food() );
         REQUIRE( coffee.has_flag( flag_HIDDEN_POISON ) );
 
@@ -121,7 +123,7 @@ TEST_CASE( "food_with_hidden_effects", "[item][tname][hidden]" )
     }
 
     GIVEN( "food with hidden hallucinogen" ) {
-        item mushroom = item( itype_mushroom );
+        item mushroom = item( itype_mushroom, calendar::turn, -1, &g->runtime() );
         mushroom.set_flag( flag_HIDDEN_HALLU );
         REQUIRE( mushroom.is_food() );
         REQUIRE( mushroom.has_flag( flag_HIDDEN_HALLU ) );
@@ -149,7 +151,7 @@ TEST_CASE( "food_with_hidden_effects", "[item][tname][hidden]" )
 TEST_CASE( "items_with_a_temperature_flag", "[item][tname][temperature]" )
 {
     GIVEN( "food that can melt" ) {
-        item shake( itype_milkshake );
+        item shake( itype_milkshake, calendar::turn, -1, &g->runtime() );
         REQUIRE( shake.is_food() );
         REQUIRE( shake.has_flag( flag_MELTS ) );
 
@@ -180,7 +182,7 @@ TEST_CASE( "items_with_a_temperature_flag", "[item][tname][temperature]" )
     }
 
     GIVEN( "food that cannot melt" ) {
-        item nut( itype_pine_nuts );
+        item nut( itype_pine_nuts, calendar::turn, -1, &g->runtime() );
         REQUIRE( nut.is_food() );
         REQUIRE_FALSE( nut.has_flag( flag_MELTS ) );
 
@@ -212,7 +214,7 @@ TEST_CASE( "items_with_a_temperature_flag", "[item][tname][temperature]" )
     }
 
     GIVEN( "a human corpse" ) {
-        item corpse = item::make_corpse( mtype_id::NULL_ID(), calendar::turn, "" );
+        item corpse = item::make_corpse( mtype_id::NULL_ID(), calendar::turn, "", -1, &g->runtime() );
         REQUIRE( corpse.is_corpse() );
 
         WHEN( "frozen" ) {
@@ -692,14 +694,16 @@ TEST_CASE( "molle_vest_additional_pockets", "[item][tname]" )
 TEST_CASE( "nested_items_tname", "[item][tname]" )
 {
     override_option metric_weight( "USE_METRIC_WEIGHTS", "kg" );
-    item backpack_hiking( itype_backpack_hiking );
-    item purse( itype_purse );
-    item rock( itype_test_rock );
-    item bag( itype_bag_plastic );
-    item bag_garbage( itype_bag_garbage );
-    item hammer( itype_hammer );
+    item backpack_hiking( itype_backpack_hiking, calendar::turn, item::default_charges_tag{},
+                          &g->runtime() );
+    item purse( itype_purse, calendar::turn, item::default_charges_tag{}, &g->runtime() );
+    item rock( itype_test_rock, calendar::turn, item::default_charges_tag{}, &g->runtime() );
+    item bag( itype_bag_plastic, calendar::turn, item::default_charges_tag{}, &g->runtime() );
+    item bag_garbage( itype_bag_garbage, calendar::turn, item::default_charges_tag{},
+                      &g->runtime() );
+    item hammer( itype_hammer, calendar::turn, item::default_charges_tag{}, &g->runtime() );
     ccb::domains::items::clear_itype_variant( rock );
-    item rock2( itype_rock );
+    item rock2( itype_rock, calendar::turn, item::default_charges_tag{}, &g->runtime() );
     const std::string color_pref =
         "<color_c_green>++</color>\u00A0";
 
@@ -737,8 +741,10 @@ TEST_CASE( "nested_items_tname", "[item][tname]" )
                    colorize( ccb::domains::items::get_category_shallow( rock ).name_noun( 2 ), c_magenta ) );
         }
         SECTION( "several stacks of variants" ) {
-            item rock_blue( itype_test_rock );
-            item rock_green( itype_test_rock );
+            item rock_blue( itype_test_rock, calendar::turn, item::default_charges_tag{},
+                            &g->runtime() );
+            item rock_green( itype_test_rock, calendar::turn, item::default_charges_tag{},
+                             &g->runtime() );
             ccb::domains::items::set_itype_variant( rock_blue,  "test_rock_blue" );
             ccb::domains::items::set_itype_variant( rock_green,  "test_rock_green" );
             backpack_hiking.put_in( rock_blue, pocket_type::CONTAINER );
@@ -823,7 +829,8 @@ TEST_CASE( "nested_items_tname", "[item][tname]" )
             REQUIRE( ccb::domains::items::get_category_of_contents( bag_garbage ).id == ccb::domains::items::get_category_of_contents( rock ).id );
             REQUIRE( backpack_hiking.put_in( bag_garbage, pocket_type::CONTAINER ).success() );
             REQUIRE( backpack_hiking.put_in( bag, pocket_type::CONTAINER ).success() );
-            item bag2( itype_bag_plastic );
+            item bag2( itype_bag_plastic, calendar::turn, item::default_charges_tag{},
+                       &g->runtime() );
             REQUIRE( bag2.put_in( hammer, pocket_type::CONTAINER ).success() );
             REQUIRE( ccb::domains::items::get_category_of_contents( bag ).id != ccb::domains::items::get_category_of_contents( bag2 ).id );
             REQUIRE( backpack_hiking.put_in( bag2, pocket_type::CONTAINER ).success() );
@@ -835,15 +842,18 @@ TEST_CASE( "nested_items_tname", "[item][tname]" )
     tname::segment_bitset type_only;
     type_only.set( tname::segments::TYPE );
     SECTION( "aggregated food stats" ) {
+        clear_avatar();
         avatar &u = get_avatar();
-        item salt( itype_salt_test );
+        item salt( itype_salt_test, calendar::turn, item::default_charges_tag{}, &g->runtime() );
         std::string const cat_food_str = ccb::domains::items::get_category_shallow( salt ).name_noun( 2 );
-        item pepper( itype_pepper_test );
-        item juniper( itype_juniper );
-        item ration( itype_protein_bar_evac );
-        item carrot( itype_carrot );
-        item sauerkraut( itype_sauerkraut_test );
-        item bag( itype_bag_plastic );
+        item pepper( itype_pepper_test, calendar::turn, item::default_charges_tag{}, &g->runtime() );
+        item juniper( itype_juniper, calendar::turn, item::default_charges_tag{}, &g->runtime() );
+        item ration( itype_protein_bar_evac, calendar::turn, item::default_charges_tag{},
+                     &g->runtime() );
+        item carrot( itype_carrot, calendar::turn, item::default_charges_tag{}, &g->runtime() );
+        item sauerkraut( itype_sauerkraut_test, calendar::turn, item::default_charges_tag{},
+                         &g->runtime() );
+        item bag( itype_bag_plastic, calendar::turn, item::default_charges_tag{}, &g->runtime() );
         std::string const carrots_tname = carrot.tname( 2, type_only );
 
         SECTION( "inedible" ) {
@@ -927,11 +937,12 @@ TEST_CASE( "nested_items_tname", "[item][tname]" )
     }
 
     SECTION( "aggregated clothing stats" ) {
-        item pants( itype_pants );
+        item pants( itype_pants, calendar::turn, item::default_charges_tag{}, &g->runtime() );
         ccb::domains::items::clear_itype_variant( pants );
         pants.set_flag( flag_FIT );
         bool same_item = GENERATE( true, false );
-        item second_item( same_item ? itype_pants : itype_jeans );
+        item second_item( same_item ? itype_pants : itype_jeans,
+                          calendar::turn, item::default_charges_tag{}, &g->runtime() );
         ccb::domains::items::clear_itype_variant( second_item );
         second_item.set_flag( flag_FIT );
         REQUIRE( ( pants.has_flag( flag_VARSIZE ) && second_item.has_flag( flag_VARSIZE ) ) );

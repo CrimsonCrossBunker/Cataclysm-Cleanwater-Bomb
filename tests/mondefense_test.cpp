@@ -32,6 +32,9 @@ static void test_zapback( Creature &attacker, const bool expect_damage,
                           const dealt_projectile_attack *proj = nullptr )
 {
     monster defender( mon_zombie_electric );
+    if( g != nullptr ) {
+        defender.bind_world( &g->runtime() );
+    }
     int prev_hp = attacker.get_hp();
     mdefense::zapback( defender, &attacker, proj );
 
@@ -123,5 +126,8 @@ TEST_CASE( "zapback_npc_electricity_immune", "[mondefense]" )
 TEST_CASE( "zapback_monster", "[mondefense]" )
 {
     monster attacker( mon_zomborg );
+    if( g != nullptr ) {
+        attacker.bind_world( &g->runtime() );
+    }
     test_zapback( attacker, true );
 }

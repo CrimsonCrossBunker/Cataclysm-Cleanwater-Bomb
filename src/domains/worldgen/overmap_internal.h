@@ -2,82 +2,82 @@
 #ifndef CATA_SRC_DOMAINS_WORLDGEN_OVERMAP_INTERNAL_H
 #define CATA_SRC_DOMAINS_WORLDGEN_OVERMAP_INTERNAL_H
 
-#include "domains/map/cube_direction.h"
-#include "domains/worldgen/omdata.h"
-#include "domains/worldgen/overmap.h"
-#include "domains/worldgen/north_america.h"
-#include "domains/worldgen/north_america_ecology.h"
-#include "domains/worldgen/north_america_transport.h"
+#include "domains/map/cube_direction.h" // IWYU pragma: export
+#include "domains/worldgen/omdata.h" // IWYU pragma: export
+#include "domains/worldgen/overmap.h" // IWYU pragma: export
+#include "domains/worldgen/north_america.h" // IWYU pragma: export
+#include "domains/worldgen/north_america_ecology.h" // IWYU pragma: export
+#include "domains/worldgen/north_america_transport.h" // IWYU pragma: export
 
-#include "domains/camp/basecamp.h"
-#include "domains/systems/cata_variant.h"
-#include "domains/worldgen/city.h"
-#include "domains/systems/color.h"
-#include "domains/systems/common_types.h"
-#include "domains/systems/enums.h"
-#include "domains/systems/flexbuffer_json.h"
-#include "domains/creatures/horde_map.h"
-#include "domains/map/map_scale_constants.h"
-#include "domains/systems/mapgendata.h"
-#include "domains/systems/mdarray.h"
-#include "domains/systems/memory_fast.h"
-#include "domains/map/point.h"
-#include "domains/systems/translation.h"
-#include "domains/systems/type_id.h"
-#include <algorithm>
-#include <cmath>
-#include <exception>
-#include <filesystem>
-#include <optional>
-#include <set>
-#include <sstream>
-#include <stdexcept>
-#include <unordered_set>
-#include <vector>
+#include "domains/camp/basecamp.h" // IWYU pragma: export
+#include "domains/systems/cata_variant.h" // IWYU pragma: export
+#include "domains/worldgen/city.h" // IWYU pragma: export
+#include "domains/systems/color.h" // IWYU pragma: export
+#include "domains/systems/common_types.h" // IWYU pragma: export
+#include "domains/systems/enums.h" // IWYU pragma: export
+#include "domains/systems/flexbuffer_json.h" // IWYU pragma: export
+#include "domains/creatures/horde_map.h" // IWYU pragma: export
+#include "domains/map/map_scale_constants.h" // IWYU pragma: export
+#include "domains/systems/mapgendata.h" // IWYU pragma: export
+#include "domains/systems/mdarray.h" // IWYU pragma: export
+#include "domains/systems/memory_fast.h" // IWYU pragma: export
+#include "domains/map/point.h" // IWYU pragma: export
+#include "domains/systems/translation.h" // IWYU pragma: export
+#include "domains/systems/type_id.h" // IWYU pragma: export
+#include <algorithm> // IWYU pragma: export
+#include <cmath> // IWYU pragma: export
+#include <exception> // IWYU pragma: export
+#include <filesystem> // IWYU pragma: export
+#include <optional> // IWYU pragma: export
+#include <set> // IWYU pragma: export
+#include <sstream> // IWYU pragma: export
+#include <stdexcept> // IWYU pragma: export
+#include <unordered_set> // IWYU pragma: export
+#include <vector> // IWYU pragma: export
 
-#include "domains/systems/auto_note.h"
-#include "domains/systems/calendar.h"
-#include "domains/systems/cata_assert.h"
-#include "domains/systems/cata_path.h"
-#include "domains/systems/cata_utility.h"
-#include "domains/character/character_id.h"
-#include "domains/systems/coordinates.h"
-#include "domains/map/cuboid_rectangle.h"
-#include "domains/systems/debug.h"
-#include "domains/dialogue/dialogue.h"
-#include "domains/systems/filesystem.h"
-#include "domains/map/flood_fill.h"
-#include "domains/creatures/horde_entity.h"
-#include "domains/map/line.h"
-#include "domains/map/map.h"
-#include "domains/map/map_extras.h"
-#include "domains/map/map_iterator.h"
-#include "domains/map/mapbuffer.h"
-#include "domains/worldgen/mapgen_post_process.h"
-#include "domains/systems/math_defines.h"
-#include "domains/systems/messages.h"
-#include "domains/creatures/mongroup.h"
-#include "domains/creatures/monster.h"
-#include "domains/creatures/mtype.h"
-#include "domains/npc/npc.h"
-#include "domains/systems/options.h"
-#include "domains/worldgen/overmap_connection.h"
-#include "domains/worldgen/overmap_map_data_cache.h"
-#include "domains/worldgen/overmap_noise.h"
-#include "domains/worldgen/overmap_types.h"
-#include "domains/systems/overmapbuffer.h"
-#include "domains/systems/path_info.h"
-#include "domains/worldgen/regional_settings.h"
-#include "domains/systems/rng.h"
-#include "domains/systems/rotatable_symbols.h"
-#include "domains/systems/sets_intersect.h"
-#include "domains/map/simple_pathfinding.h"
-#include "domains/systems/string_formatter.h"
-#include "domains/dialogue/talker.h"
-#include "domains/systems/text_snippets.h"
-#include "domains/systems/translations.h"
-#include "domains/game/worldfactory.h"
-#include "domains/systems/zzip.h"
+#include "domains/systems/auto_note.h" // IWYU pragma: export
+#include "domains/systems/calendar.h" // IWYU pragma: export
+#include "domains/systems/cata_assert.h" // IWYU pragma: export
+#include "domains/systems/cata_path.h" // IWYU pragma: export
+#include "domains/systems/cata_utility.h" // IWYU pragma: export
+#include "domains/character/character_id.h" // IWYU pragma: export
+#include "domains/systems/coordinates.h" // IWYU pragma: export
+#include "domains/map/cuboid_rectangle.h" // IWYU pragma: export
+#include "domains/systems/debug.h" // IWYU pragma: export
+#include "domains/dialogue/dialogue.h" // IWYU pragma: export
+#include "domains/systems/filesystem.h" // IWYU pragma: export
+#include "domains/map/flood_fill.h" // IWYU pragma: export
+#include "domains/creatures/horde_entity.h" // IWYU pragma: export
+#include "domains/map/line.h" // IWYU pragma: export
+#include "domains/map/map.h" // IWYU pragma: export
+#include "domains/map/map_extras.h" // IWYU pragma: export
+#include "domains/map/map_iterator.h" // IWYU pragma: export
+#include "domains/map/mapbuffer.h" // IWYU pragma: export
+#include "domains/worldgen/mapgen_post_process.h" // IWYU pragma: export
+#include "domains/systems/math_defines.h" // IWYU pragma: export
+#include "domains/systems/messages.h" // IWYU pragma: export
+#include "domains/creatures/mongroup.h" // IWYU pragma: export
+#include "domains/creatures/monster.h" // IWYU pragma: export
+#include "domains/creatures/mtype.h" // IWYU pragma: export
+#include "domains/npc/npc.h" // IWYU pragma: export
+#include "domains/systems/options.h" // IWYU pragma: export
+#include "domains/worldgen/overmap_connection.h" // IWYU pragma: export
+#include "domains/worldgen/overmap_map_data_cache.h" // IWYU pragma: export
+#include "domains/worldgen/overmap_noise.h" // IWYU pragma: export
+#include "domains/worldgen/overmap_types.h" // IWYU pragma: export
+#include "domains/systems/overmapbuffer.h" // IWYU pragma: export
+#include "domains/systems/path_info.h" // IWYU pragma: export
+#include "domains/worldgen/regional_settings.h" // IWYU pragma: export
+#include "domains/systems/rng.h" // IWYU pragma: export
+#include "domains/systems/rotatable_symbols.h" // IWYU pragma: export
+#include "domains/systems/sets_intersect.h" // IWYU pragma: export
+#include "domains/map/simple_pathfinding.h" // IWYU pragma: export
+#include "domains/systems/string_formatter.h" // IWYU pragma: export
+#include "domains/dialogue/talker.h" // IWYU pragma: export
+#include "domains/systems/text_snippets.h" // IWYU pragma: export
+#include "domains/systems/translations.h" // IWYU pragma: export
+#include "domains/game/worldfactory.h" // IWYU pragma: export
+#include "domains/systems/zzip.h" // IWYU pragma: export
 
 namespace ccb::internal::overmap_split
 {

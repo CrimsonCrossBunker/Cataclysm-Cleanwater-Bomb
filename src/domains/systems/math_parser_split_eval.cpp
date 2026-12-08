@@ -1,14 +1,12 @@
 #include "domains/systems/math_parser.h"
 
 #include <algorithm>
-#include <array>
 #include <cstddef>
 #include <locale>
 #include <map>
 #include <memory>
 #include <optional>
 #include <sstream>
-#include <stack>
 #include <string>
 #include <string_view>
 #include <type_traits>
@@ -17,7 +15,6 @@
 #include <vector>
 
 #include "domains/systems/cata_assert.h"
-#include "domains/systems/cata_compiler_support.h"
 #include "domains/systems/cata_utility.h"
 #include "domains/dialogue/condition.h"
 #include "domains/systems/coordinates.h"
@@ -29,11 +26,8 @@
 #include "domains/systems/math_parser_func.h"
 #include "domains/systems/math_parser_impl.h"
 #include "domains/systems/math_parser_jmath.h"
-#include "domains/systems/math_parser_lex.h"
 #include "domains/systems/math_parser_type.h"
-#include "domains/systems/string_formatter.h"
 #include "domains/systems/type_id.h"
-#include "domains/map/point.h"
 #include "domains/systems/math_parser_split_internal.h"
 
 namespace

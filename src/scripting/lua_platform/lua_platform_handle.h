@@ -91,6 +91,8 @@ class game_handle_runtime_owner final
 using game_handle_runtime_owner_ptr =
     std::shared_ptr<const game_handle_runtime_owner>;
 
+game_handle_runtime_owner_ptr make_game_handle_runtime_owner( ccb::sim::WorldRuntime *world );
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 game_handle_runtime_owner_ptr make_game_handle_runtime_owner();
 
 /** Explicit owner identity and generation for GameHandle validation. */

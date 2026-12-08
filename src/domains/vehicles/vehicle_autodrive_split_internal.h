@@ -2,27 +2,27 @@
 #ifndef CATA_SRC_VEHICLE_AUTODRIVE_SPLIT_INTERNAL_H
 #define CATA_SRC_VEHICLE_AUTODRIVE_SPLIT_INTERNAL_H
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <queue>
-#include <string>
-#include <unordered_set>
-#include <utility>
-#include <vector>
+#include <array> // IWYU pragma: export
+#include <cstddef> // IWYU pragma: export
+#include <cstdint> // IWYU pragma: export
+#include <optional> // IWYU pragma: export
+#include <queue> // IWYU pragma: export
+#include <string> // IWYU pragma: export
+#include <unordered_set> // IWYU pragma: export
+#include <utility> // IWYU pragma: export
+#include <vector> // IWYU pragma: export
 
-#include "domains/systems/coordinates.h"
-#include "domains/map/cuboid_rectangle.h"
-#include "domains/systems/hash_utils.h"
-#include "domains/map/map.h"
-#include "domains/map/map_scale_constants.h"
-#include "domains/systems/mdarray.h"
-#include "domains/map/point.h"
-#include "domains/map/tileray.h"
-#include "domains/systems/units.h"
-#include "domains/vehicles/vehicle.h"
-#include "domains/vehicles/vehicle_kinematics.h"
+#include "domains/systems/coordinates.h" // IWYU pragma: export
+#include "domains/map/cuboid_rectangle.h" // IWYU pragma: export
+#include "domains/systems/hash_utils.h" // IWYU pragma: export
+#include "domains/map/map.h" // IWYU pragma: export
+#include "domains/map/map_scale_constants.h" // IWYU pragma: export
+#include "domains/systems/mdarray.h" // IWYU pragma: export
+#include "domains/map/point.h" // IWYU pragma: export
+#include "domains/map/tileray.h" // IWYU pragma: export
+#include "domains/systems/units.h" // IWYU pragma: export
+#include "domains/vehicles/vehicle.h" // IWYU pragma: export
+#include "domains/vehicles/vehicle_kinematics.h" // IWYU pragma: export
 #include "domains/character/character.h" // IWYU pragma: export
 
 namespace vehicle_autodrive_detail

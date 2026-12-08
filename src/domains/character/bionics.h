@@ -260,6 +260,7 @@ struct bionic {
         float get_safe_fuel_thresh() const;
         bool is_safe_fuel_on() const;
         bool activate_spell( Character &caster ) const;
+        void bind_world( const ccb::sim::WorldRuntime *w ) noexcept;
 
         void serialize( JsonOut &json ) const;
         void deserialize( const JsonObject &jo );
@@ -272,6 +273,7 @@ struct bionic {
         std::vector<item> passive_pseudo_items; // NOLINT(cata-serialize)
         bionic_uid uid;
         bionic_uid parent_uid;
+        const ccb::sim::WorldRuntime *world_ = nullptr; // NOLINT(cata-serialize)
         void initialize_pseudo_items( bool create_weapon = false );
         void update_weapon_flags();
 };

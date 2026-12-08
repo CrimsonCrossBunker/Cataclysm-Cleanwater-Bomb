@@ -15,7 +15,6 @@
 #include "domains/items/item_location.h"
 #include "domains/items/item_stack.h"
 #include "domains/items/itype.h"
-#include "domains/systems/json.h"
 #include "domains/items/liquid_transfer.h"
 #include "domains/map/map.h"
 #include "domains/map/mapdata.h"

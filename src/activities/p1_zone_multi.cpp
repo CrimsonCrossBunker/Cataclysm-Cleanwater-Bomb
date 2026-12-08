@@ -25,7 +25,6 @@
 #include "domains/crafting/crafting_internal.h"
 #include "domains/systems/enum_conversions.h"
 #include "domains/systems/enums.h"
-#include "domains/systems/event.h"
 #include "domains/map/field_type.h"
 #include "domains/systems/flexbuffer_json.h"
 #include "domains/map/gates.h"
@@ -33,21 +32,17 @@
 #include "domains/items/item_location.h"
 #include "domains/items/itype.h"
 #include "domains/systems/json.h"
-#include "domains/map/line.h"
 #include "domains/systems/magic.h"
 #include "domains/map/map.h"
-#include "domains/map/map_iterator.h"
 #include "domains/map/mapdata.h"
 #include "domains/systems/math_parser_diag_value.h"
 #include "domains/systems/messages.h"
 #include "domains/creatures/mtype.h"
 #include "domains/npc/npctalk.h"
 #include "domains/worldgen/omdata.h"
-#include "domains/systems/output_text.h"
 #include "domains/worldgen/overmap.h"
 #include "activities/player_activity.h"
 #include "domains/character/player_control.h"
-#include "domains/items/pocket_type.h"
 #include "domains/map/point.h"
 #include "activities/repair_activity.h"
 #include "domains/crafting/requirements.h"
@@ -56,7 +51,6 @@
 #include "domains/systems/type_id.h"
 #include "domains/vehicles/veh_type.h"
 #include "domains/vehicles/veh_utils.h"
-#include "domains/vehicles/vpart_range.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "sim/world/world_runtime.h"
@@ -350,8 +344,9 @@ bool multi_zone_activity_actor::simulate_turn( player_activity &act, Character &
             return true;
         }
         multi_activity_actor::revert_npc_post_activity( you, current_activity, src_set.empty() );
-        if( !( you.world() != nullptr && you.world()->controls() != nullptr ?
-               you.world()->controls()->controlled( you ) : you.has_native_player_control() ) ) {
+        if( !( you.has_native_player_control() ||
+               ( you.world() != nullptr && you.world()->controls() != nullptr &&
+                 you.world()->controls()->controlled( you ) ) ) ) {
             multi_activity_actor::activity_failure_message( you, current_activity, req_fail_reason,
                     src_sorted.empty() );
         }
@@ -397,8 +392,9 @@ requirement_check_result multi_zone_activity_actor::check_requirements( Characte
     if( reason == do_activity_reason::REFUSES_THIS_WORK ) {
         you.add_msg_if_player( m_info,
                                _( "There's a human corpse there.  You wouldn't want to butcher it by accident." ) );
-        if( !( you.world() != nullptr && you.world()->controls() != nullptr ?
-               you.world()->controls()->controlled( you ) : you.has_native_player_control() ) ) {
+        if( !( you.has_native_player_control() ||
+               ( you.world() != nullptr && you.world()->controls() != nullptr &&
+                 you.world()->controls()->controlled( you ) ) ) ) {
             add_msg_if_player_sees( you, m_info, _( "%s refuses to butcher a human corpse." ),
                                     you.disp_name() );
         }
@@ -409,8 +405,9 @@ requirement_check_result multi_zone_activity_actor::check_requirements( Characte
     } else if( multi_activity_actor::activity_reason_continue( reason ) ) {
         // we can do it, but we need to fetch some stuff first
         // before we set the task to fetch components - is it even worth it? are the components anywhere?
-        if( !( you.world() != nullptr && you.world()->controls() != nullptr ?
-               you.world()->controls()->controlled( you ) : you.has_native_player_control() ) ) {
+        if( !( you.has_native_player_control() ||
+               ( you.world() != nullptr && you.world()->controls() != nullptr &&
+                 you.world()->controls()->controlled( you ) ) ) ) {
             if( zone ) {
                 add_msg_if_player_sees( you, m_info,
                                         _( "%s is trying to find necessary items to do the %s job on zone %s, reason %s" ),
@@ -495,8 +492,9 @@ requirement_check_result multi_zone_activity_actor::fetch_requirements( Characte
 
     if( const npc *npc_you = you.as_npc();
         npc_you != nullptr &&
-        !( you.world() != nullptr && you.world()->controls() != nullptr ?
-           you.world()->controls()->controlled( you ) : you.has_native_player_control() ) &&
+        !( you.has_native_player_control() ||
+           ( you.world() != nullptr && you.world()->controls() != nullptr &&
+             you.world()->controls()->controlled( you ) ) ) &&
         npc_you->job.fetch_history.count( what_we_need.str() ) != 0 &&
         npc_you->job.fetch_history.at( what_we_need.str() ) == calendar::now( you.world() ) ) {
         // this may be a failed fetch already. Quit task to avoid infinite loop.
@@ -545,8 +543,9 @@ void multi_zone_activity_actor::serialize( JsonOut &jsout ) const
 void fetch_required_activity_actor::set_npc_fetch_history( Character &you )
 {
     if( !fetch_requirements.is_empty() &&
-        !( you.world() != nullptr && you.world()->controls() != nullptr ?
-           you.world()->controls()->controlled( you ) : you.has_native_player_control() ) ) {
+        !( you.has_native_player_control() ||
+           ( you.world() != nullptr && you.world()->controls() != nullptr &&
+             you.world()->controls()->controlled( you ) ) ) ) {
         if( npc *npc_you = you.as_npc() ) {
             npc_you->job.fetch_history[fetch_requirements.str()] = calendar::now( you.world() );
         }
