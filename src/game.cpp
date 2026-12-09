@@ -5262,6 +5262,7 @@ monster *game::place_critter_around( const shared_ptr_fast<monster> &mon,
     mon->spawn( *where );
     if( critter_tracker->add( mon ) ) {
         mon->gravity_check();
+        mon->initialize_weather_exposure();
         return mon.get();
     }
     return nullptr;
@@ -5294,6 +5295,7 @@ monster *game::place_critter_within( const shared_ptr_fast<monster> &mon,
     mon->spawn( *where );
     if( critter_tracker->add( mon ) ) {
         mon->gravity_check();
+        mon->initialize_weather_exposure();
         return mon.get();
     }
     return nullptr;
@@ -5687,6 +5689,9 @@ bool game::revive_corpse( const tripoint_bub_ms &p, item &it, int radius )
         return false;
     }
 
+    if( it.has_temperature() && it.process_temperature_rot( 1.0f, p, get_map(), nullptr ) ) {
+        return false;
+    }
     assign_revive_form( it, p );
 
     shared_ptr_fast<monster> newmon_ptr;
@@ -7985,9 +7990,11 @@ void game::butcher( const std::optional<tripoint_bub_ms> &p )
             for( std::size_t index = 0; index < frozen_targets.size(); ++index ) {
                 const auto target = get_creature_tracker().find_by_uid( frozen_targets[index].first );
                 const int moves = target ? shatter_frozen_activity_actor::estimated_moves( u, *target ) : 0;
+                const int speed = std::max( 1, u.get_speed() );
                 targets.addentry( index, moves > 0, MENU_AUTOASSIGN,
-                                  moves > 0 ? string_format( _( "%1$s (about %2$d action points)" ),
-                                          frozen_targets[index].second, moves ) :
+                                  moves > 0 ? string_format( _( "%1$s (about %2$d seconds, %3$d action points)" ),
+                                          frozen_targets[index].second,
+                                          ( moves + speed - 1 ) / speed, moves ) :
                                   string_format( _( "%s (your tool cannot break through its frozen armor)" ),
                                                  frozen_targets[index].second ) );
             }

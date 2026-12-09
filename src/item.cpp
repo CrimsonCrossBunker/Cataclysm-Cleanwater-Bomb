@@ -4989,6 +4989,13 @@ bool item::process_internal( map &here, Character *carrier, const tripoint_bub_m
 
     // Remaining stuff is only done for active items.
     if( active ) {
+        // Reanimation must inherit the caught-up corpse temperature, including cold storage.
+        if( is_corpse() && has_temperature() &&
+            process_temperature_rot( insulation, pos, here, carrier, flag, spoil_modifier,
+                                     watertight_container ) ) {
+            here.handle_decayed_corpse( *this, here.get_abs( pos ) );
+            return true;
+        }
 
         if( wetness && has_flag( flag_WATER_BREAK ) ) {
             deactivate();
@@ -5080,7 +5087,7 @@ bool item::process_internal( map &here, Character *carrier, const tripoint_bub_m
             return process_tool( carrier, pos );
         }
         // All foods that go bad have temperature
-        if( has_temperature() &&
+        if( !is_corpse() && has_temperature() &&
             process_temperature_rot( insulation, pos, here, carrier, flag, spoil_modifier,
                                      watertight_container ) ) {
             if( is_comestible() ) {
