@@ -91,6 +91,11 @@ jobs:
       with:
         path: Cataclysm-DDA
         persist-credentials: false
+    - name: setup SDL3 stack
+      uses: ./Cataclysm-DDA/.github/actions/setup-sdl3-stack
+      with:
+        cache-key: sdl3-stack-strict-sdl-3.4.10-image-3.4.4-ttf-3.2.2-mixer-3.2.4-ubuntu-24.04-v2
+        prefix: ${{ github.workspace }}/sdl3_prefix
     - name: cache IWYU build
       id: iwyu-cache
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -134,14 +139,14 @@ jobs:
             -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
             -DCMAKE_CXX_COMPILER=$COMPILER \
             -DCMAKE_BUILD_TYPE="Release" \
-            -DTILES=${TILES:-0} \
+            -DTILES=${TILES:-1} \
             -DSOUND=${SOUND:-0} \
             -DLOCALIZE=${LOCALIZE:-0} \
             .
         echo ::endgroup::
 
         # and include database too, for get_affected_files.py
-        make includes -j4 --silent TILES=${TILES:-0} SOUND=${SOUND:-0} LOCALIZE=${LOCALIZE:-0}
+        make includes -j4 --silent TILES=${TILES:-1} SOUND=${SOUND:-0} LOCALIZE=${LOCALIZE:-0}
     - uses: ammaraskar/gcc-problem-matcher@0f9c86f9e693db67dacf53986e1674de5f2e5f28 # master
     - name: run IWYU
       id: run_iwyu

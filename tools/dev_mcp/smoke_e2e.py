@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Live 18-tool MCP stdio end-to-end smoke test against ./cataclysm."""
+"""Live 18-tool MCP stdio end-to-end smoke test against cataclysm-tiles."""
 
 from __future__ import annotations
 
@@ -23,11 +23,14 @@ def resolve_default_binary() -> Path:
     env_bin = os.environ.get("CCB_BINARY")
     if env_bin:
         return Path(env_bin)
-    for name in ("cataclysm", "cataclysm-tiles"):
-        candidate = REPO_ROOT / name
+    for candidate in (
+        REPO_ROOT / "out/build/dev-fast/cataclysm-tiles",
+        REPO_ROOT / "out/build/linux-tiles-sounds-x64/cataclysm-tiles",
+        REPO_ROOT / "cataclysm-tiles",
+    ):
         if candidate.is_file():
             return candidate
-    return REPO_ROOT / "cataclysm"
+    return REPO_ROOT / "out/build/dev-fast/cataclysm-tiles"
 
 
 class McpStdioClient:

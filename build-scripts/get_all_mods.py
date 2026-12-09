@@ -70,7 +70,7 @@ def read_mod_catalog():
     args = parser.parse_args()
     game = args.game
     if game is None:
-        game = next((path for path in map(Path, ("cataclysm", "cataclysm-tiles"))
+        game = next((path for path in map(Path, ("cataclysm-tiles",))
                      if path.is_file() and os.access(path, os.X_OK)), None)
     if game is None:
         parser.error("no CCB binary found, pass its path with --game")

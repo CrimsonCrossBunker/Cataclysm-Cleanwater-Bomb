@@ -4,7 +4,7 @@
 #include "sim/world/world_runtime.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/cached_options.h"
-#include "profile.h"
+#include "domains/systems/profiling.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
 #include "domains/systems/rng.h"
 

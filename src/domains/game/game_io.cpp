@@ -222,6 +222,64 @@ void load_static_data( ccb::sim::WorldRuntime &wr )
     get_safemode().load_global();
 }
 
+namespace
+{
+
+bool verify_single_mod_entry( ccb::sim::WorldRuntime &mutable_wr, const mod_manager &mman,
+                              dependency_tree &tree, WORLD &test_world,
+                              const MOD_INFORMATION &mod )
+{
+    std::cout << "Checking mod " << mod.name() << " [" << mod.ident.str() << "]" << std::endl;
+
+    bool mod_valid = true;
+    try {
+        ccb::domains::game::load_core_data( mutable_wr );
+        on_out_of_scope restore_options( [&mutable_wr]() {
+            if( options_manager *const opts = mutable_wr.options() ) {
+                opts->restore_mod_world_options();
+            }
+        } );
+
+        // Match normal world loading: dependencies first, then only the
+        // interactions whose companion Mods are actually enabled.
+        std::vector<mod_id> platform_order = tree.get_dependencies_of_X_as_strings( mod.ident );
+        platform_order.push_back( mod.ident );
+        canonicalize_mod_list( platform_order );
+        test_world.active_mod_order = platform_order;
+        ccb::domains::game::load_packs( mutable_wr, _( "Checking files" ), platform_order );
+        std::string platform_error;
+        auto &script_port = ccb::sim::scripting::domain_script_port( &mutable_wr );
+        if( !prepare_lua_platform_mods( mutable_wr, &mman, platform_order, platform_error ) ) {
+            throw std::runtime_error( "Error loading Lua-first Platform Mods: " +
+                                      platform_error );
+        }
+        on_out_of_scope discard_platform_candidate( [&script_port]() {
+            script_port.discard_prepared_mods();
+        } );
+        // Unload finalized JSON prototypes before rolling back prepared Lua
+        // content so rollback skips rebuilding vehicle blueprints against
+        // half-unloaded mod definitions.
+        on_out_of_scope unload_checked_json( []() {
+            DynamicDataLoader::get_instance().unload_data();
+        } );
+        if( !script_port.apply_prepared_content( platform_error, &mutable_wr ) ) {
+            throw std::runtime_error( "Error applying Lua-first native content: " +
+                                      platform_error );
+        }
+        DynamicDataLoader::get_instance().finalize_loaded_data();
+        if( !script_port.validate_finalized_prepared_content( platform_error ) ) {
+            throw std::runtime_error( "Error finalizing Lua-first native content: " +
+                                      platform_error );
+        }
+    } catch( const std::exception &err ) {
+        std::cerr << "Error loading data: " << err.what() << std::endl;
+        mod_valid = false;
+    }
+    return mod_valid;
+}
+
+} // namespace
+
 bool check_mod_data( const ccb::sim::WorldRuntime &wr, const std::vector<mod_id> &opts )
 {
     ccb::sim::WorldRuntime &mutable_wr = const_cast<ccb::sim::WorldRuntime &>( wr );
@@ -261,7 +319,7 @@ bool check_mod_data( const ccb::sim::WorldRuntime &wr, const std::vector<mod_id>
             data_valid = false;
         }
 
-        std::string world_name = test_world->world_name;
+        const std::string world_name = test_world->world_name;
         wf->delete_world( world_name, true );
 
         mb->clear();
@@ -282,56 +340,14 @@ bool check_mod_data( const ccb::sim::WorldRuntime &wr, const std::vector<mod_id>
         }
 
         const MOD_INFORMATION &mod = *mod_ptr;
-
         if( !tree.is_available( mod.ident ) ) {
             std::cerr << "Missing dependencies: " << mod.name() << "\n"
                       << tree.get_node( mod.ident )->s_errors() << std::endl;
             return false;
         }
 
-        std::cout << "Checking mod " << mod.name() << " [" << mod.ident.str() << "]" << std::endl;
-
-        bool mod_valid = true;
-        try {
-            load_core_data( mutable_wr );
-            on_out_of_scope restore_options( [&wr]() {
-                if( options_manager *const opts = wr.options() ) {
-                    opts->restore_mod_world_options();
-                }
-            } );
-
-            // Match normal world loading: dependencies first, then only the
-            // interactions whose companion Mods are actually enabled.
-            std::vector<mod_id> platform_order = tree.get_dependencies_of_X_as_strings( mod.ident );
-            platform_order.push_back( mod.ident );
-            canonicalize_mod_list( platform_order );
-            test_world->active_mod_order = platform_order;
-            load_packs( mutable_wr, _( "Checking files" ), platform_order );
-            std::string platform_error;
-            auto &script_port = ccb::sim::scripting::domain_script_port( &mutable_wr );
-            if( !prepare_lua_platform_mods( mutable_wr, &mman, platform_order, platform_error ) ) {
-                throw std::runtime_error( "Error loading Lua-first Platform Mods: " +
-                                          platform_error );
-            }
-            on_out_of_scope discard_platform_candidate( [&script_port]() {
-                script_port.discard_prepared_mods();
-            } );
-            if( !script_port.apply_prepared_content( platform_error, &mutable_wr ) ) {
-                throw std::runtime_error( "Error applying Lua-first native content: " +
-                                          platform_error );
-            }
-            DynamicDataLoader::get_instance().finalize_loaded_data();
-            if( !script_port.validate_finalized_prepared_content( platform_error ) ) {
-                throw std::runtime_error( "Error finalizing Lua-first native content: " +
-                                          platform_error );
-            }
-
-        } catch( const std::exception &err ) {
-            std::cerr << "Error loading data: " << err.what() << std::endl;
-            mod_valid = false;
-        }
-
-        std::string world_name = test_world->world_name;
+        const bool mod_valid = verify_single_mod_entry( mutable_wr, mman, tree, *test_world, mod );
+        const std::string world_name = test_world->world_name;
         wf->delete_world( world_name, true );
 
         mb->clear();

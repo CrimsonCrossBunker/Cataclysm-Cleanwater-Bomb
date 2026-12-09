@@ -10,11 +10,11 @@
       "name": "windows-x64",
       "binaryDir": "${sourceDir}/out/build/${presetName}",
       "displayName": "Windows x64 MSYS2 (MinGW)",
-      "description": "Target Windows (64-bit) with the MingGW Win64 development environment.",
+      "description": "Target Windows (64-bit) headless build with MinGW Win64.",
       "generator": "Ninja Multi-Config",
       "cacheVariables": {
         "DYNAMIC_LINKING": "False",
-        "CURSES": "True", "LOCALIZE": "True", "TILES": "False", "SOUND": "False", "TESTS": "True",
+        "LOCALIZE": "True", "TILES": "False", "SOUND": "False", "TESTS": "False",
         "CMAKE_INSTALL_MESSAGE": "NEVER"
       }
     },
@@ -22,11 +22,11 @@
       "name": "windows-x64-msvc",
       "binaryDir": "${sourceDir}/out/build/${presetName}",
       "displayName": "Windows x64 MSVC",
-      "description": "Target Windows (64-bit) with the Visual Studio development environment.",
+      "description": "Target Windows (64-bit) headless build with Visual Studio.",
       "generator": "Visual Studio 17 2022",
       "cacheVariables": {
         "DYNAMIC_LINKING": "False",
-        "CURSES": "True", "LOCALIZE": "True", "TILES": "False", "SOUND": "False", "TESTS": "True",
+        "LOCALIZE": "True", "TILES": "False", "SOUND": "False", "TESTS": "False",
         "CMAKE_PROJECT_INCLUDE_BEFORE": "${sourceDir}/build-scripts/windows-tiles-sounds-x64-msvc.cmake",
         "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/build-scripts/MSVC.cmake",
         "VCPKG_TARGET_TRIPLET": "x64-windows-static",
@@ -37,11 +37,11 @@
       "name": "windows-tiles-sounds-x64",
       "binaryDir": "${sourceDir}/out/build/${presetName}",
       "displayName": "Windows Tiles Sounds x64 MSYS2 (MinGW)",
-      "description": "Target Windows (64-bit) with the MingGW Win64 development environment.",
+      "description": "Target Windows (64-bit) with the MinGW Win64 development environment.",
       "generator": "Ninja Multi-Config",
       "cacheVariables": {
         "DYNAMIC_LINKING": "False",
-        "CURSES": "False", "LOCALIZE": "True", "TILES": "True", "SOUND": "True", "TESTS": "True",
+        "LOCALIZE": "True", "TILES": "True", "SOUND": "True", "TESTS": "True",
         "CMAKE_INSTALL_MESSAGE": "NEVER"
       }
     },
@@ -76,14 +76,59 @@
       }
     },
     {
+      "name": "dev-fast",
+      "binaryDir": "${sourceDir}/out/build/dev-fast",
+      "displayName": "Linux Dev Fast (Ninja + TILES + SOUND + PCH + Fast Linker)",
+      "description": "Fast daily Linux development preset producing cataclysm-tiles without DWARF debug symbol bloat.",
+      "generator": "Ninja",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "CMAKE_RUNTIME_OUTPUT_DIRECTORY": "${sourceDir}/out/build/dev-fast",
+        "DYNAMIC_LINKING": "True",
+        "TILES": "ON",
+        "SOUND": "ON",
+        "LOCALIZE": "OFF",
+        "TESTS": "OFF",
+        "CATA_DEBUG_SYMBOLS": "OFF",
+        "CATA_PCH": "ON",
+        "CATA_FAST_LINKER": "ON",
+        "CATA_BUILD_CHKJSON": "OFF",
+        "CATA_BUILD_COOP_RUNTIME": "OFF",
+        "CMAKE_INSTALL_MESSAGE": "NEVER"
+      }
+    },
+    {
+      "name": "dev-headless",
+      "binaryDir": "${sourceDir}/out/build/dev-headless",
+      "displayName": "Linux Dev Headless (Ninja + ccb_headless + standalone + PCH + Fast Linker)",
+      "description": "Fast zero-UI simulation preset producing ccb_headless and tests/standalone unit tests.",
+      "generator": "Ninja",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "CMAKE_RUNTIME_OUTPUT_DIRECTORY": "${sourceDir}/out/build/dev-headless",
+        "DYNAMIC_LINKING": "True",
+        "TILES": "OFF",
+        "SOUND": "OFF",
+        "LOCALIZE": "OFF",
+        "TESTS": "OFF",
+        "CATA_STANDALONE_TESTS": "ON",
+        "CATA_DEBUG_SYMBOLS": "OFF",
+        "CATA_PCH": "ON",
+        "CATA_FAST_LINKER": "ON",
+        "CATA_BUILD_CHKJSON": "OFF",
+        "CATA_BUILD_COOP_RUNTIME": "OFF",
+        "CMAKE_INSTALL_MESSAGE": "NEVER"
+      }
+    },
+    {
       "name": "linux-x64",
       "binaryDir": "${sourceDir}/out/build/${presetName}",
-      "displayName": "Linux x64",
-      "description": "Target Linux (64-bit) with the GCC development environment.",
+      "displayName": "Linux x64 Headless",
+      "description": "Target Linux (64-bit) headless build with the GCC development environment.",
       "generator": "Ninja Multi-Config",
       "cacheVariables": {
         "DYNAMIC_LINKING": "True",
-        "CURSES": "True", "LOCALIZE": "True", "TILES": "False", "SOUND": "False", "TESTS": "True",
+        "LOCALIZE": "True", "TILES": "False", "SOUND": "False", "TESTS": "True",
         "CMAKE_INSTALL_MESSAGE": "NEVER"
       }
     },
@@ -95,7 +140,7 @@
       "generator": "Ninja Multi-Config",
       "cacheVariables": {
         "DYNAMIC_LINKING": "True",
-        "CURSES": "False", "LOCALIZE": "True", "TILES": "True", "SOUND": "True", "TESTS": "True",
+        "LOCALIZE": "True", "TILES": "True", "SOUND": "True", "TESTS": "True",
         "CMAKE_INSTALL_MESSAGE": "NEVER"
       }
     },
@@ -117,9 +162,17 @@
   ],
   "buildPresets": [
     {
+      "name": "dev-fast",
+      "configurePreset": "dev-fast"
+    },
+    {
+      "name": "dev-headless",
+      "configurePreset": "dev-headless"
+    },
+    {
       "name": "windows-x64",
       "configurePreset": "windows-x64",
-      "configuration":  "RelWithDebInfo"
+      "configuration": "RelWithDebInfo"
     },
     {
       "name": "windows-x64-msvc",
@@ -129,7 +182,7 @@
     {
       "name": "windows-tiles-sounds-x64",
       "configurePreset": "windows-tiles-sounds-x64",
-      "configuration":  "RelWithDebInfo"
+      "configuration": "RelWithDebInfo"
     },
     {
       "name": "linux-x64",
@@ -139,7 +192,7 @@
     {
       "name": "linux-tiles-sounds-x64",
       "configurePreset": "linux-tiles-sounds-x64",
-      "configuration":  "RelWithDebInfo"
+      "configuration": "RelWithDebInfo"
     },
     {
       "name": "linux-tiles-sounds-x64-vcpkg",
@@ -155,7 +208,7 @@
       "configurePreset": "windows-tiles-sounds-x64-clang-cl",
       "configuration": "RelWithDebInfo",
       "environment": {
-        "UseMultiToolTask":  "true"
+        "UseMultiToolTask": "true"
       }
     }
   ],

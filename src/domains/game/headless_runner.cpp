@@ -1,8 +1,11 @@
+#include "sim/world/headless_verify_ops.h"
 #include "sim/world/world_sim_ops.h"
 
 #include <exception>
 #include <filesystem>
 #include <system_error>
+
+#include "domains/systems/cached_options.h"
 
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_utility.h"
@@ -219,6 +222,92 @@ HeadlessRunResult execute_headless_simulation(
         result.error = ex.what();
     }
     return result;
+}
+
+int execute_headless_cli_verify(
+    const HeadlessCliVerifyOptions &opts,
+    const std::function<void( WorldRuntime & )> &on_runtime_ready,
+    const std::function<void( WorldRuntime & )> &on_runtime_shutdown )
+{
+    if( opts.json_verify && !opts.check_mods ) {
+        HeadlessRunOptions run_opts;
+        run_opts.seed = opts.seed;
+        run_opts.datadir = opts.datadir;
+        run_opts.user_dir = opts.user_dir;
+        run_opts.verify_only = true;
+        run_opts.multiplayer_session = opts.multiplayer_session;
+        const bool prev_test_mode = test_mode;
+        test_mode = true;
+        on_out_of_scope restore_test_mode( [prev_test_mode]() {
+            test_mode = prev_test_mode;
+        } );
+        const HeadlessRunResult res = execute_headless_simulation(
+            run_opts, on_runtime_ready, on_runtime_shutdown );
+        if( res.exit_code != 0 ) {
+            std::cerr << "ccb_headless error: " << res.error << '\n';
+        }
+        return res.exit_code;
+    }
+
+    ScopedTempUserDir temp_dir_guard;
+    const std::string user_dir = resolve_user_dir(
+        HeadlessRunOptions{ opts.seed, 0, opts.datadir, opts.user_dir, true, nullptr },
+        temp_dir_guard );
+    std::string init_error;
+    if( !init_headless_paths(
+            HeadlessRunOptions{ opts.seed, 0, opts.datadir, opts.user_dir, true, nullptr },
+            user_dir, init_error ) ) {
+        std::cerr << "ccb_headless error: " << init_error << '\n';
+        return 1;
+    }
+
+    const bool prev_test_mode = test_mode;
+    test_mode = true;
+    setupDebug( DebugOutput::file );
+    debug_reset_error_observed();
+    ccb::domains::systems::set_debug_ui_screen_ready( false );
+    ccb::domains::systems::init_sim_color_tables();
+    std::unique_ptr<WorldRuntime> rt = domains::game::bootstrap_world_runtime( {
+        nullptr, nullptr, nullptr, nullptr, nullptr,
+        nullptr, opts.multiplayer_session, true, opts.seed, 0
+    } );
+    on_out_of_scope restore_state( [prev_test_mode]() {
+        test_mode = prev_test_mode;
+        deinitDebug();
+    } );
+    if( !rt ) {
+        std::cerr << "ccb_headless error: Failed to bootstrap WorldRuntime\n";
+        return 1;
+    }
+    if( on_runtime_ready ) {
+        on_runtime_ready( *rt );
+    }
+    on_out_of_scope cleanup_guard( [&]() {
+        if( on_runtime_shutdown ) {
+            on_runtime_shutdown( *rt );
+        }
+        DynamicDataLoader::get_instance().unload_data();
+    } );
+
+    options_manager *const opt_mgr = rt->options();
+    worldfactory *const wf = rt->worlds();
+    if( opt_mgr == nullptr || wf == nullptr ) {
+        std::cerr << "ccb_headless error: WorldRuntime missing options or worldfactory\n";
+        return 1;
+    }
+    opt_mgr->init();
+    opt_mgr->load();
+    DynamicDataLoader::get_instance().bind_options( opt_mgr );
+    domains::game::load_static_data( *rt );
+
+    std::vector<mod_id> mod_ids;
+    mod_ids.reserve( opts.mods.size() );
+    for( const std::string &mod : opts.mods ) {
+        mod_ids.emplace_back( mod );
+    }
+    const bool ok = domains::game::check_mod_data( *rt, mod_ids ) &&
+                    !debug_has_error_been_observed();
+    return ok ? 0 : 1;
 }
 
 } // namespace ccb::sim

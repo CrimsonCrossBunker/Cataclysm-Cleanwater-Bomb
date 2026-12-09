@@ -167,12 +167,14 @@ void test_dispatcher()
     } );
 
     // 1. Invalid actor rejected
-    const WorldCommand bad_actor{ 1, ActorRef{}, command_authority::player, WalkMoveCmd{ 1, 0, 0 } };
+    const WorldCommand bad_actor{ 1, ActorRef{}, command_authority::player,
+                                  WalkMoveCmd{ 1, 0, 0, false, false, false, false, {}, {} } };
     assert( dispatcher.dispatch( rt, log, bad_actor ).status == CommandStatus::rejected );
 
     // 2. Unauthorized rejected
     const WorldCommand bad_auth{ 2, ActorRef::from_character( 1 ),
-                                 command_authority::dev_mcp, WalkMoveCmd{ 1, 0, 0 } };
+                                 command_authority::dev_mcp,
+                                 WalkMoveCmd{ 1, 0, 0, false, false, false, false, {}, {} } };
     assert( dispatcher.dispatch( rt, log, bad_auth ).reason_code == "unauthorized" );
 
     // 3. Unregistered command type rejected
@@ -182,14 +184,16 @@ void test_dispatcher()
 
     // 4. Need choice
     const WorldCommand need_c{ 4, ActorRef::from_character( 1 ),
-                               command_authority::player, WalkMoveCmd{ 6, 0, 0 } };
+                               command_authority::player,
+                               WalkMoveCmd{ 6, 0, 0, false, false, false, false, {}, {} } };
     const CommandResult need_res = dispatcher.dispatch( rt, log, need_c );
     assert( need_res.status == CommandStatus::need_choice );
     assert( need_res.choice->choice_id == "confirm_danger" );
 
     // 5. Applied via JSON dispatch
     const WorldCommand valid_cmd{ 5, ActorRef::from_character( 1 ),
-                                  command_authority::player, WalkMoveCmd{ 1, 2, 0 } };
+                                  command_authority::player,
+                                  WalkMoveCmd{ 1, 2, 0, false, false, false, false, {}, {} } };
     const CommandResult app_res = dispatcher.dispatch_json( rt, log, to_json( valid_cmd ) );
     assert( app_res.status == CommandStatus::applied );
     assert( app_res.moves_spent == 100 );

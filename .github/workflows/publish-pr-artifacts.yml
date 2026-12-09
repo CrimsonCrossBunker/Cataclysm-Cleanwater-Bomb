@@ -165,8 +165,8 @@ jobs:
             const artifactSpecs = Object.freeze([
               {
                 workflow: GENERAL_WORKFLOW,
-                label: 'Linux curses',
-                name: `ccb-pr-linux-curses-pr-${pullRequestNumber}`,
+                label: 'Linux tiles',
+                name: `ccb-pr-linux-tiles-pr-${pullRequestNumber}`,
               },
               {
                 workflow: GENERAL_WORKFLOW,

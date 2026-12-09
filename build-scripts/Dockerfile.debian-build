@@ -29,11 +29,7 @@ RUN apt-get -qq remove gcc g++ && apt-get -qq autoremove
 # CDDA: general stuff; gettext is required for localization
 RUN apt-fast -qq install --no-install-recommends gettext
 
-# CDDA: libraries for curses-based terminal cdda
-RUN apt-fast -qq install --no-install-recommends libncurses5-dev libncursesw5-dev
-
-# This legacy container supports terminal builds only. For SDL3 tiles builds,
-# use the dependencies and commands in doc/c++/COMPILING-CMAKE.md.
+# For SDL3 tiles builds, use the dependencies in .github/actions/setup-sdl3-stack.
 
 # general packages for a much nicer time inside the container (we install psmisc for `killall`)
 RUN apt-fast -qq install --no-install-recommends tree watch tmux fish colormake vim emacs git silversearcher-ag lsof psmisc dstat

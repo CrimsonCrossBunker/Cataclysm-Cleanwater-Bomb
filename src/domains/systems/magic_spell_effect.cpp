@@ -221,6 +221,88 @@ static void apply_spell_dots_to_target( const spell &sp, Creature &caster, Creat
     }
 }
 
+namespace
+{
+
+void apply_spell_positive_damage( const spell &sp, Creature &caster, map &here,
+                                  Creature *cr, dealt_projectile_attack &atk,
+                                  const int spell_accuracy )
+{
+    // calculate damage mitigation from various sources
+    // 5% per point (linear) ranging from 0-33%, capped at block score
+    double damage_mitigation_multiplier = 1.0;
+    if( const int spell_block = cr->get_block_bonus() - spell_accuracy > 0 ) {
+        const int roll = std::round( ccb::sim::random::range( caster.world(), 1, 20 ) );
+        damage_mitigation_multiplier -= ( 1 - 0.05 * std::max( roll, spell_block ) ) / 3.0;
+    }
+
+    if( cr->dodge_check( spell_accuracy ) ) {
+        const int spell_dodge = cr->get_dodge() - spell_accuracy;
+        const int roll = std::round( ccb::sim::random::range( caster.world(), 1, 20 ) );
+        damage_mitigation_multiplier -= ( 1 - 0.05 * std::max( roll, spell_dodge ) ) / 3.0;
+    }
+
+    if( const int spell_resist = cr->get_spell_resist() - spell_accuracy > 0 &&
+                                 !sp.has_flag( spell_flag::NON_MAGICAL ) ) {
+        const int roll = std::round( ccb::sim::random::range( caster.world(), 1, 20 ) );
+        damage_mitigation_multiplier -= ( 1 - 0.05 * std::max( roll, spell_resist ) ) / 3.0;
+    }
+
+    for( damage_unit &val : atk.proj.impact.damage_units ) {
+        val.amount *= damage_mitigation_multiplier;
+    }
+    if( !spell_target_has_limbs( *cr ) ) {
+        for( damage_unit &val : atk.proj.impact.damage_units ) {
+            if( sp.has_flag( spell_flag::PERCENTAGE_DAMAGE ) ) {
+                val.amount = cr->get_hp() * sp.damage( caster ) / 100.0;
+            }
+        }
+        cr->deal_projectile_attack( &here, &caster, atk, atk.missed_by, true );
+        return;
+    }
+
+    const int multishot = sp.get_amount_of_projectiles( caster );
+    std::vector<bodypart_id> target_bdpts = cr->get_all_body_parts( get_body_part_flags::only_main );
+
+    if( sp.bps_affected() > 0 ) {
+        for( auto it = target_bdpts.begin(); it != target_bdpts.end(); ) {
+            if( !sp.bp_is_affected( it->id() ) ) {
+                it = target_bdpts.erase( it );
+            } else {
+                ++it;
+            }
+        }
+    }
+
+    if( multishot > 1 ) {
+        for( damage_unit &val : atk.proj.impact.damage_units ) {
+            val.amount = roll_remainder( caster.world(), val.amount / multishot );
+        }
+        for( int i = 0; i < multishot; ++i ) {
+            cr->deal_projectile_attack( &here, cr, atk, atk.missed_by, true );
+        }
+    } else if( sp.has_flag( spell_flag::SPLIT_DAMAGE ) ) {
+        const int amount_of_bp = target_bdpts.size();
+        for( damage_unit &val : atk.proj.impact.damage_units ) {
+            val.amount = roll_remainder( caster.world(), val.amount / amount_of_bp );
+        }
+        for( bodypart_id bp_id : target_bdpts ) {
+            cr->deal_damage( cr, bp_id, atk.proj.impact );
+        }
+    } else if( sp.has_flag( spell_flag::PERCENTAGE_DAMAGE ) ) {
+        for( bodypart_id bp_id : target_bdpts ) {
+            for( damage_unit &val : atk.proj.impact.damage_units ) {
+                val.amount = roll_remainder( caster.world(), cr->get_hp( bp_id ) * sp.damage( caster ) / 100.0 );
+                cr->deal_damage( cr, bp_id, atk.proj.impact );
+            }
+        }
+    } else {
+        cr->deal_projectile_attack( &here, &caster, atk, atk.missed_by, true );
+    }
+}
+
+} // namespace
+
 namespace ccb::internal::magic_spell_effect_split
 {
 
@@ -266,78 +348,7 @@ void damage_targets( const spell &sp, Creature &caster,
             add_effect_to_target( target, sp, caster );
         }
         if( sp.damage( caster ) > 0 ) {
-            // calculate damage mitigation from various sources
-            // 5% per point (linear) ranging from 0-33%, capped at block score
-            double damage_mitigation_multiplier = 1.0;
-            if( const int spell_block = cr->get_block_bonus() - spell_accuracy > 0 ) {
-                const int roll = std::round( ccb::sim::random::range( caster.world(),  1, 20 ) );
-                damage_mitigation_multiplier -= ( 1 - 0.05 * std::max( roll, spell_block ) ) / 3.0;
-            }
-
-            if( cr->dodge_check( spell_accuracy ) ) {
-                const int spell_dodge = cr->get_dodge() - spell_accuracy;
-                const int roll = std::round( ccb::sim::random::range( caster.world(),  1, 20 ) );
-                damage_mitigation_multiplier -= ( 1 - 0.05 * std::max( roll, spell_dodge ) ) / 3.0;
-            }
-
-            if( const int spell_resist = cr->get_spell_resist() - spell_accuracy > 0 &&
-                                         !sp.has_flag( spell_flag::NON_MAGICAL ) ) {
-                const int roll = std::round( ccb::sim::random::range( caster.world(),  1, 20 ) );
-                damage_mitigation_multiplier -= ( 1 - 0.05 * std::max( roll, spell_resist ) ) / 3.0;
-            }
-
-            for( damage_unit &val : atk.proj.impact.damage_units ) {
-                val.amount *= damage_mitigation_multiplier;
-            }
-            if( spell_target_has_limbs( *cr ) ) {
-                int multishot = sp.get_amount_of_projectiles( caster );
-                std::vector<bodypart_id> target_bdpts = cr->get_all_body_parts( get_body_part_flags::only_main );
-
-                if( sp.bps_affected() > 0 ) {
-                    for( auto it = target_bdpts.begin(); it != target_bdpts.end(); ) {
-                        if( !sp.bp_is_affected( it->id() ) ) {
-                            it = target_bdpts.erase( it );
-                        } else {
-                            ++it;
-                        }
-                    }
-                }
-
-                if( multishot > 1 ) {
-                    for( damage_unit &val : atk.proj.impact.damage_units ) {
-                        val.amount = roll_remainder( caster.world(),  val.amount / multishot );
-                    }
-                    for( int i = 0; i < multishot; ++i ) {
-                        cr->deal_projectile_attack( &here, cr, atk, atk.missed_by, true );
-                    }
-                } else if( sp.has_flag( spell_flag::SPLIT_DAMAGE ) ) {
-                    int amount_of_bp = target_bdpts.size();
-                    for( damage_unit &val : atk.proj.impact.damage_units ) {
-                        val.amount = roll_remainder( caster.world(),  val.amount / amount_of_bp );
-                    }
-                    for( bodypart_id bp_id : target_bdpts ) {
-                        cr->deal_damage( cr, bp_id, atk.proj.impact );
-                    }
-                } else if( sp.has_flag( spell_flag::PERCENTAGE_DAMAGE ) ) {
-                    for( bodypart_id bp_id : target_bdpts ) {
-                        for( damage_unit &val : atk.proj.impact.damage_units ) {
-                            val.amount = roll_remainder( caster.world(),  cr->get_hp( bp_id ) * sp.damage( caster ) / 100.0 );
-                            cr->deal_damage( cr, bp_id, atk.proj.impact );
-                        }
-                    }
-                } else {
-                    cr->deal_projectile_attack( &here, &caster, atk, atk.missed_by, true );
-                }
-            }
-
-            if( !spell_target_has_limbs( *cr ) ) {
-                for( damage_unit &val : atk.proj.impact.damage_units ) {
-                    if( sp.has_flag( spell_flag::PERCENTAGE_DAMAGE ) ) {
-                        val.amount = cr->get_hp() * sp.damage( caster ) / 100.0;
-                    }
-                }
-                cr->deal_projectile_attack( &here, &caster, atk, atk.missed_by, true );
-            }
+            apply_spell_positive_damage( sp, caster, here, cr, atk, spell_accuracy );
         } else if( sp.damage( caster ) < 0 ) {
             if( !cr->has_flag( json_flag_BLOCK_SUPERNATURAL_HEALING ) ) {
                 sp.heal( target, caster );
@@ -515,8 +526,7 @@ void spell_effect::flashbang( const spell &sp, Creature &caster, const tripoint_
                                      caster.world()->controls() != nullptr &&
                                      caster.world()->controls()->controlled( caster ) ) &&
                                    !sp.is_valid_target( spell_target::self ) ? &caster : nullptr;
-    if( ccb::sim::WorldRuntime *const wr =
-            caster.world() != nullptr ? caster.world() : ccb::internal::magic_spell_effect_split::target_map( &caster ).world() ) {
+    if( ccb::sim::WorldRuntime *const wr = caster.world() ) {
         explosion_handler::flashbang( *wr, target, immune, sp.aoe( caster ) );
     }
 }

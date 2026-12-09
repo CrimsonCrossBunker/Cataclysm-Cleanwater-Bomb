@@ -225,6 +225,21 @@ endif()
 if (TARGET cata_tracy)
     target_link_libraries(ccb_sim PUBLIC cata_tracy)
 endif()
+if (TILES AND SOUND)
+    set_property(
+        SOURCE
+            ${CMAKE_CURRENT_SOURCE_DIR}/domains/systems/options_data.cpp
+            ${CMAKE_CURRENT_SOURCE_DIR}/domains/systems/sounds.cpp
+            ${CMAKE_CURRENT_SOURCE_DIR}/domains/systems/sounds_split_audio.cpp
+            ${CMAKE_CURRENT_SOURCE_DIR}/domains/systems/sounds_split_gameplay.cpp
+            ${CMAKE_CURRENT_SOURCE_DIR}/domains/systems/sounds_split_sfx.cpp
+        APPEND PROPERTY COMPILE_DEFINITIONS SDL_SOUND
+    )
+endif()
+if (CATA_PCH AND NOT "${CMAKE_EXPORT_COMPILE_COMMANDS}")
+    target_precompile_headers(ccb_sim PRIVATE
+        "$<$<COMPILE_LANGUAGE:CXX>:${CMAKE_SOURCE_DIR}/pch/main-pch.hpp>")
+endif ()
 
 # Build tiles version if requested
 if (TILES)
@@ -283,8 +298,8 @@ if (TILES)
     target_link_libraries(cataclysm-tiles PRIVATE cataclysm-tiles-common)
     configure_coop_runtime(cataclysm-tiles cataclysm-tiles-common)
     target_compile_definitions(cataclysm-tiles-common PUBLIC TILES )
-    if(NOT "${CMAKE_EXPORT_COMPILE_COMMANDS}")
-        target_precompile_headers(cataclysm-tiles-common PUBLIC
+    if (CATA_PCH AND NOT "${CMAKE_EXPORT_COMPILE_COMMANDS}")
+        target_precompile_headers(cataclysm-tiles-common PRIVATE
             "$<$<COMPILE_LANGUAGE:CXX>:${CMAKE_SOURCE_DIR}/pch/main-pch.hpp>")
     endif ()
     if (LOCALIZE)
@@ -459,179 +474,8 @@ if (TILES)
 
 endif ()
 
-# Build curses version if requested
-if (CURSES)
-    add_library(cataclysm-common OBJECT
-            ${CATACLYSM_DDA_SOURCES}
-            ${CATACLYSM_DDA_HEADERS})
-    add_dependencies(cataclysm-common builtin_mod_manifest)
-    target_include_directories(cataclysm-common PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
-    target_include_directories(cataclysm-common INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})
-    target_link_libraries(cataclysm-common PUBLIC third-party ccb_sim)
-    configure_lua_platform(cataclysm-common)
-
-    if (TARGET cata_tracy)
-        target_link_libraries(cataclysm-common PUBLIC cata_tracy)
-    endif()
-
-    if (WIN32)
-        add_executable(cataclysm
-                ${MAIN_CPP}
-                ${MESSAGES_CPP}
-                ${RESOURCE_RC})
-        if(NOT MINGW)
-            # Use only our RT_MANIFEST from resource.rc
-            target_link_options(cataclysm PRIVATE
-                "LINKER:/MANIFEST:NO"
-            )
-        endif()
-    else ()
-        add_executable(cataclysm
-                ${MAIN_CPP}
-                ${MESSAGES_CPP})
-    endif ()
-
-    add_dependencies(cataclysm-common get_version)
-    target_link_libraries(cataclysm PRIVATE cataclysm-common)
-    configure_coop_runtime(cataclysm cataclysm-common)
-    if(NOT "${CMAKE_EXPORT_COMPILE_COMMANDS}")
-        target_precompile_headers(cataclysm-common PUBLIC
-            "$<$<COMPILE_LANGUAGE:CXX>:${CMAKE_SOURCE_DIR}/pch/main-pch.hpp>")
-    endif ()
-
-    if (LOCALIZE)
-        target_include_directories(cataclysm-common PUBLIC
-                ${LIBINTL_INCLUDE_DIR}
-                ${ICONV_INCLUDE_DIR})
-        target_link_libraries(cataclysm-common PUBLIC
-                ${LIBINTL_LIBRARIES}
-                ${ICONV_LIBRARIES})
-    endif ()
-
-    target_include_directories(cataclysm-common PUBLIC
-        ${CURSES_INCLUDE_DIR} ${NCURSES_INCLUDE_DIRS}
-    )
-    target_link_libraries(cataclysm-common PUBLIC ${CURSES_LIBRARIES})
-
-    if (CMAKE_USE_PTHREADS_INIT)
-        target_compile_options(cataclysm-common PUBLIC "-pthread")
-    endif ()
-
-    if (CMAKE_THREAD_LIBS_INIT)
-        target_link_libraries(cataclysm-common PUBLIC ${CMAKE_THREAD_LIBS_INIT})
-    endif ()
-
-    if (WIN32)
-        # Global settings for Windows targets (at end)
-        if(USE_PDCURSES)
-            target_compile_definitions(cataclysm-common PUBLIC USE_PDCURSES)
-        endif()
-        target_link_libraries(cataclysm-common PUBLIC gdi32.lib)
-        target_link_libraries(cataclysm-common PUBLIC winmm.lib)
-        target_link_libraries(cataclysm-common PUBLIC imm32.lib)
-        target_link_libraries(cataclysm-common PUBLIC ole32.lib)
-        target_link_libraries(cataclysm-common PUBLIC oleaut32.lib)
-        target_link_libraries(cataclysm-common PUBLIC version.lib)
-        if (BACKTRACE)
-            target_link_libraries(cataclysm-common PUBLIC dbghelp.lib)
-        endif ()
-    elseif (APPLE)
-        target_link_libraries(cataclysm-common PUBLIC "-framework CoreFoundation")
-    endif ()
-
-    if (LIBBACKTRACE)
-        target_link_libraries(cataclysm-common PUBLIC backtrace)
-    endif ()
-
-    if (RELEASE)
-        install(TARGETS cataclysm RUNTIME)
-    endif ()
-
-    if (TARGET ZLIB::ZLIB)
-        target_link_libraries(cataclysm-common PUBLIC ZLIB::ZLIB)
-    else()
-        target_link_libraries(cataclysm-common PUBLIC ${ZLIB_LIBRARIES})
-    endif()
-endif ()
-
-# Build headless version if requested. Mirrors the curses build but links no
-# terminal/SDL backend: the in-memory ImTui text renderer (third-party imtui
-# headless variant) plus src/legacy_frontends/curses/platform_headless.cpp supply the present layer.
-if (HEADLESS)
-    add_library(cataclysm-common OBJECT
-            ${CATACLYSM_DDA_SOURCES}
-            ${CATACLYSM_DDA_HEADERS})
-    add_dependencies(cataclysm-common builtin_mod_manifest)
-    target_include_directories(cataclysm-common PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
-    target_include_directories(cataclysm-common INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})
-    target_link_libraries(cataclysm-common PUBLIC third-party ccb_sim)
-    configure_lua_platform(cataclysm-common)
-    target_compile_definitions(cataclysm-common PUBLIC HEADLESS)
-    if(NOT "${CMAKE_EXPORT_COMPILE_COMMANDS}")
-        target_precompile_headers(cataclysm-common PUBLIC
-            "$<$<COMPILE_LANGUAGE:CXX>:${CMAKE_SOURCE_DIR}/pch/main-pch.hpp>")
-    endif ()
-
-    if (TARGET cata_tracy)
-        target_link_libraries(cataclysm-common PUBLIC cata_tracy)
-    endif()
-
-    add_executable(cataclysm
-            ${MAIN_CPP}
-            ${MESSAGES_CPP})
-
-    add_dependencies(cataclysm-common get_version)
-    target_link_libraries(cataclysm PRIVATE cataclysm-common)
-    configure_coop_runtime(cataclysm cataclysm-common)
-
-    if (LOCALIZE)
-        target_include_directories(cataclysm-common PUBLIC
-                ${LIBINTL_INCLUDE_DIR}
-                ${ICONV_INCLUDE_DIR})
-        target_link_libraries(cataclysm-common PUBLIC
-                ${LIBINTL_LIBRARIES}
-                ${ICONV_LIBRARIES})
-    endif ()
-
-    if (CMAKE_USE_PTHREADS_INIT)
-        target_compile_options(cataclysm-common PUBLIC "-pthread")
-    endif ()
-
-    if (CMAKE_THREAD_LIBS_INIT)
-        target_link_libraries(cataclysm-common PUBLIC ${CMAKE_THREAD_LIBS_INIT})
-    endif ()
-
-    if (WIN32)
-        target_link_libraries(cataclysm-common PUBLIC gdi32.lib)
-        target_link_libraries(cataclysm-common PUBLIC winmm.lib)
-        target_link_libraries(cataclysm-common PUBLIC imm32.lib)
-        target_link_libraries(cataclysm-common PUBLIC ole32.lib)
-        target_link_libraries(cataclysm-common PUBLIC oleaut32.lib)
-        target_link_libraries(cataclysm-common PUBLIC version.lib)
-        if (BACKTRACE)
-            target_link_libraries(cataclysm-common PUBLIC dbghelp.lib)
-        endif ()
-    elseif (APPLE)
-        target_link_libraries(cataclysm-common PUBLIC "-framework CoreFoundation")
-    endif ()
-
-    if (LIBBACKTRACE)
-        target_link_libraries(cataclysm-common PUBLIC backtrace)
-    endif ()
-
-    if (RELEASE)
-        install(TARGETS cataclysm RUNTIME)
-    endif ()
-
-    if (TARGET ZLIB::ZLIB)
-        target_link_libraries(cataclysm-common PUBLIC ZLIB::ZLIB)
-    else()
-        target_link_libraries(cataclysm-common PUBLIC ${ZLIB_LIBRARIES})
-    endif()
-endif ()
-
 # Pure-SIM headless executable (links zero curses/SDL/ImGui/ImTui/legacy_frontends)
-if (NOT TILES AND NOT CURSES AND NOT HEADLESS)
+if (NOT TILES)
     add_executable(ccb_headless
         ${HEADLESS_MAIN_CPP}
         ${MESSAGES_CPP}
@@ -644,7 +488,11 @@ else()
         ${CCB_SCRIPTING_SOURCES}
         ${CCB_SESSION_SOURCES})
 endif()
-target_link_libraries(ccb_headless PRIVATE ccb_sim)
+target_link_libraries(ccb_headless PRIVATE third-party ccb_sim)
+if (CATA_PCH AND NOT "${CMAKE_EXPORT_COMPILE_COMMANDS}")
+    target_precompile_headers(ccb_headless PRIVATE
+        "$<$<COMPILE_LANGUAGE:CXX>:${CMAKE_SOURCE_DIR}/pch/main-pch.hpp>")
+endif ()
 configure_coop_runtime(ccb_headless ccb_headless)
 if (WIN32)
     target_link_libraries(ccb_headless PRIVATE gdi32.lib winmm.lib imm32.lib ole32.lib oleaut32.lib version.lib)

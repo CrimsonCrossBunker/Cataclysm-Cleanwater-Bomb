@@ -28,7 +28,7 @@ Never allow `g->`, `get_map()`, `get_avatar()`, blocking `uilist`/`popup`, `std:
 ## 3. Docs Routing & Modification Boundaries / 文档路由与修改边界
 
 - **Docs Routing (`CCB-Docs`)**: Authoritative prose lives in `CCB-Docs` (`../CCB-Docs/docs/llms.txt` & `docs/ai/docs-chunks.jsonl` indexed by `doc_id`, or `python3 tools/agent/build_context_pack.py`).
-- **No New `doc/` Prose**: Do NOT write new prose under `doc/`; only `doc/cataclysm.6`, `doc/cataclysm-tiles.6`, and `doc/CHANGELOG_GUIDELINES.md` remain active in-repo.
+- **No New `doc/` Prose**: Do NOT write new prose under `doc/`; only `doc/cataclysm-tiles.6` and `doc/CHANGELOG_GUIDELINES.md` remain active in-repo.
 - **Bounded Context**: Route via `AGENTS.md` -> `ai/project-map.yml` & `ai/task-router.yml` -> narrow `rg` slices inside `<800L` modular files.
 - **Boundaries**: Keep diffs scoped; inspect schemas, LuaLS declarations, and registrations before editing public contracts.
 - **Generated & Vendored**: Never hand-edit files listed in `ai/generated-files.yml`; never edit vendored `src/third-party/` unless explicitly asked.

@@ -170,7 +170,7 @@ BINDIST_DIR = $(BUILD_PREFIX)bindist
 BUILD_DIR = $(CURDIR)
 SRC_DIR = src
 IMGUI_DIR = $(SRC_DIR)/third-party/imgui
-IMTUI_DIR = $(SRC_DIR)/third-party/imtui
+TILES ?= 1
 LOCALIZE = 1
 ASTYLE_BINARY = astyle
 CATA_ENABLE_LUA_PLATFORM ?= 1
@@ -428,7 +428,7 @@ else
   # (e.g. std::reference_wrapper<vehicle>) is link-compatible across TUs.
   GCC_MAJOR := $(shell $(CROSS)$(OS_COMPILER) -dumpversion 2>/dev/null | cut -d. -f1)
   ifeq ($(shell expr $(GCC_MAJOR) \>= 16 2>/dev/null), 1)
-    CXX_WARNINGS += -Wno-error=sfinae-incomplete -Wno-error=maybe-uninitialized
+    CXX_WARNINGS += -Wno-error=sfinae-incomplete -Wno-error=maybe-uninitialized -Wno-error=array-bounds -Wno-error=free-nonheap-object
   endif
 endif
 
@@ -664,15 +664,6 @@ ifeq ($(NATIVE), osx)
       $(error "SDL framework not found")
     endif
   endif
-  ifeq ($(LOCALIZE), 1)
-    ifneq ($(TILES), 1)
-      CXXFLAGS += -D_XOPEN_SOURCE_EXTENDED
-      ifeq ($(MACPORTS), 1)
-        CXXFLAGS += -I$(shell ncursesw6-config --includedir)
-        LDFLAGS += -L$(shell ncursesw6-config --libdir)
-      endif
-    endif
-  endif
   BINDIST_CMD = tar -s"@^$(BINDIST_DIR)@cataclysmdda-$(VERSION)@" -czvf $(BINDIST) $(BINDIST_DIR)
 endif
 
@@ -783,11 +774,12 @@ endif
 
 PKG_CONFIG = $(CROSS)pkg-config
 
-# Utility targets should not require desktop SDL dependencies just because CI
-# exported TILES=1 for build jobs.
-NO_SDL_GOALS = clean clean-lang clean-tests distclean localization lang/mo_built.stamp
+# Utility and pure-headless targets should not require desktop SDL dependencies.
+NO_SDL_GOALS = clean clean-lang clean-tests distclean localization lang/mo_built.stamp \
+  python-check astyle astyle-check astyle-fast style-json style-all-json style-all-json-parallel \
+  tools/format/json_formatter.cgi ccb_headless version prefix
 ifneq ($(MAKECMDGOALS),)
-  ifeq ($(filter-out $(NO_SDL_GOALS),$(MAKECMDGOALS)),)
+  ifeq ($(filter-out $(NO_SDL_GOALS) %ccb_headless,$(MAKECMDGOALS)),)
     override SDL3 = 0
     override SDL = 0
     override TILES = 0
@@ -891,41 +883,14 @@ ifeq ($(TILES), 1)
     ODIR = $(ODIRTILES)
   endif
 else
-  NCURSES_PREFIX = ncursesw
-  # ONLY when not cross-compiling, check for pkg-config or ncurses5-config
-  # When doing a cross-compile, we can't rely on the host machine's -configs
-  ifeq ($(CROSS),)
-      ifeq ($(OSXCROSS),)
-        ifneq ($(shell pkg-config --libs $(NCURSES_PREFIX) 2>/dev/null),)
-          HAVE_PKGCONFIG = 1
-        endif
-        ifneq ($(shell which $(NCURSES_PREFIX)5-config 2>/dev/null),)
-          HAVE_NCURSES5CONFIG = 1
-        endif
-      endif
-  endif
-
-  # Link to ncurses if we're using a non-tiles, Linux build
-  ifeq ($(HAVE_PKGCONFIG),1)
-    CXXFLAGS += $(subst -I,-isystem ,$(shell $(PKG_CONFIG) --cflags $(NCURSES_PREFIX)))
-    LDFLAGS += $(shell $(PKG_CONFIG) --libs $(NCURSES_PREFIX))
-  else
-    ifeq ($(HAVE_NCURSES5CONFIG),1)
-      CXXFLAGS += $(shell $(NCURSES_PREFIX)5-config --cflags)
-      LDFLAGS += $(shell $(NCURSES_PREFIX)5-config --libs)
+  ifneq ($(MAKECMDGOALS),)
+    ifeq ($(filter-out $(NO_SDL_GOALS) %ccb_headless,$(MAKECMDGOALS)),)
+      # Utility / pure-headless simulation target only.
     else
-      ifneq ($(TARGETSYSTEM),WINDOWS)
-        LDFLAGS += -l$(NCURSES_PREFIX)
-      endif
-
-      ifdef OSXCROSS
-        LDFLAGS += -L$(LIBSDIR)/$(NCURSES_PREFIX)/lib
-        CXXFLAGS += -I$(LIBSDIR)/$(NCURSES_PREFIX)/include
-      endif # OSXCROSS
-    endif # HAVE_NCURSES5CONFIG
-  endif # HAVE_PKGCONFIG
-  ifeq ($(MSYS),1)
-    CXXFLAGS += -DNCURSES_INTERNALS
+      $(error Terminal CURSES/ImTui builds are retired; build cataclysm-tiles (TILES=1) or ccb_headless)
+    endif
+  else
+    $(error Terminal CURSES/ImTui builds are retired; build cataclysm-tiles (TILES=1) or ccb_headless)
   endif
 endif # TILES
 
@@ -1153,9 +1118,6 @@ IMGUI_SOURCES = $(IMGUI_DIR)/imgui.cpp $(IMGUI_DIR)/imgui_demo.cpp $(IMGUI_DIR)/
 ifeq ($(SDL), 1)
 	IMGUI_SOURCES += $(IMGUI_DIR)/imgui_freetype.cpp
 	IMGUI_SOURCES += $(IMGUI_DIR)/imgui_impl_sdl3.cpp $(IMGUI_DIR)/imgui_impl_sdlrenderer3.cpp
-else
-	IMGUI_SOURCES += $(IMTUI_DIR)/imtui-impl-ncurses.cpp $(IMTUI_DIR)/imtui-impl-text.cpp
-	DEFINES += -DIMTUI
 endif
 
 SOURCES += $(IMGUI_SOURCES)
@@ -1289,8 +1251,8 @@ endif
 
 CCB_HEADLESS_TARGET = $(BUILD_PREFIX)ccb_headless
 CCB_HEADLESS_MAIN_OBJ = $(ODIR)/session/headless_main.o
-CCB_HEADLESS_OBJS = $(CCB_HEADLESS_MAIN_OBJ) $(filter-out $(ODIR)/main.o $(ODIR)/legacy_frontends/%.o $(ODIR)/third-party/imgui/%.o $(ODIR)/third-party/imtui/%.o,$(OBJS))
-CCB_HEADLESS_LDFLAGS = $(filter-out -lncurses% -lcurses% -ltinfo% -lpanel% -lSDL% -lfreetype% -lharfbuzz%,$(LDFLAGS))
+CCB_HEADLESS_OBJS = $(CCB_HEADLESS_MAIN_OBJ) $(filter-out $(ODIR)/main.o $(ODIR)/legacy_frontends/%.o $(ODIR)/third-party/imgui/%.o,$(OBJS))
+CCB_HEADLESS_LDFLAGS = $(filter-out -lSDL% -lfreetype% -lharfbuzz%,$(LDFLAGS))
 
 $(CCB_HEADLESS_MAIN_OBJ): $(SRC_DIR)/session/headless_main.cpp | $(PCH_P)
 	mkdir -p $(@D)

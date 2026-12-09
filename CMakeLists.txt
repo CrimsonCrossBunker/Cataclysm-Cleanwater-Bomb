@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-option(TILES "Build graphical tileset version." "OFF")
+option(TILES "Build graphical tileset version." "ON")
 # SDL2 support was removed; SDL3 is the only tiles backend. The option is kept
 # so an old -DUSE_SDL3=OFF command line fails loudly instead of silently
 # building something else.
@@ -7,8 +7,8 @@ option(USE_SDL3 "Removed; SDL3 is the only tiles backend." "ON")
 if (TILES AND NOT USE_SDL3)
     message(FATAL_ERROR
             "USE_SDL3=OFF is no longer supported: SDL2 support was removed and \
-             SDL3 is the only tiles backend. Drop the option, or build without \
-             -DTILES=ON for a text-only compilation.")
+             SDL3 is the only tiles backend. Drop the option, or build with \
+             -DTILES=OFF for the headless simulation executable.")
 endif()
 if (TILES)
     list(APPEND VCPKG_MANIFEST_FEATURES sdl3)
@@ -27,8 +27,6 @@ set(CMAKE_TLS_VERIFY ON)
 
 # Build options
 include(CMakeDependentOption)
-option(CURSES "Build curses version." "ON")
-option(HEADLESS "Build headless version (no terminal/SDL; in-memory ImTui renderer)." "OFF")
 option(SOUND "Support for in-game sounds & music." "OFF")
 option(BACKTRACE "Support for printing stack backtraces on crash" "ON")
 option(LIBBACKTRACE "Print backtrace with libbacktrace." "OFF")
@@ -44,10 +42,15 @@ option(DYNAMIC_LINKING
         "Use dynamic linking. Or use static to remove MinGW dependency instead." "ON")
 option(JSON_FORMAT "Build JSON formatter" "OFF")
 option(CATA_CCACHE "Try to find and build with ccache" "ON")
+option(CATA_FAST_LINKER "Auto-detect mold or lld linker on ELF toolchains" "ON")
+option(CATA_DEBUG_SYMBOLS "Emit compiler debug symbols" "ON")
+option(CATA_PCH "Enable precompiled headers" "ON")
 option(CATA_CLANG_TIDY_PLUGIN "Build Cata's custom clang-tidy checks as a plugin" "OFF")
 option(CATA_CLANG_TIDY_EXECUTABLE "Build Cata's custom clang-tidy checks as an executable" "OFF")
 option(WARN_STALE_DATA "Warn if file integrity check fails" "OFF")
 option(TESTS "Compile Cata's tests" "ON")
+option(CATA_STANDALONE_TESTS "Build standalone unit test targets under tests/standalone" "OFF")
+option(CATA_BUILD_CHKJSON "Build chkjson validator utility" "ON")
 set(CATA_TEST_SUITE "all" CACHE STRING "Native test sources to compile: all, lua or focused")
 set_property(CACHE CATA_TEST_SUITE PROPERTY STRINGS all lua focused)
 set(CATA_TEST_FILES "" CACHE STRING "For focused tests: semicolon-separated filenames in tests/")
@@ -63,7 +66,7 @@ set(CATA_CHECK_CLANG_TIDY "" CACHE STRING "Path to check_clang_tidy.py for plugi
 set(GIT_BINARY "" CACHE STRING "Git binary name or path.")
 set(GETTEXT_MSGFMT_BINARY "" CACHE FILEPATH "msgfmt binary name or path.")
 
-if (TESTS)
+if (TESTS OR CATA_STANDALONE_TESTS)
 include(CTest)
 endif()
 
@@ -175,18 +178,7 @@ else ()
     endif ()
 endif ()
 
-# Can't compile curses and tiles build's at same time
-if (TILES)
-    set(CURSES OFF)
-endif ()
-
-# Headless reuses the ImTui text renderer but needs neither real ncurses nor
-# SDL. It is mutually exclusive with both other backends.
-if (HEADLESS)
-    set(CURSES OFF)
-    set(TILES OFF)
-    add_definitions(-DHEADLESS)
-endif ()
+# Terminal CURSES/ImTui builds are retired; only cataclysm-tiles (TILES=ON) and ccb_headless (TILES=OFF) remain.
 
 # Can't use both home and xdg directories
 if (USE_XDG_DIR)
@@ -239,8 +231,9 @@ endif ()
 message(STATUS "GIT_BINARY                    : ${GIT_EXECUTABLE}")
 message(STATUS "DYNAMIC_LINKING               : ${DYNAMIC_LINKING}")
 message(STATUS "TILES                         : ${TILES}")
-message(STATUS "CURSES                        : ${CURSES}")
-message(STATUS "HEADLESS                      : ${HEADLESS}")
+message(STATUS "CATA_DEBUG_SYMBOLS            : ${CATA_DEBUG_SYMBOLS}")
+message(STATUS "CATA_PCH                      : ${CATA_PCH}")
+message(STATUS "CATA_FAST_LINKER              : ${CATA_FAST_LINKER}")
 message(STATUS "SOUND                         : ${SOUND}")
 message(STATUS "BACKTRACE                     : ${BACKTRACE}")
 message(STATUS "LOCALIZE                      : ${LOCALIZE}")
@@ -294,15 +287,53 @@ if (NOT MSVC)
     if (HAVE_ARRAY_BOUNDS)
         set(CATA_WARNINGS "${CATA_WARNINGS} -Wno-error=array-bounds")
     endif ()
+    # GCC 16 -Wfree-nonheap-object: false positives on STL initializer_list
+    # vector deallocation under -O2 / -O3 inlining.
+    check_cxx_compiler_flag(-Wfree-nonheap-object HAVE_FREE_NONHEAP_OBJECT)
+    if (HAVE_FREE_NONHEAP_OBJECT)
+        set(CATA_WARNINGS "${CATA_WARNINGS} -Wno-error=free-nonheap-object")
+    endif ()
     if (NOT "${CMAKE_SYSTEM_NAME}" MATCHES "Windows")
         set(CATA_WARNINGS "${CATA_WARNINGS} -Wredundant-decls")
     endif ()
-    set(CATA_OTHER_FLAGS "${CATA_OTHER_FLAGS} -fsigned-char -g1")
+    if (CATA_DEBUG_SYMBOLS)
+        set(CATA_OTHER_FLAGS "${CATA_OTHER_FLAGS} -fsigned-char -g1")
+        set(CMAKE_CXX_FLAGS_DEBUG "-Og -g2")
+    else ()
+        set(CATA_OTHER_FLAGS "${CATA_OTHER_FLAGS} -fsigned-char -g0")
+        set(CMAKE_CXX_FLAGS_DEBUG "-Og -g0")
+        string(REGEX REPLACE "(^| )-g[0-9]*($| )" " -g0 " CMAKE_C_FLAGS_RELWITHDEBINFO "${CMAKE_C_FLAGS_RELWITHDEBINFO}")
+        string(REGEX REPLACE "(^| )-g[0-9]*($| )" " -g0 " CMAKE_CXX_FLAGS_RELWITHDEBINFO "${CMAKE_CXX_FLAGS_RELWITHDEBINFO}")
+    endif ()
     # Compact the whitespace in the warning string
     string(REGEX REPLACE "[\t ]+" " " CATA_WARNINGS "${CATA_WARNINGS}")
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} ${CATA_WARNINGS} ${CATA_OTHER_FLAGS}")
-    set(CMAKE_CXX_FLAGS_DEBUG "-Og -g2")
 endif ()
+
+set(CATA_ACTIVE_LINKER "default")
+if (CATA_FAST_LINKER AND NOT MSVC AND (_OS_LINUX_ OR _OS_BSD_))
+    find_program(CATA_MOLD_LINKER mold)
+    if (CATA_MOLD_LINKER)
+        check_cxx_compiler_flag("-fuse-ld=mold" HAVE_LD_MOLD)
+        if (HAVE_LD_MOLD)
+            set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -fuse-ld=mold")
+            set(CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS} -fuse-ld=mold")
+            set(CATA_ACTIVE_LINKER "mold")
+        endif ()
+    endif ()
+    if (CATA_ACTIVE_LINKER STREQUAL "default")
+        find_program(CATA_LLD_LINKER ld.lld)
+        if (CATA_LLD_LINKER)
+            check_cxx_compiler_flag("-fuse-ld=lld" HAVE_LD_LLD)
+            if (HAVE_LD_LLD)
+                set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -fuse-ld=lld")
+                set(CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS} -fuse-ld=lld")
+                set(CATA_ACTIVE_LINKER "lld")
+            endif ()
+        endif ()
+    endif ()
+endif ()
+message(STATUS "CATA_ACTIVE_LINKER            : ${CATA_ACTIVE_LINKER}")
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -374,8 +405,7 @@ if (TILES)
     if (NOT (SDL3_FOUND OR TARGET SDL3::SDL3 OR TARGET SDL3::SDL3-static))
         message(FATAL_ERROR
                 "The tiles build requires SDL3 >= 3.4.0 to be installed. \
-                 Install or build a newer SDL3 development library, \
-                 or build without -DTILES=ON for a text-only compilation.")
+                 Install or build a newer SDL3 development library.")
     endif ()
 
     message(STATUS "Searching for SDL3_ttf library --")
@@ -393,61 +423,6 @@ if (TILES)
                 "The tiles build requires SDL3_image to be installed.")
     endif ()
     add_definitions(-DTILES -DUSE_SDL3)
-endif ()
-
-if (CURSES)
-    # Find the ncurses library for a text based compile
-    message(STATUS "Searching for Curses library --")
-    set(CURSES_NEED_NCURSES TRUE)
-    set(CURSES_NEED_WIDE TRUE)
-    if (WIN32 AND VCPKG_MANIFEST_MODE)
-        find_package(unofficial-pdcurses CONFIG)
-        if(TARGET unofficial::pdcurses::pdcurses)
-            get_target_property(_IMPORTED_CONFIGURATIONS unofficial::pdcurses::pdcurses
-                IMPORTED_CONFIGURATIONS
-            )
-            if (RELEASE AND "Release" IN_LIST _IMPORTED_CONFIGURATIONS)
-                get_target_property(_IMPORTED_LOCATION unofficial::pdcurses::pdcurses
-                IMPORTED_IMPLIB_RELEASE)
-            elseif("Debug" IN_LIST _IMPORTED_CONFIGURATIONS)
-                get_target_property(_IMPORTED_LOCATION unofficial::pdcurses::pdcurses
-                IMPORTED_IMPLIB_DEBUG)
-            endif()
-            set_target_properties(unofficial::pdcurses::pdcurses PROPERTIES
-                IMPORTED_LOCATION ${_IMPORTED_LOCATION})
-            set(USE_PDCURSES TRUE)
-        endif()
-    elseif(MSYS2)
-        if(True) # GNU NCURSES: mingw-w64-ucrt-x86_64-ncurses
-            add_library(pdcurses STATIC IMPORTED)
-            set_target_properties(pdcurses PROPERTIES
-                IMPORTED_LOCATION $ENV{MSYSTEM_PREFIX}/lib/libncursesw.a
-                INTERFACE_INCLUDE_DIRECTORIES $ENV{MSYSTEM_PREFIX}/include/ncursesw
-            )
-            set(USE_PDCURSES FALSE)
-        else() # PDCursesMOD: mingw-w64-ucrt-x86_64-pdcurses
-            add_library(pdcurses STATIC IMPORTED)
-            set_target_properties(pdcurses PROPERTIES
-                IMPORTED_LOCATION $ENV{MSYSTEM_PREFIX}/lib/libpdcurses_wingui.a
-                INTERFACE_INCLUDE_DIRECTORIES $ENV{MSYSTEM_PREFIX}/include/pdcurses
-                INTERFACE_COMPILE_DEFINITIONS
-                "PDC_WIDE;PDC_FORCE_UTF8;PDC_NCMOUSE;PDC_RGB;CHTYPE_32"
-            )
-            set(USE_PDCURSES TRUE)
-        endif()
-        set(CURSES_FOUND True)
-    else ()
-        find_package(Curses)
-    endif ()
-    if (NOT (CURSES_FOUND OR TARGET unofficial::pdcurses::pdcurses))
-        message(FATAL_ERROR
-                "This project requires ncurses to be installed to be compiled in text-only mode. \
-                 Please install the ncurses development libraries, \
-                 or try compiling with -DTILES=1 for a graphical compilation.")
-    endif ()
-    if (NOT DYNAMIC_LINKING)
-        set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -DNCURSES_STATIC")
-    endif ()
 endif ()
 
 if (SOUND)
@@ -499,8 +474,6 @@ find_program(CCACHE_FOUND ccache HINTS ${CMAKE_CURRENT_SOURCE_DIR}/ccache)
 if (CCACHE_FOUND AND CATA_CCACHE)
     set(CMAKE_C_COMPILER_LAUNCHER ${CCACHE_FOUND})
     set(CMAKE_CXX_COMPILER_LAUNCHER ${CCACHE_FOUND})
-    set(CMAKE_C_LINKER_LAUNCHER ${CCACHE_FOUND})
-    set(CMAKE_CXX_LINKER_LAUNCHER ${CCACHE_FOUND})
     if (MSVC)
         string(REPLACE /Zi /Z7 CMAKE_C_FLAGS_DEBUG "${CMAKE_C_FLAGS_DEBUG}")
         string(REPLACE /Zi /Z7 CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG}")
@@ -522,7 +495,7 @@ endif ()
 include_directories(${CMAKE_SOURCE_DIR}/src/domains/systems)
 add_subdirectory(src)
 add_subdirectory(data)
-if (NOT MSVC)
+if (NOT MSVC AND CATA_BUILD_CHKJSON)
     add_subdirectory(src/chkjson)
 endif()
 
@@ -530,6 +503,17 @@ if(TESTS)
     list(APPEND CMAKE_MODULE_PATH ${CMAKE_SOURCE_DIR}/tests/catch/contrib)
     include(Catch)
     add_subdirectory(tests)
+endif()
+
+if (CATA_STANDALONE_TESTS)
+    enable_testing()
+    add_subdirectory(tests/standalone)
+    if (NOT TILES AND TARGET ccb_headless AND NOT TEST ccb.headless.smoke)
+        add_test(NAME ccb.headless.smoke
+                COMMAND ccb_headless --seed 20261208 --turns 2 --verify-only
+                WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+        set_tests_properties(ccb.headless.smoke PROPERTIES TIMEOUT 120)
+    endif()
 endif()
 
 if (JSON_FORMAT)

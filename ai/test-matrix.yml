@@ -191,7 +191,7 @@ entries:
     cost: expensive
   - id: cmake-configure
     paths: [CMakeLists.txt, CMakeModules/, CMakePresets.json]
-    command: cmake --preset linux-x64
+    command: cmake --preset dev-fast
     workdir: .
     cost: medium
   - id: android-unit

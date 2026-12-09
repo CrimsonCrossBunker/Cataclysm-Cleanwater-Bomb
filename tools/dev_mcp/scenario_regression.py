@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fixed-seed headless MCP scenario regression suite against ./cataclysm."""
+"""Fixed-seed headless MCP scenario regression suite against cataclysm-tiles."""
 
 from __future__ import annotations
 

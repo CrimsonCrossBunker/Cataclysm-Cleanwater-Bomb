@@ -142,7 +142,8 @@ jobs:
         include:
           - compiler: clang++-14
             os: ubuntu-24.04
-            tiles: 0
+            tiles: 1
+            sdl3: 1
             sound: 0
             cmake: 0
             localize: 1
@@ -150,12 +151,12 @@ jobs:
             native: linux64
             pch: 1
             lua_platform: 1
-            pr_artifact: linux-curses
+            pr_artifact: linux-tiles
             dont_skip_data_only_changes: 1
             mods: magiclysm|xedra_evolved
-            title: Basic Build (Clang oldest supported, Ubuntu, Curses)
+            title: Basic Build (Clang oldest supported, Ubuntu, Tiles, SDL3)
             ccache_limit: 4.5G
-            ccache_key: linux-llvm-14
+            ccache_key: linux-llvm-14-tiles
             extra_package: clang-14
 
           - compiler: clang++
@@ -183,7 +184,8 @@ jobs:
           - compiler: g++-9
             os: ubuntu-24.04
             cmake: 0
-            tiles: 0
+            tiles: 1
+            sdl3: 1
             sound: 0
             localize: 1
             gold: 1
@@ -193,9 +195,9 @@ jobs:
             native: linux64
             pch: 1
             cxxflags: -gsplit-dwarf
-            title: GCC 9, Curses, LTO
+            title: GCC 9, Tiles, SDL3, LTO
             ccache_limit: 7.5G
-            ccache_key: linux-gcc-9-lto
+            ccache_key: linux-gcc-9-tiles-lto
             extra_package: g++-9
 
           - compiler: clang++-22
@@ -217,7 +219,8 @@ jobs:
           - compiler: g++-16
             os: ubuntu-26.04
             cmake: 0
-            tiles: 0
+            tiles: 1
+            sdl3: 1
             sound: 0
             localize: 1
             dont_skip_data_only_changes: 1
@@ -230,9 +233,9 @@ jobs:
             pch: 1
             semantic_acceptance: true
             native_tests: true
-            title: GCC 16, Ubuntu, Curses, Lua API
+            title: GCC 16, Ubuntu, Tiles, SDL3, Lua API
             ccache_limit: 6.5G
-            ccache_key: linux-gcc-16
+            ccache_key: linux-gcc-16-tiles
             extra_package: g++-16
 
           - compiler: g++-9
@@ -324,7 +327,7 @@ jobs:
       if: ${{ env.SKIP == 'false' && runner.os == 'Linux' }}
       run: |
           sudo apt-get update
-          sudo apt-get install libncursesw5-dev ccache gettext parallel ${{ matrix.extra_package }}
+          sudo apt-get install ccache gettext parallel ${{ matrix.extra_package }}
           sudo locale-gen en_US.UTF-8 de_DE.UTF-8
     - name: setup SDL3 stack (ubuntu)
       if: ${{ env.SKIP == 'false' && runner.os == 'Linux' && matrix.tiles == 1 && matrix.sdl3 == 1 }}
@@ -448,9 +451,9 @@ jobs:
         path: tests/cata_test*
         if-no-files-found: ignore
         retention-days: 9
-    - name: package PR Linux curses artifact
-      id: package-pr-linux-curses
-      if: ${{ env.SKIP == 'false' && ((github.event_name == 'pull_request' && github.event.pull_request.draft == false) || (github.event_name == 'workflow_dispatch' && inputs.package_artifacts)) && runner.os == 'Linux' && matrix.pr_artifact == 'linux-curses' && success() }}
+    - name: package PR Linux tiles artifact
+      id: package-pr-linux-tiles
+      if: ${{ env.SKIP == 'false' && ((github.event_name == 'pull_request' && github.event.pull_request.draft == false) || (github.event_name == 'workflow_dispatch' && inputs.package_artifacts)) && runner.os == 'Linux' && matrix.pr_artifact == 'linux-tiles' && success() }}
       continue-on-error: ${{ github.event_name != 'workflow_dispatch' || !inputs.package_artifacts }}
       env:
         PR_NUMBER: ${{ github.event.pull_request.number || github.run_id }}
@@ -458,21 +461,21 @@ jobs:
       run: |
         set -eo pipefail
         cat > VERSION.txt <<EOL
-        build type: linux-curses
+        build type: linux-tiles
         build number: ${GITHUB_RUN_ID}
         commit sha: ${GITHUB_SHA}
         commit url: https://github.com/${GITHUB_REPOSITORY}/commit/${GITHUB_SHA}
         EOL
         make CCACHE=1 CROSS="${CROSS_COMPILATION:-}" LINTJSON=0 DEBUG_SYMBOLS=1 LANGUAGES=all bindist
-        cp -- cataclysmdda-0.J.tar.gz "ccb-pr-linux-curses-${PR_NUMBER}.tar.gz"
-    - name: upload PR Linux curses artifact
-      id: upload-pr-linux-curses
-      if: ${{ steps.package-pr-linux-curses.outcome == 'success' }}
+        cp -- cataclysmdda-0.J.tar.gz "ccb-pr-linux-tiles-${PR_NUMBER}.tar.gz"
+    - name: upload PR Linux tiles artifact
+      id: upload-pr-linux-tiles
+      if: ${{ steps.package-pr-linux-tiles.outcome == 'success' }}
       continue-on-error: ${{ github.event_name != 'workflow_dispatch' || !inputs.package_artifacts }}
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
-        name: ccb-pr-linux-curses-pr-${{ github.event.pull_request.number || github.run_id }}
-        path: ccb-pr-linux-curses-${{ github.event.pull_request.number || github.run_id }}.tar.gz
+        name: ccb-pr-linux-tiles-pr-${{ github.event.pull_request.number || github.run_id }}
+        path: ccb-pr-linux-tiles-${{ github.event.pull_request.number || github.run_id }}.tar.gz
         if-no-files-found: error
         retention-days: 14
     - name: package PR macOS tiles artifact

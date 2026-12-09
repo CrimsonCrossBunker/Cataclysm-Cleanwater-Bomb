@@ -348,20 +348,14 @@ struct cli_opts {
     std::string dev_bridge_token;
 };
 
-cli_opts parse_commandline( int argc, const char **argv )
+void append_first_pass_core_arguments( cli_opts &result, std::vector<arg_handler> &out )
 {
-    cli_opts result;
-
     constexpr std::string_view section_default;
-    constexpr std::string_view section_map_sharing = "Map sharing";
-    constexpr std::string_view section_user_directory = "User directories";
-    constexpr std::string_view section_accessibility = "Accessibility";
-    const std::vector<arg_handler> first_pass_arguments = {{
+    const std::vector<arg_handler> core_args = {{
             {
                 "--seed", "<string of letters and or numbers>",
                 "Sets the random number generator's seed value",
-                section_default,
-                1,
+                section_default, 1,
                 [&result]( int, const char **params ) -> int {
                     const unsigned char *hash_input = reinterpret_cast<const unsigned char *>( params[0] );
                     result.seed = djb2_hash( hash_input );
@@ -369,20 +363,18 @@ cli_opts parse_commandline( int argc, const char **argv )
                 }
             },
             {
-                "--jsonverify", {},
-                "Checks the CDDA json files and exits",
-                section_default,
-                0,
+                "--jsonverify", {}, "Checks the CDDA json files and exits",
+                section_default, 0,
                 [&result]( int, const char ** ) -> int {
                     result.verifyexit = true;
+                    test_mode = true;
                     return 0;
                 }
             },
             {
                 "--check-mods", "[mod…]",
                 "Checks Mod data and, in Lua-enabled builds, top-level Lua scripts, then exits",
-                section_default,
-                1,
+                section_default, 1,
                 [&result]( int n, const char **params ) -> int {
                     result.check_mods = true;
                     test_mode = true;
@@ -396,8 +388,7 @@ cli_opts parse_commandline( int argc, const char **argv )
             {
                 "--mod-catalog", "<path>",
                 "Writes discovered JSON and Lua Mod metadata to a file and exits",
-                section_default,
-                1,
+                section_default, 1,
                 [&result]( int, const char **params ) -> int {
                     result.mod_catalog = params[0];
                     test_mode = true;
@@ -405,10 +396,8 @@ cli_opts parse_commandline( int argc, const char **argv )
                 }
             },
             {
-                "--noverify", {},
-                "Skips JSON verification",
-                section_default,
-                0,
+                "--noverify", {}, "Skips JSON verification",
+                section_default, 0,
                 [&result]( int, const char ** ) -> int {
                     result.noverify = true;
                     return 0;
@@ -417,8 +406,7 @@ cli_opts parse_commandline( int argc, const char **argv )
             {
                 "--replay-record", "<path>",
                 "Record the input event stream to <path> for deterministic replay",
-                section_default,
-                1,
+                section_default, 1,
                 [&result]( int, const char **params ) -> int {
                     result.replay_record = params[0];
                     return 1;
@@ -427,8 +415,7 @@ cli_opts parse_commandline( int argc, const char **argv )
             {
                 "--replay-play", "<path>",
                 "Replay a previously recorded input event stream from <path>",
-                section_default,
-                1,
+                section_default, 1,
                 [&result]( int, const char **params ) -> int {
                     result.replay_play = params[0];
                     return 1;
@@ -437,28 +424,36 @@ cli_opts parse_commandline( int argc, const char **argv )
             {
                 "--replay-report", "<path>",
                 "Write replay completion and per-turn timings to a JSON file",
-                section_default,
-                1,
+                section_default, 1,
                 [&result]( int, const char **params ) -> int {
                     result.replay_report = params[0];
                     return 1;
                 }
             },
             {
-                "--world", "<name>",
-                "Load world",
-                section_default,
-                1,
+                "--world", "<name>", "Load world",
+                section_default, 1,
                 [&result]( int, const char **params ) -> int {
                     result.world = params[0];
                     return 1;
                 }
-            },
+            }
+        }
+    };
+    out.insert( out.end(), core_args.begin(), core_args.end() );
+}
+
+void append_first_pass_sharing_and_paths( cli_opts &result, std::vector<arg_handler> &out )
+{
+    constexpr std::string_view section_default;
+    constexpr std::string_view section_map_sharing = "Map sharing";
+    constexpr std::string_view section_user_directory = "User directories";
+    constexpr std::string_view section_accessibility = "Accessibility";
+    const std::vector<arg_handler> extra_args = {{
             {
                 "--dev-bridge", "<host:port>",
                 "Start the loopback-only AI dev bridge RPC server on <host:port>",
-                section_default,
-                1,
+                section_default, 1,
                 [&result]( int, const char **params ) -> int {
                     result.dev_bridge_bind = params[0];
                     return 1;
@@ -467,8 +462,7 @@ cli_opts parse_commandline( int argc, const char **argv )
             {
                 "--dev-bridge-info", "<path>",
                 "Write the active dev bridge host, port, token, and PID as JSON to <path>",
-                section_default,
-                1,
+                section_default, 1,
                 [&result]( int, const char **params ) -> int {
                     result.dev_bridge_info = params[0];
                     return 1;
@@ -477,30 +471,24 @@ cli_opts parse_commandline( int argc, const char **argv )
             {
                 "--dev-bridge-token", "<token>",
                 "Use an explicit auth token for --dev-bridge instead of generating one",
-                section_default,
-                1,
+                section_default, 1,
                 [&result]( int, const char **params ) -> int {
                     result.dev_bridge_token = params[0];
                     return 1;
                 }
             },
             {
-                "--basepath", "<path>",
-                "Base path for all game data subdirectories",
-                section_default,
-                1,
-                []( int, const char **params )
-                {
+                "--basepath", "<path>", "Base path for all game data subdirectories",
+                section_default, 1,
+                []( int, const char **params ) {
                     PATH_INFO::init_base_path( params[0] );
                     PATH_INFO::set_standard_filenames();
                     return 1;
                 }
             },
             {
-                "--shared", {},
-                "Activates the map-sharing mode",
-                section_map_sharing,
-                0,
+                "--shared", {}, "Activates the map-sharing mode",
+                section_map_sharing, 0,
                 []( int, const char ** ) -> int {
                     MAP_SHARING::setSharing( true );
                     MAP_SHARING::setCompetitive( true );
@@ -511,8 +499,7 @@ cli_opts parse_commandline( int argc, const char **argv )
             {
                 "--username", "<name>",
                 "Instructs map-sharing code to use this name for your character.",
-                section_map_sharing,
-                1,
+                section_map_sharing, 1,
                 []( int, const char **params ) -> int {
                     MAP_SHARING::setUsername( params[0] );
                     return 1;
@@ -522,8 +509,7 @@ cli_opts parse_commandline( int argc, const char **argv )
                 "--addadmin", "<username>",
                 "Instructs map-sharing code to use this name for your character and give you "
                 "access to the cheat functions.",
-                section_map_sharing,
-                1,
+                section_map_sharing, 1,
                 []( int, const char **params ) -> int {
                     MAP_SHARING::addAdmin( params[0] );
                     return 1;
@@ -532,8 +518,7 @@ cli_opts parse_commandline( int argc, const char **argv )
             {
                 "--adddebugger", "<username>",
                 "Informs map-sharing code that you're running inside a debugger",
-                section_map_sharing,
-                1,
+                section_map_sharing, 1,
                 []( int, const char **params ) -> int {
                     MAP_SHARING::addDebugger( params[0] );
                     return 1;
@@ -542,8 +527,7 @@ cli_opts parse_commandline( int argc, const char **argv )
             {
                 "--competitive", {},
                 "Instructs map-sharing code to disable access to the in-game cheat functions",
-                section_map_sharing,
-                0,
+                section_map_sharing, 0,
                 []( int, const char ** ) -> int {
                     MAP_SHARING::setCompetitive( true );
                     return 0;
@@ -553,8 +537,7 @@ cli_opts parse_commandline( int argc, const char **argv )
                 "--userdir", "<path>",
                 // NOLINTNEXTLINE(cata-text-style): the dot is not a period
                 "Base path for user-overrides to files from the ./data directory and named below",
-                section_user_directory,
-                1,
+                section_user_directory, 1,
                 []( int, const char **params ) -> int {
                     PATH_INFO::init_user_dir( params[0] );
                     PATH_INFO::set_standard_filenames();
@@ -564,8 +547,7 @@ cli_opts parse_commandline( int argc, const char **argv )
             {
                 "--disable-ascii-art", {},
                 "Disable aesthetic ascii art in menus and descriptions.",
-                section_accessibility,
-                0,
+                section_accessibility, 0,
                 [&result]( int, const char ** ) -> int {
                     result.disable_ascii_art = true;
                     return 0;
@@ -573,15 +555,17 @@ cli_opts parse_commandline( int argc, const char **argv )
             }
         }
     };
+    out.insert( out.end(), extra_args.begin(), extra_args.end() );
+}
 
-    // The following arguments are dependent on one or more of the previous flags and are run
-    // in a second pass.
-    const std::vector<arg_handler> second_pass_arguments = {{
+std::vector<arg_handler> build_second_pass_dir_arguments()
+{
+    constexpr std::string_view section_map_sharing = "Map sharing";
+    constexpr std::string_view section_user_directory = "User directories";
+    return {{
             {
-                "--worldmenu", {},
-                "Enables the world menu in the map-sharing code",
-                section_map_sharing,
-                0,
+                "--worldmenu", {}, "Enables the world menu in the map-sharing code",
+                section_map_sharing, 0,
                 []( int, const char ** ) -> int {
                     MAP_SHARING::setWorldmenu( true );
                     return true;
@@ -590,38 +574,31 @@ cli_opts parse_commandline( int argc, const char **argv )
             {
                 "--datadir", "<directory name>",
                 "Sub directory from which game data is loaded",
-                {},
-                1,
+                {}, 1,
                 []( int, const char **params ) -> int {
                     PATH_INFO::set_datadir( params[0] );
                     return 1;
                 }
             },
             {
-                "--savedir", "<directory name>",
-                "Subdirectory for game saves",
-                section_user_directory,
-                1,
+                "--savedir", "<directory name>", "Subdirectory for game saves",
+                section_user_directory, 1,
                 []( int, const char **params ) -> int {
                     PATH_INFO::set_savedir( params[0] );
                     return 1;
                 }
             },
             {
-                "--configdir", "<directory name>",
-                "Subdirectory for game configuration",
-                section_user_directory,
-                1,
+                "--configdir", "<directory name>", "Subdirectory for game configuration",
+                section_user_directory, 1,
                 []( int, const char **params ) -> int {
                     PATH_INFO::set_config_dir( params[0] );
                     return 1;
                 }
             },
             {
-                "--memorialdir", "<directory name>",
-                "Subdirectory for memorials",
-                section_user_directory,
-                1,
+                "--memorialdir", "<directory name>", "Subdirectory for memorials",
+                section_user_directory, 1,
                 []( int, const char **params ) -> int {
                     PATH_INFO::set_memorialdir( params[0] );
                     return 1;
@@ -630,8 +607,7 @@ cli_opts parse_commandline( int argc, const char **argv )
             {
                 "--optionfile", "<filename>",
                 "Name of the options file within the configdir",
-                section_user_directory,
-                1,
+                section_user_directory, 1,
                 []( int, const char **params ) -> int {
                     PATH_INFO::set_options( params[0] );
                     return 1;
@@ -640,8 +616,7 @@ cli_opts parse_commandline( int argc, const char **argv )
             {
                 "--keymapfile", "<filename>",
                 "Name of the keymap file within the configdir",
-                section_user_directory,
-                1,
+                section_user_directory, 1,
                 []( int, const char **params ) -> int {
                     PATH_INFO::set_keymap( params[0] );
                     return 1;
@@ -650,8 +625,7 @@ cli_opts parse_commandline( int argc, const char **argv )
             {
                 "--autopickupfile", "<filename>",
                 "Name of the autopickup options file within the configdir",
-                {},
-                1,
+                {}, 1,
                 []( int, const char **params ) -> int {
                     PATH_INFO::set_autopickup( params[0] );
                     return 1;
@@ -660,28 +634,31 @@ cli_opts parse_commandline( int argc, const char **argv )
             {
                 "--motdfile", "<filename>",
                 "Name of the message of the day file within the motd directory",
-                {},
-                1,
+                {}, 1,
                 []( int, const char **params ) -> int {
                     PATH_INFO::set_motd( params[0] );
                     return 1;
                 }
-            },
+            }
+        }
+    };
+}
+
+void append_second_pass_mp_arguments( cli_opts &result, std::vector<arg_handler> &out )
+{
+    constexpr std::string_view section_default;
+    const std::vector<arg_handler> mp_args = {{
             {
-                "--server", {},
-                "Run as dedicated headless multiplayer server",
-                section_default,
-                0,
+                "--server", {}, "Run as dedicated headless multiplayer server",
+                section_default, 0,
                 [&result]( int, const char ** ) -> int {
                     result.server_mode = true;
                     return 0;
                 }
             },
             {
-                "--host", {},
-                "Host a multiplayer session (listen server)",
-                section_default,
-                0,
+                "--host", {}, "Host a multiplayer session (listen server)",
+                section_default, 0,
                 [&result]( int, const char ** ) -> int {
                     result.host_mode = true;
                     return 0;
@@ -690,8 +667,7 @@ cli_opts parse_commandline( int argc, const char **argv )
             {
                 "--host-players", "<count>",
                 "Listen-server capacity including the host (2–32, default 4)",
-                section_default,
-                1,
+                section_default, 1,
                 [&result]( int, const char **params ) -> int {
                     const char *const end = params[0] + std::strlen( params[0] );
                     int players = 0;
@@ -708,28 +684,23 @@ cli_opts parse_commandline( int argc, const char **argv )
             {
                 "--port", "<port>",
                 "UDP port for multiplayer server (default 8080)",
-                section_default,
-                1,
+                section_default, 1,
                 [&result]( int, const char **params ) -> int {
                     result.client_port = static_cast<uint16_t>( std::stoi( params[0] ) );
                     return 1;
                 }
             },
             {
-                "--password", "<string>",
-                "Password for multiplayer server",
-                section_default,
-                1,
+                "--password", "<string>", "Password for multiplayer server",
+                section_default, 1,
                 [&result]( int, const char **params ) -> int {
                     result.server_password = params[0];
                     return 1;
                 }
             },
             {
-                "--client", "<host:port>",
-                "Connect to multiplayer server as client",
-                section_default,
-                1,
+                "--client", "<host:port>", "Connect to multiplayer server as client",
+                section_default, 1,
                 [&result]( int, const char **params ) -> int {
                     result.client_mode = true;
                     const std::string arg = params[0];
@@ -744,9 +715,24 @@ cli_opts parse_commandline( int argc, const char **argv )
                     }
                     return 1;
                 }
-            },
+            }
         }
     };
+    out.insert( out.end(), mp_args.begin(), mp_args.end() );
+}
+
+cli_opts parse_commandline( int argc, const char **argv )
+{
+    cli_opts result;
+
+    std::vector<arg_handler> first_pass_arguments;
+    append_first_pass_core_arguments( result, first_pass_arguments );
+    append_first_pass_sharing_and_paths( result, first_pass_arguments );
+
+    // The following arguments are dependent on one or more of the previous flags and are run
+    // in a second pass.
+    std::vector<arg_handler> second_pass_arguments = build_second_pass_dir_arguments();
+    append_second_pass_mp_arguments( result, second_pass_arguments );
 
     if( std::count( argv, argv + argc, std::string( "--help" ) ) ) {
         printHelpMessage( first_pass_arguments, second_pass_arguments );
@@ -887,7 +873,11 @@ void initialize_default_paths()
 #else
     // Set default file paths
 #if defined(PREFIX)
-    PATH_INFO::init_base_path( std::string( PREFIX ) );
+    if( dir_exist( std::string( PREFIX ) + "/share/cataclysm-dda" ) ) {
+        PATH_INFO::init_base_path( std::string( PREFIX ) );
+    } else {
+        PATH_INFO::init_base_path( "" );
+    }
 #else
     PATH_INFO::init_base_path( "" );
 #endif
@@ -1014,9 +1004,14 @@ bool initialize_interface( const cli_opts &cli )
 
 void load_static_game_data( const cli_opts &cli )
 {
-    // First load and initialize everything that does not
-    // depend on the mods.
+    // First load and initialize everything that will not depend on any mods.
     try {
+#if defined(TILES)
+        if( cli.verifyexit ) {
+            get_options().init();
+            get_options().load();
+        }
+#endif
         g->load_static_data();
         if( cli.verifyexit ) {
             exit_handler( 0 );
