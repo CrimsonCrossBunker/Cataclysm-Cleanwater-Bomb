@@ -125,7 +125,8 @@ void draw_profession_inventory( const avatar &u )
     const profession &selected_profession = sorted_profs[selected_profession_index].obj();
 
     if( cc_uistate.cached_profession_inventory.empty() ) {
-        cc_uistate.cached_profession_inventory = selected_profession.items( outfit, u.get_mutations() );
+        cc_uistate.cached_profession_inventory = selected_profession.items(
+                    ccb::legacy_frontends::menus::newcharacter_detail::outfit, u.get_mutations() );
     }
     const std::list<item> &prof_items = cc_uistate.cached_profession_inventory;
 
@@ -418,7 +419,8 @@ void draw_outfit()
 {
     draw_action_button( _( "Outfit:" ), "CHANGE_OUTFIT" );
     ImGui::SameLine();
-    cataimgui::draw_colored_text( get_gender_string( outfit ), c_white );
+    cataimgui::draw_colored_text(
+        get_gender_string( ccb::legacy_frontends::menus::newcharacter_detail::outfit ), c_white );
 }
 
 void draw_height( const Character &you )

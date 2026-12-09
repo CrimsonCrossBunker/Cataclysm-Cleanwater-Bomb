@@ -15,7 +15,8 @@
 #include "domains/worldgen/overmap_ui.h"
 #include "legacy_frontends/curses/cursesdef.h"
 
-class avatar;
+class Character;
+using avatar = Character;
 class overmap_sidebar;
 class ui_adaptor;
 

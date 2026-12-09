@@ -11,6 +11,24 @@
 
 #include "domains/systems/messages.h"
 #include "domains/systems/rng.h"
+
+static const efftype_id effect_beartrap( "beartrap" );
+static const efftype_id effect_blind( "blind" );
+static const efftype_id effect_emp( "emp" );
+static const efftype_id effect_heavysnare( "heavysnare" );
+static const efftype_id effect_ridden( "ridden" );
+static const efftype_id effect_supercharged( "supercharged" );
+static const emit_id emit_emit_shock_cloud( "emit_shock_cloud" );
+static const emit_id emit_emit_shock_cloud_big( "emit_shock_cloud_big" );
+static const flag_id json_flag_FILTHY( "FILTHY" );
+static const flag_id json_flag_GRAB( "GRAB" );
+static const flag_id json_flag_GRAB_FILTER( "GRAB_FILTER" );
+static const itype_id itype_beartrap( "beartrap" );
+static const itype_id itype_rope_6( "rope_6" );
+static const itype_id itype_snare_trigger( "snare_trigger" );
+static const ter_str_id ter_t_gas_pump( "t_gas_pump" );
+static const ter_str_id ter_t_gas_pump_a( "t_gas_pump_a" );
+
 namespace
 {
 map &target_map( const Creature &who )
@@ -130,23 +148,6 @@ void process_monster_electric_field( monster &mon, map &here, ccb::sim::WorldRun
     }
 }
 } // namespace
-
-static const efftype_id effect_beartrap( "beartrap" );
-static const efftype_id effect_blind( "blind" );
-static const efftype_id effect_emp( "emp" );
-static const efftype_id effect_heavysnare( "heavysnare" );
-static const efftype_id effect_ridden( "ridden" );
-static const efftype_id effect_supercharged( "supercharged" );
-static const emit_id emit_emit_shock_cloud( "emit_shock_cloud" );
-static const emit_id emit_emit_shock_cloud_big( "emit_shock_cloud_big" );
-static const flag_id json_flag_FILTHY( "FILTHY" );
-static const flag_id json_flag_GRAB( "GRAB" );
-static const flag_id json_flag_GRAB_FILTER( "GRAB_FILTER" );
-static const itype_id itype_beartrap( "beartrap" );
-static const itype_id itype_rope_6( "rope_6" );
-static const itype_id itype_snare_trigger( "snare_trigger" );
-static const ter_str_id ter_t_gas_pump( "t_gas_pump" );
-static const ter_str_id ter_t_gas_pump_a( "t_gas_pump_a" );
 
 static int compute_kill_xp( const mtype_id &mon_type )
 {

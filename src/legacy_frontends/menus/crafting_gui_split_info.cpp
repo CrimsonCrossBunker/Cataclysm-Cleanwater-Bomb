@@ -8,7 +8,9 @@
 #include <vector>
 
 #include "avatar.h"
+#include "domains/character/char_combat_ops.h"
 #include "domains/character/proficiency.h"
+#include "domains/character/skill.h"
 #include "domains/combat/bonuses.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/itype.h"
@@ -20,6 +22,7 @@
 #include "domains/systems/string_formatter.h"
 #include "domains/systems/translations.h"
 #include "item.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "legacy_frontends/output_ui.h"
 #include "legacy_frontends/uistate.h"
 

@@ -7,9 +7,11 @@
 #include <utility>
 #include <vector>
 
+#include "domains/character/char_progression_social_ops.h"
 #include "domains/character/mutation.h"
 #include "domains/character/proficiency.h"
 #include "domains/character/skill.h"
+#include "domains/character/vitamin.h"
 #include "domains/items/flag.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_utility.h"
@@ -17,7 +19,7 @@
 #include "domains/systems/translations.h"
 #include "item.h"
 #include "domains/items/visitable.h"
-#include "domains/systems/cata_utility.h"
+#include "legacy_frontends/legacy_world_globals.h"
 
 namespace ccb::legacy_frontends::menus::crafting_detail
 {

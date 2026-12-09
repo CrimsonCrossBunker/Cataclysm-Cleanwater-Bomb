@@ -31,8 +31,8 @@ void apply_monster_melee_post_effects( monster &self, Creature &target, const de
             target.add_msg_if_player( m_mixed, eff.message, self.name() );
         }
     }
-    const int stab_cut = dealt_dam.type_damage( damage_id( "cut" ) ) +
-                         dealt_dam.type_damage( damage_id( "stab" ) );
+    const int stab_cut = dealt_dam.type_damage( damage_type_id( "cut" ) ) +
+                         dealt_dam.type_damage( damage_type_id( "stab" ) );
     if( stab_cut <= 0 ) {
         return;
     }
@@ -359,7 +359,7 @@ void monster::deal_damage_handle_type( const effect_source &source, const damage
         } else if( du.type->edged ) {
             frozen_damage.damage_multiplier *= brittle ? 0.65f : 0.8f;
         }
-        if( du.type == damage_id( "heat" ) ) {
+        if( du.type == damage_type_id( "heat" ) ) {
             warm_frozen_body( adjusted_damage );
         }
     }

@@ -26,6 +26,36 @@ namespace ccb::legacy_frontends::menus::construction_detail
 {
 
 struct construction_menu_state {
+    construction_menu_state(
+        bool blueprint_,
+        int &filter_mode_,
+        std::vector<construction_group_str_id> &available_,
+        std::map<construction_category_id, std::vector<construction_group_str_id>> &cat_available_,
+        avatar &player_character_,
+        const temp_crafting_inventory &total_inv_,
+        input_context &ctxt_,
+        std::unique_ptr<scoped_provider_quality_cache> &quality_cache_,
+        const std::vector<construction_category> &construct_cat_,
+        int tabcount_,
+        std::unique_ptr<on_out_of_scope> &restore_ui_,
+        std::unique_ptr<restore_on_out_of_scope<tripoint_rel_ms>> &restore_view_,
+        ui_adaptor &ui_,
+        shared_ptr_fast<game::draw_callback_t> &draw_preview_ )
+        : blueprint( blueprint_ ),
+          filter_mode( filter_mode_ ),
+          available( available_ ),
+          cat_available( cat_available_ ),
+          player_character( player_character_ ),
+          total_inv( total_inv_ ),
+          ctxt( ctxt_ ),
+          quality_cache( quality_cache_ ),
+          construct_cat( construct_cat_ ),
+          tabcount( tabcount_ ),
+          restore_ui( restore_ui_ ),
+          restore_view( restore_view_ ),
+          ui( ui_ ),
+          draw_preview( draw_preview_ ) {}
+
     bool blueprint = false;
     int &filter_mode;
     std::vector<construction_group_str_id> &available;

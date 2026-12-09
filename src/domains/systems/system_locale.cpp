@@ -1,4 +1,10 @@
+#include <array>
+#include <clocale>
 #include <cstring>
+#include <locale>
+#include <stdexcept>
+#include <string_view>
+#include <utility>
 #include <vector>
 
 #if defined(_WIN32)
@@ -19,8 +25,10 @@
 
 #include "domains/systems/cata_utility.h"
 #include "domains/game/init.h"
+#include "domains/systems/debug.h"
 #include "domains/systems/options.h"
 #include "domains/systems/system_locale.h"
+#include "domains/systems/translations.h"
 
 #ifndef _WIN32
 namespace
@@ -193,6 +201,69 @@ std::optional<bool> UseMetricSystem()
 #else
     return std::nullopt;
 #endif
+}
+
+namespace
+{
+const char *locale_name_for_lang( const std::string_view lang ) noexcept
+{
+    constexpr std::array<std::pair<std::string_view, const char *>, 22> kLocales = {{
+        { "en", "en_US.UTF-8" },
+        { "ar", "ar_SA.UTF-8" },
+        { "cs", "cs_CZ.UTF-8" },
+        { "da", "da_DK.UTF-8" },
+        { "de", "de_DE.UTF-8" },
+        { "el", "el_GR.UTF-8" },
+        { "es_AR", "es_AR.UTF-8" },
+        { "es_ES", "es_ES.UTF-8" },
+        { "fr", "fr_FR.UTF-8" },
+        { "hu", "hu_HU.UTF-8" },
+        { "id", "id_ID.UTF-8" },
+        { "is", "is_IS.UTF-8" },
+        { "it_IT", "it_IT.UTF-8" },
+        { "ja", "ja_JP.UTF-8" },
+        { "ko", "ko_KR.UTF-8" },
+        { "nb", "no_NO.UTF-8" },
+        { "nl", "nl_NL.UTF-8" },
+        { "pl", "pl_PL.UTF-8" },
+        { "pt", "pt_PT.UTF-8" },
+        { "pt_BR", "pt_BR.UTF-8" },
+        { "ru", "ru_RU.UTF-8" },
+        { "sr", "sr_CS.UTF-8" }
+    }};
+    for( const auto &[code, loc] : kLocales ) {
+        if( code == lang ) {
+            return loc;
+        }
+    }
+    if( lang == "tr" ) {
+        return "tr_TR.UTF-8";
+    }
+    if( lang == "uk_UA" ) {
+        return "uk_UA.UTF-8";
+    }
+    if( lang == "zh_CN" ) {
+        return "zh_CN.UTF-8";
+    }
+    if( lang == "zh_TW" ) {
+        return "zh_TW.UTF-8";
+    }
+    return nullptr;
+}
+} // namespace
+
+void apply_global_locale( const std::string &lang )
+{
+    try {
+        if( const char *const loc_name = locale_name_for_lang( lang ) ) {
+            std::locale::global( std::locale( loc_name ) );
+        }
+    } catch( std::runtime_error & ) {
+        std::locale::global( std::locale() );
+    }
+
+    DebugLog( D_INFO, DC_ALL ) << "[options] C locale set to " << setlocale( LC_ALL, nullptr );
+    DebugLog( D_INFO, DC_ALL ) << "[options] C++ locale set to " << std::locale().name();
 }
 
 } // namespace SystemLocale

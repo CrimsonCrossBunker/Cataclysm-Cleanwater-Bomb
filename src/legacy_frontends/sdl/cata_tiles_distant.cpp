@@ -105,7 +105,7 @@ void cata_tiles::capture_upper_wall_zlevel( map &here, const visibility_variable
                                             min_visible, max_visible, ll ) ) {
                 continue;
             }
-            upper_wall_points_[zlevel][row].push_back(
+            upper_wall_points_[zlevel][row].emplace_back(
                 build_upper_wall_entry( here, cache, pos, ll, min_visible, max_visible ) );
         }
     }

@@ -118,12 +118,13 @@ void ccb::domains::maps::get_tile_values_with_ter(
 
 // STEP3-LEGACY-WRAPPER (LF-ONLY)
 ccb::domains::maps::apparent_light_info ccb::domains::maps::apparent_light_helper(
-    const level_cache &map_cache, const tripoint_bub_ms &p )
+    const level_cache &map_cache, const tripoint_bub_ms &p, const bool include_wall_surfaces )
 {
     if( g == nullptr ) {
         return { true, true, 0.0f };
     }
-    return ccb::domains::maps::apparent_light_helper( g->runtime().current_map(), map_cache, p );
+    return ccb::domains::maps::apparent_light_helper(
+               g->runtime().current_map(), map_cache, p, include_wall_surfaces );
 }
 
 // STEP3-LEGACY-WRAPPER (LF-ONLY): tests/lua_platform_test_20_camp_upgrade.cpp

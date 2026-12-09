@@ -59,7 +59,7 @@ void draw_character_stats( const Character &who, bool draw_effective_stats,
     }
 }
 
-int compute_starting_skill_level( const Character &who, const skill_id &checked_skill )
+static int compute_starting_skill_level( const Character &who, const skill_id &checked_skill )
 {
     int skill_level = who.get_skill_level( checked_skill );
     for( const auto &prof_skill : who.identity().prof->skills() ) {

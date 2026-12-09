@@ -21,6 +21,7 @@
 #include "legacy_frontends/menus/quality_providers_ui.h"
 #include "legacy_frontends/menus/ui_iteminfo.h"
 #include "legacy_frontends/menus/ui_manager.h"
+#include "legacy_frontends/menus/uilist.h"
 #include "legacy_frontends/output.h"
 #include "legacy_frontends/output_ui.h"
 #include "legacy_frontends/uistate.h"

@@ -11,11 +11,13 @@
 #include "domains/systems/cata_utility.h"
 #include "domains/systems/debug.h"
 #include "domains/systems/filesystem.h"
+#include "domains/systems/output_text.h"
 #include "domains/systems/path_info.h"
 #include "domains/systems/rng.h"
 #include "domains/systems/sounds.h"
 #include "domains/systems/translations.h"
 #include "legacy_frontends/legacy_world_globals.h"
+#include "legacy_frontends/menus/legacy_prompt_ports.h"
 #include "legacy_frontends/menus/options_split_helpers.h"
 
 #if defined(__ANDROID__)

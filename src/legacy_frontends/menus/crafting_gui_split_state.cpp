@@ -82,7 +82,7 @@ namespace ccb::legacy_frontends::menus::crafting_detail
 {
 
 bool clickable_text( const char *label, nc_color col,
-                            int nav_idx = -1, int nav_cursor = -1, int nav_activated = -1 )
+                            int nav_idx, int nav_cursor, int nav_activated )
 {
     bool focused = nav_idx >= 0 && nav_idx == nav_cursor;
     if( focused ) {

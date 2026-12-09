@@ -9,7 +9,8 @@
 #include "domains/systems/coordinates.h"
 #include "legacy_frontends/render3d/render3d_internal.h"
 
-class avatar;
+class Character;
+using avatar = Character;
 class cata_tiles;
 class map;
 
@@ -21,7 +22,7 @@ using distant_memory_tile_fn = std::function<bool( const tripoint_bub_ms &p, con
 
 bool distant_terrain_enabled();
 
-void prepare_distant_memory_window( map &here, const avatar &you,
+void prepare_distant_memory_window( map &here, avatar &you,
                                     const tripoint_bub_ms &center );
 
 void gather_distant_terrain(

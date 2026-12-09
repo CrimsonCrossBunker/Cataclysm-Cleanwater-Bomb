@@ -273,7 +273,7 @@ bool item_matches_bionic_fuel_material( const item_location &it, const material_
     if( it->ammo_remaining() && ccb::domains::items::first_ammo( *it ).made_of( mat ) ) {
         return true;
     }
-    for( item *cit : it->all_items_top() ) {
+    for( const item *cit : it->all_items_top() ) {
         if( cit->made_of( mat ) ) {
             return true;
         }

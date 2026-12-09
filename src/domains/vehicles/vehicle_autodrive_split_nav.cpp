@@ -28,6 +28,7 @@
 #include "domains/systems/type_id.h"
 #include "domains/vehicles/veh_type.h"
 #include "domains/vehicles/vpart_position.h"
+#include "domains/map/map_destruction_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
 #include "domains/vehicles/vehicle_kinematics.h"
@@ -206,7 +207,7 @@ bool vehicle::autodrive_controller::check_drivable( map &here, const tripoint_bu
         return false;
     } else if( terrain_type.movecost == 2 || terrain_type.has_flag( ter_furn_flag::TFLAG_NOCOLLIDE ) ||
                ( terrain_type.has_flag( ter_furn_flag::TFLAG_RAIL ) &&
-                 !here.is_bashable_furn( pt ) ) ) {
+                 !ccb::domains::maps::is_bashable_furn( here, pt ) ) ) {
         // terrain with neutral move cost or tagged with NOCOLLIDE will never cause
         // collisions
         return true;

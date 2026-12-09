@@ -12,8 +12,10 @@
 #include "activities/activity_actor_definitions.h"
 #include "activities/player_activity.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/character/character.h"
 #include "domains/items/advanced_inv_area.h"
 #include "domains/items/advanced_inv_listitem.h"
+#include "domains/items/item_combat_ops.h"
 #include "domains/items/item_contents.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_insert.h"
@@ -29,8 +31,10 @@
 #include "domains/systems/units_utility.h"
 #include "game.h"
 #include "item.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "legacy_frontends/menus/choice_spec_ui.h"
 #include "legacy_frontends/output.h"
+#include "legacy_frontends/output_ui.h"
 #include "session/multiplayer/mp_client_conn.h"
 #include "session/multiplayer/mp_equipment.h"
 #include "session/multiplayer/mp_gamestate.h"
@@ -82,8 +86,8 @@ bool handle_move_all_fallback_items( const item_location &stashed_bucket, bool t
                        stashed_bucket->tname() ) ) {
             return false;
         }
-        for( item *it : stashed_bucket->get_contents().all_items_top() ) {
-            item_list.emplace_back( item_location( stashed_bucket, it ), it->count() );
+        for( const item *it : stashed_bucket->get_contents().all_items_top() ) {
+            item_list.emplace_back( item_location( stashed_bucket, const_cast<item *>( it ) ), it->count() );
         }
         if( stashed_bucket->is_favorite ) {
             fav_list.emplace_back( stashed_bucket, stashed_bucket->count() );

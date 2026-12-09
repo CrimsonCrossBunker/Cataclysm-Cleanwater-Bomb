@@ -130,14 +130,19 @@ void renderer_resource_coordinator::notify_lifecycle( lifecycle_state ev )
 
 bool renderer_resource_coordinator::is_render_allowed() const
 {
-    return planner_.is_render_allowed() && !external_inbox_blocks_render();
+    return planner_.state() == renderer_recovery_state::ready
+           && pending_severity_.load() == renderer_recovery_severity::none
+           && pending_resize_epoch_.load() == planner_.observed_resize_epoch()
+           && lifecycle_state_of( lifecycle_epoch_.load() ) == lifecycle_state::active
+           && !display_buffer_scope_recovery_pending();
 }
 
 bool renderer_resource_coordinator::external_inbox_blocks_render() const
 {
     return pending_severity_.load() != renderer_recovery_severity::none
            || lifecycle_state_of( lifecycle_epoch_.load() ) != lifecycle_state::active
-           || pending_resize_epoch_.load() != planner_.serviced_resize_epoch();
+           || pending_resize_epoch_.load() != planner_.observed_resize_epoch()
+           || display_buffer_scope_recovery_pending();
 }
 
 bool renderer_resource_coordinator::recovery_blank_blocked() const
@@ -147,17 +152,19 @@ bool renderer_resource_coordinator::recovery_blank_blocked() const
     if( ls == lifecycle_state::paused ) {
         return true;
     }
+    // The foreground epoch this drain services may blank; a newer one cannot.
     if( ls == lifecycle_state::resumed_pending_rebuild
         && lifecycle_seq_of( epoch ) != planner_.serviced_lifecycle_seq() ) {
         return true;
     }
     return pending_severity_.load() != renderer_recovery_severity::none
-           || pending_resize_epoch_.load() != planner_.serviced_resize_epoch();
+           || pending_resize_epoch_.load() != planner_.observed_resize_epoch()
+           || display_buffer_scope_recovery_pending();
 }
 
 bool renderer_resource_coordinator::should_abort_frame() const
 {
-    return !is_render_allowed() || display_buffer_scope_recovery_pending();
+    return planner_.abort_latch() || external_inbox_blocks_render();
 }
 
 void on_tiles_options_changed()

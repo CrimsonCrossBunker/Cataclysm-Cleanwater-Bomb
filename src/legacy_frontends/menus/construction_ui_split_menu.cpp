@@ -24,6 +24,7 @@
 #include "legacy_frontends/curses/cursesport.h"
 #include "legacy_frontends/game_windows.h"
 #include "legacy_frontends/map_draw_ui.h"
+#include "legacy_frontends/menus/choice_spec_ui.h"
 #include "legacy_frontends/menus/legacy_prompt_helpers.h"
 #include "legacy_frontends/menus/panels.h"
 #include "legacy_frontends/menus/popup.h"
@@ -188,12 +189,12 @@ void build_construction_notes( construction_menu_state &s )
 
 void refresh_construction_info( construction_menu_state &s )
 {
-    static int lang_version = detail::get_current_language_version();
-    if( !s.update_info && lang_version == detail::get_current_language_version() ) {
+    static int lang_version = ::detail::get_current_language_version();
+    if( !s.update_info && lang_version == ::detail::get_current_language_version() ) {
         return;
     }
     s.update_info = false;
-    lang_version = detail::get_current_language_version();
+    lang_version = ::detail::get_current_language_version();
 
     build_construction_notes( s );
     ccb::internal::crafting_split::build_construction_info_buffer(

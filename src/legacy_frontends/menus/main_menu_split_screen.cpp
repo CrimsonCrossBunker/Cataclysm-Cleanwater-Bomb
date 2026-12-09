@@ -380,9 +380,9 @@ void main_menu_detail::handle_queued_world_load( main_menu &m, bool &start, bool
                 }
                 return world_saves.front();
             }
-            static save_t queued_save;
+            static std::optional<save_t> queued_save;
             queued_save = save_t::from_save_id( main_menu::queued_save_id_to_load );
-            return queued_save;
+            return *queued_save;
         }();
         start = m.load_game( main_menu::queued_world_to_load, save_to_load );
         main_menu::queued_world_to_load.clear();

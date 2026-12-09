@@ -15,6 +15,7 @@
 #include "legacy_frontends/input/input.h"
 #include "legacy_frontends/input/mouse_button_capture.h"
 #include "legacy_frontends/menus/ui_manager.h"
+#include "legacy_frontends/output.h"
 #include "legacy_frontends/sdl/sdl_gamepad.h"
 #include "session/input_replay.h"
 #if defined(SDL_SOUND)
@@ -315,12 +316,14 @@ void dispatch_other_sdl_event( const SDL_Event &ev, const SDL_Event &ev_display,
         case CATA_QUIT:
             quit = true;
             break;
-        default:
-            if( gamepad::is_gamepad_event( ev ) && gamepad::handle_event( ev ) ) {
+        default: {
+            SDL_Event gamepad_ev = ev;
+            if( gamepad::is_gamepad_event( gamepad_ev ) && gamepad::handle_event( gamepad_ev ) ) {
                 needupdate = true;
                 ui_manager::redraw_invalidated();
             }
             break;
+        }
     }
 }
 

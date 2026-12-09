@@ -391,9 +391,9 @@ namespace
 void mark_conflicting_dirty_mutations( Character &char_self, const trait_id &kept )
 {
     for( auto &iter : char_self.body_state().my_mutations_dirty ) {
-        if( ccb::domains::character::are_opposite_traits( kept, iter.first ) ||
-            ccb::domains::character::b_is_lower_trait_of_a( kept, iter.first ) ||
-            ccb::domains::character::are_same_type_traits( kept, iter.first ) ) {
+        if( are_opposite_traits( kept, iter.first ) ||
+            b_is_lower_trait_of_a( kept, iter.first ) ||
+            are_same_type_traits( kept, iter.first ) ) {
             ++iter.second.corrupted;
             if( char_self.body_state().my_mutations.count( kept ) ) {
                 ++char_self.body_state().my_mutations[kept].corrupted;
@@ -405,9 +405,9 @@ void mark_conflicting_dirty_mutations( Character &char_self, const trait_id &kep
 void update_corrupted_on_loss( Character &char_self, const trait_id &mut )
 {
     for( auto &iter : char_self.body_state().cached_mutations ) {
-        if( !( ccb::domains::character::are_opposite_traits( iter.first, mut ) ||
-               ccb::domains::character::b_is_higher_trait_of_a( iter.first, mut ) ||
-               ccb::domains::character::are_same_type_traits( iter.first, mut ) ) ||
+        if( !( are_opposite_traits( iter.first, mut ) ||
+               b_is_higher_trait_of_a( iter.first, mut ) ||
+               are_same_type_traits( iter.first, mut ) ) ||
             iter.second.corrupted <= 0 ) {
             continue;
         }
@@ -425,9 +425,9 @@ void update_corrupted_on_loss( Character &char_self, const trait_id &mut )
 void update_corrupted_on_add( Character &char_self, const trait_id &mut )
 {
     for( auto &iter : char_self.body_state().cached_mutations ) {
-        if( !( ccb::domains::character::are_opposite_traits( iter.first, mut ) ||
-               ccb::domains::character::b_is_higher_trait_of_a( iter.first, mut ) ||
-               ccb::domains::character::are_same_type_traits( iter.first, mut ) ) ) {
+        if( !( are_opposite_traits( iter.first, mut ) ||
+               b_is_higher_trait_of_a( iter.first, mut ) ||
+               are_same_type_traits( iter.first, mut ) ) ) {
             continue;
         }
         ++iter.second.corrupted;

@@ -110,6 +110,7 @@
         std::optional<RGBColor> pending_part_tint_ = std::nullopt;
         std::optional<color_grading_mask> pending_color_grading_;
         bool pending_frozen_fallback_ = false;
+        std::optional<double> pending_part_exact_angle_deg_ = std::nullopt;
         // Shape-exact gray overlay applied to the next drawn sprite (overmap ground
         // shown through open air); set by draw_om around the draw call so multitile
         // and fallback sprites inherit it, then cleared.
@@ -511,6 +512,9 @@
                                    std::unordered_map<tripoint_abs_omt, snow_cover> &snow_cover_for_cell );
 
         // Decomposed helpers for oversized cata_tiles methods.
+        static unsigned sparse_layer_for( decltype( &cata_tiles::draw_furniture ) f );
+        static std::vector<decltype( &cata_tiles::draw_furniture )> build_drawing_layers(
+            const std::shared_ptr<const tileset> &tileset_ptr );
         int compute_occlusion_retract( const tripoint_bub_ms &pos, int retract ) const;
         bool try_draw_ascii_fallback( const std::string &id, const std::string &found_id,
                                       TILE_CATEGORY category, const tripoint_bub_ms &pos,

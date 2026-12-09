@@ -216,7 +216,7 @@ std::optional<vehicle_control_selection> query_vehicle_tool_use( Character &who,
 
 namespace
 {
-int mounted_tool_hotkey( const vehicle &target, const vehicle_tool_option &tool )
+int mounted_tool_hotkey( const vehicle &target, const vehicle_tool_use_selection &tool )
 {
     for( const vpart_reference &part : target.get_all_parts() ) {
         if( part.part().get_base().uid().get_value() != tool.part ) {

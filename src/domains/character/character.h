@@ -478,19 +478,6 @@ class Character : public Creature, public visitable
         void use( int inventory_position );
         void use( item_location loc, int pre_obtain_moves = -1, std::string const &method = {} );
         std::optional<std::list<item>::iterator> wear( int pos, bool interactive = true );
-        std::optional<std::list<item>::iterator> wear( item_location item_wear, bool interactive = true, std::optional<bool> theft_consent = std::nullopt, int quantity = 0 );
-        void store( item &container, item &put, bool penalties = true, int base_cost = INVENTORY_HANDLING_PENALTY, pocket_type pk_type = pocket_type::CONTAINER, bool check_best_pkt = false );
-        void store( item_pocket *pocket, item &put, bool penalties = true, int base_cost = INVENTORY_HANDLING_PENALTY );
-        bool list_ammo( const item_location &base, std::vector<item::reload_option> &ammo_list, bool empty = true, bool per_well_targets = false ) const;
-        virtual item::reload_option select_ammo( const item_location &base, bool prompt = false, bool empty = true );
-        units::energy get_power_level() const;
-        units::energy get_max_power_level() const;
-        void set_power_level( const units::energy &npower );
-        bool has_max_power() const;
-        void disp_info( bool customize_character = false );
-        void conduct_blood_analysis();
-        static int worn_position_to_index( int position );
-        bool is_worn( const item &thing ) const;
 #include "domains/character/character_hdr_members.h" // IWYU pragma: export
 
     protected:

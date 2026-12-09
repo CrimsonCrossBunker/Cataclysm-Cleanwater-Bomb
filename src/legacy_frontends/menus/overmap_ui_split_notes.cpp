@@ -11,6 +11,7 @@
 #include "avatar.h"
 #include "domains/character/player_session_state.h"
 #include "domains/map/line.h"
+#include "domains/map/map_iterator.h"
 #include "domains/map/map_scale_constants.h"
 #include "domains/map/point.h"
 #include "domains/systems/cata_scope_helpers.h"
@@ -41,6 +42,7 @@
 #include "legacy_frontends/menus/ui_manager.h"
 #include "legacy_frontends/menus/uilist.h"
 #include "legacy_frontends/output.h"
+#include "legacy_frontends/output_ui.h"
 #include "legacy_frontends/uistate.h"
 #include "session/multiplayer/mp_gamestate.h"
 

@@ -68,6 +68,7 @@ static const flag_id json_flag_AQUATIC( "AQUATIC" );
 static const flag_id json_flag_CANNOT_ATTACK( "CANNOT_ATTACK" );
 static const flag_id json_flag_FLIES( "FLIES" );
 static const json_character_flag json_flag_SNOWWALKING( "SNOWWALKING" );
+static const species_id species_ZOMBIE( "ZOMBIE" );
 
 // footsteps will determine how loud a monster's normal movement is
 // and create a sound in the monsters location when they move

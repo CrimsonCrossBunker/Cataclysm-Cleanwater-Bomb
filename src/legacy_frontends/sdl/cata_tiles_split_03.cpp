@@ -84,7 +84,9 @@ tile_preparation::input capture_tile_prep_input(
     return values;
 }
 
-unsigned sparse_layer_for( decltype( &cata_tiles::draw_furniture ) f )
+} // namespace
+
+unsigned cata_tiles::sparse_layer_for( decltype( &cata_tiles::draw_furniture ) f )
 {
     using tile_preparation::layer_none;
     using tile_preparation::layer_graffiti;
@@ -118,7 +120,7 @@ unsigned sparse_layer_for( decltype( &cata_tiles::draw_furniture ) f )
     return layer_none;
 }
 
-std::vector<decltype( &cata_tiles::draw_furniture )> build_drawing_layers(
+std::vector<decltype( &cata_tiles::draw_furniture )> cata_tiles::build_drawing_layers(
     const std::shared_ptr<const tileset> &tileset_ptr )
 {
     std::vector<decltype( &cata_tiles::draw_furniture )> layers = {
@@ -140,6 +142,9 @@ std::vector<decltype( &cata_tiles::draw_furniture )> build_drawing_layers(
     }
     return layers;
 }
+
+namespace
+{
 
 template<typename BatchVec>
 void render_tint_batch_silhouettes( const SDL_Renderer_Ptr &renderer,
@@ -165,7 +170,7 @@ void render_tint_batch_silhouettes( const SDL_Renderer_Ptr &renderer,
                 rec.destination.w,
                 rec.destination.h
             };
-            const SDL_Texture_Ptr &atlas = sil->get_texture_ptr();
+            const std::shared_ptr<SDL_Texture> &atlas = sil->get_texture_ptr();
             Uint8 saved_alpha = 255;
             SDL_BlendMode saved_blend = SDL_BLENDMODE_BLEND;
             SDL_GetTextureAlphaMod( atlas.get(), &saved_alpha );

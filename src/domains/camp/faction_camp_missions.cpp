@@ -116,7 +116,7 @@ void add_unique_pseudo_item( std::vector<itype_id> &pseudo_items, const itype_id
     }
 }
 
-void scan_expansion_pseudo_items( ccb::sim::WorldRuntime *const rt, const map &here,
+void scan_expansion_pseudo_items( ccb::sim::WorldRuntime *const rt, map &here,
                                   const tripoint_abs_omt &tile,
                                   std::vector<itype_id> &pseudo_items )
 {
@@ -145,11 +145,11 @@ void scan_expansion_pseudo_items( ccb::sim::WorldRuntime *const rt, const map &h
     }
 }
 
-void build_camp_crafting_dummy( ccb::sim::WorldRuntime *const rt, const comp_list &assigned_npcs,
-                                npc &dummy )
+void build_camp_crafting_dummy( const basecamp &camp, ccb::sim::WorldRuntime *const rt,
+                                const comp_list &assigned_npcs, npc &dummy )
 {
     dummy.bind_world( rt );
-    for( const recipe_id &some_known_recipe : recipe_deck_all() ) {
+    for( const recipe_id &some_known_recipe : camp.recipe_deck_all() ) {
         dummy.learn_recipe( &*some_known_recipe, true );
     }
     for( const npc_ptr &guy : assigned_npcs ) {
@@ -598,7 +598,7 @@ void basecamp::start_crafting( const mission_id &miss_id )
     }
     int num_to_make = 1;
     npc dummy;
-    build_camp_crafting_dummy( world(), assigned_npcs, dummy );
+    build_camp_crafting_dummy( *this, world(), assigned_npcs, dummy );
 
     validate_sort_points();
     if( const ccb::sim::ChoiceSession *const cs = ccb::sim::active_choice_session( world() );

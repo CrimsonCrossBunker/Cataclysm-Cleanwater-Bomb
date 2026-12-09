@@ -230,13 +230,11 @@ std::optional<zzip> zzip::create_from_folder( std::filesystem::path const &path,
                                           dictionary );
 }
 
-namespace
-{
-bool write_entry_to_zzip_with_resize( zzip &zip, const std::string &file_relative_path,
-                                      const mmap_file &file, size_t content_end,
-                                      uint64_t total_file_size, size_t input_consumed,
-                                      size_t bytes_written, size_t kFixedSizeOverhead,
-                                      size_t &compressed_size )
+bool zzip::write_entry_to_zzip_with_resize( zzip &zip, const std::string &file_relative_path,
+        const mmap_file &file, size_t content_end,
+        uint64_t total_file_size, size_t input_consumed,
+        size_t bytes_written, size_t kFixedSizeOverhead,
+        size_t &compressed_size )
 {
     size_t needed = 0;
     do {
@@ -258,7 +256,6 @@ bool write_entry_to_zzip_with_resize( zzip &zip, const std::string &file_relativ
         }
     } while( true );
 }
-} // namespace
 
 std::optional<zzip> zzip::create_from_folder_with_files( std::filesystem::path const &path,
         std::filesystem::path const &folder,

@@ -9,6 +9,7 @@
 #include "domains/crafting/requirements.h"
 #include "domains/creatures/creature_tracker.h"
 #include "domains/creatures/monster.h"
+#include "domains/creatures/mtype.h"
 #include "domains/items/item_pocket.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/itype.h"

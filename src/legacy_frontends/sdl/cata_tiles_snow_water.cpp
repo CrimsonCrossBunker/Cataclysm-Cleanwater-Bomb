@@ -16,6 +16,8 @@
 #include "domains/systems/cata_utility.h"
 #include "domains/systems/debug.h"
 #include "domains/systems/path_info.h"
+#include "domains/map/map_fields_scent_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
 #include "domains/worldgen/weather.h"
 #include "legacy_frontends/sdl/sdl_renderer_recovery.h"
 #include "legacy_frontends/sdl/sdl_utils.h"
@@ -39,7 +41,8 @@ snow_cover ground_snow_cover( const map &here, const weather_manager &weather,
     if( inserted ) {
         entry->second = classify_snow( weather.get_snow_depth_mm( cell ) );
     }
-    if( entry->second == snow_cover::none || here.is_open_air( pos ) || here.is_roofed( pos ) ) {
+    if( entry->second == snow_cover::none || ccb::domains::maps::is_open_air( here, pos ) ||
+        ccb::domains::maps::is_roofed( here, pos ) ) {
         return snow_cover::none;
     }
     return entry->second;

@@ -592,7 +592,8 @@ std::optional<sfx::playlist_definition> sfx::playlist_registry_get(
     playlist_definition result;
     result.id = std::string( id );
     result.shuffle = found->second.shuffle;
-    for( const music_playlist::entry &entry : found->second.entries ) {
+    for( const ccb::legacy_frontends::audio_internal::music_playlist_entry &entry :
+         found->second.entries ) {
         result.entries.push_back( playlist_entry_definition{
             entry.file, entry.volume, entry.absolute_path
         } );
@@ -605,7 +606,7 @@ void sfx::playlist_registry_set( const playlist_definition &value )
     music_playlist native;
     native.shuffle = value.shuffle;
     for( const playlist_entry_definition &entry : value.entries ) {
-        native.entries.push_back( music_playlist::entry{
+        native.entries.push_back( ccb::legacy_frontends::audio_internal::music_playlist_entry{
             entry.file, entry.volume, entry.absolute_path
         } );
     }

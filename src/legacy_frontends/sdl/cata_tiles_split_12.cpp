@@ -11,6 +11,7 @@
 #include "domains/character/player_session_state.h"
 #include "domains/creatures/mtype.h"
 #include "domains/items/item_crafting_ops.h"
+#include "domains/items/itype.h"
 #include "domains/map/field.h"
 #include "domains/map/map.h"
 #include "domains/map/map_items_ops.h"

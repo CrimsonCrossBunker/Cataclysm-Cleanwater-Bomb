@@ -692,31 +692,6 @@ void context::teardown()
     device = nullptr;
 }
 
-void write_status( const std::string &msg )
-{
-    // append: keep the whole probe/draw trail for headless diagnosis
-    const cata_path path = PATH_INFO::config_dir_path() / "render3d_status.txt";
-    std::ofstream out( std::filesystem::path( path ), std::ios::app );
-    out << msg << "\n";
-}
-
-bool profiling_enabled()
-{
-    static const bool enabled = std::getenv( "CATA_RENDER3D_PROFILE" ) != nullptr;
-    return enabled;
-}
-
-Uint64 profile_ticks( const bool enabled )
-{
-    return enabled ? SDL_GetPerformanceCounter() : 0;
-}
-
-double profile_ms( const Uint64 begin, const Uint64 end )
-{
-    return static_cast<double>( end - begin ) * 1000.0 /
-           static_cast<double>( SDL_GetPerformanceFrequency() );
-}
-
 } // namespace detail
 
 namespace
@@ -1347,11 +1322,6 @@ bool skip_untextured_terrain_surface( const ter_t &t )
 
 namespace
 {
-
-bool joins_wall_line( const ter_t &t )
-{
-    return joins_wall_line_helper( t );
-}
 
 // a genuinely empty window/door frame: the opening is structural, with no
 // terrain sprite standing in it. open doors and closeable windows keep their

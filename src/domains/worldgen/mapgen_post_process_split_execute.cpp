@@ -19,6 +19,8 @@
 #include "domains/map/fire.h"
 #include "domains/systems/flexbuffer_json.h"
 #include "domains/worldgen/mapgen_post_process_split_internal.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_reload.h"
 #include "domains/items/item_stack.h"
 #include "domains/systems/magic_ter_furn_transform.h"
 #include "domains/map/map.h"
@@ -314,20 +316,21 @@ static void execute_add_fire( map &md,
 
 }
 
-static bool pre_burn_item( item &it, std::vector<item> &remains )
+static bool pre_burn_item( item &it, std::vector<item> &remains, const time_point &now,
+                           const ccb::sim::WorldRuntime *wr )
 {
     for( int turn = 0; turn < 20; ++turn ) {
         fire_data fire( 3 );
-        if( it.burn( fire ) ) {
+        if( ccb::domains::items::burn( it, fire, now, wr ) ) {
             if( it.has_flag( json_flag_NO_UNLOAD ) ) {
                 return true;
             }
             for( const item *content : it.all_items_top() ) {
-                if( content->is_irremovable() ) {
+                if( ccb::domains::items::is_irremovable( *content ) ) {
                     continue;
                 }
                 item survivor = *content;
-                if( !pre_burn_item( survivor, remains ) ) {
+                if( !pre_burn_item( survivor, remains, now, wr ) ) {
                     remains.push_back( std::move( survivor ) );
                 }
             }
@@ -359,7 +362,7 @@ static bool apply_pre_burn_tile_items( map &md, const tripoint_bub_ms &current_t
             affected = true;
             continue;
         }
-        if( burned && pre_burn_item( *it, remains ) ) {
+        if( burned && pre_burn_item( *it, remains, calendar::now( md.world() ), md.world() ) ) {
             it = items.erase( it );
         } else {
             ++it;

@@ -13,6 +13,7 @@
 #include "domains/creatures/monster.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_location.h"
+#include "domains/items/item_reload.h"
 #include "domains/map/map.h"
 #include "domains/systems/flexbuffer_json.h"
 #include "domains/systems/json.h"
@@ -46,9 +47,10 @@ bool shatter_frozen_activity_actor::has_tool( const Character &who )
     const int bash_dmg = ccb::domains::items::damage_melee( *tool, damage_bash );
     const int stab_dmg = ccb::domains::items::damage_melee( *tool, damage_stab );
     return bash_dmg >= 12 ||
-           ( tool->get_quality( qual_HAMMER ) >= 1 && bash_dmg >= 4 ) ||
+           ( ccb::domains::items::get_quality( *tool, qual_HAMMER ) >= 1 && bash_dmg >= 4 ) ||
            ( stab_dmg >= 10 &&
-             ( tool->get_quality( qual_HAMMER ) >= 2 || tool->has_flag( json_flag_DIG_TOOL ) ) );
+             ( ccb::domains::items::get_quality( *tool, qual_HAMMER ) >= 2 ||
+               tool->has_flag( json_flag_DIG_TOOL ) ) );
 }
 
 int shatter_frozen_activity_actor::strike_damage( const Character &who )
@@ -60,7 +62,8 @@ int shatter_frozen_activity_actor::strike_damage( const Character &who )
     const int bash_dmg = ccb::domains::items::damage_melee( *tool, damage_bash );
     const int stab_dmg = ccb::domains::items::damage_melee( *tool, damage_stab );
     const bool pick = stab_dmg >= 10 &&
-                      ( tool->get_quality( qual_HAMMER ) >= 2 || tool->has_flag( json_flag_DIG_TOOL ) );
+                      ( ccb::domains::items::get_quality( *tool, qual_HAMMER ) >= 2 ||
+                        tool->has_flag( json_flag_DIG_TOOL ) );
     const double skill = who.get_skill_level( damage_bash->skill );
     const double force = bash_dmg + who.get_str() + ( pick ? stab_dmg : 0 );
     return std::max( 1, static_cast<int>( std::lround( force * ( 1.0 + 0.05 * skill ) ) ) );

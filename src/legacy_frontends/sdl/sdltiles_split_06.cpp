@@ -21,6 +21,7 @@
 #include "domains/creatures/horde_entity.h"
 #include "domains/map/cuboid_rectangle.h"
 #include "domains/map/line.h"
+#include "domains/map/map_extras.h"
 #include "domains/map/map_world_ops.h"
 #include "domains/missions/mission.h"
 #include "domains/npc/npc.h"

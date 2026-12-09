@@ -38,7 +38,7 @@ inline void read_colony_item_entry( const JsonValue &jv, cata::colony<T> &v,
     int run_l = 0;
     if( !rle_element[0].read( element, throw_on_error ) ||
         !rle_element[1].read( run_l, throw_on_error ) ) {
-        jv.error_or_false( throw_on_error, "Expected end of array" );
+        rle_element.error_or_false( throw_on_error, "Expected end of array" );
         return;
     }
     for( int i = 0; i < run_l - 1; i++ ) {

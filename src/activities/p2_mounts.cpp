@@ -18,6 +18,7 @@
 #include "domains/creatures/creature.h"
 #include "domains/creatures/creature_tracker.h"
 #include "domains/creatures/monster.h"
+#include "domains/creatures/mtype.h"
 #include "domains/items/flag.h"
 #include "domains/items/item_factory.h"
 #include "domains/items/item_firearm_ops.h"

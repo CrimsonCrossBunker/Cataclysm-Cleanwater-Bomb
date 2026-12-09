@@ -73,7 +73,7 @@ void randomize_char_description( avatar &you )
 {
     const bool gender_selection = one_in( 2 );
     you.set_gender( gender_selection, false );
-    outfit = one_in( 10 ) ? !gender_selection : gender_selection;
+    ccb::legacy_frontends::menus::newcharacter_detail::outfit = one_in( 10 ) ? !gender_selection : gender_selection;
     if( !MAP_SHARING::isSharing() ) {
         ccb::domains::character::pick_name( you );
     }
@@ -212,7 +212,8 @@ bool handle_char_desc_action( avatar &you, const std::string &action )
         return true;
     }
     if( action == "CHANGE_OUTFIT" ) {
-        outfit = !outfit;
+        ccb::legacy_frontends::menus::newcharacter_detail::outfit =
+            !ccb::legacy_frontends::menus::newcharacter_detail::outfit;
         return true;
     }
     if( action == "CHANGE_NAME" ) {

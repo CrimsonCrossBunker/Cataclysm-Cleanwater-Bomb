@@ -25,6 +25,7 @@
 #include "domains/systems/translations.h"
 #include "legacy_frontends/curses/cursesdef.h"
 #include "legacy_frontends/input/input_context.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "legacy_frontends/menus/input_popup.h"
 #include "legacy_frontends/menus/options_split_helpers.h"
 #include "legacy_frontends/menus/popup.h"

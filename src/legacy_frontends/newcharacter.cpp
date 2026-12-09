@@ -262,7 +262,7 @@ std::pair<int, int> selected_trait_points( const Character &u )
     }
     return { positive, negative };
 }
-matype_id choose_ma_style( const character_type type, const std::vector<matype_id> &styles,
+static matype_id choose_ma_style( const character_type type, const std::vector<matype_id> &styles,
                                   const avatar &u )
 {
     if( type == character_type::NOW || type == character_type::FULL_RANDOM ) {
@@ -561,7 +561,7 @@ void save_avatar_template( const Character &u, const std::string &name, pool_typ
         if( !u.identity().random_start_location ) {
             jsout.member( "start_location", u.identity().start_location );
         }
-        jsout.member( "outfit_gender", outfit );
+        jsout.member( "outfit_gender", ccb::legacy_frontends::menus::newcharacter_detail::outfit );
         jsout.end_object();
 
         u.serialize( jsout );
@@ -596,7 +596,7 @@ bool load_avatar_template( Character &u, const std::string &template_name, pool_
             u.identity().start_outskirts = jobj.get_bool( "start_outskirts", true );
             const std::string jobj_start_location = jobj.get_string( "start_location", "" );
 
-            outfit = jobj.get_bool( "outfit_gender", true );
+            ccb::legacy_frontends::menus::newcharacter_detail::outfit = jobj.get_bool( "outfit_gender", true );
 
             // get_scenario()->allowed_start( loc.ident() ) is checked once scenario loads in load()
             for( const class start_location &loc : start_locations::get_all() ) {

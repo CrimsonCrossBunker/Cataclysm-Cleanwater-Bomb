@@ -369,11 +369,12 @@ bool ma_style_callback::key( const input_context &ctxt, const input_event &event
     return true;
 }
 
+} // namespace ccb::legacy_frontends::menus::newcharacter_detail
+
 std::optional<martial_style_choice> query_martial_style_choice( const Character &you,
         std::optional<unsigned int> activating_bionic )
 {
-} // namespace ccb::legacy_frontends::menus::newcharacter_detail
-
+    enum {
         KEEP_HANDS_FREE = 0,
         AUTO_STYLE,
         STYLE_OFFSET

@@ -32,6 +32,7 @@
 #include "legacy_frontends/curses/cursesdef.h"
 #include "legacy_frontends/input/input.h"
 #include "legacy_frontends/input/input_context.h"
+#include "legacy_frontends/menus/input_popup.h"
 #include "legacy_frontends/menus/popup.h"
 #include "legacy_frontends/menus/string_input_popup.h"
 #include "legacy_frontends/menus/ui_manager.h"
@@ -105,6 +106,9 @@ namespace
 using ccb::legacy_frontends::menus::worldfactory_detail::prompt_world_name;
 
 struct pick_world_state {
+    pick_world_state( worldfactory &wf_, const std::vector<std::string> &world_names_ )
+        : wf( wf_ ), world_names( world_names_ ) {}
+
     worldfactory &wf;
     const std::vector<std::string> &world_names;
     const int iTooltipHeight = 3;

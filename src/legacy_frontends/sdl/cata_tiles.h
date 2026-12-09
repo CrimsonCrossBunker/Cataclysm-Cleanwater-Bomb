@@ -50,6 +50,7 @@
 #include "legacy_frontends/sdl/shockwave.h"
 #include "legacy_frontends/sdl/smooth_lighting.h"
 #include "legacy_frontends/sdl/tile_category.h"
+#include "legacy_frontends/sdl/tile_preparation.h"
 #include "legacy_frontends/sdl/view_snapshot.h"
 
 namespace cata_shader
@@ -87,10 +88,6 @@ struct item_layer_view;
 struct dynamic_tile_context;
 struct sprite_draw_command;
 class explosion_light;
-namespace tile_preparation
-{
-class frame;
-} // namespace tile_preparation
 
 namespace catacurses
 {

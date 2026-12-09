@@ -274,7 +274,7 @@ bool load_new_character_world( ccb::sim::WorldRuntime &wr )
         return false;
     }
     if( !master_exists ) {
-        sw.seed = rng_bits();
+        sw.seed = ccb::sim::random::bits( &wr );
     }
     sw.dimension_prefix = dimension_id( "default" );
     load_dimension_data( wr, !master_exists );

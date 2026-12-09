@@ -311,7 +311,8 @@ std::optional<int> iuse::hacksaw( Character *p, item *it, const tripoint_bub_ms 
     }
     map &here = target_map( p );
     const bool authority = p->mind().activity.execution() == activity_execution::authoritative;
-    if( !authority && !p->is_avatar() ) {
+    const bool is_player = here.world() != nullptr && p == here.world()->primary_character();
+    if( !authority && !is_player ) {
         return std::nullopt;
     }
     const auto target = authority ? std::make_optional( here.get_abs( position ) ) :

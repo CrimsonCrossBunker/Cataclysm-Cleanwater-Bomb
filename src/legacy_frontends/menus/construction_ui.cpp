@@ -31,6 +31,7 @@
 #include "legacy_frontends/game_windows.h"
 #include "legacy_frontends/input/input.h"
 #include "legacy_frontends/input/input_context.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "legacy_frontends/map_draw_ui.h"
 #include "legacy_frontends/menus/choice_spec_ui.h"
 #include "legacy_frontends/menus/construction_ui_split_internal.h"
@@ -41,6 +42,7 @@
 #include "legacy_frontends/uistate.h"
 
 #if defined(TILES)
+    #include "legacy_frontends/sdl/cata_tiles.h"
     #include "legacy_frontends/sdl/sdltiles.h"
 #endif
 

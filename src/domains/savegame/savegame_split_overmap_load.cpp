@@ -60,7 +60,7 @@ namespace
 
 void load_mongroup_tripoint( overmap &om, mongroup &new_group, const JsonValue &tripoint_json,
                              const bool reset_target,
-                             const std::function<void( const tripoint_om_sm &, const mtype_id &, int )> &spawn_fn,
+                             const std::function<void( const tripoint_om_sm &, const mongroup_id &, int )> &spawn_fn,
                              const std::function<void( const tripoint_om_sm &, std::vector<monster> & )> &spawn_mon_fn,
                              const std::function<void( const mongroup & )> &add_fn )
 {

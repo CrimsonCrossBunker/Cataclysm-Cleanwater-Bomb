@@ -42,6 +42,10 @@ namespace render3d::detail
 namespace
 {
 
+constexpr size_t FAR_TERRAIN_CACHE_MAX_SUBMAPS = 32768;
+constexpr size_t FAR_SOURCE_WORK_PER_FRAME = 4;
+constexpr double FAR_SOURCE_TIME_BUDGET_MS = 2.0;
+
 using distant_lru_list = std::list<tripoint_abs_sm>;
 
 struct distant_terrain_snapshot {
@@ -626,7 +630,7 @@ bool distant_terrain_enabled()
     return get_option<bool>( "RENDER3D_FAR_TERRAIN" ) && !cata_mp::is_session_active();
 }
 
-void prepare_distant_memory_window( map &here, const avatar &you,
+void prepare_distant_memory_window( map &here, avatar &you,
                                     const tripoint_bub_ms &center )
 {
     const tripoint_bub_ms upos = you.pos_bub();

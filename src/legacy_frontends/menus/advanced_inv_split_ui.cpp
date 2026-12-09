@@ -13,6 +13,7 @@
 #include "domains/items/advanced_inv_area.h"
 #include "domains/items/advanced_inv_listitem.h"
 #include "domains/items/item_category.h"
+#include "domains/items/item_combat_ops.h"
 #include "domains/items/item_display_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_tname.h"
@@ -29,6 +30,7 @@
 #include "game.h"
 #include "item.h"
 #include "legacy_frontends/curses/cursesdef.h"
+#include "legacy_frontends/frontend_lifecycle.h"
 #include "legacy_frontends/input/input_context.h"
 #include "legacy_frontends/menus/advanced_inv_pagination.h"
 #include "legacy_frontends/menus/panels.h"
@@ -70,7 +72,7 @@ std::unordered_set<const item *> collect_other_pane_containers(
 }
 
 void print_pane_capacity( const advanced_inventory_pane &pane, const advanced_inv_area &square,
-                          const map &here, const Character &player_character,
+                          map &here, const Character &player_character,
                           int columns, nc_color norm )
 {
     const catacurses::window &window = pane.window;
@@ -285,7 +287,7 @@ void print_aim_item_row( advanced_inventory_pane &pane,
 
 void advanced_inventory::print_items( side p, bool active )
 {
-    const map &here = get_map();
+    map &here = get_map();
     advanced_inventory_pane &pane = panes[p];
     const auto &items = pane.items;
     const catacurses::window &window = pane.window;

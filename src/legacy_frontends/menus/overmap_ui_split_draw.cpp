@@ -13,6 +13,7 @@
 
 #include "avatar.h"
 #include "domains/camp/basecamp.h"
+#include "domains/character/char_movement_ops.h"
 #include "domains/character/player_session_state.h"
 #include "domains/creatures/horde_entity.h"
 #include "domains/creatures/mongroup.h"
@@ -47,6 +48,7 @@
 #include "legacy_frontends/game_windows.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "legacy_frontends/output.h"
+#include "legacy_frontends/output_ui.h"
 #include "legacy_frontends/sdl/sdltiles.h"
 #include "legacy_frontends/uistate.h"
 
@@ -233,7 +235,7 @@ void render_overmap_ascii_cell(
         overmap_buffer.ter( omp );
     }
     oter_display_args oter_args( vision );
-    auto [ter_sym, ter_color] = overmap_ui::oter_symbol_and_color(
+    auto [ter_sym, ter_color] = ::oter_symbol_and_color(
                                     omp, oter_args, oter_opts, &lru_cache );
 
     if( blink && uistate.overmap_debug_mongroup ) {

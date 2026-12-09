@@ -19,6 +19,7 @@
 #include "domains/character/player_session_state.h"
 #include "domains/creatures/creature_tracker.h"
 #include "domains/creatures/mtype.h"
+#include "domains/creatures/scent_map.h"
 #include "domains/game/action.h"
 #include "domains/map/level_cache.h"
 #include "domains/map/lightmap.h"
@@ -568,7 +569,7 @@ void cata_tiles::rebuild_draw_cache_column( map &here, avatar &you,
         if( !invisible[0] ) {
             capture_tile_static_layers( here, you, pos, invisible, entry );
         }
-        draw_points_cache_.tiles[zlevel][row].push_back( std::move( entry ) );
+        draw_points_cache_.tiles[zlevel][row].emplace_back( std::move( entry ) );
         if( is_opaque_deep_water( here, pos, underwater_view ) ||
             ccb::domains::maps::dont_draw_lower_floor( here, pos ) ) {
             break;

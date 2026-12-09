@@ -9,6 +9,7 @@
 #include "domains/creatures/monster.h"
 #include "domains/creatures/mtype.h"
 #include "domains/map/map.h"
+#include "domains/map/map_pathfinding_ops.h"
 #include "domains/map/mapdata.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_assert.h"
@@ -260,7 +261,8 @@ bool monster::seek_weather_shelter_in_move( map &here, const bool can_seek_idle,
     }
     if( here.has_flag( ter_furn_flag::TFLAG_GOES_DOWN, pos_bub( here ) ) ) {
         const tripoint_bub_ms below = pos_bub( here ) + tripoint::below;
-        if( here.inbounds( below ) && here.valid_move( pos_bub( here ), below, false, true ) &&
+        if( here.inbounds( below ) &&
+            ccb::domains::maps::valid_move( here, pos_bub( here ), below, false, true ) &&
             move_to( below ) ) {
             moved_below = true;
             return true;

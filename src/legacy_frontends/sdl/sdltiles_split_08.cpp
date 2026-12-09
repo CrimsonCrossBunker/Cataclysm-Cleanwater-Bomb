@@ -19,6 +19,7 @@
 #include "legacy_frontends/curses/cursesport.h"
 #include "legacy_frontends/game_windows.h"
 #include "legacy_frontends/input/input_context.h"
+#include "legacy_frontends/menus/game_ui.h"
 #include "legacy_frontends/menus/ui_manager.h"
 #include "legacy_frontends/output.h"
 #include "legacy_frontends/sdl/cata_tiles.h"

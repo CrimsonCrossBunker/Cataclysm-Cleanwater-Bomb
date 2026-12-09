@@ -307,163 +307,165 @@ recovery_drain_planner::action recovery_drain_planner::begin()
 recovery_drain_planner::action recovery_drain_planner::advance_entry_epoch(
     const uint64_t entry_epoch )
 {
-    const lifecycle_state ls = lifecycle_state_of( entry_epoch );
-    if( ls == lifecycle_state::paused ) {
-        note_pause_abort();
-        return finish_retry_action();
+    const lifecycle_state entry_state = lifecycle_state_of( entry_epoch );
+    if( entry_state == lifecycle_state::paused ) {
+        // Suspended: no rendering. Severity stays queued (never exchanged) for
+        // the next foreground.
+        return finish_ready_action();
     }
-    entry_lifecycle_seq_ = lifecycle_seq_of( entry_epoch );
-    epoch_implied_ = ( ls == lifecycle_state::resumed_pending_rebuild &&
-                       entry_lifecycle_seq_ != serviced_lifecycle_seq_ )
-                     ? renderer_recovery_severity::device_reset
-                     : renderer_recovery_severity::none;
-    return { action_kind::claim_initial_inbox, renderer_recovery_severity::none, 0, 0 };
+    // resumed_pending_rebuild implies an effective severity of at least
+    // device_reset until the post-success seq-CAS clears it.
+    entry_epoch_implied_ = ( entry_state == lifecycle_state::resumed_pending_rebuild )
+                           ? renderer_recovery_severity::device_reset
+                           : renderer_recovery_severity::none;
+    serviced_lifecycle_seq_ = lifecycle_seq_of( entry_epoch );
+    return { action_kind::claim_initial_inbox };
 }
 
 recovery_drain_planner::action recovery_drain_planner::advance_initial_inbox(
-    const renderer_recovery_severity pulled,
-    const uint32_t resize_epoch,
+    const renderer_recovery_severity pulled, const uint32_t resize_epoch,
     const bool boundary_recovery_pending )
 {
-    const renderer_recovery_severity boundary_implied = boundary_recovery_pending
-            ? renderer_recovery_severity::device_lost
-            : renderer_recovery_severity::none;
-    const renderer_recovery_severity work = severity_max(
-        retry_severity_,
-        severity_max( pulled, severity_max( epoch_implied_, boundary_implied ) ) );
-    retry_severity_ = renderer_recovery_severity::none;
-    if( work == renderer_recovery_severity::none ) {
-        if( resize_epoch != serviced_resize_epoch_ ) {
-            return { action_kind::apply_resize, renderer_recovery_severity::none, 0, resize_epoch };
-        }
-        return finish_ready_action();
+    renderer_recovery_severity claimed = severity_max( merge_retry( pulled ), entry_epoch_implied_ );
+    if( boundary_recovery_pending ) {
+        // A draw-path boundary loss raised the sticky latch without queuing
+        // inbox work. Escalate to a full device-loss rebuild.
+        claimed = severity_max( claimed, renderer_recovery_severity::device_lost );
     }
-    current_claimed_ = work;
-    return { action_kind::run_recipe, work, 0, 0 };
+    if( claimed == renderer_recovery_severity::none ) {
+        // Resize-only fast path; otherwise nothing to recover, but still re-read
+        // the resize epoch after the empty recipe loop.
+        if( resize_epoch != observed_resize_epoch_ ) {
+            return emit_apply_resize( resize_epoch, true );
+        }
+        return { action_kind::load_post_resize };
+    }
+    return emit_run_recipe( claimed );
 }
 
 recovery_drain_planner::action recovery_drain_planner::advance_recipe( const recipe_result r )
 {
+    if( recipe_pause_aborted_ ) {
+        // A mid-recipe pause already set retry_needed and persisted the severity.
+        return finish_retry_action();
+    }
     if( r.outcome == recipe_outcome::failure ) {
+        retry_severity_ = current_claimed_;
         return finish_retry_action();
     }
     if( r.outcome == recipe_outcome::restart_required ) {
-        return { action_kind::claim_after_restart, r.restart_severity, 0, 0 };
+        restart_severity_pending_ = r.restart_severity;
+        return { action_kind::claim_after_restart };
     }
-    current_claimed_ = renderer_recovery_severity::none;
-    if( epoch_implied_ != renderer_recovery_severity::none ) {
-        serviced_lifecycle_seq_ = entry_lifecycle_seq_;
-        return { action_kind::attempt_seq_cas, renderer_recovery_severity::none,
-                 serviced_lifecycle_seq_, 0 };
-    }
-    return { action_kind::claim_after_success, renderer_recovery_severity::none, 0, 0 };
+    return { action_kind::attempt_seq_cas, renderer_recovery_severity::none, 0,
+             serviced_lifecycle_seq_ };
 }
 
 recovery_drain_planner::action recovery_drain_planner::advance_seq_cas_done()
 {
-    return { action_kind::claim_after_success, renderer_recovery_severity::none, 0, 0 };
+    return { action_kind::claim_after_success };
 }
 
 recovery_drain_planner::action recovery_drain_planner::advance_after_success(
     const renderer_recovery_severity pulled, const uint64_t live_epoch )
 {
-    const lifecycle_state ls = lifecycle_state_of( live_epoch );
-    if( ls == lifecycle_state::paused ) {
-        note_pause_abort();
-        return finish_retry_action();
+    const renderer_recovery_severity new_work = merge_retry( pulled );
+    renderer_recovery_severity next_epoch_implied = renderer_recovery_severity::none;
+    if( lifecycle_state_of( live_epoch ) == lifecycle_state::resumed_pending_rebuild
+        && lifecycle_seq_of( live_epoch ) != serviced_lifecycle_seq_ ) {
+        // A newer foreground raced the seq-CAS: re-service it as a device reset.
+        next_epoch_implied = renderer_recovery_severity::device_reset;
+        serviced_lifecycle_seq_ = lifecycle_seq_of( live_epoch );
     }
-    epoch_implied_ = ( ls == lifecycle_state::resumed_pending_rebuild &&
-                       lifecycle_seq_of( live_epoch ) != serviced_lifecycle_seq_ )
-                     ? renderer_recovery_severity::device_reset
-                     : renderer_recovery_severity::none;
-    const renderer_recovery_severity more = severity_max( pulled, epoch_implied_ );
-    if( more != renderer_recovery_severity::none ) {
-        entry_lifecycle_seq_ = lifecycle_seq_of( live_epoch );
-        current_claimed_ = more;
-        return { action_kind::run_recipe, more, 0, 0 };
+    const renderer_recovery_severity claimed = severity_max( new_work, next_epoch_implied );
+    if( claimed == renderer_recovery_severity::none ) {
+        return { action_kind::load_post_resize };
     }
-    return { action_kind::load_post_resize, renderer_recovery_severity::none, 0, 0 };
+    return emit_run_recipe( claimed );
 }
 
 recovery_drain_planner::action recovery_drain_planner::advance_after_restart(
     const uint64_t live_epoch, const renderer_recovery_severity pulled )
 {
-    const lifecycle_state ls = lifecycle_state_of( live_epoch );
-    if( ls == lifecycle_state::paused ) {
-        note_pause_abort();
-        return finish_retry_action();
+    if( lifecycle_state_of( live_epoch ) == lifecycle_state::resumed_pending_rebuild ) {
+        // A newer foreground triggered the restart (e.g. a replay interrupt);
+        // adopt its sequence so the next replay does not interrupt on the same
+        // epoch forever.
+        serviced_lifecycle_seq_ = lifecycle_seq_of( live_epoch );
     }
-    const renderer_recovery_severity next = severity_max(
-        current_claimed_,
-        severity_max( pulled, renderer_recovery_severity::device_lost ) );
-    entry_lifecycle_seq_ = lifecycle_seq_of( live_epoch );
-    epoch_implied_ = ( ls == lifecycle_state::resumed_pending_rebuild &&
-                       entry_lifecycle_seq_ != serviced_lifecycle_seq_ )
-                     ? renderer_recovery_severity::device_reset
-                     : renderer_recovery_severity::none;
-    current_claimed_ = next;
-    return { action_kind::run_recipe, next, 0, 0 };
+    const renderer_recovery_severity claimed =
+        severity_max( merge_retry( pulled ), restart_severity_pending_ );
+    if( claimed == renderer_recovery_severity::none ) {
+        return { action_kind::load_post_resize };
+    }
+    return emit_run_recipe( claimed );
 }
 
 recovery_drain_planner::action recovery_drain_planner::advance_post_resize(
     const uint32_t resize_epoch )
 {
-    if( resize_epoch != serviced_resize_epoch_ ) {
-        return { action_kind::apply_resize, renderer_recovery_severity::none, 0, resize_epoch };
+    if( resize_epoch != observed_resize_epoch_ ) {
+        return emit_apply_resize( resize_epoch, false );
     }
     return finish_ready_action();
 }
 
 recovery_drain_planner::action recovery_drain_planner::advance_resize( const bool applied )
 {
-    if( !applied ) {
-        return finish_retry_action();
+    if( applied ) {
+        return finish_ready_action();
     }
-    return finish_ready_action();
+    if( resize_fast_path_ ) {
+        // The entry resize fast path carries no recipe severity, so a failure
+        // must not persist a stale one as the retry.
+        retry_severity_ = renderer_recovery_severity::none;
+    }
+    return finish_retry_action();
 }
 
 void recovery_drain_planner::note_pause_abort()
 {
-    retry_severity_ = severity_max(
-        retry_severity_,
-        severity_max( current_claimed_, epoch_implied_ ) );
-    current_claimed_ = renderer_recovery_severity::none;
-    epoch_implied_ = renderer_recovery_severity::none;
+    retry_severity_ = severity_max( retry_severity_, current_claimed_ );
+    state_ = renderer_recovery_state::retry_needed;
+    recipe_pause_aborted_ = true;
 }
 
-void recovery_drain_planner::acknowledge_resize( const uint32_t serviced_resize_epoch )
+renderer_recovery_severity recovery_drain_planner::merge_retry( const renderer_recovery_severity
+        pulled )
 {
-    serviced_resize_epoch_ = serviced_resize_epoch;
-}
-
-void recovery_drain_planner::finish_bootstrap()
-{
-    state_ = renderer_recovery_state::ready;
-}
-
-void recovery_drain_planner::reset()
-{
-    state_ = renderer_recovery_state::bootstrapping;
-    abort_latch_ = false;
+    const renderer_recovery_severity claimed = severity_max( pulled, retry_severity_ );
     retry_severity_ = renderer_recovery_severity::none;
+    return claimed;
+}
+
+recovery_drain_planner::action recovery_drain_planner::emit_run_recipe(
+    const renderer_recovery_severity sev )
+{
+    current_claimed_ = sev;
+    return { action_kind::run_recipe, sev };
+}
+
+recovery_drain_planner::action recovery_drain_planner::emit_apply_resize(
+    const uint32_t resize_epoch, const bool fast_path )
+{
+    // Resize carries no recipe severity; clear current_claimed_ so a pause inside
+    // apply_resize_only persists nothing.
     current_claimed_ = renderer_recovery_severity::none;
-    epoch_implied_ = renderer_recovery_severity::none;
-    entry_lifecycle_seq_ = 0;
-    serviced_lifecycle_seq_ = 0;
-    serviced_resize_epoch_ = 0;
+    resize_fast_path_ = fast_path;
+    return { action_kind::apply_resize, renderer_recovery_severity::none, resize_epoch };
 }
 
 recovery_drain_planner::action recovery_drain_planner::finish_ready_action()
 {
     state_ = renderer_recovery_state::ready;
     abort_latch_ = false;
-    return { action_kind::finish_ready, renderer_recovery_severity::none, 0, 0 };
+    return { action_kind::finish_ready };
 }
 
 recovery_drain_planner::action recovery_drain_planner::finish_retry_action()
 {
     state_ = renderer_recovery_state::retry_needed;
-    return { action_kind::finish_retry, renderer_recovery_severity::none, 0, 0 };
+    return { action_kind::finish_retry };
 }
 
 #endif // TILES

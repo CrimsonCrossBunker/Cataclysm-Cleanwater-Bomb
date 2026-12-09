@@ -17,11 +17,13 @@
 #include "domains/map/line.h"
 #include "domains/map/map.h"
 #include "domains/missions/mission.h"
+#include "domains/systems/all_enum_values.h"
 #include "domains/systems/cata_variant.h"
 #include "domains/systems/color.h"
 #include "domains/systems/coordinates.h"
 #include "domains/systems/debug.h"
 #include "domains/systems/display.h"
+#include "domains/systems/enum_conversions.h"
 #include "domains/systems/enums.h"
 #include "domains/systems/game_constants.h"
 #include "domains/systems/input_enums.h"
@@ -38,6 +40,7 @@
 #include "domains/worldgen/overmap.h"
 #include "domains/worldgen/overmap_types.h"
 #include "domains/worldgen/overmap_ui.h"
+#include "legacy_frontends/output.h"
 #include "domains/worldgen/weather_type.h"
 #include "game.h"
 #include "imgui/imgui.h"
@@ -46,6 +49,7 @@
 #include "legacy_frontends/legacy_world_globals.h"
 #include "legacy_frontends/sdl/sdltiles.h"
 #include "legacy_frontends/uistate.h"
+#include "sim/world/world_runtime.h"
 
 namespace
 {

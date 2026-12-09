@@ -230,22 +230,6 @@ item &temp_crafting_inventory::add_pseudo_item( const item &it )
     }
 }
 
-void temp_crafting_inventory::add_pseudo_source( const itype_id &id, const std::string &source )
-{
-    pseudo_source_names[id].insert( source );
-}
-
-const std::set<std::string> &temp_crafting_inventory::pseudo_sources( const item &it ) const
-{
-    static const std::set<std::string> none;
-    const auto pseudo = pseudo_items.find( it.typeId() );
-    if( pseudo == pseudo_items.end() || pseudo->second != &it ) {
-        return none;
-    }
-    const auto found = pseudo_source_names.find( it.typeId() );
-    return found == pseudo_source_names.end() ? none : found->second;
-}
-
 void temp_crafting_inventory::add_all_ref( const read_only_visitable &v )
 {
     v.visit_items( [&]( item * it, item * ) {
@@ -381,7 +365,7 @@ void add_furniture_pseudo_items( temp_crafting_inventory &inv, map &m, const tri
     const bool using_ammotype = fo.has_flag( ter_furn_flag::TFLAG_AMMOTYPE_RELOAD );
     for( const itype *ammo : fo.crafting_ammo_item_types() ) {
         // NOTE: This only works if the pseudo item has a MAGAZINE pocket, not a MAGAZINE_WELL!
-        const itype_id ammo_id = ammo->get_id();
+        itype_id ammo_id = ammo->get_id();
         // Some furniture can consume more than one item type.
         // This might be redundant now that we iterate over the ammotypes.
         const int amount = using_ammotype ?

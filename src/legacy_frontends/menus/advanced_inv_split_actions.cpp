@@ -9,12 +9,14 @@
 #include "activities/activity_actor_definitions.h"
 #include "activities/player_activity.h"
 #include "avatar.h"
+#include "domains/character/char_combat_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/pimpl.h"
 #include "domains/items/advanced_inv_area.h"
 #include "domains/items/advanced_inv_listitem.h"
 #include "domains/items/auto_pickup.h"
 #include "domains/items/item_display_ops.h"
+#include "domains/items/item_combat_ops.h"
 #include "domains/items/item_location.h"
 #include "domains/items/item_move.h"
 #include "domains/items/item_pockets_ops.h"
@@ -42,6 +44,7 @@
 #include "legacy_frontends/menus/ui_iteminfo.h"
 #include "legacy_frontends/menus/ui_manager.h"
 #include "legacy_frontends/output.h"
+#include "legacy_frontends/output_ui.h"
 #include "legacy_frontends/uistate.h"
 #include "domains/map/map.h"
 #include "session/multiplayer/mp_client_conn.h"
@@ -276,7 +279,7 @@ bool advanced_inventory::validate_move_item_container( const advanced_inv_listit
     }
     ret_val<void> can_contain = ccb::domains::items::can_contain( *( dpane.container ), it_copy );
     if( can_contain.success() ) {
-        can_contain = dpane.container.parents_can_contain_recursive( &it_copy );
+        can_contain = dpane.container.parents_can_contain_recursive( const_cast<item *>( &it_copy ) );
     }
     if( can_contain.success() ) {
         return true;

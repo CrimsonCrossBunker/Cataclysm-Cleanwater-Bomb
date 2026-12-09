@@ -18,7 +18,9 @@
 #include "domains/systems/flexbuffer_json.h"
 #include "domains/map/map_storage_context.h"
 #include "domains/savegame/savegame.h"
+#include "domains/systems/std_hash_fs_path.h"
 #include "domains/map/submap.h"
+#include "domains/game/worldfactory.h"
 #include "domains/systems/zzip.h"
 
 namespace

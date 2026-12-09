@@ -46,6 +46,16 @@ void reset_preset_options( WORLD *world )
 }
 
 struct worldgen_basic_state {
+    worldgen_basic_state(
+        worldfactory &wf_, WORLD *world_, catacurses::window w_confirmation_,
+        ui_adaptor &ui_, const point &namebar_pos_, input_context &ctxt_ )
+        : wf( wf_ ),
+          world( world_ ),
+          w_confirmation( std::move( w_confirmation_ ) ),
+          ui( ui_ ),
+          namebar_pos( namebar_pos_ ),
+          ctxt( ctxt_ ) {}
+
     worldfactory &wf;
     WORLD *world;
     catacurses::window w_confirmation;
@@ -164,7 +174,8 @@ void draw_worldgen_basic_screen( worldgen_basic_state &s )
                                         colorize( s.ctxt.get_desc( action, 1U ), acc_clr2 ),
                                         colorize( "][", acc_clr ), label, colorize( "]", acc_clr ) );
             const point pos( x - utf8_width( btn_txt, true ) / 2, y );
-            print_colored_text( s.w_confirmation, pos, base_clr, base_clr, btn_txt );
+            nc_color cur_clr = base_clr;
+            print_colored_text( s.w_confirmation, pos, cur_clr, base_clr, btn_txt );
             s.btn_map.emplace( opt_num++,
                                inclusive_rectangle<point>( pos, pos + point( utf8_width( btn_txt, true ), 0 ) ) );
         };

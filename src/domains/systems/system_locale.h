@@ -19,6 +19,9 @@ std::optional<std::string> Language( const options_manager *opts = nullptr );
 // Returns std::nullopt if detection fails
 std::optional<bool> UseMetricSystem();
 
+// Apply the global C++ locale matching the selected USE_LANG option value.
+void apply_global_locale( const std::string &lang );
+
 } // namespace SystemLocale
 
 #endif // CATA_SRC_SYSTEM_LANGUAGE_H

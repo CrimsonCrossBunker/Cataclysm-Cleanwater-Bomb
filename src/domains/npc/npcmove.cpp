@@ -619,7 +619,7 @@ ccb::sim::creatures::NpcPerceptionSnapshot make_early_npc_snapshot(
     return snap;
 }
 
-bool try_handle_npc_early_move_plan( npc &who, const item_location &held,
+bool try_handle_npc_early_move_plan( npc &who, item_location &held,
                                      ccb::sim::creatures::NpcPerceptionSnapshot &early_snap )
 {
     const auto early_plan = ccb::sim::creatures::plan_npc_early_turn( early_snap );
@@ -638,7 +638,7 @@ bool try_handle_npc_early_move_plan( npc &who, const item_location &held,
     who.act_on_danger_assessment();
     early_snap.activity_yieldable_forage =
         who.mind().activity.id() == ACT_FORAGE || who.mind().activity.id() == ACT_HARVEST;
-    early_snap.danger = who.ai_cache.danger;
+    early_snap.danger = who.get_ai_danger();
     early_snap.danger_very_low_threshold = NPC_DANGER_VERY_LOW;
     early_snap.holding_armed_explosive = false;
     const auto post_danger_plan = ccb::sim::creatures::plan_npc_early_turn( early_snap );

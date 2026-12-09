@@ -25,6 +25,7 @@
 #include "legacy_frontends/menus/ui_manager.h"
 #include "legacy_frontends/menus/ui_profile.h"
 #include "legacy_frontends/output.h"
+#include "legacy_frontends/output_ui.h"
 #include "legacy_frontends/sdl/sdltiles.h"
 
 #if defined(TILES)
@@ -34,7 +35,8 @@
 namespace
 {
 #if defined(TILES)
-void reload_tileset_context( std::unique_ptr<cata_tiles> &ctx, const std::string &option_name,
+template<typename TilesPtr>
+void reload_tileset_context( TilesPtr &ctx, const std::string &option_name,
                              const char *fail_msg, bool terrain )
 {
     try {
@@ -215,7 +217,7 @@ void finalize_options_changes( options_show_state &state )
     }
 
     if( flags.lang_changed ) {
-        update_global_locale();
+        SystemLocale::apply_global_locale( state.mgr.get_option<std::string>( "USE_LANG" ) );
         set_language_from_options();
     }
     calendar::set_eternal_season( state.mgr.get_option<bool>( "ETERNAL_SEASON" ) );

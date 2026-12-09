@@ -176,6 +176,7 @@ void npc::worker_downtime()
         } else {
             chair_pos = std::nullopt;
         }
+    }
     if( !is_mounted() ) {
         cata_assert( rt->overmaps() != nullptr );
         overmapbuffer &omb = *rt->overmaps();

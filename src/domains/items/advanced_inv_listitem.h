@@ -69,6 +69,11 @@ class advanced_inv_listitem
          */
         const item_category *cat;
         /**
+         * Precomputed sort keys populated when sorting pane items.
+         */
+        double sort_value = 0.0;
+        std::string sort_ammo_name;
+        /**
          * Is the item stored in a vehicle?
          */
         bool from_vehicle = false;

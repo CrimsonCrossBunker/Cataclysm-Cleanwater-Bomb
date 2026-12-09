@@ -33,6 +33,7 @@
 #include "domains/systems/translations.h"
 #include "domains/systems/type_id.h"
 #include "domains/vehicles/vehicle.h"
+#include "legacy_frontends/output_ui.h"
 #include "domains/vehicles/vehicle_kinematics.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/worldgen/mapgen_parameter.h"
@@ -53,6 +54,7 @@
 #ifdef TILES
     #include "domains/systems/cached_options.h"
     #include "legacy_frontends/sdl/cata_tiles.h"
+    #include "legacy_frontends/sdl/sdltiles.h"
 #endif
 
 namespace

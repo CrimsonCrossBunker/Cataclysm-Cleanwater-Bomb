@@ -90,7 +90,7 @@ void reconcile_grid_submap_items( map &m, const int mapsize, const bool zlevels,
     for( int gridx = 0; gridx < mapsize; gridx++ ) {
         for( int gridy = 0; gridy < mapsize; gridy++ ) {
             for( int gridz = zmin; gridz <= zmax; gridz++ ) {
-                submap *const sm = m.get_submap_at_grid( { gridx, gridy, gridz } );
+                submap *const sm = m.get_submap_at_grid( tripoint_rel_sm{ gridx, gridy, gridz } );
                 if( sm == nullptr || sm->is_uniform() ) {
                     continue;
                 }
@@ -117,7 +117,7 @@ void cleanup_loaded_submap_vehicles(
     for( auto iter = veh_vec.begin(); iter != veh_vec.end(); ) {
         vehicle *veh = iter->get();
         if( veh->part_count() > 0 ) {
-            veh->sm_pos = abs_sub.xy() + tripoint_rel_sm{ m.rebase_rel( grid ), z };
+            veh->sm_pos = abs_sub.xy() + tripoint_rel_sm{ rebase_rel( grid ), z };
             veh->bind_world( m.world() );
             ++iter;
             if( main_inbounds ) {

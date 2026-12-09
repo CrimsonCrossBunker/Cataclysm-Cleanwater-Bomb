@@ -198,9 +198,10 @@ std::string build_monster_debug_summary( const monster &critter )
     if( Creature *summoner = critter.get_summoner() ) {
         data << string_format( _( "Summoned by: %s" ), summoner->disp_name() ) << std::endl;
     }
-    if( critter.get_summon_time() != calendar::turn_zero ) {
+    if( const time_point summon_t = const_cast<monster &>( critter ).get_summon_time();
+        summon_t != calendar::turn_zero ) {
         data << string_format( _( "Expires in: %s" ),
-                               to_string( critter.get_summon_time() - calendar::turn ) ) << std::endl;
+                               to_string( summon_t - calendar::turn ) ) << std::endl;
     }
     data << string_format( _( "Faction: %s" ), critter.get_monster_faction().id().str() ) << std::endl;
     data << string_format( _( "HP(max): %d (%d)" ), critter.get_hp(),

@@ -251,6 +251,12 @@ class zzip
         std::vector<entry_layout> get_layout() const;
 
     private:
+        static bool write_entry_to_zzip_with_resize(
+            zzip &zip, const std::string &file_relative_path,
+            const mmap_file &file, size_t content_end,
+            uint64_t total_file_size, size_t input_consumed,
+            size_t bytes_written, size_t kFixedSizeOverhead,
+            size_t &compressed_size );
         JsonObject copy_footer() const;
         size_t ensure_capacity_for( size_t bytes );
         size_t write_file_at( std::string_view filename, std::string_view content, size_t offset,

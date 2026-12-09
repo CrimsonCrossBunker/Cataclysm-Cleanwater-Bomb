@@ -58,6 +58,7 @@ constexpr float FURN_QUAD_HEIGHT = 1.2f;
 constexpr float PANEL_HEIGHT = 1.4f;
 constexpr float PANEL_THICK = 0.1f;
 constexpr float FENCE_HEIGHT = 1.5f;
+constexpr float CREATURE_BASE_HEIGHT = 1.8f;
 constexpr float CHARACTER_SIZE_SCALE = 0.85f;
 constexpr float ITEM_HEIGHT = 0.5f;
 

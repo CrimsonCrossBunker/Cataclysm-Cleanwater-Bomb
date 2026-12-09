@@ -20,7 +20,6 @@
 #include "domains/systems/color_grading_mask.h"
 #include "domains/systems/hsv_color.h"
 #include "domains/systems/weighted_list.h"
-#include "legacy_frontends/sdl/sdl_renderer_recovery.h"
 #include "legacy_frontends/sdl/sdl_wrappers.h"
 #include "legacy_frontends/sdl/smooth_lighting.h"
 #include "legacy_frontends/sdl/tile_category.h"

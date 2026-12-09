@@ -47,6 +47,17 @@ struct mod_tab {
 };
 
 struct modselection_state {
+    modselection_state(
+        worldfactory &wf_, const catacurses::window &win_,
+        std::vector<mod_id> &active_mod_order_, bool with_tabs_,
+        input_context &ctxt_, ui_adaptor &ui_ )
+        : wf( wf_ ),
+          win( win_ ),
+          active_mod_order( active_mod_order_ ),
+          with_tabs( with_tabs_ ),
+          ctxt( ctxt_ ),
+          ui( ui_ ) {}
+
     worldfactory &wf;
     const catacurses::window &win;
     std::vector<mod_id> &active_mod_order;
@@ -54,7 +65,7 @@ struct modselection_state {
     input_context &ctxt;
     ui_adaptor &ui;
 
-    point filter_pos;
+    point filter_pos = point::zero;
     int filter_view_len = 0;
     std::string current_filter = "init me!";
     std::unique_ptr<string_input_popup> fpopup;

@@ -113,7 +113,6 @@ static const damage_type_id damage_bash( "bash" );
 static const damage_type_id damage_cut( "cut" );
 static const damage_type_id damage_stab( "stab" );
 static const itype_id itype_disassembly( "disassembly" );
-static const flag_id flag_FROZEN( "FROZEN" );
 static const quality_id qual_BUTCHER( "BUTCHER" );
 static const quality_id qual_CUT_FINE( "CUT_FINE" );
 static const quality_id qual_PRY( "PRY" );

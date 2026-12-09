@@ -83,14 +83,14 @@ class recipe_result_info_cache
         item_info_data get_result_data( const recipe *rec, int batch_size,
                                         int &scroll_pos, int panel_width,
                                         bool full_info = true ) {
-            if( lang_version == detail::get_current_language_version()
+            if( lang_version == ::detail::get_current_language_version()
                 && rec == last_recipe && rec != nullptr
                 && panel_width == last_panel_width
                 && batch_size == cached_batch_size
                 && full_info == cached_full_info ) {
                 return item_info_data( "", "", info, {}, scroll_pos );
             }
-            lang_version = detail::get_current_language_version();
+            lang_version = ::detail::get_current_language_version();
             last_recipe = rec;
             last_panel_width = panel_width;
             cached_batch_size = batch_size;

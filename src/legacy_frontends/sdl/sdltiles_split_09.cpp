@@ -19,11 +19,13 @@
 #include "domains/systems/catacharset.h"
 #include "domains/systems/options.h"
 #include "game.h"
+#include "legacy_frontends/curses/cursesport.h"
 #include "legacy_frontends/game_windows.h"
 #include "legacy_frontends/input/input.h"
 #include "legacy_frontends/input/input_context.h"
 #include "legacy_frontends/input/input_wait.h"
 #include "legacy_frontends/menus/ui_manager.h"
+#include "legacy_frontends/output.h"
 #include "legacy_frontends/sdl/cata_tiles.h"
 #include "legacy_frontends/sdl/sdl_gamepad.h"
 #include "session/dev_bridge.h"
@@ -412,7 +414,7 @@ int sdl_keysym_to_curses( const CataKeysym &keysym )
     if( keysym.sym == SDLK_TAB ) {
         return ( keysym.mod & KMOD_SHIFT ) ? KEY_BTAB : '\t';
     }
-    static constexpr std::array<std::pair<SDL_Keycode, int>, 29> k_curses_map = {{
+    static constexpr std::array<std::pair<SDL_Keycode, int>, 30> k_curses_map = {{
         { SDLK_KP_ENTER, KEY_ENTER }, { SDLK_RETURN, '\n' }, { SDLK_RETURN2, '\n' },
         { SDLK_BACKSPACE, KEY_BACKSPACE }, { SDLK_KP_BACKSPACE, KEY_BACKSPACE },
         { SDLK_DELETE, KEY_DC }, { SDLK_ESCAPE, KEY_ESCAPE },
