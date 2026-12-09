@@ -817,7 +817,8 @@ Black bears (including cubs), bats, chipmunks and groundhogs use `HIBERNATES`.
 Reptiles, amphibians, fish, mollusks and arthropods use cold-blooded behaviour;
 `WARM` overrides it. Hallucinations and fiery monsters are exempt.
 
-Flesh and plant-tissue zombies cool gradually, with a size-dependent two-hour thermal time
+Zombies cool gradually regardless of their material, including bone-armored and
+plant-tissue forms, with a size-dependent two-hour thermal time
 constant, multiplied by four under shelter. Below 0 degrees C body temperature
 they lose 25% movement speed and sight range. At -8 degrees C they cannot move
 or attack, have no dodge, and stop tracking sounds. At -15 degrees C their flesh
@@ -870,9 +871,11 @@ cache. Ambient and directly placed monsters initialize with the same bounded
 world-weather history as reloaded monsters instead of starting at 20 degrees C in midwinter.
 Saved `weather_body_temperature_c`, `last_weather_update` and
 `weather_exposure_initialized` fields are optional for older saves. The optional
-`weather_exposure_version` marker permits a one-time catch-up for plant zombies
-that older builds excluded from cooling and saved at the default 20 degrees C.
-Flesh and plant-tissue zombies share the cooling model. Evolution preserves body
+`weather_exposure_version` marker permits a one-time catch-up for zombies
+that older material filters excluded from cooling and saved at the default 20 degrees C.
+Bone-armored zombies, howling waifs and plant-tissue zombies share the same
+cooling model as other zombies. The shared action check and shriek attack also
+reject frozen or dormant monsters. Evolution preserves body
 temperature and freezing, including offspring created by splitting upgrades;
 fire and coldproof exemptions still apply. Missing initialization markers trigger
 a one-time catch-up on load, including saves made

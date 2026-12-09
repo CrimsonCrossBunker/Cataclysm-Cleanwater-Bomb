@@ -1604,7 +1604,7 @@ int monster::get_swim_mod() const
 
 bool monster::can_act() const
 {
-    return moves > 0 &&
+    return moves > 0 && !is_weather_frozen() && !is_weather_dormant() &&
            ( effects->empty() ||
              ( !has_effect( effect_stunned ) && !has_effect( effect_psi_stunned ) &&
                !has_effect( effect_downed ) && !has_effect( effect_webbed ) ) );
@@ -3523,8 +3523,7 @@ void monster::update_weather_exposure( bool force )
     map &here = get_map();
     const bool exempt = is_hallucination() || has_flag( mon_flag_FIREY ) ||
                         has_flag( mon_flag_COLDPROOF.id() );
-    const bool undead = !exempt && in_species( species_ZOMBIE ) &&
-                        ( made_of_any( Creature::cmat_fleshnveg ) || is_weather_frozen() );
+    const bool undead = !exempt && in_species( species_ZOMBIE );
     const bool ectotherm = !exempt && !in_species( species_ZOMBIE ) && !is_warm() &&
                            ( has_flag( mon_flag_COLD_BLOODED.id() ) || has_flag( mon_flag_ARTHROPOD_BLOOD ) );
     const bool sheltered = !here.is_outside( pos_bub() );
@@ -4672,7 +4671,7 @@ bool monster::is_nemesis() const
 
 void monster::init_from_item( item &itm )
 {
-    if( itm.is_corpse() && in_species( species_ZOMBIE ) && made_of_any( Creature::cmat_fleshnveg ) &&
+    if( itm.is_corpse() && in_species( species_ZOMBIE ) &&
         !is_hallucination() && !has_flag( mon_flag_FIREY ) && !has_flag( mon_flag_COLDPROOF.id() ) &&
         itm.temperature > units::from_kelvin( 0 ) ) {
         weather_body_temperature_c = units::to_celsius( itm.temperature );

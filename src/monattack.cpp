@@ -586,6 +586,9 @@ bool mattack::browse( monster *z )
 
 bool mattack::shriek( monster *z )
 {
+    if( !z->can_act() ) {
+        return false;
+    }
     const map &here = get_map();
 
     Creature *target = z->attack_target();
