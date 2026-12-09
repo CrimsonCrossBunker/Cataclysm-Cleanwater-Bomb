@@ -404,7 +404,16 @@ TEST_CASE( "rm13_external_power_activation_does_not_require_a_battery",
     REQUIRE( worn.has_value() );
     item &worn_armor = **worn;
     Messages::clear_messages();
-    you.invoke_item( &worn_armor, rebreather ? "transform" : "effect_on_conditions" );
+    std::string method = "transform";
+    if( !rebreather ) {
+        for( const auto &[key, fn] : worn_armor.type->use_methods ) {
+            if( key != "transform" ) {
+                method = key;
+                break;
+            }
+        }
+    }
+    you.invoke_item( &worn_armor, method );
     CHECK( worn_armor.active );
     CHECK( worn_armor.typeId() ==
            ( rebreather ? itype_rm13_armor_rebreather_on : itype_rm13_armor_on ) );

@@ -86,7 +86,7 @@ if (BUILD_TESTING)
         # ctest -C RelWithDebInfo -j 2 -V -L ^gha$
         if (CATA_TEST_SUITE STREQUAL "all")
             list(APPEND _n 1 2)
-            list(APPEND _args "[slow] ~starting_items" "~[slow] ~[.],starting_items")
+            list(APPEND _args "[slow]" "~[slow] ~[.]")
             foreach(n args IN ZIP_LISTS _n _args)
                 add_test(NAME cata.tiles.gha-${n}
                         COMMAND cata_test-tiles --min-duration 20 --use-colour yes --rng-seed time
