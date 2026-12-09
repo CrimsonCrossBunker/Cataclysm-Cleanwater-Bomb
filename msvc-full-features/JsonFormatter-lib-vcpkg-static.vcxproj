@@ -118,11 +118,11 @@
     </ClCompile>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ClInclude Include="..\src\messages.h" />
+    <ClInclude Include="..\src\domains\systems\messages.h" />
     <ClInclude Include="..\tools\format\*.h" />
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="..\src\messages.cpp" />
+    <ClCompile Include="..\src\domains\systems\messages.cpp" />
     <ClCompile Include="..\tools\format\*.cpp" Exclude="..\tools\format\format_main.cpp" />
   </ItemGroup>
   <ItemGroup>

@@ -12,7 +12,7 @@
 #include <cstddef>
 #include <string>
 
-#include "../../src/text_style_check.h"
+#include "../../src/domains/systems/text_style_check.h"
 #include "StringLiteralIterator.h"
 
 namespace clang

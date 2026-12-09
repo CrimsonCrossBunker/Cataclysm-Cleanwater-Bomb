@@ -61,6 +61,7 @@
   <ItemGroup>
     <ClInclude Include="..\src\third-party\imgui\imconfig.h" />
     <ClInclude Include="..\src\third-party\imgui\imgui.h" />
+    <ClInclude Include="..\src\third-party\imgui\imgui_freetype.h" />
     <ClInclude Include="..\src\third-party\imgui\imgui_impl_sdl3.h">
       <ExcludedFromBuild Condition="!$(_UseSDL3)">true</ExcludedFromBuild>
     </ClInclude>
@@ -72,9 +73,6 @@
     <ClInclude Include="..\src\third-party\imgui\imgui_stdlib.h" />
     <ClInclude Include="..\src\third-party\imgui\imstb_textedit.h" />
     <ClInclude Include="..\src\third-party\imgui\imstb_truetype.h" />
-    <ClInclude Include="..\src\third-party\imtui\imtui-impl-ncurses.h" />
-    <ClInclude Include="..\src\third-party\imtui\imtui-impl-text.h" />
-    <ClInclude Include="..\src\third-party\imtui\imtui.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\src\third-party\imgui\imgui.cpp" />
@@ -90,17 +88,6 @@
     <ClCompile Include="..\src\third-party\imgui\imgui_stdlib.cpp" />
     <ClCompile Include="..\src\third-party\imgui\imgui_tables.cpp" />
     <ClCompile Include="..\src\third-party\imgui\imgui_widgets.cpp" />
-    <ClCompile Include="..\src\third-party\imtui\imtui-impl-ncurses.cpp">
-      <ExcludedFromBuild Condition="!$(Configuration.Contains(NoTiles))">true</ExcludedFromBuild>
-      <!-- Headless (the *-NoTilesHeadless configs) replaces the ncurses platform
-           layer with the in-memory shim in src/platform_headless.cpp, so exclude
-           the real one. Configuration is an intrinsic property, so this works
-           even though this ItemGroup precedes the Cataclysm-common.props import. -->
-      <ExcludedFromBuild Condition="$(Configuration.Contains(Headless))">true</ExcludedFromBuild>
-    </ClCompile>
-    <ClCompile Include="..\src\third-party\imtui\imtui-impl-text.cpp">
-      <ExcludedFromBuild Condition="!$(Configuration.Contains(NoTiles))">true</ExcludedFromBuild>
-    </ClCompile>
   </ItemGroup>
   <PropertyGroup Label="Globals">
     <VCProjectVersion>16.0</VCProjectVersion>
