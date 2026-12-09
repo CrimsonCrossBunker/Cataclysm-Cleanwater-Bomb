@@ -558,18 +558,25 @@ struct ordered_mission_phase {
     talk_effect_t actions;
     ccb::domains::registries::MissionPhaseHandlers handlers;
 };
-static std::vector<ordered_mission_phase> staged_mission_actions;
+
+static std::vector<ordered_mission_phase> &staged_mission_actions_store()
+{
+    static std::vector<ordered_mission_phase> *const storage =
+        new std::vector<ordered_mission_phase>();
+    return *storage;
+}
 
 std::size_t ccb::domains::registries::stage_mission_actions( talk_effect_t actions,
         MissionPhaseHandlers handlers )
 {
-    staged_mission_actions.push_back( { std::move( actions ), std::move( handlers ) } );
-    return staged_mission_actions.size() - 1;
+    std::vector<ordered_mission_phase> &storage = staged_mission_actions_store();
+    storage.push_back( { std::move( actions ), std::move( handlers ) } );
+    return storage.size() - 1;
 }
 
 void ccb::domains::registries::clear_staged_mission_actions()
 {
-    staged_mission_actions.clear();
+    staged_mission_actions_store().clear();
 }
 
 bool mission_type::parse_funcs( const JsonObject &jo, std::string_view src,
@@ -619,7 +626,8 @@ bool mission_type::parse_funcs( const JsonObject &jo, std::string_view src,
         if( actions->has_source_file() ) {
             actions->throw_error( "mission action metadata is reserved for ordered Lua definitions" );
         }
-        const ordered_mission_phase &staged = staged_mission_actions.at( actions->get_uint64() );
+        const ordered_mission_phase &staged =
+            staged_mission_actions_store().at( actions->get_uint64() );
         auto effect = staged.actions.effects.begin();
         for( const auto &[index, handler] : staged.handlers ) {
             const auto before = staged.actions.effects.begin() + index;

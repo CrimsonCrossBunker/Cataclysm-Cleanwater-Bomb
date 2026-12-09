@@ -17,9 +17,11 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <numeric>
 #include <optional>
+#include <queue>
 #include <set>
 #include <utility>
 
@@ -64,6 +66,7 @@
 #include "domains/systems/translation.h"
 #include "domains/systems/translations.h"
 #include "domains/vehicles/veh_type.h"
+#include "domains/vehicles/vehicle_drivetrain.h"
 #include "domains/vehicles/vehicle_palette.h"
 #include "domains/vehicles/vehicle_selector.h"
 #include "domains/worldgen/weather.h"
@@ -253,25 +256,52 @@ units::power ccb::domains::vehicles::fuel::part_vpower_w( const vehicle &veh_sel
     return pwr;
 }
 
+namespace
+{
+int64_t battery_fuel_left( const vehicle &veh_self, map &here,
+                           const std::function<bool( const vehicle_part & )> &filter )
+{
+    int64_t fl = 0;
+    for( const auto &pair :
+         ccb::domains::vehicles::power_grid::search_connected_vehicles( veh_self, here ) ) {
+        for( const int part_idx : pair.first->batteries ) {
+            const vehicle_part &vp = pair.first->parts[part_idx];
+            if( vp.ammo_current() == fuel_type_battery && filter( vp ) ) {
+                fl += vp.ammo_remaining() * ( 1.0f - pair.second );
+            }
+        }
+    }
+    return fl;
+}
+
+int64_t muscle_fuel_left( const vehicle &veh_self, map &here )
+{
+    Character *driver = veh_self.get_driver( here );
+    const optional_vpart_position vp_at = driver && !driver->is_dead_state() ?
+                                        here.veh_at( driver->pos_bub() ) : optional_vpart_position();
+    const int p = vp_at && &vp_at->vehicle() == &veh_self ?
+                  veh_self.avail_part_with_feature( vp_at->part_index(), VPFLAG_ENGINE ) : -1;
+    if( p < 0 ) {
+        return 0;
+    }
+    const vehicle_part &vp = veh_self.parts[p];
+    const vpart_info &vpi = vp.info();
+    if( !vp.enabled || vpi.fuel_type != fuel_type_muscle ) {
+        return 0;
+    }
+    return ( ( vpi.has_flag( "MUSCLE_LEGS" ) && driver->get_working_leg_count() >= 2 ) ||
+             ( vpi.has_flag( "MUSCLE_ARMS" ) &&
+               ccb::domains::character::has_two_arms_lifting( *driver ) ) ) ? 10 : 0;
+}
+} // namespace
+
 int64_t vehicle::fuel_left( map &here, const itype_id &ftype,
                             const std::function<bool( const vehicle_part & )> &filter ) const
 {
-    int64_t fl = 0;
     if( ftype == fuel_type_battery ) {
-        for( const std::pair<const vehicle *const, float> &pair : ccb::domains::vehicles::power_grid::search_connected_vehicles( *this,  here ) ) {
-            const vehicle &veh = *pair.first;
-            const float loss = pair.second;
-            for( const int part_idx : veh.batteries ) {
-                const vehicle_part &vp = veh.parts[part_idx];
-                if( vp.ammo_current() != fuel_type_battery || !filter( vp ) ) {
-                    continue;
-                }
-                fl += vp.ammo_remaining( ) * ( 1.0f - loss );
-            }
-        }
-        return fl;
+        return battery_fuel_left( *this, here, filter );
     }
-
+    int64_t fl = 0;
     for( const int i : fuel_containers ) {
         const vehicle_part &part = parts[i];
         if( part.ammo_current() != ftype ||
@@ -281,32 +311,11 @@ int64_t vehicle::fuel_left( map &here, const itype_id &ftype,
             part.has_flag( vp_flag::carried_flag ) ) {
             continue;
         }
-        fl += part.ammo_remaining( );
+        fl += part.ammo_remaining();
     }
-
     //muscle engines have infinite fuel
     if( ftype == fuel_type_muscle ) {
-        Character *driver = get_driver( here );
-        if( !driver || driver->is_dead_state() ) {
-            return fl;
-        }
-        const optional_vpart_position vp = here.veh_at( driver->pos_bub() );
-
-        //if the engine in the tile is a muscle engine, and someone is ready to control this vehicle
-        if( vp && &vp->vehicle() == this ) {
-            const int p = avail_part_with_feature( vp->part_index(), VPFLAG_ENGINE );
-            if( p >= 0 ) {
-                const vehicle_part &vp = parts[p];
-                const vpart_info &vpi = vp.info();
-                if( vp.enabled && vpi.fuel_type == fuel_type_muscle ) {
-                    // intact limbs allow using muscle engines from working
-                    if( ( vpi.has_flag( "MUSCLE_LEGS" ) && driver->get_working_leg_count() >= 2 ) ||
-                        ( vpi.has_flag( "MUSCLE_ARMS" ) && ccb::domains::character::has_two_arms_lifting( *(driver) ) ) ) {
-                        fl += 10;
-                    }
-                }
-            }
-        }
+        fl += muscle_fuel_left( *this, here );
         // As do any other engine flagged as perpetual
     } else if( item( ftype ).has_flag( flag_PERPETUAL ) ) {
         fl += 10;
@@ -446,33 +455,7 @@ int ccb::domains::vehicles::fuel::consumption_per_hour( const vehicle &veh_self,
 
 units::power ccb::domains::vehicles::kinematics::total_power( const vehicle &veh_self,  map &here, const bool fueled, const bool safe )
 {
-    units::power pwr = 0_W;
-    int count = 0;
-
-    for( const int p : veh_self.engines ) {
-        const vehicle_part &vp = veh_self.parts[p];
-        if( ccb::domains::vehicles::fuel::is_engine_on( veh_self,  vp ) && ( !fueled || ccb::domains::vehicles::fuel::engine_fuel_left( veh_self,  here, vp ) ) ) {
-            int m2c = safe ? vp.info().engine_info->m2c : 100;
-            if( vp.has_fault_flag( "REDUCE_ENG_POWER" ) ) {
-                m2c *= 0.6;
-            }
-            pwr += ccb::domains::vehicles::fuel::part_vpower_w( veh_self,  here, vp ) * m2c / 100;
-            count++;
-        }
-    }
-
-    for( const int p : veh_self.alternators ) {
-        const vehicle_part &vp = veh_self.parts[p];
-        if( ccb::domains::vehicles::fuel::is_alternator_on( veh_self,  here, vp ) ) {
-            pwr += ccb::domains::vehicles::fuel::part_vpower_w( veh_self,  here, vp ); // alternators have negative power
-        }
-    }
-    pwr = std::max( 0_W, pwr );
-
-    if( count > 1 ) {
-        pwr = pwr * 4 / ( 4 + count - 1 );
-    }
-    return pwr;
+    return veh_self.total_power_at_altitude( here, fueled, safe, veh_self.operating_altitude( here ) );
 }
 
 units::power ccb::domains::vehicles::fuel::engine_fuel_usage( const vehicle &veh_self,  const vehicle_part &vp )
@@ -518,69 +501,93 @@ units::energy ccb::domains::vehicles::fuel::drain_energy( vehicle &veh_self,  co
     return drained;
 }
 
-void ccb::domains::vehicles::fuel::consume_fuel( vehicle &veh_self,  map &here, int load, bool idling )
+namespace
 {
-    double st = ccb::domains::vehicles::kinematics::strain( veh_self,  here );
-    for( const auto &fuel_pr : veh_self.fuel_usage() ) {
-        const itype_id &ft = fuel_pr.first;
-        if( idling && ft == fuel_type_battery ) {
+
+std::map<itype_id, units::power> compute_consume_fuel_demand( const vehicle &veh_self, map &here,
+        int load, bool idling, double strain_now )
+{
+    std::map<itype_id, units::power> demand;
+    const bool flying = veh_self.is_flying_in_air() || veh_self.requested_z_change > 0;
+    const bool afloat = !flying && veh_self.is_watercraft();
+    const double speed = std::abs( veh_self.velocity ) * 0.0044704;
+    std::optional<double> liquid_duty;
+    for( const int index : veh_self.engines ) {
+        const vehicle_part &part = veh_self.parts[index];
+        const itype_id fuel = part.fuel_current();
+        if( !ccb::domains::vehicles::fuel::is_engine_on( veh_self, part ) ||
+            ccb::domains::vehicles::fuel::is_perpetual_type( veh_self, part ) ||
+            ( idling && fuel == fuel_type_battery ) ) {
             continue;
         }
-
-        units::energy to_consume = fuel_pr.second * 1_seconds;
-        to_consume *= load * ( 1 + st * st * 100 ) / 1000;
-        auto inserted = veh_self.fuel_used_last_turn.insert( { ft, 0_J } );
-        inserted.first->second += to_consume;
-        // Only a fraction of a charge can carry over.  Unserved demand after
-        // running out of fuel must not be collected when the engine is refilled.
-        // Clamp old saved remainders too, before consuming the new fuel supply.
-        const units::energy minimum_remainder = std::min( 0_J, 1_J - ccb::domains::items::fuel_energy( item( ft ) ) );
-        units::energy remainder = std::max( veh_self.fuel_remainder[ ft ], minimum_remainder );
-        to_consume -= remainder;
-
-        if( to_consume > 0_J ) {
-            veh_self.fuel_remainder[ ft ] = std::max( ccb::domains::vehicles::fuel::drain_energy( veh_self,  ft, to_consume ) - to_consume,
-                                             minimum_remainder );
+        if( ccb::domains::vehicles::drivetrain::uses_liquid_fuel_model( part ) ) {
+            if( !ccb::domains::vehicles::fuel::engine_fuel_left( veh_self, here, part ) ) {
+                continue;
+            }
+            if( !liquid_duty ) {
+                const double available = std::max( 1.0, static_cast<double>(
+                                                       units::to_watt( ccb::domains::vehicles::kinematics::total_power( veh_self, here ) ) ) );
+                const double drag = !idling || flying ?
+                                    veh_self.propulsion_power_w( here, speed, afloat, flying ) : 0.0;
+                const double throttle = flying ? std::max( 0, veh_self.requested_z_change ) * 0.15 :
+                                        load / 1000.0;
+                liquid_duty = std::clamp( std::max( drag / available, throttle ), 0.0, 1.0 );
+            }
+            const double shaft = units::to_watt(
+                                     ccb::domains::vehicles::fuel::part_vpower_w( veh_self, here, part ) ) * *liquid_duty;
+            units::power input = units::from_watt(
+                                     ccb::domains::vehicles::drivetrain::liquid_fuel_input_w(
+                                         part, shaft, idling && !flying ? 0.0 : speed, !flying && !afloat ) );
+            input = veh_self.enchantment_cache.modify_value( enchant_vals::mod::FUEL_USAGE, input );
+            demand[fuel] += input * ( part.has_fault_flag( "DOUBLE_FUEL_CONSUMPTION" ) ? 2 : 1 );
         } else {
-            veh_self.fuel_remainder[ ft ] = -to_consume;
+            demand[fuel] += ccb::domains::vehicles::fuel::engine_fuel_usage( veh_self, part ) *
+                            ( load * ( 1 + strain_now * strain_now * 100 ) / 1000 );
         }
     }
-    // Only process muscle power and training things when moving.
-    if( idling ) {
-        return;
+    return demand;
+}
+
+bool practice_air_control_proficiencies( const vehicle &veh_self, Character &driver,
+        const character_action_guard &driver_lifetime,
+        const safe_reference<vehicle> &vehicle_lifetime )
+{
+    if( !veh_self.is_flying_in_air() ) {
+        return true;
     }
+    std::vector<proficiency_id> training;
+    for( const int index : veh_self.control_req_parts ) {
+        const auto &profs = veh_self.parts[index].info().control_air.proficiencies;
+        training.insert( training.end(), profs.begin(), profs.end() );
+    }
+    for( const proficiency_id &prof : training ) {
+        if( driver.has_proficiency( prof ) ) {
+            continue;
+        }
+        driver.practice_proficiency( prof, 1_seconds );
+        if( !driver_lifetime || !vehicle_lifetime ) {
+            return false;
+        }
+    }
+    return true;
+}
+
+void consume_fuel_driver_exercise( vehicle &veh_self, map &here, int load, double strain_now )
+{
     Character *driver = vehicle_operator( veh_self, here );
     if( !driver ) {
         return;
     }
     const character_action_guard driver_lifetime( *driver );
-    const safe_reference < vehicle > vehicle_lifetime = veh_self.get_safe_reference();
+    const safe_reference<vehicle> vehicle_lifetime = veh_self.get_safe_reference();
     bool boating = veh_self.in_deep_water;
-
-    // if engine is under load, player is actively piloting a vehicle, so train appropriate vehicle proficiency
     if( load > 0 ) {
         practice_pilot_proficiencies( *driver, boating );
-        if( !driver_lifetime || !vehicle_lifetime ) {
+        if( !driver_lifetime || !vehicle_lifetime ||
+            !practice_air_control_proficiencies( veh_self, *driver, driver_lifetime, vehicle_lifetime ) ) {
             return;
         }
-        if( veh_self.is_flying_in_air() ) {
-            std::vector < proficiency_id > training;
-            for( const int index : veh_self.control_req_parts ) {
-                const auto &proficiencies = veh_self.parts[index].info().control_air.proficiencies;
-                training.insert( training.end(), proficiencies.begin(), proficiencies.end() );
-            }
-            for( const proficiency_id &prof : training ) {
-                if( !driver->has_proficiency( prof ) ) {
-                    driver->practice_proficiency( prof, 1_seconds );
-                    if( !driver_lifetime || !vehicle_lifetime ) {
-                        return;
-                    }
-                }
-            }
-        }
     }
-
-    // Remote operation never supplies muscle power from an off-vehicle body.
     if( driver != veh_self.get_driver( here ) ) {
         return;
     }
@@ -591,53 +598,116 @@ void ccb::domains::vehicles::fuel::consume_fuel( vehicle &veh_self,  map &here, 
             veh_self.stop( here );
         }
     }
-    // we want this to update the activity level whenever we're using muscle power to move
     if( load > 0 && veh_self.fuel_left( here, fuel_type_muscle ) > 0 ) {
-        ccb::domains::character::set_activity_level( *(driver),  ACTIVE_EXERCISE );
-        //do this as a function of current load
-        // But only if the player is actually there!
-        int eff_load = load / 10;
-        int mod = 4 * st; // strain
-        const int base_staminaRegen = static_cast < int >
-                                      ( options_manager::get_option<float>( veh_self.world() != nullptr ?
-                                              veh_self.world()->options() : nullptr,
-                                              "PLAYER_BASE_STAMINA_REGEN_RATE" ) );
-        const int actual_staminaRegen = static_cast < int >( base_staminaRegen *
-            ccb::domains::character::get_cardiofit( *(driver) ) / ccb::domains::character::get_cardio_acc_base( *(driver) ) );
-        int base_burn = actual_staminaRegen - 3;
-        base_burn = std::max( eff_load / 3, base_burn );
-        //charge bionics when using muscle engine
-        // FIXME: stop initializing new items every time this runs.
-        // Can't make it static, itype can change if we quit to menu and load a different set of mods...
+        ccb::domains::character::set_activity_level( *driver, ACTIVE_EXERCISE );
+        const int eff_load = load / 10;
+        int mod = 4 * strain_now;
+        const int base_staminaRegen = static_cast<int>( options_manager::get_option<float>(
+                                          veh_self.world() != nullptr ? veh_self.world()->options() : nullptr,
+                                          "PLAYER_BASE_STAMINA_REGEN_RATE" ) );
+        const int actual_staminaRegen = static_cast<int>( base_staminaRegen *
+                                        ccb::domains::character::get_cardiofit( *driver ) /
+                                        ccb::domains::character::get_cardio_acc_base( *driver ) );
+        const int base_burn = std::max( eff_load / 3, actual_staminaRegen - 3 );
         const item muscle( fuel_type_muscle );
-        for( const bionic_id &bid : ccb::domains::character::get_bionic_fueled_with_muscle( *(driver) ) ) {
-            if( ccb::domains::character::has_active_bionic( *(driver),  bid ) ) { // active power gen
-                // more pedaling = more power
-                ccb::domains::character::mod_power_level( *(driver),  ccb::domains::items::fuel_energy( muscle ) *
-                                         bid->fuel_efficiency *
-                                         load / 1000 );
-                mod += eff_load / 5;
-            } else { // passive power gen
-                ccb::domains::character::mod_power_level( *(driver),  ccb::domains::items::fuel_energy( muscle ) *
-                                         bid->passive_fuel_efficiency *
-                                         load / 1000 );
-                mod += eff_load / 10;
-            }
+        for( const bionic_id &bid : ccb::domains::character::get_bionic_fueled_with_muscle( *driver ) ) {
+            const bool active = ccb::domains::character::has_active_bionic( *driver, bid );
+            const double ratio = active ? bid->fuel_efficiency : bid->passive_fuel_efficiency;
+            ccb::domains::character::mod_power_level( *driver,
+                    ccb::domains::items::fuel_energy( muscle ) * ratio * load / 1000 );
+            mod += eff_load / ( active ? 5 : 10 );
         }
-        // decreased stamina burn scalable with load
-        if( ccb::domains::character::has_active_bionic( *(driver),  bio_jointservo ) ) {
-            ccb::domains::character::mod_power_level( *(driver),  units::from_kilojoule( static_cast < std::int64_t >( -std::max(
-                        eff_load / 20, 1 ) ) ) );
+        if( ccb::domains::character::has_active_bionic( *driver, bio_jointservo ) ) {
+            ccb::domains::character::mod_power_level( *driver,
+                    units::from_kilojoule( static_cast<std::int64_t>( -std::max( eff_load / 20, 1 ) ) ) );
             mod -= std::max( eff_load / 5, 5 );
         }
-
         driver->mod_stamina( -( base_burn + mod ) );
-        add_msg_debug( debugmode::DF_VEHICLE, "Load: %d", load );
-        add_msg_debug( debugmode::DF_VEHICLE, "Mod: %d", mod );
-        add_msg_debug( debugmode::DF_VEHICLE, "Burn: %d", -( base_burn + mod ) );
-
-        // character is actively powering a muscle engine, so train cycling proficiency
         practice_athletic_proficiency( *driver );
+    }
+}
+
+std::pair<int, double> find_required_exhaust_part( const vehicle &veh_self, int engine )
+{
+    std::vector<int> pipes;
+    std::set<int> visited;
+    std::queue<int> pending;
+    for( int i = 0; i < veh_self.part_count(); ++i ) {
+        const vehicle_part &vp = veh_self.parts[i];
+        if( !vp.removed && !vp.is_fake && !vp.has_flag( vp_flag::carried_flag ) && vp.is_available() &&
+            vp.mount_level == veh_self.parts[engine].mount_level && vp.info().has_flag( "EXHAUST_PIPE" ) ) {
+            pipes.push_back( i );
+            if( vp.mount == veh_self.parts[engine].mount ) {
+                visited.insert( i );
+                pending.push( i );
+            }
+        }
+    }
+    int outlet = -1;
+    double attenuation = 1.0;
+    int leak = -1;
+    int leak_distance = -1;
+    while( !pending.empty() ) {
+        const int current = pending.front();
+        pending.pop();
+        const vehicle_part &vp = veh_self.parts[current];
+        const point_rel_ms from_engine = vp.mount - veh_self.parts[engine].mount;
+        const int dist = std::abs( from_engine.x() ) + std::abs( from_engine.y() );
+        if( dist > leak_distance ) {
+            leak_distance = dist;
+            leak = current;
+        }
+        for( const int muffler : veh_self.mufflers ) {
+            const vehicle_part &silencer = veh_self.parts[muffler];
+            if( !silencer.removed && !silencer.is_fake && !silencer.has_flag( vp_flag::carried_flag ) &&
+                silencer.is_available() && silencer.mount_pos3() == vp.mount_pos3() ) {
+                const double m = 1.0 - ( 1.0 - silencer.info().bonus / 100.0 ) * silencer.health_percent();
+                if( outlet < 0 || m < attenuation ) {
+                    outlet = muffler;
+                    attenuation = m;
+                }
+            }
+        }
+        for( const int next : pipes ) {
+            if( visited.count( next ) ) {
+                continue;
+            }
+            const point_rel_ms delta = veh_self.parts[next].mount - vp.mount;
+            const point a = vp.info().sub_size;
+            const point b = veh_self.parts[next].info().sub_size;
+            const int reach = veh_self.is_subtile() ? ( std::max( a.x, a.y ) + std::max( b.x, b.y ) ) / 2 : 1;
+            if( std::abs( delta.x() ) + std::abs( delta.y() ) <= reach ) {
+                visited.insert( next );
+                pending.push( next );
+            }
+        }
+    }
+    return outlet >= 0 ? std::make_pair( outlet, attenuation ) : std::make_pair( leak, 1.0 );
+}
+
+} // namespace
+
+void ccb::domains::vehicles::fuel::consume_fuel( vehicle &veh_self,  map &here, int load, bool idling )
+{
+    const double strain_now = ccb::domains::vehicles::kinematics::strain( veh_self, here );
+    for( const auto &fuel_pr : compute_consume_fuel_demand( veh_self, here, load, idling, strain_now ) ) {
+        const itype_id &ft = fuel_pr.first;
+        units::energy to_consume = fuel_pr.second * 1_seconds;
+        auto inserted = veh_self.fuel_used_last_turn.insert( { ft, 0_J } );
+        inserted.first->second += to_consume;
+        const units::energy minimum_remainder = std::min( 0_J, 1_J - ccb::domains::items::fuel_energy( item( ft ) ) );
+        units::energy remainder = std::max( veh_self.fuel_remainder[ ft ], minimum_remainder );
+        to_consume -= remainder;
+
+        if( to_consume > 0_J ) {
+            veh_self.fuel_remainder[ ft ] = std::max( ccb::domains::vehicles::fuel::drain_energy( veh_self, ft, to_consume ) - to_consume,
+                                             minimum_remainder );
+        } else {
+            veh_self.fuel_remainder[ ft ] = -to_consume;
+        }
+    }
+    if( !idling ) {
+        consume_fuel_driver_exercise( veh_self, here, load, strain_now );
     }
 }
 
@@ -673,8 +743,12 @@ bool ccb::domains::vehicles::power_grid::has_available_electric_engine( vehicle 
     return false;
 }
 
-std::pair < int, double > ccb::domains::vehicles::fuel::get_exhaust_part( const vehicle &veh_self )
+std::pair < int, double > ccb::domains::vehicles::fuel::get_exhaust_part( const vehicle &veh_self,
+        int engine )
 {
+    if( engine >= 0 && engine < veh_self.part_count() && veh_self.tags.count( "EXHAUST_REQUIRED" ) ) {
+        return find_required_exhaust_part( veh_self, engine );
+    }
     double muffle = 1.0;
     double m = 0.0;
     int exhaust_part = -1;
@@ -691,7 +765,26 @@ std::pair < int, double > ccb::domains::vehicles::fuel::get_exhaust_part( const 
 
 tripoint_bub_ms ccb::domains::vehicles::fuel::exhaust_dest( const vehicle &veh_self,  map *here, int part )
 {
+    if( veh_self.tags.count( "EXHAUST_REQUIRED" ) &&
+        ( veh_self.parts[part].info().has_flag( "EXHAUST_PIPE" ) ||
+          ( veh_self.parts[part].is_engine() &&
+            ccb::domains::vehicles::fuel::is_engine_type_combustion( veh_self, veh_self.parts[part] ) ) ) ) {
+        return veh_self.bub_part_pos( *here, veh_self.parts[part] );
+    }
     point_rel_ms p = veh_self.parts[part].mount;
+    if( veh_self.is_subtile() ) {
+        const int step = ( veh_self.velocity < 0 ? 1 : -1 ) * std::max( 1, veh_self.grid_scale );
+        for( int i = 0; i < 32; ++i ) {
+            const point_rel_ms q = ccb::domains::vehicles::topology::coord_translate( veh_self, p );
+            const tripoint_rel_ms tile_rel( q, veh_self.parts[part].mount_level );
+            if( veh_self.parts_at_world_tile( tile_rel ).empty() ) {
+                return veh_self.pos_bub( *here ) + tile_rel;
+            }
+            p.x() += step;
+        }
+        const point_rel_ms q = ccb::domains::vehicles::topology::coord_translate( veh_self, p );
+        return veh_self.pos_bub( *here ) + tripoint_rel_ms( q, veh_self.parts[part].mount_level );
+    }
     // Move back from engine/muffler until we find an open space
     while( veh_self.relative_parts.find( p ) != veh_self.relative_parts.end() ) {
         p.x() += ( veh_self.velocity < 0 ? 1 : -1 );

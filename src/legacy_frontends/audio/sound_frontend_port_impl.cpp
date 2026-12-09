@@ -381,6 +381,16 @@ class LegacySoundFrontendPort final : public ss::IAudioPresentationPort
 #endif
             return false;
         }
+        bool is_reserved_channel_fading_out( const int channel ) const override {
+#if defined(SDL_SOUND)
+            if( const std::optional<sfx::channel> ch = to_sfx_channel( channel ) ) {
+                return sound_backend::is_reserved_fading_out( *ch );
+            }
+#else
+            ( void )channel;
+#endif
+            return false;
+        }
         int set_reserved_channel_volume( const int channel, const int volume ) override {
 #if defined(SDL_SOUND)
             if( const std::optional<sfx::channel> ch = to_sfx_channel( channel ) ) {
@@ -391,6 +401,16 @@ class LegacySoundFrontendPort final : public ss::IAudioPresentationPort
             ( void )volume;
 #endif
             return 0;
+        }
+        void set_reserved_channel_playback_rate( const int channel, const float rate ) override {
+#if defined(SDL_SOUND)
+            if( const std::optional<sfx::channel> ch = to_sfx_channel( channel ) ) {
+                sound_backend::set_reserved_playback_rate( *ch, rate );
+            }
+#else
+            ( void )channel;
+            ( void )rate;
+#endif
         }
         int get_reserved_channel_volume( const int channel ) const override {
 #if defined(SDL_SOUND)

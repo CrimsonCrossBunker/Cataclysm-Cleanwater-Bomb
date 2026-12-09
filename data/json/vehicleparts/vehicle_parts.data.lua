@@ -12,6 +12,8 @@ ccb.content.define_vehicle_part {
     flags = { "NO_INSTALL_HIDDEN" },
     breaks_into = {},
     variants = { { symbols = "?", broken_symbols = "?" } },
+    hardness = 2,
+    sub_size = { 1, 1 },
 }
 
 ccb.content.define_vehicle_part {
@@ -67,6 +69,8 @@ ccb.content.define_vehicle_part {
     },
     damage_reduction = { all = 2 },
     variants = { { symbols = "H", broken_symbols = "M" } },
+    hardness = 10,
+    sub_size = { 5, 4 },
 }
 
 ccb.content.define_vehicle_part {
@@ -126,6 +130,8 @@ ccb.content.define_vehicle_part {
     },
     damage_reduction = { all = 20 },
     variants = { { symbols = "H", broken_symbols = "M" } },
+    hardness = 16,
+    sub_size = { 6, 5 },
 }
 
 -- 10 cm weld per damage quadrant to repair, 10 cm weld to install
@@ -173,6 +179,8 @@ ccb.content.define_vehicle_part {
     },
     damage_reduction = { all = 2 },
     variants = { { symbols = "-", broken_symbols = "~" } },
+    hardness = 14,
+    sub_size = { 3, 2 },
 }
 
 -- 10 cm weld per damage quadrant to repair, 30 cm weld to install
@@ -218,6 +226,8 @@ ccb.content.define_vehicle_part {
     },
     damage_reduction = { all = 3, bash = 5 },
     variants = { { symbols = "#", broken_symbols = "*" } },
+    hardness = 8,
+    sub_size = { 6, 6 },
 }
 
 -- 10 cm weld per damage quadrant to repair, 10 cm weld to install
@@ -253,6 +263,8 @@ ccb.content.define_vehicle_part {
     breaks_into = { { item = "mc_steel_chunk", count = { 0, 1 } }, { item = "scrap", count = { 3, 7 } } },
     damage_reduction = { all = 5 },
     variants = { { symbols = "^", broken_symbols = "#" } },
+    hardness = 22,
+    sub_size = { 3, 2 },
 }
 
 ccb.content.define_vehicle_part {
@@ -286,6 +298,8 @@ ccb.content.define_vehicle_part {
     breaks_into = { { item = "splinter", count = { 7, 9 } }, { item = "nail", charges = { 5, 10 } } },
     damage_reduction = { all = 4 },
     variants = { { symbols = "^", broken_symbols = "#" } },
+    hardness = 9,
+    sub_size = { 3, 2 },
 }
 
 ccb.content.define_vehicle_part {
@@ -317,6 +331,8 @@ ccb.content.define_vehicle_part {
         },
     },
     variants = { { symbols = "^", broken_symbols = "#" } },
+    hardness = 8,
+    sub_size = { 3, 2 },
 }
 
 -- .5 m square sheet of metal, likely affixed with bolts in places, assume 200 cm weld to install and 50 cm weld to repair
@@ -346,7 +362,7 @@ ccb.content.define_vehicle_part {
             using_requirements = { { "repair_welding_lc_steel", 5 } },
         },
     },
-    flags = { "AISLE", "BOARDABLE" },
+    flags = { "AISLE", "BOARDABLE", "CARGO", "CARGO_PASSABLE" },
     breaks_into = {
         { item = "sheet_metal_small", count = { 0, 1 } },
         { item = "lc_steel_lump", count = { 1, 2 } },
@@ -358,6 +374,9 @@ ccb.content.define_vehicle_part {
         { id = "horizontal", label = "Horizontal", symbols = "┃┃━┃┃┃━┃", broken_symbols = "#" },
         { id = "vertical", label = "Vertical", symbols = "━━┃━━━┃━", broken_symbols = "#" },
     },
+    hardness = 22,
+    sub_size = { 6, 5 },
+    size = "40 L",
 }
 
 ccb.content.define_vehicle_part {
@@ -387,6 +406,8 @@ ccb.content.define_vehicle_part {
     },
     breaks_into = { { item = "splinter", count = { 7, 9 } }, { item = "nail", charges = { 5, 10 } } },
     damage_reduction = { all = 16 },
+    hardness = 9,
+    sub_size = { 6, 5 },
 }
 
 ccb.content.define_vehicle_part {
@@ -397,7 +418,9 @@ ccb.content.define_vehicle_part {
     folded_volume = "12500 ml",
     item = "foldwoodframe",
     breaks_into = { { item = "splinter", count = { 7, 11 } }, { item = "nail", charges = { 5, 10 } } },
-    flags = { "AISLE", "BOARDABLE" },
+    flags = { "AISLE", "BOARDABLE", "CARGO", "CARGO_PASSABLE" },
+    hardness = 8,
+    sub_size = { 5, 4 },
 }
 
 -- same requirements as aisle to install but higher repair costs due to more mass
@@ -438,6 +461,8 @@ ccb.content.define_vehicle_part {
     },
     damage_reduction = { all = 28 },
     variants = { { symbols = "=", broken_symbols = "#" } },
+    hardness = 18,
+    sub_size = { 5, 5 },
 }
 
 ccb.content.define_vehicle_part {
@@ -460,6 +485,8 @@ ccb.content.define_vehicle_part {
     flags = { "ROOF" },
     breaks_into = "ig_vp_cloth",
     variants = { { symbols = "#", broken_symbols = "#" } },
+    hardness = 3,
+    sub_size = { 6, 7 },
 }
 
 -- same requirements as aisle
@@ -492,6 +519,8 @@ ccb.content.define_vehicle_part {
     breaks_into = "ig_vp_sheet_metal",
     damage_reduction = { all = 20 },
     variants = { { symbols = "#", broken_symbols = "#" } },
+    hardness = 18,
+    sub_size = { 6, 7 },
 }
 
 -- higher reqs than roof due to extra welds for redundancy
@@ -525,6 +554,8 @@ ccb.content.define_vehicle_part {
     breaks_into = "ig_vp_steel_plate",
     damage_reduction = { all = 30 },
     variants = { { symbols = "#", broken_symbols = "#" } },
+    hardness = 34,
+    sub_size = { 6, 7 },
 }
 
 ccb.content.define_vehicle_part {
@@ -564,6 +595,8 @@ ccb.content.define_vehicle_part {
     },
     damage_reduction = { all = 8 },
     variants = { { symbols = "A", broken_symbols = "#" } },
+    hardness = 12,
+    sub_size = { 2, 2 },
 }
 
 -- 40 cm weld to affix
@@ -601,6 +634,8 @@ ccb.content.define_vehicle_part {
     },
     damage_reduction = { all = 8, bash = 10 },
     variants = { { symbols = "O", broken_symbols = "#" } },
+    hardness = 26,
+    sub_size = { 4, 4 },
 }
 
 ccb.content.define_vehicle_part {
@@ -634,6 +669,8 @@ ccb.content.define_vehicle_part {
     breaks_into = { { item = "power_supply", probability = 50 }, { item = "scrap", count = { 1, 4 } } },
     damage_reduction = { all = 4, bash = 5 },
     variants = { { symbols = "O", broken_symbols = "#" } },
+    hardness = 14,
+    sub_size = { 2, 2 },
 }
 
 ccb.content.define_vehicle_part {
@@ -654,12 +691,16 @@ ccb.content.define_vehicle_part {
     breaks_into = { { item = "black_box" } },
     damage_reduction = { all = 80 },
     variants = { { symbols = ";", broken_symbols = "*" } },
+    hardness = 42,
+    sub_size = { 2, 2 },
 }
 
 ccb.content.define_vehicle_part {
     id = "minifridge",
     delete = { flags = { "APPLIANCE", "CTRL_ELECTRONIC" } },
     copy_from = "ap_minifridge",
+    hardness = 16,
+    sub_size = { 4, 4 },
 }
 
 -- add looks_like so that it rotates properly in vehicles
@@ -674,18 +715,24 @@ ccb.content.define_vehicle_part {
         { id = "left", label = "Left", symbols = "H", broken_symbols = "#" },
         { id = "right", label = "Right", symbols = "H", broken_symbols = "#" },
     },
+    hardness = 18,
+    sub_size = { 5, 5 },
 }
 
 ccb.content.define_vehicle_part {
     id = "minifreezer",
     delete = { flags = { "APPLIANCE", "CTRL_ELECTRONIC" } },
     copy_from = "ap_minifreezer",
+    hardness = 16,
+    sub_size = { 4, 4 },
 }
 
 ccb.content.define_vehicle_part {
     id = "chest_minifreezer",
     delete = { flags = { "APPLIANCE", "CTRL_ELECTRONIC" } },
     copy_from = "ap_chest_minifreezer",
+    hardness = 18,
+    sub_size = { 5, 5 },
 }
 
 -- add looks_like so that it rotates properly in vehicles
@@ -700,6 +747,8 @@ ccb.content.define_vehicle_part {
         { id = "left", label = "Left", symbols = "H", broken_symbols = "#" },
         { id = "right", label = "Right", symbols = "H", broken_symbols = "#" },
     },
+    hardness = 18,
+    sub_size = { 5, 5 },
 }
 
 -- 20 cm weld per quadrant of damage
@@ -745,6 +794,8 @@ ccb.content.define_vehicle_part {
     },
     damage_reduction = { all = 32 },
     variants = { { symbols = "H", broken_symbols = "#" } },
+    hardness = 20,
+    sub_size = { 5, 5 },
 }
 
 -- 20 cm weld per quadrant of damage
@@ -789,6 +840,8 @@ ccb.content.define_vehicle_part {
         { item = "copper", count = { 7, 30 } },
     },
     variants = { { symbols = "d", broken_symbols = "#" } },
+    hardness = 18,
+    sub_size = { 5, 5 },
 }
 
 -- 20 cm weld per quadrant of damage
@@ -833,6 +886,8 @@ ccb.content.define_vehicle_part {
         { item = "copper", count = { 7, 30 } },
     },
     variants = { { symbols = "A", broken_symbols = "#" } },
+    hardness = 28,
+    sub_size = { 4, 4 },
 }
 
 -- 300 L storage based on an average station wagon trunk being around 600 L, and our cars having two tiles.
@@ -870,6 +925,8 @@ ccb.content.define_vehicle_part {
     breaks_into = "ig_vp_frame",
     damage_reduction = { all = 30 },
     variants = { { symbols = "H", broken_symbols = "#" } },
+    hardness = 22,
+    sub_size = { 5, 5 },
 }
 
 -- 200 L storage based on an average sedan trunk being around 400 L, and our cars having two tiles.  We should get a taller trunk for SUVs and similar.
@@ -907,6 +964,8 @@ ccb.content.define_vehicle_part {
     breaks_into = "ig_vp_frame",
     damage_reduction = { all = 30 },
     variants = { { symbols = "H", broken_symbols = "#" } },
+    hardness = 22,
+    sub_size = { 5, 5 },
 }
 
 ccb.content.define_vehicle_part {
@@ -933,6 +992,8 @@ ccb.content.define_vehicle_part {
     },
     damage_reduction = { all = 4 },
     variants = { { symbols = "o", broken_symbols = "#" } },
+    hardness = 8,
+    sub_size = { 5, 4 },
 }
 
 ccb.content.define_vehicle_part {
@@ -968,6 +1029,8 @@ ccb.content.define_vehicle_part {
     breaks_into = { { item = "splinter", count = { 3, 5 } }, { item = "nail", charges = { 10, 15 } } },
     damage_reduction = { all = 5 },
     variants = { { symbols = "o", broken_symbols = "#" } },
+    hardness = 10,
+    sub_size = { 5, 5 },
 }
 
 ccb.content.define_vehicle_part {
@@ -1004,6 +1067,8 @@ ccb.content.define_vehicle_part {
     breaks_into = { { item = "splinter", count = { 4, 7 } }, { item = "nail", charges = { 10, 15 } } },
     damage_reduction = { all = 4 },
     variants = { { symbols = "o", broken_symbols = "#" } },
+    hardness = 7,
+    sub_size = { 4, 4 },
 }
 
 ccb.content.define_vehicle_part {
@@ -1043,6 +1108,8 @@ ccb.content.define_vehicle_part {
     workbench = { multiplier = 1.1, mass = "150 kg", volume = "20 L" },
     damage_reduction = { all = 24 },
     variants = { { symbols = "#", broken_symbols = "#" } },
+    hardness = 18,
+    sub_size = { 5, 5 },
 }
 
 ccb.content.define_vehicle_part {
@@ -1082,6 +1149,8 @@ ccb.content.define_vehicle_part {
     workbench = { multiplier = 1.1, mass = "150 kg", volume = "20 L" },
     damage_reduction = { all = 16 },
     variants = { { symbols = "#", broken_symbols = "#" } },
+    hardness = 10,
+    sub_size = { 5, 5 },
 }
 
 ccb.content.define_vehicle_part {
@@ -1117,6 +1186,8 @@ ccb.content.define_vehicle_part {
     breaks_into = { { item = "splinter", count = { 4, 7 } }, { item = "nail", charges = { 10, 15 } } },
     damage_reduction = { all = 16 },
     variants = { { symbols = "#", broken_symbols = "#" } },
+    hardness = 8,
+    sub_size = { 4, 4 },
 }
 
 -- 20 cm weld per quadrant of damage
@@ -1161,6 +1232,8 @@ ccb.content.define_vehicle_part {
     workbench = { multiplier = 1.2, mass = "300 kg", volume = "30 L" },
     damage_reduction = { all = 29 },
     variants = { { symbols = "#", broken_symbols = "#" } },
+    hardness = 24,
+    sub_size = { 5, 5 },
 }
 
 -- 20 cm weld per quadrant of damage
@@ -1205,6 +1278,8 @@ ccb.content.define_vehicle_part {
     size = "29500 ml",
     workbench = { volume = "29 L" },
     damage_reduction = { all = 29 },
+    hardness = 24,
+    sub_size = { 5, 5 },
 }
 
 ccb.content.define_vehicle_part {
@@ -1237,6 +1312,8 @@ ccb.content.define_vehicle_part {
     breaks_into = { { item = "splinter", count = { 10, 20 } } },
     damage_reduction = { all = 10 },
     variants = { { symbols = "o", broken_symbols = "x" } },
+    hardness = 10,
+    sub_size = { 6, 6 },
 }
 
 ccb.content.define_vehicle_part {
@@ -1269,6 +1346,8 @@ ccb.content.define_vehicle_part {
     breaks_into = { { item = "splinter", count = { 10, 20 } } },
     damage_reduction = { all = 5 },
     variants = { { symbols = "o", broken_symbols = "x" } },
+    hardness = 8,
+    sub_size = { 6, 6 },
 }
 
 ccb.content.define_vehicle_part {
@@ -1301,6 +1380,8 @@ ccb.content.define_vehicle_part {
     breaks_into = { { item = "plastic_chunk", count = { 4, 8 } } },
     damage_reduction = { all = 12, stab = 4, cut = 4 },
     variants = { { symbols = "o", broken_symbols = "x" } },
+    hardness = 14,
+    sub_size = { 6, 6 },
 }
 
 -- 240 cm weld to install, 60 cm of weld per quadrant of damage
@@ -1335,6 +1416,8 @@ ccb.content.define_vehicle_part {
     breaks_into = "ig_vp_sheet_metal",
     damage_reduction = { all = 28 },
     variants = { { symbols = "o", broken_symbols = "x" } },
+    hardness = 34,
+    sub_size = { 6, 6 },
 }
 
 ccb.content.define_vehicle_part {
@@ -1367,6 +1450,8 @@ ccb.content.define_vehicle_part {
     breaks_into = { { item = "rigid_kevlar_plate", count = { 1, 3 } } },
     damage_reduction = { all = 14 },
     variants = { { symbols = "o", broken_symbols = "x" } },
+    hardness = 38,
+    sub_size = { 6, 6 },
 }
 
 ccb.content.define_vehicle_part {
@@ -1403,6 +1488,8 @@ ccb.content.define_vehicle_part {
     breaks_into = { { item = "plastic_chunk", count = { 10, 20 } } },
     damage_reduction = { bash = 10 },
     variants = { { symbols = "O", broken_symbols = "#" } },
+    hardness = 6,
+    sub_size = { 6, 6 },
 }
 
 ccb.content.define_vehicle_part {
@@ -1438,6 +1525,8 @@ ccb.content.define_vehicle_part {
     breaks_into = { { item = "plastic_chunk", count = { 10, 20 } } },
     damage_reduction = { bash = 10 },
     variants = { { symbols = "O", broken_symbols = "x" } },
+    hardness = 5,
+    sub_size = { 5, 5 },
 }
 
 ccb.content.define_vehicle_part {
@@ -1474,6 +1563,8 @@ ccb.content.define_vehicle_part {
     },
     breaks_into = { { item = "splinter", count = { 2, 4 } }, { item = "cotton_patchwork", count = { 1, 3 } } },
     variants = { { symbols = "M", broken_symbols = "#" } },
+    hardness = 4,
+    sub_size = { 4, 6 },
 }
 
 -- 120 cm of weld to install the whole assembly
@@ -1518,6 +1609,8 @@ ccb.content.define_vehicle_part {
     },
     damage_reduction = { all = 6 },
     variants = { { symbols = "$", broken_symbols = "$" } },
+    hardness = 18,
+    sub_size = { 2, 3 },
 }
 
 ccb.content.define_vehicle_part {
@@ -1532,6 +1625,8 @@ ccb.content.define_vehicle_part {
     flags = { "IGNORE_LEG_REQUIREMENT", "IGNORE_HEIGHT_REQUIREMENT", "ON_CONTROLS" },
     breaks_into = { { item = "scrap", count = { 0, 2 } }, { item = "pipe", count = { 0, 1 } } },
     variants = { { symbols = "/", broken_symbols = "/" } },
+    hardness = 16,
+    sub_size = { 2, 2 },
 }
 
 ccb.content.define_vehicle_part {
@@ -1551,6 +1646,8 @@ ccb.content.define_vehicle_part {
         { item = "scrap", count = { 0, 2 } },
     },
     variants = { { symbols = ",", broken_symbols = "," } },
+    hardness = 16,
+    sub_size = { 2, 2 },
 }
 
 ccb.content.define_vehicle_part {
@@ -1577,6 +1674,8 @@ ccb.content.define_vehicle_part {
     },
     breaks_into = { { item = "splinter", count = { 0, 4 } } },
     variants = { { symbols = ",", broken_symbols = "," } },
+    hardness = 12,
+    sub_size = { 2, 2 },
 }
 
 ccb.content.define_vehicle_part {
@@ -1615,6 +1714,8 @@ ccb.content.define_vehicle_part {
         { item = "scrap", count = { 1, 2 } },
     },
     variants = { { symbols = "$", broken_symbols = "$" } },
+    hardness = 10,
+    sub_size = { 2, 5 },
 }
 
 -- 700 W average assuming relatively small target-actual difference
@@ -1655,6 +1756,8 @@ ccb.content.define_vehicle_part {
     },
     damage_reduction = { all = 15 },
     variants = { { symbols = ";", broken_symbols = ":" } },
+    hardness = 16,
+    sub_size = { 3, 3 },
 }
 
 -- going with half energy draw based on difference between small and large space heaters
@@ -1690,6 +1793,8 @@ ccb.content.define_vehicle_part {
         { item = "element", probability = 80 },
     },
     damage_reduction = { all = 15 },
+    hardness = 12,
+    sub_size = { 2, 2 },
 }
 
 ccb.content.define_vehicle_part {
@@ -1711,6 +1816,8 @@ ccb.content.define_vehicle_part {
         { item = "lc_steel_chunk", count = { 1, 2 } },
         { item = "scrap", count = { 1, 3 } },
     },
+    hardness = 12,
+    sub_size = { 2, 2 },
 }
 
 ccb.content.define_vehicle_part {
@@ -1751,6 +1858,8 @@ ccb.content.define_vehicle_part {
     },
     damage_reduction = { all = 15 },
     variants = { { symbols = "C", broken_symbols = ":" } },
+    hardness = 16,
+    sub_size = { 3, 3 },
 }
 
 ccb.content.define_vehicle_part {
@@ -1776,6 +1885,8 @@ ccb.content.define_vehicle_part {
             using_requirements = { { "adhesive", 1 } },
         },
     },
+    hardness = 12,
+    sub_size = { 2, 2 },
 }
 
 ccb.content.define_vehicle_part {
@@ -1815,6 +1926,8 @@ ccb.content.define_vehicle_part {
     },
     damage_reduction = { all = 6 },
     variants = { { symbols = "$", broken_symbols = "$" } },
+    hardness = 14,
+    sub_size = { 2, 3 },
 }
 
 -- 80 cm of weld at various affix points (presuming the muffler includes the exhaust point
@@ -1851,6 +1964,8 @@ ccb.content.define_vehicle_part {
     },
     damage_reduction = { all = 9 },
     variants = { { symbols = "/", broken_symbols = "/" } },
+    hardness = 22,
+    sub_size = { 4, 2 },
 }
 
 ccb.content.define_vehicle_part {
@@ -1884,6 +1999,8 @@ ccb.content.define_vehicle_part {
     flags = { "SEATBELT", "SIMPLE_PART" },
     damage_reduction = { bash = 15 },
     variants = { { symbols = ",", broken_symbols = "," } },
+    hardness = 8,
+    sub_size = { 2, 2 },
 }
 
 ccb.content.define_vehicle_part {
@@ -1915,6 +2032,8 @@ ccb.content.define_vehicle_part {
     flags = { "ON_CONTROLS", "SECURITY", "ENABLED_DRAINS_EPOWER" },
     breaks_into = "ig_vp_device",
     variants = { { symbols = ",", broken_symbols = "," } },
+    hardness = 10,
+    sub_size = { 1, 1 },
 }
 
 ccb.content.define_vehicle_part {
@@ -1943,6 +2062,8 @@ ccb.content.define_vehicle_part {
     flags = { "ON_CONTROLS", "ENABLED_DRAINS_EPOWER", "SMART_ENGINE_CONTROLLER" },
     breaks_into = "ig_vp_device",
     variants = { { symbols = "'", broken_symbols = "'" } },
+    hardness = 14,
+    sub_size = { 2, 2 },
 }
 
 ccb.content.define_vehicle_part {
@@ -1976,6 +2097,8 @@ ccb.content.define_vehicle_part {
     flags = { "SEATBELT", "SIMPLE_PART" },
     damage_reduction = { bash = 15 },
     variants = { { symbols = ",", broken_symbols = "," } },
+    hardness = 14,
+    sub_size = { 2, 2 },
 }
 
 ccb.content.define_vehicle_part {
@@ -2021,6 +2144,8 @@ ccb.content.define_vehicle_part {
         { item = "scrap_cotton", count = { 8, 19 } },
     },
     variants = { { symbols = "\"", broken_symbols = "0" } },
+    hardness = 2,
+    sub_size = { 4, 1 },
 }
 
 ccb.content.define_vehicle_part {
@@ -2062,6 +2187,8 @@ ccb.content.define_vehicle_part {
         { item = "scrap_cotton", count = { 8, 19 } },
     },
     variants = { { symbols = "\"", broken_symbols = "0" } },
+    hardness = 2,
+    sub_size = { 1, 5 },
 }
 
 ccb.content.define_vehicle_part {
@@ -2102,6 +2229,8 @@ ccb.content.define_vehicle_part {
     },
     damage_reduction = { all = 15, stab = 6, cut = 8 },
     variants = { { symbols = "*", broken_symbols = "x" } },
+    hardness = 18,
+    sub_size = { 5, 5 },
 }
 
 ccb.content.define_vehicle_part {
@@ -2144,6 +2273,8 @@ ccb.content.define_vehicle_part {
     },
     damage_reduction = { all = 16, stab = 6, cut = 8 },
     variants = { { symbols = "o", broken_symbols = "x" } },
+    hardness = 24,
+    sub_size = { 6, 6 },
 }
 
 ccb.content.define_vehicle_part {
@@ -2185,6 +2316,8 @@ ccb.content.define_vehicle_part {
         { item = "solar_cell", count = { 1, 4 } },
     },
     variants = { { symbols = "#", broken_symbols = "x" } },
+    hardness = 8,
+    sub_size = { 5, 5 },
 }
 
 -- 20 cm weld per quadrant of damage
@@ -2227,6 +2360,8 @@ ccb.content.define_vehicle_part {
     },
     damage_reduction = { all = 8 },
     variants = { { symbols = "T", broken_symbols = "X" } },
+    hardness = 16,
+    sub_size = { 4, 4 },
 }
 
 -- 30 cm weld per quadrant of damage
@@ -2272,6 +2407,8 @@ ccb.content.define_vehicle_part {
     },
     damage_reduction = { all = 9 },
     variants = { { symbols = "Y", broken_symbols = "X" } },
+    hardness = 22,
+    sub_size = { 6, 6 },
 }
 
 ccb.content.define_vehicle_part {
@@ -2303,6 +2440,8 @@ ccb.content.define_vehicle_part {
         { item = "solar_cell", count = { 1, 4 } },
     },
     damage_reduction = { all = 12 },
+    hardness = 22,
+    sub_size = { 5, 5 },
 }
 
 ccb.content.define_vehicle_part {
@@ -2342,6 +2481,8 @@ ccb.content.define_vehicle_part {
         { item = "scrap", count = { 2, 4 } },
         { item = "solar_cell_v2", count = { 1, 6 } },
     },
+    hardness = 10,
+    sub_size = { 5, 5 },
 }
 
 ccb.content.define_vehicle_part {
@@ -2374,6 +2515,8 @@ ccb.content.define_vehicle_part {
         { item = "solar_cell", count = { 1, 6 } },
     },
     damage_reduction = { all = 10 },
+    hardness = 24,
+    sub_size = { 5, 5 },
 }
 
 -- 40 cm of weld per damage quadrant
@@ -2406,6 +2549,8 @@ ccb.content.define_vehicle_part {
     },
     damage_reduction = { all = 58 },
     variants = { { symbols = "0", broken_symbols = "#" } },
+    hardness = 42,
+    sub_size = { 4, 4 },
 }
 
 -- 10 cm weld per damage quadrant
@@ -2439,6 +2584,8 @@ ccb.content.define_vehicle_part {
     breaks_into = { { item = "scrap", count = { 1, 3 } } },
     damage_reduction = { all = 6 },
     variants = { { symbols = "u", broken_symbols = "-" } },
+    hardness = 18,
+    sub_size = { 2, 2 },
 }
 
 -- 10 cm weld per damage quadrant
@@ -2468,6 +2615,8 @@ ccb.content.define_vehicle_part {
     pseudo_tools = { { id = "towel", hotkey = "t" } },
     breaks_into = { { item = "scrap", count = { 1, 3 } }, { item = "cotton_patchwork", count = { 1, 6 } } },
     variants = { { symbols = "h", broken_symbols = "-" } },
+    hardness = 10,
+    sub_size = { 2, 1 },
 }
 
 ccb.content.define_vehicle_part {
@@ -2505,6 +2654,8 @@ ccb.content.define_vehicle_part {
     },
     damage_reduction = { all = 16, cut = 8, stab = 8 },
     variants = { { symbols = ")", broken_symbols = ")" } },
+    hardness = 14,
+    sub_size = { 6, 6 },
 }
 
 -- 240 cm weld to install, 60 cm weld per damage quadrant
@@ -2537,6 +2688,8 @@ ccb.content.define_vehicle_part {
     breaks_into = "ig_vp_steel_plate",
     damage_reduction = { all = 56 },
     variants = { { symbols = ")", broken_symbols = ")" } },
+    hardness = 46,
+    sub_size = { 6, 6 },
 }
 
 -- 240 cm weld to install, 50 cm weld and 1 superalloy sheet per damage quadrant
@@ -2570,6 +2723,8 @@ ccb.content.define_vehicle_part {
     breaks_into = { { item = "scrap", count = { 6, 18 } }, { item = "alloy_sheet", count = { 4, 8 } } },
     damage_reduction = { all = 70 },
     variants = { { symbols = ")", broken_symbols = ")" } },
+    hardness = 82,
+    sub_size = { 6, 6 },
 }
 
 -- 240 cm weld to install, 60 cm weld per damage quadrant
@@ -2608,6 +2763,8 @@ ccb.content.define_vehicle_part {
     },
     damage_reduction = { all = 48 },
     variants = { { symbols = ")", broken_symbols = ")" } },
+    hardness = 48,
+    sub_size = { 6, 6 },
 }
 
 -- 300 cm weld to install, 80 cm weld per damage quadrant
@@ -2644,6 +2801,8 @@ ccb.content.define_vehicle_part {
     },
     damage_reduction = { all = 70 },
     variants = { { symbols = ")", broken_symbols = ")" } },
+    hardness = 72,
+    sub_size = { 6, 6 },
 }
 
 -- 300 cm weld to install
@@ -2676,6 +2835,8 @@ ccb.content.define_vehicle_part {
     },
     damage_reduction = { all = 60, bullet = 105 },
     variants = { { symbols = ")", broken_symbols = ")" } },
+    hardness = 88,
+    sub_size = { 6, 6 },
 }
 
 ccb.content.define_vehicle_part {
@@ -2711,6 +2872,8 @@ ccb.content.define_vehicle_part {
         { item = "plastic_chunk", probability = 35 },
     },
     variants = { { symbols = "*", broken_symbols = "*" } },
+    hardness = 8,
+    sub_size = { 1, 1 },
 }
 
 ccb.content.define_vehicle_part {
@@ -2742,6 +2905,8 @@ ccb.content.define_vehicle_part {
     flags = { "HORN" },
     breaks_into = { { item = "scrap", count = { 0, 2 } }, { item = "plastic_chunk", count = { 1, 2 } } },
     variants = { { symbols = "*", broken_symbols = "*" } },
+    hardness = 12,
+    sub_size = { 2, 2 },
 }
 
 ccb.content.define_vehicle_part {
@@ -2777,6 +2942,8 @@ ccb.content.define_vehicle_part {
         { item = "plastic_chunk", count = { 1, 2 } },
     },
     variants = { { symbols = "*", broken_symbols = "*" } },
+    hardness = 16,
+    sub_size = { 3, 2 },
 }
 
 ccb.content.define_vehicle_part {
@@ -2809,6 +2976,8 @@ ccb.content.define_vehicle_part {
     flags = { "BEEPER", "ODDTURN" },
     breaks_into = "ig_vp_device",
     variants = { { symbols = "*", broken_symbols = "*" } },
+    hardness = 10,
+    sub_size = { 1, 1 },
 }
 
 -- Based roughly on a quarter of a 2 m x 1.2 m pickup truck bed, assuming a reasonable amount of piling up (about 80 cm, ie. sticking up around 20 cm over the sides if really stacked).  Could definitely use more subtypes.
@@ -2852,6 +3021,8 @@ ccb.content.define_vehicle_part {
     },
     damage_reduction = { all = 28 },
     variants = { { symbols = "=", broken_symbols = "#" } },
+    hardness = 20,
+    sub_size = { 6, 6 },
 }
 
 -- 240 cm weld to install, 60 cm per damage quadrant to repair
@@ -2890,6 +3061,8 @@ ccb.content.define_vehicle_part {
     },
     damage_reduction = { all = 30 },
     variants = { { symbols = "=", broken_symbols = "#" } },
+    hardness = 16,
+    sub_size = { 6, 6 },
 }
 
 ccb.content.define_vehicle_part {
@@ -2901,6 +3074,8 @@ ccb.content.define_vehicle_part {
     item = "animal_locker",
     flags = { "CARGO", "COVERED", "CAPTURE_MONSTER_VEH", "OBSTACLE" },
     breaks_into = { { item = "lc_steel_chunk", count = { 1, 2 } }, { item = "scrap", count = { 3, 4 } } },
+    hardness = 14,
+    sub_size = { 6, 5 },
 }
 
 -- Standby power is negligible
@@ -2941,6 +3116,8 @@ ccb.content.define_vehicle_part {
     },
     damage_reduction = { all = 10 },
     variants = { { symbols = "o", broken_symbols = "#" } },
+    hardness = 18,
+    sub_size = { 4, 4 },
 }
 
 -- Sub-milliwatt power consumption when idle; delivers 15 watts when charging.
@@ -2970,6 +3147,8 @@ ccb.content.define_vehicle_part {
     folded_volume = "250 ml",
     breaks_into = "ig_vp_device",
     copy_from = "recharge_station",
+    hardness = 14,
+    sub_size = { 2, 2 },
 }
 
 ccb.content.define_vehicle_part {
@@ -3003,6 +3182,8 @@ ccb.content.define_vehicle_part {
     flags = { "STEREO", "ENABLED_DRAINS_EPOWER", "SIMPLE_PART" },
     breaks_into = "ig_vp_device",
     variants = { { symbols = "&", broken_symbols = "&" } },
+    hardness = 8,
+    sub_size = { 2, 2 },
 }
 
 ccb.content.define_vehicle_part {
@@ -3041,6 +3222,8 @@ ccb.content.define_vehicle_part {
         { item = "plastic_chunk", count = { 0, 2 } },
     },
     variants = { { symbols = "&", broken_symbols = "&" } },
+    hardness = 4,
+    sub_size = { 2, 2 },
 }
 
 -- Epower for POWER_TRANSFER stuff is how much percentage-wise loss there is in transmission
@@ -3057,6 +3240,8 @@ ccb.content.define_vehicle_part {
     flags = { "NO_INSTALL_HIDDEN", "UNMOUNT_ON_DAMAGE", "POWER_TRANSFER" },
     breaks_into = { { item = "cable", count = { 4, 10 } }, { item = "plastic_chunk", count = { 1, 2 } } },
     variants = { { symbols = "{", broken_symbols = "*" } },
+    hardness = 8,
+    sub_size = { 2, 2 },
 }
 
 -- Epower for POWER_TRANSFER stuff is how much percentage-wise loss there is in transmission
@@ -3073,6 +3258,8 @@ ccb.content.define_vehicle_part {
     flags = { "NO_INSTALL_HIDDEN", "UNMOUNT_ON_DAMAGE", "POWER_TRANSFER" },
     breaks_into = { { item = "cable", count = { 15, 30 } }, { item = "plastic_chunk", count = { 2, 3 } } },
     variants = { { symbols = "{", broken_symbols = "*" } },
+    hardness = 8,
+    sub_size = { 2, 2 },
 }
 
 -- Epower for POWER_TRANSFER stuff is how much percentage-wise loss there is in transmission
@@ -3089,6 +3276,8 @@ ccb.content.define_vehicle_part {
     flags = { "NO_INSTALL_HIDDEN", "UNMOUNT_ON_DAMAGE", "POWER_TRANSFER" },
     breaks_into = { { item = "cable", count = { 45, 90 } }, { item = "plastic_chunk", count = { 4, 6 } } },
     variants = { { symbols = "{", broken_symbols = "*" } },
+    hardness = 8,
+    sub_size = { 2, 2 },
 }
 
 -- Epower for POWER_TRANSFER stuff is how much percentage-wise loss there is in transmission
@@ -3105,6 +3294,8 @@ ccb.content.define_vehicle_part {
     flags = { "NO_INSTALL_HIDDEN", "UNMOUNT_ON_DAMAGE", "POWER_TRANSFER" },
     breaks_into = { { item = "cable", count = { 33, 65 } }, { item = "plastic_chunk", count = { 4, 8 } } },
     variants = { { symbols = "{", broken_symbols = "*" } },
+    hardness = 10,
+    sub_size = { 2, 2 },
 }
 
 ccb.content.define_vehicle_part {
@@ -3125,6 +3316,8 @@ ccb.content.define_vehicle_part {
         { item = "cable", count = { 1, 2 } },
     },
     variants = { { symbols = "{", broken_symbols = "*" } },
+    hardness = 24,
+    sub_size = { 2, 2 },
 }
 
 -- Epower for POWER_TRANSFER stuff is how much percentage-wise loss there is in transmission
@@ -3140,6 +3333,8 @@ ccb.content.define_vehicle_part {
     flags = { "NO_INSTALL_HIDDEN", "UNMOUNT_ON_DAMAGE", "POWER_TRANSFER" },
     breaks_into = { { item = "jumper_cable_debug" } },
     variants = { { symbols = "{", broken_symbols = "*" } },
+    hardness = 10,
+    sub_size = { 2, 2 },
 }
 
 ccb.content.define_vehicle_part {
@@ -3179,6 +3374,8 @@ ccb.content.define_vehicle_part {
     },
     damage_reduction = { all = 6 },
     variants = { { symbols = "#", broken_symbols = "*" } },
+    hardness = 4,
+    sub_size = { 4, 4 },
 }
 
 ccb.content.define_vehicle_part {
@@ -3217,6 +3414,8 @@ ccb.content.define_vehicle_part {
     breaks_into = { { item = "splinter", count = { 7, 9 } }, { item = "nail", charges = { 6, 12 } } },
     damage_reduction = { all = 8 },
     variants = { { symbols = "#", broken_symbols = "*" } },
+    hardness = 6,
+    sub_size = { 5, 5 },
 }
 
 ccb.content.define_vehicle_part {
@@ -3226,6 +3425,8 @@ ccb.content.define_vehicle_part {
     durability = 150,
     size = "65 L",
     description = ccb.content.text("A benchlike place to sit."),
+    hardness = 7,
+    sub_size = { 5, 6 },
 }
 
 ccb.content.define_vehicle_part {
@@ -3257,6 +3458,8 @@ ccb.content.define_vehicle_part {
     breaks_into = { { item = "splinter", count = { 7, 9 } }, { item = "nail", charges = { 6, 12 } } },
     damage_reduction = { all = 16 },
     variants = { { symbols = "#", broken_symbols = "#" } },
+    hardness = 10,
+    sub_size = { 6, 7 },
 }
 
 ccb.content.define_vehicle_part {
@@ -3286,6 +3489,8 @@ ccb.content.define_vehicle_part {
     },
     damage_reduction = { all = 20 },
     variants = { { symbols = ")", broken_symbols = ")" } },
+    hardness = 24,
+    sub_size = { 6, 6 },
 }
 
 ccb.content.define_vehicle_part {
@@ -3302,6 +3507,8 @@ ccb.content.define_vehicle_part {
         { item = "string_6", count = { 7, 14 } },
     },
     damage_reduction = { all = 24 },
+    hardness = 24,
+    sub_size = { 6, 6 },
 }
 
 ccb.content.define_vehicle_part {
@@ -3340,6 +3547,8 @@ ccb.content.define_vehicle_part {
     },
     damage_reduction = { all = 12 },
     variants = { { symbols = "*", broken_symbols = "#" } },
+    hardness = 18,
+    sub_size = { 2, 2 },
 }
 
 -- 120 cm weld to install the whole assembly, 30 cm weld per damage quadrant for repair
@@ -3377,6 +3586,8 @@ ccb.content.define_vehicle_part {
         { item = "scrap", count = { 1, 3 } },
     },
     variants = { { symbols = "$", broken_symbols = "$" } },
+    hardness = 14,
+    sub_size = { 2, 2 },
 }
 
 ccb.content.define_vehicle_part {
@@ -3414,6 +3625,8 @@ ccb.content.define_vehicle_part {
         { item = "cable", count = { 1, 2 } },
     },
     variants = { { symbols = "#", broken_symbols = "#" } },
+    hardness = 12,
+    sub_size = { 2, 3 },
 }
 
 -- Cameras without a DVR can run on under 10 W
@@ -3455,6 +3668,8 @@ ccb.content.define_vehicle_part {
         { item = "lens", probability = 35 },
     },
     variants = { { symbols = "o", broken_symbols = "#" } },
+    hardness = 10,
+    sub_size = { 1, 1 },
 }
 
 ccb.content.define_vehicle_part {
@@ -3490,6 +3705,8 @@ ccb.content.define_vehicle_part {
         { item = "scrap", count = { 1, 3 } },
     },
     variants = { { symbols = "o", broken_symbols = "#" } },
+    hardness = 24,
+    sub_size = { 1, 1 },
 }
 
 -- 120 cm weld to install the whole assembly, 30 cm weld per damage quadrant for repair
@@ -3527,6 +3744,8 @@ ccb.content.define_vehicle_part {
         { item = "e_scrap", count = { 1, 5 } },
     },
     variants = { { symbols = "&", broken_symbols = "x" } },
+    hardness = 16,
+    sub_size = { 2, 2 },
 }
 
 ccb.content.define_vehicle_part {
@@ -3559,6 +3778,8 @@ ccb.content.define_vehicle_part {
     breaks_into = { { item = "scrap", probability = 50 } },
     damage_reduction = { bash = 5 },
     variants = { { symbols = ":", broken_symbols = ";" } },
+    hardness = 8,
+    sub_size = { 1, 1 },
 }
 
 ccb.content.define_vehicle_part {
@@ -3593,6 +3814,8 @@ ccb.content.define_vehicle_part {
     flags = { "FUNNEL" },
     breaks_into = { { item = "leather", count = { 1, 2 } } },
     variants = { { symbols = "V", broken_symbols = "*" } },
+    hardness = 4,
+    sub_size = { 2, 2 },
 }
 
 ccb.content.define_vehicle_part {
@@ -3627,6 +3850,8 @@ ccb.content.define_vehicle_part {
     flags = { "FUNNEL" },
     breaks_into = { { item = "birchbark", count = { 1, 2 } } },
     variants = { { symbols = "V", broken_symbols = "*" } },
+    hardness = 3,
+    sub_size = { 2, 2 },
 }
 
 ccb.content.define_vehicle_part {
@@ -3661,6 +3886,8 @@ ccb.content.define_vehicle_part {
     flags = { "FUNNEL" },
     breaks_into = { { item = "plastic_chunk", count = { 1, 2 } } },
     variants = { { symbols = "V", broken_symbols = "*" } },
+    hardness = 5,
+    sub_size = { 2, 2 },
 }
 
 ccb.content.define_vehicle_part {
@@ -3693,6 +3920,8 @@ ccb.content.define_vehicle_part {
     flags = { "FUNNEL" },
     breaks_into = { { item = "plastic_chunk", count = { 1, 2 } } },
     variants = { { symbols = "V", broken_symbols = "*" } },
+    hardness = 10,
+    sub_size = { 2, 2 },
 }
 
 ccb.content.define_vehicle_part {
@@ -3726,6 +3955,8 @@ ccb.content.define_vehicle_part {
     breaks_into = { { item = "scrap", count = { 8, 12 } } },
     damage_reduction = { all = 12 },
     variants = { { symbols = "V", broken_symbols = "*" } },
+    hardness = 16,
+    sub_size = { 2, 2 },
 }
 
 -- 100 cm weld to install, 30 cm weld per damage quadrant to repair
@@ -3769,6 +4000,8 @@ ccb.content.define_vehicle_part {
     },
     damage_reduction = { all = 24 },
     variants = { { symbols = "R", broken_symbols = ";" } },
+    hardness = 34,
+    sub_size = { 4, 6 },
 }
 
 ccb.content.define_vehicle_part {
@@ -3809,6 +4042,8 @@ ccb.content.define_vehicle_part {
     },
     damage_reduction = { all = 26 },
     variants = { { symbols = "&", broken_symbols = "*" } },
+    hardness = 18,
+    sub_size = { 3, 3 },
 }
 
 -- ~8 hp for a moldboard plow depth of 8 inches
@@ -3855,6 +4090,8 @@ ccb.content.define_vehicle_part {
     },
     damage_reduction = { all = 46 },
     variants = { { symbols = "&", broken_symbols = "*" } },
+    hardness = 36,
+    sub_size = { 3, 6 },
 }
 
 -- ~1.5 hp for seed drill depth of 1.5 inches
@@ -3899,6 +4136,8 @@ ccb.content.define_vehicle_part {
     },
     damage_reduction = { all = 16 },
     variants = { { symbols = "8", broken_symbols = "*" } },
+    hardness = 30,
+    sub_size = { 4, 5 },
 }
 
 -- 200 cm weld to install and 60 cm weld per damage quadrant to repair
@@ -3954,6 +4193,8 @@ ccb.content.define_vehicle_part {
     },
     damage_reduction = { all = 18 },
     variants = { { symbols = "8", broken_symbols = "*" } },
+    hardness = 34,
+    sub_size = { 4, 5 },
 }
 
 -- about 2 hp
@@ -3999,6 +4240,8 @@ ccb.content.define_vehicle_part {
     },
     damage_reduction = { all = 10 },
     variants = { { symbols = "/", broken_symbols = "*" } },
+    hardness = 36,
+    sub_size = { 4, 6 },
 }
 
 -- No need to mention re drag - already provided by EXTRA_DRAG flag.
@@ -4049,6 +4292,8 @@ ccb.content.define_vehicle_part {
     },
     damage_reduction = { all = 12 },
     variants = { { symbols = "=", broken_symbols = "*" } },
+    hardness = 40,
+    sub_size = { 4, 6 },
 }
 
 ccb.content.define_vehicle_part {
@@ -4081,6 +4326,8 @@ ccb.content.define_vehicle_part {
     breaks_into = { { item = "clockworks", probability = 15 }, { item = "scrap", probability = 75 } },
     damage_reduction = { all = 60 },
     variants = { { symbols = "+", broken_symbols = "+" } },
+    hardness = 24,
+    sub_size = { 2, 2 },
 }
 
 -- 60 cm weld to install and 15 cm weld per damage quadrant to repair
@@ -4121,6 +4368,8 @@ ccb.content.define_vehicle_part {
     },
     damage_reduction = { all = 54 },
     variants = { { symbols = "X", broken_symbols = "X" } },
+    hardness = 42,
+    sub_size = { 4, 4 },
 }
 
 ccb.content.define_vehicle_part {
@@ -4151,6 +4400,8 @@ ccb.content.define_vehicle_part {
     flags = { "BOARD_INTERNAL", "DOOR_LOCKING", "UNMOUNT_ON_DAMAGE", "SIMPLE_PART" },
     breaks_into = { { item = "clockworks", probability = 30 }, { item = "scrap", probability = 75 } },
     damage_reduction = { all = 60 },
+    hardness = 24,
+    sub_size = { 1, 1 },
 }
 
 ccb.content.define_vehicle_part {
@@ -4180,6 +4431,8 @@ ccb.content.define_vehicle_part {
     },
     breaks_into = "ig_vp_device",
     variants = { { symbols = "$", broken_symbols = "$" } },
+    hardness = 22,
+    sub_size = { 2, 2 },
 }
 
 -- 240 cm weld to install, 60 cm of weld per quadrant of damage
@@ -4213,6 +4466,8 @@ ccb.content.define_vehicle_part {
     breaks_into = { { item = "scrap_aluminum", count = { 6, 14 } } },
     damage_reduction = { all = 18 },
     variants = { { symbols = "o", broken_symbols = "x" } },
+    hardness = 26,
+    sub_size = { 6, 6 },
 }
 
 ccb.content.define_vehicle_part {
@@ -4237,4 +4492,19 @@ ccb.content.define_vehicle_part {
     },
     flags = {},
     variants = { { symbols = "t", broken_symbols = "#" } },
+    hardness = 64,
+    sub_size = { 6, 3 },
+}
+
+ccb.content.define_vehicle_part {
+    id = "door_elock",
+    copy_from = "door_lock",
+    name = ccb.content.text("electronic door lock"),
+    description = ccb.content.text("An electronic central-locking actuator for a vehicle door, trunk lid, or hood.  Requires a paired car key fob or an electrohack to unlock from outside."),
+    item = "door_elock",
+    flags = { "BOARD_INTERNAL", "DOOR_ELOCKING", "UNMOUNT_ON_DAMAGE", "SIMPLE_PART" },
+    breaks_into = {
+        { item = "e_scrap", prob = 30 },
+        { item = "scrap", prob = 75 },
+    },
 }

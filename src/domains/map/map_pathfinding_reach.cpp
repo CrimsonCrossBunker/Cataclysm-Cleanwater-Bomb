@@ -18,12 +18,15 @@ void for_each_item_at( map &here, const tripoint_bub_ms &p, const Character *ch,
             }
         }
     }
-    if( const std::optional<vpart_reference> vp = here.veh_at( p ).cargo() ) {
-        for( const item &it : vp->items() ) {
-            if( filter_vehicle_ownership && ch && !it.is_owned_by( *ch, true ) ) {
-                continue;
+    if( const optional_vpart_position vpos = here.veh_at( p );
+        vpos && !vpos->vehicle().is_tile_cargo_locked_from( here, p, ch ) ) {
+        for( const vpart_reference &vp : vpos.cargo_parts( true, false ) ) {
+            for( const item &it : vp.items() ) {
+                if( filter_vehicle_ownership && ch && !it.is_owned_by( *ch, true ) ) {
+                    continue;
+                }
+                fn( it );
             }
-            fn( it );
         }
     }
 }

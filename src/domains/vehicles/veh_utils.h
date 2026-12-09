@@ -13,6 +13,7 @@
 #include "domains/systems/type_id.h"
 
 class Character;
+class item;
 class item_location;
 class map;
 class vehicle;
@@ -22,6 +23,8 @@ struct vehicle_part;
 
 namespace veh_utils
 {
+bool is_installable_component( const item &component );
+
 /** Calculates xp for interacting with given part. */
 int calc_xp_gain( const vpart_info &vp, const skill_id &sk, const Character &who );
 /**

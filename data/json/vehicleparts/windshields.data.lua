@@ -67,6 +67,8 @@ ccb.content.define_vehicle_part {
         { id = "wheel_left", label = "Wheel Left", symbols = "┌┌└┘┘┘┐┌", broken_symbols = "0" },
         { id = "wheel_right", label = "Wheel Right", symbols = "┐┐┌└└└┘┐", broken_symbols = "0" },
     },
+    hardness = 6,
+    sub_size = { 2, 6 },
 }
 
 ccb.content.define_vehicle_part {
@@ -92,4 +94,6 @@ ccb.content.define_vehicle_part {
         },
     },
     variant_bases = { { id = "full", label = "Full" } },
+    hardness = 18,
+    sub_size = { 2, 6 },
 }

@@ -8,6 +8,7 @@
 
 #include "domains/systems/cata_utility.h"
 #include "domains/vehicles/vehicle_move_split_internal.h"
+#include "domains/systems/calendar.h"
 #include "domains/systems/coordinates.h"
 #include "domains/systems/debug.h"
 #include "domains/systems/enums.h"
@@ -135,53 +136,48 @@ bool can_vehicle_thrust_on_surface( vehicle &veh_self, map &here,
 int compute_thrust_load_and_vel_inc( vehicle &veh_self, map &here, int thd, int z,
                                      int accel, int max_vel, bool &thrusting, int &vel_inc )
 {
-    // maximum braking is 20 mph/s, assumes high friction tires; reduce on thick ice
-    bool on_thick_ice = false;
-    for( const int wheel_idx : veh_self.wheelcache ) {
-        const vehicle_part &wp = veh_self.part( wheel_idx );
-        const tripoint_bub_ms pwp = veh_self.bub_part_pos( here, wp );
-        if( here.ter( pwp ).obj().has_flag( ter_furn_flag::TFLAG_THICK_ICE ) ) {
-            on_thick_ice = true;
-            break;
-        }
-    }
-    const float ICE_BRAKE_FACTOR = 0.25f;
-    const int max_brake = static_cast<int>( 20 * 100 * ( on_thick_ice ? ICE_BRAKE_FACTOR : 1.0f ) );
+    const int max_brake = !veh_self.wheelcache.empty() && !veh_self.is_flying &&
+                          !veh_self.is_watercraft() ?
+                          mps_to_vmiph( 9.81 * veh_self.tire_grip( here, false ) ) : 2000;
     //pos or neg if accelerator or brake
     vel_inc = ( accel + ( thrusting ? 0 : max_brake ) ) * thd;
     // Reverse is only 60% acceleration, unless an electric motor is in use
     if( thd == -1 && thrusting && !ccb::domains::vehicles::fuel::has_engine_type( veh_self,  fuel_type_battery, true ) ) {
         vel_inc = .6 * vel_inc;
     }
+    if( thrusting && veh_self.uses_road_transmission() ) {
+        const vpslot_transmission &box = veh_self.transmission();
+        const double ratio = ( thd < 0 ? box.reverse_ratio : box.type == "CVT" ? box.cvt_min_ratio :
+                               box.ratios[std::clamp( veh_self.transmission_gear, 1,
+                                                      static_cast<int>( box.ratios.size() ) ) - 1] ) *
+                             box.final_drive;
+        int limit = max_vel;
+        for( const vpart_reference &vp : veh_self.get_avail_parts( "ENGINE" ) ) {
+            if( ccb::domains::vehicles::fuel::is_engine_on( veh_self, vp.part() ) &&
+                ccb::domains::vehicles::fuel::is_engine_type_combustion( veh_self, vp.part() ) ) {
+                limit = std::min( limit, mps_to_vmiph( veh_self.engine_redline( vp.part() ) *
+                                                       2.0 * M_PI * veh_self.driven_wheel_radius() /
+                                                       ( 60.0 * ratio ) ) );
+            }
+        }
+        vel_inc = thd > 0
+                  ? std::min( vel_inc, std::max( 0, limit - veh_self.velocity ) )
+                  : std::max( vel_inc, std::min( 0, -limit - veh_self.velocity ) );
+    }
 
-    //find ratio of used acceleration to maximum available, returned in tenths of a percent
-    //so 1000 = 100% and 453 = 45.3%
     int load;
     if( accel != 0 ) {
-        int effective_cruise;
-        if( veh_self.cruise_velocity > 0 ) {
-            effective_cruise = std::min( veh_self.cruise_velocity, max_vel );
-        } else {
-            effective_cruise = std::max( veh_self.cruise_velocity, -max_vel );
-        }
-        if( thd > 0 ) {
-            vel_inc = std::min( vel_inc, effective_cruise - veh_self.velocity );
-        } else {
-            vel_inc = std::max( vel_inc, effective_cruise - veh_self.velocity );
-        }
-        if( thrusting ) {
-            load = 1000 * std::abs( vel_inc ) / accel;
-        } else {
-            // brakes provide 20 mph/s of slowdown and the rest is engine braking
-            // TODO: braking depends on wheels, traction, driver skill
-            load = 1000 * std::max( 0, std::abs( vel_inc ) - max_brake ) / accel;
-        }
+        int effective_cruise = veh_self.cruise_velocity > 0
+                               ? std::min( veh_self.cruise_velocity, max_vel )
+                               : std::max( veh_self.cruise_velocity, -max_vel );
+        vel_inc = thd > 0
+                  ? std::min( vel_inc, effective_cruise - veh_self.velocity )
+                  : std::max( vel_inc, effective_cruise - veh_self.velocity );
+        load = thrusting ? 1000 * std::abs( vel_inc ) / accel :
+               1000 * std::max( 0, std::abs( vel_inc ) - max_brake ) / accel;
     } else {
         load = ( thrusting ? 1000 : 0 );
     }
-    // rotorcraft need to spend 15% of load to hover, 30% to change z.
-    // Airships are kept aloft by buoyant balloons instead, so they only pay
-    // for horizontal thrust, just like a ground vehicle.
     if( ccb::domains::vehicles::kinematics::is_aircraft( veh_self,  here ) && ( z > 0 || veh_self.is_flying_in_air() ) ) {
         if( veh_self.is_rotorcraft( here ) ) {
             load = std::max( load, z > 0 ? 300 : 150 );
@@ -191,7 +187,88 @@ int compute_thrust_load_and_vel_inc( vehicle &veh_self, map &here, int thd, int 
     if( thrusting && z != 0 && ( veh_self.is_airship( here ) || veh_self.engine_on ) ) {
         veh_self.requested_z_change = z;
     }
+    if( thrusting && veh_self.engine_on && veh_self.uses_road_transmission() ) {
+        const double available = units::to_watt( veh_self.wheel_power( here ) );
+        if( available > 0 ) {
+            const double road_load = veh_self.propulsion_power_w( here,
+                                     std::abs( vmiph_to_mps( veh_self.velocity ) ), false, false ) / available;
+            load = std::max( load, static_cast<int>( std::clamp( road_load, 0.0, 1.0 ) * 1000 ) );
+        }
+    }
+    veh_self.engine_load = thrusting ? std::clamp( load / 1000.0, 0.0, 1.0 ) : 0.0;
     return load;
+}
+
+bool check_road_drivetrain_for_thrust( vehicle &veh_self, map &here, Character *operator_character,
+                                       int thd, bool thrusting, int accel, float traction )
+{
+    veh_self.update_transmission( here, thrusting );
+    const int gearbox = veh_self.transmission_part();
+    if( thrusting && veh_self.engine_on && veh_self.uses_road_transmission() &&
+        ( ( gearbox < 0 && veh_self.tags.count( "TRANSMISSION_REQUIRED" ) ) ||
+          ( gearbox >= 0 && !veh_self.part( gearbox ).is_available() ) ) ) {
+        if( operator_character ) {
+            operator_character->add_msg_if_player( m_warning,
+                                                   _( "The %s cannot drive with a missing or broken transmission." ),
+                                                   veh_self.name );
+        }
+        veh_self.cruise_velocity = 0;
+        return false;
+    }
+    if( veh_self.uses_road_transmission() && veh_self.transmission_gear == 0 && thrusting ) {
+        return false;
+    }
+    if( thrusting && veh_self.engine_on && veh_self.tags.count( "DRIVELINE_REQUIRED" ) &&
+        veh_self.driven_wheels().empty() ) {
+        if( operator_character ) {
+            operator_character->add_msg_if_player( m_warning,
+                                                   _( "The driveline is disconnected.  Check the axle differentials, propeller shaft and transfer case." ) );
+        }
+        veh_self.cruise_velocity = 0;
+        return false;
+    }
+    if( thrusting && veh_self.engine_on && veh_self.uses_road_transmission() &&
+        !veh_self.has_gear_selector() && operator_character &&
+        calendar::once_every( here.world(), 10_seconds ) ) {
+        operator_character->add_msg_if_player( m_warning,
+                                               _( "The gear selector is missing or broken; the transmission cannot change gear." ) );
+    }
+    if( thrusting && veh_self.engine_on && veh_self.uses_road_transmission() &&
+        veh_self.transmission().type == "MT" && !veh_self.is_autodriving &&
+        veh_self.transmission_gear > 1 && thd > 0 && veh_self.velocity >= 0 &&
+        vmiph_to_mps( veh_self.velocity ) < 2.5 && accel > 0 &&
+        !ccb::domains::vehicles::fuel::has_engine_type( veh_self, fuel_type_battery, true ) ) {
+        const vpslot_transmission &box = veh_self.transmission();
+        const double ratio = box.ratios[veh_self.transmission_gear - 1];
+        const double coupled_rpm = vmiph_to_mps( veh_self.velocity ) * 60.0 * ratio * box.final_drive /
+                                   ( 2.0 * M_PI * veh_self.driven_wheel_radius() );
+        double lugging = 0;
+        for( const int p : veh_self.engines ) {
+            const vehicle_part &vp = veh_self.part( p );
+            if( ccb::domains::vehicles::fuel::is_engine_on( veh_self, vp ) &&
+                ccb::domains::vehicles::fuel::is_engine_type_combustion( veh_self, vp ) ) {
+                lugging = std::max( lugging, std::clamp( 1.0 - coupled_rpm /
+                                    ( vp.info().engine_info->idle_rpm * 0.9 ), 0.0, 1.0 ) );
+            }
+        }
+        const double gearing_loss = 1.0 - ratio / box.ratios.front();
+        const double launch_load = std::clamp( static_cast<double>( mps_to_vmiph( 1.0 ) ) *
+                                               traction / accel, 0.1, 1.0 );
+        if( ccb::sim::random::ratio( here.world(),
+                                     lugging * gearing_loss * launch_load * std::clamp( traction, 0.0f, 1.0f ), 1.0 ) ) {
+            if( operator_character ) {
+                operator_character->add_msg_if_player( m_warning,
+                                                       _( "The %s's engine shudders and stalls: gear %d is too high to pull away.  "
+                                                          "Select a lower gear and restart the engine." ),
+                                                       veh_self.name, veh_self.transmission_gear );
+            }
+            veh_self.engine_load = 0;
+            veh_self.cruise_velocity = 0;
+            veh_self.stop_engines( here );
+            return false;
+        }
+    }
+    return true;
 }
 
 bool consume_thrust_engine_resources( vehicle &veh_self, map &here,
@@ -239,10 +316,12 @@ bool consume_thrust_engine_resources( vehicle &veh_self, map &here,
     if( !lifetime ) {
         return false;
     }
-    //break the engines a bit, if going too fast.
+    // Non-road engines retain their existing strain model.
     const int strn = static_cast<int>( ccb::domains::vehicles::kinematics::strain( veh_self,  here ) * ccb::domains::vehicles::kinematics::strain( veh_self,  here ) * 100 );
     for( const int p : veh_self.engines ) {
-        ccb::domains::vehicles::fuel::do_engine_damage( veh_self,  here, veh_self.parts[p], strn );
+        if( !veh_self.uses_road_transmission() ) {
+            ccb::domains::vehicles::fuel::do_engine_damage( veh_self,  here, veh_self.parts[p], strn );
+        }
     }
     return true;
 }
@@ -265,6 +344,58 @@ void damage_overdriven_animal_harnesses( vehicle &veh_self, map &here )
                     ccb::domains::vehicles::collision::damage_direct( veh_self,  here, vp, dmg );
                 }
             }
+        }
+    }
+}
+
+void apply_thick_ice_skid_check( vehicle &veh_self, map &here )
+{
+    if( veh_self.skidding || veh_self.wheelcache.empty() ) {
+        return;
+    }
+    int thick_ice_wheels = 0;
+    for( const int wheel_idx : veh_self.wheelcache ) {
+        const vehicle_part &wp = veh_self.part( wheel_idx );
+        const tripoint_bub_ms pwp = veh_self.bub_part_pos( here, wp );
+        if( here.ter( pwp ).obj().has_flag( ter_furn_flag::TFLAG_THICK_ICE ) ) {
+            thick_ice_wheels++;
+        }
+    }
+    if( thick_ice_wheels > 0 &&
+        ( ccb::sim::random::chance( here.world(), 4 ) || std::abs( veh_self.velocity ) > 1000 ) ) {
+        veh_self.skidding = true;
+    }
+}
+
+void handle_zero_accel_thrust( vehicle &veh_self, map &here, Character *operator_character, int z )
+{
+    if( veh_self.uses_road_transmission() && veh_self.engine_on &&
+        ccb::domains::vehicles::kinematics::total_power( veh_self, here ) > 0_W &&
+        ( veh_self.transmission_part() < 0 ||
+          veh_self.part( veh_self.transmission_part() ).is_available() ) ) {
+        return;
+    }
+    if( z != 0 && veh_self.is_airship( here ) ) {
+        // buoyant craft can still change altitude without engine power;
+        // rotorcraft must not bypass engine-on checks this way
+        veh_self.requested_z_change = z;
+        return;
+    } else if( veh_self.is_airship( here ) ) {
+        return;
+    }
+    if( z != 0 && ccb::domains::vehicles::kinematics::is_aircraft( veh_self, here ) &&
+        veh_self.engine_on &&
+        ccb::domains::vehicles::kinematics::total_power( veh_self, here ) > 0_W ) {
+        return;
+    }
+    if( operator_character ) {
+        if( ccb::domains::vehicles::fuel::has_engine_type( veh_self, fuel_type_muscle, true ) ) {
+            operator_character->add_msg_if_player( _( "The %s is too heavy to move!" ), veh_self.name );
+        } else {
+            operator_character->add_msg_if_player(
+                n_gettext( "The %s is too heavy for its engine!",
+                           "The %s is too heavy for its engines!", veh_self.engines.size() ),
+                veh_self.name );
         }
     }
 }
@@ -292,31 +423,25 @@ void ccb::domains::vehicles::kinematics::thrust( vehicle &veh_self,  map &here, 
     }
 
     // TODO: Pass this as an argument to avoid recalculating
-    float traction = ccb::domains::vehicles::kinematics::k_traction( veh_self,  here, ccb::domains::maps::vehicle_wheel_traction( here,  veh_self ) );
+    float traction = ( ccb::domains::vehicles::kinematics::is_aircraft( veh_self, here ) &&
+                       ( z != 0 || veh_self.is_flying ) )
+                     ? 1.0f
+                     : ccb::domains::vehicles::kinematics::k_traction( veh_self,  here, ccb::domains::maps::vehicle_wheel_traction( here,  veh_self ) );
 
-    // If vehicle has wheels on thick ice, increase chance to start skidding
-    if( !veh_self.skidding && !veh_self.wheelcache.empty() ) {
-        int thick_ice_wheels = 0;
-        for( const int wheel_idx : veh_self.wheelcache ) {
-            const vehicle_part &wp = veh_self.part( wheel_idx );
-            const tripoint_bub_ms pwp = veh_self.bub_part_pos( here, wp );
-            if( here.ter( pwp ).obj().has_flag( ter_furn_flag::TFLAG_THICK_ICE ) ) {
-                thick_ice_wheels++;
-            }
-        }
-        if( thick_ice_wheels > 0 ) {
-            // Higher speeds make skidding more likely
-            if( ccb::sim::random::chance( here.world(),  4 ) || std::abs( veh_self.velocity ) > 1000 ) {
-                veh_self.skidding = true;
-            }
-        }
-    }
+    apply_thick_ice_skid_check( veh_self, here );
 
     if( thrusting ) {
         ccb::domains::vehicles::power_grid::smart_controller_handle_turn( veh_self,  here, traction );
     }
 
-    int accel = ccb::domains::vehicles::kinematics::current_acceleration( veh_self,  here ) * traction;
+    int accel = ( ccb::domains::vehicles::kinematics::is_aircraft( veh_self, here ) &&
+                  ( z != 0 || veh_self.is_flying )
+                  ? ccb::domains::vehicles::kinematics::rotor_acceleration( veh_self, here, true,
+                          std::abs( veh_self.velocity ) )
+                  : ccb::domains::vehicles::kinematics::current_acceleration( veh_self, here ) ) * traction;
+    if( !check_road_drivetrain_for_thrust( veh_self, here, operator_character, thd, thrusting, accel, traction ) ) {
+        return;
+    }
     // A balloon craft can glide on its buoyancy: without propellers or rotors
     // the engine cannot provide horizontal thrust, even though it stays aloft.
     if( veh_self.is_flying && veh_self.has_part( "BALLOON" ) &&
@@ -332,23 +457,7 @@ void ccb::domains::vehicles::kinematics::thrust( vehicle &veh_self,  map &here, 
         return;
     }
     if( thrusting && accel == 0 ) {
-        if( z != 0 && veh_self.is_airship( here ) ) {
-            // buoyant craft can still change altitude without engine power;
-            // rotorcraft must not bypass engine-on checks this way
-            veh_self.requested_z_change = z;
-            return;
-        } else if( veh_self.is_airship( here ) ) {
-            return;
-        }
-        if( operator_character ) {
-            if( ccb::domains::vehicles::fuel::has_engine_type( veh_self,  fuel_type_muscle, true ) ) {
-                operator_character->add_msg_if_player( _( "The %s is too heavy to move!" ), veh_self.name );
-            } else {
-                operator_character->add_msg_if_player( n_gettext( "The %s is too heavy for its engine!",
-                                                       "The %s is too heavy for its engines!",
-                                                       veh_self.engines.size() ), veh_self.name );
-            }
-        }
+        handle_zero_accel_thrust( veh_self, here, operator_character, z );
         return;
     }
     const int max_vel = traction * veh_self.max_velocity( here );

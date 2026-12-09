@@ -38,6 +38,7 @@ void level_cache::clear()
     outside_cache_dirty = true;
     floor_cache_dirty = false;
     vehicle_overlay_dirty = true;
+    vehicle_roof_cache.fill( false );
     seen_cache_dirty = false;
     lightmap_dirty = true;
     has_colored_lights = false;

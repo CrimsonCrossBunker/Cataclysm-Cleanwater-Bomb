@@ -1,6 +1,7 @@
 #if defined(TILES)
 
 #include "legacy_frontends/sdl/cata_tiles_split_internal.h"
+#include "legacy_frontends/sdl/cata_tiles_subtile.h"
 
 #include <optional>
 #include <string>
@@ -91,15 +92,22 @@ void cata_tiles::refresh_dynamic_tile_entry( map &here, const avatar & /*you*/,
         const optional_vpart_position ovp = here.veh_at( tri.view.pos );
         if( ovp ) {
             const vehicle &veh = ovp->vehicle();
-            const vpart_display vd =
-                ccb::domains::vehicles::interaction::get_display_of_tile( veh, ovp->mount_pos3() );
-            if( !vd.id.is_null() ) {
-                var->set_vpart_content(
-                    vd.id, vd.is_open ? open_ : vd.is_broken ? broken : 0,
-                    angle_to_dir4( veh.face.dir() - 270_degrees ),
-                    vd.variant.id, vd.carried_furn, vd.has_cargo,
-                    get_vpart_tint( veh, ovp->mount_pos3() ) );
-                return;
+            if( veh.is_subtile() ) {
+                capture_subtile_vpart( ovp, tri, var, get_vpart_tint( veh, ovp->mount_pos3() ) );
+                if( !var->vpart_content.is_null() ) {
+                    return;
+                }
+            } else {
+                const vpart_display vd =
+                    ccb::domains::vehicles::interaction::get_display_of_tile( veh, ovp->mount_pos3() );
+                if( !vd.id.is_null() ) {
+                    var->set_vpart_content(
+                        vd.id, vd.is_open ? open_ : vd.is_broken ? broken : 0,
+                        angle_to_dir4( veh.face.dir() - 270_degrees ),
+                        vd.variant.id, vd.carried_furn, vd.has_cargo,
+                        get_vpart_tint( veh, ovp->mount_pos3() ) );
+                    return;
+                }
             }
         }
     } else {
@@ -115,6 +123,7 @@ void cata_tiles::refresh_dynamic_tile_entry( map &here, const avatar & /*you*/,
             var->set_vpart_content(
                 vpart_id( std::string( tid ) ), t.get_dec_subtile(),
                 t.get_dec_rotation(), std::string( tvar ), std::string{}, false, std::nullopt );
+            capture_memorized_subtile_vparts( t, tri, var );
             return;
         }
     }

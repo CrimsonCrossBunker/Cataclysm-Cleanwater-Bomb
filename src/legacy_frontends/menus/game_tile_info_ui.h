@@ -2,8 +2,10 @@
 #ifndef CATA_SRC_LEGACY_FRONTENDS_MENUS_GAME_TILE_INFO_UI_H
 #define CATA_SRC_LEGACY_FRONTENDS_MENUS_GAME_TILE_INFO_UI_H
 
+#include <optional>
 #include <string_view>
 
+#include "domains/map/point.h"
 #include "domains/systems/coordinates.h"
 
 class Creature;
@@ -20,11 +22,12 @@ class window;
 struct game_tile_info_ui {
     static void pre_print_all_tile_info(
         game &g_inst, const tripoint_bub_ms &lp, const catacurses::window &w_info,
-        int &line, int last_line, const visibility_variables &cache );
+        int &line, int last_line, const visibility_variables &cache,
+        std::optional<point> subtile = std::nullopt );
     static void print_all_tile_info(
         game &g_inst, const tripoint_bub_ms &lp, const catacurses::window &w_look,
         std::string_view area_name, int column, int &line, int last_line,
-        const visibility_variables &cache );
+        const visibility_variables &cache, std::optional<point> subtile = std::nullopt );
     static void print_fields_info(
         const game &g_inst, const tripoint_bub_ms &lp, const catacurses::window &w_look,
         int column, int &line );
@@ -45,7 +48,9 @@ struct game_tile_info_ui {
         int column, int &line, int last_line );
     static void print_vehicle_info(
         const vehicle *veh, int veh_part, const catacurses::window &w_look,
-        int column, int &line, int last_line );
+        int column, int &line, int last_line,
+        std::optional<point> subtile_mount = std::nullopt,
+        bool exact_subtile_slot = false );
     static void print_visibility_info(
         const catacurses::window &w_look, int column, int &line,
         visibility_type visibility );

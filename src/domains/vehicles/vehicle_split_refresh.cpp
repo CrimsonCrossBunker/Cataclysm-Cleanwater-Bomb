@@ -67,6 +67,8 @@
 #include "sim/vehicles/vehicle_ops.h"
 #include "sim/world/world_mutation_log.h"
 #include "domains/vehicles/vehicle_internal.h"
+#include "domains/vehicles/vehicle_power_grid_solver.h"
+#include "domains/vehicles/vehicle_subtile.h"
 #include "sim/world/world_runtime.h"
 
 using namespace ccb::internal::vehicle_split;
@@ -75,8 +77,9 @@ static const itype_id itype_wall_wiring( "wall_wiring" );
 
 bool ccb::domains::vehicles::topology::find_and_split_vehicles( vehicle &veh_self,  map &here, std::set<int> exclude )
 {
-    const std::vector<std::vector<int>> all_vehicles =
-        build_vehicle_topology_graph( veh_self ).find_split_components( exclude );
+    const std::vector<std::vector<int>> all_vehicles = veh_self.is_subtile()
+            ? ccb::domains::vehicles::subtile::find_subtile_split_components( veh_self, exclude )
+            : build_vehicle_topology_graph( veh_self ).find_split_components( exclude );
 
     if( !all_vehicles.empty() ) {
         const std::vector<vehicle *> null_vehicles( all_vehicles.size(), nullptr );
@@ -193,7 +196,7 @@ void transfer_split_vehicle_parts( vehicle &veh_self, vehicle &new_vehicle,
 
         Character *passenger = nullptr;
         // Unboard any entities standing on any transferred part
-        if( vpi_mov.has_flag( VPFLAG_BOARDABLE ) ) {
+        if( vpi_mov.has_flag( VPFLAG_BOARDABLE ) || vp_mov.has_flag( vp_flag::passenger_flag ) ) {
             passenger = veh_self.get_passenger( mov_part );
             if( passenger ) {
                 passengers.push_back( passenger );
@@ -279,6 +282,8 @@ void clear_vehicle_refresh_caches( vehicle &veh )
     veh.accessories.clear();
     veh.cable_ports.clear();
     veh.control_req_parts.clear();
+    veh.shells.clear();
+    veh.world_tile_parts.clear();
 
     veh.alternator_load = 0;
     veh.extra_drag = 0_W;
@@ -401,11 +406,15 @@ void index_available_vehicle_part( vehicle &veh, const vpart_reference &vp, size
     if( vpi.has_flag( VPFLAG_ENABLED_DRAINS_EPOWER ) ) {
         veh.accessories.push_back( p );
     }
-    if( vpi.has_flag( VPFLAG_CABLE_PORTS ) || vpi.has_flag( VPFLAG_APPLIANCE ) ) {
+    if( ( vpi.has_flag( VPFLAG_CABLE_PORTS ) || vpi.has_flag( VPFLAG_APPLIANCE ) ) &&
+        !vpi.has_flag( "NO_POWER_CONNECTION" ) ) {
         veh.cable_ports.push_back( p );
     }
     if( vpi.has_control_req() ) {
         veh.control_req_parts.push_back( p );
+    }
+    if( vpi.has_flag( VPFLAG_SHELL ) || vpi.location == vpart_location_shell ) {
+        veh.shells.push_back( p );
     }
 }
 
@@ -608,6 +617,7 @@ void vehicle::refresh( const bool remove_fakes )
         return;
     }
 
+    ccb::domains::vehicles::power_grid::invalidate_power_graphs( world() );
     clear_vehicle_refresh_caches( *this );
 
     int first_wheel_y_mount = INT_MAX;
@@ -679,6 +689,7 @@ void vehicle::refresh( const bool remove_fakes )
     ccb::domains::vehicles::topology::precalc_mounts( *this, 0, pivot_rotation[0], pivot_anchor[0] );
     // update the fakes, and then repopulate the cache
     ccb::domains::vehicles::topology::update_active_fakes( *this );
+    rebuild_world_tile_parts();
     check_environmental_effects = true;
     insides_dirty = true;
     zones_dirty = true;

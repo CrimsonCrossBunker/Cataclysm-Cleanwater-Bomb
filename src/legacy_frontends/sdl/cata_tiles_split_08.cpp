@@ -98,21 +98,21 @@ void cata_tiles::compute_active_critter_offset( const map &here, const tripoint_
 
 bool cata_tiles::apply_critter_animation_offset( const map &here, const tripoint_bub_ms &p,
         const lit_level ll, const int height_3d, const std::array<bool, 5> &invisible,
-        bool &deferred )
+        point &off, bool &deferred )
 {
     deferred = false;
-    if( m_creature_anims.empty() && m_creature_hit_anims.empty() &&
-        m_creature_attack_anims.empty() ) {
+    if( !m_creature_anims.empty() || !m_creature_hit_anims.empty() ||
+        !m_creature_attack_anims.empty() ) {
+        const tripoint_abs_ms abs = here.get_abs( p );
+        if( m_creature_anims.find( abs ) != m_creature_anims.end() ||
+            m_creature_hit_anims.find( abs ) != m_creature_hit_anims.end() ||
+            m_creature_attack_anims.find( abs ) != m_creature_attack_anims.end() ) {
+            compute_active_critter_offset( here, p, off );
+        }
+    }
+    if( off == point::zero ) {
         return false;
     }
-    const tripoint_abs_ms abs = here.get_abs( p );
-    if( m_creature_anims.find( abs ) == m_creature_anims.end() &&
-        m_creature_hit_anims.find( abs ) == m_creature_hit_anims.end() &&
-        m_creature_attack_anims.find( abs ) == m_creature_attack_anims.end() ) {
-        return false;
-    }
-    point off;
-    compute_active_critter_offset( here, p, off );
     if( m_collecting_glide_critters && off.y > 0 ) {
         m_deferred_glide_critters.push_back( { p, ll, height_3d, invisible } );
         deferred = true;
@@ -131,8 +131,12 @@ bool cata_tiles::draw_critter_at( const tripoint_bub_ms &p, lit_level ll, int &h
     }
 
     restore_on_out_of_scope restore_entity_offset( m_entity_draw_offset );
+    point off;
+    if( defer_or_offset_subtile_critter( here, p, ll, height_3d, invisible, off ) ) {
+        return false;
+    }
     bool deferred = false;
-    apply_critter_animation_offset( here, p, ll, height_3d, invisible, deferred );
+    apply_critter_animation_offset( here, p, ll, height_3d, invisible, off, deferred );
     if( deferred ) {
         return false;
     }

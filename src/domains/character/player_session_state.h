@@ -23,6 +23,7 @@
 #include "domains/systems/memory_fast.h"
 #include "domains/character/player_identity.h"
 #include "domains/map/point.h"
+#include "domains/vehicles/vehicle_part_sprite.h"
 #include "domains/systems/safe_reference.h"
 #include "domains/systems/type_id.h"
 #include "domains/systems/units.h"
@@ -158,7 +159,8 @@ bool has_map_memory_in_region( const Character &who, const tripoint_abs_ms &p1,
 void memorize_terrain( Character &who, const tripoint_abs_ms &p, std::string_view id,
                        int subtile, int rotation );
 void memorize_decoration( Character &who, const tripoint_abs_ms &p, std::string_view id,
-                          int subtile, int rotation );
+                          int subtile, int rotation,
+                          const std::vector<vehicle_part_sprite> &parts = {} );
 void memorize_symbol( Character &who, const tripoint_abs_ms &p, char32_t symbol );
 void memorize_clear_decoration( Character &who, const tripoint_abs_ms &p,
                                 std::string_view prefix = "" );

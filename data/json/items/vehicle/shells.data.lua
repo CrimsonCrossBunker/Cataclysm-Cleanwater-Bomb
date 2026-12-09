@@ -1,0 +1,130 @@
+local ccb = require("ccb")
+
+ccb.content.define_item {
+    id = "veh_sill_frame",
+    name = ccb.content.text("narrow sill frame"),
+    description = ccb.content.text("A slim steel sill or tunnel rail used for narrow vehicle doors, center consoles, and compact frame sections."),
+    category = "veh_parts",
+    mass = "10 kg",
+    volume = "6 L",
+    price = "35 USD",
+    survival_price = "50 cent",
+    materials = { "lc_steel" },
+    symbol = "]",
+    color = "cyan",
+    accuracy = { grip = "bad", length = "long", surface = "any", balance = "clumsy" },
+    melee_damage = { bash = 14 },
+    techniques = { "DEF_DISARM" },
+}
+
+ccb.content.define_item {
+    id = "veh_door_panel_narrow",
+    name = ccb.content.text("stamped vehicle door panel"),
+    description = ccb.content.text("A contoured sheet-steel side door shell with internal latching linkages and a compact footprint."),
+    category = "veh_parts",
+    mass = "22 kg",
+    volume = "10 L",
+    price = "120 USD",
+    survival_price = "2 USD",
+    materials = { "lc_steel" },
+    symbol = "+",
+    color = "cyan",
+    accuracy = { grip = "none", length = "long", surface = "any", balance = "clumsy" },
+    melee_damage = { bash = 10 },
+}
+
+ccb.content.define_item {
+    id = "veh_center_console",
+    name = ccb.content.text("center shifter console"),
+    description = ccb.content.text("A narrow center console housing a gear selector, handbrake lever, and interior storage cubby."),
+    category = "veh_parts",
+    mass = "8 kg",
+    volume = "5 L",
+    price = "80 USD",
+    survival_price = "1 USD",
+    materials = { "plastic", "lc_steel" },
+    symbol = "|",
+    color = "dark_gray",
+    accuracy = { grip = "none", length = "short", surface = "any", balance = "clumsy" },
+    melee_damage = { bash = 6 },
+}
+
+ccb.content.define_item {
+    id = "veh_shell_streamline",
+    name = ccb.content.text("aerodynamic body shell"),
+    description = ccb.content.text("A wind-tunnel-contoured aluminum and polymer outer body shell that sharply cuts air drag and helps shield enclosed parts."),
+    category = "veh_parts",
+    mass = "95 kg",
+    volume = "250 L",
+    price = "1200 USD",
+    survival_price = "10 USD",
+    materials = { "aluminum", "plastic" },
+    symbol = ")",
+    color = "light_blue",
+    accuracy = { grip = "none", length = "long", surface = "any", balance = "clumsy" },
+    melee_damage = { bash = 12 },
+}
+
+ccb.content.define_item {
+    id = "veh_shell_steel",
+    name = ccb.content.text("stamped steel body shell"),
+    description = ccb.content.text("A formed automotive sheet-steel outer shell providing aerodynamic fairing, weather shedding, and crumple-zone absorption."),
+    category = "veh_parts",
+    mass = "140 kg",
+    volume = "320 L",
+    price = "900 USD",
+    survival_price = "8 USD",
+    materials = { "lc_steel" },
+    symbol = ")",
+    color = "light_cyan",
+    accuracy = { grip = "none", length = "long", surface = "any", balance = "clumsy" },
+    melee_damage = { bash = 14 },
+}
+
+ccb.content.define_item {
+    id = "veh_shell_composite",
+    name = ccb.content.text("aerodynamic fairing shell"),
+    description = ccb.content.text("A compact composite fairing cowl tailored for motorcycles and lightweight three-wheelers."),
+    category = "veh_parts",
+    mass = "16 kg",
+    volume = "40 L",
+    price = "260 USD",
+    survival_price = "3 USD",
+    materials = { "plastic", "aluminum" },
+    symbol = ")",
+    color = "white",
+    accuracy = { grip = "none", length = "short", surface = "any", balance = "clumsy" },
+    melee_damage = { bash = 6 },
+}
+
+ccb.content.define_item {
+    id = "veh_shell_heavy",
+    name = ccb.content.text("commercial cab shell"),
+    description = ccb.content.text("A thick stamped-steel outer body shell sized for vans, heavy pickups, buses, and commercial trucks."),
+    category = "veh_parts",
+    mass = "240 kg",
+    volume = "500 L",
+    price = "1600 USD",
+    survival_price = "12 USD",
+    materials = { "lc_steel" },
+    symbol = ")",
+    color = "light_gray",
+    accuracy = { grip = "none", length = "long", surface = "any", balance = "clumsy" },
+    melee_damage = { bash = 18 },
+}
+
+ccb.content.define_item {
+    id = "veh_shell_armored",
+    name = ccb.content.text("armored hull shell"),
+    description = ccb.content.text("A sloped hardened-steel outer body shell engineered for armored tactical trucks and military carriers."),
+    category = "veh_parts",
+    mass = "420 kg",
+    volume = "450 L",
+    price = "6 kUSD",
+    survival_price = "40 USD",
+    materials = { "hc_steel" },
+    symbol = ")",
+    color = "green",
+    accuracy = { grip = "none", length = "long", surface = "any", balance = "clumsy" },
+    melee_damage = { bash = 22 },
+}

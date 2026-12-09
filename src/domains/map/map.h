@@ -250,6 +250,7 @@ class map
         bool close_door( const tripoint_bub_ms &p, bool inside, bool check_only );
         bool open_door( Creature const &u, const tripoint_bub_ms &p, bool inside, bool check_only = false );
         void destroy_vehicle( const tripoint_bub_ms &, bool silent = false );
+        void board_vehicle_part( vehicle &veh, int part_idx, Character *pl );
         std::string get_signage( const tripoint_bub_ms &p ) const;
         void set_signage( const tripoint_bub_ms &p, const std::string &message );
         void check_submap_active_item_consistency();
@@ -373,6 +374,9 @@ class map
                               int init_veh_fuel = -1, veh_spawn_status init_veh_status = veh_spawn_status::DEFAULT_LIGHT_DMG,
                               bool merge_wrecks = true,
                               bool force_status = false );
+        void try_place_paired_key_for_vehicle( vehicle &veh );
+        void try_place_keys_for_house_area( const tripoint_abs_omt &omt_pos );
+        void try_attach_paired_key_to_monster( monster &mon );
         lit_level light_at( const tripoint_bub_ms &p ) const;
         float ambient_light_at( const tripoint_bub_ms &p ) const;
         bool pl_sees( const tripoint_bub_ms &t, int max_range ) const;

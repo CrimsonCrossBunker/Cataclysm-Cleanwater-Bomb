@@ -9,6 +9,8 @@ ccb.content.define_vehicle_part {
     flags = { "PROTRUSION", "EXTENDABLE", "BALLOON", "SHOCK_IMMUNE" },
     variants = { { symbols = "|", broken_symbols = "O" } },
     description = ccb.content.text("A balloon that provides lift, but requires aircraft propellers for horizontal momentum."),
+    hardness = 6,
+    sub_size = { 6, 6 },
 }
 
 -- Todo: should explode if damaged or destroyed by bullets, fire, or electric damage.
@@ -38,6 +40,8 @@ ccb.content.define_vehicle_part {
     breaks_into = { { item = "plastic_chunk", count = { 10, 20 } } },
     flags = { "BALLOON", "SHOCK_IMMUNE" },
     damage_reduction = { bash = 10 },
+    hardness = 8,
+    sub_size = { 6, 6 },
 }
 
 -- Overhead canopy acting as its own structural frame, so it can stand alone over empty tiles without a frame beneath.  Overhead flags keep it from being boarded or blocking movement.
@@ -48,6 +52,8 @@ ccb.content.define_vehicle_part {
     location = "structure",
     categories = { "movement" },
     extend = { flags = { "EXTENDABLE", "AISLE", "ROOF", "NOCOLLIDE", "NOCOLLIDEBELOW" } },
+    hardness = 8,
+    sub_size = { 6, 6 },
 }
 
 ccb.content.define_vehicle_part {
@@ -61,6 +67,8 @@ ccb.content.define_vehicle_part {
     flags = { "PROPELLER", "PROTRUSION", "SHOCK_RESISTANT" },
     control = { air = { proficiencies = { "prof_airship_pilot" } } },
     description = ccb.content.text("A set of aerofoil propeller rotors, when spun at high speed, they generate thrust via horizontal momentum."),
+    hardness = 20,
+    sub_size = { 4, 4 },
 }
 
 ccb.content.define_vehicle_part {
@@ -91,6 +99,8 @@ ccb.content.define_vehicle_part {
     damage_modifier = 80,
     breaks_into = { { item = "scrap", count = { 8, 15 } }, { item = "steel_chunk", count = { 2, 8 } } },
     damage_reduction = { all = 22 },
+    hardness = 28,
+    sub_size = { 4, 4 },
 }
 
 ccb.content.define_vehicle_part {
@@ -124,4 +134,6 @@ ccb.content.define_vehicle_part {
     extend = { flags = { "FOLDABLE" } },
     folded_volume = "20 L",
     color = "brown",
+    hardness = 12,
+    sub_size = { 4, 4 },
 }

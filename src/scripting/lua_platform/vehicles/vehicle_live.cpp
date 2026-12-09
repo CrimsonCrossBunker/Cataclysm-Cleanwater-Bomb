@@ -75,6 +75,81 @@ part_options read_part_options(
     return result;
 }
 
+void populate_part_tire_snapshot(
+    sol::state_view lua, const vpart_info &definition, sol::table &result )
+{
+    if( !definition.wheel_info || !definition.wheel_info->tire ) {
+        return;
+    }
+    const vpslot_tire &spec = *definition.wheel_info->tire;
+    sol::table tire = lua.create_table();
+    tire["width_mm"] = spec.width_mm;
+    tire["aspect_ratio"] = spec.aspect_ratio;
+    tire["rim_diameter_in"] = spec.rim_diameter_in;
+    tire["type"] = spec.type;
+    tire["overall_diameter_m"] = spec.diameter_m();
+    tire["rolling_coefficient"] = spec.rolling_coefficient;
+    tire["dry_grip"] = spec.dry_grip;
+    tire["wet_grip"] = spec.wet_grip;
+    tire["offroad_grip"] = spec.offroad_grip;
+    tire["ice_grip"] = spec.ice_grip;
+    result["tire"] = std::move( tire );
+}
+
+void populate_part_engine_snapshot(
+    sol::state_view lua, const vehicle &entry, const vehicle_part &part,
+    const vpart_info &definition, sol::table &result )
+{
+    if( !definition.engine_info ) {
+        return;
+    }
+    const vpslot_engine &spec = *definition.engine_info;
+    sol::table engine = lua.create_table();
+    engine["rated_shaft_power_watts"] = units::to_watt( definition.power );
+    engine["displacement_ml"] = spec.displacement_ml;
+    engine["rated_rpm"] = spec.rated_rpm;
+    engine["idle_rpm"] = spec.idle_rpm;
+    engine["redline_rpm"] = spec.redline_rpm;
+    engine["continuous_rpm"] = spec.continuous_rpm;
+    engine["peak_torque_nm"] = spec.peak_torque_nm;
+    engine["peak_torque_rpm"] = spec.peak_torque_rpm;
+    engine["rpm"] = entry.engine_rpm( part );
+    if( spec.typical_acceleration ) {
+        const engine_acceleration_reference &ref = *spec.typical_acceleration;
+        sol::table reference = lua.create_table();
+        reference["mass_kg"] = ref.mass_kg;
+        reference["zero_to_100_kmh_seconds"] = ref.zero_to_100_kmh_seconds;
+        reference["vehicle"] = ref.vehicle;
+        reference["transmission"] = ref.transmission;
+        reference["source"] = ref.source;
+        engine["typical_acceleration"] = std::move( reference );
+    }
+    result["engine"] = std::move( engine );
+}
+
+void populate_part_transmission_snapshot(
+    sol::state_view lua, const vpart_info &definition, sol::table &result )
+{
+    if( !definition.transmission_info ) {
+        return;
+    }
+    const vpslot_transmission &box = *definition.transmission_info;
+    sol::table gearbox = lua.create_table();
+    gearbox["type"] = box.type;
+    sol::table ratios = lua.create_table();
+    for( std::size_t i = 0; i < box.ratios.size(); ++i ) {
+        ratios[i + 1] = box.ratios[i];
+    }
+    gearbox["ratios"] = std::move( ratios );
+    gearbox["final_drive"] = box.final_drive;
+    gearbox["reverse_ratio"] = box.reverse_ratio;
+    gearbox["efficiency"] = box.efficiency;
+    gearbox["shift_seconds"] = box.shift_seconds;
+    gearbox["cvt_min_ratio"] = box.cvt_min_ratio;
+    gearbox["cvt_max_ratio"] = box.cvt_max_ratio;
+    result["transmission"] = std::move( gearbox );
+}
+
 sol::table snapshot_live_part(
     sol::state_view lua, map &here, vehicle &entry,
     const int part_index,
@@ -126,6 +201,7 @@ sol::table snapshot_live_part(
             coords::scale::map_square,
             position.raw() );
     result["variant"] = part.variant;
+    result["direction_degrees"] = units::to_degrees( part.direction );
     result["hp"] = part.hp();
     result["durability"] =
         definition.durability;
@@ -155,6 +231,9 @@ sol::table snapshot_live_part(
     features["seat"] = part.is_seat();
     features["wheel"] = part.is_wheel();
     result["features"] = std::move( features );
+    populate_part_tire_snapshot( lua, definition, result );
+    populate_part_engine_snapshot( lua, entry, part, definition, result );
+    populate_part_transmission_snapshot( lua, definition, result );
     const itype_id ammo = part.ammo_current();
     if( ammo.is_null() ) {
         result["ammo"] = sol::nil;

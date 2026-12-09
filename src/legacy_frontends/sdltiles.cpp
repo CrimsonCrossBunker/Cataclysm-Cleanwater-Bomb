@@ -252,6 +252,14 @@ std::optional<tripoint_bub_ms> try_screen_to_tile( const point &coordinate )
     return std::nullopt;
 }
 
+std::optional<std::pair<tripoint_bub_ms, point>> try_screen_to_subtile( const point &coordinate )
+{
+    if( get_option<bool>( "RENDER3D_EXPERIMENTAL" ) && render3d::available() ) {
+        return render3d::screen_to_subtile( coordinate );
+    }
+    return std::nullopt;
+}
+
 } // namespace sdltiles_3d
 
 #endif // TILES

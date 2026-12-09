@@ -17,6 +17,7 @@
 #include "domains/systems/game_constants.h"
 #include "domains/systems/hsv_color.h"
 #include "domains/systems/type_id.h"
+#include "domains/vehicles/vehicle_part_sprite.h"
 
 #if defined(TILES)
 
@@ -162,6 +163,9 @@ struct tile_render_info {
         bool vpart_has_cargo = false;    // for cargo highlight
         std::optional<RGBColor> vpart_tint;  // custom paint color
 
+        using subtile_vpart_entry = vehicle_part_sprite;
+        std::vector<subtile_vpart_entry> subtile_vparts;
+
         sprite( const lit_level ll, const std::array<bool, 5> &inv )
             : ll( ll ), invisible( inv ) {}
 
@@ -211,6 +215,7 @@ struct tile_render_info {
             vpart_carried_furn = carried_furn;
             vpart_has_cargo = has_cargo;
             vpart_tint = tint;
+            subtile_vparts.clear();
         }
     };
 

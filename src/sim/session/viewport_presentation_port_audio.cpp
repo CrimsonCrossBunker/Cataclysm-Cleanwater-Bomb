@@ -50,39 +50,31 @@ class HeadlessNoopAudioPresentationPort final : public IAudioPresentationPort
         void stop_all_sfx( int ) override {}
         void stop_reserved_channel( int, int ) override {}
         bool is_reserved_channel_playing( int ) const override { return false; }
+        bool is_reserved_channel_fading_out( int ) const override { return false; }
         int set_reserved_channel_volume( int, int ) override { return 0; }
+        void set_reserved_channel_playback_rate( int, float ) override {}
         int get_reserved_channel_volume( int ) const override { return 0; }
         void set_reserved_channel_position( int, int, int ) override {}
 };
 
-IAudioPresentationPort *&audio_port_storage() noexcept
-{
-    static IAudioPresentationPort *port = nullptr;
-    return port;
-}
-
-HeadlessNoopAudioPresentationPort &headless_noop_audio_port() noexcept
-{
-    static HeadlessNoopAudioPresentationPort noop_port;
-    return noop_port;
-}
+IAudioPresentationPort *registered_audio_port = nullptr;
+HeadlessNoopAudioPresentationPort noop_audio_port;
 
 } // namespace
 
 void register_audio_presentation_port( IAudioPresentationPort *const port ) noexcept
 {
-    audio_port_storage() = port;
+    registered_audio_port = port;
 }
 
 IAudioPresentationPort *audio_presentation_port() noexcept
 {
-    return audio_port_storage();
+    return registered_audio_port;
 }
 
 IAudioPresentationPort &active_audio_presentation_port() noexcept
 {
-    IAudioPresentationPort *const port = audio_port_storage();
-    return port != nullptr ? *port : headless_noop_audio_port();
+    return registered_audio_port != nullptr ? *registered_audio_port : noop_audio_port;
 }
 
 bool is_sound_initialized() noexcept { return active_audio_presentation_port().is_sound_initialized(); }
@@ -165,7 +157,15 @@ void fade_audio_group( const int group, const int duration_ms ) { active_audio_p
 void stop_all_sfx( const int fade_out_ms ) { active_audio_presentation_port().stop_all_sfx( fade_out_ms ); }
 void stop_reserved_channel( const int channel, const int fade_out_ms ) { active_audio_presentation_port().stop_reserved_channel( channel, fade_out_ms ); }
 bool is_reserved_channel_playing( const int channel ) { return active_audio_presentation_port().is_reserved_channel_playing( channel ); }
+bool is_reserved_channel_fading_out( const int channel )
+{
+    return active_audio_presentation_port().is_reserved_channel_fading_out( channel );
+}
 int set_reserved_channel_volume( const int channel, const int volume ) { return active_audio_presentation_port().set_reserved_channel_volume( channel, volume ); }
+void set_reserved_channel_playback_rate( const int channel, const float rate )
+{
+    active_audio_presentation_port().set_reserved_channel_playback_rate( channel, rate );
+}
 int get_reserved_channel_volume( const int channel ) { return active_audio_presentation_port().get_reserved_channel_volume( channel ); }
 void set_reserved_channel_position( const int channel, const int angle_deg, const int distance )
 {

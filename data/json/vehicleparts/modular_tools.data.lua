@@ -73,6 +73,8 @@ ccb.content.define_vehicle_part {
         },
     },
     variants = { { symbols = "&", broken_symbols = "x" } },
+    hardness = 18,
+    sub_size = { 5, 5 },
 }
 
 -- allow tools here that require a fume hood but unpowered or low-power
@@ -103,6 +105,8 @@ ccb.content.define_vehicle_part {
             "vac_pump",
         },
     },
+    hardness = 16,
+    sub_size = { 5, 5 },
 }
 
 -- allow tools here that require high power draw but no fume hood
@@ -122,4 +126,6 @@ ccb.content.define_vehicle_part {
             "welding_kit",
         },
     },
+    hardness = 24,
+    sub_size = { 5, 5 },
 }

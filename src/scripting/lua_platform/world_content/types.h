@@ -64,6 +64,7 @@ extern "C" {
 #include "domains/systems/units.h"
 #include "domains/vehicles/veh_type.h"
 #include "domains/vehicles/vehicle_group.h"
+#include "scripting/lua_platform/world_content/vehicle_powertrain_types.h"
 
 
 #include "scripting/lua_platform/lua_platform_world_content.h"
@@ -390,6 +391,7 @@ struct vpart_wheel_data {
     int contact_area = 1;
     float offroad_rating = 0.5f;
     std::vector<vpart_wheel_terrain_modifier_data> terrain_modifiers;
+    std::optional<vpslot_tire> tire;
 };
 
 struct vpart_workbench_data {
@@ -484,12 +486,14 @@ struct vehicle_part_data : definition_base {
     std::optional<std::set<std::string>> land_proficiencies;
     std::optional<std::map<std::string, int>> air_skills;
     std::optional<std::map<std::string, int>> land_skills;
+    vpart_powertrain_data powertrain;
 };
 
 struct vehicle_part_placement_data {
     point position = point::zero;
     std::string part;
     std::string variant;
+    double direction = 0.0;
     int with_ammo = 0;
     std::set<std::string> ammo_types;
     std::pair<int, int> ammo_quantity = { -1, -1 };
@@ -515,6 +519,7 @@ struct vehicle_zone_data {
 
 struct vehicle_data : definition_base {
     std::string copy_from;
+    vehicle_powertrain_data powertrain;
     std::optional<authored_text> name;
     std::string color_palette;
     bool color_palette_set = false;

@@ -38,6 +38,8 @@ ccb.content.define_vehicle_part {
     },
     size = "50 L",
     variants = { { symbols = "&", broken_symbols = "x" } },
+    hardness = 36,
+    sub_size = { 5, 5 },
 }
 
 ccb.content.define_vehicle_part {
@@ -78,6 +80,8 @@ ccb.content.define_vehicle_part {
     },
     size = "50 L",
     variants = { { symbols = "&", broken_symbols = "x" } },
+    hardness = 28,
+    sub_size = { 5, 5 },
 }
 
 ccb.content.define_vehicle_part {
@@ -111,6 +115,8 @@ ccb.content.define_vehicle_part {
     },
     breaks_into = { { item = "plastic_chunk", count = { 2, 5 } } },
     variants = { { symbols = "8", broken_symbols = "x" } },
+    hardness = 14,
+    sub_size = { 2, 2 },
 }
 
 ccb.content.define_vehicle_part {
@@ -128,6 +134,8 @@ ccb.content.define_vehicle_part {
     pseudo_tools = { { id = "concrete_mix_tool" } },
     breaks_into = { { item = "plastic_chunk", count = { 10, 100 } } },
     variants = { { symbols = "U", broken_symbols = "u" } },
+    hardness = 44,
+    sub_size = { 6, 5 },
 }
 
 -- aem lambrecht weather backpack can run for 8 days on a full charge
@@ -158,6 +166,8 @@ ccb.content.define_vehicle_part {
     flags = { "CARGO", "OBSTACLE", "MWS", "ENABLED_DRAINS_EPOWER", "NO_INSTALL_HIDDEN" },
     pseudo_tools = { { id = "mws_weather_sensor_array", hotkey = "a" } },
     variants = { { symbols = "T", broken_symbols = "#" } },
+    hardness = 18,
+    sub_size = { 4, 4 },
 }
 
 -- 4x power drain to account for other equipment
@@ -191,6 +201,8 @@ ccb.content.define_vehicle_part {
         { id = "mws_HE_sensor_array", hotkey = "b" },
     },
     variants = { { symbols = "T", broken_symbols = "#" } },
+    hardness = 20,
+    sub_size = { 4, 4 },
 }
 
 -- 4x power drain to account for other equipment
@@ -224,4 +236,6 @@ ccb.content.define_vehicle_part {
         { id = "mws_HE_sensor_array", hotkey = "b" },
     },
     variants = { { symbols = "T", broken_symbols = "#" } },
+    hardness = 26,
+    sub_size = { 4, 4 },
 }

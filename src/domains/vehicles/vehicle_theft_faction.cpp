@@ -83,7 +83,10 @@ bool ccb::domains::vehicles::interaction::has_security_working( const vehicle &v
 void ccb::domains::vehicles::interaction::unlock( vehicle &veh_self )
 {
     veh_self.is_locked = false;
+    veh_self.is_alarm_on = false;
+    veh_self.key_spawn_pending = false;
     for( vehicle_part &vp : veh_self.parts ) {
+        vp.locked = false;
         if( vp.info().has_flag( "SECURITY" ) ) {
             vp.enabled = false;
         }

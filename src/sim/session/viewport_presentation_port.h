@@ -387,7 +387,9 @@ class IAudioPresentationPort
         virtual void stop_all_sfx( int fade_out_ms ) = 0;
         virtual void stop_reserved_channel( int channel, int fade_out_ms ) = 0;
         virtual bool is_reserved_channel_playing( int channel ) const = 0;
+        virtual bool is_reserved_channel_fading_out( int channel ) const = 0;
         virtual int set_reserved_channel_volume( int channel, int volume ) = 0;
+        virtual void set_reserved_channel_playback_rate( int channel, float rate ) = 0;
         virtual int get_reserved_channel_volume( int channel ) const = 0;
         virtual void set_reserved_channel_position( int channel, int angle_deg, int distance ) = 0;
         virtual void load_sound_effects( const JsonObject & ) {}
@@ -442,7 +444,9 @@ void fade_audio_group( int group, int duration_ms );
 void stop_all_sfx( int fade_out_ms );
 void stop_reserved_channel( int channel, int fade_out_ms );
 bool is_reserved_channel_playing( int channel );
+bool is_reserved_channel_fading_out( int channel );
 int set_reserved_channel_volume( int channel, int volume );
+void set_reserved_channel_playback_rate( int channel, float rate );
 int get_reserved_channel_volume( int channel );
 void set_reserved_channel_position( int channel, int angle_deg, int distance );
 void load_sound_effects( const JsonObject &jsobj );

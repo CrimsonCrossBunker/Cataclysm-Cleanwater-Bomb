@@ -352,7 +352,9 @@ void ccb::domains::maps::add_splatter( map &map_self,  const field_type_id &type
         if( const optional_vpart_position vp = map_self.veh_at( where ) ) {
             vehicle *const veh = &vp->vehicle();
             // Might be -1 if all the vehicle's parts at where are marked for removal
-            const int part = veh->part_displayed_at( vp->mount_pos3(), true );
+            const int part = veh->is_subtile()
+                             ? veh->part_displayed_at_world_tile( veh->part( vp->part_index() ).precalc[0], true )
+                             : veh->part_displayed_at( vp->mount_pos3(), true );
             if( part != -1 ) {
                 veh->part( part ).blood += 200 * std::min( intensity, 3 ) / 3;
                 return;

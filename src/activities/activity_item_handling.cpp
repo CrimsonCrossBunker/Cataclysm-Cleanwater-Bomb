@@ -134,22 +134,125 @@ map &target_map( const Creature &who )
 }
 } // namespace
 
+static bool insert_item_into_cargo_parts( Character &c, map &here, vehicle &veh,
+        const std::vector<vpart_reference> &cargo_parts, item &it,
+        std::vector<item_location> &result, int &into_vehicle_count, std::string &part_name )
+{
+    for( const vpart_reference &cand : cargo_parts ) {
+        if( std::optional<vehicle_stack::iterator> maybe_item = veh.add_item( here, cand.part(), it ) ) {
+            into_vehicle_count += it.count();
+            result.emplace_back( vehicle_cursor( veh, cand.part_index() ), &*maybe_item.value() );
+            craft_relocated( result.back() );
+            if( into_vehicle_count == it.count() ) {
+                part_name = cand.info().name();
+            }
+            return true;
+        }
+    }
+    if( it.count_by_charges() ) {
+        for( const vpart_reference &cand : cargo_parts ) {
+            const int charges_added = veh.add_charges( here, cand.part(), it );
+            if( charges_added > 0 ) {
+                ccb::domains::items::mod_charges( it, -charges_added );
+                into_vehicle_count += charges_added;
+                if( into_vehicle_count == charges_added ) {
+                    part_name = cand.info().name();
+                }
+                if( it.charges <= 0 ) {
+                    ccb::domains::items::handle_pickup_ownership( it, c );
+                    return true;
+                }
+            }
+        }
+    }
+    return false;
+}
+
+static void report_vehicle_put_result( Character &c, const item_drop_reason reason,
+                                       const std::list<item> &items, const vehicle &veh,
+                                       const std::string &part_name,
+                                       const int items_did_not_fit_count,
+                                       const int into_vehicle_count )
+{
+    if( same_type( items ) ) {
+        const item &it = items.front();
+        const int dropcount = items.size() * it.count();
+        const std::string it_name = it.tname( dropcount );
+        switch( reason ) {
+            case item_drop_reason::deliberate:
+                if( items_did_not_fit_count == 0 ) {
+                    c.add_msg_player_or_npc(
+                        n_gettext( "You put your %1$s in the %2$s's %3$s.",
+                                   "You put your %1$s in the %2$s's %3$s.", dropcount ),
+                        n_gettext( "<npcname> puts their %1$s in the %2$s's %3$s.",
+                                   "<npcname> puts their %1$s in the %2$s's %3$s.", dropcount ),
+                        it_name, veh.name, part_name );
+                } else if( into_vehicle_count > 0 ) {
+                    c.add_msg_player_or_npc(
+                        n_gettext( "You put some of your %1$s in the %2$s's %3$s.",
+                                   "You put some of your %1$s in the %2$s's %3$s.", dropcount ),
+                        n_gettext( "<npcname> puts some of their %1$s in the %2$s's %3$s.",
+                                   "<npcname> puts some of their %1$s in the %2$s's %3$s.", dropcount ),
+                        it_name, veh.name, part_name );
+                }
+                break;
+            case item_drop_reason::too_large:
+                c.add_msg_if_player(
+                    n_gettext(
+                        "There's no room in your inventory for the %1$s, so you drop it into the %2$s's %3$s.",
+                        "There's no room in your inventory for the %1$s, so you drop them into the %2$s's %3$s.",
+                        dropcount ),
+                    it_name, veh.name, part_name );
+                break;
+            case item_drop_reason::too_heavy:
+                c.add_msg_if_player(
+                    n_gettext( "The %1$s is too heavy to carry, so you drop it into the %2$s's %3$s.",
+                               "The %1$s are too heavy to carry, so you drop them into the %2$s's %3$s.", dropcount ),
+                    it_name, veh.name, part_name );
+                break;
+            case item_drop_reason::tumbling:
+                c.add_msg_if_player(
+                    m_bad,
+                    n_gettext( "Your %1$s tumbles into the %2$s's %3$s.",
+                               "Your %1$s tumble into the %2$s's %3$s.", dropcount ),
+                    it_name, veh.name, part_name );
+                break;
+        }
+        return;
+    }
+    switch( reason ) {
+        case item_drop_reason::deliberate:
+            c.add_msg_player_or_npc(
+                _( "You put several items in the %1$s's %2$s." ),
+                _( "<npcname> puts several items in the %1$s's %2$s." ),
+                veh.name, part_name );
+            break;
+        case item_drop_reason::too_large:
+        case item_drop_reason::too_heavy:
+        case item_drop_reason::tumbling:
+            c.add_msg_if_player(
+                m_bad, _( "Some items tumble into the %1$s's %2$s." ),
+                veh.name, part_name );
+            break;
+    }
+}
+
 static std::vector<item_location> try_to_put_into_vehicle( Character &c, item_drop_reason reason,
         const std::list<item> &items,
-        const vpart_reference &vpr )
+        const std::vector<vpart_reference> &cargo_parts )
 {
     map &here = target_map( c );
     std::vector<item_location> result;
-    if( items.empty() ) {
+    if( items.empty() || cargo_parts.empty() ) {
         return result;
     }
     c.invalidate_weight_carried_cache();
-    vehicle_part &vp = vpr.part();
-    vehicle &veh = vpr.vehicle();
-    const tripoint_bub_ms where = veh.bub_part_pos( here, vp );
+    const vpart_reference &primary_vpr = cargo_parts.front();
+    vehicle &veh = primary_vpr.vehicle();
+    const tripoint_bub_ms where = veh.bub_part_pos( here, primary_vpr.part() );
     int items_did_not_fit_count = 0;
     int into_vehicle_count = 0;
-    const std::string part_name = vp.info().name();
+    std::string part_name = primary_vpr.info().name();
     // can't use constant reference here because of the spill_contents()
     for( item it : items ) {
         if( handle_spillable_contents( c, it, here ) ) {
@@ -161,24 +264,14 @@ static std::vector<item_location> try_to_put_into_vehicle( Character &c, item_dr
             it.charges = 0;
         }
 
-        if( std::optional<vehicle_stack::iterator> maybe_item = veh.add_item( here, vp, it ) ) {
-            into_vehicle_count += it.count();
-            result.emplace_back( vehicle_cursor( veh, vpr.part_index() ), &*maybe_item.value() );
-            craft_relocated( result.back() );
-        } else {
-            if( it.count_by_charges() ) {
-                // Maybe we can add a few charges in the trunk and the rest on the ground.
-                const int charges_added = veh.add_charges( here, vp, it );
-                ccb::domains::items::mod_charges( it,  -charges_added );
-                into_vehicle_count += charges_added;
-            }
+        if( !insert_item_into_cargo_parts( c, here, veh, cargo_parts, it,
+                                           result, into_vehicle_count, part_name ) ) {
             items_did_not_fit_count += it.count();
             //~ %1$s is item name, %2$s is vehicle name, %3$s is vehicle part name
-            ccb::sim::messages::push( here.world(),  m_mixed, _( "Unable to fit %1$s in the %2$s's %3$s." ),
+            ccb::sim::messages::push( here.world(), m_mixed, _( "Unable to fit %1$s in the %2$s's %3$s." ),
                                       it.tname(), veh.name, part_name );
-            // Retain item in inventory if overflow not too large/heavy or wield if possible otherwise drop on the ground
             if( reason != item_drop_reason::deliberate &&
-                c.can_pickVolume( it ) && ccb::domains::character::can_pickWeight( c,  it, false ) ) {
+                c.can_pickVolume( it ) && ccb::domains::character::can_pickWeight( c, it, false ) ) {
                 result.push_back( c.i_add( it ) );
                 craft_relocated( result.back() );
             } else if( reason != item_drop_reason::deliberate &&
@@ -189,83 +282,19 @@ static std::vector<item_location> try_to_put_into_vehicle( Character &c, item_dr
             } else {
                 const std::string ter_name = here.name( where );
                 //~ %1$s - item name, %2$s - terrain name
-                ccb::sim::messages::push( here.world(),  _( "The %1$s falls to the %2$s." ), it.tname(), ter_name );
+                ccb::sim::messages::push( here.world(), _( "The %1$s falls to the %2$s." ), it.tname(),
+                                          ter_name );
                 result.push_back( here.add_item_or_charges_ret_loc( where, it ) );
                 craft_relocated( result.back() );
             }
+        } else if( it.count_by_charges() && it.charges <= 0 ) {
+            continue;
         }
-        ccb::domains::items::handle_pickup_ownership( it,  c );
+        ccb::domains::items::handle_pickup_ownership( it, c );
     }
 
-    if( same_type( items ) ) {
-        const item &it = items.front();
-        const int dropcount = items.size() * it.count();
-        const std::string it_name = it.tname( dropcount );
-
-        switch( reason ) {
-            case item_drop_reason::deliberate:
-                if( items_did_not_fit_count == 0 ) {
-                    c.add_msg_player_or_npc(
-                        n_gettext( "You put your %1$s in the %2$s's %3$s.",
-                                   "You put your %1$s in the %2$s's %3$s.", dropcount ),
-                        n_gettext( "<npcname> puts their %1$s in the %2$s's %3$s.",
-                                   "<npcname> puts their %1$s in the %2$s's %3$s.", dropcount ),
-                        it_name, veh.name, part_name
-                    );
-                } else if( into_vehicle_count > 0 ) {
-                    c.add_msg_player_or_npc(
-                        n_gettext( "You put some of your %1$s in the %2$s's %3$s.",
-                                   "You put some of your %1$s in the %2$s's %3$s.", dropcount ),
-                        n_gettext( "<npcname> puts some of their %1$s in the %2$s's %3$s.",
-                                   "<npcname> puts some of their %1$s in the %2$s's %3$s.", dropcount ),
-                        it_name, veh.name, part_name
-                    );
-                }
-                break;
-            case item_drop_reason::too_large:
-                c.add_msg_if_player(
-                    n_gettext(
-                        "There's no room in your inventory for the %1$s, so you drop it into the %2$s's %3$s.",
-                        "There's no room in your inventory for the %1$s, so you drop them into the %2$s's %3$s.",
-                        dropcount ),
-                    it_name, veh.name, part_name
-                );
-                break;
-            case item_drop_reason::too_heavy:
-                c.add_msg_if_player(
-                    n_gettext( "The %1$s is too heavy to carry, so you drop it into the %2$s's %3$s.",
-                               "The %1$s are too heavy to carry, so you drop them into the %2$s's %3$s.", dropcount ),
-                    it_name, veh.name, part_name
-                );
-                break;
-            case item_drop_reason::tumbling:
-                c.add_msg_if_player(
-                    m_bad,
-                    n_gettext( "Your %1$s tumbles into the %2$s's %3$s.",
-                               "Your %1$s tumble into the %2$s's %3$s.", dropcount ),
-                    it_name, veh.name, part_name
-                );
-                break;
-        }
-    } else {
-        switch( reason ) {
-            case item_drop_reason::deliberate:
-                c.add_msg_player_or_npc(
-                    _( "You put several items in the %1$s's %2$s." ),
-                    _( "<npcname> puts several items in the %1$s's %2$s." ),
-                    veh.name, part_name
-                );
-                break;
-            case item_drop_reason::too_large:
-            case item_drop_reason::too_heavy:
-            case item_drop_reason::tumbling:
-                c.add_msg_if_player(
-                    m_bad, _( "Some items tumble into the %1$s's %2$s." ),
-                    veh.name, part_name
-                );
-                break;
-        }
-    }
+    report_vehicle_put_result( c, reason, items, veh, part_name,
+                               items_did_not_fit_count, into_vehicle_count );
     return result;
 }
 
@@ -401,9 +430,11 @@ void put_into_vehicle_or_drop( Character &you, item_drop_reason reason,
                                const std::list<item> &items,
                                map *here, const tripoint_bub_ms &where, bool force_ground )
 {
-    const std::optional<vpart_reference> vp = here->veh_at( where ).cargo();
-    if( vp && !force_ground ) {
-        try_to_put_into_vehicle( you, reason, items, *vp );
+    const optional_vpart_position vp = here->veh_at( where );
+    const std::vector<vpart_reference> cargo_parts = vp.cargo_parts( false, true );
+    if( !cargo_parts.empty() && !force_ground &&
+        !vp->vehicle().is_tile_cargo_locked_from( *here, where, &you ) ) {
+        try_to_put_into_vehicle( you, reason, items, cargo_parts );
         return;
     }
     drop_on_map( you, reason, items, here, where );
@@ -428,9 +459,11 @@ std::vector<item_location> put_into_vehicle_or_drop_ret_locs( Character &you,
         const std::list<item> &items,
         map *here, const tripoint_bub_ms &where, bool force_ground )
 {
-    const std::optional<vpart_reference> vp = here->veh_at( where ).cargo();
-    if( vp && !force_ground ) {
-        return try_to_put_into_vehicle( you, reason, items, *vp );
+    const optional_vpart_position vp = here->veh_at( where );
+    const std::vector<vpart_reference> cargo_parts = vp.cargo_parts( false, true );
+    if( !cargo_parts.empty() && !force_ground &&
+        !vp->vehicle().is_tile_cargo_locked_from( *here, where, &you ) ) {
+        return try_to_put_into_vehicle( you, reason, items, cargo_parts );
     }
     return drop_on_map( you, reason, items, here, where );
 }

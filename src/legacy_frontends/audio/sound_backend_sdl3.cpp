@@ -429,6 +429,17 @@ int set_reserved_volume( sfx::channel slot, int vol )
     return static_cast<int>( prev_base * 128.0f );
 }
 
+void set_reserved_playback_rate( sfx::channel slot, float rate )
+{
+    MIX_Track *track = reserved_track( slot );
+    if( track == nullptr || !std::isfinite( rate ) || rate <= 0 ) {
+        return;
+    }
+    g_reserved_base_pitch[static_cast<size_t>( slot )] = 1.0f / rate;
+    const float slow = slow_time_predicate_active() ? SLOW_TIME_FACTOR : 1.0f;
+    MIX_SetTrackFrequencyRatio( track, rate * slow );
+}
+
 int get_reserved_volume( sfx::channel slot )
 {
     const int idx = static_cast<int>( slot );

@@ -131,18 +131,33 @@ float apply_vehicle_collision_damage( map &map_self, vehicle &veh, vehicle &veh2
 
         int coll_parm = veh.part_with_feature( coll_part, VPFLAG_ARMOR, true );
         if( coll_parm < 0 ) {
+            coll_parm = veh.shell_covering_part( coll_part );
+        }
+        if( coll_parm < 0 ) {
             coll_parm = coll_part;
         }
         int target_parm = veh2.part_with_feature( target_part, VPFLAG_ARMOR, true );
         if( target_parm < 0 ) {
+            target_parm = veh2.shell_covering_part( target_part );
+        }
+        if( target_parm < 0 ) {
             target_parm = target_part;
         }
 
+        const int h1 = std::max( 1, veh.effective_part_hardness( coll_parm ) );
+        const int h2 = std::max( 1, veh2.effective_part_hardness( target_parm ) );
+        const float h_ratio_1 = std::clamp(
+                                    static_cast<float>( h2 ) / static_cast<float>( h1 + h2 ) * 2.0f,
+                                    0.35f, 1.65f );
+        const float h_ratio_2 = 2.0f - h_ratio_1;
+
         epicenter1 += veh.part( coll_parm ).mount;
-        ccb::domains::vehicles::collision::damage( veh, map_self, coll_parm, dmg1_part, damage_bash );
+        ccb::domains::vehicles::collision::damage( veh, map_self, coll_parm, dmg1_part * h_ratio_1,
+                damage_bash );
 
         epicenter2 += veh2.part( target_parm ).mount;
-        ccb::domains::vehicles::collision::damage( veh2, map_self, target_parm, dmg2_part, damage_bash );
+        ccb::domains::vehicles::collision::damage( veh2, map_self, target_parm, dmg2_part * h_ratio_2,
+                damage_bash );
     }
 
     epicenter2.x() /= coll_parts_cnt;
@@ -452,10 +467,22 @@ void displace_vehicle_riders( map &map_self, vehicle &veh, const Character *play
 
             // Place passenger on the new part location
             tripoint_bub_ms psgp( dst + next_pos + tripoint( 0, 0, psg_offset_z ) );
-            // someone is in the way so try again
-            if( creatures != nullptr && creatures->creature_at( psgp ) ) {
-                complete = false;
-                continue;
+            // Someone is in the way so try again (unless this is our own unchanged world tile
+            // or a final co-rider overlap on a 0.125-tile compact cabin)
+            Creature *blocking = creatures != nullptr ? creatures->creature_at( psgp ) : nullptr;
+            if( blocking != nullptr && blocking != psg ) {
+                const bool blocking_is_rider = std::any_of( riders.begin(), riders.end(),
+                [blocking]( const rider_data & rd ) {
+                    return rd.psg == blocking && !rd.moved;
+                } );
+                const bool allow_colocated_char = veh.is_subtile() &&
+                                                  psg->as_character() != nullptr &&
+                                                  blocking->as_character() != nullptr &&
+                                                  ( !blocking_is_rider || i + 1 == riders.size() );
+                if( !allow_colocated_char ) {
+                    complete = false;
+                    continue;
+                }
             }
             ccb::sim::WorldRuntime *const rt = psg->world() != nullptr ? psg->world() : map_self.world();
             if( rt != nullptr && rt->primary_avatar() == psg ) {
@@ -582,10 +609,10 @@ bool ccb::domains::maps::displace_vehicle( map &map_self, vehicle &veh, const tr
         src_submap->vehicles.erase( src_submap_veh_it );
         ccb::domains::maps::invalidate_max_populated_zlev( map_self, dst.z() );
     }
-    if( need_update && player_character != nullptr && map_self.world() != nullptr ) {
-        ccb::domains::game::update_map( *map_self.world(), *player_character );
-    }
     ccb::domains::maps::cache_vehicle_parts( map_self, veh );
+    if( need_update && player_character != nullptr && map_self.world() != nullptr ) {
+        ccb::domains::game::update_map( *map_self.world(), *player_character, z_change != 0 );
+    }
 
     if( z_change || src.z() != dst.z() ) {
         finish_vehicle_zlevel_displacement( map_self, veh, player_character, dst_submap, src, dst,

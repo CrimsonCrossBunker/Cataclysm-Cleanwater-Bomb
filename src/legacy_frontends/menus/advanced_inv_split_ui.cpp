@@ -121,7 +121,9 @@ void print_pane_capacity( const advanced_inventory_pane &pane, const advanced_in
         if( pane.get_area() == AIM_CONTAINER && pane.container ) {
             maxvolume = ccb::domains::items::get_volume_capacity( *( pane.container ) );
         } else if( pane.in_vehicle() ) {
-            maxvolume = square.get_vehicle_stack().max_volume();
+            for( const int part_idx : square.get_vehicle_cargo_parts() ) {
+                maxvolume += square.veh->get_items( square.veh->part( part_idx ) ).max_volume();
+            }
         } else {
             maxvolume = ccb::domains::maps::max_volume( here, square.pos );
         }

@@ -17,6 +17,7 @@
 #include "domains/systems/coordinates.h"
 #include "domains/map/coords_fwd.h"
 #include "domains/systems/game_constants.h"
+#include "domains/map/field.h"
 #include "domains/systems/lru_cache.h"
 #include "domains/map/map_scale_constants.h"
 #include "domains/map/map_viewpoint.h"

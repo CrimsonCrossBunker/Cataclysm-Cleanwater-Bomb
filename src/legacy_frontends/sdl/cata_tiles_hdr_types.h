@@ -27,6 +27,7 @@
 class map;
 enum class direction : unsigned int;
 enum class lit_level : uint8_t;
+struct tile_render_info;
 
 /** Structures */
 struct tile_type {
@@ -34,6 +35,8 @@ struct tile_type {
     weighted_int_list<std::vector<int>> fg, bg;
     bool multitile = false;
     bool rotates = false;
+    bool subtile_scale = true;
+    std::optional<int> vehicle_z_order;
     bool animated = false;
     int height_3d = 0;
     point offset = point::zero;
@@ -373,5 +376,23 @@ struct sprite_layers_3d {
  *     - The color of the block at 'point'.
  */
 using color_block_overlay_container = std::pair<SDL_BlendMode, std::multimap<point, SDL_Color>>;
+
+struct deferred_subtile_tile {
+    const tile_render_info *tile = nullptr;
+    lit_level ll = lit_level::BLANK;
+    int height_3d = 0;
+    std::array<bool, 5> invisible = {};
+};
+
+struct deferred_subtile_critter {
+    tripoint_bub_ms pos;
+    lit_level ll = lit_level::BLANK;
+    int height_3d = 0;
+    std::array<bool, 5> invisible = {};
+    float sort_y = 0.0f;
+    bool inside_subtile = false;
+};
+
+enum class subtile_vpart_pass { all, background, foreground };
 
 #endif // CATA_SRC_LEGACY_FRONTENDS_SDL_CATA_TILES_HDR_TYPES_H

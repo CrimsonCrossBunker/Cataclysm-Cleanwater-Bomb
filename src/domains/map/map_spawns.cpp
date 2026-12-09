@@ -153,6 +153,7 @@ void ccb::domains::maps::spawn_monsters_submap_group( map &map_self,  const trip
                                     ccb::domains::game::place_critter_at( *rt, make_shared_fast<monster>( tmp ), local_pos ) : nullptr;
             if( placed ) {
                 placed->on_load();
+                map_self.try_attach_paired_key_to_monster( *placed );
             }
             break;
         }

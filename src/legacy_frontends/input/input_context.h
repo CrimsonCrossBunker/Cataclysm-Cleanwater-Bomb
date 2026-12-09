@@ -15,10 +15,10 @@
 #include "domains/systems/input_enums.h"
 #include "domains/map/point.h"
 #include "domains/systems/translation.h"
+#include "legacy_frontends/input/input_context_types.h"
 
 enum class kb_menu_status;
 
-class hotkey_queue;
 class keybindings_ui;
 struct renderer_recovery_test_support;
 namespace catacurses
@@ -37,23 +37,6 @@ class window;
  * input(keyboard, gamepad etc.) and game.
  */
 class input_context;
-struct input_context_handle {
-    input_context *cxtx;
-};
-
-class input_context_stack_impl
-{
-    public:
-        input_context *back();
-        void pop();
-        void remove( const std::shared_ptr<input_context_handle> &context );
-        void push( std::shared_ptr<input_context_handle> const &context );
-
-    private:
-        std::list<std::weak_ptr<input_context_handle>> stack;
-        input_context *reap();
-
-};
 
 class input_context
 {
@@ -175,7 +158,6 @@ class input_context
             action_name_overrides = std::forward<Rhs>( other ).action_name_overrides;
             // NOLINTEND(bugprone-use-after-move)
         }
-
 
 #if defined(__ANDROID__)
         // HACK: hack to allow creating manual keybindings for getch() instances, uilists etc. that don't use an input_context outside of the Android version
@@ -404,6 +386,10 @@ class input_context
          */
         std::optional<tripoint_bub_ms> get_coordinates( const catacurses::window &capture_win_,
                 const point &offset = point::zero, bool center_cursor = false ) const;
+        std::optional<std::pair<tripoint_bub_ms, point>> get_subtile_coordinates(
+            const catacurses::window &capture_win_,
+            const point &offset = point::zero, bool center_cursor = false ) const;
+        std::optional<point> get_raw_coordinate() const;
         std::optional<tripoint_rel_omt> get_coordinates_rel_omt( const catacurses::window &capture_win_,
                 const point &offset = point::zero, bool center_cursor = false ) const;
 
@@ -591,35 +577,4 @@ class input_context
          */
         std::vector<std::string> filter_strings_by_phrase( const std::vector<std::string> &strings,
                 std::string_view phrase ) const;
-};
-
-class hotkey_queue
-{
-    public:
-        // ctxt is only used for determining hotkey input type
-        // use input_context::first_unassigned_hotkey() instead to skip assigned actions
-        input_event first( const input_context &ctxt ) const;
-        // use input_context::next_unassigned_hotkey() instead to skip assigned actions
-        input_event next( const input_event &prev ) const;
-
-        /**
-         * In keychar mode:
-         *   a-z, A-Z
-         * In keycode mode:
-         *   a-z, shift a-z
-         */
-        static const hotkey_queue &alphabets();
-
-        /**
-         * In keychar mode:
-         *   1-0, a-z, A-Z
-         * In keycode mode:
-         *   1-0, a-z, shift 1-0, shift a-z
-         */
-        static const hotkey_queue &alpha_digits();
-
-    private:
-        std::vector<int> codes_keychar;
-        std::vector<int> codes_keycode;
-        std::vector<std::set<keymod_t>> modifiers_keycode;
 };

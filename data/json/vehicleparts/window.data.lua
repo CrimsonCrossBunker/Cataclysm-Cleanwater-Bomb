@@ -25,6 +25,8 @@ ccb.content.define_vehicle_part {
     },
     breaks_into = { { count = { 15, 30 }, item = "glass_shard" } },
     variants = { { symbols = "+", broken_symbols = "+" } },
+    hardness = 8,
+    sub_size = { 5, 1 },
 }
 
 ccb.content.define_vehicle_part {
@@ -52,4 +54,15 @@ ccb.content.define_vehicle_part {
     },
     breaks_into = { { count = { 15, 30 }, item = "glass_shard" } },
     variants = { { symbols = "+", broken_symbols = "+" } },
+    hardness = 18,
+    sub_size = { 5, 1 },
+}
+
+ccb.content.define_vehicle_part {
+    id = "atlas_roll_down_window",
+    copy_from = "door_window",
+    name = ccb.content.text("roll-down door window"),
+    hardness = 10,
+    sub_size = { 5, 1 },
+    extend = { flags = { "OPENABLE", "CABIN_WINDOW" } },
 }

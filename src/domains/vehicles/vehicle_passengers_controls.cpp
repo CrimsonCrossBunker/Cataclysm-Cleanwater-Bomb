@@ -13,6 +13,7 @@
 #include "domains/vehicles/vehicle_uid.h"
 #include <optional>
 #include <set>
+#include <unordered_set>
 
 #include "domains/character/bionics.h"
 #include "domains/character/bodypart.h"
@@ -78,13 +79,20 @@ bool vehicle::player_in_control( const map &here, const Character &p ) const
     }
 
     const optional_vpart_position vp = here.veh_at( p.pos_bub() );
-    if( vp && &vp->vehicle() == this &&
-        p.body_state().controlling_vehicle &&
-        ( ( part_with_feature( vp->mount_pos3(), "CONTROL_ANIMAL", true ) >= 0 &&
-            ccb::domains::vehicles::fuel::has_engine_type( *this,  fuel_type_animal, false ) && ccb::domains::vehicles::fuel::get_harnessed_animal( *this,  here ) ) ||
-          ( avail_part_with_feature( vp->part_index(), VPFLAG_CONTROLS ) >= 0 ) )
-      ) {
-        return true;
+    if( vp && &vp->vehicle() == this && p.body_state().controlling_vehicle ) {
+        const int passenger_part = find_passenger_part( p );
+        const bool has_animal_ctrl =
+            ( vp->part_with_feature( "CONTROL_ANIMAL", true ).has_value() ||
+              ( passenger_part >= 0 && part_with_feature( parts[passenger_part].mount_pos3(),
+                      "CONTROL_ANIMAL", true ) >= 0 ) ) &&
+            ccb::domains::vehicles::fuel::has_engine_type( *this,  fuel_type_animal, false ) &&
+            ccb::domains::vehicles::fuel::get_harnessed_animal( *this,  here );
+        const bool has_controls =
+            vp->avail_part_with_feature( VPFLAG_CONTROLS ).has_value() ||
+            ( passenger_part >= 0 && avail_part_with_feature( passenger_part, VPFLAG_CONTROLS ) >= 0 );
+        if( has_animal_ctrl || has_controls ) {
+            return true;
+        }
     }
 
     return remote_controlled( p );
@@ -114,9 +122,11 @@ bool vehicle::remote_controlled( const Character &p ) const
 std::vector<int> vehicle::boarded_parts() const
 {
     std::vector<int> res;
-    for( const vpart_reference &vp : get_avail_parts( VPFLAG_BOARDABLE ) ) {
-        if( vp.part().has_flag( vp_flag::passenger_flag ) ) {
-            res.push_back( static_cast<int>( vp.part_index() ) );
+    for( int idx = 0; idx < static_cast<int>( parts.size() ); ++idx ) {
+        const vehicle_part &vp = parts[idx];
+        if( !vp.removed && !vp.is_fake && vp.is_available() &&
+            vp.has_flag( vp_flag::passenger_flag ) ) {
+            res.push_back( idx );
         }
     }
     return res;
@@ -125,13 +135,23 @@ std::vector<int> vehicle::boarded_parts() const
 std::vector<rider_data> vehicle::get_riders() const
 {
     std::vector<rider_data> res;
+    std::unordered_set<const Creature *> seen_riders;
+    for( const int idx : boarded_parts() ) {
+        Character *psg = get_passenger( idx );
+        if( psg != nullptr && seen_riders.insert( psg ).second ) {
+            rider_data r;
+            r.prt = idx;
+            r.psg = psg;
+            res.emplace_back( r );
+        }
+    }
     creature_tracker *const creatures = world() != nullptr ? world()->creatures() : nullptr;
     if( creatures == nullptr ) {
         return res;
     }
     for( const vpart_reference &vp : get_avail_parts( VPFLAG_BOARDABLE ) ) {
         Creature *rider = creatures->creature_at( vp.pos_abs() );
-        if( rider ) {
+        if( rider != nullptr && seen_riders.insert( rider ).second ) {
             rider_data r;
             r.prt = vp.part_index();
             r.psg = rider;
@@ -157,6 +177,11 @@ bool vehicle::is_passenger( Character &c ) const
 
 Character *vehicle::get_passenger( int you ) const
 {
+    if( you >= 0 && you < static_cast<int>( parts.size() ) &&
+        !parts[you].removed && parts[you].has_flag( vp_flag::passenger_flag ) &&
+        world() != nullptr && world()->creatures() != nullptr ) {
+        return world()->creatures()->critter_by_id<Character>( parts[you].passenger_id );
+    }
     you = part_with_feature( you, VPFLAG_BOARDABLE, false );
     if( you >= 0 && parts[you].has_flag( vp_flag::passenger_flag ) &&
         world() != nullptr && world()->creatures() != nullptr ) {

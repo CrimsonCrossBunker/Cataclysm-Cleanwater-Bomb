@@ -63,7 +63,7 @@ bool has_engine_type_not( const vehicle &veh_self, const itype_id &ft, bool enab
 std::optional < std::string > has_engine_conflict( const vehicle &veh_self, const vpart_info &possible_conflict );
 bool is_perpetual_type( const vehicle &veh_self, const vehicle_part &vp );
 void do_engine_damage( vehicle &veh_self, map &here, vehicle_part &vp, int strain );
-std::pair < int, double > get_exhaust_part( const vehicle &veh_self );
+std::pair < int, double > get_exhaust_part( const vehicle &veh_self, int engine = -1 );
 tripoint_bub_ms exhaust_dest( const vehicle &veh_self, map *here, int part );
 } // namespace ccb::domains::vehicles::fuel
 

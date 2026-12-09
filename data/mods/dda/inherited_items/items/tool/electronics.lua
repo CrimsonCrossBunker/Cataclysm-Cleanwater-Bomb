@@ -114,6 +114,7 @@ do
     item:quality("HACK", 2)
     item:fault_group("electronic_general", {  })
     item:magazine_well { rigid = true, flags = { "BATTERY_MEDIUM" }, default_magazine = "medium_battery_cell" }
+    item:native_use("HACK")
     item:tool { charges_per_use = 1, ammo_types = { "battery" } }
     content.add(item)
 end

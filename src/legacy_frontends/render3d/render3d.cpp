@@ -12,6 +12,7 @@
 #include "legacy_frontends/render3d/render3d_entity_tint.h"
 #include "legacy_frontends/render3d/render3d_internal.h"
 #include "legacy_frontends/render3d/render3d_postprocess.h"
+#include "legacy_frontends/render3d/render3d_subtile_picking.h"
 
 #if defined(TILES)
 
@@ -89,116 +90,6 @@ namespace
 // prepare call below anchors that region at the loaded map's Z origin
 static_assert( fov_3d_z_range >= OVERMAP_DEPTH &&fov_3d_z_range >= OVERMAP_HEIGHT,
                "map memory region must cover every rendered z-level" );
-
-mat4 mat4_mul( const mat4 &a, const mat4 &b )
-{
-    mat4 r{};
-    for( int col = 0; col < 4; ++col ) {
-        for( int row = 0; row < 4; ++row ) {
-            float s = 0.0f;
-            for( int k = 0; k < 4; ++k ) {
-                s += a.c[k * 4 + row] * b.c[col * 4 + k];
-            }
-            r.c[col * 4 + row] = s;
-        }
-    }
-    return r;
-}
-
-// D3D/Vulkan-style depth [0,1]; SDL GPU compositing already maps NDC +Y up
-// to the texture's top-left origin, so do NOT negate the Y scale here.
-mat4 mat4_perspective( const float fov_y, const float aspect, const float zn, const float zf )
-{
-    const float f = 1.0f / std::tan( fov_y * 0.5f );
-    mat4 r{};
-    r.c[0] = f / aspect;
-    r.c[5] = f;
-    r.c[10] = zf / ( zn - zf );
-    r.c[11] = -1.0f;
-    r.c[14] = zn * zf / ( zn - zf );
-    return r;
-}
-
-vec3 vec3_sub( const vec3 &a, const vec3 &b )
-{
-    return { a.x - b.x, a.y - b.y, a.z - b.z };
-}
-
-vec3 vec3_cross( const vec3 &a, const vec3 &b )
-{
-    return { a.y *b.z - a.z * b.y, a.z *b.x - a.x * b.z, a.x *b.y - a.y * b.x };
-}
-
-vec3 vec3_normalize( const vec3 &v )
-{
-    const float len = std::sqrt( v.x * v.x + v.y * v.y + v.z * v.z );
-    return len > 0.0f ? vec3{ v.x / len, v.y / len, v.z / len } :
-           vec3{ 0, 0, 1 };
-}
-
-float vec3_dot( const vec3 &a, const vec3 &b )
-{
-    return a.x * b.x + a.y * b.y + a.z * b.z;
-}
-
-mat4 mat4_lookat( const vec3 &eye, const vec3 &target, const vec3 &up )
-{
-    const vec3 f = vec3_normalize( vec3_sub( target, eye ) );
-    // The map frame (x east, y south, z up) is left-handed relative to
-    // physical space, so the physical screen-right is up x forward, not the
-    // right-handed f x up, which would render the world mirrored. The camera
-    // up vector is f x r in either convention.
-    const vec3 r = vec3_normalize( vec3_cross( up, f ) );
-    const vec3 u = vec3_normalize( vec3_cross( f, r ) );
-    mat4 m{};
-    m.c[0] = r.x;
-    m.c[1] = u.x;
-    m.c[2] = -f.x;
-    m.c[4] = r.y;
-    m.c[5] = u.y;
-    m.c[6] = -f.y;
-    m.c[8] = r.z;
-    m.c[9] = u.z;
-    m.c[10] = -f.z;
-    m.c[12] = -vec3_dot( r, eye );
-    m.c[13] = -vec3_dot( u, eye );
-    m.c[14] = vec3_dot( f, eye );
-    m.c[15] = 1.0f;
-    return m;
-}
-
-view_frustum make_view_frustum( const mat4 &m )
-{
-    view_frustum out;
-    const auto row = [&m]( const int r ) {
-        return std::array<float, 4> { m.c[r], m.c[4 + r], m.c[8 + r], m.c[12 + r] };
-    };
-    const auto add = []( const std::array<float, 4> &a, const std::array<float, 4> &b,
-    const float sign ) {
-        return std::array<float, 4> { a[0] + sign *b[0], a[1] + sign *b[1],
-                                      a[2] + sign *b[2], a[3] + sign *b[3]
-                                    };
-    };
-    const std::array<float, 4> x = row( 0 );
-    const std::array<float, 4> y = row( 1 );
-    const std::array<float, 4> z = row( 2 );
-    const std::array<float, 4> w = row( 3 );
-    out.planes = {{
-            add( w, x, 1.0f ), add( w, x, -1.0f ),
-            add( w, y, 1.0f ), add( w, y, -1.0f ),
-            z, add( w, z, -1.0f )
-        }
-    };
-    for( std::array<float, 4> &p : out.planes ) {
-        const float len = std::sqrt( p[0] * p[0] + p[1] * p[1] + p[2] * p[2] );
-        if( len > 1e-8f ) {
-            for( float &v : p ) {
-                v /= len;
-            }
-        }
-    }
-    return out;
-}
 
 // Unit cube, corner at origin, spanning [0,1]^3; 36 verts, pos(3f) + normal(3f).
 const std::array<float, 36 * 6> &cube_vertices()
@@ -370,55 +261,6 @@ SDL_GPUShader *load_shader( SDL_GPUDevice *device, const std::string &basename,
 bool g_available = false;
 SDL_Renderer *g_probed_renderer = nullptr;
 
-// top-down orbit camera state (persisted across frames and turns)
-float g_yaw = 0.78539816f;   // radians, 0 = +x (east)
-float g_pitch = -0.96f;      // radians, negative = looking down
-float g_cam_dist = 14.0f;    // orbit distance in meters
-bool g_mouse_captured = false;
-bool g_cursor_dither_enabled = true;
-
-// cached frame state for screen_to_tile + the hover preselection box
-SDL_FRect g_dest = { 0.0f, 0.0f, 0.0f, 0.0f };
-vec3 g_eye{ 0.0f, 0.0f, 0.0f };
-vec3 g_basis_r{ 1.0f, 0.0f, 0.0f };
-vec3 g_basis_u{ 0.0f, 1.0f, 0.0f };
-float g_fov_y = 40.0f * 3.14159265f / 180.0f;
-float g_aspect = 1.0f;
-tripoint_bub_ms g_center;
-bool g_cam_valid = false;
-point g_last_mouse = point::north_west;
-// game-driven cursors forwarded from cata_tiles (targeting, construction...);
-// cleared after each frame's gather
-std::vector<std::pair<tripoint_bub_ms, bool>> g_game_cursors;
-
-// The eight single-step compass directions, clockwise from north (map space:
-// +x east, +y south). Movement keys name directions in the screen frame, with
-// FORTH = up = index 0, FORTH_RIGHT = 1, ..., FORTH_LEFT = 7.
-constexpr point_rel_ms compass8[8] = {
-    { 0, -1 }, { 1, -1 }, { 1, 0 }, { 1, 1 }, { 0, 1 }, { -1, 1 }, { -1, 0 }, { -1, -1 }
-};
-
-int compass_index( const point_rel_ms &d )
-{
-    for( int i = 0; i < 8; ++i ) {
-        if( d == compass8[i] ) {
-            return i;
-        }
-    }
-    return -1;
-}
-
-// Compass octant of the camera's ground-plane forward direction, i.e. the map
-// direction the top of the screen points at. f = (cos yaw, sin yaw) is the
-// horizontal part of the view direction (eye -> target); bearing is measured
-// clockwise from north, as the compass table is.
-int camera_forward_octant()
-{
-    const float bearing = std::atan2( std::cos( g_yaw ), -std::sin( g_yaw ) );
-    int k = static_cast<int>( std::lround( bearing / ( 3.14159265f / 4.0f ) ) ) % 8;
-    return k < 0 ? k + 8 : k;
-}
-
 void publish_profile( const frame_profile &frame )
 {
     if( !profiling_enabled() ) {
@@ -581,8 +423,6 @@ namespace detail
 context g_ctx;
 frame_slot *g_recording_slot = nullptr;
 frame_profile g_profile;
-vec3 g_basis_f{ 0.0f, 0.0f, 1.0f };
-bool g_same_level_only = false;
 
 void write_status( const std::string &msg )
 {
@@ -1637,12 +1477,17 @@ bool lookup_sprite_layers_3d( cata_tiles *tiles, const std::string &id,
 namespace
 {
 
+} // namespace
+
+namespace detail
+{
+
 // fg-only convenience: furniture, items, creatures, cursors, wall flanks
 bool lookup_sprite( cata_tiles *tiles, const std::string &id, const TILE_CATEGORY cat,
-                    const tripoint_bub_ms &p, sprite_info &out, const int rot = 0,
-                    int *rot4_out = nullptr, const std::string &variant = "",
-                    const std::optional<color_grading_mask> &mask = std::nullopt,
-                    const bool frozen_fallback = false )
+                    const tripoint_bub_ms &p, sprite_info &out, const int rot,
+                    int *rot4_out, const std::string &variant,
+                    const std::optional<color_grading_mask> &mask,
+                    const bool frozen_fallback )
 {
     sprite_lookup_3d l;
     lookup_sprite_layers_3d( tiles, id, cat, p, -1, rot, true, l, variant, mask, frozen_fallback );
@@ -1653,11 +1498,6 @@ bool lookup_sprite( cata_tiles *tiles, const std::string &id, const TILE_CATEGOR
     }
     return l.fg_tex;
 }
-
-} // namespace
-
-namespace detail
-{
 
 std::vector<float> &bucket_collector::for_mode( const int mode, SDL_Texture *atlas )
 {
@@ -1946,31 +1786,6 @@ float creature_size_scale( const creature_size size )
     }
 }
 
-// unproject a logical pixel through the cached camera onto the view level's
-// ground plane (z = 0 in scene space)
-std::optional<tripoint_bub_ms> tile_at_pixel( const point &logical_pixel )
-{
-    if( !g_cam_valid || g_dest.w <= 0.0f || g_dest.h <= 0.0f ) {
-        return std::nullopt;
-    }
-    const float nx = ( ( logical_pixel.x - g_dest.x ) / g_dest.w ) * 2.0f - 1.0f;
-    const float ny = 1.0f - ( ( logical_pixel.y - g_dest.y ) / g_dest.h ) * 2.0f;
-    const float tan_half = std::tan( g_fov_y * 0.5f );
-    const vec3 ray{
-        g_basis_r.x *nx *tan_half *g_aspect + g_basis_u.x *ny *tan_half + g_basis_f.x,
-        g_basis_r.y *nx *tan_half *g_aspect + g_basis_u.y *ny *tan_half + g_basis_f.y,
-        g_basis_r.z *nx *tan_half *g_aspect + g_basis_u.z *ny *tan_half + g_basis_f.z
-    };
-    if( ray.z >= -1e-5f ) {
-        return std::nullopt;
-    }
-    const float t = -g_eye.z / ray.z;
-    const float wx = g_eye.x + ray.x * t;
-    const float wy = g_eye.y + ray.y * t;
-    return g_center + tripoint( static_cast<int>( std::floor( wx ) ),
-                                static_cast<int>( std::floor( wy ) ), 0 );
-}
-
 // 2D's nv_color_active: night vision devices worn and the green overlay not
 // switched off. the vision-range bonus (get_vision_threshold) already feeds
 // the 3D visibility cache, so only the color transform is missing here.
@@ -2229,8 +2044,9 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
     static std::unordered_map<const vehicle *, bool> veh_shell_hidden;
     veh_shell_hidden.clear();
     // camera forward on the ground plane, to stack the item highlight behind the item
-    const float fwd_x = std::cos( g_yaw );
-    const float fwd_y = std::sin( g_yaw );
+    const float yaw = camera_yaw();
+    const float fwd_x = std::cos( yaw );
+    const float fwd_y = std::sin( yaw );
 
     const int cz = center.z();
     avatar &you = get_avatar();
@@ -4554,8 +4370,8 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
         // shares, so an overlay canvas lands exactly where 2D draws it
         const float px_scale = ch / static_cast<float>( cspr.px_h );
         const float base_center_px = cspr.offset.x + cspr.px_w * 0.5f;
-        const float rgt_x = std::sin( g_yaw );
-        const float rgt_y = -std::cos( g_yaw );
+        const float rgt_x = std::sin( yaw );
+        const float rgt_y = -std::cos( yaw );
         int layer = 0;
         int resolved = 0;
         std::string resolved_ids;
@@ -4695,70 +4511,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
     }, count );
 
     push_world_compass( collector, upos, center, count );
-
-    // hover preselection box + game-driven cursors (targeting, construction...):
-    // a thin slab carrying the tileset's highlight/cursor sprite
-    auto push_cursor_slab = [&]( const tripoint_bub_ms & tp, const char *sprite ) {
-        if( count >= MAX_DRAW_INSTANCES || tp.z() != center.z() ) {
-            return;
-        }
-        const tripoint_rel_ms rel = tp - center;
-        sprite_info cspr;
-        const bool ctex = lookup_sprite( tiles, sprite, TILE_CATEGORY::NONE, tp, cspr );
-        std::vector<float> &v = bucket_for( MODE_BOX, ctex ? cspr.atlas : nullptr );
-        push_instance( v, static_cast<float>( rel.x() ), static_cast<float>( rel.y() ),
-                       0.002f, 1.0f, 1.0f, 0.05f, cspr, 1.0f, 1.0f, 1.0f );
-        ++count;
-    };
-    // Match the native tiles vehicle indicator: the next facing, ten tiles
-    // ahead, using the same game option, map-level anchor and cursor sprite.
-    if( you.body_state().controlling_vehicle ) {
-        const std::optional<tripoint_rel_ms> indicator_offset =
-            g->get_veh_dir_indicator_location( true );
-        if( indicator_offset ) {
-            push_cursor_slab( tripoint_bub_ms( upos.xy(), center.z() ) + indicator_offset->xy(),
-                              "cursor" );
-        }
-    }
-    // forward movement marker: the tile the "up" key steps to, i.e. screen
-    // forward. the tileset's line_target brackets (yellow in UC) mark it as a
-    // destination, visibly distinct from the white mouse hover below; its
-    // position next to the player shows whether the step is orthogonal or
-    // diagonal. while controlling a vehicle the direction keys steer, so the
-    // marker would lie.
-    const auto has_game_cursor = [&]( const tripoint_bub_ms & tp ) {
-        for( const auto &c : g_game_cursors ) {
-            if( c.first == tp ) {
-                return true;
-            }
-        }
-        return false;
-    };
-    std::optional<tripoint_bub_ms> move_marker;
-    if( !get_avatar().body_state().controlling_vehicle && upos.z() == center.z() ) {
-        const point_rel_ms w = compass8[camera_forward_octant()];
-        const tripoint_bub_ms tp = upos + tripoint( w.x(), w.y(), 0 );
-        if( here.inbounds( tp ) && !has_game_cursor( tp ) ) {
-            push_cursor_slab( tp, "line_target" );
-            move_marker = tp;
-        }
-    }
-    // a game-driven cursor is the authoritative marker (look-around, targeting,
-    // the V menu's selected tile); the raw mouse hover would duplicate it, and
-    // while a menu pans the view to a distant focus the stale mouse pixel would
-    // sweep across the map, so skip hover whenever one is present. the hover is
-    // also skipped where the movement marker already sits: two slabs at the same
-    // spot would z-fight, and the movement meaning wins there.
-    if( !g_mouse_captured && g_game_cursors.empty() ) {
-        if( const std::optional<tripoint_bub_ms> hov = tile_at_pixel( g_last_mouse ) ) {
-            if( !move_marker || *move_marker != *hov ) {
-                push_cursor_slab( *hov, "highlight" );
-            }
-        }
-    }
-    for( const auto &[tp, hl] : g_game_cursors ) {
-        push_cursor_slab( tp, hl ? "highlight" : "cursor" );
-    }
+    push_cursor_slabs( tiles, center, here, you, upos, collector, count );
     return count;
 }
 
@@ -4766,105 +4519,63 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
 
 void note_mouse_look( const float dx, const float dy )
 {
-    // drag right orbits so the scene follows the cursor; the sign matches the
-    // now-unmirrored camera basis (east is screen-right when facing north)
-    g_yaw -= dx * 0.0032f;
-    // looking down only, but nearly horizontal at the top end (~-4.6°..-80°)
-    // so the sky pass is visible
-    g_pitch = std::clamp( g_pitch - dy * 0.0032f, -1.40f, -0.08f );
+    note_mouse_look_impl( dx, dy );
 }
 
 void note_mouse_wheel( const float ticks )
 {
-    g_cam_dist = std::clamp( g_cam_dist - ticks * 1.5f, 6.0f, 30.0f );
+    note_mouse_wheel_impl( ticks );
 }
 
 void toggle_same_level_only()
 {
-    g_same_level_only = !g_same_level_only;
+    toggle_same_level_only_impl();
 }
 
 void toggle_cursor_dither()
 {
-    g_cursor_dither_enabled = !g_cursor_dither_enabled;
+    toggle_cursor_dither_impl();
 }
 
 void note_mouse_position( const point &logical_pixel )
 {
-    g_last_mouse = logical_pixel;
+    note_mouse_position_impl( logical_pixel );
 }
 
 bool mouse_captured()
 {
-    return g_mouse_captured;
+    return camera_mouse_captured();
 }
 
 std::optional<tripoint_bub_ms> screen_to_tile( const point &logical_pixel )
 {
-    g_last_mouse = logical_pixel;
-    return tile_at_pixel( logical_pixel );
+    return screen_to_tile_impl( logical_pixel );
 }
 
-void push_cursor( const tripoint_bub_ms &p, const bool highlight )
+std::optional<std::pair<tripoint_bub_ms, point>> screen_to_subtile( const point &logical_pixel )
 {
-    // consumed per frame by gather; the cap prevents unbounded growth while
-    // the 3D view is not being drawn
-    if( !g_available || !get_option<bool>( "RENDER3D_EXPERIMENTAL" ) ||
-        g_game_cursors.size() >= 64 ) {
-        return;
-    }
-    g_game_cursors.emplace_back( p, highlight );
+    return screen_to_subtile_impl( logical_pixel );
 }
 
-namespace
+void push_cursor( const tripoint_bub_ms &p, const bool highlight,
+                  const std::optional<point> subtile )
 {
-// rotate a single compass step by `steps` octants (clockwise on the compass)
-bool camera_rotate_step( int &dx, int &dy, const int steps )
-{
-    if( !g_available || !get_option<bool>( "RENDER3D_EXPERIMENTAL" ) ) {
-        return false;
-    }
-    const int idx = compass_index( point_rel_ms( dx, dy ) );
-    if( idx < 0 ) {
-        return false;
-    }
-    const point_rel_ms &w = compass8[( idx + steps + 16 ) % 8];
-    dx = w.x();
-    dy = w.y();
-    return true;
+    push_cursor_impl( g_available, p, highlight, subtile );
 }
-} // namespace
 
 bool camera_screen_to_map_delta( int &dx, int &dy )
 {
-    // screen frame -> map: the screen up direction is the camera forward
-    // (octant k), screen right sits two octants clockwise of it (up x forward;
-    // facing east, screen right is south), so the movement key's octant a maps
-    // to k + a.
-    return camera_rotate_step( dx, dy, camera_forward_octant() );
+    return camera_screen_to_map_delta_impl( g_available, dx, dy );
 }
 
 bool camera_map_to_screen_delta( int &dx, int &dy )
 {
-    // inverse of the above: map octant m -> key octant m - k
-    return camera_rotate_step( dx, dy, -camera_forward_octant() );
+    return camera_map_to_screen_delta_impl( g_available, dx, dy );
 }
 
 void sync_mouse_capture( SDL_Renderer *renderer, const bool want )
 {
-    if( !renderer ) {
-        return;
-    }
-    if( want == g_mouse_captured ) {
-        return;
-    }
-    SDL_Window *win = SDL_GetRenderWindow( renderer );
-    if( !win ) {
-        return;
-    }
-    if( SDL_SetWindowRelativeMouseMode( win, want ) ) {
-        g_mouse_captured = want;
-    }
+    sync_mouse_capture_impl( renderer, want );
 }
 
 void on_renderer_created( SDL_Renderer *renderer )
@@ -4885,7 +4596,7 @@ void on_renderer_destroyed()
     clear_orientation_cache();
     g_probed_renderer = nullptr;
     g_available = false;
-    g_mouse_captured = false;
+    clear_mouse_captured();
 }
 
 bool available()
@@ -4965,38 +4676,10 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
 
     // The camera is needed by the gather as well as the draw. Building it here
     // lets invisible/offscreen tiles avoid map and sprite work entirely.
-    const vec3 target{ 0.5f, 0.5f, 1.0f };
-    const vec3 dir{
-        std::cos( g_pitch ) *std::cos( g_yaw ),
-        std::cos( g_pitch ) *std::sin( g_yaw ),
-        std::sin( g_pitch )
-    };
-    const vec3 eye{ target.x - dir.x * g_cam_dist,
-                    target.y - dir.y * g_cam_dist,
-                    target.z - dir.z * g_cam_dist };
-    const mat4 view = mat4_lookat( eye, target, { 0.0f, 0.0f, 1.0f } );
-    // The orbit camera stays at least 6 units away; near=0.5 preserves far-depth
-    // precision for ground decals viewed from upper levels.
-    const mat4 proj = mat4_perspective( 40.0f * 3.14159265f / 180.0f,
-                                        static_cast<float>( w ) / static_cast<float>( h ),
-                                        0.5f, std::max( 300.0f,
-                                                static_cast<float>( FAR_SUBMAP_RADIUS + 64 ) ) );
-    const mat4 mvp = mat4_mul( proj, view );
+    vec3 eye{};
+    mat4 mvp{};
+    build_camera_and_cache( dest, w, h, center, eye, mvp );
     const view_frustum frustum = make_view_frustum( mvp );
-
-    // cache the camera for screen_to_tile + the hover preselection box
-    {
-        g_dest = dest;
-        g_eye = eye;
-        // physical screen-right in the left-handed map frame: up x forward
-        const vec3 rgt = vec3_normalize( vec3_cross( { 0.0f, 0.0f, 1.0f }, dir ) );
-        g_basis_r = rgt;
-        g_basis_u = vec3_cross( dir, rgt );
-        g_basis_f = dir;
-        g_aspect = static_cast<float>( w ) / static_cast<float>( h );
-        g_center = center;
-        g_cam_valid = true;
-    }
 
     // top-down: anchor the scene to the view center (ter_view_p follows the
     // player; look-around mode pans it for free)
@@ -5007,8 +4690,8 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
         // Both slots are still needed. Do not gather or queue unbounded work;
         // show the newest completed image and try again next frame.
         ++g_profile.skipped_submissions;
-        g_game_cursors.clear();
-        if( g_ctx.latest_ready < 0 || !g_mouse_captured ) {
+        clear_game_cursors();
+        if( g_ctx.latest_ready < 0 || !camera_mouse_captured() ) {
             // On a final/non-captured presentation, wait for the NEWEST
             // in-flight submission, not merely the first slot in the array.
             int wait_index = -1;
@@ -5054,7 +4737,7 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
     if( profile ) {
         g_profile.gather_ms = profile_ms( gather_begin, profile_ticks( true ) );
     }
-    g_game_cursors.clear();
+    clear_game_cursors();
     static bool gather_logged = false;
     if( !gather_logged ) {
         gather_logged = true;
@@ -5151,77 +4834,12 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
     const rl_vec2d wind_dir = convert_wind_to_coord( weather.winddirection );
     const float drift_scale = weather.windspeed * 0.01f * ( SDL_GetTicks() / 1000.0f );
 
-    // vertex-shader uniforms: mvp + billboard basis + geometry mode + sun
+    // vertex/sky/fragment uniforms from camera + lighting + cursor state
     vert_uniforms uniforms{};
-    uniforms.mvp = mvp;
-    // physical camera right on the ground plane: cross( up, forward ) with
-    // up = +z (the map frame is left-handed, see mat4_lookat)
-    uniforms.cam_right = { -std::sin( g_yaw ), std::cos( g_yaw ), 0.0f, 0.0f };
-    uniforms.cam_up = { 0.0f, 0.0f, 1.0f, 0.0f };
-    uniforms.sun_dir = { sun_dir.x, sun_dir.y, sun_dir.z, sun_up ? 1.0f : 0.0f };
-
-    // sky pass uniforms: the camera basis reconstructs a world-space view ray
-    // per pixel; the fragment shader paints gradient + sun + clouds
-    struct sky_uniforms {
-        std::array<float, 4> cam_right;
-        std::array<float, 4> cam_up;
-        std::array<float, 4> cam_forward;
-        std::array<float, 4> sun_dir; // xyz = toward sun, w = daylight
-        std::array<float, 4> params;  // x = tan(fov/2), y = aspect, z = cloudiness,
-        // w = 1 in a night vision frame
-        std::array<float, 4> wind;    // xy = cloud drift offset
-    };
-    const bool nv_tint = nv_tint_active();
     sky_uniforms sky_ub{};
-    sky_ub.cam_right = { g_basis_r.x, g_basis_r.y, g_basis_r.z, 0.0f };
-    sky_ub.cam_up = { g_basis_u.x, g_basis_u.y, g_basis_u.z, 0.0f };
-    sky_ub.cam_forward = { g_basis_f.x, g_basis_f.y, g_basis_f.z, 0.0f };
-    sky_ub.sun_dir = { sun_dir.x, sun_dir.y, sun_dir.z, daylight };
-    sky_ub.params = { std::tan( g_fov_y * 0.5f ), g_aspect, cloudiness,
-                      nv_tint ? 1.0f : 0.0f
-                    };
-    sky_ub.wind = { wind_dir.x * drift_scale, wind_dir.y * drift_scale, 0.0f, 0.0f };
-
-    // fragment-shader uniforms: the camera->player occlusion mask. walls and
-    // roofs on the eye-to-player segment fade out with a soft dithered edge so
-    // they never block the player; only box instances (terrain geometry) mask
     frag_uniforms frag_ub{};
-    const tripoint_bub_ms upos = get_avatar().pos_bub();
-    const float player_gz = ( upos.z() - center.z() ) * LEVEL_HEIGHT;
-    frag_ub.eye_pos = { eye.x, eye.y, eye.z, 0.0f };
-    frag_ub.player_pos = { ( upos.x() - center.x() ) + 0.5f,
-                           ( upos.y() - center.y() ) + 0.5f,
-                           player_gz + 1.0f, 0.0f
-                         };
-    frag_ub.cam_right = { g_basis_r.x, g_basis_r.y, g_basis_r.z, 0.0f };
-    frag_ub.cam_up = { g_basis_u.x, g_basis_u.y, g_basis_u.z, 0.0f };
-    frag_ub.mask_params = { 3.2f, 2.2f, player_gz, 1.0f };
-    // same memory look 2D's lit shader uses: a named preset, else the custom
-    // MEMORY_RGB_* / MEMORY_GAMMA mixer
-    const cata_shader::memory_look mem_look = cata_tiles::memory_look_from_options(
-                cata_shader::memory_preset_from_option_value(
-                    get_option<std::string>( "MEMORY_MAP_MODE" ) ) );
-    frag_ub.memory_params = { mem_look.preset ? static_cast<float>( *mem_look.preset ) : 0.0f,
-                              mem_look.preset ? 0.0f : 1.0f, 0.0f, 0.0f
-                            };
-    frag_ub.memory_dark = { mem_look.custom_dark[0], mem_look.custom_dark[1],
-                            mem_look.custom_dark[2], mem_look.custom_gamma
-                          };
-    frag_ub.memory_light = { mem_look.custom_light[0], mem_look.custom_light[1],
-                             mem_look.custom_light[2], 0.0f
-                           };
-    // 2D's reference_night_rgb constants travel to the shader so the two
-    // implementations cannot drift apart (nv_tint was resolved with the sky)
-    frag_ub.nv_params = { nv_tint ? 1.0f : 0.0f, smooth_lighting::night_floor,
-                          smooth_lighting::overexpose_start, 0.0f
-                        };
-    const float cursor_x = g_dest.w > 0.0f ? ( g_last_mouse.x - g_dest.x ) / g_dest.w : -1.0f;
-    const float cursor_y = g_dest.h > 0.0f ? ( g_last_mouse.y - g_dest.y ) / g_dest.h : -1.0f;
-    const bool cursor_active = g_cursor_dither_enabled && g_cam_valid && !g_mouse_captured &&
-                               cursor_x >= 0.0f && cursor_x <= 1.0f &&
-                               cursor_y >= 0.0f && cursor_y <= 1.0f;
-    frag_ub.cursor_params = { cursor_x, cursor_y, cursor_active ? 1.0f : 0.0f, 0.0f };
-    frag_ub.effect_params = { 0.075f, 0.10f, 1.0f / WALL_HEIGHT, 0.0f };
+    build_frame_uniforms( mvp, eye, center, sun_dir, sun_up, daylight, cloudiness,
+                          wind_dir, drift_scale, nv_tint_active(), uniforms, sky_ub, frag_ub );
 
     // fallback clear color when the sky pass is unavailable
     const SDL_FColor sky{ 0.02f + 0.35f * daylight, 0.02f + 0.45f * daylight,
@@ -5464,7 +5082,7 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
     // mouse look) is a final presentation: wait for its own submission so
     // the view cannot stop one completed frame behind the requested angle.
     poll_frame_slots();
-    if( g_ctx.latest_ready < 0 || !g_mouse_captured ) {
+    if( g_ctx.latest_ready < 0 || !camera_mouse_captured() ) {
         const Uint64 wait_begin = profile_ticks( profile );
         wait_for_frame_slot( slot_index );
         if( profile ) {

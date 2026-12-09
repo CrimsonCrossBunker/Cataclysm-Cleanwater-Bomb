@@ -533,6 +533,8 @@ vertical_move_prompt make_vertical_move_prompt( Character &who, map &here, int d
             if( auto ledge_prompt = try_make_ledge_climb_down_prompt( who, here, pos, prompt.origin ) ) {
                 return *ledge_prompt;
             }
+            prompt.title = _( "You can't go down here!" );
+            return prompt;
         }
         const tripoint_bub_ms vertical( pos.xy(), pos.z() + direction );
         if( !here.inbounds( vertical ) ) {

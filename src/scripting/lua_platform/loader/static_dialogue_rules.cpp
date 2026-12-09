@@ -365,6 +365,49 @@ static_dialogue_action make_give_equipment_dialogue_action( const sol::object &a
     return static_dialogue_action{ std::move( parsed.effects.front() ) };
 }
 
+std::vector<talk_effect_fun_t> read_conditional_dialogue_branch( const sol::object &value )
+{
+    std::vector<talk_effect_fun_t> branch;
+    if( value.get_type() == sol::type::nil ) {
+        return branch;
+    }
+    if( value.is<static_dialogue_action>() ) {
+        branch.push_back( value.as<const static_dialogue_action &>().effect );
+        return branch;
+    }
+    if( value.get_type() != sol::type::table ) {
+        throw std::invalid_argument( "dialogue conditional branch must be an action or action array" );
+    }
+    const sol::table actions = value.as<sol::table>();
+    const std::size_t count = checked_dense_array_size( actions, "dialogue conditional branch",
+                              std::numeric_limits<std::size_t>::max() );
+    branch.reserve( count );
+    for( std::size_t i = 1; i <= count; ++i ) {
+        branch.push_back( actions.raw_get<const static_dialogue_action &>( i ).effect );
+    }
+    return branch;
+}
+
+static_dialogue_action make_conditional_dialogue_action( const static_dialogue_predicate &when,
+        const sol::object &then_actions, const sol::optional<sol::object> &else_actions )
+{
+    std::vector<talk_effect_fun_t> on_true = read_conditional_dialogue_branch( then_actions );
+    std::vector<talk_effect_fun_t> on_false =
+        else_actions ? read_conditional_dialogue_branch( *else_actions )
+        : std::vector<talk_effect_fun_t> {};
+    return static_dialogue_action{
+        talk_effect_fun_t( talk_effect_fun_t::func(
+                               [test = when.test, on_true = std::move( on_true ),
+                                on_false = std::move( on_false )]( ::dialogue & d )
+    {
+        const auto &selected = test( d ) ? on_true : on_false;
+        for( const talk_effect_fun_t &step : selected ) {
+            step( d );
+        }
+    } ) )
+    };
+}
+
 void install_dialogue_variable_and_mission_actions( sol::table &actions,
         const std::string &mod_id )
 {
@@ -473,6 +516,7 @@ void install_dialogue_variable_and_mission_actions( sol::table &actions,
         return static_dialogue_action{ talk_effect_fun_t( dialogue_action::adjust_faction_trust(
                     dbl_or_var( amount ) ) ) };
     } );
+    actions.set_function( "conditional", make_conditional_dialogue_action );
 }
 
 void install_dialogue_actor_and_trade_actions( sol::table &actions )

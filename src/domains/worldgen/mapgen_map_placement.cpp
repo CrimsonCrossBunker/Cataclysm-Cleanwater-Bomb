@@ -208,6 +208,144 @@ void map::apply_faction_ownership( const point_bub_ms &p1, const point_bub_ms &p
     }
 }
 
+namespace
+{
+std::optional<computer> detached_null_computer;
+
+void spawn_extra_category_items( map &m, const item_group_id &group_id, const int chance,
+                                 const time_point &turn, const item &itm,
+                                 const float item_cat_spawn_rate, const tripoint_bub_ms &p,
+                                 std::vector<item *> &res )
+{
+    Item_list extra_spawn = item_group::items_from( group_id, turn, spawn_flags::use_spawn_rate,
+                            m.world() );
+    extra_spawn.erase( std::remove_if( extra_spawn.begin(), extra_spawn.end(), [&itm]( item & it ) {
+        return ccb::domains::items::get_category_of_contents( it ) !=
+               ccb::domains::items::get_category_of_contents( itm );
+    } ), extra_spawn.end() );
+
+    for( int j = 0; j < item_cat_spawn_rate; j++ ) {
+        for( const item &it : extra_spawn ) {
+            if( ccb::sim::random::range( m.world(), 1, 100 ) <= chance ) {
+                item &placed = m.add_item_or_charges( p, it );
+                if( !placed.is_null() ) {
+                    res.push_back( &placed );
+                }
+            }
+        }
+    }
+}
+
+void place_group_items_once( map &m, const item_group_id &group_id, const int chance,
+                             const tripoint_bub_ms &p1, const tripoint_bub_ms &p2,
+                             const bool ongrass, const time_point &turn,
+                             std::vector<item *> &res )
+{
+    int tries = 0;
+    auto is_invalid_terrain = [&m, ongrass]( const tripoint_bub_ms & p ) {
+        const ter_t &terrain = m.ter( p ).obj();
+        return terrain.movecost == 0 &&
+               !terrain.has_flag( ter_furn_flag::TFLAG_PLACE_ITEM ) &&
+               !ongrass &&
+               !terrain.has_flag( ter_furn_flag::TFLAG_FLAT );
+    };
+
+    tripoint_bub_ms p;
+    do {
+        p.x() = ccb::sim::random::range( m.world(), p1.x(), p2.x() );
+        p.y() = ccb::sim::random::range( m.world(), p1.y(), p2.y() );
+        p.z() = ccb::sim::random::range( m.world(), p1.z(), p2.z() );
+        tries++;
+    } while( is_invalid_terrain( p ) && tries < 20 );
+    if( tries >= 20 ) {
+        return;
+    }
+
+    auto add_res_itm = [&m, &p, &res]( const item & itm ) {
+        item &it = m.add_item_or_charges( p, itm );
+        if( !it.is_null() ) {
+            res.push_back( &it );
+        }
+    };
+
+    for( const item &itm : item_group::items_from( group_id, turn, spawn_flags::use_spawn_rate,
+            m.world() ) ) {
+        const float item_cat_spawn_rate = std::max( 0.0f,
+                                          ccb::domains::maps::item_category_spawn_rate( m, itm ) );
+        if( item_cat_spawn_rate == 0.0f ) {
+            continue;
+        }
+        if( item_cat_spawn_rate < 1.0f ) {
+            if( rng_float( m.world(), 0.0f, 1.0f ) <= item_cat_spawn_rate ) {
+                add_res_itm( itm );
+            }
+            continue;
+        }
+        add_res_itm( itm );
+        if( item_cat_spawn_rate > 1.0f ) {
+            spawn_extra_category_items( m, group_id, chance, turn, itm, item_cat_spawn_rate, p, res );
+        }
+    }
+}
+
+bool try_merge_overlapping_wreck( map &map_self, vehicle &first_veh, vehicle &veh_to_add )
+{
+    std::unique_ptr<RemovePartHandler> handler_ptr;
+    bool did_merge = false;
+    for( const tripoint_abs_ms &map_pos : first_veh.get_points( true ) ) {
+        std::vector<vehicle_part *> parts_to_move = veh_to_add.get_parts_at( map_pos, "",
+            part_status_flag::any );
+        if( parts_to_move.empty() ) {
+            continue;
+        }
+        std::vector<vehicle_part *> first_veh_parts = first_veh.get_parts_at( map_pos, "",
+            part_status_flag::any );
+        if( first_veh_parts.empty() || first_veh_parts.front()->is_fake ) {
+            continue;
+        }
+        if( !map_self.inbounds( map_pos ) ) {
+            debugmsg( "Existing vehicle %s (%s; origin %s; rot %g) and "
+                      "new vehicle %s (%s; origin %s; rot %g) "
+                      "out of map bounds at %s",
+                      first_veh.name, first_veh.type.str(),
+                      first_veh.pos_abs().to_string(),
+                      to_degrees( first_veh.turn_dir ),
+                      veh_to_add.name, veh_to_add.type.str(),
+                      veh_to_add.pos_abs().to_string(),
+                      to_degrees( veh_to_add.turn_dir ),
+                      map_self.get_bub( map_pos ).to_string() );
+        }
+        did_merge = true;
+        const point_rel_ms target_point = first_veh_parts.front()->mount;
+        const point_rel_ms source_point = parts_to_move.front()->mount;
+        for( const vehicle_part *vp : parts_to_move ) {
+            const vpart_info &vpi = vp->info();
+            const ret_val<void> valid_mount = ccb::domains::vehicles::topology::can_mount( first_veh, target_point, vpi );
+            if( valid_mount.success() ) {
+                ccb::domains::vehicles::topology::install_part( first_veh, map_self, target_point, vehicle_part( *vp ) );
+            }
+        }
+        if( !handler_ptr && ( map_self.world() == nullptr || !map_self.is_reality_bubble() ) ) {
+            handler_ptr = std::make_unique<MapgenRemovePartHandler>( map_self );
+        }
+        std::vector<int> parts_in_square = veh_to_add.parts_at_relative( source_point, true );
+        std::set<int> parts_to_check;
+        for( int index = parts_in_square.size() - 1; index >= 0; index-- ) {
+            vehicle_part &vp = veh_to_add.part( parts_in_square[index] );
+            if( handler_ptr ) {
+                ccb::domains::vehicles::topology::remove_part( veh_to_add, vp, *handler_ptr );
+            } else {
+                DefaultRemovePartHandler default_handler( map_self );
+                ccb::domains::vehicles::topology::remove_part( veh_to_add, vp, default_handler );
+            }
+            parts_to_check.insert( parts_in_square[index] );
+        }
+        ccb::domains::vehicles::topology::find_and_split_vehicles( veh_to_add, map_self, parts_to_check );
+    }
+    return did_merge;
+}
+} // namespace
+
 std::vector<item *> map::place_items(
     const item_group_id &group_id, const int chance, const tripoint_bub_ms &p1,
     const tripoint_bub_ms &p2, const bool ongrass, const time_point &turn, const int magazine,
@@ -237,61 +375,7 @@ std::vector<item *> map::place_items(
                                            "ITEM_SPAWNRATE" ), 1.0f );
     const int spawn_count = roll_remainder( world(),  chance * spawn_rate / 100.0f );
     for( int i = 0; i < spawn_count; i++ ) {
-        int tries = 0;
-        auto is_valid_terrain = [this, ongrass]( const tripoint_bub_ms & p ) {
-            const ter_t &terrain = ter( p ).obj();
-            return terrain.movecost == 0 &&
-                   !terrain.has_flag( ter_furn_flag::TFLAG_PLACE_ITEM ) &&
-                   !ongrass &&
-                   !terrain.has_flag( ter_furn_flag::TFLAG_FLAT );
-        };
-
-        tripoint_bub_ms p;
-        do {
-            p.x() = ccb::sim::random::range( world(),  p1.x(), p2.x() );
-            p.y() = ccb::sim::random::range( world(),  p1.y(), p2.y() );
-            p.z() = ccb::sim::random::range( world(),  p1.z(), p2.z() );
-            tries++;
-        } while( is_valid_terrain( p ) && tries < 20 );
-        if( tries < 20 ) {
-            auto add_res_itm = [this, &p, &res]( const item & itm ) {
-                item &it = add_item_or_charges( p, itm );
-                if( !it.is_null() ) {
-                    res.push_back( &it );
-                }
-            };
-
-            for( const item &itm : item_group::items_from( group_id, turn, spawn_flags::use_spawn_rate,
-                    world() ) ) {
-                const float item_cat_spawn_rate = std::max( 0.0f,
-                                                  ccb::domains::maps::item_category_spawn_rate( *this,  itm ) );
-                if( item_cat_spawn_rate == 0.0f ) {
-                    continue;
-                } else if( item_cat_spawn_rate < 1.0f ) {
-                    if( rng_float( world(),  0.0f, 1.0f ) <= item_cat_spawn_rate ) {
-                        add_res_itm( itm );
-                    }
-                } else {
-                    add_res_itm( itm );
-
-                    if( item_cat_spawn_rate > 1.0f ) {
-                        Item_list extra_spawn = item_group::items_from( group_id, turn, spawn_flags::use_spawn_rate,
-                                                world() );
-                        extra_spawn.erase( std::remove_if( extra_spawn.begin(), extra_spawn.end(), [&itm]( item & it ) {
-                            return ccb::domains::items::get_category_of_contents( it ) != ccb::domains::items::get_category_of_contents( itm );
-                        } ), extra_spawn.end() );
-
-                        for( int j = 0; j < item_cat_spawn_rate; j++ ) {
-                            for( const item &it : extra_spawn ) {
-                                if( ccb::sim::random::range( world(),  1, 100 ) <= chance ) {
-                                    add_res_itm( it );
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
+        place_group_items_once( *this, group_id, chance, p1, p2, ongrass, turn, res );
     }
     for( item *e : res ) {
         if( e->is_tool() || e->is_gun() || e->is_magazine() ) {
@@ -424,6 +508,9 @@ vehicle *map::add_vehicle( const vproto_id &type, const tripoint_bub_ms &p,
         ccb::domains::maps::rebuild_vehicle_level_caches( *this );
         set_pathfinding_cache_dirty( p.z() );
         placed_vehicle->place_zones( *this );
+        if( !force_status ) {
+            try_place_paired_key_for_vehicle( *placed_vehicle );
+        }
     }
     return placed_vehicle;
 }
@@ -463,63 +550,7 @@ std::unique_ptr<vehicle> ccb::domains::maps::add_vehicle_to_map( map &map_self,
                 return nullptr;
             }
 
-            std::unique_ptr<RemovePartHandler> handler_ptr;
-            bool did_merge = false;
-            for( const tripoint_abs_ms &map_pos : first_veh->get_points( true ) ) {
-                std::vector<vehicle_part *> parts_to_move = veh_to_add->get_parts_at( map_pos, "",
-                    part_status_flag::any );
-                if( !parts_to_move.empty() ) {
-                    std::vector<vehicle_part *> first_veh_parts = first_veh->get_parts_at( map_pos, "",
-                        part_status_flag::any );
-                    if( first_veh_parts.empty() || first_veh_parts.front()->is_fake ) {
-                        continue;
-                    }
-                    if( !map_self.inbounds( map_pos ) ) {
-                        debugmsg( "Existing vehicle %s (%s; origin %s; rot %g) and "
-                                  "new vehicle %s (%s; origin %s; rot %g) "
-                                  "out of map bounds at %s",
-                                  first_veh->name, first_veh->type.str(),
-                                  first_veh->pos_abs().to_string(),
-                                  to_degrees( first_veh->turn_dir ),
-                                  veh_to_add->name, veh_to_add->type.str(),
-                                  veh_to_add->pos_abs().to_string(),
-                                  to_degrees( veh_to_add->turn_dir ),
-                                  map_self.get_bub( map_pos ).to_string() );
-                    }
-                    did_merge = true;
-                    const point_rel_ms target_point = first_veh_parts.front()->mount;
-                    const point_rel_ms source_point = parts_to_move.front()->mount;
-                    for( const vehicle_part *vp : parts_to_move ) {
-                        const vpart_info &vpi = vp->info();
-                        const ret_val<void> valid_mount = ccb::domains::vehicles::topology::can_mount( *(first_veh),  target_point, vpi );
-                        if( valid_mount.success() ) {
-                            ccb::domains::vehicles::topology::install_part( *(first_veh),  map_self, target_point, vehicle_part( *vp ) );
-                        }
-                    }
-
-                    if( !handler_ptr ) {
-                        if( map_self.world() == nullptr || !map_self.is_reality_bubble() ) {
-                            handler_ptr = std::make_unique<MapgenRemovePartHandler>( map_self );
-                        }
-                    }
-                    std::vector<int> parts_in_square = veh_to_add->parts_at_relative( source_point, true );
-                    std::set<int> parts_to_check;
-                    for( int index = parts_in_square.size() - 1; index >= 0; index-- ) {
-                        vehicle_part &vp = veh_to_add->part( parts_in_square[index] );
-                        if( handler_ptr ) {
-                            ccb::domains::vehicles::topology::remove_part( *(veh_to_add),  vp, *handler_ptr );
-                        } else {
-                            DefaultRemovePartHandler default_handler( map_self );
-                            ccb::domains::vehicles::topology::remove_part(
-                                *veh_to_add, vp, default_handler );
-                        }
-                        parts_to_check.insert( parts_in_square[index] );
-                    }
-                    ccb::domains::vehicles::topology::find_and_split_vehicles( *(veh_to_add),  map_self, parts_to_check );
-                }
-            }
-
-            if( did_merge ) {
+            if( try_merge_overlapping_wreck( map_self, *first_veh, *veh_to_add ) ) {
                 ccb::domains::vehicles::collision::smash( *(first_veh),  map_self );
                 std::unique_ptr<vehicle> new_veh = ccb::domains::maps::add_vehicle_to_map( map_self,  std::move( veh_to_add ), true );
                 if( new_veh != nullptr ) {
@@ -558,8 +589,13 @@ computer *map::add_computer( const tripoint_bub_ms &p, const std::string &name, 
     submap *const place_on_submap = get_submap_at( p, l );
     if( place_on_submap == nullptr ) {
         debugmsg( "Tried to add computer at (%d,%d) but the submap is not loaded", l.x(), l.y() );
-        static computer null_computer = computer( name, security, *this, p );
-        return &null_computer;
+        if( world() != nullptr ) {
+            auto slot_comp = std::make_shared<computer>( name, security, *this, p );
+            world()->domain_slot( ccb::sim::WorldDomainSlot::map_null_computer ) = slot_comp;
+            return slot_comp.get();
+        }
+        detached_null_computer.emplace( name, security, *this, p );
+        return &*detached_null_computer;
     }
     place_on_submap->set_computer( l, computer( name, security, *this, p ) );
     return place_on_submap->get_computer( l );

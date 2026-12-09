@@ -49,6 +49,7 @@ bool is_reserved_playing( sfx::channel slot );
 bool is_reserved_fading( sfx::channel slot );
 bool is_reserved_fading_out( sfx::channel slot );
 int  set_reserved_volume( sfx::channel slot, int vol );
+void set_reserved_playback_rate( sfx::channel slot, float rate );
 int  get_reserved_volume( sfx::channel slot );
 void set_reserved_position( sfx::channel slot, int angle_deg, int distance );
 

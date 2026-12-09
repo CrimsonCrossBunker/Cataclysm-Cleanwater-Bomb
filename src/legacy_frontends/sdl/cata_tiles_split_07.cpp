@@ -288,6 +288,10 @@ bool cata_tiles::draw_vpart( const tripoint_bub_ms &p, lit_level ll, int &height
     if( vpart_override.find( p ) != vpart_override.end() ) {
         m_draw_light = draw_light::fixed;
     }
+    lit_level effective_ll = invisible[0] ? lit_level::MEMORIZED : ll;
+    if( !cap.subtile_vparts.empty() ) {
+        return draw_subtile_vparts_in_tile( cap, p, effective_ll, height_3d, invisible, roof );
+    }
     if( !invisible[0] ) {
         int height_3d_temp = height_3d;
         pending_part_tint_ = cap.vpart_tint;
@@ -366,6 +370,11 @@ bool cata_tiles::draw_vehicle_preview( const catacurses::window &w_disp, const v
     const SDL_Rect clip{ win_px_beg.x, win_px_beg.y, win_px_size.x, win_px_size.y };
     RenderSetClipRect( renderer, &clip );
 
+    if( veh.is_subtile() ) {
+        return draw_subtile_vehicle_preview( w_disp, veh, cursor_vp_mount, cpart, selection,
+                                             deck, win_px_beg, win_px_size );
+    }
+
     int center_part = -1;
     for( const int part_idx : veh.all_parts_at_location( vpart_location_structure ) ) {
         const vehicle_part &vp = veh.part( part_idx );
@@ -396,6 +405,7 @@ bool cata_tiles::draw_vehicle_preview( const catacurses::window &w_disp, const v
     cpart = center_part;
 
     if( selection ) {
+        flush_sprite_shader_for_untextured_draw();
         draw_vehicle_preview_selection( renderer, geometry, selection->first, selection->second,
                                         cursor_vp_mount, center_px, tile_width, tile_height );
     }

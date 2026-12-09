@@ -393,6 +393,7 @@ bool same_vehicle_part_placement( const vehicle_part_placement_data &lhs,
     return lhs.position == rhs.position &&
            lhs.part == rhs.part &&
            lhs.variant == rhs.variant &&
+           lhs.direction == rhs.direction &&
            lhs.with_ammo == rhs.with_ammo &&
            lhs.ammo_types == rhs.ammo_types &&
            lhs.ammo_quantity == rhs.ammo_quantity &&

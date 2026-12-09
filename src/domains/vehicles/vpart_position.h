@@ -70,6 +70,8 @@ class vpart_position
          * @returns Movement difficulty. 0 for impassable.
          */
         int get_movecost() const;
+        static constexpr int window_climb_movecost = 12;
+        bool can_climb_through_window() const;
 
         /**
          * Sets the label at this part of the vehicle. Removes the label if @p text is empty.
@@ -81,6 +83,9 @@ class vpart_position
         std::optional<std::string> get_label() const;
         // @return reference to unbroken CARGO part at this position or std::nullopt
         std::optional<vpart_reference> cargo() const;
+        // @return prioritized unbroken CARGO parts at this position/world tile
+        std::vector<vpart_reference> cargo_parts( bool include_cleaner = false,
+                bool allow_open_door_forward = true ) const;
         /// @see vehicle::part_with_feature
         std::optional<vpart_reference> part_with_feature( const std::string &f, bool unbroken,
                 bool include_fake = false ) const;
@@ -97,6 +102,8 @@ class vpart_position
          * Broken parts are also never obstacles.
          */
         std::optional<vpart_reference> obstacle_at_part() const;
+        // Prefer a seat or aisle, with bare sub-tile frames as standing supports.
+        std::optional<vpart_reference> standing_part() const;
         /**
          * Returns the part displayed at this point of the vehicle.
          */
@@ -147,11 +154,15 @@ class optional_vpart_position : public std::optional<vpart_position>
         }
         // @return reference to unbroken CARGO part at this position or std::nullopt
         std::optional<vpart_reference> cargo() const;
+        // @return prioritized unbroken CARGO parts at this position/world tile
+        std::vector<vpart_reference> cargo_parts( bool include_cleaner = false,
+                bool allow_open_door_forward = true ) const;
         std::optional<vpart_reference> part_with_feature( const std::string &f, bool unbroken ) const;
         std::optional<vpart_reference> part_with_feature( vpart_bitflags f, bool unbroken ) const;
         std::optional<vpart_reference> avail_part_with_feature( const std::string &f ) const;
         std::optional<vpart_reference> avail_part_with_feature( vpart_bitflags f ) const;
         std::optional<vpart_reference> obstacle_at_part() const;
+        std::optional<vpart_reference> standing_part() const;
         std::optional<vpart_reference> part_displayed() const;
         std::optional<vpart_reference> part_with_tool( map &here, const itype_id &tool_type ) const;
         std::optional<vpart_reference> part_with_unreserved_tool( map &here,

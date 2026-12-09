@@ -212,3 +212,73 @@ local definition = content.VehiclePartLocation {
 }
 content.add(definition)
 end
+do
+local definition = content.VehiclePartLocation {
+    id = "exhaust_pipe",
+    name = "Exhaust pipe",
+    description = "",
+    z_order = 3,
+    list_order = 9,
+}
+content.add(definition)
+end
+do
+local definition = content.VehiclePartLocation {
+    id = "gear_selector",
+    name = "Gear selector",
+    description = "",
+    z_order = 7,
+    list_order = 9,
+}
+content.add(definition)
+end
+do
+local definition = content.VehiclePartLocation {
+    id = "differential",
+    name = "Differential",
+    description = "",
+    z_order = 3,
+    list_order = 9,
+}
+content.add(definition)
+end
+do
+local definition = content.VehiclePartLocation {
+    id = "drive_shaft",
+    name = "Drive shaft",
+    description = "",
+    z_order = 3,
+    list_order = 9,
+}
+content.add(definition)
+end
+do
+local definition = content.VehiclePartLocation {
+    id = "transfer_case",
+    name = "Transfer case",
+    description = "",
+    z_order = 3,
+    list_order = 9,
+}
+content.add(definition)
+end
+do
+local definition = content.VehiclePartLocation {
+    id = "transmission",
+    name = "Transmission",
+    description = "",
+    z_order = 4,
+    list_order = 8,
+}
+content.add(definition)
+end
+do
+local definition = content.VehiclePartLocation {
+    id = "shell",
+    name = "Shell",
+    description = "Aerodynamic body shell or fairing mounted around the frame",
+    z_order = 6,
+    list_order = 2,
+}
+content.add(definition)
+end

@@ -11,4 +11,6 @@ ccb.content.define_vehicle_part {
     looks_like = "f_rope_up",
     flags = { "DECK_STAIRS", "SHOCK_IMMUNE" },
     description = ccb.content.text("A removable passage connecting this vehicle deck to the one above.  Both decks need a vehicle part you can stand on."),
+    hardness = 22,
+    sub_size = { 6, 5 },
 }

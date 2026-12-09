@@ -31,6 +31,8 @@ ccb.content.define_vehicle_part {
         { id = "left", label = "Left", symbols = "<<v>>>^<", broken_symbols = "*" },
         { id = "right", label = "Right", symbols = ">>^<<<v>", broken_symbols = "*" },
     },
+    hardness = 42,
+    sub_size = { 3, 5 },
 }
 
 ccb.content.define_vehicle_part {
@@ -62,6 +64,8 @@ ccb.content.define_vehicle_part {
     },
     damage_reduction = { all = 87 },
     extend = { flags = { "SHOCK_RESISTANT" } },
+    hardness = 70,
+    sub_size = { 3, 6 },
 }
 
 ccb.content.define_vehicle_part {
@@ -95,6 +99,8 @@ ccb.content.define_vehicle_part {
         },
     },
     damage_reduction = { all = 87 },
+    hardness = 58,
+    sub_size = { 3, 6 },
 }
 
 ccb.content.define_vehicle_part {
@@ -126,6 +132,8 @@ ccb.content.define_vehicle_part {
     },
     extend = { flags = { "NO_REPAIR" } },
     damage_reduction = { all = 75, bullet = 131 },
+    hardness = 78,
+    sub_size = { 4, 6 },
 }
 
 ccb.content.define_vehicle_part {
@@ -161,6 +169,8 @@ ccb.content.define_vehicle_part {
         },
     },
     damage_reduction = { all = 60 },
+    hardness = 44,
+    sub_size = { 3, 5 },
 }
 
 ccb.content.define_vehicle_part {
@@ -180,6 +190,8 @@ ccb.content.define_vehicle_part {
             using_requirements = { { "repair_welding_lc_steel", 6 } },
         },
     },
+    hardness = 42,
+    sub_size = { 3, 6 },
 }
 
 ccb.content.define_vehicle_part {
@@ -209,6 +221,8 @@ ccb.content.define_vehicle_part {
         },
     },
     damage_reduction = { all = 20, cut = 10, stab = 10 },
+    hardness = 14,
+    sub_size = { 3, 6 },
 }
 
 ccb.content.define_vehicle_part {
@@ -221,6 +235,8 @@ ccb.content.define_vehicle_part {
     durability = 250,
     breaks_into = { { item = "chitin_piece", count = { 5, 15 } } },
     damage_reduction = { all = 25 },
+    hardness = 26,
+    sub_size = { 3, 6 },
 }
 
 ccb.content.define_vehicle_part {
@@ -231,6 +247,8 @@ ccb.content.define_vehicle_part {
     proportional = { durability = 1.1 },
     breaks_into = { { item = "chitin_piece", count = { 6, 19 } } },
     damage_reduction = { all = 30 },
+    hardness = 26,
+    sub_size = { 3, 6 },
 }
 
 ccb.content.define_vehicle_part {
@@ -257,6 +275,8 @@ ccb.content.define_vehicle_part {
     damage_reduction = { bash = 20 },
     extend = { flags = { "OPAQUE" } },
     variants = { { symbols = "=", broken_symbols = "*" } },
+    hardness = 3,
+    sub_size = { 4, 6 },
 }
 
 -- 120 cm weld to affix it to a vehicle
@@ -292,6 +312,8 @@ ccb.content.define_vehicle_part {
     delete = { flags = { "OBSTACLE" } },
     damage_reduction = { all = 40 },
     variants = { { symbols = "*", broken_symbols = "x" } },
+    hardness = 45,
+    sub_size = { 3, 4 },
 }
 
 ccb.content.define_vehicle_part {
@@ -322,6 +344,8 @@ ccb.content.define_vehicle_part {
     extend = { flags = { "SHARP" } },
     delete = { flags = { "OBSTACLE" } },
     breaks_into = { { item = "mc_steel_chunk", probability = 50 } },
+    hardness = 48,
+    sub_size = { 2, 4 },
 }
 
 ccb.content.define_vehicle_part {
@@ -337,6 +361,8 @@ ccb.content.define_vehicle_part {
     breaks_into = { { item = "mc_steel_chunk", count = { 1, 2 } } },
     damage_reduction = { all = 12 },
     variants = { { symbols = ".", broken_symbols = "x" } },
+    hardness = 42,
+    sub_size = { 2, 3 },
 }
 
 ccb.content.define_vehicle_part {
@@ -369,4 +395,6 @@ ccb.content.define_vehicle_part {
     },
     breaks_into = { { item = "splinter", count = { 3, 7 } } },
     damage_reduction = { all = 0 },
+    hardness = 12,
+    sub_size = { 2, 3 },
 }

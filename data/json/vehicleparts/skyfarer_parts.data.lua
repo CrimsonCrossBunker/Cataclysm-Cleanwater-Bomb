@@ -32,6 +32,8 @@ ccb.content.define_vehicle_part {
         { item = "sheet", count = { 1, 2 } },
     },
     delete = { flags = { "UNMOUNT_ON_DAMAGE" } },
+    hardness = 6,
+    sub_size = { 6, 6 },
 }
 
 ccb.content.define_vehicle_part {
@@ -56,4 +58,6 @@ ccb.content.define_vehicle_part {
     },
     breaks_into = { { item = "splinter", count = { 3, 5 } }, { item = "string_36", count = { 10, 15 } } },
     damage_reduction = { all = 6 },
+    hardness = 6,
+    sub_size = { 5, 5 },
 }

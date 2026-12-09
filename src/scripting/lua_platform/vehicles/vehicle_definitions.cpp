@@ -374,6 +374,14 @@ sol::table snapshot_motion(
         entry.safe_velocity( here );
     result["acceleration"] =
         entry.acceleration( here );
+    result["transmission_gear"] = entry.transmission_gear;
+    result["transmission_type"] = entry.transmission().type;
+    result["engine_load"] = entry.engine_load;
+    result["drive_layout"] = entry.drive_layout();
+    result["shaft_power_watts"] = units::to_watt( entry.total_power( here ) );
+    result["wheel_power_watts"] = units::to_watt( entry.wheel_power( here ) );
+    result["driveline_efficiency"] = entry.driveline_efficiency() *
+                                     ( entry.uses_road_transmission() ? entry.transmission().efficiency : 1.0 );
     result["moving"] = entry.is_moving();
     result["skidding"] = entry.skidding;
     result["facing"] = script_unit_value::from(

@@ -41,6 +41,7 @@
 #include "domains/systems/translations.h"
 #include "domains/systems/type_id.h"
 #include "domains/systems/units.h"
+#include "domains/vehicles/vehicle_appliance.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/worldgen/weather.h"
 #include "domains/character/char_health_ops.h"
@@ -177,8 +178,25 @@ void map_field_processing::field_processor_fd_electricity_impl( const tripoint_b
     }
 }
 
+static double compute_boiler_fuel_grams( const item &fuel, const units::mass old_weight,
+        const units::mass new_weight, const int old_burnt, const bool destroyed )
+{
+    if( fuel.count_by_charges() ) {
+        return units::to_gram( old_weight - new_weight );
+    }
+    if( !destroyed && fuel.burnt <= old_burnt ) {
+        return 0.0;
+    }
+    // Non-charge items only lose item mass when burning destroys them.
+    const int threshold = std::max( 1, 3 * static_cast<int>( fuel.base_volume() / 250_ml ) );
+    const int progress = destroyed ? threshold : std::min( threshold, fuel.burnt );
+    const double fraction = static_cast<double>( std::max( 0, progress - old_burnt ) ) / threshold;
+    return units::to_gram( old_weight ) * fraction;
+}
+
 static void fire_burn_items_on_tile( map &here, const tripoint_bub_ms &p, const field_entry &cur,
-                                     const bool can_spread, int &smoke, time_duration &time_added )
+                                     const bool can_spread, const bool wood_boiler,
+                                     int &smoke, time_duration &time_added )
 {
     map_stack items_here = here.i_at( p );
     std::vector<item> new_content;
@@ -197,13 +215,20 @@ static void fire_burn_items_on_tile( map &here, const tripoint_bub_ms &p, const 
     fire_data frd( cur.get_field_intensity(), !can_spread );
     const int max_consume = cur.get_field_intensity() * 2;
     int consumed = 0;
+    double boiler_fuel_grams = 0.0;
 
     for( auto fuel = items_here.begin(); fuel != items_here.end() && consumed < max_consume; ) {
         const units::mass old_weight = fuel->weight( false );
+        const int old_burnt = fuel->burnt;
+        const float old_fuel = frd.fuel_produced;
         const bool destroyed = ccb::domains::items::burn( *fuel, frd, calendar::now( here.world() ) );
         const units::mass new_weight = destroyed ? 0_gram : fuel->weight( false );
         if( old_weight != new_weight ) {
             ccb::domains::maps::create_burnproducts( here, p, *fuel, old_weight - new_weight );
+        }
+        if( wood_boiler && frd.fuel_produced > old_fuel ) {
+            boiler_fuel_grams += compute_boiler_fuel_grams(
+                                     *fuel, old_weight, new_weight, old_burnt, destroyed );
         }
         if( destroyed ) {
             if( !fuel->has_flag( json_flag_NO_UNLOAD ) ) {
@@ -223,6 +248,9 @@ static void fire_burn_items_on_tile( map &here, const tripoint_bub_ms &p, const 
     here.spawn_items( p, new_content );
     smoke = roll_remainder( here.world(),  frd.smoke_produced );
     time_added = 1_turns * roll_remainder( here.world(),  frd.fuel_produced );
+    if( boiler_fuel_grams > 0.0 ) {
+        record_wood_boiler_burn( here, p, boiler_fuel_grams );
+    }
 }
 
 static bool fire_burn_terrain_and_fall( map &here, const tripoint_bub_ms &p, field_entry &cur,
@@ -405,9 +433,9 @@ static void fire_spread_to_neighbors(
 
 static void fire_emit_smoke_and_hot_air( map &here, const tripoint_bub_ms &p,
         const field_entry &cur, const ter_t &ter, const furn_t &frn,
-        const int windpower, const int smoke, const int adjacent_fires )
+        const bool wood_boiler, const int windpower, const int smoke, const int adjacent_fires )
 {
-    if( !ter_furn_has_flag( ter, frn, ter_furn_flag::TFLAG_SUPPRESS_SMOKE ) &&
+    if( !wood_boiler && !ter_furn_has_flag( ter, frn, ter_furn_flag::TFLAG_SUPPRESS_SMOKE ) &&
         ccb::sim::random::range( here.world(),  0, 100 - windpower ) <= smoke &&
         ccb::sim::random::range( here.world(),  3, 35 ) < cur.get_field_intensity() * 10 ) {
         bool smoke_up = p.z() < OVERMAP_HEIGHT;
@@ -450,19 +478,24 @@ void field_processor_fd_fire( const tripoint_bub_ms &p, field_entry &cur, field_
                            !ter_furn_has_flag( ter, frn, ter_furn_flag::TFLAG_ALLOW_FIELD_EFFECT );
     int smoke = 0;
     time_duration time_added = 0_turns;
-    const bool can_spread = !ter_furn_has_flag( ter, frn, ter_furn_flag::TFLAG_FIRE_CONTAINER );
-    const bool can_burn = ( ter.is_flammable() || frn.is_flammable() ) && can_spread;
+    const bool wood_boiler = has_wood_boiler( here, p );
+    const bool can_spread = !wood_boiler &&
+                            !ter_furn_has_flag( ter, frn, ter_furn_flag::TFLAG_FIRE_CONTAINER );
+    // A contained fire does not consume the terrain beneath its firebox.
+    const bool can_burn = can_spread && ( ter.is_flammable() || frn.is_flammable() );
 
     if( !is_sealed && map_tile.get_item_count() > 0 ) {
-        fire_burn_items_on_tile( here, p, cur, can_spread, smoke, time_added );
+        fire_burn_items_on_tile( here, p, cur, can_spread, wood_boiler, smoke, time_added );
     }
 
     int part;
     if( vehicle *veh = ccb::domains::maps::veh_at_internal( here, p, part ) ) {
-        ccb::domains::vehicles::collision::damage(
-            *veh, here, part,
-            ccb::sim::map::FireBurnPlan::vehicle_heat_damage( cur.get_field_intensity() ),
-            damage_heat, true );
+        if( !wood_boiler ) {
+            ccb::domains::vehicles::collision::damage(
+                *veh, here, part,
+                ccb::sim::map::FireBurnPlan::vehicle_heat_damage( cur.get_field_intensity() ),
+                damage_heat, true );
+        }
     }
     if( can_burn && fire_burn_terrain_and_fall( here, p, cur, ter, frn, windpower, smoke, time_added ) ) {
         return;
@@ -503,5 +536,5 @@ void field_processor_fd_fire( const tripoint_bub_ms &p, field_entry &cur, field_
     }
     fire_spread_to_neighbors( here, p, cur, neighs, neighbour_vec, sheltered, windpower, can_spread,
                               in_pit );
-    fire_emit_smoke_and_hot_air( here, p, cur, ter, frn, windpower, smoke, adjacent_fires );
+    fire_emit_smoke_and_hot_air( here, p, cur, ter, frn, wood_boiler, windpower, smoke, adjacent_fires );
 }

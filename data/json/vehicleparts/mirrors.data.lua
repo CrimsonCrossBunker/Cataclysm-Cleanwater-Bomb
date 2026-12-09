@@ -35,6 +35,8 @@ ccb.content.define_vehicle_part {
         { id = "left", label = "Left", symbols = "o", broken_symbols = "*" },
         { id = "right", label = "Right", symbols = "o", broken_symbols = "*" },
     },
+    hardness = 6,
+    sub_size = { 1, 2 },
 }
 
 ccb.content.define_vehicle_part {
@@ -69,4 +71,6 @@ ccb.content.define_vehicle_part {
     flags = { "VISION" },
     breaks_into = { { item = "glass_shard", count = { 0, 16 } } },
     variants = { { symbols = "o", broken_symbols = "*" } },
+    hardness = 5,
+    sub_size = { 1, 2 },
 }

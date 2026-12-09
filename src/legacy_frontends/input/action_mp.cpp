@@ -467,6 +467,14 @@ std::optional<bool> handle_mp_client_world_action( action_id act, avatar &player
         cata_mp::client_query_vehicle_control();
         return true;
     }
+    if( act == ACTION_VEHICLE_SHIFT_UP || act == ACTION_VEHICLE_SHIFT_DOWN ) {
+        if( cata_mp::client_ctrl_veh() ) {
+            mp_dispatch_action( player_character, act,
+                                R"({"type":"action","action":"shift_gear","direction":)" +
+                                std::to_string( act == ACTION_VEHICLE_SHIFT_UP ? 1 : -1 ) + "}" );
+        }
+        return true;
+    }
     return std::nullopt;
 }
 

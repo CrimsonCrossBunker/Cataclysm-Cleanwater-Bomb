@@ -81,27 +81,86 @@ item_group::ItemList vehicle_part::pieces_for_broken_part( const time_point &now
     return item_group::items_from( group, now );
 }
 
+namespace
+{
+
+template<typename Flag>
+std::optional<vpart_reference> find_avail_world_part( const vpart_position &pos, const Flag &f )
+{
+    vehicle &veh = pos.vehicle();
+    if( !veh.is_subtile() ) {
+        return std::nullopt;
+    }
+    for( const int idx : veh.parts_at_world_tile( veh.part( pos.part_index() ).precalc[0] ) ) {
+        const vehicle_part &vp = veh.part( idx );
+        if( vp.removed || vp.is_fake || vp.is_broken() ) {
+            continue;
+        }
+        if( vp.info().has_flag( f ) && vp.is_available() ) {
+            return vpart_reference( veh, idx );
+        }
+    }
+    return std::nullopt;
+}
+
+std::optional<vpart_reference> find_subtile_obstacle( vehicle &veh,
+        const std::vector<int> &candidates, const bool has_boardable )
+{
+    for( const int idx : candidates ) {
+        const vehicle_part &vp = veh.part( idx );
+        if( vp.removed || vp.is_broken() || !vp.info().has_flag( VPFLAG_OBSTACLE ) ) {
+            continue;
+        }
+        if( vp.info().has_flag( VPFLAG_OPENABLE ) ) {
+            if( !vp.info().has_flag( "ENGINE_HOOD" ) && vp.open ) {
+                continue;
+            }
+            if( !vp.info().has_flag( "CABIN_WINDOW" ) ) {
+                return vpart_reference( veh, idx );
+            }
+        }
+        const point esz = veh.effective_sub_size( vp );
+        const bool thin_edge = esz.x <= 2 || esz.y <= 2;
+        if( has_boardable && ( thin_edge || vp.info().has_flag( VPFLAG_SHELL ) ) ) {
+            continue;
+        }
+        return vpart_reference( veh, idx );
+    }
+    return std::nullopt;
+}
+
+} // namespace
+
 std::optional<vpart_reference> vpart_position::obstacle_at_part() const
 {
-    for( const int idx : vehicle().parts_at_relative( mount_pos3(), false ) ) {
-        const vehicle_part &vp = vehicle().part( idx );
-        if( vp.is_broken() ) {
+    ::vehicle &veh = this->vehicle();
+    const std::vector<int> candidates = veh.is_subtile()
+                                        ? veh.parts_at_world_tile( veh.part( part_index() ).precalc[0] )
+                                        : veh.parts_at_relative( mount_pos3(), false );
+    bool has_boardable = false;
+    for( const int idx : candidates ) {
+        const vehicle_part &vp = veh.part( idx );
+        if( vp.removed || vp.is_broken() ) {
             continue;
         }
-        if( !vp.info().has_flag( VPFLAG_CARGO_PASSABLE_BY_STORED ) ) {
-            continue;
+        if( vp.info().has_flag( VPFLAG_BOARDABLE ) || veh.can_stand_on_part( idx ) ) {
+            has_boardable = true;
         }
-        if( !vp.info().cargo_passable_size ) {
+        if( !vp.info().has_flag( VPFLAG_CARGO_PASSABLE_BY_STORED ) || !vp.info().cargo_passable_size ) {
             continue;
         }
         const units::volume thr = *vp.info().cargo_passable_size;
         if( thr >= vp.info().size ) {
             continue;
         }
-        const vpart_reference ref( vehicle(), idx );
+        const vpart_reference ref( veh, idx );
         if( ref.items().stored_volume() > thr ) {
             return ref;
         }
+    }
+
+    if( veh.is_subtile() ) {
+        return find_subtile_obstacle( veh, candidates, has_boardable );
     }
 
     std::optional<vpart_reference> part = part_with_feature( VPFLAG_OBSTACLE, true, true );
@@ -116,6 +175,27 @@ std::optional<vpart_reference> vpart_position::obstacle_at_part() const
     return part;
 }
 
+std::optional<vpart_reference> vpart_position::standing_part() const
+{
+    ::vehicle &veh = vehicle();
+    if( !veh.is_subtile() ) {
+        return part_with_feature( VPFLAG_BOARDABLE, true );
+    }
+    int frame = -1;
+    for( const int idx : veh.parts_at_world_tile( veh.part( part_index() ).precalc[0] ) ) {
+        if( !veh.can_stand_on_part( idx ) ) {
+            continue;
+        }
+        if( veh.part( idx ).info().has_flag( VPFLAG_BOARDABLE ) ) {
+            return vpart_reference( veh, idx );
+        }
+        if( frame < 0 ) {
+            frame = idx;
+        }
+    }
+    return frame >= 0 ? std::make_optional( vpart_reference( veh, frame ) ) : std::nullopt;
+}
+
 int vpart_position::get_movecost() const
 {
 
@@ -128,9 +208,22 @@ int vpart_position::get_movecost() const
     }
 }
 
+bool vpart_position::can_climb_through_window() const
+{
+    if( vehicle().is_moving() || vehicle().vertical_velocity != 0 ) {
+        return false;
+    }
+    const std::optional<vpart_reference> window = part_with_feature( "CABIN_WINDOW", false, true );
+    const std::optional<vpart_reference> obstacle = obstacle_at_part();
+    return window && ( window->part().open || window->part().is_broken() ) &&
+           obstacle && obstacle->has_feature( VPFLAG_OPENABLE );
+}
+
 std::optional<vpart_reference> vpart_position::part_displayed() const
 {
-    int part_id = vehicle().part_displayed_at( mount_pos3(), true );
+    const int part_id = vehicle().is_subtile()
+                        ? vehicle().part_displayed_at_world_tile( vehicle().part( part_index() ).precalc[0], true )
+                        : vehicle().part_displayed_at( mount_pos3(), true );
     if( part_id == -1 ) {
         return std::nullopt;
     }
@@ -140,7 +233,10 @@ std::optional<vpart_reference> vpart_position::part_displayed() const
 std::optional<vpart_reference> vpart_position::part_with_tool( map &here,
         const itype_id &tool_type ) const
 {
-    for( const int idx : vehicle().parts_at_relative( mount_pos3(), false ) ) {
+    const std::vector<int> candidates = vehicle().is_subtile()
+                                        ? vehicle().parts_at_world_tile( vehicle().part( part_index() ).precalc[0] )
+                                        : vehicle().parts_at_relative( mount_pos3(), false );
+    for( const int idx : candidates ) {
         const vpart_reference vp( vehicle(), idx );
         if( vp.part().is_broken() ) {
             continue;
@@ -160,7 +256,10 @@ std::optional<vpart_reference> vpart_position::part_with_unreserved_tool( map &h
         const itype_id &tool_type ) const
 {
     const craft_reservation_index *const idx = try_get_craft_reservations( here.world() );
-    for( const int idx_part : vehicle().parts_at_relative( mount_pos3(), false ) ) {
+    const std::vector<int> candidates = vehicle().is_subtile()
+                                        ? vehicle().parts_at_world_tile( vehicle().part( part_index() ).precalc[0] )
+                                        : vehicle().parts_at_relative( mount_pos3(), false );
+    for( const int idx_part : candidates ) {
         const vpart_reference vp( vehicle(), idx_part );
         if( vp.part().is_broken() ||
             ( idx != nullptr && idx->vehicle_part_reserved(
@@ -181,7 +280,10 @@ std::optional<vpart_reference> vpart_position::part_with_unreserved_tool( map &h
 std::vector<vpart_tool_source> vpart_position::get_tools_with_sources( map &here ) const
 {
     std::vector<vpart_tool_source> res;
-    for( const int part_idx : this->vehicle().parts_at_relative( this->mount_pos3(), false ) ) {
+    const std::vector<int> candidates = vehicle().is_subtile()
+                                        ? vehicle().parts_at_world_tile( vehicle().part( part_index() ).precalc[0] )
+                                        : vehicle().parts_at_relative( mount_pos3(), false );
+    for( const int part_idx : candidates ) {
         const vehicle_part &vp = this->vehicle().part( part_idx );
         if( vp.is_broken() ) {
             continue;
@@ -196,7 +298,10 @@ std::vector<vpart_tool_source> vpart_position::get_tools_with_sources( map &here
 std::map<item, int> vpart_position::get_tools( map &here ) const
 {
     std::map<item, int> res;
-    for( const int part_idx : this->vehicle().parts_at_relative( this->mount_pos3(), false ) ) {
+    const std::vector<int> candidates = vehicle().is_subtile()
+                                        ? vehicle().parts_at_world_tile( vehicle().part( part_index() ).precalc[0] )
+                                        : vehicle().parts_at_relative( mount_pos3(), false );
+    for( const int part_idx : candidates ) {
         const vehicle_part &vp = this->vehicle().part( part_idx );
         if( vp.is_broken() ) {
             continue;
@@ -210,13 +315,61 @@ std::map<item, int> vpart_position::get_tools( map &here ) const
 
 std::optional<vpart_reference> vpart_position::cargo() const
 {
-    return part_with_feature( VPFLAG_CARGO, true );
+    const std::vector<vpart_reference> parts = cargo_parts( true, true );
+    if( parts.empty() ) {
+        return std::nullopt;
+    }
+    return parts.front();
+}
+
+std::vector<vpart_reference> vpart_position::cargo_parts( const bool include_cleaner,
+        const bool allow_open_door_forward ) const
+{
+    std::vector<vpart_reference> res;
+    ::vehicle &veh = this->vehicle();
+    if( veh.is_subtile() ) {
+        for( const int idx : veh.cargo_parts_at_world_tile( veh.part( part_index() ).precalc[0],
+                include_cleaner, allow_open_door_forward ) ) {
+            res.emplace_back( veh, idx );
+        }
+        return res;
+    }
+    std::vector<int> indices;
+    const int direct = veh.part_with_feature( part_index(), VPFLAG_CARGO, true, false );
+    if( direct >= 0 ) {
+        indices.push_back( direct );
+    }
+    for( const int idx : veh.parts_at_relative( mount_pos3(), true, false ) ) {
+        const vehicle_part &vp = veh.part( idx );
+        if( vp.removed || vp.is_fake || vp.is_broken() || !vp.info().has_flag( VPFLAG_CARGO ) ) {
+            continue;
+        }
+        if( std::find( indices.begin(), indices.end(), idx ) == indices.end() ) {
+            indices.push_back( idx );
+        }
+    }
+    for( const int idx : indices ) {
+        if( include_cleaner || !veh.part( idx ).is_cleaner_on() ) {
+            res.emplace_back( veh, idx );
+        }
+    }
+    return res;
 }
 
 std::optional<vpart_reference> vpart_position::part_with_feature( const std::string &f,
         bool unbroken, bool include_fake ) const
 {
-    const int i = vehicle().part_with_feature( mount_pos3(), f, unbroken, include_fake );
+    int i = vehicle().part_with_feature( mount_pos3(), f, unbroken, include_fake );
+    if( i < 0 && vehicle().is_subtile() ) {
+        for( const int idx : vehicle().parts_at_world_tile( vehicle().part( part_index() ).precalc[0] ) ) {
+            const vehicle_part &vp = vehicle().part( idx );
+            if( !vp.removed && ( include_fake || !vp.is_fake ) &&
+                vp.info().has_flag( f ) && !( unbroken && vp.is_broken() ) ) {
+                i = idx;
+                break;
+            }
+        }
+    }
     if( i < 0 ) {
         return std::nullopt;
     }
@@ -226,7 +379,17 @@ std::optional<vpart_reference> vpart_position::part_with_feature( const std::str
 std::optional<vpart_reference> vpart_position::part_with_feature( const vpart_bitflags f,
         bool unbroken, bool include_fake ) const
 {
-    const int i = vehicle().part_with_feature( part_index(), f, unbroken, include_fake );
+    int i = vehicle().part_with_feature( part_index(), f, unbroken, include_fake );
+    if( i < 0 && vehicle().is_subtile() ) {
+        for( const int idx : vehicle().parts_at_world_tile( vehicle().part( part_index() ).precalc[0] ) ) {
+            const vehicle_part &vp = vehicle().part( idx );
+            if( !vp.removed && ( include_fake || !vp.is_fake ) &&
+                vp.info().has_flag( f ) && !( unbroken && vp.is_broken() ) ) {
+                i = idx;
+                break;
+            }
+        }
+    }
     if( i < 0 ) {
         return std::nullopt;
     }
@@ -236,14 +399,20 @@ std::optional<vpart_reference> vpart_position::part_with_feature( const vpart_bi
 std::optional<vpart_reference> vpart_position::avail_part_with_feature(
     const std::string &f ) const
 {
-    const int i = vehicle().avail_part_with_feature( mount_pos3(), f );
-    return i >= 0 ? vpart_reference( vehicle(), i ) : std::optional<vpart_reference>();
+    const std::optional<vpart_reference> found = part_with_feature( f, true, false );
+    if( found && found->part().is_available() ) {
+        return found;
+    }
+    return find_avail_world_part( *this, f );
 }
 
 std::optional<vpart_reference> vpart_position::avail_part_with_feature( vpart_bitflags f ) const
 {
-    const int i = vehicle().avail_part_with_feature( part_index(), f );
-    return i >= 0 ? vpart_reference( vehicle(), i ) : std::optional<vpart_reference>();
+    const std::optional<vpart_reference> found = part_with_feature( f, true, false );
+    if( found && found->part().is_available() ) {
+        return found;
+    }
+    return find_avail_world_part( *this, f );
 }
 
 std::optional<vpart_reference> optional_vpart_position::part_with_feature( const std::string &f,
@@ -263,6 +432,14 @@ std::optional<vpart_reference> optional_vpart_position::cargo() const
     return has_value() ? value().cargo() : std::nullopt;
 }
 
+std::vector<vpart_reference> optional_vpart_position::cargo_parts( const bool include_cleaner,
+        const bool allow_open_door_forward ) const
+{
+    return has_value()
+           ? value().cargo_parts( include_cleaner, allow_open_door_forward )
+           : std::vector<vpart_reference>();
+}
+
 std::optional<vpart_reference> optional_vpart_position::avail_part_with_feature(
     const std::string &f ) const
 {
@@ -278,6 +455,11 @@ std::optional<vpart_reference> optional_vpart_position::avail_part_with_feature(
 std::optional<vpart_reference> optional_vpart_position::obstacle_at_part() const
 {
     return has_value() ? value().obstacle_at_part() : std::nullopt;
+}
+
+std::optional<vpart_reference> optional_vpart_position::standing_part() const
+{
+    return has_value() ? value().standing_part() : std::nullopt;
 }
 
 std::optional<vpart_reference> optional_vpart_position::part_displayed() const
@@ -320,9 +502,17 @@ std::vector<std::string> optional_vpart_position::extended_description() const
                                v.world()->factions()->get( v.owner, false ) : nullptr;
     ret.emplace_back( string_format( _( "%s (%s)" ), v.name,
                                      owner_fac != nullptr ? owner_fac->get_name() : v.owner.str() ) );
+    if( v.is_subtile() ) {
+        ret.emplace_back( string_format( _( "%.2fm x %.2fm | Cd %.2f | Hardness %d" ),
+                                         v.metric_length(), v.metric_width(),
+                                         v.aerodynamic_cd(), v.average_hardness() ) );
+    }
     ret.emplace_back( "--" );
 
-    for( int idx : v.parts_at_relative( value().mount_pos3(), true ) ) {
+    const std::vector<int> listed = v.is_subtile()
+                                    ? v.parts_at_world_tile( v.part( value().part_index() ).precalc[0] )
+                                    : v.parts_at_relative( value().mount_pos3(), true );
+    for( int idx : listed ) {
         ret.emplace_back( v.part( idx ).name() );
     }
 
@@ -361,7 +551,19 @@ bool vpart_position::is_inside() const
     // this should be called elsewhere and not in a function that intends to just query
     // it's also a no-op if the insides are up to date.
     vehicle().refresh_insides();
-    return vehicle().part( part_index() ).inside;
+    const class vehicle &veh = vehicle();
+    if( veh.part( part_index() ).inside ) {
+        return true;
+    }
+    if( veh.is_subtile() ) {
+        for( const int idx : veh.parts_at_world_tile( veh.part( part_index() ).precalc[0] ) ) {
+            const vehicle_part &vp = veh.part( idx );
+            if( vp.inside && veh.can_stand_on_part( idx ) ) {
+                return true;
+            }
+        }
+    }
+    return false;
 }
 
 vehicle_part &vpart_reference::part() const

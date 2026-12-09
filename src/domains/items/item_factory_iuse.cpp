@@ -38,6 +38,7 @@
 #include "domains/items/itype.h"
 #include "domains/iuse/iuse_actor.h"
 #include "domains/map/mapdata.h"
+#include "domains/vehicles/vehicle_appliance.h"
 #include "domains/items/material.h"
 #include "domains/systems/options.h"
 #include "domains/systems/output_text.h"
@@ -360,6 +361,8 @@ constexpr iuse_fn_entry builtin_iuse_entries[] = {
     { "PAPR_MASK_ACTIVATE", &iuse::papr_mask_activate },
     { "PETFOOD", &iuse::petfood },
     { "PICK_LOCK", &iuse::pick_lock },
+    { "CAR_KEY", &iuse::car_key },
+    { "HACK", &iuse::hack_device },
     { "PICKAXE", &iuse::pickaxe },
     { "PLANTBLECH", &iuse::plantblech },
     { "POISON", &iuse::poison },
@@ -377,6 +380,7 @@ constexpr iuse_fn_entry builtin_iuse_entries[] = {
     { "RADIO_TICK", &iuse::radio_tick },
     { "BINDER_ADD_RECIPE", &iuse::binder_add_recipe },
     { "BINDER_MANAGE_RECIPE", &iuse::binder_manage_recipe },
+    { "HVAC_REMOTE", &use_hvac_remote },
     { "REMOTEVEH", &iuse::remoteveh },
     { "REMOTEVEH_TICK", &iuse::remoteveh_tick },
     { "REMOVE_ALL_MODS", &iuse::remove_all_mods },

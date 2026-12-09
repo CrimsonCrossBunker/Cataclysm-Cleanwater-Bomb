@@ -29,6 +29,8 @@ ccb.content.define_vehicle_part {
     },
     extend = { flags = { "MANUAL" } },
     breaks_into = { { item = "splinter", count = { 7, 9 } }, { item = "nail", charges = { 5, 10 } } },
+    hardness = 14,
+    sub_size = { 4, 4 },
 }
 
 ccb.content.define_vehicle_part {
@@ -48,6 +50,8 @@ ccb.content.define_vehicle_part {
         install = { skills = { { "mechanics", 3 }, { "launcher", 1 } } },
         removal = { skills = { { "mechanics", 1 } } },
     },
+    hardness = 18,
+    sub_size = { 5, 4 },
 }
 
 ccb.content.define_vehicle_part {
@@ -67,4 +71,6 @@ ccb.content.define_vehicle_part {
         install = { skills = { { "mechanics", 2 } } },
         removal = { skills = { { "mechanics", 0 } } },
     },
+    hardness = 16,
+    sub_size = { 4, 3 },
 }

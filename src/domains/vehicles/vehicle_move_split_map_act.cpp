@@ -30,6 +30,7 @@
 #include "domains/map/map_destruction_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
 #include "domains/map/map_vehicle_ops.h"
+#include "domains/vehicles/vehicle_drivetrain.h"
 #include "domains/vehicles/vehicle_kinematics.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
 #include "domains/vehicles/vehicle_types.h"
@@ -134,11 +135,20 @@ bool resolve_act_on_map_step( vehicle &veh_self, map &here, Character *operator_
     if( should_fall ) {
         dp.z() = -1;
         veh_self.is_flying = false;
+        veh_self.flight_altitude_m.reset();
+        veh_self.requested_z_change = 0;
     } else {
         dp.z() = veh_self.requested_z_change;
         veh_self.requested_z_change = 0;
-        if( dp.z() > 0 && ccb::domains::vehicles::kinematics::is_aircraft( veh_self,  here ) ) {
-            veh_self.is_flying = true;
+        if( dp.z() > 0 ) {
+            if( ccb::domains::vehicles::kinematics::is_aircraft( veh_self, here ) &&
+                veh_self.can_climb_to( here, veh_self.pos_bub( here ) + dp,
+                                       veh_self.operating_altitude( here ) +
+                                       dp.z() * ccb::domains::vehicles::drivetrain::floor_height_m ) ) {
+                veh_self.is_flying = true;
+            } else {
+                dp.z() = 0;
+            }
         }
     }
     return true;
@@ -268,11 +278,12 @@ bool ccb::domains::vehicles::topology::level_vehicle( vehicle &veh_self,  map &h
         }
         const tripoint_bub_ms part_pos = veh_self.bub_part_pos( here, prt );
         if( no_support.find( part_pos.z() ) == no_support.end() ) {
-            no_support[part_pos.z()] = part_pos.z() > -OVERMAP_DEPTH;
+            no_support[part_pos.z()] = true;
         }
         if( no_support[part_pos.z()] ) {
+            const tripoint_bub_ms below = part_pos + tripoint::below;
             no_support[part_pos.z()] = here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_NO_FLOOR, part_pos ) &&
-                                       !ccb::domains::maps::supports_above( here,  part_pos + tripoint::below );
+                                       ( !here.inbounds( below ) || !ccb::domains::maps::supports_above( here, below ) );
         }
         if( !veh_self.is_on_ramp &&
             ( here.has_flag( ter_furn_flag::TFLAG_RAMP_UP, tripoint_bub_ms( part_pos.x(), part_pos.y(),
@@ -287,7 +298,7 @@ bool ccb::domains::vehicles::topology::level_vehicle( vehicle &veh_self,  map &h
     bool center_drop = false;
     bool adjust_level = false;
     if( no_support.size() > 1 ) {
-        for( int zlevel = -OVERMAP_DEPTH; zlevel <= OVERMAP_DEPTH; zlevel++ ) {
+        for( int zlevel = here.min_z(); zlevel <= here.max_z(); zlevel++ ) {
             if( no_support.find( zlevel ) == no_support.end() || !no_support[zlevel] ) {
                 continue;
             }
@@ -327,12 +338,9 @@ void ccb::domains::vehicles::kinematics::check_falling_or_floating( vehicle &veh
 
     veh_self.is_falling = true;
     veh_self.is_flying = false;
+    veh_self.flight_altitude_m.reset();
 
     auto has_support = [&here]( const tripoint_bub_ms & position, const bool water_supports ) {
-        // if we're at the bottom of the z-levels, we're supported
-        if( position.z() == -OVERMAP_DEPTH ) {
-            return true;
-        }
         // water counts as support if we're swimming and checking to see if we're falling, but
         // not to see if the wheels are supported at all
         if( here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_SWIMMABLE, position ) ) {
@@ -341,8 +349,8 @@ void ccb::domains::vehicles::kinematics::check_falling_or_floating( vehicle &veh
         if( !here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_NO_FLOOR, position ) ) {
             return true;
         }
-        tripoint_bub_ms below( position + tripoint::below );
-        return ccb::domains::maps::supports_above( here,  below );
+        const tripoint_bub_ms below = position + tripoint::below;
+        return here.inbounds( below ) && ccb::domains::maps::supports_above( here, below );
     };
     // Check under the wheels, if they're supported nothing else matters.
     int supported_wheels = 0;
@@ -546,6 +554,12 @@ bool ccb::domains::vehicles::topology::should_enable_fake( const vehicle &/*veh_
 
 void ccb::domains::vehicles::topology::update_active_fakes( vehicle &veh_self )
 {
+    if( veh_self.is_subtile() ) {
+        for( const int fake_index : veh_self.fake_parts ) {
+            veh_self.parts.at( fake_index ).is_active_fake = false;
+        }
+        return;
+    }
     for( const int fake_index : veh_self.fake_parts ) {
         vehicle_part &part_fake = veh_self.parts.at( fake_index );
         if( part_fake.removed ) {

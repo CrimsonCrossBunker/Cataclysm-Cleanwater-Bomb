@@ -113,6 +113,7 @@
 #include "domains/systems/units.h"
 #include "domains/systems/value_ptr.h"
 #include "domains/vehicles/veh_type.h"
+#include "domains/vehicles/vehicle.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/worldgen/weather.h"
 #include "domains/worldgen/weather_type.h"
@@ -150,11 +151,59 @@ void action_pldrive( point_rel_ms d )
     action_pldrive( tripoint_rel_ms( d, 0 ) );
 }
 
+static std::optional<tripoint_bub_ms> try_autoselect_subtile_close_target(
+    map &here, const Character &who )
+{
+    if( !get_option<bool>( "AUTOSELECT_SINGLE_VALID_TARGET" ) ) {
+        return std::nullopt;
+    }
+    const tripoint_bub_ms u_pos = who.pos_bub( here );
+    const optional_vpart_position vp_u = here.veh_at( u_pos );
+    if( !vp_u || !vp_u->vehicle().is_subtile() ) {
+        return std::nullopt;
+    }
+    vehicle &veh = vp_u->vehicle();
+    int unique_part = -1;
+    std::optional<tripoint_bub_ms> best_tile;
+    for( const tripoint_bub_ms &cand : here.points_in_radius( u_pos, 1 ) ) {
+        if( !can_interact_at( ACTION_CLOSE, here, cand ) ) {
+            continue;
+        }
+        if( here.close_door( cand, !here.is_outside( u_pos ), true ) ) {
+            return std::nullopt;
+        }
+        const optional_vpart_position cvp = here.veh_at( cand );
+        if( cvp && &cvp->vehicle() != &veh ) {
+            return std::nullopt;
+        }
+        int cpart = veh.find_directional_door_part( who, cand.xy() - u_pos.xy(), false );
+        if( cpart < 0 && cvp ) {
+            cpart = veh.next_part_to_close( cvp->part_index(), false );
+        }
+        if( cpart < 0 ) {
+            return std::nullopt;
+        }
+        if( unique_part < 0 ) {
+            unique_part = cpart;
+            best_tile = cand;
+        } else if( unique_part != cpart ) {
+            return std::nullopt;
+        } else if( cand == u_pos ) {
+            best_tile = cand;
+        }
+    }
+    return best_tile;
+}
+
 void action_close( const std::optional<tripoint_bub_ms> &p )
 {
     map &here = get_map();
+    Character &who = get_player_character();
 
     std::optional<tripoint_bub_ms> pnt = p;
+    if( !pnt ) {
+        pnt = try_autoselect_subtile_close_target( here, who );
+    }
     if( !pnt ) {
         if( const std::optional<ccb::protocol::world_coord> wc =
                 ccb::sim::prompts::choose_adjacent_highlight_action(
@@ -166,7 +215,7 @@ void action_close( const std::optional<tripoint_bub_ms> &p )
     }
 
     if( pnt ) {
-        ccb::domains::game::start_close_tile_activity( get_player_character(), *pnt );
+        ccb::domains::game::start_close_tile_activity( who, *pnt );
     }
 }
 

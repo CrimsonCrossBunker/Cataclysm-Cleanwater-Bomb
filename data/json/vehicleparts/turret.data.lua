@@ -9,6 +9,8 @@ ccb.content.define_vehicle_part {
     requirements = { install = { duration = "100 s" }, removal = { duration = "50 s" } },
     flags = { "TURRET" },
     variants = { { symbols = "t", broken_symbols = "#" } },
+    hardness = 40,
+    sub_size = { 4, 4 },
 }
 
 -- This item is used as base for turrets generated at runtime. m249 is random 'safe' choice, actual item is set at runtime in vpart_info::finalize.
@@ -26,4 +28,6 @@ ccb.content.define_vehicle_part {
         { item = "ch_steel_lump", count = 2 },
     },
     requirements = {},
+    hardness = 42,
+    sub_size = { 4, 4 },
 }

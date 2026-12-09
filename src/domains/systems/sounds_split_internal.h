@@ -2,6 +2,7 @@
 #ifndef CATA_SRC_SOUNDS_SPLIT_INTERNAL_H
 #define CATA_SRC_SOUNDS_SPLIT_INTERNAL_H
 
+#include <array> // IWYU pragma: export
 #include <chrono> // IWYU pragma: export
 #include <cstdint> // IWYU pragma: export
 #include <optional> // IWYU pragma: export
@@ -52,6 +53,11 @@ struct centroid {
     bool provocative;
 };
 
+struct engine_loop_voice {
+    std::string key;
+    std::int64_t vehicle_id = 0;
+};
+
 struct SoundWorldState {
     // The sound events since the last monster turn.
     std::vector<std::pair<tripoint_abs_ms, monster_sound_event>> recent_sounds;
@@ -62,14 +68,15 @@ struct SoundWorldState {
     int prev_hostiles = 0;
     activity_id act;
     std::uint64_t act_identity = 0;
-    int previous_speed = 0;
-    int previous_gear = 0;
     bool audio_muted = false;
     weather_type_id previous_weather;
     std::optional<bool> previous_is_night;
+    std::optional<bool> previous_sheltered;
     std::chrono::high_resolution_clock::time_point start_sfx_timestamp =
         std::chrono::high_resolution_clock::now();
-    std::pair<std::string, std::string> engine_external_id_and_variant;
+    std::array<engine_loop_voice, 4> engine_voices;
+    std::int64_t previous_engine_vehicle = 0;
+    time_point previous_transmission_shift = calendar::before_time_starts;
 };
 
 SoundWorldState &ensure_sound_state( const ccb::sim::WorldRuntime &world );

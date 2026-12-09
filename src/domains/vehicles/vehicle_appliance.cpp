@@ -442,6 +442,7 @@ void use_vehicle_appliance( Character &who, map &here, vehicle &target, int part
 void add_vehicle_appliance_menu( veh_menu &menu, map &here, vehicle &target,
                                  const tripoint_abs_ms &position )
 {
+    ccb::internal::vehicle_hvac::add_hvac_menu( menu, here, target, position );
     struct entry {
         const char *flag;
         const char *hotkey;
@@ -454,7 +455,7 @@ void add_vehicle_appliance_menu( veh_menu &menu, map &here, vehicle &target,
         { "DISHWASHER", "TOGGLE_DISHWASHER", _( "Activate the dishwasher (1.5 hours)" ), _( "Deactivate the dishwasher" ) },
         { "MWS", "TOGGLE_MWS", _( "Activate the recording subroutine (1 hour)" ), _( "Deactivate the sensor array" ) },
         { "AUTO_COOKER", "TOGGLE_AUTO_COOKER", _( "Activate the electric cooker" ), _( "Deactivate the electric cooker" ) },
-        { "NL_BOILER", "", _( "Activate the boiler" ), _( "Activate the boiler" ) }
+        { "NL_BOILER", "", _( "Crank the boiler to generate power" ), _( "Crank the boiler to generate power" ) }
     };
     for( const entry &option : entries ) {
         for( const vpart_reference &part : target.get_avail_parts( option.flag ) ) {

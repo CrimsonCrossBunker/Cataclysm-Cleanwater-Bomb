@@ -31,6 +31,7 @@
 
 
 #include "domains/vehicles/vehicle_internal.h"
+#include "domains/vehicles/vehicle_subtile.h"
 
 using namespace ccb::internal::vehicle_split;
 
@@ -67,8 +68,88 @@ bool ccb::domains::vehicles::topology::is_structural_part_removed( const vehicle
     return false;
 }
 
+namespace
+{
+
+ret_val<void> check_mount_square_conflicts( const vehicle &veh_self, const vpart_info &vpi,
+        const std::vector<int> &parts_in_square )
+{
+    for( const int elem : parts_in_square ) {
+        const vpart_info &vpi_other = veh_self.part( elem ).info();
+        if( vpi.id == vpi_other.id && !vpi.has_flag( VPFLAG_POWER_TRANSFER ) ) {
+            return ret_val<void>::make_failure( _( "%s is already installed here." ), vpi.name() );
+        }
+        if( !vpi.location.is_empty() && vpi.location == vpi_other.location ) {
+            return ret_val<void>::make_failure( _( "The installed %1$s already occupies the '%2$s' location." ),
+                                                vpi_other.name(), vpi.location->name );
+        }
+        if( vpi.has_flag( VPFLAG_CARGO ) && vpi_other.has_flag( VPFLAG_CARGO ) ) {
+            return ret_val<void>::make_failure(
+                       _( "There can't be two cargo parts on the same tile.  "
+                          "Part conflicts with existing %1$s." ), vpi_other.name() );
+        }
+        if( vpi.has_flag( "VISION" ) && !vpi.has_flag( "CAMERA" ) && vpi_other.has_flag( VPFLAG_OPAQUE ) ) {
+            return ret_val<void>::make_failure( _( "Mirrors cannot be mounted on opaque parts." ) );
+        }
+        if( vpi.has_flag( VPFLAG_OPAQUE ) && vpi_other.has_flag( "VISION" ) && !vpi_other.has_flag( "CAMERA" ) ) {
+            return ret_val<void>::make_failure( _( "Opaque parts cannot be mounted on mirror parts." ) );
+        }
+        if( vpi.has_flag( "TURRET_MOUNT" ) && vpi_other.has_flag( "TURRET_MOUNT" ) ) {
+            return ret_val<void>::make_failure( _( "Only one turret mount can be installed." ) );
+        }
+    }
+    return ret_val<void>::make_success();
+}
+
+std::vector<vehicle_part> collect_unmount_adjacent_parts( const vehicle &veh_self,
+        const vehicle_part &vp_to_remove )
+{
+    std::vector<vehicle_part> adjacent_parts;
+    if( veh_self.is_subtile() ) {
+        std::unordered_set<tripoint_rel_ms> seen_mounts;
+        for( const vehicle_part &other : veh_self.parts ) {
+            if( other.removed || other.is_fake || other.mount_pos3() == vp_to_remove.mount_pos3() ||
+                other.info().location != vpart_location_structure ) {
+                continue;
+            }
+            if( veh_self.sub_footprints_touch( vp_to_remove, other ) &&
+                seen_mounts.insert( other.mount_pos3() ).second ) {
+                adjacent_parts.push_back( other );
+            }
+        }
+        return adjacent_parts;
+    }
+    for( const tripoint &offset : vehicle_structure_neighbors ) {
+        const std::vector<int> parts_over_there = veh_self.parts_at_relative(
+                    vp_to_remove.mount_pos3() + offset, false );
+        if( !parts_over_there.empty() ) {
+            adjacent_parts.push_back( veh_self.parts[parts_over_there[0]] );
+        }
+    }
+    return adjacent_parts;
+}
+
+} // namespace
+
 ret_val<void> ccb::domains::vehicles::topology::can_mount( const vehicle &veh_self,  const tripoint_rel_ms &dp, const vpart_info &vpi )
 {
+    if( vpi.has_flag( "DRIVE_DIFFERENTIAL" ) &&
+        std::none_of( veh_self.parts.begin(), veh_self.parts.end(), [&]( const vehicle_part &wheel ) {
+            return !wheel.removed && !wheel.is_fake && !wheel.has_flag( vp_flag::carried_flag ) &&
+                   wheel.info().has_flag( VPFLAG_WHEEL ) && wheel.mount.x() == dp.x() &&
+                   wheel.mount_level == dp.z();
+        } ) ) {
+        return ret_val<void>::make_failure(
+                   _( "Mount the differential on the same axle line as the wheels." ) );
+    }
+    if( dp.z() != 0 && ( vpi.has_flag( "DRIVE_DIFFERENTIAL" ) ||
+                         vpi.has_flag( "DRIVE_SHAFT" ) || vpi.has_flag( "TRANSFER_CASE" ) ) ) {
+        return ret_val<void>::make_failure(
+                   _( "Driveline components must be mounted on the chassis deck." ) );
+    }
+    if( vpi.transmission_info && veh_self.transmission_part() >= 0 ) {
+        return ret_val<void>::make_failure( _( "This vehicle already has a transmission." ) );
+    }
     if( dp.z() < 0 || dp.z() > vehicle::max_deck_level || veh_self.pos_abs().z() + dp.z() > OVERMAP_HEIGHT ) {
         return ret_val<void>::make_failure(
                    //~ Original Chinese: 该楼层超出了载具可用的高度范围。
@@ -83,73 +164,31 @@ ret_val<void> ccb::domains::vehicles::topology::can_mount( const vehicle &veh_se
         /* use_cache = */ false, /* include_fake = */ false );
 
     if( parts_in_square.empty() ) {
-        // First part in an empty square MUST be a structural part or be an appliance
-        if( vpi.location != vpart_location_structure ) {
+        // First part in an empty square MUST be a structural part, except exterior shells
+        // on 0.125-tile vehicles which can clip onto an overlapping structural frame.
+        if( vpi.location != vpart_location_structure &&
+            !( veh_self.is_subtile() && vpi.location == vpart_location_shell &&
+               veh_self.has_adjacent_structure( dp, vpi ) ) ) {
             return ret_val<void>::make_failure( _( "There's no structure to support it." ) );
         }
     } else {
         const vpart_info &vpi_first_in_square = veh_self.part( parts_in_square[0] ).info();
-        // Only tow cables can be placed on tiles with an animal harness or protrusion
-        if( vpi_first_in_square.has_flag( "ANIMAL_CTRL" ) ||
-            vpi_first_in_square.has_flag( "PROTRUSION" ) ) {
-            if( !vpi.has_flag( "TOW_CABLE" ) ) {
-                return ret_val<void>::make_failure( _( "%s is in the way." ), vpi_first_in_square.name() );
-            }
+        if( ( vpi_first_in_square.has_flag( "ANIMAL_CTRL" ) ||
+              vpi_first_in_square.has_flag( "PROTRUSION" ) ) &&
+            !vpi.has_flag( "TOW_CABLE" ) ) {
+            return ret_val<void>::make_failure( _( "%s is in the way." ), vpi_first_in_square.name() );
         }
     }
 
-    for( const int elem : parts_in_square ) {
-        const vpart_info &vpi_other = veh_self.part( elem ).info();
-        // No part type can stack with itself, except power cables
-        if( vpi.id == vpi_other.id && !vpi.has_flag( VPFLAG_POWER_TRANSFER ) ) {
-            return ret_val<void>::make_failure( _( "%s is already installed here." ), vpi.name() );
-        }
-        // Only parts with empty or different locations can be on same tile
-        if( !vpi.location.is_empty() && vpi.location == vpi_other.location ) {
-            //~ %1$s - already installed part name, %2$s - part location name
-            return ret_val<void>::make_failure( _( "The installed %1$s already occupies the '%2$s' location." ),
-                                                vpi_other.name(), vpi.location->name );
-        }
-        // Until we have an interface for handling multiple components with CARGO space,
-        // exclude them from being mounted in the same tile.
-        if( vpi.has_flag( VPFLAG_CARGO ) && vpi_other.has_flag( VPFLAG_CARGO ) ) {
-            return ret_val<void>::make_failure(
-                       _( "There can't be two cargo parts on the same tile.  "
-                          "Part conflicts with existing %1$s." ), vpi_other.name() );
-        }
-        // Mirrors cannot be mounted on OPAQUE parts
-        if( vpi.has_flag( "VISION" ) && !vpi.has_flag( "CAMERA" ) ) {
-            if( vpi_other.has_flag( VPFLAG_OPAQUE ) ) {
-                return ret_val<void>::make_failure( _( "Mirrors cannot be mounted on opaque parts." ) );
-            }
-        }
-        // Opaque parts cannot be mounted on mirrors parts
-        if( vpi.has_flag( VPFLAG_OPAQUE ) ) {
-            if( vpi_other.has_flag( "VISION" ) && !vpi_other.has_flag( "CAMERA" ) ) {
-                return ret_val<void>::make_failure( _( "Opaque parts cannot be mounted on mirror parts." ) );
-            }
-        }
-        // Turret mounts must NOT be installed on other (modded) turret mounts
-        if( vpi.has_flag( "TURRET_MOUNT" ) ) {
-            if( vpi_other.has_flag( "TURRET_MOUNT" ) ) {
-                return ret_val<void>::make_failure( _( "Only one turret mount can be installed." ) );
-            }
-        }
+    const ret_val<void> conflict_check = check_mount_square_conflicts( veh_self, vpi, parts_in_square );
+    if( !conflict_check.success() ) {
+        return conflict_check;
     }
 
-    // All parts after the first must be installed on or next to an existing part
-    // the exception is when a single tile only structural object is being repaired
-    if( !veh_self.parts.empty() ) {
-        if( !ccb::domains::vehicles::topology::is_structural_part_removed( veh_self ) &&
-            !ccb::domains::vehicles::topology::has_structural_part( veh_self,  dp ) &&
-            !ccb::domains::vehicles::topology::has_structural_part( veh_self,  dp + point::east ) &&
-            !ccb::domains::vehicles::topology::has_structural_part( veh_self,  dp + point::south ) &&
-            !ccb::domains::vehicles::topology::has_structural_part( veh_self,  dp + point::west ) &&
-            !ccb::domains::vehicles::topology::has_structural_part( veh_self,  dp + point::north ) &&
-            !ccb::domains::vehicles::topology::has_structural_part( veh_self,  dp + tripoint::below ) &&
-            !ccb::domains::vehicles::topology::has_structural_part( veh_self,  dp + tripoint::above ) ) {
-            return ret_val<void>::make_failure( _( "Part needs to be adjacent to or on existing structure." ) );
-        }
+    if( !veh_self.parts.empty() &&
+        !ccb::domains::vehicles::topology::is_structural_part_removed( veh_self ) &&
+        !veh_self.has_adjacent_structure( dp, vpi ) ) {
+        return ret_val<void>::make_failure( _( "Part needs to be adjacent to or on existing structure." ) );
     }
 
     if( const std::optional<std::string> conflict = ccb::domains::vehicles::fuel::has_engine_conflict( veh_self,  vpi ) ) {
@@ -256,15 +295,7 @@ ret_val<void> ccb::domains::vehicles::topology::can_unmount( const vehicle &veh_
     }
 
     // find all the vehicle's tiles adjacent to the one we're removing
-    std::vector<vehicle_part> adjacent_parts;
-    for( const tripoint &offset : vehicle_structure_neighbors ) {
-        const std::vector<int> parts_over_there = veh_self.parts_at_relative( vp_to_remove.mount_pos3() + offset,
-            false );
-        if( !parts_over_there.empty() ) {
-            //Just need one part from the square to track the x/y
-            adjacent_parts.push_back( veh_self.parts[parts_over_there[0]] );
-        }
-    }
+    const std::vector<vehicle_part> adjacent_parts = collect_unmount_adjacent_parts( veh_self, vp_to_remove );
 
     if( adjacent_parts.empty() ) {
         return ret_val<void>::make_success(); // this is the only vehicle tile left, valid to remove
@@ -308,6 +339,9 @@ ret_val<void> ccb::domains::vehicles::topology::can_unmount( const vehicle &veh_
 bool ccb::domains::vehicles::topology::is_connected( const vehicle &veh_self,  const vehicle_part &to, const vehicle_part &from,
                             const vehicle_part &excluded_part )
 {
+    if( veh_self.is_subtile() ) {
+        return ccb::domains::vehicles::subtile::is_subtile_structure_connected( veh_self, to, from, excluded_part );
+    }
     const auto to_mount_coord = []( const tripoint_rel_ms &pt ) {
         return ccb::sim::vehicles::MountCoord3{ pt.x(), pt.y(), pt.z() };
     };

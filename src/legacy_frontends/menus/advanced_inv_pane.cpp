@@ -3,7 +3,9 @@
 #include <cstddef>
 #include <iterator>
 #include <list>
+#include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "domains/items/advanced_inv_area.h"
@@ -72,7 +74,15 @@ void advanced_inventory_pane::load_settings( int saved_area_idx,
     const aim_location location = static_cast<aim_location>( i_location );
     const advanced_inv_area &square = squares[location];
     // determine the square's vehicle/map item presence
-    bool has_veh_items = square.can_store_in_vehicle() && !square.get_vehicle_stack().empty();
+    bool has_veh_items = false;
+    if( square.can_store_in_vehicle() ) {
+        for( const int part_idx : square.get_vehicle_cargo_parts() ) {
+            if( !square.veh->get_items( square.veh->part( part_idx ) ).empty() ) {
+                has_veh_items = true;
+                break;
+            }
+        }
+    }
     bool has_map_items = !get_map().i_at( square.pos ).empty();
     // determine based on map items and settings to show cargo
     bool show_vehicle = false;
@@ -203,8 +213,81 @@ void outfit::add_AIM_items_from_area( Character &you, advanced_inv_area &square,
     }
 }
 
+static void append_corpse_loot( const advanced_inventory_pane &pane,
+                                const map_cursor &loc_cursor, item *corpse,
+                                advanced_inv_area &square, bool is_in_vehicle,
+                                std::vector<advanced_inv_listitem> &items )
+{
+    if( !corpse->is_corpse() ) {
+        return;
+    }
+    for( item *loot : corpse->all_items_top( pocket_type::CONTAINER ) ) {
+        if( !pane.is_filtered( *loot ) ) {
+            advanced_inv_listitem aim_item( item_location( item_location( loc_cursor, corpse ), loot ),
+                                            0, 1, square.id, is_in_vehicle );
+            square.volume += aim_item.volume;
+            square.weight += aim_item.weight;
+            items.push_back( aim_item );
+        }
+    }
+}
+
+static void append_aim_stacks( const advanced_inventory_pane &pane, map &m,
+                               advanced_inv_area &square, bool is_in_vehicle,
+                               const advanced_inv_area::itemstack &stacks,
+                               int part_idx, size_t &stack_idx,
+                               std::vector<advanced_inv_listitem> &items )
+{
+    map_cursor loc_cursor( m, square.pos );
+    for( size_t x = 0; x < stacks.size(); ++x ) {
+        std::vector<item_location> locs;
+        locs.reserve( stacks[x].size() );
+        for( item *const it : stacks[x] ) {
+            if( is_in_vehicle ) {
+                locs.emplace_back( vehicle_cursor( *square.veh, part_idx ), it );
+            } else {
+                locs.emplace_back( loc_cursor, it );
+                append_corpse_loot( pane, loc_cursor, it, square, is_in_vehicle, items );
+            }
+        }
+        advanced_inv_listitem it( locs, stack_idx++, square.id, is_in_vehicle );
+        if( pane.is_filtered( *it.items.front() ) ) {
+            continue;
+        }
+        if( is_in_vehicle ) {
+            square.volume_veh += it.volume;
+            square.weight_veh += it.weight;
+        } else {
+            square.volume += it.volume;
+            square.weight += it.weight;
+        }
+        items.push_back( it );
+    }
+}
+
+static void append_container_aim_items( const advanced_inventory_pane &pane,
+                                      const item_location &container,
+                                      advanced_inv_area &square,
+                                      std::vector<advanced_inv_listitem> &items )
+{
+    if( !container || ccb::domains::items::is_container_empty( *( container ) ) ) {
+        return;
+    }
+    size_t item_index = 0;
+    for( const std::vector<item_location> &it_stack :
+         item_list_to_stack( container, container->all_items_top() ) ) {
+        advanced_inv_listitem adv_it( it_stack, item_index++, square.id, false );
+        if( !pane.is_filtered( *adv_it.items.front() ) ) {
+            square.volume += adv_it.volume;
+            square.weight += adv_it.weight;
+            items.push_back( adv_it );
+        }
+    }
+}
+
 void advanced_inventory_pane::add_items_from_area( advanced_inv_area &square,
-        bool vehicle_override )
+        bool vehicle_override,
+        std::set<std::pair<const vehicle *, int>> *seen_veh_parts )
 {
     cata_assert( square.id != AIM_ALL );
     if( !square.canputitems( container ) ) {
@@ -236,21 +319,7 @@ void advanced_inventory_pane::add_items_from_area( advanced_inv_area &square,
     } else if( square.id == AIM_CONTAINER ) {
         square.volume = 0_ml;
         square.weight = 0_gram;
-        if( container ) {
-            if( !ccb::domains::items::is_container_empty( *(container) ) ) {
-                // filtering does not make sense for liquid in container
-                size_t item_index = 0;
-                for( const std::vector<item_location> &it_stack : item_list_to_stack( container,
-                        container->all_items_top() ) ) {
-                    advanced_inv_listitem adv_it( it_stack, item_index++, square.id, false );
-                    if( !is_filtered( *adv_it.items.front() ) ) {
-                        square.volume += adv_it.volume;
-                        square.weight += adv_it.weight;
-                        items.push_back( adv_it );
-                    }
-                }
-            }
-        }
+        append_container_aim_items( *this, container, square, items );
     } else {
         bool is_in_vehicle = square.can_store_in_vehicle() && ( in_vehicle() || vehicle_override );
         if( is_in_vehicle ) {
@@ -264,44 +333,20 @@ void advanced_inventory_pane::add_items_from_area( advanced_inv_area &square,
         if( ccb::domains::maps::impassable_field_at( m,  square.pos ) ) {
             return;
         }
-        const advanced_inv_area::itemstack &stacks = is_in_vehicle ?
-            square.i_stacked( square.get_vehicle_stack() ) :
-            square.i_stacked( m.i_at( square.pos ) );
-
-        map_cursor loc_cursor( m, square.pos );
-        for( size_t x = 0; x < stacks.size(); ++x ) {
-            std::vector<item_location> locs;
-            locs.reserve( stacks[x].size() );
-            for( item *const it : stacks[x] ) {
-                if( is_in_vehicle ) {
-                    locs.emplace_back( vehicle_cursor( *square.veh, square.vstor ), it );
-                } else {
-                    locs.emplace_back( loc_cursor, it );
-                    if( it->is_corpse() ) {
-                        for( item *loot : it->all_items_top( pocket_type::CONTAINER ) ) {
-                            if( !is_filtered( *loot ) ) {
-                                advanced_inv_listitem aim_item( item_location( item_location( loc_cursor, it ), loot ),
-                                                                0, 1, square.id, is_in_vehicle );
-                                square.volume += aim_item.volume;
-                                square.weight += aim_item.weight;
-                                items.push_back( aim_item );
-                            }
-                        }
-                    }
+        size_t stack_idx = 0;
+        if( is_in_vehicle ) {
+            for( const int part_idx : square.get_vehicle_cargo_parts() ) {
+                if( seen_veh_parts &&
+                    !seen_veh_parts->emplace( square.veh, part_idx ).second ) {
+                    continue;
                 }
+                append_aim_stacks( *this, m, square, true,
+                                   square.i_stacked( square.veh->get_items( square.veh->part( part_idx ) ) ),
+                                   part_idx, stack_idx, items );
             }
-            advanced_inv_listitem it( locs, x, square.id, is_in_vehicle );
-            if( is_filtered( *it.items.front() ) ) {
-                continue;
-            }
-            if( is_in_vehicle ) {
-                square.volume_veh += it.volume;
-                square.weight_veh += it.weight;
-            } else {
-                square.volume += it.volume;
-                square.weight += it.weight;
-            }
-            items.push_back( it );
+        } else {
+            append_aim_stacks( *this, m, square, false, square.i_stacked( m.i_at( square.pos ) ),
+                               -1, stack_idx, items );
         }
     }
 }
@@ -462,7 +507,11 @@ units::volume advanced_inventory_pane::free_volume( const advanced_inv_area &squ
     } else if( area == AIM_INVENTORY || area == AIM_WORN ) {
         return ccb::domains::character::free_space( get_player_character() );
     } else if( in_vehicle() ) {
-        return square.get_vehicle_stack().free_volume();
+        units::volume free_vol = 0_ml;
+        for( const int part_idx : square.get_vehicle_cargo_parts() ) {
+            free_vol += square.veh->get_items( square.veh->part( part_idx ) ).free_volume();
+        }
+        return free_vol;
     } else {
         return ccb::domains::maps::free_volume( get_map(),  square.pos );
     }

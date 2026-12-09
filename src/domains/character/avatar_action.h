@@ -2,6 +2,7 @@
 #ifndef CATA_SRC_AVATAR_ACTION_H
 #define CATA_SRC_AVATAR_ACTION_H
 
+#include <functional>
 #include <optional>
 #include <string>
 
@@ -83,6 +84,11 @@ void use_item( Character &you, item_location &loc, std::string const &method = {
 
 /** Check if avatar is stealing a weapon. */
 bool check_stealing( Character &who, item &weapon );
+
+bool handle_subtile_vehicle_step( Character &you, map &m, const tripoint_bub_ms &you_pos,
+                                  const tripoint_bub_ms &dest_loc,
+                                  const walk_move_choices *choices, bool local_input,
+                                  const std::function<bool()> &at_origin, bool &out_result );
 } // namespace avatar_action
 
 #endif // CATA_SRC_AVATAR_ACTION_H

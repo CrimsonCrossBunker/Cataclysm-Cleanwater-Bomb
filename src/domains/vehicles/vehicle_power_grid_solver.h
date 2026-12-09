@@ -6,6 +6,7 @@
 
 #include <cstdint>
 #include <map>
+#include <memory>
 #include <optional>
 #include <unordered_set>
 #include <utility>
@@ -14,6 +15,11 @@
 #include "domains/systems/calendar.h"
 #include "domains/systems/units.h"
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 class map;
 class vehicle;
 class vpart_reference;
@@ -21,6 +27,32 @@ struct vehicle_part;
 
 namespace ccb::domains::vehicles::power_grid
 {
+struct PowerGraphScope {
+    const map *terrain = nullptr;
+    const vehicle *root = nullptr;
+    std::map<const vehicle *, float> distances;
+    bool ready = false;
+};
+
+struct PowerGraphState {
+    std::vector<PowerGraphScope *> scopes;
+};
+
+class ScopedPowerGraph
+{
+    public:
+        ScopedPowerGraph( const ccb::sim::WorldRuntime *world, const map &here, const vehicle &veh );
+        ~ScopedPowerGraph();
+        ScopedPowerGraph( const ScopedPowerGraph & ) = delete;
+        ScopedPowerGraph &operator=( const ScopedPowerGraph & ) = delete;
+
+    private:
+        std::shared_ptr<PowerGraphState> state_;
+        PowerGraphScope scope_;
+};
+
+PowerGraphScope *active_power_graph_scope( const ccb::sim::WorldRuntime *world );
+void invalidate_power_graphs( const ccb::sim::WorldRuntime *world );
 units::power part_epower( const vehicle &veh_self, const vehicle_part &vp );
 int power_to_energy_bat( const vehicle &veh_self, units::power power, const time_duration &d );
 std::map<vehicle *, float> search_connected_vehicles( vehicle &veh_self, const map &here );

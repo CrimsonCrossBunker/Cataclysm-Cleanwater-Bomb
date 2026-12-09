@@ -283,36 +283,7 @@ point_bub_ms cata_tiles::screen_to_player(
     const point &win_size, const point_bub_ms &center,
     const bool iso )
 {
-    if( tile_size.x == 0 || tile_size.y == 0 ) {
-        debugmsg( "tile_size is 0 in screen_to_player" );
-        return center;
-    }
-    const point base_tile = get_window_base_tile_counts( win_size, tile_size, iso );
-    if( !iso ) {
-        return tile_to_player( point( divide_round_down( scr_pos.x, tile_size.x ),
-                                      divide_round_down( scr_pos.y, tile_size.y ) ),
-                               center - point_rel_ms( win_size.x / tile_size.x / 2,
-                                       win_size.y / tile_size.y / 2 ),
-                               base_tile, iso ).value();
-    }
-    const point colrow( divide_round_down( scr_pos.x * 2, tile_size.x ) + 1,
-                        divide_round_down( scr_pos.y * 4, tile_size.x ) + 1 );
-    const std::optional<point_bub_ms> player_1 = tile_to_player( colrow, center, base_tile, iso );
-    //NOLINTNEXTLINE(cata-use-named-point-constants): screen 'NSWE' are not map NSWE
-    const std::optional<point_bub_ms> player_2 = tile_to_player( colrow + point( 1, 0 ), center,
-            base_tile, iso );
-    if( player_1.has_value() ) {
-        const point pos_in_cell = scr_pos - point(
-                                      divide_round_down( colrow.x * tile_size.x, 2 ),
-                                      divide_round_down( ( colrow.y - 1 ) * tile_size.x, 4 ) );
-        return pos_in_cell.y * 2 <= -pos_in_cell.x
-               ? player_1.value() + point_rel_ms( 0, -1 ) : player_1.value();
-    }
-    const point pos_in_cell = scr_pos - point(
-                                  divide_round_down( ( colrow.x - 1 ) * tile_size.x, 2 ),
-                                  divide_round_down( ( colrow.y - 1 ) * tile_size.x, 4 ) );
-    return pos_in_cell.y * 2 <= pos_in_cell.x
-           ? player_2.value() + point_rel_ms( 0, -1 ) : player_2.value() + point_rel_ms( -1, -1 );
+    return screen_to_player_subtile( scr_pos, tile_size, win_size, center, iso ).first;
 }
 
 bool cata_tiles::draw_from_id_string( const std::string &id, const tripoint_bub_ms &pos,

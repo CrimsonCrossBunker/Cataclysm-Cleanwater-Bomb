@@ -53,6 +53,7 @@ void apply_vehicle_part_slots( const vehicle_part_data &source, vpart_info &nati
         native.wheel_info->rolling_resistance = source.wheel->rolling_resistance;
         native.wheel_info->contact_area = source.wheel->contact_area;
         native.wheel_info->offroad_rating = source.wheel->offroad_rating;
+        native.wheel_info->tire = source.wheel->tire;
         native.wheel_info->terrain_modifiers.clear();
         for( const vpart_wheel_terrain_modifier_data &modifier :
              source.wheel->terrain_modifiers ) {
@@ -107,6 +108,115 @@ void apply_vehicle_part_slots( const vehicle_part_data &source, vpart_info &nati
     }
 }
 
+void apply_vehicle_part_engine_powertrain(
+    const vpart_powertrain_data &pt, vpart_info &native )
+{
+    const bool has_engine_fields =
+        pt.typical_fuel_economy || pt.typical_acceleration ||
+        pt.displacement_ml || pt.rated_rpm || pt.idle_rpm || pt.redline_rpm ||
+        pt.continuous_rpm || pt.peak_torque_nm || pt.peak_torque_rpm ||
+        pt.altitude_compensation_m;
+    if( !has_engine_fields ) {
+        return;
+    }
+    if( !native.engine_info ) {
+        native.engine_info.emplace();
+    }
+    native.engine_info->was_loaded = true;
+    if( pt.displacement_ml ) {
+        native.engine_info->displacement_ml = *pt.displacement_ml;
+    }
+    if( pt.rated_rpm ) {
+        native.engine_info->rated_rpm = *pt.rated_rpm;
+    }
+    if( pt.idle_rpm ) {
+        native.engine_info->idle_rpm = *pt.idle_rpm;
+    }
+    if( pt.redline_rpm ) {
+        native.engine_info->redline_rpm = *pt.redline_rpm;
+    }
+    if( pt.continuous_rpm ) {
+        native.engine_info->continuous_rpm = *pt.continuous_rpm;
+    }
+    if( pt.peak_torque_nm ) {
+        native.engine_info->peak_torque_nm = *pt.peak_torque_nm;
+    }
+    if( pt.peak_torque_rpm ) {
+        native.engine_info->peak_torque_rpm = *pt.peak_torque_rpm;
+    }
+    if( pt.altitude_compensation_m ) {
+        native.engine_info->altitude_compensation_m = *pt.altitude_compensation_m;
+    }
+    if( pt.typical_acceleration ) {
+        native.engine_info->typical_acceleration = pt.typical_acceleration;
+    }
+    if( pt.typical_fuel_economy ) {
+        native.engine_info->typical_fuel_economy = pt.typical_fuel_economy;
+    }
+    const vpslot_engine &engine = *native.engine_info;
+    if( engine.idle_rpm <= 0 || engine.rated_rpm < 0 || engine.redline_rpm < 0 ||
+        engine.continuous_rpm < 0 || ( engine.redline_rpm > 0 && engine.redline_rpm <= engine.idle_rpm ) ||
+        ( engine.continuous_rpm > 0 && engine.redline_rpm > 0 &&
+          engine.continuous_rpm > engine.redline_rpm ) ) {
+        throw std::invalid_argument( "invalid engine idle, continuous or redline RPM" );
+    }
+}
+
+void apply_vehicle_part_powertrain( const vehicle_part_data &source, vpart_info &native )
+{
+    const vpart_powertrain_data &pt = source.powertrain;
+    if( pt.hardness ) {
+        native.hardness = *pt.hardness;
+    }
+    if( pt.sub_size ) {
+        native.sub_size = point( ( *pt.sub_size )[0], ( *pt.sub_size )[1] );
+    }
+    if( pt.max_flight_altitude_m ) {
+        if( native.rotor_info ) {
+            native.rotor_info->max_flight_altitude_m = *pt.max_flight_altitude_m;
+        }
+        if( native.balloon_info ) {
+            native.balloon_info->max_flight_altitude_m = *pt.max_flight_altitude_m;
+        }
+    }
+    apply_vehicle_part_engine_powertrain( pt, native );
+    if( pt.transmission ) {
+        native.transmission_info = pt.transmission;
+    }
+    if( pt.shell ) {
+        native.shell_info = pt.shell;
+        native.set_flag( "VEHICLE_SHELL" );
+    } else if( native.has_flag( "VEHICLE_SHELL" ) && !native.shell_info ) {
+        native.shell_info.emplace();
+    }
+}
+
+void apply_vehicle_powertrain_fields( const vehicle_data &source, vehicle_prototype &native )
+{
+    const vehicle_powertrain_data &pt = source.powertrain;
+    if( pt.grid_scale ) {
+        native.grid_scale = std::clamp( *pt.grid_scale, 1, 8 );
+    }
+    if( pt.curb_mass_grams ) {
+        native.target_curb_mass = units::from_gram( *pt.curb_mass_grams );
+    }
+    if( pt.drive_layout ) {
+        native.drive_layout = *pt.drive_layout;
+    }
+    if( pt.engine_orientation ) {
+        native.engine_orientation = *pt.engine_orientation;
+    }
+    if( pt.gear_selector ) {
+        native.gear_selector = *pt.gear_selector;
+    }
+    if( pt.front_tire ) {
+        native.front_tire = *pt.front_tire;
+    }
+    if( pt.rear_tire ) {
+        native.rear_tire = *pt.rear_tire;
+    }
+}
+
 void apply_vehicle_part_requirement( const vpart_requirement_data &value,
                                      std::vector<std::pair<requirement_id, int>> &requirements,
                                      std::map<skill_id, int> &skills, time_duration &time )
@@ -134,6 +244,7 @@ vehicle_prototype::part_def make_native_vehicle_part( const vehicle_part_placeme
     native_part.pos = point_rel_ms( part.position.x, part.position.y );
     native_part.part = vpart_id( part.part );
     native_part.variant = part.variant;
+    native_part.direction = part.direction;
     native_part.with_ammo = part.with_ammo;
     for( const std::string &ammo : part.ammo_types ) {
         native_part.ammo_types.emplace( ammo );
@@ -160,7 +271,7 @@ bool matches_vehicle_placement( const vehicle_prototype::part_def &existing,
     if( !exact ) {
         return true;
     }
-    if( existing.with_ammo != requested.with_ammo ||
+    if( existing.direction != requested.direction || existing.with_ammo != requested.with_ammo ||
         existing.ammo_qty != requested.ammo_quantity ||
         existing.fuel != itype_id( requested.fuel ) ||
         existing.ammo_types.size() != requested.ammo_types.size() ||
@@ -545,6 +656,7 @@ void world_content_transaction::impl::apply_vehicle_part( std::string &error )
         apply_vehicle_part_collections_and_flags( source, native, error );
         apply_vehicle_part_variants_and_tools( source, native );
         apply_vehicle_part_slots( source, native );
+        apply_vehicle_part_powertrain( source, native );
         apply_vehicle_part_damage_and_controls( source, native );
         detail::vehicle_part_registry().restore( native );
     }
@@ -586,6 +698,7 @@ void world_content_transaction::impl::apply_vehicle()
         native.src.emplace_back( id, mod_id( owner ) );
         native.was_loaded = true;
         native.blueprint.reset();
+        apply_vehicle_powertrain_fields( source, native );
         if( source.color_palette_set ) {
             native.color_palette = vpalette_id( source.color_palette );
         }

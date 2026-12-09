@@ -45,7 +45,11 @@
 class emit;
 class proficiency;
 
-static std::map<vpart_id, vpart_migration> vpart_migrations;
+namespace
+{
+std::map<vpart_id, vpart_migration> vpart_migrations;
+std::vector<vpart_category> vpart_categories_all;
+} // namespace
 
 static void parse_vp_reqs( const JsonObject &obj, const vpart_id &id, const std::string &key,
                            std::vector<std::pair<requirement_id, int>> &reqs,
@@ -89,6 +93,20 @@ void vp_control_req::deserialize( const JsonObject &jo )
 namespace
 {
 
+void load_vpart_sub_size( const JsonObject &jo, point &sub_size )
+{
+    if( !jo.has_array( "sub_size" ) ) {
+        return;
+    }
+    JsonArray sarr = jo.get_array( "sub_size" );
+    if( sarr.size() != 2 ) {
+        jo.throw_error_at( "sub_size",
+                           "sub_size must be a 2-element array [length, width] in 0.125-tile units" );
+    }
+    sub_size.x = std::max( 1, sarr.get_int( 0 ) );
+    sub_size.y = std::max( 1, sarr.get_int( 1 ) );
+}
+
 void load_vpart_type_slots( vpart_info &vpi, const JsonObject &jo, bool was_loaded )
 {
     if( vpi.has_flag( "ENGINE" ) ) {
@@ -96,6 +114,13 @@ void load_vpart_type_slots( vpart_info &vpi, const JsonObject &jo, bool was_load
             vpi.engine_info.emplace();
         }
         vpi.engine_info->deserialize( jo );
+    }
+
+    if( jo.has_object( "transmission" ) ) {
+        if( !vpi.transmission_info ) {
+            vpi.transmission_info.emplace();
+        }
+        vpi.transmission_info->deserialize( jo.get_object( "transmission" ) );
     }
 
     if( vpi.has_flag( "WHEEL" ) ) {
@@ -133,6 +158,16 @@ void load_vpart_type_slots( vpart_info &vpi, const JsonObject &jo, bool was_load
         optional( jo, was_loaded, "length", vpi.ladder_info->length, 0 );
     }
 
+    if( jo.has_member( "shell" ) ) {
+        if( !vpi.shell_info ) {
+            vpi.shell_info.emplace();
+        }
+        vpi.shell_info->deserialize( jo.get_object( "shell" ) );
+        vpi.set_flag( "VEHICLE_SHELL" );
+    } else if( vpi.has_flag( "VEHICLE_SHELL" ) && !vpi.shell_info ) {
+        vpi.shell_info.emplace();
+    }
+
     if( vpi.has_flag( "WORKBENCH" ) ) {
         mandatory( jo, was_loaded, "workbench", vpi.workbench_info );
     }
@@ -152,6 +187,43 @@ void load_vpart_type_slots( vpart_info &vpi, const JsonObject &jo, bool was_load
     }
 }
 
+void load_vpart_variants_and_tools( vpart_info &vpi, const JsonObject &jo )
+{
+    if( jo.has_array( "variants" ) ) {
+        vpi.variants.clear();
+        for( const JsonObject jo_variant : jo.get_array( "variants" ) ) {
+            vpart_variant v;
+            v.load( jo_variant, true );
+            if( vpi.variant_default.empty() ) {
+                vpi.variant_default = v.id;
+            }
+            vpi.variants[v.id] = v;
+        }
+    }
+
+    if( jo.has_array( "variants_bases" ) ) {
+        vpi.variants_bases.clear();
+        for( const JsonObject base_jo : jo.get_array( "variants_bases" ) ) {
+            vpi.variants_bases.emplace_back( base_jo.get_string( "id" ),
+                                             base_jo.get_string( "label" ) );
+        }
+    }
+
+    JsonArray tools = jo.get_array( "pseudo_tools" );
+    if( !tools.empty() ) {
+        vpi.pseudo_tools.clear();
+        while( tools.has_more() ) {
+            const JsonObject tooldef = tools.next_object();
+            const itype_id tool_id( tooldef.get_string( "id" ) );
+            const std::string hotkey_str = tooldef.has_string( "hotkey" ) ? tooldef.get_string( "hotkey" ) : "";
+            const int hotkey = hotkey_str.empty() ? -1 : static_cast<int>( hotkey_str[0] );
+            if( !vpi.pseudo_tools.insert( { tool_id, hotkey } ).second ) {
+                debugmsg( "Insert failed on %s to %s's tools, duplicate?", tool_id.str(), vpi.id.str() );
+            }
+        }
+    }
+}
+
 } // namespace
 
 void vpart_info::load( const JsonObject &jo, const std::string_view src )
@@ -161,6 +233,8 @@ void vpart_info::load( const JsonObject &jo, const std::string_view src )
     optional( jo, was_loaded, "remove_as", removed_item );
     optional( jo, was_loaded, "location", location );
     optional( jo, was_loaded, "durability", durability, 0 );
+    optional( jo, was_loaded, "hardness", hardness, 0 );
+    load_vpart_sub_size( jo, sub_size );
     optional( jo, was_loaded, "damage_modifier", dmg_mod, 100 );
     optional( jo, was_loaded, "energy_consumption", energy_consumption, 0_W );
     optional( jo, was_loaded, "power", power, 0_W );
@@ -200,24 +274,7 @@ void vpart_info::load( const JsonObject &jo, const std::string_view src )
         enchantments.push_back( enchantment::load_inline_enchantment( jv, src, enchant_name ) );
     }
 
-    if( jo.has_array( "variants" ) ) {
-        variants.clear();
-        for( const JsonObject jo_variant : jo.get_array( "variants" ) ) {
-            vpart_variant v;
-            v.load( jo_variant, true );
-            if( variant_default.empty() ) {
-                variant_default = v.id;
-            }
-            variants[v.id] = v;
-        }
-    }
-
-    if( jo.has_array( "variants_bases" ) ) {
-        variants_bases.clear();
-        for( const JsonObject jo : jo.get_array( "variants_bases" ) ) {
-            variants_bases.emplace_back( jo.get_string( "id" ), jo.get_string( "label" ) );
-        }
-    }
+    load_vpart_variants_and_tools( *this, jo );
 
     if( jo.has_member( "requirements" ) ) {
         JsonObject reqs = jo.get_object( "requirements" );
@@ -242,20 +299,6 @@ void vpart_info::load( const JsonObject &jo, const std::string_view src )
     }
 
     optional( jo, was_loaded, "qualities", qualities, weighted_string_id_reader<quality_id, int> {std::nullopt} );
-
-    JsonArray tools = jo.get_array( "pseudo_tools" );
-    if( !tools.empty() ) {
-        pseudo_tools.clear();
-        while( tools.has_more() ) {
-            const JsonObject tooldef = tools.next_object();
-            const itype_id tool_id( tooldef.get_string( "id" ) );
-            const std::string hotkey_str = tooldef.has_string( "hotkey" ) ? tooldef.get_string( "hotkey" ) : "";
-            const int hotkey = hotkey_str.empty() ? -1 : static_cast<int>( hotkey_str[0] );
-            if( !pseudo_tools.insert( { tool_id, hotkey } ).second ) {
-                debugmsg( "Insert failed on %s to %s's tools, duplicate?", tool_id.str(), id.str() );
-            }
-        }
-    }
     optional( jo, was_loaded, "folding_tools", folding_tools, string_id_reader<itype> {} );
     optional( jo, was_loaded, "unfolding_tools", unfolding_tools, string_id_reader<itype> {} );
     optional( jo, was_loaded, "folding_time", folding_time, 10_seconds );
@@ -267,67 +310,6 @@ void vpart_info::load( const JsonObject &jo, const std::string_view src )
     }
 
     load_vpart_type_slots( *this, jo, was_loaded );
-}
-
-void vpslot_engine::deserialize( const JsonObject &jo )
-{
-    optional( jo, was_loaded, "backfire_threshold", backfire_threshold, 0.f );
-    optional( jo, was_loaded, "backfire_freq", backfire_freq, 1 );
-    optional( jo, was_loaded, "noise_factor", noise_factor, 0 );
-    optional( jo, was_loaded, "damaged_power_factor", damaged_power_factor, 0.f );
-    optional( jo, was_loaded, "m2c", m2c, 100 );
-    optional( jo, was_loaded, "muscle_power_factor", muscle_power_factor, 0 );
-    optional( jo, was_loaded, "exclusions", exclusions, string_reader{} );
-    optional( jo, was_loaded, "fuel_options", fuel_opts, string_id_reader<itype> {} );
-
-    was_loaded = true;
-}
-
-void veh_ter_mod::deserialize( const JsonValue &jv )
-{
-    const JsonMember *jm = jv.as_json_member();
-    if( jm == nullptr ) {
-        jv.throw_error( "Invalid format" );
-    }
-
-    JsonArray ja = jm->get_array();
-
-    terrain_flag = jm->name();
-    move_override = ja.get_int( 0 );
-    move_penalty = ja.get_int( 1 );
-}
-
-void vpslot_wheel::deserialize( const JsonObject &jo )
-{
-    optional( jo, was_loaded, "rolling_resistance", rolling_resistance, 1.f );
-    optional( jo, was_loaded, "contact_area", contact_area, 1 );
-    optional( jo, was_loaded, "wheel_offroad_rating", offroad_rating, 0.5f );
-    optional( jo, was_loaded, "wheel_terrain_modifiers", terrain_modifiers,
-              json_read_reader<veh_ter_mod> {} );
-
-    was_loaded = true;
-}
-
-void vpslot_rotor::deserialize( const JsonObject &jo )
-{
-    optional( jo, was_loaded, "rotor_diameter", rotor_diameter, 1 );
-
-    was_loaded = true;
-}
-
-void vpslot_propeller::deserialize( const JsonObject &jo )
-{
-    optional( jo, was_loaded, "propeller_diameter", propeller_diameter, 1 );
-
-    was_loaded = true;
-}
-
-void vpslot_balloon::deserialize( const JsonObject &jo )
-{
-    // CBN-faithful: "height" is the per-part lift in kilograms.
-    optional( jo, was_loaded, "height", height, 1.0f );
-
-    was_loaded = true;
 }
 
 
@@ -424,8 +406,6 @@ void vpart_variant::load( const JsonObject &jo, bool was_loaded )
     symbol_read( symbols, "symbols" );
     symbol_read( symbols_broken, "symbols_broken" );
 }
-
-static std::vector<vpart_category> vpart_categories_all;
 
 const std::vector<vpart_category> &vpart_category::all()
 {

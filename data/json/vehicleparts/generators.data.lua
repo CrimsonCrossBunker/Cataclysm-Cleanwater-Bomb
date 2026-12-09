@@ -25,6 +25,8 @@ ccb.content.define_vehicle_part {
             using_requirements = { { "repair_welding_standard", 5 }, { "soldering_standard", 5 } },
         },
     },
+    hardness = 24,
+    sub_size = { 4, 3 },
 }
 
 ccb.content.define_vehicle_part {
@@ -47,6 +49,8 @@ ccb.content.define_vehicle_part {
             using_requirements = { { "vehicle_weld_removal", 1 } },
         },
     },
+    hardness = 36,
+    sub_size = { 5, 4 },
 }
 
 ccb.content.define_vehicle_part {
@@ -69,6 +73,8 @@ ccb.content.define_vehicle_part {
             using_requirements = { { "vehicle_weld_removal", 1 } },
         },
     },
+    hardness = 42,
+    sub_size = { 5, 4 },
 }
 
 ccb.content.define_vehicle_part {
@@ -91,4 +97,6 @@ ccb.content.define_vehicle_part {
             using_requirements = { { "vehicle_weld_removal", 1 } },
         },
     },
+    hardness = 34,
+    sub_size = { 5, 4 },
 }

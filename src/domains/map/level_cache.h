@@ -50,6 +50,7 @@ struct level_cache_default_zero_members {
     // false otherwise
     // i.e. true == has floor
     cata::mdarray<bool, point_bub_ms> floor_cache;
+    cata::mdarray<bool, point_bub_ms> vehicle_roof_cache;
 
     // stores cached transparency of the tiles
     // units: "transparency" (see LIGHT_TRANSPARENCY_OPEN_AIR)

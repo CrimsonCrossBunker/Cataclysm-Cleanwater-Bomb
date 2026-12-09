@@ -8,6 +8,7 @@
 #include "domains/game/init.h"
 #include "domains/systems/options.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
+#include "domains/vehicles/vehicle_part_sprite.h"
 #include "domains/systems/rng.h"
 
 static const trap_str_id tr_unfinished_construction( "tr_unfinished_construction" );
@@ -148,8 +149,9 @@ void memorize_vpart_at( map &here, Character &you, const tripoint_bub_ms &p,
     }
     const vehicle &veh = ovp->vehicle();
     const tripoint_rel_ms mpos = ovp->mount_pos3();
-    const vpart_display vd =
-        ccb::domains::vehicles::interaction::get_display_of_tile( veh, mpos );
+    const vpart_display vd = veh.is_subtile()
+                             ? veh.get_display_of_world_tile( veh.part( ovp->part_index() ).precalc[0] )
+                             : veh.get_display_of_tile( mpos );
     if( vd.id.is_null() ) {
         return;
     }
@@ -159,8 +161,11 @@ void memorize_vpart_at( map &here, Character &you, const tripoint_bub_ms &p,
         && !( you.get_grab_type() == object_type::VEHICLE
               && veh.get_points().count( ( you.pos_abs() + you.body_state().grab_point ) ) )
         && ccb::domains::maps::memory_cache_dec_is_dirty( here,  p ) ) {
+        const std::vector<vehicle_part_sprite> parts = veh.is_subtile() ?
+                veh.get_subtile_sprites( veh.part( ovp->part_index() ).precalc[0], !veh.is_passenger( you ) ) :
+                std::vector<vehicle_part_sprite> {};
         ccb::domains::character::memorize_decoration(
-            you, here.get_abs( p ), vd.get_tileset_id(), subtile, rotation );
+            you, here.get_abs( p ), vd.get_tileset_id(), subtile, rotation, parts );
     }
 }
 
@@ -299,6 +304,14 @@ void memorize_level_memory( map &here, Character &you, const visibility_variable
             ccb::domains::maps::memory_cache_ter_set_dirty( here, p, true );
         }
         memorize_terrain_at( here, you, p, invisible );
+        const memorized_tile &memory = ccb::domains::character::get_memorized_tile( you, here.get_abs( p ) );
+        if( memory.get_vehicle_parts().empty() &&
+            string_starts_with( memory.get_dec_id(), "vp_" ) ) {
+            const optional_vpart_position part = here.veh_at( p );
+            if( part && part->vehicle().is_subtile() ) {
+                ccb::domains::maps::memory_cache_dec_set_dirty( here, p, true );
+            }
+        }
         if( ccb::domains::maps::memory_cache_dec_is_dirty( here, p ) ) {
             ccb::domains::character::memorize_clear_decoration( you, here.get_abs( p ), "" );
             memorize_furniture_at( here, you, p, invisible );

@@ -66,6 +66,7 @@
 
 
 #include "domains/vehicles/vehicle_internal.h"
+#include "domains/vehicles/vehicle_appliance.h"
 #include "domains/items/item_pockets_ops.h"
 
 using namespace ccb::internal::vehicle_split;
@@ -75,8 +76,11 @@ static const ammotype ammo_battery( "battery" );
 // alternators, solar panels, reactors, and accessories all have epower.
 // alternators, solar panels, and reactors provide, whilst accessories consume.
 // for motor consumption see @ref vpart_info::energy_consumption instead
-units::power ccb::domains::vehicles::power_grid::part_epower( const vehicle &/*veh_self*/,  const vehicle_part &vp )
+units::power ccb::domains::vehicles::power_grid::part_epower( const vehicle &veh_self,  const vehicle_part &vp )
 {
+    if( vp.info().has_flag( "SPLIT_HVAC_INDOOR" ) || vp.info().has_flag( "SPLIT_HVAC_OUTDOOR" ) ) {
+        return split_hvac_epower( vp, veh_self.world() );
+    }
     units::power e = vp.info().epower;
     if( e < 0_W ) {
         return e; // Consumers always draw full power, even if broken
@@ -98,7 +102,9 @@ units::power ccb::domains::vehicles::power_grid::total_accessory_epower( const v
     for( int part : veh_self.accessories ) {
         const vehicle_part &vp = veh_self.parts[part];
         if( vp.enabled ) {
-            epower += vp.info().epower;
+            epower += vp.info().epower < 0_W
+                      ? ccb::domains::vehicles::power_grid::part_epower( veh_self, vp )
+                      : vp.info().epower;
         }
     }
     return epower;
@@ -383,6 +389,8 @@ void ccb::domains::vehicles::power_grid::update_alternator_load( vehicle &veh_se
 
 void ccb::domains::vehicles::power_grid::power_parts( vehicle &veh_self,  map &here )
 {
+    const ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() : here.world();
+    ScopedPowerGraph graph( wr, here, veh_self );
     ccb::domains::vehicles::power_grid::update_alternator_load( veh_self,  here );
     // Things that drain energy: engines and accessories.
     units::power engine_epower = ccb::domains::vehicles::power_grid::total_engine_epower( veh_self );
@@ -392,7 +400,6 @@ void ccb::domains::vehicles::power_grid::power_parts( vehicle &veh_self,  map &h
     const Character *const player_character = veh_self.world() != nullptr ?
             veh_self.world()->primary_character() :
             ( here.world() != nullptr ? here.world()->primary_character() : nullptr );
-    const ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() : here.world();
 
     if( !veh_self.reactors.empty() ) {
         // Reactors trigger only on demand -- that is, if they can fill up a battery in the vehicle or any connected vehicles.
@@ -478,7 +485,7 @@ void ccb::domains::vehicles::power_grid::power_parts( vehicle &veh_self,  map &h
 
         for( const vpart_reference &vp : veh_self.get_enabled_parts( VPFLAG_ENABLED_DRAINS_EPOWER ) ) {
             vehicle_part &pt = vp.part();
-            if( pt.info().epower < 0_W ) {
+            if( ccb::domains::vehicles::power_grid::part_epower( veh_self, pt ) < 0_W ) {
                 pt.enabled = false;
                 pt.power_disabled = true;
             }

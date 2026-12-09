@@ -3,13 +3,21 @@ local ccb = require("ccb")
 ccb.content.define_vehicle {
     id = "oa_work_light",
     name = ccb.content.text("work light"),
+    grid_scale = 8,
+    curb_mass = "42 kg",
     blueprint = { "^" },
     mounts = {
-        { x = 0, y = 0, parts = { "xlframe#vertical_2" } },
-        { x = 0, y = 0, parts = { "wheel_caster" } },
-        { x = 0, y = 0, parts = { "small_storage_battery" } },
-        { x = 0, y = 0, parts = { "floodlight" } },
-        { x = 0, y = 0, parts = { "controls_electronic" } },
+        {
+            x = 0,
+            y = 0,
+            parts = {
+                "xlframe#vertical_2",
+                "wheel_caster",
+                "small_storage_battery",
+                "floodlight",
+                "controls_electronic",
+            },
+        },
     },
 }
 

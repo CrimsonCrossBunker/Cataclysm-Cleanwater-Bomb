@@ -1,6 +1,6 @@
 #pragma once
-#ifndef CATA_SRC_SIM_WORLD_WORLD_RUNTIME_HDR_STATE_H
-#define CATA_SRC_SIM_WORLD_WORLD_RUNTIME_HDR_STATE_H
+#ifndef CATA_SRC_SIM_WORLD_WORLD_RUNTIME_SERVICES_H
+#define CATA_SRC_SIM_WORLD_WORLD_RUNTIME_SERVICES_H
 
 #include <cstdint>
 #include <memory>
@@ -199,4 +199,4 @@ struct WorldRuntimeServices {
 
 } // namespace ccb::sim
 
-#endif // CATA_SRC_SIM_WORLD_WORLD_RUNTIME_HDR_STATE_H
+#endif // CATA_SRC_SIM_WORLD_WORLD_RUNTIME_SERVICES_H

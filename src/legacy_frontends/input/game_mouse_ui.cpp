@@ -9,10 +9,14 @@
 #include <utility>
 
 #include "core/android_ui_mode.h"
+#include "avatar.h"
 #include "domains/systems/coordinates.h"
+#include "session/multiplayer/mp_gamestate.h"
 #include "legacy_frontends/game_windows.h"
 #include "legacy_frontends/ui_prompt_hook.h"
+#include "domains/map/map.h"
 #include "legacy_frontends/input/input_context.h"
+#include "legacy_frontends/input/input_subtile.h"
 #include "domains/systems/input_enums.h"
 #include "legacy_frontends/menus/live_view.h"
 #include "domains/systems/options.h"
@@ -38,19 +42,29 @@ bool game::handle_mouseview( input_context &ctxt, std::string &action )
         return false;
     }
     std::optional<tripoint_bub_ms> liveview_pos;
+    std::optional<point> liveview_sub;
 
     do {
         action = ctxt.handle_input();
         if( action == "MOUSE_MOVE" ) {
-            const std::optional<tripoint_bub_ms> mouse_pos = ctxt.get_coordinates( game_windows(
-                    *this ).w_terrain,
-                ter_view_p.raw().xy(),
-                true );
-            if( mouse_pos && ( !liveview_pos || *mouse_pos != *liveview_pos ) ) {
-                liveview_pos = mouse_pos;
-                game_windows( *this ).liveview->show( liveview_pos->raw() );
-            } else if( !mouse_pos ) {
+            const std::optional<std::pair<tripoint_bub_ms, point>> mouse_sub =
+                ctxt.get_subtile_coordinates( game_windows( *this ).w_terrain,
+                                              ter_view_p.raw().xy(), true );
+            if( mouse_sub ) {
+                const tripoint_bub_ms pos = mouse_sub->first;
+                const std::optional<point> sub =
+                    ccb::legacy_frontends::input_subtile::has_subtile_vehicle_at(
+                        get_map(), pos, mouse_sub->second )
+                    ? std::optional<point>( mouse_sub->second )
+                    : std::nullopt;
+                if( !liveview_pos || pos != *liveview_pos || sub != liveview_sub ) {
+                    liveview_pos = pos;
+                    liveview_sub = sub;
+                    game_windows( *this ).liveview->show( liveview_pos->raw(), liveview_sub );
+                }
+            } else if( liveview_pos ) {
                 liveview_pos.reset();
+                liveview_sub.reset();
                 game_windows( *this ).liveview->hide();
             }
             ui_manager::redraw();
@@ -167,176 +181,133 @@ void game::on_options_changed()
     refresh_mouse_config();
 }
 
+namespace
+{
+
+void register_default_move_and_interact_actions( input_context &ctxt )
+{
+    // Because those keys move the character, they don't pan, as their original name says
+    ctxt.set_iso( true );
+    ctxt.register_action( "UP", to_translation( "Move north" ) );
+    ctxt.register_action( "RIGHTUP", to_translation( "Move northeast" ) );
+    ctxt.register_action( "RIGHT", to_translation( "Move east" ) );
+    ctxt.register_action( "RIGHTDOWN", to_translation( "Move southeast" ) );
+    ctxt.register_action( "DOWN", to_translation( "Move south" ) );
+    ctxt.register_action( "LEFTDOWN", to_translation( "Move southwest" ) );
+    ctxt.register_action( "LEFT", to_translation( "Move west" ) );
+    ctxt.register_action( "LEFTUP", to_translation( "Move northwest" ) );
+    ctxt.register_action( "pause" );
+    ctxt.register_action( "LEVEL_DOWN", to_translation( "Descend stairs" ) );
+    ctxt.register_action( "LEVEL_UP", to_translation( "Ascend stairs" ) );
+    ctxt.register_action( "center" );
+    for( const char *act : {
+             "shift_n", "shift_ne", "shift_e", "shift_se", "shift_s", "shift_sw",
+             "shift_w", "shift_nw", "cycle_move", "cycle_move_reverse", "reset_move",
+             "toggle_run", "toggle_crouch", "toggle_prone", "open_movement",
+             "open", "close", "smash", "loot", "examine", "examine_and_pickup"
+         } ) {
+        ctxt.register_action( act );
+    }
+    ctxt.register_action( "interact", to_translation( "Interact with tile" ) );
+    for( const char *act : {
+             "advinv", "pickup", "pickup_all", "grab", "haul", "haul_toggle",
+             "butcher", "chat", "look", "peek", "listitems", "zones"
+         } ) {
+        ctxt.register_action( act );
+    }
+}
+
+void register_default_inv_combat_craft_actions( input_context &ctxt, bool driving )
+{
+    for( const char *act : { "inventory", "compare" } ) {
+        ctxt.register_action( act );
+    }
+    ctxt.register_action( driving ? "vehicle_shift_up" : "organize" );
+    for( const char *act : {
+             "apply", "apply_wielded", "wear", "take_off", "eat", "open_consume",
+             "read", "wield", "pick_style", "active_technique", "reload_item",
+             "reload_weapon", "reload_wielded", "insert", "unload", "throw",
+             "throw_wielded", "fire", "fire_sweep", "cast_spell", "recast_spell",
+             "fire_burst", "select_fire_mode", "select_default_ammo", "drop",
+             "unload_container", "drop_adj", "bionics", "mutations", "medical",
+             "bodystatus", "sort_armor", "wait", "craft"
+         } ) {
+        ctxt.register_action( act );
+    }
+    ctxt.register_action( driving ? "vehicle_shift_down" : "recraft" );
+    for( const char *act : {
+             "long_craft", "construct", "disassemble", "sleep", "control_vehicle",
+             "auto_travel_mode", "safemode", "autosafe", "autoattack",
+             "ignore_enemy", "whitelist_enemy", "workout"
+         } ) {
+        ctxt.register_action( act );
+    }
+}
+
+void register_default_ui_debug_and_mouse_actions( input_context &ctxt )
+{
+    for( const char *act : { "save", "quicksave" } ) {
+        ctxt.register_action( act );
+    }
+#if !defined(RELEASE)
+    ctxt.register_action( "quickload" );
+#endif
+    for( const char *act : {
+             "snapshot_menu", "quit_to_snapshot", "SUICIDE", "player_data", "map", "sky",
+             "missions", "factions", "morale", "messages", "help", "HELP_KEYBINDINGS",
+             "open_options", "open_autopickup", "open_autonotes", "open_safemode",
+             "open_distraction_manager", "open_color", "open_world_mods",
+             "debug", "debug_scent", "debug_scent_type", "debug_temp",
+             "debug_visibility", "debug_lighting", "debug_radiation", "debug_hour_timer",
+             "debug_mode", "zoom_out", "zoom_in"
+         } ) {
+        ctxt.register_action( act );
+    }
+#if !defined(__ANDROID__) && !defined(EMSCRIPTEN)
+    ctxt.register_action( "toggle_fullscreen" );
+#endif
+    for( const char *act : {
+             "toggle_pixel_minimap", "toggle_panel_adm", "reload_tileset",
+             "toggle_auto_features", "toggle_auto_pulp_butcher", "toggle_auto_mining",
+             "toggle_auto_foraging", "toggle_auto_pickup", "toggle_thief_mode",
+             "toggle_prevent_occlusion", "diary", "action_menu", "main_menu"
+         } ) {
+        ctxt.register_action( act );
+    }
+#ifdef MP_ENABLED
+    ctxt.register_action( "coop_session" );
+#endif
+    for( const char *act : {
+             "item_action_menu", "ANY_INPUT", "COORDINATE", "MOUSE_MOVE",
+             "SELECT", "CLICK_AND_DRAG", "SEC_SELECT"
+         } ) {
+        ctxt.register_action( act );
+    }
+}
+
+input_context make_default_mode_input_context( bool driving )
+{
+    input_context ctxt( "DEFAULTMODE", keyboard_mode::keycode );
+#if defined(__ANDROID__)
+    if( android_ui_mode::is_new_ui_build() ) {
+        ctxt.set_hud_scene( "gameplay.map", _( "Game map" ) );
+    }
+#endif
+    register_default_move_and_interact_actions( ctxt );
+    register_default_inv_combat_craft_actions( ctxt, driving );
+    register_default_ui_debug_and_mouse_actions( ctxt );
+    return ctxt;
+}
+
+} // namespace
+
 input_context get_default_mode_input_context()
 {
-    static input_context default_ctxt = [] {
-        input_context ctxt( "DEFAULTMODE", keyboard_mode::keycode );
-#if defined(__ANDROID__)
-        if( android_ui_mode::is_new_ui_build() )
-        {
-            ctxt.set_hud_scene( "gameplay.map", _( "Game map" ) );
-        }
-#endif
-        // Because those keys move the character, they don't pan, as their original name says
-        ctxt.set_iso( true );
-        ctxt.register_action( "UP", to_translation( "Move north" ) );
-        ctxt.register_action( "RIGHTUP", to_translation( "Move northeast" ) );
-        ctxt.register_action( "RIGHT", to_translation( "Move east" ) );
-        ctxt.register_action( "RIGHTDOWN", to_translation( "Move southeast" ) );
-        ctxt.register_action( "DOWN", to_translation( "Move south" ) );
-        ctxt.register_action( "LEFTDOWN", to_translation( "Move southwest" ) );
-        ctxt.register_action( "LEFT", to_translation( "Move west" ) );
-        ctxt.register_action( "LEFTUP", to_translation( "Move northwest" ) );
-        ctxt.register_action( "pause" );
-        ctxt.register_action( "LEVEL_DOWN", to_translation( "Descend stairs" ) );
-        ctxt.register_action( "LEVEL_UP", to_translation( "Ascend stairs" ) );
-        ctxt.register_action( "center" );
-        ctxt.register_action( "shift_n" );
-        ctxt.register_action( "shift_ne" );
-        ctxt.register_action( "shift_e" );
-        ctxt.register_action( "shift_se" );
-        ctxt.register_action( "shift_s" );
-        ctxt.register_action( "shift_sw" );
-        ctxt.register_action( "shift_w" );
-        ctxt.register_action( "shift_nw" );
-        ctxt.register_action( "cycle_move" );
-        ctxt.register_action( "cycle_move_reverse" );
-        ctxt.register_action( "reset_move" );
-        ctxt.register_action( "toggle_run" );
-        ctxt.register_action( "toggle_crouch" );
-        ctxt.register_action( "toggle_prone" );
-        ctxt.register_action( "open_movement" );
-        ctxt.register_action( "open" );
-        ctxt.register_action( "close" );
-        ctxt.register_action( "smash" );
-        ctxt.register_action( "loot" );
-        ctxt.register_action( "examine" );
-        ctxt.register_action( "examine_and_pickup" );
-        ctxt.register_action( "interact", to_translation( "Interact with tile" ) );
-        ctxt.register_action( "advinv" );
-        ctxt.register_action( "pickup" );
-        ctxt.register_action( "pickup_all" );
-        ctxt.register_action( "grab" );
-        ctxt.register_action( "haul" );
-        ctxt.register_action( "haul_toggle" );
-        ctxt.register_action( "butcher" );
-        ctxt.register_action( "chat" );
-        ctxt.register_action( "look" );
-        ctxt.register_action( "peek" );
-        ctxt.register_action( "listitems" );
-        ctxt.register_action( "zones" );
-        ctxt.register_action( "inventory" );
-        ctxt.register_action( "compare" );
-        ctxt.register_action( "organize" );
-        ctxt.register_action( "apply" );
-        ctxt.register_action( "apply_wielded" );
-        ctxt.register_action( "wear" );
-        ctxt.register_action( "take_off" );
-        ctxt.register_action( "eat" );
-        ctxt.register_action( "open_consume" );
-        ctxt.register_action( "read" );
-        ctxt.register_action( "wield" );
-        ctxt.register_action( "pick_style" );
-        ctxt.register_action( "active_technique" );
-        ctxt.register_action( "reload_item" );
-        ctxt.register_action( "reload_weapon" );
-        ctxt.register_action( "reload_wielded" );
-        ctxt.register_action( "insert" );
-        ctxt.register_action( "unload" );
-        ctxt.register_action( "throw" );
-        ctxt.register_action( "throw_wielded" );
-        ctxt.register_action( "fire" );
-        ctxt.register_action( "fire_sweep" );
-        ctxt.register_action( "cast_spell" );
-        ctxt.register_action( "recast_spell" );
-        ctxt.register_action( "fire_burst" );
-        ctxt.register_action( "select_fire_mode" );
-        ctxt.register_action( "select_default_ammo" );
-        ctxt.register_action( "drop" );
-        ctxt.register_action( "unload_container" );
-        ctxt.register_action( "drop_adj" );
-        ctxt.register_action( "bionics" );
-        ctxt.register_action( "mutations" );
-        ctxt.register_action( "medical" );
-        ctxt.register_action( "bodystatus" );
-        ctxt.register_action( "sort_armor" );
-        ctxt.register_action( "wait" );
-        ctxt.register_action( "craft" );
-        ctxt.register_action( "recraft" );
-        ctxt.register_action( "long_craft" );
-        ctxt.register_action( "construct" );
-        ctxt.register_action( "disassemble" );
-        ctxt.register_action( "sleep" );
-        ctxt.register_action( "control_vehicle" );
-        ctxt.register_action( "auto_travel_mode" );
-        ctxt.register_action( "safemode" );
-        ctxt.register_action( "autosafe" );
-        ctxt.register_action( "autoattack" );
-        ctxt.register_action( "ignore_enemy" );
-        ctxt.register_action( "whitelist_enemy" );
-        ctxt.register_action( "workout" );
-        ctxt.register_action( "save" );
-        ctxt.register_action( "quicksave" );
-#if !defined(RELEASE)
-        ctxt.register_action( "quickload" );
-#endif
-        ctxt.register_action( "snapshot_menu" );
-        ctxt.register_action( "quit_to_snapshot" );
-        ctxt.register_action( "SUICIDE" );
-        ctxt.register_action( "player_data" );
-        ctxt.register_action( "map" );
-        ctxt.register_action( "sky" );
-        ctxt.register_action( "missions" );
-        ctxt.register_action( "factions" );
-        ctxt.register_action( "morale" );
-        ctxt.register_action( "messages" );
-        ctxt.register_action( "help" );
-        ctxt.register_action( "HELP_KEYBINDINGS" );
-        ctxt.register_action( "open_options" );
-        ctxt.register_action( "open_autopickup" );
-        ctxt.register_action( "open_autonotes" );
-        ctxt.register_action( "open_safemode" );
-        ctxt.register_action( "open_distraction_manager" );
-        ctxt.register_action( "open_color" );
-        ctxt.register_action( "open_world_mods" );
-        ctxt.register_action( "debug" );
-        ctxt.register_action( "debug_scent" );
-        ctxt.register_action( "debug_scent_type" );
-        ctxt.register_action( "debug_temp" );
-        ctxt.register_action( "debug_visibility" );
-        ctxt.register_action( "debug_lighting" );
-        ctxt.register_action( "debug_radiation" );
-        ctxt.register_action( "debug_hour_timer" );
-        ctxt.register_action( "debug_mode" );
-        ctxt.register_action( "zoom_out" );
-        ctxt.register_action( "zoom_in" );
-#if !defined(__ANDROID__) && !defined(EMSCRIPTEN)
-        ctxt.register_action( "toggle_fullscreen" );
-#endif
-        ctxt.register_action( "toggle_pixel_minimap" );
-        ctxt.register_action( "toggle_panel_adm" );
-        ctxt.register_action( "reload_tileset" );
-        ctxt.register_action( "toggle_auto_features" );
-        ctxt.register_action( "toggle_auto_pulp_butcher" );
-        ctxt.register_action( "toggle_auto_mining" );
-        ctxt.register_action( "toggle_auto_foraging" );
-        ctxt.register_action( "toggle_auto_pickup" );
-        ctxt.register_action( "toggle_thief_mode" );
-        ctxt.register_action( "toggle_prevent_occlusion" );
-        ctxt.register_action( "diary" );
-        ctxt.register_action( "action_menu" );
-        ctxt.register_action( "main_menu" );
+    static input_context default_ctxt = make_default_mode_input_context( false );
+    static input_context driving_ctxt = make_default_mode_input_context( true );
+    bool driving = g && get_player_character().body_state().controlling_vehicle;
 #ifdef MP_ENABLED
-        ctxt.register_action( "coop_session" );
+    driving = driving || ( cata_mp::is_client_mode() && cata_mp::client_ctrl_veh() );
 #endif
-        ctxt.register_action( "item_action_menu" );
-        ctxt.register_action( "ANY_INPUT" );
-        ctxt.register_action( "COORDINATE" );
-        ctxt.register_action( "MOUSE_MOVE" );
-        ctxt.register_action( "SELECT" );
-        ctxt.register_action( "CLICK_AND_DRAG" );
-        ctxt.register_action( "SEC_SELECT" );
-        return ctxt;
-    }();
-    return default_ctxt;
+    return driving ? driving_ctxt : default_ctxt;
 }

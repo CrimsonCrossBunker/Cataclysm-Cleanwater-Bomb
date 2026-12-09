@@ -8,6 +8,8 @@ ccb.content.define_vehicle_part {
     categories = { "energy" },
     flags = { "ALTERNATOR" },
     variants = { { symbols = "*", broken_symbols = "#" } },
+    hardness = 26,
+    sub_size = { 2, 2 },
 }
 
 -- 3.0 A @ 12 VDC ~ 0.1 HP drain @ 48% efficiency
@@ -41,6 +43,8 @@ ccb.content.define_vehicle_part {
         },
     },
     damage_reduction = { all = 12 },
+    hardness = 18,
+    sub_size = { 1, 1 },
 }
 
 -- 30 A @ 12 VDC ~ 1 HP drain @ 48% efficiency
@@ -77,6 +81,8 @@ ccb.content.define_vehicle_part {
         },
     },
     damage_reduction = { all = 12 },
+    hardness = 24,
+    sub_size = { 2, 2 },
 }
 
 -- 65 A @ 12 VDC ~ 2 HP drain @ 52% efficiency
@@ -118,6 +124,8 @@ ccb.content.define_vehicle_part {
         },
     },
     damage_reduction = { all = 20 },
+    hardness = 28,
+    sub_size = { 2, 2 },
 }
 
 -- 110 A @ 12 VDC ~ 3 HP drain @ 60% efficiency
@@ -159,4 +167,6 @@ ccb.content.define_vehicle_part {
         },
     },
     damage_reduction = { all = 20 },
+    hardness = 34,
+    sub_size = { 3, 2 },
 }

@@ -46,6 +46,7 @@ Character *vehicle_operator( const vehicle &target, map &here );
 vehicle *controlled_vehicle( const Character &who, map &here );
 bool drive_vehicle( Character &who, map &here, const tripoint_rel_ms &input );
 bool adjust_vehicle_cruise( Character &who, map &here, int direction );
+bool shift_vehicle_transmission( Character &who, map &here, int direction );
 bool brake_vehicle( Character &who, map &here );
 
 // Explicit choices only; the server revalidates access, identity and costs.
@@ -103,6 +104,8 @@ std::optional<vehicle_control_selection> query_vehicle_control( Character &who, 
         const item_location *remote_source = nullptr );
 std::optional<vehicle_control_selection> query_vehicle_engines( Character &who, map &here,
         vehicle &target, const tripoint_abs_ms &position, const item_location *remote_source = nullptr );
+std::optional<vehicle_control_selection> query_vehicle_hood( Character &who, map &here,
+        vehicle &target, int part_index );
 std::optional<vehicle_control_selection> query_vehicle_autopilot( Character &who, map &here,
         vehicle &target, const tripoint_abs_ms &position, const item_location *remote_source = nullptr );
 std::optional<vehicle_control_selection> query_vehicle_electronics( Character &who, map &here,

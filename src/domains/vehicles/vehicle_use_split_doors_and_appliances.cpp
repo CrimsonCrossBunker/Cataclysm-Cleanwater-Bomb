@@ -18,6 +18,7 @@
 #include "domains/dialogue/talker.h"
 #include "domains/systems/type_id.h"
 #include <algorithm>
+#include <array>
 #include <optional>
 #include <string>
 #include <vector>
@@ -143,6 +144,34 @@ void ccb::domains::vehicles::interaction::lock( vehicle &veh_self,  int part_ind
     }
 }
 
+namespace
+{
+bool is_door_part_chain_clear( const vehicle &veh_self, int partID, Character &who,
+                               int pass_part, const creature_tracker *creatures )
+{
+    while( partID >= 0 ) {
+        const tripoint_abs_ms part_pos = veh_self.abs_part_pos( veh_self.parts[partID] );
+        // On 0.125-tile cabins a seated occupant can share the rounded 1m world tile
+        // with an adjacent perimeter door mounted on a different sub-tile coordinate.
+        const bool self_in_separate_seat = veh_self.is_subtile() && pass_part >= 0 &&
+                                           veh_self.parts[pass_part].mount != veh_self.parts[partID].mount &&
+                                           creatures != nullptr &&
+                                           creatures->creature_at( part_pos ) == &who;
+        if( !self_in_separate_seat && doors::check_mon_blocking_door( who, part_pos ) ) {
+            return false;
+        }
+        if( veh_self.parts[partID].has_fake &&
+            veh_self.parts[partID].fake_part_at < static_cast<int>( veh_self.parts.size() ) &&
+            veh_self.parts[veh_self.parts[partID].fake_part_at].is_active_fake ) {
+            partID = veh_self.parts[partID].fake_part_at;
+        } else {
+            partID = -1;
+        }
+    }
+    return true;
+}
+} // namespace
+
 bool ccb::domains::vehicles::interaction::can_close( vehicle &veh_self,  int part_index, Character &who )
 {
     part_index = veh_self.get_non_fake_part( part_index );
@@ -152,20 +181,13 @@ bool ccb::domains::vehicles::interaction::can_close( vehicle &veh_self,  int par
         base_element.push_back( part_index );
         openable_parts.emplace_back( base_element );
     }
+    const int pass_part = veh_self.is_subtile() ? veh_self.find_passenger_part( who ) : -1;
+    const ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() : who.world();
+    const creature_tracker *const creatures = wr != nullptr ? wr->creatures() : nullptr;
     for( const std::vector<int> &vec : openable_parts ) {
-        for( int partID : vec ) {
-            // Check the part for collisions, then if there's a fake part present check that too.
-            while( partID >= 0 ) {
-                if( doors::check_mon_blocking_door( who, veh_self.abs_part_pos( veh_self.parts[partID] ) ) ) {
-                    return false;
-                }
-                if( veh_self.parts[partID].has_fake &&
-                    veh_self.parts[partID].fake_part_at < static_cast<int>( veh_self.parts.size() ) &&
-                    veh_self.parts[veh_self.parts[partID].fake_part_at].is_active_fake ) {
-                    partID = veh_self.parts[partID].fake_part_at;
-                } else {
-                    partID = -1;
-                }
+        for( const int partID : vec ) {
+            if( !is_door_part_chain_clear( veh_self, partID, who, pass_part, creatures ) ) {
+                return false;
             }
         }
     }
@@ -176,7 +198,7 @@ void ccb::domains::vehicles::interaction::open_all_at( vehicle &veh_self,  map &
 {
     for( const int elem : veh_self.parts_at_relative( veh_self.parts[p].mount_pos3(), true, true ) ) {
         const vehicle_part &vp = veh_self.parts[elem];
-        if( vp.info().has_flag( VPFLAG_OPENABLE ) ) {
+        if( vp.info().has_flag( VPFLAG_OPENABLE ) && !vp.info().has_flag( "CABIN_WINDOW" ) ) {
             // Note that this will open multi-square and non-multipart parts in the tile. This
             // means that adjacent open multi-square openables can still have closed stuff
             // on same tile after this function returns
@@ -194,9 +216,9 @@ void ccb::domains::vehicles::interaction::open_or_close( vehicle &veh_self,  map
 {
     const auto part_open_or_close = [&]( const int parti, const bool opening ) {
         vehicle_part &prt = veh_self.parts.at( parti );
-        // Open doors should never be locked.
+        // Opening a linked panel must never unlock another locked door.
         if( opening && prt.locked ) {
-            ccb::domains::vehicles::interaction::unlock( veh_self,  parti );
+            return;
         }
         const auto set_open = [&]( vehicle_part & vp ) {
             vp.open = opening;
@@ -220,8 +242,23 @@ void ccb::domains::vehicles::interaction::open_or_close( vehicle &veh_self,  map
     const ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() : here.world();
     const int dist = wr != nullptr ? rl_dist( wr->player().pos_abs(), part_location ) : 20;
     if( dist < 20 ) {
-        sfx::play_variant_sound( wr, opening ? "vehicle_open" : "vehicle_close",
-                                 veh_self.parts[ part_index ].info().id.str(), 100 - dist * 3 );
+        const std::string sound_id = opening ? "vehicle_open" : "vehicle_close";
+        std::string variant = veh_self.parts[part_index].info().id.str();
+        if( ( variant == "frunk" || variant == "hdfrunk" || variant == "xlfrunk" ) &&
+            !sfx::has_exact_variant_sound( wr, sound_id, variant ) ) {
+            const std::array<std::string, 3> fallbacks = {
+                variant == "hdfrunk" ? "hddoor_trunk" : "door_trunk",
+                "door_trunk", "hatchback_trunk"
+            };
+            variant = "door_trunk";
+            for( const std::string &fallback : fallbacks ) {
+                if( sfx::has_exact_variant_sound( wr, sound_id, fallback ) ) {
+                    variant = fallback;
+                    break;
+                }
+            }
+        }
+        sfx::play_variant_sound( wr, sound_id, variant, 100 - dist * 3 );
     }
     for( const std::vector<int> &vec : ccb::domains::vehicles::topology::find_lines_of_parts( veh_self,  part_index, "OPENABLE" ) ) {
         for( const int &partID : vec ) {

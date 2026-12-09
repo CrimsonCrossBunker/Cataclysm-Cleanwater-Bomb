@@ -383,7 +383,7 @@ std::optional<vehicle_control_selection> query_vehicle_engines( Character &who, 
 std::optional<vehicle_control_selection> query_owned_vehicle_menu( Character &who, map &here,
         vehicle &target, const tripoint_abs_ms &position, const item_location *remote_source )
 {
-    const std::vector<std::pair<std::string, std::string>> options = {
+    std::vector<std::pair<std::string, std::string>> options = {
         { "take", _( "Take control" ) },
         { "release", _( "Let go of controls" ) },
         { "stop_driving", _( "Stop driving" ) },
@@ -409,6 +409,9 @@ std::optional<vehicle_control_selection> query_owned_vehicle_menu( Character &wh
         { "harness", _( "Harness an animal" ) },
         { "fold", _( "Fold vehicle" ) }
     };
+    if( target.transmission().type == "AMT" ) {
+        options.emplace_back( "transmission_mode", _( "AMT shift mode" ) );
+    }
     std::vector<ccb::sim::prompts::PromptMenuOption> menu_opts;
     menu_opts.reserve( options.size() );
     for( size_t i = 0; i < options.size(); ++i ) {

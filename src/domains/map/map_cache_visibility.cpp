@@ -466,8 +466,13 @@ static void vehicle_caching_internal( level_cache &zch, const vpart_reference &v
         outside_cache[part_pos.x()][part_pos.y()] = false;
     }
 
-    if( vp.has_feature( VPFLAG_BOARDABLE ) && !vp.part().is_broken() ) {
-        floor_cache[part_pos.x()][part_pos.y()] = true;
+    if( ( vp.has_feature( VPFLAG_BOARDABLE ) && !vp.part().is_broken() ) ||
+        ( v.is_subtile() && v.can_stand_on_part( static_cast<int>( vp.part_index() ) ) ) ) {
+        if( v.is_subtile() ) {
+            zch.vehicle_roof_cache[part_pos.x()][part_pos.y()] = true;
+        } else {
+            floor_cache[part_pos.x()][part_pos.y()] = true;
+        }
     }
 }
 
@@ -487,7 +492,12 @@ void ccb::domains::maps::do_vehicle_caching( map &map_self,  int z )
             vehicle_caching_internal( map_self.get_cache( part_pos.z() ), vp, *v, part_pos );
             if( part_pos.z() < OVERMAP_HEIGHT &&
                 ( vp.has_feature( VPFLAG_ROOF ) || vp.has_feature( VPFLAG_OPAQUE ) ) ) {
-                map_self.get_cache( part_pos.z() + 1 ).floor_cache[part_pos.x()][part_pos.y()] = true;
+                level_cache &above = map_self.get_cache( part_pos.z() + 1 );
+                if( v->is_subtile() ) {
+                    above.vehicle_roof_cache[part_pos.x()][part_pos.y()] = true;
+                } else {
+                    above.floor_cache[part_pos.x()][part_pos.y()] = true;
+                }
             }
         }
     }
@@ -549,6 +559,9 @@ void ccb::domains::maps::build_map_cache( map &map_self, const int zlev, bool sk
     versions.resize( vehicle_index );
     // Reapply overlays after all terrain caches, including floors on adjacent levels.
     if( vehicle_overlay_dirty ) {
+        for( int z = minz; z <= maxz; z++ ) {
+            map_self.get_cache( z ).vehicle_roof_cache.fill( false );
+        }
         for( int z = minz; z <= maxz; z++ ) {
             ccb::domains::maps::do_vehicle_caching( map_self, z );
         }

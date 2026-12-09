@@ -322,15 +322,17 @@ namespace
 bool update_fully_outside_sunlight( const level_cache &map_cache, bool &fully_outside )
 {
     const auto &this_floor_cache = map_cache.floor_cache;
+    const auto &this_vehicle_roof_cache = map_cache.vehicle_roof_cache;
     const auto &this_transparency_cache = map_cache.transparency_cache;
     bool fully_inside = true;
     for( int x = 0; x < MAPSIZE_X; ++x ) {
         for( int y = 0; y < MAPSIZE_Y; ++y ) {
+            const bool has_roof = this_floor_cache[x][y] || this_vehicle_roof_cache[x][y];
             // && semantics below is important, we want to skip the evaluation if possible, do not replace with &=
             fully_outside = fully_outside && this_transparency_cache[x][y] >= LIGHT_TRANSPARENCY_OPEN_AIR
-                            && !this_floor_cache[x][y];
+                            && !has_roof;
             fully_inside = fully_inside && ( this_transparency_cache[x][y] <= LIGHT_TRANSPARENCY_SOLID ||
-                                             this_floor_cache[x][y] );
+                                             has_roof );
         }
     }
     return fully_inside;
@@ -354,6 +356,7 @@ void propagate_sunlight_cell( level_cache &map_cache, const level_cache &prev_ma
     const auto &prev_lm = prev_map_cache.lm;
     const auto &prev_transparency_cache = prev_map_cache.transparency_cache;
     const auto &prev_floor_cache = prev_map_cache.floor_cache;
+    const auto &prev_vehicle_roof_cache = prev_map_cache.vehicle_roof_cache;
     const auto &outside_cache = map_cache.outside_cache;
     auto &lm = map_cache.lm;
 
@@ -369,7 +372,8 @@ void propagate_sunlight_cell( level_cache &map_cache, const level_cache &prev_ma
         }
         const float prev_light_max = prev_lm[prev.x][prev.y].max();
         if( prev_transparency <= LIGHT_TRANSPARENCY_SOLID ||
-            prev_floor_cache[prev.x][prev.y] || prev_light_max <= 0.0 ) {
+            prev_floor_cache[prev.x][prev.y] || prev_vehicle_roof_cache[prev.x][prev.y] ||
+            prev_light_max <= 0.0 ) {
             continue;
         }
         const float light_level = clamp( prev_light_max * LIGHT_TRANSPARENCY_OPEN_AIR / prev_transparency,

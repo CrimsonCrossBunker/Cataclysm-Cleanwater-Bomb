@@ -489,6 +489,7 @@ void cata_tiles::void_cursor()
 {
     do_draw_cursor = false;
     cursors.clear();
+    cursor_subtiles.clear();
 }
 void cata_tiles::void_highlight()
 {

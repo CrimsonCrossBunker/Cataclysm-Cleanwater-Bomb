@@ -32,6 +32,8 @@ ccb.content.define_vehicle_part {
     },
     flags = { "AISLE_LIGHT", "ENABLED_DRAINS_EPOWER" },
     variants = { { symbols = "*", broken_symbols = "*" } },
+    hardness = 6,
+    sub_size = { 2, 2 },
 }
 
 ccb.content.define_vehicle_part {
@@ -70,6 +72,8 @@ ccb.content.define_vehicle_part {
     },
     flags = { "CIRCLE_LIGHT", "ENABLED_DRAINS_EPOWER" },
     variants = { { symbols = "*", broken_symbols = "-" } },
+    hardness = 10,
+    sub_size = { 2, 2 },
 }
 
 -- 8000 lm 100 W LED floodlight
@@ -79,6 +83,8 @@ ccb.content.define_vehicle_part {
     copy_from = "floodlight",
     epower = "-55 W",
     flags = { "HALF_CIRCLE_LIGHT", "ENABLED_DRAINS_EPOWER" },
+    hardness = 12,
+    sub_size = { 2, 2 },
 }
 
 ccb.content.define_vehicle_part {
@@ -112,6 +118,8 @@ ccb.content.define_vehicle_part {
     },
     flags = { "CONE_LIGHT", "ENABLED_DRAINS_EPOWER" },
     variants = { { symbols = "*", broken_symbols = "*" } },
+    hardness = 10,
+    sub_size = { 2, 2 },
 }
 
 ccb.content.define_vehicle_part {
@@ -145,6 +153,8 @@ ccb.content.define_vehicle_part {
     },
     flags = { "CONE_LIGHT", "ENABLED_DRAINS_EPOWER" },
     variants = { { symbols = "*", broken_symbols = "*" } },
+    hardness = 8,
+    sub_size = { 2, 2 },
 }
 
 ccb.content.define_vehicle_part {
@@ -153,6 +163,8 @@ ccb.content.define_vehicle_part {
     copy_from = "headlight",
     epower = "-150 W",
     flags = { "WIDE_CONE_LIGHT", "ENABLED_DRAINS_EPOWER" },
+    hardness = 10,
+    sub_size = { 2, 3 },
 }
 
 ccb.content.define_vehicle_part {
@@ -162,6 +174,8 @@ ccb.content.define_vehicle_part {
     color = "light_blue",
     proportional = { durability = 4 },
     damage_reduction = { all = 12 },
+    hardness = 22,
+    sub_size = { 2, 2 },
 }
 
 ccb.content.define_vehicle_part {
@@ -171,6 +185,8 @@ ccb.content.define_vehicle_part {
     color = "light_blue",
     proportional = { durability = 4 },
     damage_reduction = { all = 12 },
+    hardness = 22,
+    sub_size = { 2, 3 },
 }
 
 -- essentially a pair of overpowered RGB LED flashlights
@@ -210,6 +226,8 @@ ccb.content.define_vehicle_part {
     flags = { "CIRCLE_LIGHT", "ENABLED_DRAINS_EPOWER" },
     damage_reduction = { all = 6 },
     variants = { { symbols = "*", broken_symbols = "-" } },
+    hardness = 12,
+    sub_size = { 2, 4 },
 }
 
 ccb.content.define_vehicle_part {
@@ -221,6 +239,8 @@ ccb.content.define_vehicle_part {
     broken_color = "blue",
     light_color = { 30, 60, 255 },
     extend = { flags = { "EVENTURN" } },
+    hardness = 12,
+    sub_size = { 2, 4 },
 }
 
 ccb.content.define_vehicle_part {
@@ -232,4 +252,6 @@ ccb.content.define_vehicle_part {
     broken_color = "red",
     light_color = { 255, 30, 30 },
     extend = { flags = { "ODDTURN" } },
+    hardness = 12,
+    sub_size = { 2, 4 },
 }

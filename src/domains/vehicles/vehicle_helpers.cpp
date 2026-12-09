@@ -110,6 +110,7 @@ const itype_id fuel_type_muscle( "muscle" );
 const itype_id fuel_type_wind( "wind" );
 const itype_id itype_battery( "battery" );
 const vpart_location_id vpart_location_on_roof( "on_roof" );
+const vpart_location_id vpart_location_shell( "shell" );
 const vpart_location_id vpart_location_structure( "structure" );
 const vproto_id vehicle_prototype_none( "none" );
 const std::string flag_APPLIANCE( "APPLIANCE" );

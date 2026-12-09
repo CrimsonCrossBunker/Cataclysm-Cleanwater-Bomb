@@ -131,6 +131,16 @@ bool query_move_amount_popup( int have_count, int input_amount,
 }
 } // namespace
 
+static bool has_vehicle_cargo_items( const advanced_inv_area &sq )
+{
+    for( const int part_idx : sq.get_vehicle_cargo_parts() ) {
+        if( !sq.veh->get_items( sq.veh->part( part_idx ) ).empty() ) {
+            return true;
+        }
+    }
+    return false;
+}
+
 void advanced_inventory::change_square( const aim_location changeSquare,
                                         advanced_inventory_pane &dpane, advanced_inventory_pane &spane )
 {
@@ -191,10 +201,8 @@ void advanced_inventory::change_square( const aim_location changeSquare,
             if( changeSquare == AIM_DRAGGED ) {
                 in_vehicle_cargo = true;
             } else {
-                advanced_inv_area sq = squares[changeSquare];
-                map_stack mstack = get_map().i_at( sq.pos );
-                vehicle_stack vstack = sq.get_vehicle_stack();
-                in_vehicle_cargo = !vstack.empty() || mstack.empty();
+                const advanced_inv_area &sq = squares[changeSquare];
+                in_vehicle_cargo = has_vehicle_cargo_items( sq ) || get_map().i_at( sq.pos ).empty();
             }
         }
         spane.set_area( squares[changeSquare], in_vehicle_cargo );

@@ -40,6 +40,7 @@
 #include "domains/vehicles/vehicle_autopilot_planner.h"
 #include "domains/vehicles/vehicle_collision.h"
 #include "domains/vehicles/vehicle_kinematics.h"
+#include "domains/vehicles/vehicle_subtile.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
 #include "sim/world/world_runtime.h"
 
@@ -52,6 +53,49 @@ static const efftype_id effect_stunned( "stunned" );
 static const flag_id json_flag_CANNOT_TAKE_DAMAGE( "CANNOT_TAKE_DAMAGE" );
 
 static const vpart_location_id vpart_location_structure( "structure" );
+
+static void collect_collision_part_candidates( const vehicle &veh_self,
+        std::vector<int> &coll_candidates, bool &empty )
+{
+    if( veh_self.is_subtile() ) {
+        ccb::domains::vehicles::subtile::collect_collision_candidates( veh_self, coll_candidates, empty );
+        return;
+    }
+    for( int p = 0; p < veh_self.part_count(); p++ ) {
+        const vehicle_part &vp = veh_self.parts.at( p );
+        if( vp.removed || !vp.is_real_or_active_fake() ) {
+            continue;
+        }
+        const vpart_info &info = vp.info();
+        if( !vp.is_fake && info.location != vpart_location_structure &&
+            !info.has_flag( VPFLAG_ROTOR ) ) {
+            continue;
+        }
+        empty = false;
+        coll_candidates.push_back( p );
+    }
+}
+
+static void probe_rotor_collision( vehicle &veh_self, map &here, int p, const vpart_info &info,
+                                   const tripoint_abs_ms &dsp, bool just_detect,
+                                   std::vector<veh_collision> &colls, veh_collision &coll )
+{
+    if( coll.type != veh_coll_nothing || !info.has_flag( VPFLAG_ROTOR ) ) {
+        return;
+    }
+    const size_t radius = static_cast<size_t>( std::round( info.rotor_info->rotor_diameter / 2.0f ) );
+    for( const tripoint_bub_ms &rotor_point : here.points_in_radius( here.get_bub( dsp ), radius ) ) {
+        const veh_collision rotor_coll = veh_self.part_collision(
+                                             here, p, here.get_abs( rotor_point ), just_detect, false );
+        if( rotor_coll.type != veh_coll_nothing ) {
+            coll = rotor_coll;
+            if( just_detect ) {
+                return;
+            }
+            colls.push_back( rotor_coll );
+        }
+    }
+}
 
 bool ccb::domains::vehicles::collision::collision( vehicle &veh_self,  map &here, std::vector<veh_collision> &colls,
                          const tripoint_rel_ms &dp,
@@ -97,36 +141,16 @@ bool ccb::domains::vehicles::collision::collision( vehicle &veh_self,  map &here
     const int sign_before = sgn( velocity_before );
     bool empty = true;
     ccb::domains::vehicles::topology::part_project_points( veh_self,  dp );
-    for( int p = 0; p < veh_self.part_count(); p++ ) {
+    std::vector<int> coll_candidates;
+    collect_collision_part_candidates( veh_self, coll_candidates, empty );
+    for( const int p : coll_candidates ) {
         const vehicle_part &vp = veh_self.parts.at( p );
-        if( vp.removed || !vp.is_real_or_active_fake() ) {
-            continue;
-        }
-
         const vpart_info &info = vp.info();
-        if( !vp.is_fake && info.location != vpart_location_structure && !info.has_flag( VPFLAG_ROTOR ) ) {
-            continue;
-        }
-        empty = false;
         // Coordinates of where part will go due to movement (dx/dy/dz)
         //  and turning (precalc[1])
         const tripoint_abs_ms dsp = vp.next_pos;
         veh_collision coll = veh_self.part_collision( here, p, dsp, just_detect, bash_floor );
-        if( coll.type == veh_coll_nothing && info.has_flag( VPFLAG_ROTOR ) ) {
-            size_t radius = static_cast<size_t>( std::round( info.rotor_info->rotor_diameter / 2.0f ) );
-            for( const tripoint_bub_ms &rotor_point : here.points_in_radius( here.get_bub( dsp ), radius ) ) {
-                veh_collision rotor_coll = veh_self.part_collision( here, p, here.get_abs( rotor_point ), just_detect,
-                                           false );
-                if( rotor_coll.type != veh_coll_nothing ) {
-                    coll = rotor_coll;
-                    if( just_detect ) {
-                        break;
-                    } else {
-                        colls.push_back( rotor_coll );
-                    }
-                }
-            }
-        }
+        probe_rotor_collision( veh_self, here, p, info, dsp, just_detect, colls, coll );
         if( coll.type == veh_coll_nothing ) {
             continue;
         }
@@ -251,9 +275,8 @@ part_collision_target classify_part_collision_target( vehicle &veh, map &here,
                     here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_SHORT, pos ) ) &&
                  // These are bashable, but don't interact with vehicles.
                  !here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_NOCOLLIDE, pos ) &&
-                 // Do not collide with track tiles if we can use rails
-                 !( here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_RAIL, pos ) &&
-                    veh.can_use_rails( here ) ) ) ) {
+                 !( here.has_flag_ter( ter_furn_flag::TFLAG_RAIL, pos ) &&
+                    !here.is_bashable_furn( pos ) ) ) ) {
         // Movecost 2 indicates flat terrain like a floor, no collision there.
         ret.type = veh_coll_bashable;
         terrain_collision_data( here, pos, bash_floor, target.mass2, target.part_dens, target.e );
@@ -270,7 +293,8 @@ part_collision_target classify_part_collision_target( vehicle &veh, map &here,
     return target;
 }
 
-float compute_part_collision_k( const vpart_info &vpi, float mass, float mass2, float part_dens )
+float compute_part_collision_k( const vehicle &veh, int part_idx, const vpart_info &vpi,
+                                float mass, float mass2, float part_dens )
 {
     const itype *type = item::find_type( vpi.base_item );
     const auto &mats = type->materials;
@@ -286,7 +310,9 @@ float compute_part_collision_k( const vpart_info &vpi, float mass, float mass2, 
 
     //k=100 -> 100% damage on part
     //k=0 -> 100% damage on obj
-    float material_factor = ( part_dens - vpart_dens ) * 0.5f;
+    const int hardness_eff = veh.effective_part_hardness( part_idx );
+    const float vpart_resistance = vpart_dens + static_cast<float>( hardness_eff ) * 0.45f;
+    float material_factor = ( part_dens - vpart_resistance ) * 0.45f;
     material_factor = std::max( -25.0f, std::min( 25.0f, material_factor ) );
     // factor = -25 if mass is much greater than mass2
     // factor = +25 if mass2 is much greater than mass
@@ -441,7 +467,10 @@ void run_part_collision_impulse_loop( vehicle &veh, map &here, const tripoint_ab
         dmg += d_E / 400;
         // Damage for vehicle-part: Always if no critters, otherwise if critter is real
         if( critter == nullptr || !critter->is_hallucination() ) {
-            part_dmg = dmg * k / 100.0f;
+            const float shell_crumple = vpi.shell_info
+                                        ? ( 1.0f - 0.15f * vpi.shell_info->crumple_absorption )
+                                        : ( 1.0f - 0.10f * static_cast<float>( veh.shell_integrity() ) );
+            part_dmg = dmg * k / 100.0f * std::max( 0.70f, shell_crumple );
             add_msg_debug( debugmode::DF_VEHICLE_MOVE, "Part collision damage: %.2f", part_dmg );
         }
         // Damage for object
@@ -623,9 +652,12 @@ veh_collision vehicle::part_collision( map &here, int part, const tripoint_abs_m
         }
     }
 
-    // Damage armor before damaging any other parts
+    // Damage armor (or outer vehicle shell) before damaging any other parts
     // Actually target, not just damage - spiked plating will "hit back", for example
-    const int armor_part = part_with_feature( ret.part, VPFLAG_ARMOR, true );
+    int armor_part = part_with_feature( ret.part, VPFLAG_ARMOR, true );
+    if( armor_part < 0 ) {
+        armor_part = shell_covering_part( ret.part );
+    }
     if( armor_part >= 0 ) {
         ret.part = armor_part;
     }
@@ -646,7 +678,7 @@ veh_collision vehicle::part_collision( map &here, int part, const tripoint_abs_m
                        ? to_kilogram( vp.base.weight() )
                        : to_kilogram( total_mass( here ) );
 
-    const float k = compute_part_collision_k( vpi, mass, target.mass2, target.part_dens );
+    const float k = compute_part_collision_k( *this, ret.part, vpi, mass, target.mass2, target.part_dens );
 
     bool smashed = true;
     const std::string snd = _( "smash!" );

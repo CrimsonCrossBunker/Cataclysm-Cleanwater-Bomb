@@ -406,6 +406,15 @@ struct frag_uniforms {
     std::array<float, 4> effect_params;
 };
 
+struct sky_uniforms {
+    std::array<float, 4> cam_right;
+    std::array<float, 4> cam_up;
+    std::array<float, 4> cam_forward;
+    std::array<float, 4> sun_dir;
+    std::array<float, 4> params;
+    std::array<float, 4> wind;
+};
+
 extern context g_ctx;
 extern frame_slot *g_recording_slot;
 extern frame_profile g_profile;
@@ -436,6 +445,11 @@ bool lookup_sprite_layers_3d( cata_tiles *tiles, const std::string &id,
                               sprite_lookup_3d &out, const std::string &variant = "",
                               const std::optional<color_grading_mask> &requested_mask = std::nullopt,
                               bool frozen_fallback = false );
+bool lookup_sprite( cata_tiles *tiles, const std::string &id, TILE_CATEGORY cat,
+                    const tripoint_bub_ms &p, sprite_info &out, int rot = 0,
+                    int *rot4_out = nullptr, const std::string &variant = "",
+                    const std::optional<color_grading_mask> &mask = std::nullopt,
+                    bool frozen_fallback = false );
 bool door_or_window( const ter_t &t );
 bool wall_opening( const ter_t &t );
 bool upright_equipment_terrain( const ter_t &t );

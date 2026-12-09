@@ -26,7 +26,8 @@ struct vehicle_ui {
         bool verbose = false, bool desc = false );
     static int print_part_list(
         const vehicle &veh, const catacurses::window &win, int y1, int max_y,
-        int width, int p, int hl = -1, bool detail = false, bool include_fakes = true );
+        int width, int p, int hl = -1, bool detail = false, bool include_fakes = true,
+        bool world_tile = false );
     static void print_vparts_descs(
         const vehicle &veh, const catacurses::window &win, int max_y, int width,
         int p, int &start_at, int &start_limit );

@@ -249,7 +249,11 @@ void handle_driving_action( ccb::sim::WorldRuntime &rt, remote_player_session &r
     // and native control lookup select the operator and vehicle on the host.
     remote->set_moves( recipient.turn.remote_moves );
     try {
-        if( recipient.firearm.weapon == 0 ) {
+        if( action == "shift_gear" ) {
+            if( recipient.firearm.weapon == 0 ) {
+                shift_vehicle_transmission( *remote, rt.current_map(), jo.get_int( "direction", 0 ) );
+            }
+        } else if( recipient.firearm.weapon == 0 ) {
             ccb::protocol::DriveVehicleCmd drv_payload;
             drv_payload.operation = action;
             if( action == "pldrive" ) {
@@ -334,12 +338,32 @@ void handle_door_action( ccb::sim::WorldRuntime &rt, remote_player_session &reci
     srv_emit_ack( rt, recipient, action.c_str() );
 }
 
+void notify_partner_action_result( ccb::sim::WorldRuntime &rt, const Character &remote,
+                                 const Character &target, const std::string &action )
+{
+    auto *other = rt.multiplayer_session()->find_remote( target.getID() );
+    if( action == "swap_with_partner" ) {
+        if( other ) {
+            other->turn.pending_partner_swap = true;
+            other->turn.swap_from = remote.identity().name;
+        } else {
+            ccb::sim::messages::push( &rt, _( "%s swaps places with you." ), remote.identity().name );
+        }
+    } else if( action == "push_partner" ) {
+        if( other ) {
+            other->turn.pending_partner_push = true;
+            other->turn.push_from = remote.identity().name;
+        } else {
+            ccb::sim::messages::push( &rt, _( "%s pushes you out of the way." ), remote.identity().name );
+        }
+    }
+}
+
 void handle_partner_action( ccb::sim::WorldRuntime &rt, remote_player_session &recipient,
                             npc *remote, const std::string &action, JsonObject &jo )
 {
     try {
         if( Character *target = resolve_partner_target( rt, recipient, jo ) ) {
-            auto *other = rt.multiplayer_session()->find_remote( target->getID() );
             ccb::sim::WorldCommandExecContext ctx;
             ctx.actor_override = remote;
             ctx.partner_target = target;
@@ -364,21 +388,7 @@ void handle_partner_action( ccb::sim::WorldRuntime &rt, remote_player_session &r
                 rt.commands().dispatch( rt, action_log, partner_cmd );
             publish_mutation_log( rt, action_log );
             if( res.status == ccb::protocol::CommandStatus::applied && ctx.partner_moved ) {
-                if( action == "swap_with_partner" ) {
-                    if( other ) {
-                        other->turn.pending_partner_swap = true;
-                        other->turn.swap_from = remote->identity().name;
-                    } else {
-                        ccb::sim::messages::push( &rt,  _( "%s swaps places with you." ), remote->identity().name );
-                    }
-                } else if( action == "push_partner" ) {
-                    if( other ) {
-                        other->turn.pending_partner_push = true;
-                        other->turn.push_from = remote->identity().name;
-                    } else {
-                        ccb::sim::messages::push( &rt,  _( "%s pushes you out of the way." ), remote->identity().name );
-                    }
-                }
+                notify_partner_action_result( rt, *remote, *target, action );
             }
         }
     } catch( const std::exception & ) {
@@ -547,7 +557,7 @@ void dispatch_granted_remote_action( ccb::sim::WorldRuntime &rt,
         srv_emit_ack( rt, recipient, action.c_str() );
         return;
     }
-    if( action == "pldrive" || action == "cruise" || action == "handbrake" ) {
+    if( action == "pldrive" || action == "cruise" || action == "handbrake" || action == "shift_gear" ) {
         handle_driving_action( rt, recipient, remote, action, jo );
         return;
     }

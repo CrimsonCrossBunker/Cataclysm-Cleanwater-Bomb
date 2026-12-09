@@ -53,6 +53,7 @@
 #include "domains/systems/translations.h"
 #include "domains/vehicles/veh_type.h"
 #include "domains/vehicles/vehicle_palette.h"
+#include "domains/vehicles/vehicle_power_grid_solver.h"
 #include "domains/vehicles/vehicle_selector.h"
 #include "domains/worldgen/weather.h"
 #include "domains/worldgen/weather_gen.h"
@@ -145,19 +146,36 @@ vehicle *vehicle::find_vehicle_using_parts( const map &here,  const tripoint_abs
 
 namespace
 {
+
 template < typename Vehicle > // Templated to support const and non-const vehicle*
 std::map < Vehicle *, float > search_connected_vehicles_impl( const map &here, Vehicle *start )
 {
+    const ccb::sim::WorldRuntime *const wr =
+        start->world() != nullptr ? start->world() : here.world();
+    ccb::domains::vehicles::power_grid::PowerGraphScope *const scope =
+        ccb::domains::vehicles::power_grid::active_power_graph_scope( wr );
+    const bool cacheable = scope != nullptr && scope->terrain == &here && scope->root == start;
+    if( cacheable && scope->ready ) {
+        std::map<Vehicle *, float> cached;
+        for( const auto &entry : scope->distances ) {
+            cached.emplace( const_cast<Vehicle *>( entry.first ), entry.second );
+        }
+        return cached;
+    }
+
     std::map < Vehicle *, float > distances; // distance represents sum of cable losses
     std::vector < Vehicle * > queue;
+    const auto can_conduct_power = []( const vehicle &veh ) {
+        return !veh.is_appliance() || !veh.cable_ports.empty() || !veh.batteries.empty();
+    };
 
     distances[start] = 0;
+    if( !can_conduct_power( *start ) ) {
+        return distances;
+    }
     queue.emplace_back( start );
     constexpr float infinity_distance = 10000.0f; // should be enough to represent "infinity"
 
-    // Run dijkstra to get shortest distance tree of paths
-    // Tree will span from self(root) to other connected vehicles
-    // where distance metric is power transfer loss ( resistance to heat inefficiency )
     while( !queue.empty() ) {
         Vehicle *const veh = queue.back();
         queue.pop_back();
@@ -170,10 +188,9 @@ std::map < Vehicle *, float > search_connected_vehicles_impl( const map &here, V
             }
 
             Vehicle *const v_next = vehicle::find_vehicle_using_parts( here, vp.target.second );
-            if( v_next == nullptr ) { // vehicle's rolled away or off-map
+            if( v_next == nullptr || !can_conduct_power( *v_next ) ) {
                 continue;
             }
-            // try insert infinity for initial unvisited node distance
             distances.insert( { v_next, infinity_distance } );
 
             const float loss = units::to_kilowatt < float > ( vpi.epower ) / 100.0f;
@@ -184,12 +201,89 @@ std::map < Vehicle *, float > search_connected_vehicles_impl( const map &here, V
             }
         }
     }
+    if( cacheable && distances.size() > 1 ) {
+        scope->distances.clear();
+        scope->distances.insert( distances.begin(), distances.end() );
+        scope->ready = true;
+    }
     return distances;
 }
+
+std::shared_ptr<ccb::domains::vehicles::power_grid::PowerGraphState> get_or_create_power_graph_state(
+    const ccb::sim::WorldRuntime *const world )
+{
+    if( world == nullptr ) {
+        return nullptr;
+    }
+    std::shared_ptr<void> &slot = world->domain_slot( WorldDomainSlot::vehicle_power_graph );
+    auto state = std::static_pointer_cast<ccb::domains::vehicles::power_grid::PowerGraphState>( slot );
+    if( !state ) {
+        state = std::make_shared<ccb::domains::vehicles::power_grid::PowerGraphState>();
+        slot = state;
+    }
+    return state;
+}
+
 } // namespace
+
+namespace ccb::domains::vehicles::power_grid
+{
+
+ScopedPowerGraph::ScopedPowerGraph( const ccb::sim::WorldRuntime *const world, const map &here,
+                                    const vehicle &veh )
+    : state_( get_or_create_power_graph_state( world ) )
+{
+    scope_.terrain = &here;
+    scope_.root = &veh;
+    if( state_ ) {
+        state_->scopes.push_back( &scope_ );
+    }
+}
+
+ScopedPowerGraph::~ScopedPowerGraph()
+{
+    if( state_ && !state_->scopes.empty() && state_->scopes.back() == &scope_ ) {
+        state_->scopes.pop_back();
+    } else if( state_ ) {
+        const auto it = std::find( state_->scopes.begin(), state_->scopes.end(), &scope_ );
+        if( it != state_->scopes.end() ) {
+            state_->scopes.erase( it );
+        }
+    }
+}
+
+PowerGraphScope *active_power_graph_scope( const ccb::sim::WorldRuntime *const world )
+{
+    if( world == nullptr ) {
+        return nullptr;
+    }
+    const auto state = std::static_pointer_cast<PowerGraphState>(
+                           world->domain_slot( WorldDomainSlot::vehicle_power_graph ) );
+    return ( state && !state->scopes.empty() ) ? state->scopes.back() : nullptr;
+}
+
+void invalidate_power_graphs( const ccb::sim::WorldRuntime *const world )
+{
+    if( world == nullptr ) {
+        return;
+    }
+    const auto state = std::static_pointer_cast<PowerGraphState>(
+                           world->domain_slot( WorldDomainSlot::vehicle_power_graph ) );
+    if( !state ) {
+        return;
+    }
+    for( PowerGraphScope *scope : state->scopes ) {
+        if( scope != nullptr ) {
+            scope->ready = false;
+        }
+    }
+}
+
+} // namespace ccb::domains::vehicles::power_grid
 
 void ccb::domains::vehicles::topology::translate_cables( vehicle &veh_self,  const tripoint_rel_ms &offset )
 {
+    ccb::domains::vehicles::power_grid::invalidate_power_graphs( veh_self.world() );
     for( const int part_idx : veh_self.loose_parts ) {
         vehicle_part &vp = veh_self.part( part_idx );
         const vpart_info &vpi = vp.info();

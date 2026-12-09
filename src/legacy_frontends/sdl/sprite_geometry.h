@@ -2,11 +2,14 @@
 #ifndef CATA_SRC_SPRITE_GEOMETRY_H
 #define CATA_SRC_SPRITE_GEOMETRY_H
 
+#include <algorithm>
+#include <cmath>
 #include <optional>
 
 #include "domains/map/point.h"
 #include "domains/systems/cata_utility.h"
 #include "domains/systems/cata_compiler_support.h"
+#include "domains/systems/math_defines.h"
 
 // Screen/source pixel coordinates, independent of a graphics backend.
 struct sprite_rectangle {
@@ -33,6 +36,10 @@ struct sprite_geometry_input {
     bool allow_diagonal_rotation = false;
     bool calculate_opaque_bounds = false;
     sprite_rectangle source_opaque_bounds;
+    std::optional<double> exact_angle_deg;
+    float scale_x = 1.0f;
+    float scale_y = 1.0f;
+    bool anchor_to_tile_center = false;
 };
 
 struct sprite_geometry_result {
@@ -56,48 +63,80 @@ CATA_FORCEINLINE sprite_geometry_result prepare_sprite_geometry( const sprite_ge
     const point tile_offset = input.retract <= 0 ? input.offset :
                               input.retract >= 100 ? input.offset_retracted :
                               input.offset + ( input.offset_retracted - input.offset ) * input.retract / 100;
-    result.destination.origin = input.screen_position + point(
-                                    divide_round_down( ( tile_offset.x + input.extra_offset.x ) * input.screen_tile_size.x,
-                                        input.tileset_tile_size.x ),
-                                    divide_round_down( ( tile_offset.y + input.extra_offset.y - input.stacked_height ) *
-                                        input.screen_tile_size.x, input.tileset_tile_size.x ) );
-    result.destination.size = point(
-                                  input.sprite_size.x * input.screen_tile_size.x * input.pixelscale / input.tileset_tile_size.x,
-                                  input.sprite_size.y * input.screen_tile_size.y * input.pixelscale / input.tileset_tile_size.y );
+    const point unscaled_origin = input.screen_position + point(
+                                      divide_round_down( ( tile_offset.x + input.extra_offset.x ) * input.screen_tile_size.x,
+                                              input.tileset_tile_size.x ),
+                                      divide_round_down( ( tile_offset.y + input.extra_offset.y - input.stacked_height ) *
+                                              input.screen_tile_size.x, input.tileset_tile_size.x ) );
+    const point raw_size(
+        input.sprite_size.x * input.screen_tile_size.x * input.pixelscale / input.tileset_tile_size.x,
+        input.sprite_size.y * input.screen_tile_size.y * input.pixelscale / input.tileset_tile_size.y );
+    const int scaled_w = input.scale_x == 1.0f
+                         ? raw_size.x
+                         : std::max( 1, static_cast<int>( raw_size.x * input.scale_x + 0.5f ) );
+    const int scaled_h = input.scale_y == 1.0f
+                         ? raw_size.y
+                         : std::max( 1, static_cast<int>( raw_size.y * input.scale_y + 0.5f ) );
+    result.destination.origin = unscaled_origin + point( ( raw_size.x - scaled_w ) / 2,
+                                ( raw_size.y - scaled_h ) / 2 );
+    result.destination.size = point( scaled_w, scaled_h );
 
     if( input.rotate_sprite ) {
-        result.rotation_code = input.rotation == -1 ? -1 :
-                               input.allow_diagonal_rotation ? input.rotation : input.rotation % 4;
-        if( input.rotation == -1 ) {
-            result.flip_horizontal = true;
-        } else if( !input.isometric ) {
-            switch( result.rotation_code ) {
-                case 1:
-                    result.angle = 90;
-                    break;
-                case 2:
-                    result.flip_horizontal = true;
-                    result.flip_vertical = true;
-                    break;
-                case 3:
-                    result.angle = -90;
-                    break;
-                case 5:
-                    result.angle = 45;
-                    break;
-                case 6:
-                    result.angle = -45;
-                    break;
-                case 7:
-                    result.angle = -135;
-                    break;
-                case 8:
-                    result.angle = 135;
-                    break;
-                default:
-                    break;
+        if( input.exact_angle_deg ) {
+            result.angle = *input.exact_angle_deg;
+        } else {
+            result.rotation_code = input.rotation == -1 ? -1 :
+                                   input.allow_diagonal_rotation ? input.rotation : input.rotation % 4;
+            if( input.rotation == -1 ) {
+                result.flip_horizontal = true;
+            } else if( !input.isometric ) {
+                switch( result.rotation_code ) {
+                    case 1:
+                        result.angle = 90;
+                        break;
+                    case 2:
+                        result.flip_horizontal = true;
+                        result.flip_vertical = true;
+                        break;
+                    case 3:
+                        result.angle = -90;
+                        break;
+                    case 5:
+                        result.angle = 45;
+                        break;
+                    case 6:
+                        result.angle = -45;
+                        break;
+                    case 7:
+                        result.angle = -135;
+                        break;
+                    case 8:
+                        result.angle = 135;
+                        break;
+                    default:
+                        break;
+                }
             }
         }
+    }
+
+    if( input.anchor_to_tile_center && !input.isometric ) {
+        // Oversized vehicle art must keep its ground anchor through scale and rotation.
+        const double anchor_x = input.screen_position.x + input.screen_tile_size.x / 2.0 +
+                                static_cast<double>( input.extra_offset.x ) * input.screen_tile_size.x /
+                                input.tileset_tile_size.x;
+        const double anchor_y = input.screen_position.y + input.screen_tile_size.y / 2.0 +
+                                static_cast<double>( input.extra_offset.y - input.stacked_height ) *
+                                input.screen_tile_size.x / input.tileset_tile_size.x;
+        const double center_x = ( unscaled_origin.x + raw_size.x / 2.0 - anchor_x ) * input.scale_x;
+        const double center_y = ( unscaled_origin.y + raw_size.y / 2.0 - anchor_y ) * input.scale_y;
+        const double radians = result.angle * M_PI / 180.0;
+        const double cosine = std::cos( radians );
+        const double sine = std::sin( radians );
+        result.destination.origin = point(
+                                        static_cast<int>( std::lround( anchor_x + center_x * cosine - center_y * sine - scaled_w / 2.0 ) ),
+                                        static_cast<int>( std::lround( anchor_y + center_x * sine + center_y * cosine - scaled_h /
+                                                2.0 ) ) );
     }
 
     if( input.calculate_opaque_bounds && input.source_opaque_bounds.size.x > 0 &&

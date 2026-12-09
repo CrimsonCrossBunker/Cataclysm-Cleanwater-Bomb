@@ -120,8 +120,10 @@ void ccb::domains::maps::add_vehicle_to_cache( map &map_self,  vehicle *veh )
 void ccb::domains::maps::cache_vehicle_parts( map &map_self,  vehicle &veh )
 {
     erase_cached_vehicle_ladders( map_self.cached_veh_ladders, &veh );
+    veh.rebuild_world_tile_parts();
 
     std::set<int> occupied_levels;
+    std::set<tripoint_bub_ms> cached_tiles;
     // Get parts
     for( const vpart_reference &vpr : veh.get_all_parts_with_fakes() ) {
         if( vpr.part().removed ) {
@@ -132,11 +134,20 @@ void ccb::domains::maps::cache_vehicle_parts( map &map_self,  vehicle &veh )
             continue;
         }
         occupied_levels.insert( p.z() );
-        level_cache &ch = map_self.get_cache( p.z() );
-        ch.set_veh_cached_parts( p, veh, static_cast<int>( vpr.part_index() ) );
-        if( map_self.inbounds( p ) ) {
-            ch.set_veh_exists_at( p, true );
-            map_self.set_transparency_cache_dirty( p );
+        if( cached_tiles.insert( p ).second ) {
+            level_cache &ch = map_self.get_cache( p.z() );
+            int rep_idx = static_cast<int>( vpr.part_index() );
+            if( veh.is_subtile() ) {
+                const int disp_idx = veh.part_displayed_at_world_tile( vpr.part().precalc[0], true );
+                if( disp_idx >= 0 ) {
+                    rep_idx = disp_idx;
+                }
+            }
+            ch.set_veh_cached_parts( p, veh, rep_idx );
+            if( map_self.inbounds( p ) ) {
+                ch.set_veh_exists_at( p, true );
+                map_self.set_transparency_cache_dirty( p );
+            }
         }
         const int part = veh.avail_part_with_feature( static_cast<int>( vpr.part_index() ),
             VPFLAG_LADDER );
@@ -326,7 +337,8 @@ std::unique_ptr<vehicle> ccb::domains::maps::detach_vehicle( map &map_self,  veh
     }
 
     // Unboard all passengers before detaching
-    for( const vpart_reference &part : veh->get_avail_parts( VPFLAG_BOARDABLE ) ) {
+    for( const int idx : veh->boarded_parts() ) {
+        const vpart_reference part( *veh, idx );
         Character *passenger = part.get_passenger();
         if( passenger ) {
             ccb::domains::maps::unboard_vehicle( map_self,  part, passenger );
@@ -394,6 +406,11 @@ void ccb::domains::maps::on_vehicle_moved( map &map_self,  const int smz )
 
 void ccb::domains::maps::on_vehicle_opening_changed( map &map_self,  vehicle &veh, const tripoint_abs_ms &part )
 {
+    for( const tripoint_abs_ms &position : veh.get_points() ) {
+        if( map_self.inbounds( position ) ) {
+            ccb::domains::maps::memory_cache_dec_set_dirty( map_self, map_self.get_bub( position ), true );
+        }
+    }
     map_self.set_transparency_cache_dirty( veh.sm_pos.z() );
     map_self.set_seen_cache_dirty( map_self.get_bub( part ) );
     ccb::domains::maps::refresh_vehicle_in_shared_views( map_self,  veh, veh.sm_pos, nullptr );
@@ -485,6 +502,66 @@ vehicle *ccb::domains::maps::veh_at_internal( map &map_self,  const tripoint_bub
 }
 
 
+void ccb::domains::maps::board_vehicle_part( map &map_self, vehicle &veh, const int part_idx,
+        Character *p )
+{
+    if( p == nullptr ) {
+        debugmsg( "map::board_vehicle_part: null player" );
+        return;
+    }
+    if( part_idx < 0 || part_idx >= veh.part_count() ) {
+        debugmsg( "map::board_vehicle_part: invalid part index %d", part_idx );
+        return;
+    }
+    vehicle_part &part = veh.part( part_idx );
+    if( !veh.can_stand_on_part( part_idx ) ) {
+        debugmsg( "map::board_vehicle_part: part %d is not an available standing support", part_idx );
+        return;
+    }
+    const tripoint_bub_ms part_pos = veh.bub_part_pos( map_self, part_idx );
+    ccb::sim::WorldRuntime *const rt = ( p->world() != nullptr ) ? p->world() : map_self.world();
+    if( part.has_flag( vp_flag::passenger_flag ) ) {
+        Character *psg = veh.get_passenger( part_idx );
+        if( psg == p && p->pos_abs() == veh.abs_part_pos( part_idx ) ) {
+            p->body_state().in_vehicle = true;
+            return;
+        }
+        if( psg != nullptr ) {
+            debugmsg( "map::board_vehicle_part: %s failed to board passenger (%s) is already there",
+                      p->get_name(), psg->get_name() );
+            ccb::domains::maps::unboard_vehicle( map_self, vpart_reference( veh, part_idx ), psg );
+        } else {
+            part.remove_flag( vp_flag::passenger_flag );
+            part.passenger_id = character_id();
+        }
+    }
+    for( int idx = 0; idx < veh.part_count(); ++idx ) {
+        if( idx == part_idx ) {
+            continue;
+        }
+        vehicle_part &other = veh.part( idx );
+        if( !other.removed && other.has_flag( vp_flag::passenger_flag ) &&
+            other.passenger_id == p->getID() ) {
+            other.remove_flag( vp_flag::passenger_flag );
+            other.passenger_id = character_id();
+        }
+    }
+    part.set_flag( vp_flag::passenger_flag );
+    part.passenger_id = p->getID();
+    ccb::domains::vehicles::kinematics::invalidate_mass( veh );
+
+    p->body_state().in_vehicle = true;
+    p->setpos( map_self, part_pos );
+    if( rt != nullptr && rt->primary_avatar() == p ) {
+        ccb::domains::game::update_map( *rt, *p );
+    }
+}
+
+void map::board_vehicle_part( vehicle &veh, const int part_idx, Character *pl )
+{
+    ccb::domains::maps::board_vehicle_part( *this, veh, part_idx, pl );
+}
+
 void ccb::domains::maps::board_vehicle( map &map_self,  const tripoint_bub_ms &pos, Character *p )
 {
     if( p == nullptr ) {
@@ -492,36 +569,44 @@ void ccb::domains::maps::board_vehicle( map &map_self,  const tripoint_bub_ms &p
         return;
     }
 
-    const std::optional<vpart_reference> vp = map_self.veh_at( pos ).part_with_feature( VPFLAG_BOARDABLE,
-        true );
-    ccb::sim::WorldRuntime *const rt = ( p != nullptr && p->world() != nullptr ) ? p->world() : map_self.world();
+    const optional_vpart_position ovp = map_self.veh_at( pos );
+    if( ovp && ovp->vehicle().is_subtile() ) {
+        vehicle &veh = ovp->vehicle();
+        const int existing = veh.find_passenger_part( *p );
+        if( existing >= 0 && veh.bub_part_pos( map_self, existing ) == pos ) {
+            ccb::domains::maps::board_vehicle_part( map_self, veh, existing, p );
+            return;
+        }
+        int best_idx = -1;
+        int best_score = -1;
+        for( const int idx : veh.parts_at_world_tile( veh.part( ovp->part_index() ).precalc[0] ) ) {
+            const vehicle_part &cand = veh.part( idx );
+            if( !veh.can_stand_on_part( idx ) ) {
+                continue;
+            }
+            const int score = ( cand.info().has_flag( VPFLAG_BOARDABLE ) ? 1 : 0 ) +
+                              ( cand.has_flag( vp_flag::passenger_flag ) ? 0 : 2 );
+            if( score > best_score ) {
+                best_idx = idx;
+                best_score = score;
+            }
+        }
+        if( best_idx >= 0 ) {
+            ccb::domains::maps::board_vehicle_part( map_self, veh, best_idx, p );
+            return;
+        }
+    }
+
+    const std::optional<vpart_reference> vp = ovp.part_with_feature( VPFLAG_BOARDABLE, true );
+    ccb::sim::WorldRuntime *const rt = ( p->world() != nullptr ) ? p->world() : map_self.world();
     if( !vp ) {
-        if( p != nullptr && rt != nullptr && rt->primary_avatar() == p &&
+        if( rt != nullptr && rt->primary_avatar() == p &&
             p->body_state().grab_point.x() == 0 && p->body_state().grab_point.y() == 0 ) {
             debugmsg( "map::board_vehicle: vehicle with unbroken and BOARDABLE part not found" );
         }
         return;
     }
-    if( vp->part().has_flag( vp_flag::passenger_flag ) ) {
-        Character *psg = vp->vehicle().get_passenger( vp->part_index() );
-        if( psg == p && p->pos_abs() == map_self.get_abs( pos ) ) {
-            p->body_state().in_vehicle = true;
-            return;
-        }
-        debugmsg( "map::board_vehicle: %s failed to board passenger (%s) is already there",
-                  p ? p->get_name() : "<null_boarder>",
-                  psg ? psg->get_name() : "<null_passenger>" );
-        ccb::domains::maps::unboard_vehicle( map_self,  pos );
-    }
-    vp->part().set_flag( vp_flag::passenger_flag );
-    vp->part().passenger_id = p->getID();
-    ccb::domains::vehicles::kinematics::invalidate_mass( vp->vehicle() );
-
-    p->body_state().in_vehicle = true;
-    p->setpos( map_self, pos );
-    if( p != nullptr && rt != nullptr && rt->primary_avatar() == p ) {
-        ccb::domains::game::update_map( *rt, *p );
-    }
+    ccb::domains::maps::board_vehicle_part( map_self, vp->vehicle(), vp->part_index(), p );
 }
 
 
@@ -552,10 +637,18 @@ void ccb::domains::maps::unboard_vehicle( map &/*map_self*/, const vpart_referen
 void ccb::domains::maps::unboard_vehicle( map &map_self,  const tripoint_bub_ms &p,
         bool dead_passenger )
 {
-    const std::optional<vpart_reference> vp = map_self.veh_at( p ).part_with_feature( VPFLAG_BOARDABLE,
-        false );
+    const optional_vpart_position ovp = map_self.veh_at( p );
     creature_tracker *const creatures = map_self.world() != nullptr ? map_self.world()->creatures() : nullptr;
     Character *occupant = creatures != nullptr ? creatures->creature_at<Character>( p ) : nullptr;
+    if( ovp && occupant != nullptr ) {
+        const int psg_part = ovp->vehicle().find_passenger_part( *occupant );
+        if( psg_part >= 0 ) {
+            ccb::domains::maps::unboard_vehicle( map_self, vpart_reference( ovp->vehicle(), psg_part ),
+                                                 occupant, dead_passenger );
+            return;
+        }
+    }
+    const std::optional<vpart_reference> vp = ovp.part_with_feature( VPFLAG_BOARDABLE, false );
     if( !vp ) {
         if( occupant && occupant->body_state().in_vehicle ) {
             DebugLog( D_WARNING, D_MAP ) << "Clearing stale passenger state without a vehicle at " << p;

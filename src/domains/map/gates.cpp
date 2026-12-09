@@ -1,4 +1,5 @@
 #include "domains/map/gates.h"
+#include "domains/map/gates_internal.h"
 
 #include "domains/systems/type_id.h"
 #include <algorithm>
@@ -76,6 +77,103 @@ bool is_suitable_wall_on_map( const gate_data &gate, const map &here,
     return iter != gate.walls.end();
 }
 
+bool displace_creatures_for_gate( map &m, ccb::sim::WorldRuntime *wr, const tripoint_bub_ms &p,
+                                  const tripoint_bub_ms &kbp, const std::string &door_name,
+                                  const int bash_dmg, const bool can_see )
+{
+    if( wr->creatures() == nullptr ) {
+        return false;
+    }
+    creature_tracker &creatures = *wr->creatures();
+    Character *npc_or_player = creatures.creature_at<Character>( p, false );
+    if( npc_or_player != nullptr ) {
+        if( bash_dmg <= 0 ) {
+            return false;
+        }
+        npc_or_player->on_gate_hit_message( door_name );
+        if( npc_or_player->mind().activity ) {
+            npc_or_player->cancel_activity();
+        }
+        // TODO: make the npc angry?
+        ccb::domains::character::hitall( *( npc_or_player ), bash_dmg, 0, nullptr );
+        ccb::domains::game::knockback( *wr, kbp, p, std::max( 1, bash_dmg / 10 ), -1, 1 );
+        if( creatures.creature_at<Character>( p, false ) != nullptr ) {
+            return false;
+        }
+    }
+    monster *const mon_ptr = creatures.creature_at<monster>( p );
+    if( mon_ptr == nullptr ) {
+        return true;
+    }
+    monster &critter = *mon_ptr;
+    if( bash_dmg <= 0 ) {
+        return false;
+    }
+    if( can_see ) {
+        ccb::sim::messages::push( wr, _( "The %1$s hits the %2$s." ), door_name, critter.name() );
+    }
+    if( critter.get_size() <= creature_size::small ) {
+        critter.die_in_explosion( nullptr );
+    } else {
+        critter.apply_damage( nullptr, bodypart_id( "torso" ), bash_dmg );
+        critter.check_dead_state( &m );
+    }
+    if( !critter.is_dead() && critter.get_size() >= creature_size::huge ) {
+        // big critters simply prevent the gate from closing
+        return false;
+    }
+    if( !critter.is_dead() ) {
+        // Still alive? Move the critter away so the door can close
+        ccb::domains::game::knockback( *wr, kbp, p, std::max( 1, bash_dmg / 10 ), -1, 1 );
+        if( creatures.creature_at( p ) ) {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool handle_items_for_gate( map &m, ccb::sim::WorldRuntime *wr, const tripoint_bub_ms &p,
+                            const tripoint_bub_ms &kbp, const ter_id &door_type,
+                            const int bash_dmg, const bool can_see )
+{
+    const point_bub_ms xy = p.xy();
+    if( bash_dmg < 0 && !m.i_at( xy ).empty() ) {
+        return false;
+    }
+    if( bash_dmg == 0 ) {
+        for( item &elem : m.i_at( xy ) ) {
+            if( !elem.made_of( phase_id::LIQUID ) && elem.volume() >= 250_ml ) {
+                return false;
+            }
+        }
+    }
+    m.ter_set( xy, door_type );
+    if( !m.has_flag( ter_furn_flag::TFLAG_NOITEM, xy ) ) {
+        return true;
+    }
+    map_stack items = m.i_at( xy );
+    for( map_stack::iterator it = items.begin(); it != items.end(); ) {
+        if( it->made_of( phase_id::LIQUID ) ) {
+            it = items.erase( it );
+            continue;
+        }
+        const int glass_portion = it->made_of( material_glass );
+        const float glass_fraction = glass_portion / static_cast<float>( it->type->mat_portion_total );
+        if( glass_portion && rng_float( wr, 0.0f, 1.0f ) < glass_fraction * 0.5f ) {
+            if( can_see ) {
+                ccb::sim::messages::push( wr, m_warning, _( "A %s shatters!" ), it->tname() );
+            } else {
+                ccb::sim::messages::push( wr, m_warning, _( "Something shatters!" ) );
+            }
+            it = items.erase( it );
+            continue;
+        }
+        m.add_item_or_charges( kbp, *it );
+        it = items.erase( it );
+    }
+    return true;
+}
+
 bool forced_door_closing_on_map( map &m, const tripoint_bub_ms &p,
                                  const std::vector<tripoint_bub_ms> &affected_tiles,
                                  const ter_id &door_type, int bash_dmg )
@@ -102,61 +200,14 @@ bool forced_door_closing_on_map( map &m, const tripoint_bub_ms &p,
     //knockback trajectory requires the line be flipped
     const tripoint_bub_ms kbp( -displace.x() + x * 2, -displace.y() + y * 2, displace.z() );
     const bool can_see = u.sees( m, kbp );
-    if( wr->creatures() == nullptr ) {
+    if( !displace_creatures_for_gate( m, wr, p, kbp, door_name, bash_dmg, can_see ) ) {
         return false;
-    }
-    creature_tracker &creatures = *wr->creatures();
-    Character *npc_or_player = creatures.creature_at<Character>( p, false );
-    if( npc_or_player != nullptr ) {
-        if( bash_dmg <= 0 ) {
-            return false;
-        }
-        npc_or_player->on_gate_hit_message( door_name );
-        if( npc_or_player->mind().activity ) {
-            npc_or_player->cancel_activity();
-        }
-        // TODO: make the npc angry?
-        ccb::domains::character::hitall( *( npc_or_player ),  bash_dmg, 0, nullptr );
-        ccb::domains::game::knockback( *wr, kbp, p, std::max( 1, bash_dmg / 10 ), -1, 1 );
-        // TODO: perhaps damage/destroy the gate
-        // if the npc was really big?
-        if( creatures.creature_at<Character>( p, false ) != nullptr ) {
-            return false;
-        }
-    }
-    if( monster *const mon_ptr = creatures.creature_at<monster>( p ) ) {
-        monster &critter = *mon_ptr;
-        if( bash_dmg <= 0 ) {
-            return false;
-        }
-        if( can_see ) {
-            ccb::sim::messages::push( wr,  _( "The %1$s hits the %2$s." ), door_name, critter.name() );
-        }
-        if( critter.get_size() <= creature_size::small ) {
-            critter.die_in_explosion( nullptr );
-        } else {
-            critter.apply_damage( nullptr, bodypart_id( "torso" ), bash_dmg );
-            critter.check_dead_state( &m );
-        }
-        if( !critter.is_dead() && critter.get_size() >= creature_size::huge ) {
-            // big critters simply prevent the gate from closing
-            // TODO: perhaps damage/destroy the gate
-            // if the critter was really big?
-            return false;
-        }
-        if( !critter.is_dead() ) {
-            // Still alive? Move the critter away so the door can close
-            ccb::domains::game::knockback( *wr, kbp, p, std::max( 1, bash_dmg / 10 ), -1, 1 );
-            if( creatures.creature_at( p ) ) {
-                return false;
-            }
-        }
     }
     if( const optional_vpart_position vp = m.veh_at( p ) ) {
         if( bash_dmg <= 0 ) {
             return false;
         }
-        ccb::domains::vehicles::collision::damage( vp->vehicle(),  m, vp->part_index(), bash_dmg );
+        ccb::domains::vehicles::collision::damage( vp->vehicle(), m, vp->part_index(), bash_dmg );
         if( m.veh_at( p ) ) {
             // Check again in case all parts at the door tile
             // have been destroyed, if there is still a vehicle
@@ -164,51 +215,7 @@ bool forced_door_closing_on_map( map &m, const tripoint_bub_ms &p,
             return false;
         }
     }
-
-    // Check if there are any items on the door tile
-    // If there are, and the door is open -> smash them
-    if( bash_dmg < 0 && !m.i_at( point_bub_ms( x, y ) ).empty() ) {
-        return false;
-    }
-    if( bash_dmg == 0 ) {
-        for( item &elem : m.i_at( point_bub_ms( x, y ) ) ) {
-            if( elem.made_of( phase_id::LIQUID ) ) {
-                // Liquids are OK, will be destroyed later
-                continue;
-            }
-            if( elem.volume() < 250_ml ) {
-                // Dito for small items, will be moved away
-                continue;
-            }
-            // Everything else prevents the door from closing
-            return false;
-        }
-    }
-
-    m.ter_set( point_bub_ms( x, y ), door_type );
-    if( m.has_flag( ter_furn_flag::TFLAG_NOITEM, point_bub_ms( x, y ) ) ) {
-        map_stack items = m.i_at( point_bub_ms( x, y ) );
-        for( map_stack::iterator it = items.begin(); it != items.end(); ) {
-            if( it->made_of( phase_id::LIQUID ) ) {
-                it = items.erase( it );
-                continue;
-            }
-            const int glass_portion = it->made_of( material_glass );
-            const float glass_fraction = glass_portion / static_cast<float>( it->type->mat_portion_total );
-            if( glass_portion && rng_float( wr, 0.0f, 1.0f ) < glass_fraction * 0.5f ) {
-                if( can_see ) {
-                    ccb::sim::messages::push( wr, m_warning, _( "A %s shatters!" ), it->tname() );
-                } else {
-                    ccb::sim::messages::push( wr, m_warning, _( "Something shatters!" ) );
-                }
-                it = items.erase( it );
-                continue;
-            }
-            m.add_item_or_charges( kbp, *it );
-            it = items.erase( it );
-        }
-    }
-    return true;
+    return handle_items_for_gate( m, wr, p, kbp, door_type, bash_dmg, can_see );
 }
 
 } // namespace
@@ -304,6 +311,41 @@ void gates::reset()
 
 namespace
 {
+void toggle_gate_strip( map &here, const gate_data &gate, const tripoint_bub_ms &gate_pos,
+                        const point &gate_offset, bool &open, bool &close, bool &fail )
+{
+    if( !open ) { // Closing the gate...
+        tripoint_bub_ms cur_pos = gate_pos;
+        std::vector<tripoint_bub_ms> all_gate_tiles;
+        while( here.ter( cur_pos ) == gate.floor.id() ) {
+            all_gate_tiles.emplace_back( cur_pos );
+            cur_pos += gate_offset;
+        }
+        cur_pos = gate_pos;
+        while( here.ter( cur_pos ) == gate.floor.id() ) {
+            fail = !forced_door_closing_on_map( here, cur_pos, all_gate_tiles, gate.door.id(),
+                                                gate.bash_dmg ) || fail;
+            close = !fail;
+            cur_pos += gate_offset;
+        }
+    }
+
+    if( !close ) { // Opening the gate...
+        tripoint_bub_ms cur_pos = gate_pos;
+        while( true ) {
+            const ter_id &ter = here.ter( cur_pos );
+
+            if( ter == gate.door.id() ) {
+                here.ter_set( cur_pos, gate.floor.id() );
+                open = !fail;
+            } else if( ter != gate.floor.id() ) {
+                break;
+            }
+            cur_pos += gate_offset;
+        }
+    }
+}
+
 void open_gate_on_map( map &here, const tripoint_bub_ms &pos )
 {
     const gate_id gid = get_gate_id_on_map( here, pos );
@@ -332,36 +374,7 @@ void open_gate_on_map( map &here, const tripoint_bub_ms &pos )
                 continue; // Never comes back
             }
 
-            if( !open ) { // Closing the gate...
-                tripoint_bub_ms cur_pos = gate_pos;
-                std::vector<tripoint_bub_ms> all_gate_tiles;
-                while( here.ter( cur_pos ) == gate.floor.id() ) {
-                    all_gate_tiles.emplace_back( cur_pos );
-                    cur_pos += gate_offset;
-                }
-                cur_pos = gate_pos;
-                while( here.ter( cur_pos ) == gate.floor.id() ) {
-                    fail = !forced_door_closing_on_map( here, cur_pos, all_gate_tiles, gate.door.id(),
-                                                        gate.bash_dmg ) || fail;
-                    close = !fail;
-                    cur_pos += gate_offset;
-                }
-            }
-
-            if( !close ) { // Opening the gate...
-                tripoint_bub_ms cur_pos = gate_pos;
-                while( true ) {
-                    const ter_id &ter = here.ter( cur_pos );
-
-                    if( ter == gate.door.id() ) {
-                        here.ter_set( cur_pos, gate.floor.id() );
-                        open = !fail;
-                    } else if( ter != gate.floor.id() ) {
-                        break;
-                    }
-                    cur_pos += gate_offset;
-                }
-            }
+            toggle_gate_strip( here, gate, gate_pos, gate_offset, open, close, fail );
         }
     }
 
@@ -452,27 +465,32 @@ doors::opening doors::begin_open( map &here, Character &who, const tripoint_bub_
         if( !veh.handle_potential_theft( who ) ) {
             return {};
         }
-        const int part = ccb::domains::vehicles::interaction::next_part_to_open( veh,  vp->part_index() );
+        int part = veh.next_part_to_open( vp->part_index() );
+        if( part < 0 ) {
+            part = ccb::internal::gates_subtile::try_unlock_door_part_with_key(
+                       here, who, target, veh, vp->part_index() );
+        }
         if( part >= 0 ) {
             const bool outside = veh_pointer_or_null( here.veh_at( who.pos_bub( here ) ) ) != &veh;
             if( !outside ) {
                 return { open_tile_result::OPEN_VEHICLE_SINGLE, part };
             }
-            if( ccb::domains::vehicles::interaction::next_part_to_open( veh,  vp->part_index(), true ) >= 0 ) {
+            if( veh.next_part_to_open( vp->part_index(), true ) >= 0 ) {
                 return { open_tile_result::OPEN_VEHICLE_ALL, part };
             }
             who.add_msg_if_player( m_info, _( "That %s can only be opened from the inside." ),
                                    veh.part( part ).name() );
-        } else if( const std::optional<vpart_reference> openable = vp.part_with_feature( "OPENABLE",
-                   true ) ) {
-            const std::string name = openable->info().name();
-            if( veh.part( openable->part_index() ).locked ) {
-                who.add_msg_if_player( m_info, _( "That %s is locked." ), name );
-            } else {
-                who.add_msg_if_player( m_info, _( "That %s is already open." ), name );
-            }
+        } else {
+            ccb::internal::gates_subtile::report_locked_or_open_vehicle_part(
+                here, who, target, veh, *vp );
         }
         return {};
+    }
+
+    doors::opening subtile_opening;
+    if( ccb::internal::gates_subtile::try_begin_open_subtile_door(
+            here, who, target, subtile_opening ) ) {
+        return subtile_opening;
     }
 
     if( here.open_door( who, target, !here.is_outside( who.pos_bub( here ) ), true ) ) {
@@ -507,26 +525,31 @@ bool doors::finish_open( map &here, Character &who, const tripoint_bub_ms &targe
         started.result != open_tile_result::OPEN_VEHICLE_ALL ) {
         return false;
     }
+    bool subtile_result = false;
+    if( ccb::internal::gates_subtile::try_finish_open_subtile_door(
+            here, who, target, started, subtile_result ) ) {
+        return subtile_result;
+    }
     const optional_vpart_position vp = here.veh_at( target );
     if( !vp ) {
         return false;
     }
     vehicle &veh = vp->vehicle();
     const bool outside = veh_pointer_or_null( here.veh_at( who.pos_bub( here ) ) ) != &veh;
-    const int current_part = ccb::domains::vehicles::interaction::next_part_to_open( veh,  vp->part_index() );
+    const int current_part = veh.next_part_to_open( vp->part_index() );
     // Never dereference a saved part index before proving it still names the
     // live openable part at this target. Removed/reordered/locked parts fail.
     if( current_part < 0 || current_part != started.vehicle_part ||
         outside != ( started.result == open_tile_result::OPEN_VEHICLE_ALL ) ||
-        ( outside && ccb::domains::vehicles::interaction::next_part_to_open( veh,  vp->part_index(), true ) < 0 ) ) {
+        ( outside && veh.next_part_to_open( vp->part_index(), true ) < 0 ) ) {
         return false;
     }
     who.add_msg_if_player( _( "You open the %1$s's %2$s." ), veh.name,
                            veh.part( current_part ).name() );
     if( outside ) {
-        ccb::domains::vehicles::interaction::open_all_at( veh,  here, current_part );
+        veh.open_all_at( here, current_part );
     } else {
-        ccb::domains::vehicles::interaction::open( veh,  here, current_part );
+        veh.open( here, current_part );
     }
     return true;
 }
@@ -592,22 +615,32 @@ bool doors::lock_door( map &m, Creature &who, const tripoint_bub_ms &lockp )
         const optional_vpart_position &veh_here = m.veh_at( who.pos_bub() );
         const bool inside_vehicle = veh_here &&
                                     &vp->vehicle() == &veh_here->vehicle();
-        const int lockable = ccb::domains::vehicles::interaction::next_part_to_lock( *(veh),  vpart, !inside_vehicle );
-        const int inside_lockable = ccb::domains::vehicles::interaction::next_part_to_lock( *(veh),  vpart );
-        const int already_locked_part = ccb::domains::vehicles::interaction::next_part_to_unlock( *(veh),  vpart );
+        const int lockable = veh->next_part_to_lock( vpart, !inside_vehicle );
+        const int inside_lockable = veh->next_part_to_lock( vpart );
+        const int already_locked_part = veh->next_part_to_unlock( vpart );
 
         if( lockable >= 0 ) {
             if( const Character *const ch = who.as_character() ) {
                 if( !veh->handle_potential_theft( *ch ) ) {
                     return false;
                 }
-                ccb::domains::vehicles::interaction::lock( *(veh),  lockable );
+                veh->lock( lockable );
                 who.add_msg_if_player( _( "You lock the %1$s's %2$s." ), veh->name, veh->part( lockable ).name() );
                 didit = true;
             }
         } else if( inside_lockable >= 0 ) {
-            who.add_msg_if_player( m_info, _( "That %s can only be locked from the inside." ),
-                                   veh->part( inside_lockable ).name() );
+            if( const Character *const ch = who.as_character();
+                ch != nullptr && veh->character_has_matching_key( *ch ) ) {
+                if( !veh->handle_potential_theft( *ch ) ) {
+                    return false;
+                }
+                veh->lock_all_closed();
+                who.add_msg_if_player( _( "You lock the %s with your paired car key fob." ), veh->name );
+                didit = true;
+            } else {
+                who.add_msg_if_player( m_info, _( "That %s can only be locked from the inside." ),
+                                       veh->part( inside_lockable ).name() );
+            }
         } else if( already_locked_part >= 0 ) {
             who.add_msg_if_player( m_info, _( "That %s is already locked." ),
                                    veh->part( already_locked_part ).name() );
@@ -631,7 +664,11 @@ bool doors::can_lock_door( const map &m, const Creature &who, const tripoint_bub
         const bool inside_vehicle = vp_here &&
                                     &vp->vehicle() == &vp_here->vehicle();
         const int vpart = vp->part_index();
-        lockable = ccb::domains::vehicles::interaction::next_part_to_lock( *(veh),  vpart, !inside_vehicle );
+        lockable = veh->next_part_to_lock( vpart, !inside_vehicle );
+        if( lockable < 0 && who.as_character() != nullptr &&
+            veh->character_has_matching_key( *who.as_character() ) ) {
+            lockable = veh->next_part_to_lock( vpart );
+        }
     }
     return lockable >= 0;
 }
@@ -642,30 +679,31 @@ bool doors::unlock_door( map &m, Creature &who, const tripoint_bub_ms &lockp )
     bool didit = false;
 
     if( const optional_vpart_position &vp = m.veh_at( lockp ) ) {
+        if( !who.as_character() ) {
+            return false;
+        }
         vehicle *const veh = &vp->vehicle();
         const int vpart = vp->part_index();
         const optional_vpart_position &vp_here = m.veh_at( who.pos_bub() );
         const bool inside_vehicle = vp_here &&
                                     &vp->vehicle() == &vp_here->vehicle();
-        const int already_unlocked_part = ccb::domains::vehicles::interaction::next_part_to_lock( *(veh),  vpart );
-        const int inside_unlockable = ccb::domains::vehicles::interaction::next_part_to_unlock( *(veh),  vpart );
-        const int unlockable = ccb::domains::vehicles::interaction::next_part_to_unlock( *(veh),  vpart, !inside_vehicle );
+        const vehicle_part *const locked_door_vp =
+            ccb::internal::gates_subtile::find_locked_door_at( m, *veh, lockp );
+        if( ccb::internal::gates_subtile::try_unlock_vehicle_door_with_key(
+                m, who, *veh, lockp, locked_door_vp ) ) {
+            return true;
+        }
+        const int already_unlocked_part = veh->next_part_to_lock( vpart );
+        const int inside_unlockable = veh->next_part_to_unlock( vpart );
+        const int unlockable = veh->next_part_to_unlock( vpart, !inside_vehicle );
 
         if( unlockable >= 0 ) {
             if( const Character *const ch = who.as_character();
                 ch != nullptr && !veh->handle_potential_theft( *ch ) ) {
                 return false;
             }
-            // For various... reasons, we are forced to manually check if a broken window was responsible for letting us unlock the door.
-            // TODO: Separate this out into a function or something not awful.
-            // It's a lambda right now so we don't have to check it unless we need it.
-            auto has_broken_window = [&]() {
-                std::vector<vehicle_part *> parts_at_target = veh->get_parts_at( &m, lockp, "WINDOW",
-                    part_status_flag::available );
-                return !parts_at_target.empty() && parts_at_target.front()->has_fault( fault_broken_window );
-            };
-            const bool reaches_in = !inside_vehicle && has_broken_window();
-            ccb::domains::vehicles::interaction::unlock( *(veh),  unlockable );
+            const bool reaches_in = !inside_vehicle && veh->has_broken_window_for_part( unlockable );
+            veh->unlock( unlockable );
             if( reaches_in ) {
                 who.add_msg_player_or_npc(
                     _( "You reach in through the broken glass and unlock the %1$s's %2$s." ),
@@ -681,6 +719,12 @@ bool doors::unlock_door( map &m, Creature &who, const tripoint_bub_ms &lockp )
         } else if( inside_unlockable >= 0 ) {
             who.add_msg_if_player( m_info, _( "That %s can only be unlocked from the inside." ),
                                    veh->part( inside_unlockable ).name() );
+        } else if( veh->has_locked_electronic_part_at( m, lockp ) ) {
+            const std::string lock_name = locked_door_vp != nullptr ? locked_door_vp->name() :
+                                          veh->part( vpart ).name();
+            who.add_msg_if_player( m_info,
+                                   _( "That %s has an electronic lock; you need its paired car key fob or an electrohack." ),
+                                   lock_name );
         } else if( already_unlocked_part >= 0 ) {
             who.add_msg_if_player( m_info, _( "That %s is already unlocked." ),
                                    veh->part( already_unlocked_part ).name() );
@@ -699,12 +743,19 @@ bool doors::can_unlock_door( const map &m, const Creature &who, const tripoint_b
 {
     int unlockable = -1;
     if( const optional_vpart_position vp = m.veh_at( lockp ) ) {
+        if( !who.as_character() ) {
+            return false;
+        }
         const vehicle *const veh = &vp->vehicle();
         const optional_vpart_position &vp_here = m.veh_at( who.pos_bub() );
         const bool inside_vehicle = vp_here &&
                                     &vp->vehicle() == &vp_here->vehicle();
         const int vpart = vp->part_index();
-        unlockable = ccb::domains::vehicles::interaction::next_part_to_unlock( *(veh),  vpart, !inside_vehicle );
+        unlockable = veh->next_part_to_unlock( vpart, !inside_vehicle );
+        if( unlockable < 0 &&
+            ccb::internal::gates_subtile::has_key_unlockable_door_at( m, *veh, lockp, who ) ) {
+            return true;
+        }
     }
 
     return unlockable >= 0;

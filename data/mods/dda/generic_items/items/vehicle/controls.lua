@@ -152,3 +152,40 @@ do
     item:melee_damage("bash", 1)
     content.add(item)
 end
+
+do
+    local item = content.Item {
+        id = "door_elock",
+        name = ccb.content.plural_text("electronic door lock", "electronic door locks"),
+        description = ccb.content.text("An electronic central-locking actuator assembly designed to secure a vehicle's doors, trunk lid, or hood."),
+        symbol = "*",
+        color = "light_blue",
+        category = "veh_parts",
+        mass_milligrams = 500000,
+        volume_ml = 250,
+        price_cents = 4500,
+        price_postapoc_cents = 200,
+    }
+    item:material("lc_steel", 1)
+    item:material("plastic", 1)
+    content.add(item)
+end
+
+do
+    local item = content.Item {
+        id = "car_key_fob",
+        name = ccb.content.plural_text("car key fob", "car key fobs"),
+        description = ccb.content.text("A wireless keyless entry fob with an integrated transponder blade, paired to a specific vehicle.  Activate it nearby to lock or unlock the vehicle, or carry it to open its locked doors, trunk, and hood."),
+        symbol = "p",
+        color = "cyan",
+        category = "other",
+        mass_milligrams = 24000,
+        volume_ml = 10,
+        price_cents = 8000,
+        price_postapoc_cents = 10,
+    }
+    item:material("plastic", 1)
+    item:material("steel", 1)
+    item:native_use("CAR_KEY")
+    content.add(item)
+end

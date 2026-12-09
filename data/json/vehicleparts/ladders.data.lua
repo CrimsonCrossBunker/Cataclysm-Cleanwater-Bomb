@@ -9,6 +9,8 @@ ccb.content.define_vehicle_part {
     variants = { { symbols = "<", broken_symbols = "O" } },
     flags = { "LADDER", "SHOCK_IMMUNE", "BOARDABLE" },
     description = ccb.content.text("A ladder that lets you down from heights."),
+    hardness = 22,
+    sub_size = { 2, 3 },
 }
 
 ccb.content.define_vehicle_part {
@@ -25,4 +27,6 @@ ccb.content.define_vehicle_part {
     damage_modifier = 80,
     breaks_into = { { item = "string_6", count = { 10, 20 } } },
     damage_reduction = { bash = 10 },
+    hardness = 24,
+    sub_size = { 2, 3 },
 }

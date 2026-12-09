@@ -84,7 +84,7 @@ void apply_npc_moved_effects( npc &who, map &here, const tripoint_bub_ms &p,
     if( who.rules.has_flag( ally_rule::lock_doors ) && who.is_player_ally() && !who.is_hallucination() ) {
         doors::lock_door( here, who, old_pos );
     }
-    if( here.veh_at( p ).part_with_feature( VPFLAG_BOARDABLE, true ) ) {
+    if( here.veh_at( p ).standing_part() ) {
         ccb::domains::maps::board_vehicle( here,  p, &who );
     }
     ccb::domains::maps::creature_on_trap( here,  who );

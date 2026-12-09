@@ -184,7 +184,8 @@
         void draw_line();
         void void_line();
 
-        void init_draw_cursor( const tripoint_bub_ms &p );
+        void init_draw_cursor( const tripoint_bub_ms &p,
+                               std::optional<point> subtile = std::nullopt );
         void draw_cursor();
         void void_cursor();
 

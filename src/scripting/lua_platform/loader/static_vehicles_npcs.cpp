@@ -188,6 +188,7 @@ void write_static_vehicle_part( native_flex_writer &json, const sol::table &opti
         write_static_values<sol::object>( json, drops.as<sol::table>(), "breaks_into",
                                           write_static_spawn_entry );
     }
+    write_static_vehicle_part_powertrain( json, options );
 }
 
 namespace
@@ -201,6 +202,7 @@ void write_static_vehicle_part_placement( native_flex_writer &json, const sol::o
     const sol::table part = placement.as<sol::table>();
     json.start_object();
     json.member( "part", part.get<std::string>( "part" ) );
+    write_placement_member<double>( json, part, "direction", "direction" );
     write_placement_member<int>( json, part, "ammo_chance", "ammo" );
     write_placement_member<std::string>( json, part, "fuel", "fuel" );
     write_static_string_or_ids( json, part, "ammo_types", "ammo_types" );
@@ -281,6 +283,7 @@ void write_static_vehicle( native_flex_writer &json, const sol::table &options )
     write_static_catalog_array( json, options, "item_spawns", "items",
                                 write_static_vehicle_item_spawn );
     write_static_catalog_array( json, options, "zones", "zones", write_static_vehicle_zone );
+    write_static_vehicle_powertrain( json, options );
 }
 
 void write_static_npc( native_flex_writer &json, const sol::table &options )

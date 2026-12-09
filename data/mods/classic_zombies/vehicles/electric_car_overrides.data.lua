@@ -155,9 +155,9 @@ ccb.content.define_vehicle {
     copy_from = "suv",
     name = ccb.content.text("SUV with Bike Rack"),
     mounts = {
-        { x = -4, y = -1, parts = { "bike_rack" } },
-        { x = -4, y = 0, parts = { "bike_rack" } },
-        { x = -4, y = 1, parts = { "bike_rack" } },
-        { x = -4, y = 2, parts = { "bike_rack" } },
+        { x = -24, y = -6, parts = { "bike_rack" } },
+        { x = -24, y = -4, parts = { "bike_rack" } },
+        { x = -24, y = 4, parts = { "bike_rack" } },
+        { x = -24, y = 6, parts = { "bike_rack" } },
     },
 }

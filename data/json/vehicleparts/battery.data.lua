@@ -37,6 +37,8 @@ ccb.content.define_vehicle_part {
     damage_reduction = { bash = 10 },
     flags = { "BATTERY" },
     variants = { { symbols = "o", broken_symbols = "#" } },
+    hardness = 20,
+    sub_size = { 2, 2 },
 }
 
 ccb.content.define_vehicle_part {
@@ -52,6 +54,8 @@ ccb.content.define_vehicle_part {
         { item = "scrap", count = { 0, 1 } },
         { item = "shredded_rubber", count = { 1, 2 } },
     },
+    hardness = 16,
+    sub_size = { 2, 2 },
 }
 
 ccb.content.define_vehicle_part {
@@ -67,6 +71,8 @@ ccb.content.define_vehicle_part {
         { item = "scrap", count = { 0, 1 } },
         { item = "shredded_rubber", count = { 0, 1 } },
     },
+    hardness = 14,
+    sub_size = { 2, 1 },
 }
 
 ccb.content.define_vehicle_part {
@@ -80,6 +86,8 @@ ccb.content.define_vehicle_part {
         { item = "scrap", count = { 5, 10 } },
         { item = "storage_battery", count = { 0, 1 } },
     },
+    hardness = 34,
+    sub_size = { 5, 5 },
 }
 
 ccb.content.define_vehicle_part {
@@ -93,6 +101,8 @@ ccb.content.define_vehicle_part {
     },
     description = ccb.content.text("A battery for storing electrical power, and discharging it to power electrical devices built into the vehicle.  This one is mounted on a quick release framework to allow it to be easily swapped, though it still weighs so much that a lifting tool of some kind is necessary for most people."),
     flags = { "BATTERY", "NEEDS_BATTERY_MOUNT" },
+    hardness = 32,
+    sub_size = { 5, 5 },
 }
 
 ccb.content.define_vehicle_part {
@@ -109,6 +119,8 @@ ccb.content.define_vehicle_part {
         install = { skills = { { "mechanics", 0 } }, duration = "200 s", using_requirements = "vehicle_screw" },
         removal = { skills = { { "mechanics", 0 } }, duration = "200 s", using_requirements = "vehicle_screw" },
     },
+    hardness = 26,
+    sub_size = { 4, 3 },
 }
 
 ccb.content.define_vehicle_part {
@@ -122,6 +134,8 @@ ccb.content.define_vehicle_part {
         install = { skills = { { "mechanics", 0 } }, duration = "100 s", using_requirements = {} },
         removal = { skills = { { "mechanics", 0 } }, duration = "100 s", using_requirements = {} },
     },
+    hardness = 22,
+    sub_size = { 3, 2 },
 }
 
 -- 29 cm length battery, welded on at least two edges
@@ -157,6 +171,8 @@ ccb.content.define_vehicle_part {
     damage_reduction = { bash = 10 },
     flags = { "BATTERY" },
     variants = { { symbols = "O", broken_symbols = "#" } },
+    hardness = 30,
+    sub_size = { 4, 4 },
 }
 
 ccb.content.define_vehicle_part {
@@ -170,6 +186,8 @@ ccb.content.define_vehicle_part {
     },
     description = ccb.content.text("A battery for storing electrical power, and discharging it to power electrical devices built into the vehicle.  This one is mounted on a quick release framework to allow it to be easily swapped, though it still weighs so much that a lifting tool of some kind is necessary for some people."),
     flags = { "BATTERY", "NEEDS_BATTERY_MOUNT" },
+    hardness = 28,
+    sub_size = { 4, 4 },
 }
 
 ccb.content.define_vehicle_part {
@@ -185,6 +203,8 @@ ccb.content.define_vehicle_part {
     folded_volume = "10 ml",
     breaks_into = { { item = "e_scrap", probability = 10 } },
     flags = { "BATTERY", "NEEDS_HANDHELD_BATTERY_MOUNT", "NO_REPAIR" },
+    hardness = 26,
+    sub_size = { 4, 3 },
 }
 
 ccb.content.define_vehicle_part {
@@ -200,6 +220,8 @@ ccb.content.define_vehicle_part {
     folded_volume = "25 ml",
     breaks_into = { { item = "e_scrap", probability = 10 } },
     flags = { "BATTERY", "NEEDS_HANDHELD_BATTERY_MOUNT", "NO_REPAIR" },
+    hardness = 28,
+    sub_size = { 4, 4 },
 }
 
 ccb.content.define_vehicle_part {
@@ -215,6 +237,8 @@ ccb.content.define_vehicle_part {
     folded_volume = "450 ml",
     breaks_into = { { item = "light_battery_cell", count = { 0, 3 } }, { item = "scrap", count = { 1, 4 } } },
     flags = { "BATTERY", "NEEDS_HANDHELD_BATTERY_MOUNT", "NO_REPAIR" },
+    hardness = 32,
+    sub_size = { 5, 4 },
 }
 
 ccb.content.define_vehicle_part {
@@ -230,6 +254,8 @@ ccb.content.define_vehicle_part {
     folded_volume = "1225 ml",
     breaks_into = { { item = "medium_battery_cell", count = { 0, 1 } }, { item = "scrap", count = { 1, 4 } } },
     flags = { "BATTERY", "NEEDS_HANDHELD_BATTERY_MOUNT", "NO_REPAIR" },
+    hardness = 36,
+    sub_size = { 5, 5 },
 }
 
 ccb.content.define_vehicle_part {
@@ -245,6 +271,8 @@ ccb.content.define_vehicle_part {
     folded_volume = "1500 ml",
     breaks_into = { { item = "medium_battery_cell", count = { 0, 1 } }, { item = "scrap", count = { 1, 4 } } },
     flags = { "BATTERY", "NEEDS_HANDHELD_BATTERY_MOUNT", "NO_REPAIR" },
+    hardness = 40,
+    sub_size = { 6, 5 },
 }
 
 ccb.content.define_vehicle_part {
@@ -264,4 +292,6 @@ ccb.content.define_vehicle_part {
     durability = 120,
     requirements = { removal = { duration = "6 m" } },
     variants = { { symbols = "B", broken_symbols = "#" } },
+    hardness = 18,
+    sub_size = { 3, 3 },
 }

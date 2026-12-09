@@ -100,6 +100,38 @@ std::optional<tripoint_bub_ms> find_empty_spot_nearby( const map &here, creature
     return std::nullopt;
 }
 
+std::optional<tripoint_bub_ms> prompt_climb_up_landing(
+    Character &who, map &here, const tripoint_bub_ms &pos,
+    const std::vector<tripoint_bub_ms> &pts )
+{
+    std::vector<ccb::protocol::ChoiceOption> opts;
+    opts.reserve( pts.size() );
+    for( const tripoint_bub_ms &pt : pts ) {
+        const tripoint_abs_ms abs_pt = here.get_abs( pt );
+        opts.push_back( {
+            string_format( "%d,%d,%d", abs_pt.x(), abs_pt.y(), abs_pt.z() ),
+            here.ter( pt )->name(), true
+        } );
+    }
+    ccb::protocol::ChoiceSpec spec = ccb::protocol::ChoiceSpec::target_coord(
+                                         "move::vertical_climb_landing", _( "Climb where?" ), std::move( opts ) );
+    spec.prompt_key = "climb_landing";
+    const tripoint_abs_ms abs_origin = here.get_abs( pos );
+    spec.suggested_target = ccb::protocol::world_coord{
+        abs_origin.x(), abs_origin.y(), abs_origin.z()
+    };
+    const ccb::protocol::ChoiceAnswer *ans =
+        ccb::sim::ChoiceSession::query_active( who.world(), std::move( spec ) );
+    if( ans == nullptr || ans->cancelled || !ans->target_coord ) {
+        return std::nullopt;
+    }
+    const tripoint_abs_ms picked_abs(
+        ans->target_coord->x, ans->target_coord->y, ans->target_coord->z );
+    return here.inbounds( picked_abs )
+           ? std::optional<tripoint_bub_ms>( here.get_bub( picked_abs ) )
+           : std::nullopt;
+}
+
 bool handle_climb_up_prep( Character &who, map &here, const tripoint_bub_ms &pos,
                            tripoint_bub_ms &stairs, const bool local_input,
                            const vertical_move_choices *const choices,
@@ -184,36 +216,7 @@ bool handle_climb_up_prep( Character &who, map &here, const tripoint_bub_ms &pos
     const std::optional<tripoint_bub_ms> pnt = choices
         ? ( choices->landing && here.inbounds( *choices->landing )
             ? std::make_optional( here.get_bub( *choices->landing ) ) : std::nullopt )
-    : ( local_input ? [&]() -> std::optional<tripoint_bub_ms> {
-        std::vector<ccb::protocol::ChoiceOption> opts;
-        opts.reserve( pts.size() );
-        for( const tripoint_bub_ms &pt : pts )
-        {
-            const tripoint_abs_ms abs_pt = here.get_abs( pt );
-            opts.push_back( {
-                string_format( "%d,%d,%d", abs_pt.x(), abs_pt.y(), abs_pt.z() ),
-                here.ter( pt )->name(), true
-            } );
-        }
-        ccb::protocol::ChoiceSpec spec = ccb::protocol::ChoiceSpec::target_coord(
-                                             "move::vertical_climb_landing", _( "Climb where?" ), std::move( opts ) );
-        spec.prompt_key = "climb_landing";
-        const tripoint_abs_ms abs_origin = here.get_abs( pos );
-        spec.suggested_target = ccb::protocol::world_coord{
-            abs_origin.x(), abs_origin.y(), abs_origin.z()
-        };
-        const ccb::protocol::ChoiceAnswer *ans =
-            ccb::sim::ChoiceSession::query_active( who.world(), std::move( spec ) );
-        if( ans == nullptr || ans->cancelled || !ans->target_coord )
-        {
-            return std::nullopt;
-        }
-        const tripoint_abs_ms picked_abs(
-            ans->target_coord->x, ans->target_coord->y, ans->target_coord->z );
-        return here.inbounds( picked_abs )
-               ? std::optional<tripoint_bub_ms>( here.get_bub( picked_abs ) )
-               : std::nullopt;
-    }() : std::nullopt );
+        : ( local_input ? prompt_climb_up_landing( who, here, pos, pts ) : std::nullopt );
     if( !at_origin() || !pnt || std::find( pts.begin(), pts.end(), *pnt ) == pts.end() ) {
         return false;
     }
@@ -446,7 +449,7 @@ void finalize_vertical_landing( Character &who, map &here, creature_tracker &cre
         who.pos_abs() == destination ) {
         const optional_vpart_position landing = here.veh_at( who.pos_bub( here ) );
         if( landing && landing->vehicle().uid().get_value() == deck_vehicle_uid &&
-            landing.part_with_feature( VPFLAG_BOARDABLE, true ) ) {
+            landing.standing_part() ) {
             ccb::domains::maps::board_vehicle( here,  who.pos_bub( here ), &who );
         }
     }
@@ -633,13 +636,10 @@ void MovementSystem::execute_vertical( Character &who, const int movez, const bo
     if( !lifetime ) {
         return;
     }
-    const bool local_input = !choices && who.world() != nullptr &&
-                             who.world()->primary_character() == &who;
+    const bool local_input = !choices && who.world() != nullptr && who.world()->primary_character() == &who;
     const tripoint_abs_ms origin = who.pos_abs();
     const auto mount = who.body_state().mounted_creature;
-    const auto at_origin = [&]() {
-        return lifetime && who.pos_abs() == origin && who.body_state().mounted_creature == mount;
-    };
+    const auto at_origin = [&]() { return lifetime && who.pos_abs() == origin && who.body_state().mounted_creature == mount; };
     const int64_t requested_z = static_cast<int64_t>( who.posz() ) + movez;
     if( !check_vertical_move_allowed( who, requested_z ) ) {
         return;
@@ -668,19 +668,16 @@ void MovementSystem::execute_vertical( Character &who, const int movez, const bo
     tripoint_bub_ms stairs = vehicle_stairs.value_or(
                                  tripoint_bub_ms( pos.xy(), pos.z() + movez ) );
     const bool wall_cling = who.has_flag( json_flag_WALL_CLING );
-
     if( !force && !vehicle_stairs && movez == 1 &&
-        !here.has_flag( ter_furn_flag::TFLAG_GOES_UP, pos ) && !who.is_underwater() ) {
-        if( !handle_climb_up_prep( who, here, pos, stairs, local_input, choices, at_origin,
-                                   climbing, climbing_aid, move_cost ) ) {
-            return;
-        }
+        !here.has_flag( ter_furn_flag::TFLAG_GOES_UP, pos ) && !who.is_underwater() &&
+        !handle_climb_up_prep( who, here, pos, stairs, local_input, choices, at_origin,
+                               climbing, climbing_aid, move_cost ) ) {
+        return;
     }
     if( !prepare_vertical_descent_or_reject( who, here, pos, movez, force, vehicle_stairs.has_value(),
             wall_cling, climbing, climbing_aid, move_cost ) ) {
         return;
     }
-
     if( force ) {
         who.grab( object_type::NONE );
     }
@@ -699,10 +696,7 @@ void MovementSystem::execute_vertical( Character &who, const int movez, const bo
         }
         return;
     }
-    if( !at_origin() ) {
-        return;
-    }
-    if( climbing && ccb::internal::game_split::slip_down( who, movez > 0, climbing_aid ) ) {
+    if( !at_origin() || ( climbing && ccb::internal::game_split::slip_down( who, movez > 0, climbing_aid ) ) ) {
         return;
     }
 

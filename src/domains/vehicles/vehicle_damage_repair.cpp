@@ -171,6 +171,45 @@ void ccb::domains::vehicles::collision::smash( vehicle &veh_self,  map &m, float
 
 void ccb::domains::vehicles::fuel::do_engine_damage( vehicle &veh_self,  map &here, vehicle_part &vp, int strain )
 {
+    const ccb::sim::WorldRuntime *const wr = here.world() != nullptr ? here.world() : veh_self.world();
+    if( veh_self.uses_road_transmission() && ccb::domains::vehicles::fuel::is_engine_type_combustion( veh_self, vp ) &&
+        vp.info().engine_info->rated_rpm > 0 ) {
+        if( !ccb::domains::vehicles::fuel::is_engine_on( veh_self, vp ) ||
+            !ccb::domains::vehicles::fuel::engine_fuel_left( veh_self, here, vp ) ) {
+            return;
+        }
+        const double rpm = veh_self.engine_rpm( vp );
+        const double redline = veh_self.engine_redline( vp );
+        const double overrev = rpm / redline - 1.03;
+        const int continuous = vp.info().engine_info->continuous_rpm > 0 ?
+                               vp.info().engine_info->continuous_rpm : static_cast<int>( redline * 0.9 );
+        Character *const driver = vehicle_operator( veh_self, here );
+        if( overrev > 0 ) {
+            const int dmg = roll_remainder( wr, std::min( 40.0, overrev * 40.0 ) );
+            if( dmg > 0 ) {
+                if( driver != nullptr ) {
+                    driver->add_msg_if_player( m_bad,
+                                               _( "Mechanical over-revving is damaging the %s's engine!  "
+                                                  "Shift up or slow down." ), veh_self.name );
+                }
+                ccb::domains::vehicles::collision::damage_direct( veh_self, here, vp, dmg );
+            }
+        } else if( veh_self.engine_load > 0.95 && rpm > continuous && ccb::sim::random::chance( wr, 3600 ) ) {
+            if( driver != nullptr ) {
+                driver->add_msg_if_player( m_warning,
+                                           _( "Sustained high RPM and load are wearing the %s's engine.  "
+                                              "Shift up or ease off the accelerator." ), veh_self.name );
+            }
+            ccb::domains::vehicles::collision::damage_direct( veh_self, here, vp, 1 );
+        } else if( driver != nullptr && veh_self.is_manual_transmission() &&
+                   veh_self.transmission_gear > 0 && rpm > continuous &&
+                   calendar::once_every( wr, 10_seconds ) ) {
+            driver->add_msg_if_player( m_warning,
+                                       _( "The %s's engine is running too fast for sustained driving in this gear.  "
+                                          "Shift up or slow down." ), veh_self.name );
+        }
+        return;
+    }
     strain = std::min( 25, strain );
     if( ccb::domains::vehicles::fuel::is_engine_on( veh_self,  vp ) && !ccb::domains::vehicles::fuel::is_perpetual_type( veh_self,  vp ) && ccb::domains::vehicles::fuel::engine_fuel_left( veh_self,  here, vp ) &&
         ccb::sim::random::range( here.world(),  1, 100 ) < strain ) {
@@ -192,7 +231,10 @@ int ccb::domains::vehicles::collision::damage( vehicle &veh_self,  map &here, in
 
     p = veh_self.get_non_fake_part( p );
     const vehicle_part &vp_initial = veh_self.part( p );
-    const std::vector<int> parts_here = veh_self.parts_at_relative( vp_initial.mount_pos3(), true );
+    const std::vector<int> parts_at_mount = veh_self.parts_at_relative( vp_initial.mount_pos3(), true );
+    const std::vector<int> &parts_here = ( !aimed && veh_self.is_subtile() )
+                                         ? veh_self.parts_at_world_tile( vp_initial.precalc[0] )
+                                         : parts_at_mount;
     if( parts_here.empty() ) {
         return dmg; // We ran out of non removed parts at this location already.
     }
@@ -215,17 +257,19 @@ int ccb::domains::vehicles::collision::damage( vehicle &veh_self,  map &here, in
     int target_part = vp_initial.info().has_flag( VPFLAG_ROTOR ) ? p : random_entry( here.world(),
                       parts_here );
 
-    // Parts integrated inside a door or board are protected by boards and closed doors
+    // Parts integrated inside a door, shell, or board are protected by boards, shells, and closed doors
     if( veh_self.part( target_part ).info().has_flag( "BOARD_INTERNAL" ) ) {
         int strongest_board_durability = INT_MIN;
-        for( const int part : parts_here ) {
-            const vehicle_part &vp_here = veh_self.parts[part];
+        for( const int part_idx : parts_here ) {
+            const vehicle_part &vp_here = veh_self.parts[part_idx];
             const vpart_info &vpi_here = vp_here.info();
             if( vpi_here.has_flag( "FULL_BOARD" ) || vpi_here.has_flag( "HALF_BOARD" ) ||
+                vpi_here.has_flag( VPFLAG_SHELL ) ||
                 ( vpi_here.has_flag( "OPENABLE" ) && !vp_here.open ) ) {
-                if( vpi_here.durability > strongest_board_durability ) {
-                    target_part = part;
-                    strongest_board_durability = vpi_here.durability;
+                const int eff_dur = vpi_here.durability + vpi_here.hardness * 8;
+                if( eff_dur > strongest_board_durability ) {
+                    target_part = part_idx;
+                    strongest_board_durability = eff_dur;
                 }
             }
         }
@@ -234,15 +278,21 @@ int ccb::domains::vehicles::collision::damage( vehicle &veh_self,  map &here, in
     vehicle_part &vp_target = veh_self.part( target_part );
     const vpart_info &vpi_target = vp_target.info();
 
-    const int armor_part = veh_self.part_with_feature( vp_initial.mount_pos3(), "ARMOR", true );
-    if( armor_part < 0 ) { // Not covered by armor -- damage part
+    int armor_part = veh_self.part_with_feature( vp_target.mount_pos3(), "ARMOR", true );
+    if( armor_part < 0 && !vpi_target.has_flag( VPFLAG_SHELL ) ) {
+        armor_part = veh_self.shell_covering_part( target_part );
+    }
+    if( armor_part < 0 || armor_part == target_part ) { // Not covered by armor or shell -- damage part
         return ccb::domains::vehicles::collision::damage_direct( veh_self,  here, vp_target, dmg, type );
     }
 
     vehicle_part &vp_armor = veh_self.part( armor_part );
     const vpart_info &vpi_armor = vp_armor.info();
-    // Covered by armor -- hit both armor and part, but reduce damage by armor's reduction
-    const int protection = type->no_resist ? 0 : vpi_armor.damage_reduction.at( type );
+    // Covered by armor or shell -- hit both outer protection and inner part, attenuating by reduction/hardness
+    int protection = type->no_resist ? 0 : static_cast<int>( vpi_armor.damage_reduction.at( type ) );
+    if( vpi_armor.has_flag( VPFLAG_SHELL ) && !type->no_resist ) {
+        protection = std::max( protection, vpi_armor.hardness / 2 );
+    }
     // Parts on roof aren't protected
     const bool overhead = vpi_target.has_flag( "ROOF" ) ||
                           vpi_target.location == vpart_location_on_roof;
@@ -251,11 +301,13 @@ int ccb::domains::vehicles::collision::damage( vehicle &veh_self,  map &here, in
     // Damaging the part with the higher index first is safe, as removing a part
     // only changes indices after the removed part.
     if( armor_part < target_part ) {
-        ccb::domains::vehicles::collision::damage_direct( veh_self,  here, vp_target, overhead ? dmg : dmg - protection, type );
+        ccb::domains::vehicles::collision::damage_direct( veh_self,  here, vp_target,
+                overhead ? dmg : std::max( 0, dmg - protection ), type );
         return ccb::domains::vehicles::collision::damage_direct( veh_self,  here, vp_armor, dmg, type );
     } else {
         const int damage_dealt = ccb::domains::vehicles::collision::damage_direct( veh_self,  here, vp_armor, dmg, type );
-        ccb::domains::vehicles::collision::damage_direct( veh_self,  here, vp_target, overhead ? dmg : dmg - protection, type );
+        ccb::domains::vehicles::collision::damage_direct( veh_self,  here, vp_target,
+                overhead ? dmg : std::max( 0, dmg - protection ), type );
         return damage_dealt;
     }
 }
@@ -271,12 +323,21 @@ void ccb::domains::vehicles::collision::damage_all( vehicle &veh_self,  map &her
         return;
     }
 
+    const double scale = static_cast<double>( std::max( 1, veh_self.grid_scale ) );
+    const double crumple_factor = 1.0 - 0.25 * veh_self.shell_integrity();
+
     for( const vpart_reference &vpr : veh_self.get_all_parts() ) {
         vehicle_part &vp = vpr.part();
         const vpart_info &vpi = vp.info();
-        const int distance = 1 + square_dist( vp.mount, impact );
+        const double dist_m = veh_self.is_subtile()
+                              ? ( std::hypot( static_cast<double>( vp.mount.x() - impact.x() ),
+                                              static_cast<double>( vp.mount.y() - impact.y() ) ) / scale )
+                              : static_cast<double>( square_dist( vp.mount, impact ) );
+        const int distance = 1 + static_cast<int>( std::floor( dist_m ) );
         if( distance > 1 ) {
-            int net_dmg = ccb::sim::random::range( here.world(),  dmg1, dmg2 ) / ( distance * distance );
+            int net_dmg = static_cast<int>( std::lround(
+                                                ( ccb::sim::random::range( here.world(),  dmg1, dmg2 ) * crumple_factor ) /
+                                                ( distance * distance ) ) );
             if( vpi.location != vpart_location_structure || !vpi.has_flag( "PROTRUSION" ) ||
                 vpi.has_flag( "SHOCK_IMMUNE" ) || vpi.has_flag( "SHOCK_RESISTANT" ) ) {
                 if( vpi.has_flag( "SHOCK_IMMUNE" ) ) {
@@ -297,130 +358,149 @@ void ccb::domains::vehicles::collision::damage_all( vehicle &veh_self,  map &her
     }
 }
 
-int ccb::domains::vehicles::collision::break_off( vehicle &veh_self,  map &here, vehicle_part &vp, int dmg )
+namespace
+{
+
+void scatter_broken_part_pieces( vehicle &veh_self, map &here, const vehicle_part &pt,
+                                 const tripoint_bub_ms &pos )
+{
+    for( const item &piece : pt.pieces_for_broken_part( calendar::now( here.world() ) ) ) {
+        // inside the loop, so each piece goes to a different place
+        // TODO: this may spawn items behind a wall
+        const tripoint_bub_ms where = random_entry( here.world(),
+                                      here.points_in_radius( pos, SCATTER_DISTANCE ) );
+        if( !veh_self.magic ) {
+            here.add_item_or_charges( where, piece );
+        }
+    }
+}
+
+void remove_part_on_broken_structure( vehicle &veh_self, map &here, vehicle_part &vp_here,
+                                      const tripoint_bub_ms &pos, const ccb::sim::WorldRuntime *wr,
+                                      RemovePartHandler &handler )
+{
+    const vpart_info &vpi_here = vp_here.info();
+    if( vpi_here.has_flag( "TOW_CABLE" ) ) {
+        add_msg_if_player_sees( wr, pos, m_bad, _( "The %1$s's %2$s is disconnected!" ),
+                                veh_self.name, vp_here.name() );
+        ccb::domains::vehicles::kinematics::invalidate_towing( veh_self, here, true );
+    } else if( vpi_here.has_flag( VPFLAG_POWER_TRANSFER ) ) {
+        add_msg_if_player_sees( wr, pos, m_bad, _( "The %1$s's %2$s is disconnected!" ),
+                                veh_self.name, vp_here.name() );
+        here.add_item_or_charges( pos, ccb::domains::vehicles::topology::part_to_item( veh_self, here,
+                                  vp_here ) );
+        ccb::domains::vehicles::topology::remove_remote_part( veh_self, here, vp_here );
+    } else if( vp_here.is_broken() ) {
+        add_msg_if_player_sees( wr, pos, m_bad, _( "The %1$s's %2$s breaks into pieces!" ),
+                                veh_self.name, vp_here.name() );
+        scatter_broken_part_pieces( veh_self, here, vp_here, pos );
+    } else {
+        add_msg_if_player_sees( wr, pos, m_bad, _( "The %1$s's %2$s is torn off!" ),
+                                veh_self.name, vp_here.name() );
+        if( !veh_self.magic ) {
+            here.add_item_or_charges( pos, ccb::domains::vehicles::topology::part_to_item( veh_self, here,
+                                      vp_here ) );
+        }
+    }
+    ccb::domains::vehicles::topology::remove_part( veh_self, vp_here, handler );
+}
+
+bool part_missing_required_flag( const vehicle &veh_self, const std::vector<int> &parts_here,
+                                 const vpart_info &vpi_here )
+{
+    for( const std::string &flag : vpi_here.get_flags() ) {
+        const std::string &required_flag = json_flag::get( flag ).requires_flag();
+        if( required_flag.empty() ) {
+            continue;
+        }
+        const bool found = std::any_of( parts_here.begin(), parts_here.end(),
+        [&]( const int elem ) {
+            return veh_self.parts[elem].info().has_flag( required_flag );
+        } );
+        if( !found ) {
+            return true;
+        }
+    }
+    return false;
+}
+
+void clear_missing_flag_dependents( vehicle &veh_self, map &here, const tripoint_rel_ms &position,
+                                    const tripoint_bub_ms &pos, RemovePartHandler &handler )
+{
+    const std::vector<int> parts_here = veh_self.parts_at_relative( position, false );
+    for( const int part : parts_here ) {
+        vehicle_part &vp_here = veh_self.parts[part];
+        const vpart_info &vpi_here = vp_here.info();
+        if( !part_missing_required_flag( veh_self, parts_here, vpi_here ) ) {
+            continue;
+        }
+        if( vpi_here.has_flag( "TOW_CABLE" ) ) {
+            ccb::domains::vehicles::kinematics::invalidate_towing( veh_self, here, true );
+        } else {
+            if( vpi_here.has_flag( VPFLAG_POWER_TRANSFER ) ) {
+                ccb::domains::vehicles::topology::remove_remote_part( veh_self, here, vp_here );
+            }
+            here.add_item_or_charges( pos, ccb::domains::vehicles::topology::part_to_item( veh_self, here,
+                                      vp_here ) );
+            ccb::domains::vehicles::topology::remove_part( veh_self, vp_here, handler );
+        }
+    }
+}
+
+} // namespace
+
+int ccb::domains::vehicles::collision::break_off( vehicle &veh_self, map &here, vehicle_part &vp,
+        int dmg )
 {
     const vpart_info &vpi = vp.info();
     /* Already-destroyed part - chance it could be torn off into pieces.
      * Chance increases with damage, and decreases with part max durability
      * (so lights, etc are easily removed; frames and plating not so much) */
-    if( ccb::sim::random::range( here.world(),  0, vpi.durability / 10 ) >= dmg ) {
+    if( ccb::sim::random::range( here.world(), 0, vpi.durability / 10 ) >= dmg ) {
         return dmg;
     }
     const tripoint_bub_ms pos = veh_self.bub_part_pos( here, vp );
     const ccb::sim::WorldRuntime *const wr = here.world() != nullptr ? here.world() :
             veh_self.world();
-    const auto scatter_parts = [&]( const vehicle_part & pt ) {
-        for( const item &piece : pt.pieces_for_broken_part( calendar::now( here.world() ) ) ) {
-            // inside the loop, so each piece goes to a different place
-            // TODO: this may spawn items behind a wall
-            const tripoint_bub_ms where = random_entry( here.world(),  here.points_in_radius( pos,
-                                          SCATTER_DISTANCE ) );
-            // TODO: balance audit, ensure that less pieces are generated than one would need
-            // to build the component (smash a vehicle box that took 10 lumps of steel,
-            // find 12 steel lumps scattered after atom-smashing it with a tree trunk)
-            if( !veh_self.magic ) {
-                here.add_item_or_charges( where, piece );
-            }
-        }
-    };
-    std::unique_ptr < RemovePartHandler > handler_ptr;
-    if( here.is_reality_bubble() ) { // TODO: Refine logic to determine whether it's mapgen or game play.
-        handler_ptr = std::make_unique < DefaultRemovePartHandler > ( here );
+    std::unique_ptr<RemovePartHandler> handler_ptr;
+    if( here.is_reality_bubble() ) {
+        handler_ptr = std::make_unique<DefaultRemovePartHandler>( here );
     } else {
-        handler_ptr = std::make_unique < MapgenRemovePartHandler > ( here );
+        handler_ptr = std::make_unique<MapgenRemovePartHandler>( here );
     }
     if( vpi.location == vpart_location_structure ) {
-        // For structural parts, remove other parts first
         std::vector<int> parts_in_square = veh_self.parts_at_relative( vp.mount_pos3(), true );
         for( int index = parts_in_square.size() - 1; index >= 0; index-- ) {
             vehicle_part &vp_here = veh_self.parts[parts_in_square[index]];
-            const vpart_info &vpi_here = vp_here.info();
-            if( &vp_here == &vp ) {
-                continue; // Ignore the frame being destroyed
-            } else if( vpi_here.has_flag( "TOW_CABLE" ) ) {
-                // Tow cables - remove it in one piece, remove remote part, and remove towing data
-                add_msg_if_player_sees( wr, pos, m_bad, _( "The %1$s's %2$s is disconnected!" ),
-                                        veh_self.name, vp_here.name() );
-                ccb::domains::vehicles::kinematics::invalidate_towing( veh_self,  here, true );
-            } else if( vpi_here.has_flag( VPFLAG_POWER_TRANSFER ) ) {
-                // Electrical cables - remove it in one piece and remove remote part
-                add_msg_if_player_sees( wr, pos, m_bad, _( "The %1$s's %2$s is disconnected!" ),
-                                        veh_self.name, vp_here.name() );
-                here.add_item_or_charges( pos, ccb::domains::vehicles::topology::part_to_item( veh_self,  here, vp_here ) );
-                ccb::domains::vehicles::topology::remove_remote_part( veh_self,  here, vp_here );
-            } else if( vp_here.is_broken() ) {
-                // Tearing off a broken part - break it up
-                add_msg_if_player_sees( wr, pos, m_bad, _( "The %1$s's %2$s breaks into pieces!" ),
-                                        veh_self.name, vp_here.name() );
-                scatter_parts( vp_here );
-            } else {
-                // Intact (but possibly damaged) part - remove it in one piece
-                add_msg_if_player_sees( wr, pos, m_bad, _( "The %1$s's %2$s is torn off!" ),
-                                        veh_self.name, vp_here.name() );
-                if( !veh_self.magic ) {
-                    here.add_item_or_charges( pos, ccb::domains::vehicles::topology::part_to_item( veh_self,  here, vp_here ) );
-                }
+            if( &vp_here != &vp ) {
+                remove_part_on_broken_structure( veh_self, here, vp_here, pos, wr, *handler_ptr );
             }
-            ccb::domains::vehicles::topology::remove_part( veh_self,  vp_here, *handler_ptr );
         }
-        // After clearing the frame, remove it.
         add_msg_if_player_sees( wr, pos, m_bad, _( "The %1$s's %2$s is destroyed!" ), veh_self.name,
                                 vp.name() );
-        scatter_parts( vp );
-        ccb::domains::vehicles::topology::remove_part( veh_self,  vp, *handler_ptr );
-        ccb::domains::vehicles::topology::find_and_split_vehicles( veh_self,  here, { veh_self.index_of_part( &vp, /* include_removed = */ true ) } );
+        scatter_broken_part_pieces( veh_self, here, vp, pos );
+        ccb::domains::vehicles::topology::remove_part( veh_self, vp, *handler_ptr );
+        ccb::domains::vehicles::topology::find_and_split_vehicles(
+            veh_self, here, { veh_self.index_of_part( &vp, /* include_removed = */ true ) } );
     } else {
         if( vpi.has_flag( "TOW_CABLE" ) ) {
-            // Tow cables - remove it in one piece, remove remote part, and remove towing data
             add_msg_if_player_sees( wr, pos, m_bad, _( "The %1$s's %2$s is disconnected!" ),
                                     veh_self.name, vp.name() );
-            ccb::domains::vehicles::kinematics::invalidate_towing( veh_self,  here, true );
+            ccb::domains::vehicles::kinematics::invalidate_towing( veh_self, here, true );
         } else if( vpi.has_flag( VPFLAG_POWER_TRANSFER ) ) {
-            // Electrical cables - remove it in one piece and remove remote part
             add_msg_if_player_sees( wr, pos, m_bad, _( "The %1$s's %2$s is disconnected!" ),
                                     veh_self.name, vp.name() );
-            here.add_item_or_charges( pos, ccb::domains::vehicles::topology::part_to_item( veh_self,  here, vp ) );
-            ccb::domains::vehicles::topology::remove_remote_part( veh_self,  here, vp );
+            here.add_item_or_charges( pos, ccb::domains::vehicles::topology::part_to_item( veh_self, here, vp ) );
+            ccb::domains::vehicles::topology::remove_remote_part( veh_self, here, vp );
         } else {
-            //Just break it off
             add_msg_if_player_sees( wr, pos, m_bad, _( "The %1$s's %2$s is destroyed!" ),
                                     veh_self.name, vp.name() );
-            scatter_parts( vp );
+            scatter_broken_part_pieces( veh_self, here, vp, pos );
         }
         const tripoint_rel_ms position = vp.mount_pos3();
-        ccb::domains::vehicles::topology::remove_part( veh_self,  vp, *handler_ptr );
-
-        // remove parts for which required flags are not present anymore
+        ccb::domains::vehicles::topology::remove_part( veh_self, vp, *handler_ptr );
         if( !vpi.get_flags().empty() ) {
-            const std::vector < int > parts_here = veh_self.parts_at_relative( position, false );
-            for( const int part : parts_here ) {
-                vehicle_part &vp_here = veh_self.parts[part];
-                const vpart_info &vpi_here = vp_here.info();
-                bool remove = false;
-                for( const std::string &flag : vpi_here.get_flags() ) {
-                    const std::string &required_flag = json_flag::get( flag ).requires_flag();
-                    if( !required_flag.empty() ) {
-                        remove = true;
-                        for( const int elem : parts_here ) {
-                            if( veh_self.parts[elem].info().has_flag( required_flag ) ) {
-                                remove = false;
-                                continue;
-                            }
-                        }
-                    }
-                }
-                if( remove ) {
-                    if( vpi_here.has_flag( "TOW_CABLE" ) ) {
-                        ccb::domains::vehicles::kinematics::invalidate_towing( veh_self,  here, true );
-                    } else {
-                        if( vpi_here.has_flag( VPFLAG_POWER_TRANSFER ) ) {
-                            ccb::domains::vehicles::topology::remove_remote_part( veh_self,  here, vp_here );
-                        }
-                        here.add_item_or_charges( pos, ccb::domains::vehicles::topology::part_to_item( veh_self,  here, vp_here ) );
-                        ccb::domains::vehicles::topology::remove_part( veh_self,  vp_here, *handler_ptr );
-                    }
-                }
-            }
+            clear_missing_flag_dependents( veh_self, here, position, pos, *handler_ptr );
         }
     }
 

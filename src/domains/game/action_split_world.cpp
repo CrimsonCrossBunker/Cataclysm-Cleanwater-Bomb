@@ -27,6 +27,7 @@
 #include "domains/combat/sling.h"
 #include "domains/systems/translations.h"
 #include "domains/systems/type_id.h"
+#include "domains/vehicles/vehicle.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/character/char_crafting_ops.h"
 #include "domains/character/char_progression_social_ops.h"
@@ -88,9 +89,33 @@ bool can_butcher_at( map &here, const tripoint_bub_ms &p )
     return has_corpse || has_item;
 }
 
+bool can_open_or_close_at( map &here, Character &u, const tripoint_bub_ms &p,
+                           const tripoint_bub_ms &player_pos, const bool open )
+{
+    const optional_vpart_position vp = here.veh_at( p );
+    if( vp ) {
+        const bool outside = veh_pointer_or_null( here.veh_at( player_pos ) ) != &vp->vehicle();
+        const int part = open
+                         ? vp->vehicle().next_part_to_open( vp->part_index(), outside )
+                         : vp->vehicle().next_part_to_close( vp->part_index(), outside );
+        if( part >= 0 ) {
+            return true;
+        }
+    }
+    const bool inside = !here.is_outside( player_pos );
+    const bool terrain_ok = open ? here.open_door( u, p, inside, true )
+                                 : here.close_door( p, inside, true );
+    if( terrain_ok ) {
+        return true;
+    }
+    const optional_vpart_position vp_player = here.veh_at( player_pos );
+    return vp_player && vp_player->vehicle().is_subtile() &&
+           vp_player->vehicle().find_directional_door_part( u, p.xy() - player_pos.xy(), open ) >= 0;
+}
+
 bool can_move_vertical_at( const map &here, const tripoint_bub_ms &p, int movez )
 {
-    if( p.z() + movez < -OVERMAP_DEPTH || p.z() + movez > OVERMAP_HEIGHT ) {
+    if( !here.inbounds_z( p.z() + movez ) ) {
         return false;
     }
     if( const optional_vpart_position vp = here.veh_at( p );
@@ -176,14 +201,9 @@ bool can_interact_at( action_id action, map &here, const tripoint_bub_ms &p )
     tripoint_bub_ms player_pos = u.pos_bub();
     switch( action ) {
         case ACTION_OPEN:
-            return here.open_door( u, p, !here.is_outside( player_pos ), true );
-        case ACTION_CLOSE: {
-            const optional_vpart_position vp = here.veh_at( p );
-            return ( vp &&
-                     ccb::domains::vehicles::interaction::next_part_to_close( vp->vehicle(),  vp->part_index(),
-                             veh_pointer_or_null( here.veh_at( player_pos ) ) != &vp->vehicle() ) >= 0 ) ||
-                   here.close_door( p, !here.is_outside( player_pos ), true );
-        }
+            return can_open_or_close_at( here, u, p, player_pos, true );
+        case ACTION_CLOSE:
+            return can_open_or_close_at( here, u, p, player_pos, false );
         case ACTION_BUTCHER:
             return can_butcher_at( here, p );
         case ACTION_MOVE_UP:

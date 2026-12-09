@@ -95,12 +95,15 @@ void cata_tiles::on_options_changed()
     minimap->set_settings( settings );
 }
 
-void cata_tiles::init_draw_cursor( const tripoint_bub_ms &p )
+void cata_tiles::init_draw_cursor( const tripoint_bub_ms &p, const std::optional<point> subtile )
 {
     do_draw_cursor = true;
     cursors.emplace_back( p );
+    if( subtile ) {
+        cursor_subtiles[p] = *subtile;
+    }
     // the 3D terrain view replaces cata_tiles::draw, so forward cursors to it
-    render3d::push_cursor( p, false );
+    render3d::push_cursor( p, false, subtile );
 }
 
 void cata_tiles::init_draw_highlight( const tripoint_bub_ms &p )

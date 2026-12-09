@@ -64,7 +64,7 @@ ccb.content.define_mapgen {
             " $____________________$ ",
             " $_#OOO##+#_____yy__yy$ ",
             " $_#sssVv.#OOO#_y____y$ ",
-            " $_#§.....#...#_y____y$ ",
+            " $_#§..RR.#...#_y____y$ ",
             " $_#......#.d.#_______$ ",
             " $_#Fttc..+.dh#_______$ ",
             " $_#####..#.d.#_______$ ",
@@ -95,6 +95,7 @@ ccb.content.define_mapgen {
             L = { group = "oa_ig_cd_lockers", chance = 70, repetitions = { 1, 4 } },
             F = { group = "SUS_fridge_breakroom", chance = 90 },
             T = { group = "SUS_toilet", chance = 50 },
+            R = { group = "automotive_tires_stock", chance = 85, repetitions = { 2, 4 } },
         },
         item_group_placements = { { group = "oa_ig_cd_fuel", chance = 30, x = 6, y = 19 } },
         item_placements = {
@@ -130,6 +131,7 @@ ccb.content.define_mapgen {
             h = "f_chair",
             T = "f_toilet",
             s = "f_sofa",
+            R = "f_rack",
         },
     },
 }

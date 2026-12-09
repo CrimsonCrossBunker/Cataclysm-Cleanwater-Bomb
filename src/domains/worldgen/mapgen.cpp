@@ -506,6 +506,7 @@ void ccb::domains::maps::draw_map( map &map_self,  mapgendata &dat )
     resolve_regional_terrain_and_furniture( dat );
     north_america::place_native_vegetation( dat );
     north_america::place_native_soil( dat );
+    map_self.try_place_keys_for_house_area( dat.pos() );
 }
 
 void debug_palettes::debug_view_all_palettes()

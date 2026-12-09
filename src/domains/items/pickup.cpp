@@ -335,6 +335,61 @@ static bool finalize_picked_up_item( Character &player_character, map &here, ite
     return true;
 }
 
+static bool is_locked_vehicle_cargo_pickup( Character &player_character, map &here,
+        const item_location &loc, Pickup::interaction prompts )
+{
+    if( loc.where() != item_location::type::vehicle ) {
+        return false;
+    }
+    const tripoint_bub_ms vpos = loc.pos_bub( here );
+    const optional_vpart_position ovp = here.veh_at( vpos );
+    if( !ovp || !ovp->vehicle().is_tile_cargo_locked_from( here, vpos, &player_character ) ) {
+        return false;
+    }
+    if( prompts == Pickup::interaction::interactive ) {
+        player_character.add_msg_if_player( m_info, _( "That compartment is locked." ) );
+    }
+    return true;
+}
+
+static bool stash_picked_up_item( Character &player_character, const character_action_guard &lifetime,
+                                  const safe_reference<map> &context, item_location &loc, item &newit,
+                                  item &it, PickupMap &mapPickup, bool &stash_successful,
+                                  Pickup::pick_info &info, bool &picked_up )
+{
+    int last_charges = newit.charges;
+    ret_val<item_location> ret = ccb::domains::character::i_add_or_fill( player_character, newit, true,
+                                 nullptr, &it, /*allow_drop=*/false, /*allow_wield=*/false, false );
+    if( !lifetime || !context || !loc ) {
+        stash_successful = false;
+        return false;
+    }
+    item_location added_it = ret.value();
+    if( ret.success() ) {
+        craft_relocated( added_it );
+        if( added_it == item_location::nowhere ) {
+            newit.charges = last_charges - newit.charges;
+            if( newit.charges != 0 ) {
+                auto &entry = mapPickup[newit.tname()];
+                entry.second += newit.charges;
+                entry.first = newit;
+                picked_up = true;
+            }
+        } else if( &*added_it == &it ) {
+            it.charges = last_charges;
+        } else {
+            auto &entry = mapPickup[newit.tname()];
+            entry.second += newit.count();
+            entry.first = newit;
+            picked_up = true;
+        }
+    }
+    if( picked_up ) {
+        info.set_dst( added_it );
+    }
+    return true;
+}
+
 // Returns false if pickup caused a prompt and the player selected to cancel pickup
 static bool pick_one_up( Character &player_character, item_location &loc, int quantity,
                          bool &got_water, bool &got_gas,
@@ -356,6 +411,9 @@ static bool pick_one_up( Character &player_character, item_location &loc, int qu
     // We already checked in do_pickup if this was a nullptr
     // Make copies so the original remains untouched if we bail out
     item_location newloc = loc;
+    if( is_locked_vehicle_cargo_pickup( player_character, here, newloc, prompts ) ) {
+        return true;
+    }
     //original item reference
     item &it = *newloc.get_item();
     //new item (copy)
@@ -418,44 +476,12 @@ static bool pick_one_up( Character &player_character, item_location &loc, int qu
                 newit.invlet = invlet;
             }
             [[fallthrough]];
-        case STASH: {
-            int last_charges = newit.charges;
-            ret_val<item_location> ret = ccb::domains::character::i_add_or_fill( player_character, newit, true,
-                                         nullptr, &it, /*allow_drop=*/false, /*allow_wield=*/false, false );
-            if( !lifetime || !context || !loc ) {
-                stash_successful = false;
+        case STASH:
+            if( !stash_picked_up_item( player_character, lifetime, context, loc, newit, it,
+                                       mapPickup, stash_successful, info, picked_up ) ) {
                 return false;
             }
-            item_location added_it = ret.value();
-            if( ret.success() ) {
-                craft_relocated( added_it );
-                if( added_it == item_location::nowhere ) {
-                    newit.charges = last_charges - newit.charges;
-                    // Don't call on_pickup on this local copy -- the real items
-                    // already got it via add_stash -> fill_with (#85439).
-                    if( newit.charges != 0 ) {
-                        auto &entry = mapPickup[newit.tname()];
-                        entry.second += newit.charges;
-                        entry.first = newit;
-                        picked_up = true;
-                    }
-                } else if( &*added_it == &it ) {
-                    // merged to the original stack, restore original charges
-                    it.charges = last_charges;
-                } else {
-                    // successfully added
-                    auto &entry = mapPickup[newit.tname()];
-                    entry.second += newit.count();
-                    entry.first = newit;
-                    picked_up = true;
-                }
-            }
-            if( picked_up ) {
-                // Update info
-                info.set_dst( added_it );
-            }
             break;
-        }
     }
 
     if( !lifetime || !context || !loc ) {

@@ -5,6 +5,7 @@
 #if defined(TILES)
 
 #include <optional>
+#include <utility>
 
 #include "domains/map/coords_fwd.h"
 #include "domains/map/point.h"
@@ -57,11 +58,13 @@ bool mouse_captured();
 // level's ground plane. Also remembers the pixel as the hover position for the
 // next frame's preselection box. Nullopt before the first frame / ray misses.
 std::optional<tripoint_bub_ms> screen_to_tile( const point &logical_pixel );
+std::optional<std::pair<tripoint_bub_ms, point>> screen_to_subtile( const point &logical_pixel );
 
 // Game-driven cursors (targeting, construction, zones): cata_tiles forwards
 // init_draw_cursor/init_draw_highlight here; consumed and cleared by the next
 // draw_terrain_window call.
-void push_cursor( const tripoint_bub_ms &p, bool highlight );
+void push_cursor( const tripoint_bub_ms &p, bool highlight,
+                  std::optional<point> subtile = std::nullopt );
 
 // Remaps one compass step between the screen frame (north = up on screen,
 // east = screen right, what the movement keys name) and the map frame for

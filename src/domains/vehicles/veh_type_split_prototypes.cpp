@@ -5,8 +5,10 @@
 #include "domains/systems/memory_fast.h"
 #include "domains/map/point.h"
 #include "domains/systems/translation.h"
+#include <cmath>
 #include <cstddef>
 #include <iterator>
+#include <limits>
 #include <list>
 #include <memory>
 #include <unordered_map>
@@ -117,6 +119,10 @@ struct veh_proto_part_def_reader : generic_typed_reader<veh_proto_part_def_reade
         ret.variant = variant;
         ret.pos = pos;
 
+        ret.direction = jo.get_float( "direction", 0 );
+        if( !std::isfinite( ret.direction ) || ret.direction < 0 || ret.direction >= 360 ) {
+            jo.throw_error_at( "direction", "Part direction must be finite and in [0, 360)." );
+        }
         optional( jo, false, "ammo", ret.with_ammo, numeric_bound_reader{0, 100}, 0 );
         optional( jo, false, "ammo_types", ret.ammo_types, string_id_reader<itype> {} );
         optional( jo, false, "ammo_qty", ret.ammo_qty, { -1, -1 } );
@@ -171,6 +177,7 @@ void vehicle_prototype::load( const JsonObject &jo, std::string_view )
 {
     vgroups[vgroup_id( id.str() )].add_vehicle( id, 100 );
     optional( jo, was_loaded, "name", name );
+    ccb::internal::veh_type_split::load_prototype_powertrain_fields( jo, *this, was_loaded );
 
     if( jo.has_member( "blueprint" ) ) {
         // currently unused, read to suppress unvisited members warning
@@ -193,6 +200,8 @@ void vehicle_prototype::load( const JsonObject &jo, std::string_view )
         // gross
         parts.insert( parts.end(), tmp.begin(), tmp.end() );
     }
+
+    ccb::internal::veh_type_split::apply_prototype_part_replacements( jo, *this );
 
     optional( jo, was_loaded, "items", item_spawns );
     optional( jo, was_loaded, "zones", zone_defs, json_read_reader<zone_def> {} );
@@ -222,6 +231,11 @@ void write_vehicle_prototype_parts(
         std::string name_with_variant = vpi.id.str() + "#" + vp.variant;
         json.write( name_with_variant );
     };
+    auto write_selectable_direction = [&json]( const vehicle_part & vp ) {
+        if( vp.info().has_flag( "SELECTABLE_ORIENTATION" ) ) {
+            json.member( "direction", units::to_degrees( vp.direction ) );
+        }
+    };
     for( const auto &vp_pos : vp_map ) {
         json.start_object();
         json.member( "x", vp_pos.first.x() );
@@ -237,6 +251,7 @@ void write_vehicle_prototype_parts(
                 json.start_object();
                 json.member( "part" );
                 print_vp_with_variant( *vp );
+                write_selectable_direction( *vp );
                 json.member( "fuel", vp->ammo_current().str() );
                 json.end_object();
                 continue;
@@ -244,6 +259,7 @@ void write_vehicle_prototype_parts(
                 json.start_object();
                 json.member( "part" );
                 print_vp_with_variant( *vp );
+                write_selectable_direction( *vp );
                 json.member( "ammo", 100 );
                 json.member( "ammo_types", vp->ammo_current().str() );
                 json.member( "ammo_qty" );
@@ -258,12 +274,19 @@ void write_vehicle_prototype_parts(
                 json.start_object();
                 json.member( "part" );
                 print_vp_with_variant( *vp );
+                write_selectable_direction( *vp );
                 json.member( "tools" );
                 json.start_array();
                 for( const item &it : veh.get_tools( *vp ) ) {
                     json.write_as_string( it.typeId().str() );
                 }
                 json.end_array();
+                json.end_object();
+            } else if( vp->info().has_flag( "SELECTABLE_ORIENTATION" ) ) {
+                json.start_object();
+                json.member( "part" );
+                print_vp_with_variant( *vp );
+                write_selectable_direction( *vp );
                 json.end_object();
             } else {
                 print_vp_with_variant( *vp );
@@ -337,9 +360,16 @@ void vehicle_prototype::save_vehicle_as_prototype( const vehicle &veh,
     json.member( "id", "/TO_BE_REPLACED/" );
     json.member( "type", "vehicle" );
     json.member( "name", "/TO_BE_REPLACED/" );
+    if( veh.grid_scale != 1 ) {
+        json.member( "grid_scale", veh.grid_scale );
+    }
+    if( veh.chassis_ballast_mass > 0_gram ) {
+        json.member( "curb_mass", string_format( "%d kg",
+                     static_cast<int>( std::lround( units::to_kilogram( veh.unloaded_mass() ) ) ) ) );
+    }
     std::map<tripoint_rel_ms, std::list<const vehicle_part *>> vp_map;
-    int mount_min_y = 123;
-    int mount_max_y = -123;
+    int mount_min_y = std::numeric_limits<int>::max();
+    int mount_max_y = std::numeric_limits<int>::min();
     // Form a map of existing real parts
     // get_all_parts() gets all non-fake parts
     // The parts are already in installation order
@@ -410,6 +440,7 @@ bool install_prototype_part_on_blueprint( map &here, vehicle_prototype &proto, v
     } else {
         vehicle_part &vp = blueprint.part( part_idx );
         const vpart_info &vpi = vp.info();
+        vp.direction = units::from_degrees( pt.direction );
 
         // try variant, if variant invalid default to first one
         cata_assert( !vpi.variants.empty() );
@@ -504,6 +535,8 @@ void vehicles::finalize_prototypes()
     vehicle_prototype_factory.finalize();
     for( const vehicle_prototype &const_proto : vehicles::get_all_prototypes() ) {
         vehicle_prototype &proto = const_cast<vehicle_prototype &>( const_proto );
+        // Saved vehicles bypass prototype fitting and retain their original parts and mounts.
+        ccb::internal::veh_type_split::fit_prototype_perimeter_panels( proto );
         std::unordered_set<tripoint_rel_ms> cargo_spots;
 
         // Calling the constructor with empty vproto_id as parameter
@@ -512,9 +545,15 @@ void vehicles::finalize_prototypes()
         vehicle &blueprint = *proto.blueprint;
         blueprint.type = proto.id;
         blueprint.name = proto.name.translated();
+        blueprint.grid_scale = proto.grid_scale;
 
+        const ccb::internal::veh_type_split::prototype_axle_metrics axles =
+            ccb::internal::veh_type_split::collect_prototype_axle_metrics( proto );
         blueprint.suspend_refresh();
-        for( vehicle_prototype::part_def &pt : proto.parts ) {
+        for( vehicle_prototype::part_def &authored : proto.parts ) {
+            std::optional<vehicle_prototype::part_def> fitted =
+                ccb::internal::veh_type_split::resolve_fitted_prototype_part( proto, axles, authored );
+            vehicle_prototype::part_def &pt = fitted ? *fitted : authored;
             if( !install_prototype_part_on_blueprint( here, proto, blueprint, pt ) ) {
                 continue;
             }
@@ -525,6 +564,12 @@ void vehicles::finalize_prototypes()
             }
         }
         blueprint.enable_refresh();
+        if( !proto.drive_layout.empty() ) {
+            blueprint.configure_driveline( here, proto.drive_layout, proto.engine_orientation,
+                                           proto.gear_selector );
+        }
+        blueprint.configure_exhaust( here );
+        blueprint.init_chassis_ballast( proto.target_curb_mass );
 
         for( vehicle_item_spawn &i : proto.item_spawns ) {
             if( cargo_spots.count( tripoint_rel_ms( i.pos, i.mount_level ) ) == 0 ) {

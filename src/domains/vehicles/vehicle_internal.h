@@ -26,6 +26,8 @@ namespace ccb::sim
 class WorldRuntime;
 } // namespace ccb::sim
 
+class map;
+
 namespace ccb::internal::vehicle_split
 {
 
@@ -40,11 +42,15 @@ extern const itype_id fuel_type_muscle;
 extern const itype_id fuel_type_wind;
 extern const itype_id itype_battery;
 extern const vpart_location_id vpart_location_on_roof;
+extern const vpart_location_id vpart_location_shell;
 extern const vpart_location_id vpart_location_structure;
 extern const vproto_id vehicle_prototype_none;
 extern const std::string flag_APPLIANCE;
 extern const std::string flag_WIRING;
 extern const translation power_grid_name;
+
+void apply_init_window_wear( vehicle &veh, const ccb::sim::WorldRuntime *wr );
+void apply_init_door_locks( vehicle &veh, map &placed_on, bool had_no_key );
 
 inline constexpr std::array<tripoint, 6> vehicle_structure_neighbors = {{
         tripoint( 1, 0, 0 ), tripoint( -1, 0, 0 ), tripoint( 0, 1, 0 ),

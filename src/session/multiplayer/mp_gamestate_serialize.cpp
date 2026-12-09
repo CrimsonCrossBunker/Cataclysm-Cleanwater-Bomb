@@ -399,7 +399,11 @@ std::string serialize_vehicles_state( const ccb::sim::WorldRuntime &rt,
                          + ",\"face\":" + std::to_string( face_deg )
                          + ",\"turn_dir\":" + std::to_string( turn_dir_deg )
                          + ",\"vel\":" + std::to_string( v->velocity )
-                         + ",\"cruise\":" + std::to_string( v->cruise_velocity );
+                         + ",\"cruise\":" + std::to_string( v->cruise_velocity )
+                         + ",\"gear\":" + std::to_string( v->transmission_gear )
+                         + ",\"manual_shift\":" + ( v->is_manual_transmission() ? "true" : "false" )
+                         + ",\"engine_load\":" + std::to_string( v->engine_load )
+                         + ",\"last_shift\":" + std::to_string( to_turn<int>( v->last_transmission_shift ) );
         vehicles_json += R"(,"name":")";
         vehicles_json += vname_escaped;
         vehicles_json += R"(","parts":)";

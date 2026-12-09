@@ -1,6 +1,7 @@
 #include "sim/world/world_runtime.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <limits>
 #include <utility>
 
@@ -204,9 +205,19 @@ void WorldRuntime::observe_construction_uid( const std::int64_t uid ) noexcept
     observe_atomic_uid( next_construction_uid_, uid );
 }
 
+std::int64_t WorldRuntime::next_item_uid() const noexcept
+{
+    return next_item_uid_.load( std::memory_order_relaxed );
+}
+
 void WorldRuntime::set_next_item_uid( const std::int64_t uid ) noexcept
 {
     next_item_uid_.store( uid > 0 ? uid : 1, std::memory_order_relaxed );
+}
+
+std::int64_t WorldRuntime::next_monster_uid() const noexcept
+{
+    return next_monster_uid_.load( std::memory_order_relaxed );
 }
 
 void WorldRuntime::set_next_monster_uid( const std::int64_t uid ) noexcept
@@ -214,9 +225,19 @@ void WorldRuntime::set_next_monster_uid( const std::int64_t uid ) noexcept
     next_monster_uid_.store( uid > 0 ? uid : 1, std::memory_order_relaxed );
 }
 
+std::int64_t WorldRuntime::next_vehicle_uid() const noexcept
+{
+    return next_vehicle_uid_.load( std::memory_order_relaxed );
+}
+
 void WorldRuntime::set_next_vehicle_uid( const std::int64_t uid ) noexcept
 {
     next_vehicle_uid_.store( uid > 0 ? uid : 1, std::memory_order_relaxed );
+}
+
+std::int64_t WorldRuntime::next_construction_uid() const noexcept
+{
+    return next_construction_uid_.load( std::memory_order_relaxed );
 }
 
 void WorldRuntime::set_next_construction_uid( const std::int64_t uid ) noexcept
@@ -230,6 +251,15 @@ void WorldRuntime::reset_uids() noexcept
     next_monster_uid_.store( 1, std::memory_order_relaxed );
     next_vehicle_uid_.store( 1, std::memory_order_relaxed );
     next_construction_uid_.store( 1, std::memory_order_relaxed );
+}
+
+std::shared_ptr<void> &WorldRuntime::domain_slot( const WorldDomainSlot slot ) const noexcept
+{
+    const std::size_t index = static_cast<std::size_t>( slot );
+    if( index >= domain_slots_.size() ) {
+        std::abort();
+    }
+    return domain_slots_[index];
 }
 
 } // namespace ccb::sim

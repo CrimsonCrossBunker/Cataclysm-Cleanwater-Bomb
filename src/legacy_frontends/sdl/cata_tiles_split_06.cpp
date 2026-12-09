@@ -36,18 +36,32 @@ namespace
 {
 
 int pick_rotation_for_sprite( const std::vector<int> &spritelist, const bool rota_fg,
-                              const int rota, bool &rotate_sprite )
+                              const int rota, const bool allow_subtile_angle,
+                              bool &rotate_sprite )
 {
-    if( !rota_fg && spritelist.size() == 1 ) {
-        rotate_sprite = false;
-        return 0;
-    }
     if( spritelist.size() == 1 ) {
-        rotate_sprite = true;
+        rotate_sprite = rota_fg || allow_subtile_angle;
         return 0;
     }
-    rotate_sprite = false;
+    rotate_sprite = allow_subtile_angle;
     return rota % spritelist.size();
+}
+
+void record_sprite_bounds_and_tint(
+    const sprite_geometry_result &geometry, const SDL_Rect &destination,
+    const int sprite_index, const CataFlipMode render_flip, const float opacity,
+    sprite_screen_bounds *const cur_bounds,
+    std::vector<tint_sprite_record> *const cur_tint_sprites )
+{
+    if( cur_bounds && geometry.opaque_bounds ) {
+        const sprite_rectangle &bounds = *geometry.opaque_bounds;
+        cur_bounds->expand( bounds.origin.x, bounds.origin.y, bounds.size.x, bounds.size.y );
+    }
+    if( cur_tint_sprites ) {
+        cur_tint_sprites->push_back( { sprite_index,
+            { destination.x, destination.y, destination.w, destination.h },
+            geometry.angle, static_cast<int>( render_flip ), opacity } );
+    }
 }
 
 const texture *apply_color_grading_with_guard( const SDL_Renderer_Ptr &renderer,
@@ -228,8 +242,11 @@ bool cata_tiles::draw_sprite_at(
         return true;
     }
 
+    const bool allow_subtile_angle = !is_isometric() && pending_part_exact_angle_deg_.has_value() &&
+                                     rp.tint.has_value() == pending_part_tint_.has_value();
     bool rotate_sprite = false;
-    const int sprite_num = pick_rotation_for_sprite( *picked, rota_fg, rota, rotate_sprite );
+    const int sprite_num = pick_rotation_for_sprite( *picked, rota_fg, rota,
+                           allow_subtile_angle, rotate_sprite );
     const int sprite_index = ( *picked )[sprite_num];
 
     std::optional<sprite_command_frame> direct_frame;
@@ -280,10 +297,12 @@ bool cata_tiles::draw_sprite_at(
     int height = 0;
     std::tie( width, height ) = sprite_tex->dimension();
 
-    const sprite_geometry_input geometry_input = build_sprite_geometry_input(
-                p, sprite_tex, tile, tileset_ptr, tile_width, tile_height, width, height, offset,
-                height_3d, retract, rotate_sprite, rota, is_isometric(), allow_diagonal_rota,
-                m_cur_bounds != nullptr );
+    sprite_geometry_input geometry_input = build_sprite_geometry_input(
+            p, sprite_tex, tile, tileset_ptr, tile_width, tile_height, width, height, offset,
+            height_3d, retract, rotate_sprite, rota, is_isometric(), allow_diagonal_rota,
+            m_cur_bounds != nullptr );
+    apply_subtile_sprite_geometry( tile, static_cast<int>( picked->size() ), sprite_num,
+                                   rotate_sprite, geometry_input );
     sprite_draw_command command{ *ticket, sprite_index,
                                  prepare_sprite_geometry( geometry_input ), tile.height_3d, std::nullopt };
     const sprite_geometry_result &geometry = command.geometry;
@@ -297,15 +316,8 @@ bool cata_tiles::draw_sprite_at(
             ? smooth_lighting::quarter_turn::clockwise
             : geometry.angle == -90.0 ? smooth_lighting::quarter_turn::counterclockwise
             : smooth_lighting::quarter_turn::none;
-    if( geometry.opaque_bounds ) {
-        const sprite_rectangle &bounds = *geometry.opaque_bounds;
-        m_cur_bounds->expand( bounds.origin.x, bounds.origin.y, bounds.size.x, bounds.size.y );
-    }
-    if( m_cur_tint_sprites ) {
-        m_cur_tint_sprites->push_back( { sprite_index,
-            { destination.x, destination.y, destination.w, destination.h },
-            geometry.angle, static_cast<int>( render_flip ), opacity } );
-    }
+    record_sprite_bounds_and_tint( geometry, destination, sprite_index, render_flip, opacity,
+                                   m_cur_bounds, m_cur_tint_sprites );
 
     apply_sprite_lighting_command( tile, rp, sprite_tex, p, destination, render_turn, render_flip,
                                    width, height, retract, height_3d, offset, variant,
@@ -336,10 +348,14 @@ bool cata_tiles::draw_tile_at(
     const point &offset, bool allow_diagonal_rota )
 {
     int fake_int = height_3d;
-    draw_sprite_at( tile, tile.bg, p, loc_rand, /*fg:*/ false, rota, rp,
-                    retract, fake_int, offset, allow_diagonal_rota );
-    draw_sprite_at( tile, tile.fg, p, loc_rand, /*fg:*/ true, rota, rp,
-                    retract, height_3d, offset, allow_diagonal_rota );
+    if( pending_subtile_vpart_pass_ != subtile_vpart_pass::foreground ) {
+        draw_sprite_at( tile, tile.bg, p, loc_rand, /*fg:*/ false, rota, rp,
+                        retract, fake_int, offset, allow_diagonal_rota );
+    }
+    if( pending_subtile_vpart_pass_ != subtile_vpart_pass::background ) {
+        draw_sprite_at( tile, tile.fg, p, loc_rand, /*fg:*/ true, rota, rp,
+                        retract, height_3d, offset, allow_diagonal_rota );
+    }
     return true;
 }
 

@@ -168,8 +168,9 @@ int vehicle::avail_linkable_part( const tripoint_rel_ms &pt, bool to_ports ) con
     const std::string link_flag = to_ports ? "CABLE_PORTS" : "BATTERY";
     for( const int p : parts_at_relative( pt, /* use_cache = */ false ) ) {
         const vehicle_part &vp_here = this->part( p );
-        if( !vp_here.is_broken() &&
-            ( vp_here.info().has_flag( "APPLIANCE" ) || vp_here.info().has_flag( link_flag ) ) ) {
+        const vpart_info &info = vp_here.info();
+        if( !vp_here.is_broken() && !info.has_flag( "NO_POWER_CONNECTION" ) &&
+            ( info.has_flag( "APPLIANCE" ) || info.has_flag( link_flag ) ) ) {
             return p;
         }
     }
@@ -261,34 +262,43 @@ std::vector<vehicle_part *> vehicle::get_parts_at( const tripoint_abs_ms &pos,
     return res;
 }
 
-int ccb::domains::vehicles::interaction::next_part_to_close( const vehicle &veh_self,  int p, bool outside )
+int ccb::domains::vehicles::interaction::next_part_to_close( const vehicle &veh_self, int p,
+        bool outside, bool include_hood )
 {
-    std::vector<int> parts_here = veh_self.parts_at_relative( veh_self.parts[p].mount_pos3(), true, true );
+    const std::vector<int> parts_here = veh_self.is_subtile()
+                                        ? veh_self.parts_at_world_tile( veh_self.parts[p].precalc[0] )
+                                        : veh_self.parts_at_relative( veh_self.parts[p].mount_pos3(), true, true );
 
     // We want reverse, since we close the innermost thing first (door), and then the outermost thing (curtains)
-    for( std::vector<int>::reverse_iterator part_it = parts_here.rbegin();
+    for( std::vector<int>::const_reverse_iterator part_it = parts_here.rbegin();
          part_it != parts_here.rend();
          ++part_it ) {
         const vehicle_part &vp = veh_self.part( *part_it );
         const vpart_info &vpi = vp.info();
-        if( vpi.has_flag( VPFLAG_OPENABLE ) && vp.is_available() && vp.open == 1
-            && ( !outside || !vpi.has_flag( "OPENCLOSE_INSIDE" ) ) ) {
+        if( vpi.has_flag( VPFLAG_OPENABLE ) && !vpi.has_flag( "CABIN_WINDOW" ) &&
+            ( include_hood || !vpi.has_flag( "ENGINE_HOOD" ) ) &&
+            vp.is_available() && vp.open == 1 &&
+            ( !outside || !vpi.has_flag( "OPENCLOSE_INSIDE" ) ) ) {
             return *part_it;
         }
     }
     return -1;
 }
 
-int ccb::domains::vehicles::interaction::next_part_to_open( const vehicle &veh_self,  int p, bool outside )
+int ccb::domains::vehicles::interaction::next_part_to_open( const vehicle &veh_self, int p,
+        bool outside, bool include_hood )
 {
-    const bool has_lock = ccb::domains::vehicles::interaction::part_has_lock( veh_self,  p );
+    const std::vector<int> parts_here = veh_self.is_subtile()
+                                        ? veh_self.parts_at_world_tile( veh_self.parts[p].precalc[0] )
+                                        : veh_self.parts_at_relative( veh_self.parts[p].mount_pos3(), true, true );
     // We want forwards, since we open the outermost thing first (curtains), and then the innermost thing (door)
-
-    for( const int elem : veh_self.parts_at_relative( veh_self.parts[p].mount_pos3(), true, true ) ) {
+    for( const int elem : parts_here ) {
         const vehicle_part &vp = veh_self.part( elem );
         const vpart_info &vpi = vp.info();
-        if( vpi.has_flag( VPFLAG_OPENABLE ) && vp.is_available() && vp.open == 0 &&
-            !( vp.locked && has_lock ) &&
+        if( vpi.has_flag( VPFLAG_OPENABLE ) && !vpi.has_flag( "CABIN_WINDOW" ) &&
+            ( include_hood || !vpi.has_flag( "ENGINE_HOOD" ) ) &&
+            vp.is_available() && vp.open == 0 &&
+            !( vp.locked && ccb::domains::vehicles::interaction::part_has_lock( veh_self, elem ) ) &&
             ( !outside || !vpi.has_flag( "OPENCLOSE_INSIDE" ) ) ) {
             return elem;
         }
@@ -296,25 +306,38 @@ int ccb::domains::vehicles::interaction::next_part_to_open( const vehicle &veh_s
     return -1;
 }
 
-bool ccb::domains::vehicles::interaction::part_has_lock( const vehicle &veh_self,  int p )
+bool ccb::domains::vehicles::interaction::part_has_lock( const vehicle &veh_self, int p )
 {
-    for( const int elem : veh_self.parts_at_relative( veh_self.parts[p].mount_pos3(), true, true ) ) {
+    if( p < 0 || p >= veh_self.part_count() ) {
+        return false;
+    }
+    if( veh_self.part_has_electronic_lock( p ) ) {
+        return true;
+    }
+    const std::vector<int> parts_here = veh_self.is_subtile()
+                                        ? veh_self.parts_at_world_tile( veh_self.parts[p].precalc[0] )
+                                        : veh_self.parts_at_relative( veh_self.parts[p].mount_pos3(), true, true );
+    for( const int elem : parts_here ) {
         const vehicle_part &vp = veh_self.parts[elem];
-        if( vp.info().has_flag( "DOOR_LOCKING" ) && vp.is_available() ) {
+        if( ( vp.info().has_flag( "DOOR_LOCKING" ) || vp.info().has_flag( "DOOR_ELOCKING" ) ) &&
+            vp.is_available() ) {
             return true;
         }
     }
     return false;
 }
 
-int ccb::domains::vehicles::interaction::next_part_to_lock( const vehicle &veh_self,  int p, bool outside )
+int ccb::domains::vehicles::interaction::next_part_to_lock( const vehicle &veh_self, int p,
+        bool outside )
 {
-    if( !ccb::domains::vehicles::interaction::part_has_lock( veh_self,  p ) ) {
+    if( !ccb::domains::vehicles::interaction::part_has_lock( veh_self, p ) ) {
         return -1;
     }
-    std::vector<int> parts_here = veh_self.parts_at_relative( veh_self.parts[p].mount_pos3(), true, true );
+    const std::vector<int> parts_here = veh_self.is_subtile()
+                                        ? veh_self.parts_at_world_tile( veh_self.parts[p].precalc[0] )
+                                        : veh_self.parts_at_relative( veh_self.parts[p].mount_pos3(), true, true );
     // We want reverse, since we lock the innermost thing first (door), and then the outermost thing
-    for( std::vector<int>::reverse_iterator part_it = parts_here.rbegin();
+    for( std::vector<int>::const_reverse_iterator part_it = parts_here.rbegin();
          part_it != parts_here.rend();
          ++part_it ) {
         const vehicle_part &vp = veh_self.part( *part_it );
@@ -326,22 +349,27 @@ int ccb::domains::vehicles::interaction::next_part_to_lock( const vehicle &veh_s
     return -1;
 }
 
-int ccb::domains::vehicles::interaction::next_part_to_unlock( const vehicle &veh_self,  int p, bool outside )
+int ccb::domains::vehicles::interaction::next_part_to_unlock( const vehicle &veh_self, int p,
+        bool outside )
 {
     cata_assert( p >= 0 );
     cata_assert( p < veh_self.part_count() );
-    if( !ccb::domains::vehicles::interaction::part_has_lock( veh_self,  p ) ) {
+    if( !ccb::domains::vehicles::interaction::part_has_lock( veh_self, p ) ) {
         return -1;
     }
-    const std::vector<int> parts_here = veh_self.parts_at_relative( veh_self.parts[p].mount_pos3(), true, true );
-    const bool accessible_lock = !outside || std::any_of( parts_here.begin(), parts_here.end(),
-    [&veh_self]( const int elem ) {
-        const vehicle_part &vp = veh_self.part( elem );
-        return vp.info().has_flag( VPFLAG_WINDOW ) && vp.has_fault( fault_broken_window );
-    } );
+    const std::vector<int> parts_here = veh_self.is_subtile()
+                                        ? veh_self.parts_at_world_tile( veh_self.parts[p].precalc[0] )
+                                        : veh_self.parts_at_relative( veh_self.parts[p].mount_pos3(), true, true );
     for( const int elem : parts_here ) {
         const vehicle_part &vp = veh_self.part( elem );
-        if( vp.info().has_flag( "LOCKABLE_DOOR" ) && vp.is_available() && vp.locked && accessible_lock ) {
+        if( !vp.info().has_flag( "LOCKABLE_DOOR" ) || !vp.is_available() || !vp.locked ) {
+            continue;
+        }
+        // Electronic locks require a paired car key fob or an electrohack.
+        if( veh_self.part_has_electronic_lock( elem ) ) {
+            continue;
+        }
+        if( !outside || veh_self.has_broken_window_for_part( elem ) ) {
             return elem;
         }
     }
@@ -461,7 +489,32 @@ int ccb::domains::vehicles::topology::get_next_shifted_index( const vehicle &veh
  * @return A list of lists of indices of all parts sharing the flag and contiguous with the part
  * on the X or Y axis. Returns 0, 1, or 2 lists of indices.
  */
-std::vector<std::vector<int>> ccb::domains::vehicles::topology::find_lines_of_parts( const vehicle &veh_self, 
+static std::vector<int> find_subtile_hood_cluster( const vehicle &veh_self, int part,
+        const vehicle_part_with_feature_range<std::string> &possible_parts )
+{
+    const vehicle_part &vp = veh_self.parts[part];
+    std::vector<int> panels = { part };
+    for( size_t next = 0; next < panels.size(); ++next ) {
+        const vehicle_part &panel = veh_self.parts[panels[next]];
+        for( const vpart_reference &candidate : possible_parts ) {
+            const int index = static_cast<int>( candidate.part_index() );
+            const vehicle_part &other = candidate.part();
+            if( other.is_fake || other.mount_level != vp.mount_level ||
+                other.mount.x() != vp.mount.x() || !other.info().has_flag( "ENGINE_HOOD" ) ||
+                std::find( panels.begin(), panels.end(), index ) != panels.end() ) {
+                continue;
+            }
+            // Quarterpanels on six-unit mounting rows leave a one-unit seam.
+            if( 2 * std::abs( panel.mount.y() - other.mount.y() ) <=
+                veh_self.effective_sub_size( panel ).y + veh_self.effective_sub_size( other ).y + 2 ) {
+                panels.push_back( index );
+            }
+        }
+    }
+    return panels;
+}
+
+std::vector<std::vector<int>> ccb::domains::vehicles::topology::find_lines_of_parts( const vehicle &veh_self,
     int part, const std::string &flag, bool only_healthy )
 {
     const auto possible_parts = only_healthy ? veh_self.get_avail_parts( flag ) :  veh_self.get_any_parts( flag );
@@ -479,6 +532,9 @@ std::vector<std::vector<int>> ccb::domains::vehicles::topology::find_lines_of_pa
     const vehicle_part &vp = veh_self.parts[part];
     const vpart_id &part_id = vp.info().id;
     const point_rel_ms target = vp.mount;
+    if( veh_self.is_subtile() && vp.info().has_flag( "ENGINE_HOOD" ) ) {
+        return { find_subtile_hood_cluster( veh_self, part, possible_parts ) };
+    }
     // create vectors of parts on the same X or Y axis
     for( const vpart_reference &vpr : possible_parts ) {
         const vehicle_part &vp_other = vpr.part();
@@ -610,7 +666,7 @@ int vehicle::part_displayed_at( const tripoint_rel_ms &dp, bool include_fake, bo
     for( size_t index = 0; index < parts_in_square.size(); index++ ) {
         int test_index = parts_in_square[index];
         const vehicle_part &vp = parts.at( test_index );
-        if( !vp.is_real_or_active_fake() ) {
+        if( !vp.is_real_or_active_fake() || part_hidden_by_hood( test_index ) ) {
             continue;
         }
         int test_z_order = vp.info().location->z_order;

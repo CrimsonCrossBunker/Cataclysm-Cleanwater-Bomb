@@ -69,7 +69,7 @@ bool map::open_door( Creature const &u, const tripoint_bub_ms &p, const bool ins
         const bool creature_outside = !creature_veh.has_value() ||
                                       &creature_veh->vehicle() != &veh_at( p )->vehicle();
 
-        const int openable = ccb::domains::vehicles::interaction::next_part_to_open( vp->vehicle(),  vp->part_index(), creature_outside );
+        const int openable = ccb::domains::vehicles::interaction::next_part_to_open( vp->vehicle(),  vp->part_index(), creature_outside, false );
         if( openable >= 0 ) {
             if( !check_only ) {
                 if( !u.allow_vehicle_door_open_theft( vp->vehicle() ) ) {

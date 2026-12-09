@@ -64,6 +64,8 @@ ccb.content.define_vehicle_part {
         { id = "wheel_left", label = "Wheel Left", symbols = "+", broken_symbols = "&" },
         { id = "wheel_right", label = "Wheel Right", symbols = "+", broken_symbols = "&" },
     },
+    hardness = 22,
+    sub_size = { 5, 5 },
 }
 
 ccb.content.define_vehicle_part {
@@ -94,6 +96,8 @@ ccb.content.define_vehicle_part {
     },
     damage_reduction = { all = 0, bash = 3 },
     delete = { flags = { "LOCKABLE_DOOR", "WINDOW_MOUNTABLE" } },
+    hardness = 3,
+    sub_size = { 5, 2 },
 }
 
 ccb.content.define_vehicle_part {
@@ -102,6 +106,8 @@ ccb.content.define_vehicle_part {
     looks_like = "door",
     name = ccb.content.text("cloth curtain door"),
     description = ccb.content.text("A cloth sheet that can be slid into a closed position to act as a door."),
+    hardness = 3,
+    sub_size = { 5, 2 },
 }
 
 ccb.content.define_vehicle_part {
@@ -113,6 +119,8 @@ ccb.content.define_vehicle_part {
     extend = { flags = { "OPAQUE" } },
     delete = { flags = { "WINDOW_MOUNTABLE" } },
     variant_bases = { { id = "full", label = "Full" } },
+    hardness = 24,
+    sub_size = { 5, 5 },
 }
 
 -- 40 cm of weld per quadrant of damage
@@ -143,6 +151,8 @@ ccb.content.define_vehicle_part {
         },
     },
     variant_bases = { { id = "full", label = "Full" } },
+    hardness = 46,
+    sub_size = { 5, 5 },
 }
 
 ccb.content.define_vehicle_part {
@@ -155,6 +165,8 @@ ccb.content.define_vehicle_part {
     extend = { flags = { "OPAQUE" } },
     delete = { flags = { "WINDOW_MOUNTABLE" } },
     variant_bases = { { id = "full", label = "Full" } },
+    hardness = 50,
+    sub_size = { 5, 5 },
 }
 
 ccb.content.define_vehicle_part {
@@ -163,6 +175,8 @@ ccb.content.define_vehicle_part {
     damage_modifier = 75,
     description = ccb.content.text("An interior door.  Solid construction means you can't see through it when closed."),
     name = ccb.content.text("internal door"),
+    hardness = 18,
+    sub_size = { 2, 6 },
 }
 
 -- 30 cm of weld per quadrant of damage, 4x that to install
@@ -191,6 +205,8 @@ ccb.content.define_vehicle_part {
     },
     size = "37500 ml",
     extend = { flags = { "LOCKABLE_CARGO", "MULTISQUARE", "COVERED" } },
+    hardness = 22,
+    sub_size = { 5, 5 },
 }
 
 ccb.content.define_vehicle_part {
@@ -202,6 +218,8 @@ ccb.content.define_vehicle_part {
     name = ccb.content.text("opaque hatch"),
     extend = { flags = { "OPAQUE" } },
     delete = { flags = { "WINDOW_MOUNTABLE" } },
+    hardness = 24,
+    sub_size = { 5, 5 },
 }
 
 -- 40 cm of weld per quadrant of damage, 4x that to install
@@ -231,6 +249,8 @@ ccb.content.define_vehicle_part {
             using_requirements = { { "repair_welding_lc_steel", 4 } },
         },
     },
+    hardness = 46,
+    sub_size = { 5, 5 },
 }
 
 ccb.content.define_vehicle_part {
@@ -242,6 +262,8 @@ ccb.content.define_vehicle_part {
     name = ccb.content.text("heavy-duty opaque hatch"),
     extend = { flags = { "OPAQUE" } },
     delete = { flags = { "WINDOW_MOUNTABLE" } },
+    hardness = 50,
+    sub_size = { 5, 5 },
 }
 
 -- 30 cm of weld per quadrant of damage, 4x that to install
@@ -270,6 +292,8 @@ ccb.content.define_vehicle_part {
     },
     size = "125000 ml",
     extend = { flags = { "LOCKABLE_CARGO", "MULTISQUARE", "COVERED" } },
+    hardness = 20,
+    sub_size = { 4, 6 },
 }
 
 ccb.content.define_vehicle_part {
@@ -304,6 +328,8 @@ ccb.content.define_vehicle_part {
     extend = { flags = { "SIMPLE_PART" } },
     delete = { flags = { "CARGO", "CARGO_PASSABLE", "LOCKABLE_DOOR" } },
     damage_reduction = { all = 8 },
+    hardness = 10,
+    sub_size = { 5, 5 },
 }
 
 ccb.content.define_vehicle_part {
@@ -315,6 +341,8 @@ ccb.content.define_vehicle_part {
     extend = { flags = { "OPAQUE" } },
     delete = { flags = { "WINDOW_MOUNTABLE" } },
     damage_reduction = { all = 12 },
+    hardness = 11,
+    sub_size = { 5, 5 },
 }
 
 ccb.content.define_vehicle_part {
@@ -343,6 +371,8 @@ ccb.content.define_vehicle_part {
     },
     extend = { flags = { "LOW_FINAL_AIR_DRAG", "SIMPLE_PART", "NO_ROOF_NEEDED" } },
     delete = { flags = { "CARGO", "CARGO_PASSABLE", "COVERED", "LOCKABLE_CARGO", "WINDOW_MOUNTABLE" } },
+    hardness = 22,
+    sub_size = { 3, 6 },
 }
 
 ccb.content.define_vehicle_part {
@@ -372,6 +402,8 @@ ccb.content.define_vehicle_part {
     breaks_into = "ig_vp_hdframe",
     delete = { flags = { "NO_ROOF_NEEDED" } },
     damage_reduction = { all = 30 },
+    hardness = 46,
+    sub_size = { 3, 6 },
 }
 
 ccb.content.define_vehicle_part {
@@ -403,6 +435,8 @@ ccb.content.define_vehicle_part {
     extend = { flags = { "OPAQUE", "SIMPLE_PART" } },
     delete = { flags = { "CARGO", "CARGO_PASSABLE", "COVERED", "LOCKABLE_CARGO", "WINDOW_MOUNTABLE" } },
     damage_reduction = { all = 7 },
+    hardness = 28,
+    sub_size = { 2, 6 },
 }
 
 ccb.content.define_vehicle_part {
@@ -414,4 +448,6 @@ ccb.content.define_vehicle_part {
     breaks_into = "ig_vp_frame",
     extend = { flags = { "WINDOW_MOUNTABLE" } },
     delete = { flags = { "LOW_FINAL_AIR_DRAG", "NO_ROOF_NEEDED" } },
+    hardness = 24,
+    sub_size = { 7, 2 },
 }

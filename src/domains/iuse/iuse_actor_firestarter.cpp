@@ -49,6 +49,7 @@
 #include "domains/systems/generic_factory.h"
 #include "domains/systems/hsv_color.h"
 #include "domains/iexamine/iexamine.h"
+#include "domains/vehicles/vehicle_appliance.h"
 #include "domains/items/item_healing.h"
 #include "domains/items/item_components.h"
 #include "domains/items/item_contents.h"
@@ -195,11 +196,13 @@ firestarter_actor::start_type firestarter_actor::prep_firestarter_use( Character
         }
     }
     // Don't check if we're setting a fire on top of a fireplace
-    if( !confirmed && !here->has_flag_furn( "FIRE_CONTAINER", pos ) ) {
+    if( !confirmed && !here->has_flag_furn( "FIRE_CONTAINER", pos ) &&
+        !has_wood_boiler( *here, pos ) ) {
         for( const tripoint_bub_ms &query : here->points_in_radius( pos, 1 ) ) {
             if( query == pos || ( &p == &world->player() &&
                                   !p.has_memory_at( here->get_abs( query ) ) ) ||
-                !here->has_flag_ter_or_furn( "FIRE_CONTAINER", query ) ) {
+                ( !here->has_flag_ter_or_furn( "FIRE_CONTAINER", query ) &&
+                  !has_wood_boiler( *here, query ) ) ) {
                 continue;
             }
             const ccb::protocol::ChoiceAnswer *const adj_ans = ccb::sim::ChoiceSession::query_active(

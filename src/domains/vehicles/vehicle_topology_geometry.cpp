@@ -61,6 +61,7 @@
 
 
 #include "domains/vehicles/vehicle_internal.h"
+#include "domains/vehicles/vehicle_subtile.h"
 #include "domains/map/map_vehicle_ops.h"
 
 using namespace ccb::internal::vehicle_split;
@@ -74,23 +75,19 @@ point_rel_ms ccb::domains::vehicles::topology::coord_translate( const vehicle &v
     return q.xy();
 }
 
-void ccb::domains::vehicles::topology::coord_translate( const vehicle &/*veh_self*/,  const units::angle &dir, const point_rel_ms &pivot,
+void ccb::domains::vehicles::topology::coord_translate( const vehicle &veh_self,  const units::angle &dir, const point_rel_ms &pivot,
                                const point_rel_ms &p,
                                tripoint_rel_ms &q )
 {
-    tileray tdir( dir );
-    tdir.advance( p.x() - pivot.x() );
-    q.x() = tdir.dx() + tdir.ortho_dx( p.y() - pivot.y() );
-    q.y() = tdir.dy() + tdir.ortho_dy( p.y() - pivot.y() );
+    const point_rel_ms rotated = ccb::domains::vehicles::subtile::rotate_mount_to_tile( veh_self.grid_scale, dir, pivot, p );
+    q.x() = rotated.x();
+    q.y() = rotated.y();
 }
 
-void ccb::domains::vehicles::topology::coord_translate( const vehicle &/*veh_self*/,  tileray tdir, const point_rel_ms &pivot, const point_rel_ms &p,
+void ccb::domains::vehicles::topology::coord_translate( const vehicle &veh_self,  tileray tdir, const point_rel_ms &pivot, const point_rel_ms &p,
                                tripoint_rel_ms &q )
 {
-    tdir.clear_advance();
-    tdir.advance( p.x() - pivot.x() );
-    q.x() = tdir.dx() + tdir.ortho_dx( p.y() - pivot.y() );
-    q.y() = tdir.dy() + tdir.ortho_dy( p.y() - pivot.y() );
+    ccb::domains::vehicles::topology::coord_translate( veh_self, tdir.dir(), pivot, p, q );
 }
 
 tripoint_bub_ms ccb::domains::vehicles::topology::mount_to_tripoint( const vehicle &veh_self,  map *here, const point_rel_ms &mount )
@@ -125,22 +122,33 @@ void ccb::domains::vehicles::topology::precalc_mounts( vehicle &veh_self,  int i
     if( idir < 0 || idir > 1 ) {
         idir = 0;
     }
-    tileray tdir( dir );
-    std::unordered_map<tripoint_rel_ms, tripoint_rel_ms> mount_to_precalc;
+    struct cached_precalc_entry {
+        tripoint_rel_ms precalc;
+        rl_vec2d world_offset;
+    };
+    std::unordered_map<tripoint_rel_ms, cached_precalc_entry> mount_to_precalc;
     for( vehicle_part &p : veh_self.parts ) {
         if( p.removed ) {
             continue;
         }
-        auto q = mount_to_precalc.find( p.mount_pos3() );
+        const auto q = mount_to_precalc.find( p.mount_pos3() );
         if( q == mount_to_precalc.end() ) {
-            ccb::domains::vehicles::topology::coord_translate( veh_self,  tdir, pivot, p.mount, p.precalc[idir] );
-            mount_to_precalc.insert( { p.mount_pos3(), p.precalc[idir]} );
+            const point_rel_ms rotated = ccb::domains::vehicles::subtile::rotate_mount_to_tile( veh_self.grid_scale, dir, pivot, p.mount );
+            p.precalc[idir].x() = rotated.x();
+            p.precalc[idir].y() = rotated.y();
+            p.world_offset[idir] = ccb::domains::vehicles::subtile::coord_translate_exact( veh_self, dir, pivot, p.mount );
+            mount_to_precalc.emplace( p.mount_pos3(),
+                                      cached_precalc_entry{ p.precalc[idir], p.world_offset[idir] } );
         } else {
-            p.precalc[idir] = q->second;
+            p.precalc[idir] = q->second.precalc;
+            p.world_offset[idir] = q->second.world_offset;
         }
     }
     veh_self.pivot_anchor[idir] = pivot;
     veh_self.pivot_rotation[idir] = dir;
+    if( idir == 0 ) {
+        veh_self.rebuild_world_tile_parts();
+    }
 }
 
 tripoint_abs_ms vehicle::pos_abs() const
@@ -367,13 +375,46 @@ bool vehicle::enclosed_at( map *here, const tripoint_bub_ms &pos )
 bool vehicle::enclosed_at( const tripoint_abs_ms &pos )
 {
     refresh_insides();
-    std::vector < vehicle_part * > parts_here = get_parts_at( pos, "BOARDABLE",
-        part_status_flag::working );
-    if( !parts_here.empty() ) {
-        return parts_here.front()->inside;
+    for( const vehicle_part *vp : get_parts_at( pos, "", part_status_flag::working ) ) {
+        if( vp->inside && can_stand_on_part( index_of_part( vp ) ) ) {
+            return true;
+        }
     }
     return false;
 }
+
+namespace
+{
+bool has_legacy_tile_side_cover( const vehicle &veh_self, const tripoint_rel_ms &mount_pos3 )
+{
+    for( const point &offset : four_adjacent_offsets ) {
+        bool cover = false;
+        for( const int near_idx : veh_self.parts_at_relative( mount_pos3 + offset, true ) ) {
+            const vehicle_part &vp_near = veh_self.part( near_idx );
+            const vpart_info &vpi_near = vp_near.info();
+            if( !vp_near.is_available() ) {
+                continue;
+            }
+            if( vpi_near.has_flag( "ROOF" ) ) {
+                cover = true;
+                break;
+            }
+            if( vpi_near.has_flag( "OBSTACLE" ) ) {
+                if( vp_near.inside || ( vpi_near.has_flag( "OPENABLE" ) &&
+                                        !vpi_near.has_flag( "ENGINE_HOOD" ) && vp_near.open ) ) {
+                    continue;
+                }
+                cover = true;
+                break;
+            }
+        }
+        if( !cover ) {
+            return false;
+        }
+    }
+    return true;
+}
+} // namespace
 
 void vehicle::refresh_insides()
 {
@@ -381,44 +422,23 @@ void vehicle::refresh_insides()
         return;
     }
     insides_dirty = false;
+    const bool subtile = is_subtile();
     for( const vpart_reference &vpr : get_all_parts() ) {
         vehicle_part &vp = vpr.part();
         if( vp.removed ) {
             continue;
         }
-        /* If there's no roof, or there is a roof but it's broken, it's outside.
-         * (Use short-circuiting || so broken frames don't screw this up) */
-        if( ( part_with_feature( vp.mount_pos3(), "ROOF", true ) < 0 ) || !vp.is_available() ) {
+        int roof_idx = part_with_feature( vp.mount_pos3(), "ROOF", true );
+        if( subtile && roof_idx < 0 && vp.is_available() ) {
+            roof_idx = ccb::domains::vehicles::subtile::find_subtile_roof_index( *this, vp );
+        }
+        if( roof_idx < 0 || !vp.is_available() ) {
             vp.inside = false;
             continue;
         }
-
-        vp.inside = true; // inside if not otherwise
-        for( const point &offset : four_adjacent_offsets ) { // let's check four neighbor parts
-            bool cover = false; // if we aren't covered from sides, the roof at p won't save us
-            for( const int near_idx : parts_at_relative( vp.mount_pos3() + offset, true ) ) {
-                const vehicle_part &vp_near = part( near_idx );
-                const vpart_info &vpi_near = vp_near.info();
-                if( !vp_near.is_available() ) {
-                    continue; // keep looking
-                }
-                if( vpi_near.has_flag( "ROOF" ) ) { // another roof -- cover
-                    cover = true;
-                    break;
-                } else if( vpi_near.has_flag( "OBSTACLE" ) ) { // obstacle, like board or windshield or door
-                    if( vp_near.inside || ( vpi_near.has_flag( "OPENABLE" ) && vp_near.open ) ) {
-                        continue; // door and it's open -- can't cover
-                    }
-                    cover = true;
-                    break;
-                }
-                // keep looking, there might be another part in that square
-            }
-            if( !cover ) {
-                vp.inside = false;
-                break;
-            }
-        }
+        vp.inside = subtile ?
+                    ccb::domains::vehicles::subtile::has_subtile_side_cover( *this, vp, part( roof_idx ) ) :
+                    has_legacy_tile_side_cover( *this, vp.mount_pos3() );
     }
 }
 
@@ -610,6 +630,7 @@ std::set < int > ccb::domains::vehicles::topology::advance_precalc_mounts( vehic
     // can get split across the z-levels and continue moving, enough though large parts of the
     // vehicle are unsupported.  In that case, move the unsupported parts down until they are
     // supported.
+    const bool in_flight = veh_self.flight_altitude().has_value();
     int index = -1;
     for( vehicle_part &prt : veh_self.parts ) {
         index += 1;
@@ -619,6 +640,7 @@ std::set < int > ccb::domains::vehicles::topology::advance_precalc_mounts( vehic
         // no parts means this is a normal horizontal or vertical move
         if( parts_to_move.empty() ) {
             prt.precalc[0] = prt.precalc[1];
+            prt.world_offset[0] = prt.world_offset[1];
             // partial part movement means we're zero-ing out after missing a ramp
         } else if( adjust_pos && parts_to_move.find( index ) == parts_to_move.end() ) {
             prt.precalc[0].z() -= dp.z();
@@ -627,9 +649,9 @@ std::set < int > ccb::domains::vehicles::topology::advance_precalc_mounts( vehic
         }
         const tripoint_bub_ms chassis_point = src + dp + prt.precalc[0] -
                                               tripoint( 0, 0, prt.mount_level );
-        if( here->has_flag( ter_furn_flag::TFLAG_RAMP_UP, chassis_point ) ) {
+        if( !in_flight && here->has_flag( ter_furn_flag::TFLAG_RAMP_UP, chassis_point ) ) {
             prt.precalc[0].z() += 1;
-        } else if( here->has_flag( ter_furn_flag::TFLAG_RAMP_DOWN, chassis_point ) ) {
+        } else if( !in_flight && here->has_flag( ter_furn_flag::TFLAG_RAMP_DOWN, chassis_point ) ) {
             prt.precalc[0].z() -= 1;
         }
         prt.precalc[0].z() -= ramp_offset;
@@ -644,5 +666,6 @@ std::set < int > ccb::domains::vehicles::topology::advance_precalc_mounts( vehic
         veh_self.pos = new_pos;
     }
     veh_self.occupied_cache_pos = tripoint_abs_ms::invalid;
+    veh_self.rebuild_world_tile_parts();
     return smzs;
 }

@@ -217,11 +217,11 @@ void avatar_action::swim( map &m, Character &you, const tripoint_bub_ms &p,
     if( you.body_state().in_vehicle ) {
         ccb::domains::maps::unboard_vehicle( m,  you.pos_bub() );
     }
-    if( you.is_mounted() && m.veh_at( you.pos_bub() ).part_with_feature( VPFLAG_BOARDABLE, true ) ) {
+    if( you.is_mounted() && m.veh_at( you.pos_bub() ).standing_part() ) {
         you.add_msg_if_player( m_warning, _( "You cannot board a vehicle while mounted." ) );
         return;
     }
-    if( const auto vp = m.veh_at( p ).part_with_feature( VPFLAG_BOARDABLE, true ) ) {
+    if( const auto vp = m.veh_at( p ).standing_part() ) {
         if( choices && vp->vehicle().has_owner() && !vp->vehicle().is_owned_by( you ) &&
             !choices->permits_theft( vp->vehicle() ) ) {
             return;
@@ -248,7 +248,7 @@ void avatar_action::swim( map &m, Character &you, const tripoint_bub_ms &p,
         return;
     }
 
-    if( m.veh_at( you.pos_bub() ).part_with_feature( VPFLAG_BOARDABLE, true ) ) {
+    if( m.veh_at( you.pos_bub() ).standing_part() ) {
         ccb::domains::maps::board_vehicle( m,  you.pos_bub(), &you );
     }
     you.mod_moves( -( ( movecost > 200 ? 200 : movecost ) * ( trigdist && diagonal ? M_SQRT2 : 1 ) ) );

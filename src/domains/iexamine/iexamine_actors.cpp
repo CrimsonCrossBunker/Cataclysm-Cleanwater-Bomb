@@ -59,11 +59,13 @@
 #include "domains/systems/units_utility.h"
 #include "domains/systems/value_ptr.h"
 #include "domains/vehicles/veh_appliance.h"
+#include "domains/vehicles/vehicle_appliance.h"
 #include "sim/prompts/vehicle_map_prompt_port.h"
 #include "domains/vehicles/veh_type.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_combat_ops.h"
 
 namespace
 {
@@ -178,6 +180,50 @@ bool appliance_convert_examine_actor::execute( Character &who, map &here,
            examined->try_execute_appliance_conversion( who, here, tile, choice );
 }
 
+static bool prepare_hydronic_boiler_water( Character &who, map &here, const tripoint_bub_ms &tile,
+        const vpart_id &part, const std::optional<furn_id> &furn_set,
+        std::optional<item> &base, std::vector<item *> &stored_water )
+{
+    if( !furn_set || !part->has_flag( "HYDRONIC_BOILER" ) || here.furn( tile )->keg_capacity <= 0_ml ) {
+        return true;
+    }
+    static const itype_id water( "water" );
+    static const itype_id clean_water( "water_clean" );
+    int charges = 0;
+    double temperature_sum = 0.0;
+    bool clean = true;
+    const ccb::sim::WorldRuntime *const wr = who.world() != nullptr ? who.world() : here.world();
+    for( item &liquid : here.i_at( tile ) ) {
+        if( !liquid.made_of_from_type( phase_id::LIQUID ) || liquid.charges <= 0 ) {
+            continue;
+        }
+        if( liquid.typeId() != water && liquid.typeId() != clean_water ) {
+            who.add_msg_if_player( _( "Drain liquids other than water before connecting the heater." ) );
+            return false;
+        }
+        if( craft_reservation::contains_reserved( wr, liquid ) ) {
+            who.add_msg_if_player( _( "The stored water is reserved for a craft." ) );
+            return false;
+        }
+        stored_water.push_back( &liquid );
+        charges += liquid.charges;
+        const double degrees = liquid.temperature > units::from_kelvin( 0 ) ?
+                               units::to_celsius( liquid.temperature ) : 15.0;
+        temperature_sum += degrees * liquid.charges;
+        clean = clean && liquid.typeId() == clean_water && liquid.poison == 0;
+    }
+    if( charges > 0 ) {
+        const int per_liter = ccb::domains::items::charges_per_volume( item( water ), 1000_ml );
+        if( per_liter <= 0 ) {
+            return false;
+        }
+        base.emplace( part->base_item );
+        store_boiler_water( *base, static_cast<double>( charges ) / per_liter,
+                            temperature_sum / charges, clean );
+    }
+    return true;
+}
+
 bool appliance_convert_examine_actor::try_execute_appliance_conversion(
     Character &who, map &here, const tripoint_bub_ms &tile,
     const appliance_conversion_selection &choice ) const
@@ -203,10 +249,18 @@ bool appliance_convert_examine_actor::try_execute_appliance_conversion(
     const auto direction = choice.direction ? std::make_optional( units::from_degrees(
             *choice.direction ) ) :
                            std::nullopt;
-    if( !place_appliance( here, tile, part, who, std::nullopt, direction ) ) {
+    std::optional<item> base;
+    std::vector<item *> stored_water;
+    if( !prepare_hydronic_boiler_water( who, here, tile, part, furn_set, base, stored_water ) ) {
+        return false;
+    }
+    if( !place_appliance( here, tile, part, who, base, direction ) ) {
         return false;
     }
     // Install first so a failed placement leaves the original tile and contents intact.
+    for( item *const liquid : stored_water ) {
+        here.i_rem( tile, liquid );
+    }
     if( ter_set ) {
         here.ter_set( tile, *ter_set );
     }

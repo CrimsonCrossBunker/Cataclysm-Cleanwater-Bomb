@@ -130,6 +130,9 @@ void add_vehicle_security_and_activation_menu( vehicle &veh_self, veh_menu &menu
             .on_submit( [&veh_self] { ccb::domains::vehicles::interaction::display_effects( veh_self ); } );
     }
 
+    ccb::internal::vehicle_use_split::add_vehicle_hood_menu(
+        veh_self, menu, here, player_character );
+
     bool has_immobilizer = false;
     for( const vehicle_part *part_ptr : vp_parts ) {
         if( part_ptr->has_fault_flag( "IMMOBILIZER" ) ) {
@@ -264,6 +267,13 @@ void add_vehicle_driving_and_electronics_menu( vehicle &veh_self, veh_menu &menu
                 .hotkey( "CONTROL_ENGINES" )
                 .on_submit( [control_action] { control_action( "engines" ); } );
         }
+    }
+
+    if( veh_self.transmission().type == "AMT" && ( controls_here || remote ) ) {
+        menu.add( _( "AMT shift mode" ) )
+            .enable( veh_self.has_gear_selector() )
+            .skip_theft_check()
+            .on_submit( [control_action] { control_action( "transmission_mode" ); } );
     }
 
     if( controls_here && veh_self.has_part( "AUTOPILOT" ) && has_electronic_controls ) {
@@ -404,7 +414,7 @@ void add_vehicle_turret_and_cable_menu( vehicle &veh_self, veh_menu &menu, map *
 
 void add_vehicle_tools_and_cargo_menu( vehicle &veh_self, veh_menu &menu, map *here,
                                        const vpart_position &vp, const tripoint_bub_ms &vppos,
-                                       bool with_pickup )
+                                       Character &player_character, bool with_pickup )
 {
     for( const auto &[tool_item, hk] : vp.get_tools( *here ) ) {
         const itype_id &tool_type = tool_item.typeId();
@@ -437,11 +447,16 @@ void add_vehicle_tools_and_cargo_menu( vehicle &veh_self, veh_menu &menu, map *h
     add_vehicle_tool_use_menu( menu, *here, veh_self, here->get_abs( vppos ) );
     add_vehicle_appliance_menu( menu, *here, veh_self, here->get_abs( vppos ) );
 
-    const std::optional<vpart_reference> vp_cargo = vp.cargo();
+    const std::vector<vpart_reference> vp_cargo = vp.cargo_parts( true, true );
+    const bool cargo_locked = veh_self.is_tile_cargo_locked_from( *here, vp.pos_bub( *here ),
+                              &player_character );
     // Whether vehicle part (cargo) contains items, and whether map tile (ground) has items
     if( with_pickup && (
             here->has_items( vp.pos_bub( *here ) ) ||
-            ( vp_cargo && !vp_cargo->items().empty() ) ) ) {
+            ( !cargo_locked &&
+              std::any_of( vp_cargo.begin(), vp_cargo.end(), []( const vpart_reference & vpr ) {
+                  return !vpr.items().empty();
+              } ) ) ) ) {
         menu.add( _( "Get items" ) )
             .hotkey( "GET_ITEMS" )
             .skip_locked_check()
@@ -540,30 +555,8 @@ void add_vehicle_parts_and_doors_menu( vehicle &veh_self, veh_menu &menu, map *h
             .on_submit( [control_action] { control_action( "fold" ); } );
     }
 
-    const std::optional<vpart_reference> vp_lockable_door =
-        vp.avail_part_with_feature( "LOCKABLE_DOOR" );
-    const std::optional<vpart_reference> vp_door_lock = vp.avail_part_with_feature( "DOOR_LOCKING" );
-    if( vp_lockable_door && vp_door_lock && !vp_lockable_door->part().open ) {
-        if( doors::can_lock_door( *here, player_character, p ) ) {
-            menu.add( string_format( _( "Lock %s" ), vp_lockable_door->part().name() ) )
-                .hotkey( "LOCK_DOOR" )
-            .on_submit( [p, here, &player_character] {
-                doors::lock_door( *here, player_character, p );
-            } );
-        } else if( doors::can_unlock_door( *here, player_character, p ) ) {
-            menu.add( string_format( _( "Unlock %s" ), vp_lockable_door->part().name() ) )
-                .hotkey( "UNLOCK_DOOR" )
-            .on_submit( [p, here, &player_character] {
-                doors::unlock_door( *here, player_character, p );
-            } );
-        } else if( vp_lockable_door->part().locked ) {
-            menu.add( string_format( _( "Check the lock on %s" ), vp_lockable_door->part().name() ) )
-                .hotkey( "LOCKPICK" )
-            .on_submit( [p, &player_character] {
-                iexamine::locked_object( player_character, p );
-            } );
-        }
-    }
+    ccb::internal::vehicle_use_split::add_vehicle_door_locks_menu(
+        veh_self, menu, here, p, player_character );
 }
 
 } // namespace
@@ -625,13 +618,16 @@ void ccb::domains::vehicles::interaction::build_interact_menu( vehicle &veh_self
         tow_linked = tow_linked || vp_part->info().has_flag( "TOW_CABLE" );
     }
 
+    ccb::internal::vehicle_use_split::add_vehicle_board_seat_menu(
+        veh_self, menu, here, vp, vppos, player_character, player_inside );
     add_vehicle_security_and_activation_menu( veh_self, menu, here, vp, vp_parts,
             player_character, controls_here, player_inside, control_action );
     add_vehicle_driving_and_electronics_menu( veh_self, menu, here, vp, remote,
             controls_here, player_is_driving, has_electronic_controls, control_action );
     add_vehicle_turret_and_cable_menu( veh_self, menu, here, vp, vppos, player_character,
                                        controls_here, power_linked, item_linked, tow_linked, control_action );
-    add_vehicle_tools_and_cargo_menu( veh_self, menu, here, vp, vppos, with_pickup );
+    add_vehicle_tools_and_cargo_menu( veh_self, menu, here, vp, vppos, player_character,
+                                      with_pickup );
     add_vehicle_parts_and_doors_menu( veh_self, menu, here, vp, vppos, p, player_character,
                                       remote, control_action );
 }

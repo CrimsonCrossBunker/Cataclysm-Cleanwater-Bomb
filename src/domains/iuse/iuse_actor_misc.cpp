@@ -17,6 +17,7 @@
 #include <memory>
 #include <unordered_map>
 #include <utility>
+#include <unordered_set>
 
 #include "domains/game/action.h"
 #include "activities/activity_actor_definitions.h"
@@ -61,7 +62,9 @@
 #include "domains/systems/magic.h"
 #include "domains/systems/magic_enchantment.h"
 #include "domains/worldgen/north_america.h"
+#include "domains/map/map.h"
 #include "domains/map/map_selector.h"
+#include "domains/map/map_vision_ops.h"
 #include "domains/map/mapdata.h"
 #include "domains/items/material.h"
 #include "domains/systems/messages.h"
@@ -89,11 +92,13 @@
 #include "domains/systems/type_id.h"
 #include "domains/vehicles/veh_appliance.h"
 #include "domains/vehicles/veh_type.h"
+#include "domains/vehicles/vehicle.h"
 #include "domains/vehicles/vehicle_selector.h"
 #include "domains/combat/vfx_emit.h"
 #include "domains/items/visitable.h"
 #include "domains/character/vitamin.h"
 #include "domains/vehicles/vpart_position.h"
+#include "domains/vehicles/vpart_range.h"
 #include "domains/worldgen/weather.h"
 
 #include "domains/iuse/iuse_internal.h"
@@ -165,6 +170,49 @@ std::optional<RGBColor> paint_vehicle_select_color( ccb::sim::WorldRuntime *cons
         return std::nullopt;
     }
     return colors[*ans->selected_index].first;
+}
+
+int paint_vehicle_box( map &here, vehicle *const target, const tripoint_bub_ms &p1,
+                       const tripoint_bub_ms &p2, const RGBColor &color, const float charge_cost,
+                       const int ammo, std::unordered_set<vehicle *> &painted_vehicles,
+                       float &charges_used )
+{
+    int painted = 0;
+    std::unordered_set<int64_t> visited_parts;
+    for( const tripoint_bub_ms &pt : here.points_in_rectangle( p1, p2 ) ) {
+        if( charges_used + charge_cost > static_cast<float>( ammo ) ) {
+            break;
+        }
+        const optional_vpart_position ovp = here.veh_at( pt );
+        if( !ovp.has_value() || ( target != nullptr && &ovp->vehicle() != target ) ) {
+            continue;
+        }
+        vehicle &veh = ovp->vehicle();
+        std::vector<int> candidates;
+        if( veh.is_subtile() ) {
+            candidates = veh.parts_at_world_tile( veh.part( ovp->part_index() ).precalc[0] );
+        } else if( const std::optional<vpart_reference> displayed = ovp->part_displayed() ) {
+            candidates.push_back( static_cast<int>( displayed->part_index() ) );
+        }
+        for( int index : candidates ) {
+            if( charges_used + charge_cost > static_cast<float>( ammo ) ) {
+                break;
+            }
+            vehicle_part &vp = veh.part( index );
+            const vpart_info &info = vp.info();
+            if( vp.removed || vp.is_fake || vp.hidden || info.has_flag( "NO_PAINT" ) ||
+                info.location->z_order < 0 || veh.part_hidden_by_hood( index ) ||
+                !visited_parts.insert( vp.get_base().uid().get_value() ).second ||
+                ( vp.has_custom_color() && vp.get_color().fg == color ) ) {
+                continue;
+            }
+            vp.set_color( color, color );
+            painted_vehicles.insert( &veh );
+            charges_used += charge_cost;
+            painted += 1;
+        }
+    }
+    return painted;
 }
 } // namespace
 
@@ -243,42 +291,24 @@ std::optional<int> paint_vehicle::use( Character *p, item &it, map *here,
     // paint per part and stopping once the can runs dry.
     const int ammo = it.ammo_remaining();
     float charges_used = 0.0f;
-    int painted = 0;
-    for( const tripoint_bub_ms &pt : here->points_in_rectangle( first.position.value(),
-            second.position.value() ) ) {
-        if( charges_used + charge_cost > static_cast<float>( ammo ) ) {
-            break;
-        }
-        const optional_vpart_position ovp = here->veh_at( pt );
-        if( !ovp.has_value() ) {
-            continue;
-        }
-        if( target != nullptr && &ovp->vehicle() != target ) {
-            continue;
-        }
-        const std::optional<vpart_reference> vpr = ovp->part_displayed();
-        if( !vpr.has_value() ) {
-            continue;
-        }
-        vehicle_part &vp = vpr->part();
-        // NO_PAINT parts keep their own art (set_color would no-op); skip so we
-        // neither count them nor spend paint on them.
-        if( vp.info().has_flag( "NO_PAINT" ) ) {
-            continue;
-        }
-        if( vp.has_custom_color() && vp.get_color().fg == color ) {
-            continue;
-        }
-        vp.set_color( color, color );
-        charges_used += charge_cost;
-        painted += 1;
-    }
+    std::unordered_set<vehicle *> painted_vehicles;
+    const int painted = paint_vehicle_box( *here, target, first.position.value(),
+                                           second.position.value(), color, charge_cost,
+                                           ammo, painted_vehicles, charges_used );
 
     if( painted == 0 ) {
         p->add_msg_if_player( m_info, _( "There is nothing there you can paint." ) );
         return 0;
     }
 
+    for( vehicle *const veh : painted_vehicles ) {
+        for( const tripoint_abs_ms &position : veh->get_points() ) {
+            if( here->inbounds( position ) ) {
+                ccb::domains::maps::memory_cache_dec_set_dirty(
+                    *here, here->get_bub( position ), true );
+            }
+        }
+    }
     p->mod_moves( -to_moves<int>( 30_seconds ) * painted );
     p->add_msg_if_player( m_info, _( "You paint %d vehicle part(s) %s." ), painted,
                           color.friendly_name() );

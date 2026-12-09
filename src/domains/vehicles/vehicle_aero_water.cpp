@@ -43,6 +43,7 @@
 #include "domains/systems/translation.h"
 #include "domains/systems/translations.h"
 #include "domains/vehicles/veh_type.h"
+#include "domains/vehicles/vehicle_drivetrain.h"
 #include "domains/vehicles/vehicle_selector.h"
 #include "domains/worldgen/weather.h"
 
@@ -90,11 +91,69 @@ struct drag_column {
 };
 } // namespace
 
-double ccb::domains::vehicles::kinematics::coeff_air_drag( const vehicle &veh_self )
+static double compute_subtile_air_drag( const vehicle &veh_self )
 {
-    if( !veh_self.coeff_air_dirty ) {
-        return veh_self.coefficient_air_resistance;
+    constexpr double air_density = 1.29; // kg/m^3
+    const double width_m = veh_self.metric_width();
+    const double length_m = veh_self.metric_length();
+    double shell_height_sum = 0.0;
+    int shell_height_cnt = 0;
+    bool has_aisle = false;
+    bool has_fullboard = false;
+    bool has_roof = false;
+    for( const vehicle_part &vp : veh_self.parts ) {
+        if( vp.removed || vp.is_fake ) {
+            continue;
+        }
+        const vpart_info &vpi = vp.info();
+        if( ( vpi.has_flag( VPFLAG_SHELL ) || vpi.location == vpart_location_shell ) &&
+            vpi.shell_info ) {
+            shell_height_sum += static_cast<double>( vpi.shell_info->frontal_height_m );
+            shell_height_cnt++;
+        }
+        has_aisle = has_aisle || vpi.has_flag( "AISLE" );
+        has_fullboard = has_fullboard || vpi.has_flag( "FULL_BOARD" );
+        has_roof = has_roof || vpi.has_flag( "ROOF" );
     }
+    double height_m = shell_height_cnt > 0
+                      ? ( shell_height_sum / static_cast<double>( shell_height_cnt ) )
+                      : ( has_aisle || has_fullboard ? 1.85 : ( has_roof ? 1.50 : 1.25 ) );
+    if( !veh_self.turret_locations.empty() ) {
+        height_m += 0.20;
+    }
+    if( !veh_self.solar_panels.empty() ) {
+        height_m += 0.05;
+    }
+    if( !veh_self.wind_turbines.empty() ) {
+        height_m += 0.65;
+    }
+    if( !veh_self.rotors.empty() ) {
+        height_m += 0.50;
+    }
+    if( !veh_self.sails.empty() ) {
+        height_m += 0.70;
+    }
+    double c_air_drag = veh_self.aerodynamic_cd();
+    if( length_m >= 2.0 * width_m ) {
+        c_air_drag = std::max( 0.18, c_air_drag * 0.95 );
+    }
+    if( !veh_self.balloons.empty() ) {
+        c_air_drag += ccb::domains::vehicles::kinematics::coeff_balloon_drag( veh_self );
+    }
+    veh_self.cached_drag_coeff = c_air_drag;
+    veh_self.cached_shell_integrity = veh_self.shell_integrity();
+    const double cross_area = height_m * width_m;
+    add_msg_debug( debugmode::DF_VEHICLE_DRAG,
+                   "%s (subtile): height %3.2fm, width %3.2fm, c_air %3.2f, shell %3.2f\n",
+                   veh_self.name, height_m, width_m, c_air_drag, veh_self.cached_shell_integrity );
+    veh_self.coefficient_air_resistance = std::max( 0.08, c_air_drag * cross_area * 0.5 * air_density );
+    veh_self.coeff_air_dirty = false;
+    return veh_self.coefficient_air_resistance;
+}
+
+static double accumulate_drag_columns( const vehicle &veh_self, const std::vector<drag_column> &drag,
+                                       const int length, const int width, double &height )
+{
     constexpr double c_air_base = 0.25;
     constexpr double c_air_mod = 0.1;
     constexpr double base_height = 1.4;
@@ -105,133 +164,108 @@ double ccb::domains::vehicles::kinematics::coeff_air_drag( const vehicle &veh_se
     constexpr double sail_height = 0.8;
     constexpr double rotor_height = 0.6;
 
-    std::vector < int > structure_indices = veh_self.all_parts_at_location( vpart_location_structure );
-    int width = veh_self.mount_max.y() - veh_self.mount_min.y() + 1;
-    int length = veh_self.mount_max.x() - veh_self.mount_min.x() + 1;
-    // a mess of lambdas to make the next bit slightly easier to read
-    const auto d_exposed = [&]( const vehicle_part & p ) {
-        // if it's not inside, it's a center location, and it doesn't need a roof, it's exposed
+    double c_air_drag = 0.0;
+    for( const drag_column &dc : drag ) {
+        double c_air_drag_c = c_air_base;
+        c_air_drag_c += ( dc.pro > dc.hboard ) ? c_air_mod : 0;
+        c_air_drag_c += ( std::max( { dc.hboard, dc.fboard, dc.shield } ) != dc.hboard ) ? 2 * c_air_mod : 0;
+        c_air_drag_c += ( dc.shield < dc.seat ) ? 3 * c_air_mod : 0;
+        c_air_drag_c += ( dc.exposed > minrow ) ? 3 * c_air_mod : 0;
+        c_air_drag_c -= ( length >= 2 * width ) ? c_air_mod : 0;
+        c_air_drag_c -= ( dc.last == dc.lastpart ) ? c_air_mod : 0;
+        c_air_drag_c += ( dc.turret > minrow ) ? 3 * c_air_mod : 0;
+        c_air_drag_c += ( dc.windmill > minrow ) ? 5 * c_air_mod : 0;
+        c_air_drag_c += ( dc.rotor > minrow ) ? 6 * c_air_mod : 0;
+        c_air_drag_c += ( dc.sail > minrow ) ? 7 * c_air_mod : 0;
+        c_air_drag += c_air_drag_c;
+
+        double c_height = base_height;
+        c_height += ( dc.roof > minrow ) ? roof_height : 0;
+        c_height += ( dc.aisle > minrow ) ? aisle_height : 0;
+        c_height += ( dc.fboard > minrow ) ? fullboard_height : 0;
+        c_height += ( dc.turret > minrow ) ? 2 * roof_height : 0;
+        c_height += ( dc.panel > minrow ) ? roof_height : 0;
+        c_height += ( dc.windmill > minrow ) ? windmill_height : 0;
+        c_height += ( dc.rotor > minrow ) ? rotor_height : 0;
+        c_height += ( dc.sail > minrow ) ? sail_height : 0;
+        height += c_height;
+    }
+    return c_air_drag;
+}
+
+double ccb::domains::vehicles::kinematics::coeff_air_drag( const vehicle &veh_self )
+{
+    if( !veh_self.coeff_air_dirty ) {
+        return veh_self.coefficient_air_resistance;
+    }
+    if( veh_self.is_subtile() ) {
+        return compute_subtile_air_drag( veh_self );
+    }
+
+    std::vector<int> structure_indices = veh_self.all_parts_at_location( vpart_location_structure );
+    const int width = veh_self.mount_max.y() - veh_self.mount_min.y() + 1;
+    const int length = veh_self.mount_max.x() - veh_self.mount_min.x() + 1;
+    const auto d_exposed = [&]( const vehicle_part &p ) {
         if( p.info().location != vpart_location_center ) {
             return false;
         }
         return !( p.inside || p.info().has_flag( "NO_ROOF_NEEDED" ) ||
-                  p.info().has_flag( "WINDSHIELD" ) ||
-                  p.info().has_flag( "OPENABLE" ) );
+                  p.info().has_flag( "WINDSHIELD" ) || p.info().has_flag( "OPENABLE" ) );
     };
-
-    const auto d_protrusion = [&]( std::vector < int > parts_at ) {
+    const auto d_protrusion = [&]( const std::vector<int> &parts_at ) {
         if( parts_at.size() > 1 ) {
             return false;
-        } else {
-            return veh_self.parts[ parts_at.front() ].info().has_flag( "PROTRUSION" );
         }
+        return veh_self.parts[parts_at.front()].info().has_flag( "PROTRUSION" );
     };
-    const auto d_check_min = [&]( int &value, const vehicle_part & p, bool test ) {
+    const auto d_check_min = [&]( int &value, const vehicle_part &p, bool test ) {
         value = std::min( value, test ? p.mount.x() - veh_self.mount_min.x() : maxrow );
     };
-    const auto d_check_max = [&]( int &value, const vehicle_part & p, bool test ) {
+    const auto d_check_max = [&]( int &value, const vehicle_part &p, bool test ) {
         value = std::max( value, test ? p.mount.x() - veh_self.mount_min.x() : minrow );
     };
 
-    // raycast down each column. the least drag vehicle has halfboard, windshield, seat with roof,
-    // windshield, halfboard and is twice as long as it is wide.
-    // find the first instance of each item and compare against the ideal configuration.
-    std::vector < drag_column > drag( width );
-    for( int p : structure_indices ) {
-        if( veh_self.parts[ p ].removed || veh_self.parts[ p ].is_fake ) {
+    std::vector<drag_column> drag( width );
+    for( const int p : structure_indices ) {
+        if( veh_self.parts[p].removed || veh_self.parts[p].is_fake ) {
             continue;
         }
-        int col = veh_self.parts[ p ].mount.y() - veh_self.mount_min.y();
-        std::vector<int> parts_at = veh_self.parts_at_relative( veh_self.parts[ p ].mount_pos3(), true );
-        d_check_min( drag[ col ].pro, veh_self.parts[ p ], d_protrusion( parts_at ) );
-        for( int pa_index : parts_at ) {
-            const vehicle_part &pa = veh_self.parts[ pa_index ];
-            d_check_max( drag[ col ].hboard, pa, pa.info().has_flag( "HALF_BOARD" ) );
-            d_check_max( drag[ col ].fboard, pa, pa.info().has_flag( "FULL_BOARD" ) );
-            d_check_max( drag[ col ].aisle, pa, pa.info().has_flag( "AISLE" ) );
-            d_check_max( drag[ col ].shield, pa, pa.info().has_flag( "WINDSHIELD" ) &&
-                         pa.is_available() );
-            d_check_max( drag[ col ].seat, pa, pa.info().has_flag( "SEAT" ) ||
-                         pa.info().has_flag( "BED" ) );
-            d_check_max( drag[ col ].turret, pa, pa.info().location == vpart_location_on_roof &&
+        const int col = veh_self.parts[p].mount.y() - veh_self.mount_min.y();
+        const std::vector<int> parts_at = veh_self.parts_at_relative( veh_self.parts[p].mount_pos3(), true );
+        d_check_min( drag[col].pro, veh_self.parts[p], d_protrusion( parts_at ) );
+        for( const int pa_index : parts_at ) {
+            const vehicle_part &pa = veh_self.parts[pa_index];
+            d_check_max( drag[col].hboard, pa, pa.info().has_flag( "HALF_BOARD" ) );
+            d_check_max( drag[col].fboard, pa, pa.info().has_flag( "FULL_BOARD" ) );
+            d_check_max( drag[col].aisle, pa, pa.info().has_flag( "AISLE" ) );
+            d_check_max( drag[col].shield, pa, pa.info().has_flag( "WINDSHIELD" ) && pa.is_available() );
+            d_check_max( drag[col].seat, pa, pa.info().has_flag( "SEAT" ) || pa.info().has_flag( "BED" ) );
+            d_check_max( drag[col].turret, pa, pa.info().location == vpart_location_on_roof &&
                          !pa.info().has_flag( "SOLAR_PANEL" ) );
-            d_check_max( drag[ col ].roof, pa, pa.info().has_flag( "ROOF" ) );
-            d_check_max( drag[ col ].panel, pa, pa.info().has_flag( "SOLAR_PANEL" ) );
-            d_check_max( drag[ col ].windmill, pa, pa.info().has_flag( "WIND_TURBINE" ) );
-            d_check_max( drag[ col ].rotor, pa, pa.info().has_flag( "ROTOR" ) );
-            d_check_max( drag[ col ].sail, pa, pa.info().has_flag( "WIND_POWERED" ) );
-            d_check_max( drag[ col ].exposed, pa, d_exposed( pa ) );
-            d_check_min( drag[ col ].last, pa, pa.info().has_flag( "LOW_FINAL_AIR_DRAG" ) ||
+            d_check_max( drag[col].roof, pa, pa.info().has_flag( "ROOF" ) );
+            d_check_max( drag[col].panel, pa, pa.info().has_flag( "SOLAR_PANEL" ) );
+            d_check_max( drag[col].windmill, pa, pa.info().has_flag( "WIND_TURBINE" ) );
+            d_check_max( drag[col].rotor, pa, pa.info().has_flag( "ROTOR" ) );
+            d_check_max( drag[col].sail, pa, pa.info().has_flag( "WIND_POWERED" ) );
+            d_check_max( drag[col].exposed, pa, d_exposed( pa ) );
+            d_check_min( drag[col].last, pa, pa.info().has_flag( "LOW_FINAL_AIR_DRAG" ) ||
                          pa.info().has_flag( "HALF_BOARD" ) );
-            d_check_min( drag[ col ].lastpart, pa, true );
+            d_check_min( drag[col].lastpart, pa, true );
         }
     }
-    double height = 0;
-    double c_air_drag = 0;
-    // tally the results of each row and prorate them relative to vehicle width
-    for( drag_column &dc : drag ) {
-        // even as m_debug you rarely want to see this
-        add_msg_debug( debugmode::DF_VEHICLE_DRAG,
-                       "veh %: pro %d, hboard %d, fboard %d, shield %d, seat %d, roof %d, aisle %d, turret %d, panel %d, exposed %d, last %d\n",
-                       veh_self.name, dc.pro, dc.hboard, dc.fboard, dc.shield, dc.seat, dc.roof, dc.aisle, dc.turret, dc.panel,
-                       dc.exposed, dc.last );
-
-        double c_air_drag_c = c_air_base;
-        // rams in front of the vehicle mildly worsens air drag
-        c_air_drag_c += ( dc.pro > dc.hboard ) ? c_air_mod : 0;
-        // not having halfboards in front of any windshields or fullboards moderately worsens
-        // air drag
-        c_air_drag_c += ( std::max( { dc.hboard, dc.fboard, dc.shield } ) != dc.hboard ) ? 2 * c_air_mod :
-                        0;
-        // not having windshields in front of seats severely worsens air drag
-        c_air_drag_c += ( dc.shield < dc.seat ) ? 3 * c_air_mod : 0;
-        // missing roofs and open doors severely worsen air drag
-        c_air_drag_c += ( dc.exposed > minrow ) ? 3 * c_air_mod : 0;
-        // being twice as long as wide mildly reduces air drag
-        c_air_drag_c -= ( length >= 2 * width ) ? c_air_mod : 0;
-        // trunk doors and halfboards at the tail mildly reduce air drag
-        c_air_drag_c -= ( dc.last == dc.lastpart ) ? c_air_mod : 0;
-        // turrets severely worsen air drag
-        c_air_drag_c += ( dc.turret > minrow ) ? 3 * c_air_mod : 0;
-        // having a windmill is terrible for your drag
-        c_air_drag_c += ( dc.windmill > minrow ) ? 5 * c_air_mod : 0;
-        // rotors are not great for drag!
-        c_air_drag_c += ( dc.rotor > minrow ) ? 6 * c_air_mod : 0;
-        // having a sail is terrible for your drag
-        c_air_drag_c += ( dc.sail > minrow ) ? 7 * c_air_mod : 0;
-        c_air_drag += c_air_drag_c;
-        // vehicles are 1.4m tall
-        double c_height = base_height;
-        // plus a bit for a roof
-        c_height += ( dc.roof > minrow ) ? roof_height : 0;
-        // plus a lot for an aisle
-        c_height += ( dc.aisle > minrow ) ?  aisle_height : 0;
-        // or fullboards
-        c_height += ( dc.fboard > minrow ) ? fullboard_height : 0;
-        // and a little for anything on the roof
-        c_height += ( dc.turret > minrow ) ? 2 * roof_height : 0;
-        // solar panels are better than turrets or floodlights, though
-        c_height += ( dc.panel > minrow ) ? roof_height : 0;
-        // windmills are tall, too
-        c_height += ( dc.windmill > minrow ) ? windmill_height : 0;
-        c_height += ( dc.rotor > minrow ) ? rotor_height : 0;
-        // sails are tall, too
-        c_height += ( dc.sail > minrow ) ? sail_height : 0;
-        height += c_height;
-    }
-    constexpr double air_density = 1.29; // kg/m^3
-    // prorate per row height and c_air_drag
+    double height = 0.0;
+    double c_air_drag = accumulate_drag_columns( veh_self, drag, length, width, height ) / width;
     height /= width;
-    c_air_drag /= width;
-    double cross_area = height * tile_to_width( width );
-    add_msg_debug( debugmode::DF_VEHICLE_DRAG,
-                   "%s: height %3.2fm, width %3.2fm (%d tiles), c_air %3.2f\n", veh_self.name, height,
-                   tile_to_width( width ), width, c_air_drag );
+    if( !veh_self.shells.empty() ) {
+        c_air_drag = std::min( c_air_drag, veh_self.aerodynamic_cd() );
+    }
+    veh_self.cached_drag_coeff = c_air_drag;
+    veh_self.cached_shell_integrity = veh_self.shell_integrity();
+    constexpr double air_density = 1.29; // kg/m^3
+    const double cross_area = height * tile_to_width( width );
     if( !veh_self.balloons.empty() ) {
         c_air_drag += ccb::domains::vehicles::kinematics::coeff_balloon_drag( veh_self );
     }
-    // F_air_drag = c_air_drag * cross_area * 1/2 * air_density * v^2
-    // coeff_air_resistance = c_air_drag * cross_area * 1/2 * air_density
     veh_self.coefficient_air_resistance = std::max( 0.1, c_air_drag * cross_area * 0.5 * air_density );
     veh_self.coeff_air_dirty = false;
     return veh_self.coefficient_air_resistance;
@@ -265,7 +299,16 @@ double ccb::domains::vehicles::kinematics::coeff_rolling_drag( const vehicle &ve
     } else {
         // should really sum each wheel's c_rolling_resistance * its share of vehicle mass
         for( int wheel : veh_self.wheelcache ) {
-            wheel_factor += veh_self.parts[wheel].rolling_resistance();
+            const vehicle_part &part = veh_self.parts[wheel];
+            const std::optional<vpslot_wheel> &data = part.info().wheel_info;
+            if( data && data->tire ) {
+                const double reference = sae_ratio * ( ::vehicles::rolling_constant_to_variable + 22.22 );
+                const double base = data->rolling_resistance;
+                const double faults = base > 0 ? part.rolling_resistance() / base : 1.0;
+                wheel_factor += faults * data->tire->rolling_coefficient / reference;
+            } else {
+                wheel_factor += part.rolling_resistance();
+            }
         }
         // mildly increasing rolling resistance for vehicles with more than 4 wheels and mildly
         // decrease it for vehicles with less
@@ -312,28 +355,7 @@ bool vehicle::can_float( map &here ) const
 
 double vehicle::lift_thrust_of_rotorcraft( map &here, const bool fuelled, const bool safe ) const
 {
-    int rotor_area_in_feet = 0;
-    for( const int rotor : rotors ) {
-        double rotor_diameter_in_feet = ( parts[rotor].info().rotor_info->rotor_diameter +
-                                          parts[rotor].info().bonus ) * 3.28084;
-        rotor_area_in_feet += ( M_PI / 4 ) * std::pow( rotor_diameter_in_feet, 2 );
-    }
-    if( rotor_area_in_feet == 0 ) {
-        return 0.0;
-    }
-    // take off 15 % due to the imaginary tail rotor power.
-    double engine_power_in_hp = 0.00134102 * units::to_watt( ccb::domains::vehicles::kinematics::total_power( *this,  here, fuelled, safe ) );
-    if( engine_power_in_hp <= 0 ) {
-        return 0.0;
-    }
-    // lift_thrust in lbthrust
-    double lift_thrust = ( 8.8658 * std::pow( engine_power_in_hp / rotor_area_in_feet,
-        -0.3107 ) ) * engine_power_in_hp;
-    add_msg_debug( debugmode::DF_VEHICLE,
-                   "lift thrust in lbs of %s = %f, rotor area in feet : %d, engine power in hp %f, thrust in newtons : %f",
-                   name, lift_thrust, rotor_area_in_feet, engine_power_in_hp, lift_thrust * 4.45 );
-    // convert to newtons.
-    return lift_thrust * 4.45;
+    return rotor_lift_at_altitude( here, fuelled, safe, operating_altitude( here ), rotor_disk_area() );
 }
 
 double ccb::domains::vehicles::kinematics::foward_thrust_of_propellers( const vehicle &veh_self,  map &here, const bool fuelled, const bool safe )
@@ -341,24 +363,21 @@ double ccb::domains::vehicles::kinematics::foward_thrust_of_propellers( const ve
     double propeller_area_in_feet = 0.0;
     for( const int propeller : veh_self.propellers ) {
         const vehicle_part &vp = veh_self.parts[propeller];
-        if( vp.is_broken() || vp.removed || !vp.info().propeller_info ) {
+        if( vp.is_fake || !vp.is_available() || !vp.info().propeller_info ) {
             continue;
         }
-        double diameter_in_feet = ( vp.info().propeller_info->propeller_diameter +
-                                    vp.info().bonus ) * 3.28084;
-        propeller_area_in_feet += ( M_PI / 4 ) * std::pow( diameter_in_feet, 2 );
+        const double diameter_in_feet = ( vp.info().propeller_info->propeller_diameter +
+                                          vp.info().bonus ) * 3.28084;
+        propeller_area_in_feet += ( M_PI / 4 ) * diameter_in_feet * diameter_in_feet *
+                                  vp.health_percent();
     }
     if( propeller_area_in_feet == 0 ) {
         return 0.0;
     }
-    // Same thrust-loading model as rotor lift, applied to horizontal propellers.
-    double engine_power_in_hp = 0.00134102 * units::to_watt( ccb::domains::vehicles::kinematics::total_power( veh_self,  here, fuelled, safe ) );
-    if( engine_power_in_hp <= 0 ) {
-        return 0.0;
-    }
-    double forward_thrust = ( 8.8658 * std::pow( engine_power_in_hp / propeller_area_in_feet,
-        -0.3107 ) ) * engine_power_in_hp;
-    return forward_thrust * 4.45;
+    const double altitude_m = veh_self.operating_altitude( here );
+    return ccb::domains::vehicles::drivetrain::propulsor_thrust(
+               veh_self.total_power_at_altitude( here, fuelled, safe, altitude_m ),
+               propeller_area_in_feet, altitude_m );
 }
 
 double ccb::domains::vehicles::kinematics::total_aircraft_thrust( const vehicle &veh_self,  map &here, const bool fuelled, const bool safe )
@@ -369,36 +388,38 @@ double ccb::domains::vehicles::kinematics::total_aircraft_thrust( const vehicle 
 
 bool vehicle::has_sufficient_rotorlift( map &here ) const
 {
-    // comparison of newton to newton - convert kg to newton.
-    return lift_thrust_of_rotorcraft( here, true ) > to_kilogram( total_mass( here ) ) * 9.8;
+    if( rotors.empty() ) {
+        return false;
+    }
+    constexpr int translational_lift_speed = 1800;
+    constexpr double translational_lift_factor = 1.15;
+    const double height = operating_altitude( here );
+    const double lift_factor = std::abs( velocity ) >= translational_lift_speed ?
+                               translational_lift_factor :
+                               rotor_ground_effect( here, pos_bub( here ), height );
+    return rotor_lift_at_altitude( here, true, false, height, rotor_disk_area() ) * lift_factor >
+           to_kilogram( total_mass( here ) ) * 9.8;
 }
 
 double vehicle::total_balloon_lift() const
 {
-    // Buoyant lift in newtons. Each balloon part declares a "balloon_height" value
-    // which we treat as the effective volume of lifting gas in cubic meters.
-    // Net lift of a helium/hydrogen envelope near sea level is roughly 1.1 kg/m^3.
-    // Damaged envelopes leak gas, scaling lift down with their remaining health.
     constexpr double net_lift_kg_per_m3 = 1.1;
     double lift_kg = 0.0;
     for( const int balloon : balloons ) {
         const vehicle_part &vp = parts[balloon];
-        if( vp.is_broken() || vp.removed ) {
-            continue;
-        }
-        if( !vp.info().balloon_info ) {
+        if( vp.is_fake || !vp.is_available() || !vp.info().balloon_info ) {
             continue;
         }
         lift_kg += vp.info().balloon_info->height * net_lift_kg_per_m3 * vp.health_percent();
     }
-    // convert to newtons.
     return lift_kg * 9.8;
 }
 
 bool vehicle::has_sufficient_balloonlift( map &here ) const
 {
-    // comparison of newton to newton - convert kg to newton.
-    return total_balloon_lift() >= to_kilogram( total_mass( here ) ) * 9.8;
+    return total_balloon_lift() *
+           ccb::domains::vehicles::drivetrain::air_density_ratio_at_height( operating_altitude( here ) ) >=
+           to_kilogram( total_mass( here ) ) * 9.8;
 }
 
 bool vehicle::is_airship( map &here ) const
@@ -482,6 +503,9 @@ bool vehicle::is_flying_in_air() const
 void ccb::domains::vehicles::kinematics::set_flying( vehicle &veh_self,  bool new_flying_value )
 {
     veh_self.is_flying = new_flying_value;
+    if( !veh_self.is_flying ) {
+        veh_self.flight_altitude_m.reset();
+    }
 }
 
 bool vehicle::is_watercraft() const

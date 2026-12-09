@@ -205,7 +205,7 @@ mod_tileset_tile_definition platform_tileset_tile(
 {
     validate_platform_tileset_descriptor_keys(
     descriptor, {
-        "id", "fg", "bg", "multitile", "rotates", "animated",
+        "id", "fg", "bg", "multitile", "rotates", "subtile_scale", "animated",
         "height_3d", "additional_tiles"
     },
     subtile ? "Lua-first tileset subtile" : "Lua-first tileset tile" );
@@ -236,6 +236,14 @@ mod_tileset_tile_definition platform_tileset_tile(
                 "Lua-first tileset rotates must be a boolean" );
         }
         result.rotates = rotates.as<bool>();
+    }
+    const sol::object subtile_scale = descriptor.raw_get<sol::object>( "subtile_scale" );
+    if( subtile_scale.valid() && subtile_scale.get_type() != sol::type::nil ) {
+        if( subtile_scale.get_type() != sol::type::boolean ) {
+            throw std::invalid_argument(
+                "Lua-first tileset subtile_scale must be a boolean" );
+        }
+        result.subtile_scale = subtile_scale.as<bool>();
     }
     result.animated = platform_tileset_boolean(
                           descriptor, "animated", false );
@@ -463,6 +471,106 @@ mod_tileset_atlas_definition platform_tileset_atlas(
     return result;
 }
 
+std::vector<mod_tileset_atlas_definition> read_platform_tileset_atlases(
+    const sol::object &raw_atlases )
+{
+    std::vector<mod_tileset_atlas_definition> result;
+    if( !raw_atlases.valid() || raw_atlases.get_type() == sol::type::nil ) {
+        return result;
+    }
+    if( raw_atlases.get_type() != sol::type::table ) {
+        throw std::invalid_argument( "Lua-first tileset atlases must be an array table" );
+    }
+    const sol::table atlases = raw_atlases.as<sol::table>();
+    const std::size_t count = require_dense_array( atlases, "Lua-first tileset atlases", 0, 64 );
+    result.reserve( count );
+    for( std::size_t index = 1; index <= count; ++index ) {
+        const sol::object raw_atlas = atlases.raw_get<sol::object>( index );
+        if( raw_atlas.get_type() != sol::type::table ) {
+            throw std::invalid_argument( "Lua-first tileset atlases must contain tables" );
+        }
+        result.push_back( platform_tileset_atlas( raw_atlas.as<sol::table>() ) );
+    }
+    return result;
+}
+
+std::vector<mod_tileset_overlay_ordering> read_platform_tileset_ordering(
+    const sol::object &raw_ordering )
+{
+    std::vector<mod_tileset_overlay_ordering> result;
+    if( !raw_ordering.valid() || raw_ordering.get_type() == sol::type::nil ) {
+        return result;
+    }
+    if( raw_ordering.get_type() != sol::type::table ) {
+        throw std::invalid_argument(
+            "Lua-first tileset overlay_ordering must be an array table" );
+    }
+    const sol::table orderings = raw_ordering.as<sol::table>();
+    const std::size_t count = require_dense_array(
+                                  orderings, "Lua-first tileset overlay_ordering", 0, 4096 );
+    result.reserve( count );
+    for( std::size_t index = 1; index <= count; ++index ) {
+        const sol::object raw_order = orderings.raw_get<sol::object>( index );
+        if( raw_order.get_type() != sol::type::table ) {
+            throw std::invalid_argument(
+                "Lua-first tileset overlay_ordering must contain tables" );
+        }
+        const sol::table ordering = raw_order.as<sol::table>();
+        validate_platform_tileset_descriptor_keys(
+            ordering, { "id", "order" }, "Lua-first tileset overlay ordering entry" );
+        mod_tileset_overlay_ordering entry;
+        entry.ids = platform_tileset_ids(
+                        ordering.raw_get<sol::object>( "id" ),
+                        "Lua-first tileset overlay ordering id", false );
+        if( entry.ids.empty() ) {
+            throw std::invalid_argument( "Lua-first tileset overlay ordering requires id" );
+        }
+        entry.order = static_cast<int>( platform_tileset_integer(
+                                            ordering, "order", 9999,
+                                            std::numeric_limits<int>::min(),
+                                            std::numeric_limits<int>::max() ) );
+        result.push_back( std::move( entry ) );
+    }
+    return result;
+}
+
+void validate_tile_ids_unique( const mod_tileset_tile_definition &tile,
+                               std::set<std::string> &mapped_ids )
+{
+    for( const std::string &id : tile.ids ) {
+        if( !mapped_ids.insert( id ).second ) {
+            throw std::invalid_argument(
+                "Lua-first tileset contains duplicate tile id '" + id + "'" );
+        }
+        for( const mod_tileset_tile_definition &subtile : tile.additional_tiles ) {
+            const std::string generated = id + "_" + subtile.ids.front();
+            if( !mapped_ids.insert( generated ).second ) {
+                throw std::invalid_argument(
+                    "Lua-first tileset contains duplicate tile id '" + generated + "'" );
+            }
+        }
+    }
+}
+
+void validate_platform_tileset_unique_ids( const mod_tileset_definition &result )
+{
+    std::set<std::string> mapped_ids;
+    for( const mod_tileset_atlas_definition &atlas : result.atlases ) {
+        for( const mod_tileset_tile_definition &tile : atlas.tiles ) {
+            validate_tile_ids_unique( tile, mapped_ids );
+        }
+    }
+    std::set<std::string> overlay_ids;
+    for( const mod_tileset_overlay_ordering &ordering : result.overlay_ordering ) {
+        for( const std::string &id : ordering.ids ) {
+            if( !overlay_ids.insert( id ).second ) {
+                throw std::invalid_argument(
+                    "Lua-first tileset contains duplicate overlay ordering id '" + id + "'" );
+            }
+        }
+    }
+}
+
 mod_tileset_definition platform_tileset_definition(
     const sol::table &descriptor )
 {
@@ -483,98 +591,14 @@ mod_tileset_definition platform_tileset_definition(
         throw std::invalid_argument(
             "Lua-first tileset compatibility must not be empty" );
     }
-    const sol::object raw_atlases = descriptor.raw_get<sol::object>( "atlases" );
-    if( raw_atlases.valid() && raw_atlases.get_type() != sol::type::nil ) {
-        if( raw_atlases.get_type() != sol::type::table ) {
-            throw std::invalid_argument(
-                "Lua-first tileset atlases must be an array table" );
-        }
-        const sol::table atlases = raw_atlases.as<sol::table>();
-        const std::size_t count = require_dense_array(
-                                      atlases, "Lua-first tileset atlases", 0, 64 );
-        result.atlases.reserve( count );
-        for( std::size_t index = 1; index <= count; ++index ) {
-            const sol::object raw_atlas = atlases.raw_get<sol::object>( index );
-            if( raw_atlas.get_type() != sol::type::table ) {
-                throw std::invalid_argument(
-                    "Lua-first tileset atlases must contain tables" );
-            }
-            result.atlases.push_back(
-                platform_tileset_atlas( raw_atlas.as<sol::table>() ) );
-        }
-    }
-    const sol::object raw_ordering = descriptor.raw_get<sol::object>(
-                                         "overlay_ordering" );
-    if( raw_ordering.valid() && raw_ordering.get_type() != sol::type::nil ) {
-        if( raw_ordering.get_type() != sol::type::table ) {
-            throw std::invalid_argument(
-                "Lua-first tileset overlay_ordering must be an array table" );
-        }
-        const sol::table orderings = raw_ordering.as<sol::table>();
-        const std::size_t count = require_dense_array(
-                                      orderings, "Lua-first tileset overlay_ordering",
-                                      0, 4096 );
-        result.overlay_ordering.reserve( count );
-        for( std::size_t index = 1; index <= count; ++index ) {
-            const sol::object raw_order = orderings.raw_get<sol::object>( index );
-            if( raw_order.get_type() != sol::type::table ) {
-                throw std::invalid_argument(
-                    "Lua-first tileset overlay_ordering must contain tables" );
-            }
-            const sol::table ordering = raw_order.as<sol::table>();
-            validate_platform_tileset_descriptor_keys(
-                ordering, { "id", "order" },
-                "Lua-first tileset overlay ordering entry" );
-            mod_tileset_overlay_ordering entry;
-            entry.ids = platform_tileset_ids(
-                            ordering.raw_get<sol::object>( "id" ),
-                            "Lua-first tileset overlay ordering id", false );
-            if( entry.ids.empty() ) {
-                throw std::invalid_argument(
-                    "Lua-first tileset overlay ordering requires id" );
-            }
-            entry.order = static_cast<int>( platform_tileset_integer(
-                                                ordering, "order", 9999,
-                                                std::numeric_limits<int>::min(),
-                                                std::numeric_limits<int>::max() ) );
-            result.overlay_ordering.push_back( std::move( entry ) );
-        }
-    }
+    result.atlases = read_platform_tileset_atlases( descriptor.raw_get<sol::object>( "atlases" ) );
+    result.overlay_ordering = read_platform_tileset_ordering(
+                                  descriptor.raw_get<sol::object>( "overlay_ordering" ) );
     if( result.atlases.empty() && result.overlay_ordering.empty() ) {
         throw std::invalid_argument(
             "Lua-first tileset requires atlases or overlay_ordering" );
     }
-
-    std::set<std::string> mapped_ids;
-    for( const mod_tileset_atlas_definition &atlas : result.atlases ) {
-        for( const mod_tileset_tile_definition &tile : atlas.tiles ) {
-            for( const std::string &id : tile.ids ) {
-                if( !mapped_ids.insert( id ).second ) {
-                    throw std::invalid_argument(
-                        "Lua-first tileset contains duplicate tile id '" + id + "'" );
-                }
-                for( const mod_tileset_tile_definition &subtile :
-                     tile.additional_tiles ) {
-                    const std::string generated = id + "_" + subtile.ids.front();
-                    if( !mapped_ids.insert( generated ).second ) {
-                        throw std::invalid_argument(
-                            "Lua-first tileset contains duplicate tile id '" +
-                            generated + "'" );
-                    }
-                }
-            }
-        }
-    }
-    std::set<std::string> overlay_ids;
-    for( const mod_tileset_overlay_ordering &ordering : result.overlay_ordering ) {
-        for( const std::string &id : ordering.ids ) {
-            if( !overlay_ids.insert( id ).second ) {
-                throw std::invalid_argument(
-                    "Lua-first tileset contains duplicate overlay ordering id '" +
-                    id + "'" );
-            }
-        }
-    }
+    validate_platform_tileset_unique_ids( result );
     return result;
 }
 

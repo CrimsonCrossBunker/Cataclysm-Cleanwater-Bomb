@@ -191,6 +191,8 @@ void write_static_scenario( native_flex_writer &json, const sol::table &options 
 void write_static_profession( native_flex_writer &json, const sol::table &options );
 
 // Vehicles, NPCs, Achievements, Martial Arts, Magic, Spells
+void write_static_vehicle_part_powertrain( native_flex_writer &json, const sol::table &options );
+void write_static_vehicle_powertrain( native_flex_writer &json, const sol::table &options );
 void write_static_vehicle_part( native_flex_writer &json, const sol::table &options );
 void write_static_vehicle( native_flex_writer &json, const sol::table &options );
 void write_static_npc( native_flex_writer &json, const sol::table &options );

@@ -143,6 +143,19 @@ void memorized_tile::set_ter_id( std::string_view id )
 void memorized_tile::set_dec_id( std::string_view id )
 {
     dec_id = id;
+    vehicle_parts.reset();
+}
+
+const std::vector<vehicle_part_sprite> &memorized_tile::get_vehicle_parts() const
+{
+    static const std::vector<vehicle_part_sprite> empty;
+    return vehicle_parts ? *vehicle_parts : empty;
+}
+
+void memorized_tile::set_vehicle_parts( const std::vector<vehicle_part_sprite> &parts )
+{
+    vehicle_parts = parts.empty() ? nullptr :
+                    std::make_shared<const std::vector<vehicle_part_sprite>>( parts );
 }
 
 int memorized_tile::get_ter_rotation() const
@@ -213,7 +226,8 @@ bool memorized_tile::operator==( const memorized_tile &rhs ) const
            ter_subtile == rhs.ter_subtile &&
            dec_subtile == rhs.dec_subtile &&
            ter_id == rhs.ter_id &&
-           dec_id == rhs.dec_id;
+           dec_id == rhs.dec_id &&
+           get_vehicle_parts() == rhs.get_vehicle_parts();
 }
 
 map_memory::coord_pair::coord_pair( const tripoint_abs_ms &p )
@@ -279,7 +293,8 @@ void map_memory::set_tile_terrain( const tripoint_abs_ms &pos, std::string_view 
 }
 
 void map_memory::set_tile_decoration( const tripoint_abs_ms &pos, std::string_view id,
-                                      int subtile, int rotation )
+                                      int subtile, int rotation,
+                                      const std::vector<vehicle_part_sprite> &parts )
 {
     const coord_pair p( pos );
     mm_submap &sm = get_submap( p.sm );
@@ -290,6 +305,7 @@ void map_memory::set_tile_decoration( const tripoint_abs_ms &pos, std::string_vi
     mt.set_dec_id( id );
     mt.set_dec_subtile( subtile );
     mt.set_dec_rotation( rotation );
+    mt.set_vehicle_parts( parts );
     sm.set_tile( p.loc, mt );
 }
 

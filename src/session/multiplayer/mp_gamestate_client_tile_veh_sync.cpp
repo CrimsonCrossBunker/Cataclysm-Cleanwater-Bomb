@@ -314,6 +314,20 @@ void sync_vehicle_pose_and_motion( map &m, vehicle *found, const tripoint_abs_ms
     }
 }
 
+void sync_vehicle_transmission( vehicle *found, const JsonObject &vo )
+{
+    found->transmission_gear = std::clamp( vo.get_int( "gear", found->transmission_gear ), 0, 18 );
+    if( vo.has_bool( "manual_shift" ) ) {
+        found->set_transmission_manual_mode( vo.get_bool( "manual_shift" ) );
+    }
+    found->engine_load = std::clamp(
+                             vo.get_float( "engine_load", static_cast<double>( found->engine_load ) ),
+                             0.0, 1.0 );
+    if( vo.has_int( "last_shift" ) ) {
+        found->last_transmission_shift = time_point::from_turn( vo.get_int( "last_shift" ) );
+    }
+}
+
 void sync_vehicle_parts( map &m, vehicle *found, const JsonObject &vo,
                          const ccb::sim::session::ISessionDomainOps *ops )
 {
@@ -588,6 +602,7 @@ void apply_vehicle_sync( ccb::sim::WorldRuntime &rt, JsonObject &jo )
 
         sync_vehicle_pose_and_motion( m, found, new_abs, face_deg, turn_dir_deg, vel, cruise, vname,
                                       first_encounter, ops );
+        sync_vehicle_transmission( found, vo );
         sync_vehicle_parts( m, found, vo, ops );
         sync_vehicle_cargo( m, found, vo );
     }

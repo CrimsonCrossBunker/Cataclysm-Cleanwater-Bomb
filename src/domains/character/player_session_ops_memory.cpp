@@ -97,9 +97,10 @@ void memorize_terrain( Character &who, const tripoint_abs_ms &p, const std::stri
 }
 
 void memorize_decoration( Character &who, const tripoint_abs_ms &p, const std::string_view id,
-                          const int subtile, const int rotation )
+                          const int subtile, const int rotation,
+                          const std::vector<vehicle_part_sprite> &parts )
 {
-    player_session( who ).player_map_memory->set_tile_decoration( p, id, subtile, rotation );
+    player_session( who ).player_map_memory->set_tile_decoration( p, id, subtile, rotation, parts );
 }
 
 void memorize_symbol( Character &who, const tripoint_abs_ms &p, const char32_t symbol )

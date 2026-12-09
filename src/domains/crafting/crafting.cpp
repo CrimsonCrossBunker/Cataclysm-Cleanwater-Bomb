@@ -528,6 +528,82 @@ inflight_alarm_choices compute_inflight_alarm_choices(
     return result;
 }
 
+namespace
+{
+
+std::optional<int> query_step_attention_choice( const Character &crafter, const size_t step_idx,
+        const recipe_step &step, const time_duration &step_dur, const bool has_timepiece )
+{
+    const std::string menu_text = string_format(
+                                      _( "Step: %s (%s)\nWhat do you want to do?" ),
+                                      step.name.translated(),
+                                      to_string_approx( crafter.world(), step_dur ) );
+    std::vector<ccb::protocol::ChoiceOption> menu_opts = {
+        { "wait", _( "Wait for it to finish" ), true },
+        { "do_something", _( "Do something else" ), true }
+    };
+    if( has_timepiece ) {
+        menu_opts.push_back( { "set_timer", _( "Set a timer" ), true } );
+    }
+    const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+            crafter.world(), ccb::protocol::ChoiceSpec::select_one(
+                "crafting::plan_attention_" + std::to_string( step_idx ), menu_text,
+                std::move( menu_opts ) ) );
+    if( ans == nullptr ) {
+        if( ccb::sim::active_choice_session( crafter.world() ) == nullptr ) {
+            return 0; // headless fallback: wait
+        }
+        return std::nullopt;
+    }
+    if( !ans->cancelled && ans->selected_index ) {
+        return *ans->selected_index;
+    }
+    return std::nullopt;
+}
+
+bool query_step_alarm_plan( const Character &crafter, const size_t step_idx,
+                            const bool is_inflight, const inflight_alarm_choices &inflight,
+                            const time_duration &step_dur, attention_plan &plan_out )
+{
+    const bool finish_enabled = is_inflight ? inflight.finish_enabled : true;
+    const bool five_before_enabled = is_inflight
+                                     ? inflight.five_before_enabled
+                                     : step_dur > 5_minutes;
+    const std::vector<ccb::protocol::ChoiceOption> alarm_opts = {
+        {
+            "finish",
+            string_format( _( "When the step finishes (%s)" ), to_string( crafter.world(), step_dur ) ),
+            finish_enabled
+        },
+        {
+            "five_before",
+            string_format( _( "5 minutes before (%s in)" ),
+                           to_string( crafter.world(), step_dur - 5_minutes ) ),
+            five_before_enabled
+        }
+    };
+    const ccb::protocol::ChoiceAnswer *alarm_ans = ccb::sim::ChoiceSession::query_active(
+            crafter.world(), ccb::protocol::ChoiceSpec::select_one(
+                "crafting::plan_alarm_" + std::to_string( step_idx ),
+                _( "Set an alarm for when?" ), alarm_opts ) );
+    if( alarm_ans == nullptr || alarm_ans->cancelled ||
+        ( alarm_ans->selected_id != "finish" && alarm_ans->selected_id != "five_before" ) ) {
+        return false;
+    }
+    const bool five_before = alarm_ans->selected_id == "five_before";
+    plan_out.choice = step_choice::set_timer;
+    if( is_inflight ) {
+        plan_out.alarm_offset = five_before ? inflight.five_before_offset : inflight.finish_offset;
+    } else if( five_before ) {
+        plan_out.alarm_offset = step_dur - 5_minutes;
+    } else {
+        plan_out.alarm_offset = step_dur;
+    }
+    return true;
+}
+
+} // namespace
+
 std::optional<std::vector<attention_plan>> show_craft_planning_modal(
     const recipe &rec, const Character &crafter, int batch, int from_step,
     const std::vector<attention_plan> &existing, const item *current_craft )
@@ -563,14 +639,12 @@ std::optional<std::vector<attention_plan>> show_craft_planning_modal(
             const time_point live_ready_at = paused
                                              ? ccb::domains::items::get_saved_ready_at( *( current_craft ) )
                                              : ccb::domains::items::get_ready_at( *( current_craft ) );
-            // Paused deadlines slide on unpause; evaluate at pause snapshot.
             const time_point eval_now = paused
                                         ? ccb::domains::items::get_pause_started_at( *( current_craft ) )
                                         : calendar::now( crafter.world() );
             inflight = compute_inflight_alarm_choices(
                            ccb::domains::items::get_passive_started_at( *( current_craft ) ), live_ready_at,
                            eval_now );
-            // Past completion: overdue resolver will pick it up; skip here.
             if( inflight.remaining <= 0_seconds ) {
                 continue;
             }
@@ -581,75 +655,20 @@ std::optional<std::vector<attention_plan>> show_craft_planning_modal(
                                                   recipe_time_flag::ignore_proficiencies ) );
         }
 
-        const std::string menu_text = string_format(
-                                          _( "Step: %s (%s)\nWhat do you want to do?" ),
-                                          step.name.translated(),
-                                          to_string_approx( crafter.world(), step_dur ) );
-        std::vector<ccb::protocol::ChoiceOption> menu_opts = {
-            { "wait", _( "Wait for it to finish" ), true },
-            { "do_something", _( "Do something else" ), true }
-        };
-        if( has_timepiece ) {
-            menu_opts.push_back( { "set_timer", _( "Set a timer" ), true } );
-        }
-        const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
-                crafter.world(), ccb::protocol::ChoiceSpec::select_one(
-                    "crafting::plan_attention_" + std::to_string( i ), menu_text, std::move( menu_opts ) ) );
-        int menu_ret = -1;
-        if( ans == nullptr ) {
-            if( ccb::sim::active_choice_session( crafter.world() ) == nullptr ) {
-                menu_ret = 0; // headless fallback: wait
-            } else {
-                return std::nullopt;
-            }
-        } else if( !ans->cancelled && ans->selected_index ) {
-            menu_ret = *ans->selected_index;
-        } else {
+        const std::optional<int> menu_ret = query_step_attention_choice(
+                                                crafter, i, step, step_dur, has_timepiece );
+        if( !menu_ret ) {
             return std::nullopt;
         }
-
-        if( menu_ret == 0 ) {
+        if( *menu_ret == 0 ) {
             plans[i].choice = step_choice::do_wait;
             plans[i].alarm_offset.reset();
-        } else if( menu_ret == 1 ) {
+        } else if( *menu_ret == 1 ) {
             plans[i].choice = step_choice::do_something;
             plans[i].alarm_offset.reset();
-        } else if( menu_ret == 2 ) {
-            const bool finish_enabled = is_inflight ? inflight.finish_enabled : true;
-            const bool five_before_enabled = is_inflight
-                                             ? inflight.five_before_enabled
-                                             : step_dur > 5_minutes;
-            const std::vector<ccb::protocol::ChoiceOption> alarm_opts = {
-                {
-                    "finish",
-                    string_format( _( "When the step finishes (%s)" ), to_string( crafter.world(), step_dur ) ),
-                    finish_enabled
-                },
-                {
-                    "five_before",
-                    string_format( _( "5 minutes before (%s in)" ),
-                                   to_string( crafter.world(), step_dur - 5_minutes ) ),
-                    five_before_enabled
-                }
-            };
-            const ccb::protocol::ChoiceAnswer *alarm_ans = ccb::sim::ChoiceSession::query_active(
-                    crafter.world(), ccb::protocol::ChoiceSpec::select_one(
-                        "crafting::plan_alarm_" + std::to_string( i ),
-                        _( "Set an alarm for when?" ), alarm_opts ) );
-            if( alarm_ans == nullptr || alarm_ans->cancelled ||
-                ( alarm_ans->selected_id != "finish" && alarm_ans->selected_id != "five_before" ) ) {
-                return std::nullopt;
-            }
-            const bool five_before = alarm_ans->selected_id == "five_before";
-            plans[i].choice = step_choice::set_timer;
-            if( is_inflight ) {
-                plans[i].alarm_offset = five_before ? inflight.five_before_offset
-                                        : inflight.finish_offset;
-            } else if( five_before ) {
-                plans[i].alarm_offset = step_dur - 5_minutes;
-            } else {
-                plans[i].alarm_offset = step_dur;
-            }
+        } else if( *menu_ret == 2 &&
+                   !query_step_alarm_plan( crafter, i, is_inflight, inflight, step_dur, plans[i] ) ) {
+            return std::nullopt;
         }
     }
 

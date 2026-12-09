@@ -52,6 +52,8 @@ ccb.content.define_vehicle_part {
         { id = "se", label = "Rear Right", symbols = "┘┘┐┌┌┌└┘", broken_symbols = "#" },
         { id = "sw", label = "Rear Left", symbols = "└└┘┐┐┐┌└", broken_symbols = "#" },
     },
+    hardness = 30,
+    sub_size = { 6, 6 },
 }
 
 -- welds would likely occur along the circumference of the pipe, where they screw into the fittings - that's 8 ends for 4 pipes, about 5 cm each. repairing is more expensive than installing unlike most welds.
@@ -83,6 +85,8 @@ ccb.content.define_vehicle_part {
         },
     },
     damage_reduction = { all = 10 },
+    hardness = 16,
+    sub_size = { 4, 4 },
 }
 
 ccb.content.define_vehicle_part {
@@ -115,6 +119,8 @@ ccb.content.define_vehicle_part {
         },
     },
     damage_reduction = { all = 3 },
+    hardness = 8,
+    sub_size = { 4, 4 },
 }
 
 -- assuming about 50 cm square for a frame's welds (200 cm total) plus 50 cm per damage quadrant for repair
@@ -139,6 +145,8 @@ ccb.content.define_vehicle_part {
             using_requirements = { { "repair_welding_lc_steel", 5 } },
         },
     },
+    hardness = 30,
+    sub_size = { 6, 6 },
 }
 
 ccb.content.define_vehicle_part {
@@ -168,6 +176,8 @@ ccb.content.define_vehicle_part {
         },
     },
     damage_reduction = { all = 5 },
+    hardness = 12,
+    sub_size = { 6, 6 },
 }
 
 ccb.content.define_vehicle_part {
@@ -210,6 +220,8 @@ ccb.content.define_vehicle_part {
         },
     },
     damage_reduction = { all = 2 },
+    hardness = 12,
+    sub_size = { 6, 6 },
 }
 
 ccb.content.define_vehicle_part {
@@ -235,6 +247,8 @@ ccb.content.define_vehicle_part {
         removal = { duration = "5 m" },
     },
     damage_reduction = { all = 4 },
+    hardness = 8,
+    sub_size = { 4, 4 },
 }
 
 -- doubled weld costs and bolts over standard frames for redundant fail points
@@ -264,6 +278,8 @@ ccb.content.define_vehicle_part {
         },
     },
     damage_reduction = { all = 30 },
+    hardness = 52,
+    sub_size = { 6, 6 },
 }
 
 -- assuming about 50 cm square for a frame's welds
@@ -295,6 +311,8 @@ ccb.content.define_vehicle_part {
         },
     },
     damage_reduction = { all = 7 },
+    hardness = 22,
+    sub_size = { 6, 6 },
 }
 
 -- assuming about 50 cm square for a frame's welds
@@ -328,6 +346,8 @@ ccb.content.define_vehicle_part {
         },
     },
     damage_reduction = { all = 7 },
+    hardness = 20,
+    sub_size = { 6, 6 },
 }
 
 ccb.content.define_vehicle_part {
@@ -339,4 +359,33 @@ ccb.content.define_vehicle_part {
     breaks_into = { { item = "lc_steel_chunk", count = { 1, 4 } }, { item = "scrap", count = { 5, 25 } } },
     extend = { flags = { "NO_INSTALL_HIDDEN", "CABLE_PORTS" } },
     damage_reduction = { all = 7 },
+    hardness = 42,
+    sub_size = { 6, 6 },
+}
+
+ccb.content.define_vehicle_part {
+    id = "xlframe_narrow",
+    copy_from = "xlframe",
+    name = ccb.content.text("narrow extra-light frame"),
+    description = ccb.content.text("A narrow pipework frame for bicycles, scooters and other slim vehicles."),
+    looks_like = "xlframe",
+    sub_size = { 5, 1 },
+}
+
+ccb.content.define_vehicle_part {
+    id = "xlframe_small",
+    copy_from = "xlframe",
+    name = ccb.content.text("small extra-light frame"),
+    description = ccb.content.text("A compact pipework base for shopping carts, hand trucks and other small wheeled equipment."),
+    looks_like = "xlframe",
+    sub_size = { 5, 4 },
+}
+
+ccb.content.define_vehicle_part {
+    id = "foldxlframe_small",
+    copy_from = "foldxlframe",
+    name = ccb.content.text("small foldable extra-light frame"),
+    description = ccb.content.text("A compact folding pipework base for small wheeled equipment."),
+    looks_like = "foldxlframe",
+    sub_size = { 5, 4 },
 }

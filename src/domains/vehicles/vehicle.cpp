@@ -74,6 +74,7 @@
 #include "domains/vehicles/vehicle_fuel_solver.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
 #include "domains/vehicles/vehicle_kinematics.h"
+#include "domains/vehicles/vehicle_power_grid_solver.h"
 
 using namespace ccb::internal::vehicle_split;
 
@@ -160,7 +161,10 @@ void vehicle::apply_color_palette( const vehicle_prototype &proto )
     }
 }
 
-vehicle::~vehicle() = default;
+vehicle::~vehicle()
+{
+    ccb::domains::vehicles::power_grid::invalidate_power_graphs( world() );
+}
 
 safe_reference<vehicle> vehicle::get_safe_reference()
 {
@@ -246,7 +250,8 @@ void apply_part_initial_damage( vehicle &veh, const vpart_reference &vp, vehicle
     //clamp 4d8 to the range of [8,20]. 8=broken, 20=undamaged.
     int broken = 8;
     int unhurt = 20;
-    int roll = dice( veh.world(),  4, 8 );
+    // Regular glass wear is based on the rest of the vehicle below.
+    int roll = vp.has_feature( VPFLAG_WINDOW ) ? unhurt : dice( veh.world(),  4, 8 );
     if( roll < unhurt ) {
         if( roll <= broken ) {
             veh.set_hp( pt, 0, false );
@@ -363,7 +368,8 @@ void init_vehicle_parts_state( vehicle &veh, map &placed_on, int init_veh_fuel,
             rng_fuel_amount( pt, pt.ammo_current() );
         }
 
-        if( vp.has_feature( "OPENABLE" ) ) { // doors are closed
+        if( vp.has_feature( "OPENABLE" ) && !vp.has_feature( "CABIN_WINDOW" ) &&
+            !vp.has_feature( "ENGINE_HOOD" ) ) {
             if( !pt.open && ccb::sim::random::chance( fuel_world,  4 ) ) {
                 ccb::domains::vehicles::interaction::open( veh, placed_on, p );
             }
@@ -484,6 +490,15 @@ void vehicle::init_state( map &placed_on, int init_veh_fuel, veh_spawn_status in
         ccb::domains::vehicles::collision::damage_all_parts( *this, 0.5 );
     }
 
+    if( veh_status != veh_spawn_status::UNDAMAGED ) {
+        apply_init_window_wear( *this, world() != nullptr ? world() : placed_on.world() );
+    }
+    if( init_veh_status != veh_spawn_status::PRISTINE &&
+        veh_status != veh_spawn_status::UNDAMAGED &&
+        !is_appliance() && !magic && !force_status && has_part( "LOCKABLE_DOOR" ) ) {
+        apply_init_door_locks( *this, placed_on, flags.has_no_key );
+    }
+
     for( const int p : engines ) {
         ccb::domains::vehicles::fuel::auto_select_fuel( *this, placed_on, parts[p] );
     }
@@ -504,11 +519,19 @@ void vehicle::rename( const std::string &new_name )
 void vehicle::make_active( item_location &loc )
 {
     item &target = *loc;
+    if( loc.where() == item_location::type::vehicle ) {
+        if( const vehicle_cursor *cur = loc.veh_cursor() ) {
+            if( cur->part >= 0 && cur->part < part_count() && &cur->veh == this ) {
+                active_items.add( target, part( cur->part ).mount_pos3() );
+                return;
+            }
+        }
+    }
     auto cargo_parts = get_parts_at( loc.pos_abs(), "CARGO", part_status_flag::any );
     if( cargo_parts.empty() ) {
         return;
     }
-    // System insures that there is only one part in this vector.
+    // System insures that there is only one part in this vector when no cursor exists.
     vehicle_part *cargo_part = cargo_parts.front();
     active_items.add( target, cargo_part->mount_pos3() );
 }

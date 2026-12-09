@@ -521,6 +521,7 @@ bool cata_tiles::finish_draw_matched_tile( map &here, const std::optional<tile_l
     test_draw_id = test_draw_light_log ? sprite_id : nullptr;
     if( category == TILE_CATEGORY::VEHICLE_PART ) {
         rp.tint = pending_part_tint_;
+        render_offset += pending_part_offset_;
     }
     rp.color_grading = pending_color_grading_;
     rp.frozen_fallback = pending_frozen_fallback_;

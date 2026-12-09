@@ -2,6 +2,7 @@
 #ifndef CATA_SRC_VEH_INTERACT_H
 #define CATA_SRC_VEH_INTERACT_H
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -112,6 +113,7 @@ class veh_interact
         point_rel_ms cursor_vp_mount = point_rel_ms::zero;
         int cursor_level = 0;
         void change_deck( map &here, int dz );
+        bool handle_preview_click( map &here );
         /* starting offset for vehicle parts description display and max offset for scrolling */
         int start_at = 0;
         int start_limit = 0;
@@ -193,11 +195,22 @@ class veh_interact
 
         /** Format list of requirements returning true if all are met */
         bool format_reqs( std::string &msg, const requirement_data &reqs,
-                          const std::map<skill_id, int> &skills, time_duration time ) const;
+                          const std::map<skill_id, int> &skills, time_duration time,
+                          bool installing = false ) const;
 
         int part_at( const point_rel_ms &d );
         void move_cursor( map &here, const point_rel_ms &d, int dstart_at = 0 );
+        bool cant_do_target_check( const map &here, vehicle_action mode, bool &enough_morale,
+                                   bool &enough_light, bool &has_tools, bool &part_free ) const;
         task_reason cant_do( const map &here, vehicle_action mode );
+        bool update_service_part_requirements( map &here );
+        bool check_install_preconditions( std::string &deny_msg ) const;
+        bool confirm_install_selection( map &here, task_reason reason, bool can_install );
+        bool build_repair_message( map &here, vehicle_part &pt, const Character &player_character,
+                                   std::string &nmsg, bool &would_prevent_flying );
+        bool try_start_repair( map &here, vehicle_part &pt, bool ok, bool would_prevent_flying,
+                               task_reason &reason );
+        bool confirm_remove_part( task_reason reason, int part, const Character &player_character );
         bool can_potentially_install( const vpart_info &vpart );
         /** Move index (parameter pos) according to input action:
          * (up or down, single step or whole page).
@@ -240,11 +253,30 @@ class veh_interact
         std::pair<bool, std::string> calc_lift_requirements( map &here, const vpart_info &sel_vpart_info );
 
         void display_grid();
+        bool is_in_service_area( const point_rel_ms &mount ) const;
+        void draw_service_area_background( const point &h_size ) const;
+        void display_veh_subtile( const point &h_size, nc_color &col_at_cursor,
+                                  int &sym_at_cursor );
+        void display_veh_standard( const point &h_size, nc_color &col_at_cursor,
+                                   int &sym_at_cursor );
         void display_veh( map &here );
+        void display_speed_and_mass_stats( map &here,
+                                           const std::array<const catacurses::window *, 24> &win,
+                                           const std::array<int, 24> &row, int &i ) const;
+        void display_damage_and_drag_stats( map &here,
+                                            const std::array<const catacurses::window *, 24> &win,
+                                            const std::array<int, 24> &row, int &i ) const;
+        void display_flight_stats( map &here,
+                                   const std::array<const catacurses::window *, 24> &win,
+                                   const std::array<int, 24> &row, int &i ) const;
         void display_stats( map &here ) const;
         void display_name();
         void display_mode( const map &here );
         void display_list( size_t pos, const std::vector<const vpart_info *> &list, int header = 0 );
+        void display_detail_specs( const vpart_info *part, int col_1, int col_2, int column_width,
+                                   bool small_mode );
+        void display_detail_power_and_flags( const vpart_info *part, int col_1, int col_2,
+                                             int column_width, int details_w, bool small_mode );
         void display_details( const vpart_info *part );
 
         struct part_option {
@@ -286,6 +318,11 @@ class veh_interact
         overview_action_t overview_action;
         int overview_pos = -1;
 
+        void add_overview_engine( vehicle_part &pt, bool selectable, const input_event &hotkey );
+        void add_overview_fuel_store( vehicle_part &pt, bool selectable, const input_event &hotkey );
+        void add_overview_battery( vehicle_part &pt, bool selectable, const input_event &hotkey );
+        void add_overview_turret_or_reactor( vehicle_part &pt, bool selectable,
+                                             const input_event &hotkey );
         void calc_overview( map &here );
         void display_overview( const map &here );
         /**

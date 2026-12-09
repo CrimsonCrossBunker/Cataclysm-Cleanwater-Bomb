@@ -17,6 +17,7 @@
 #include "domains/systems/coordinates.h"
 #include "domains/systems/debug.h"
 #include "domains/systems/enums.h"
+#include "domains/items/flag.h"
 #include "domains/game/sim_world.h"
 #include "domains/vehicles/vehicle_remove_part_handler.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
@@ -48,6 +49,12 @@
 
 namespace veh_utils
 {
+
+bool is_installable_component( const item &component )
+{
+    return is_crafting_component( component ) ||
+           ( component.is_gun() && !component.is_filthy() && !component.has_flag( flag_PSEUDO ) );
+}
 
 int calc_xp_gain( const vpart_info &vp, const skill_id &sk, const Character &who )
 {
@@ -89,7 +96,7 @@ vehicle_part *most_repairable_part( vehicle &veh, Character &who )
 
         if( vp.is_broken() ) {
             if( who.meets_skill_requirements( info.install_skills ) &&
-                info.install_requirements().can_make_with_inventory( &who, inv, is_crafting_component ) ) {
+                info.install_requirements().can_make_with_inventory( &who, inv, is_installable_component ) ) {
                 vp_broken = &vp;
             }
             continue;
@@ -130,7 +137,9 @@ bool repair_part( map &here, vehicle &veh, vehicle_part &pt, Character &who )
     // as they have the handicap of not being able to use the veh interaction menu
     // or able to drag a welding cart etc.
     map_inv.form_from_map( who.pos_bub(), pickup_range, &who, require_reach );
-    if( !reqs.can_make_with_inventory( &who, inv, is_crafting_component ) ) {
+    const std::function<bool( const item & )> component_filter = pt.is_broken() ?
+            is_installable_component : is_crafting_component;
+    if( !reqs.can_make_with_inventory( &who, inv, component_filter ) ) {
         who.add_msg_if_player( m_info, _( "You don't meet the requirements to repair the %s." ),
                                pt.name() );
         return false;
@@ -139,8 +148,9 @@ bool repair_part( map &here, vehicle &veh, vehicle_part &pt, Character &who )
     // consume items extracting any base item (which we will need if replacing broken part)
     item base( vp.base_item );
     for( const auto &e : reqs.get_components() ) {
-        for( item &obj : who.consume_items( ccb::domains::character::select_item_component( who,  e, 1, map_inv ), 1,
-                                            is_crafting_component ) ) {
+        for( item &obj : who.consume_items( ccb::domains::character::select_item_component( who, e, 1,
+                                            map_inv, false, component_filter ),
+                                            1, component_filter, true, false, pt.is_broken() ) ) {
             if( obj.typeId() == vp.base_item ) {
                 base = obj;
             }

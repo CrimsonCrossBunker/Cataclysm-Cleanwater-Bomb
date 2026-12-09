@@ -594,3 +594,69 @@ content.add(content.JsonFlag {
     id = "LADDER",
     info = ccb.content.text("This part is a ladder, letting you climb down from the vehicle."),
 })
+
+content.add(content.JsonFlag {
+    id = "SELECTABLE_ORIENTATION",
+    info = ccb.content.text("Choose longitudinal or transverse orientation when installing this part."),
+})
+
+content.add(content.JsonFlag {
+    id = "TRANSFER_CASE",
+    info = ccb.content.text("Distributes drive to multiple axles and turns a transverse power take-off."),
+})
+
+content.add(content.JsonFlag {
+    id = "DRIVE_SHAFT",
+    info = ccb.content.text("Transfers torque between the power unit and a remote axle."),
+})
+
+content.add(content.JsonFlag {
+    id = "DRIVE_DIFFERENTIAL",
+    info = ccb.content.text("Connects the wheels on this axle to the driveline."),
+})
+
+content.add(content.JsonFlag {
+    id = "COLUMN_GEAR_SELECTOR",
+    info = ccb.content.text("A steering-column-mounted gear selector."),
+})
+
+content.add(content.JsonFlag {
+    id = "GEAR_SELECTOR",
+    info = ccb.content.text("A physical gear selector required to change transmission gears."),
+    requires_flag = "CONTROLS",
+})
+
+content.add(content.JsonFlag {
+    id = "TRANSMISSION",
+    requires_flag = "ENGINE",
+    info = ccb.content.text("Transfers engine torque through its gear ratios to the wheels."),
+})
+
+content.add(content.JsonFlag { id = "SPLIT_HVAC_INDOOR" })
+content.add(content.JsonFlag { id = "SPLIT_HVAC_OUTDOOR" })
+content.add(content.JsonFlag { id = "HYDRONIC_BOILER" })
+content.add(content.JsonFlag { id = "HYDRONIC_RADIATOR" })
+content.add(content.JsonFlag { id = "CABIN_HVAC" })
+content.add(content.JsonFlag { id = "CABIN_WINDOW" })
+content.add(content.JsonFlag { id = "NO_POWER_CONNECTION" })
+
+content.add(content.JsonFlag {
+    id = "DOOR_ELOCKING",
+    requires_flag = "LOCKABLE_DOOR",
+    info = ccb.content.text("Attached to a door, trunk lid, or hood, it locks electronically and requires the paired car key or an electrohack to unlock."),
+})
+
+content.add(content.JsonFlag {
+    id = "ENGINE_HOOD",
+    info = ccb.content.text("Covers an engine compartment and can be opened or closed to inspect and work on the engine underneath."),
+})
+
+content.add(content.JsonFlag {
+    id = "VEHICLE_SHELL",
+    info = ccb.content.text("Outer aerodynamic body shell or fairing that lowers vehicle air drag and helps shield enclosed parts."),
+})
+
+content.add(content.JsonFlag {
+    id = "EXHAUST_PIPE",
+    info = ccb.content.text("This part carries combustion exhaust between neighboring chassis mounts.  Missing or broken sections disconnect the silencer."),
+})

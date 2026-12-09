@@ -16,16 +16,19 @@
 class turret_data;
 class veh_menu;
 
+struct vehicle_part_sprite;
+
 namespace ccb::domains::vehicles::interaction
 {
 void open_or_close( vehicle &veh_self, map &here, int part_index, bool opening );
 void lock_or_unlock( vehicle &veh_self, int part_index, bool locking );
-int next_part_to_open( const vehicle &veh_self, int p, bool outside = false );
-int next_part_to_close( const vehicle &veh_self, int p, bool outside = false );
+int next_part_to_open( const vehicle &veh_self, int p, bool outside = false, bool include_hood = true );
+int next_part_to_close( const vehicle &veh_self, int p, bool outside = false, bool include_hood = true );
 int next_part_to_lock( const vehicle &veh_self, int p, bool outside = false );
 int next_part_to_unlock( const vehicle &veh_self, int p, bool outside = false );
 vpart_display get_display_of_tile( const vehicle &veh_self, const point_rel_ms &dp, bool rotate = true, bool include_fake = true, bool below_roof = true, bool roof = true );
 vpart_display get_display_of_tile( const vehicle &veh_self, const tripoint_rel_ms &dp, bool rotate = true, bool include_fake = true, bool below_roof = true, bool roof = true );
+vpart_display get_display_of_world_tile( const vehicle &veh_self, const tripoint_rel_ms &precalc_pos, bool rotate = true, bool include_fake = true, bool below_roof = true, bool roof = true );
 void alarm( vehicle &veh_self, map &here );
 int prepare_tool( const vehicle &veh_self, map &here, item &tool );
 std::pair < const itype_id &, int > tool_ammo_available( const vehicle &veh_self, map &here, const itype_id &tool_type );
@@ -74,7 +77,7 @@ void use_nl_boiler( vehicle &veh_self, map &here, int p );
 void use_monster_capture( vehicle &veh_self, int part, map *here, const tripoint_bub_ms &pos );
 void use_tiedown_furniture( vehicle &veh_self, int part, map *here, const tripoint_bub_ms & );
 void use_harness( vehicle &veh_self, int part, map *here, const tripoint_bub_ms &pos );
-void build_electronics_menu( vehicle &veh_self, map &here, veh_menu &menu );
+void build_electronics_menu( const vehicle &veh_self, map &here, veh_menu &menu );
 void build_bike_rack_menu( vehicle &veh_self, map &here, veh_menu &menu, int part );
 void build_interact_menu( vehicle &veh_self, veh_menu &menu, map *here, const tripoint_bub_ms &p, bool with_pickup );
 void interact_with( vehicle &veh_self, map *here, const tripoint_bub_ms &p, bool with_pickup = false );

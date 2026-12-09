@@ -265,12 +265,46 @@ void smart_controller_config::serialize( JsonOut &json ) const
 namespace
 {
 
-void deserialize_vehicle_navigation_and_zones( vehicle &veh, const JsonObject &data,
-        const units::angle fdir_angle )
+void deserialize_motion_and_locks( vehicle &veh, const JsonObject &data )
 {
-    data.read( "pivot", veh.pivot_anchor[0] );
-    veh.pivot_anchor[1] = veh.pivot_anchor[0];
-    veh.pivot_rotation[1] = veh.pivot_rotation[0] = fdir_angle;
+    data.read( "velocity", veh.velocity );
+    data.read( "avg_velocity", veh.avg_velocity );
+    data.read( "falling", veh.is_falling );
+    if( !data.read( "in_deep_water", veh.in_deep_water ) ) {
+        // fallback; remove after 0.I
+        data.read( "floating", veh.in_deep_water );
+    }
+    data.read( "in_water", veh.in_water );
+    data.read( "flying", veh.is_flying );
+    veh.flight_altitude_m.reset();
+    if( veh.is_flying && data.has_member( "flight_altitude_m" ) ) {
+        const double height = data.get_float( "flight_altitude_m" );
+        if( height >= -500.0 && height <= 15000.0 ) {
+            veh.flight_altitude_m = height;
+        }
+    }
+    data.read( "cruise_velocity", veh.cruise_velocity );
+    veh.transmission_gear = std::clamp( data.get_int( "transmission_gear", 1 ), 0, 18 );
+    veh.engine_load = std::clamp( static_cast<double>( data.get_float( "engine_load", 0.0 ) ), 0.0, 1.0 );
+    data.read( "last_transmission_shift", veh.last_transmission_shift );
+    data.read( "vertical_velocity", veh.vertical_velocity );
+    data.read( "engine_on", veh.engine_on );
+    data.read( "tracking_on", veh.tracking_on );
+    data.read( "skidding", veh.skidding );
+    data.read( "of_turn_carry", veh.of_turn_carry );
+    data.read( "is_locked", veh.is_locked );
+    data.read( "lock_key_id", veh.lock_key_id );
+    data.read( "has_electronic_lock", veh.has_electronic_lock );
+    data.read( "key_spawn_pending", veh.key_spawn_pending );
+    data.read( "is_alarm_on", veh.is_alarm_on );
+    data.read( "camera_on", veh.camera_on );
+    data.read( "autopilot_on", veh.autopilot_on );
+    data.read( "precollision_on", veh.precollision_on );
+    data.read( "last_update_turn", veh.last_update );
+}
+
+void deserialize_autopilot_and_tags( vehicle &veh, const JsonObject &data )
+{
     data.read( "is_on_ramp", veh.is_on_ramp );
     data.read( "is_autodriving", veh.is_autodriving );
     data.read( "is_following", veh.is_following );
@@ -289,10 +323,23 @@ void deserialize_vehicle_navigation_and_zones( vehicle &veh, const JsonObject &d
     data.read( "smart_controller", veh.smart_controller_cfg );
     data.read( "vehicle_noise", veh.vehicle_noise );
     data.read( "tags", veh.tags );
+    if( veh.transmission_part() >= 0 ) {
+        veh.tags.insert( "TRANSMISSION_REQUIRED" );
+    }
     data.read( "labels", veh.labels );
     data.read( "fuel_remainder", veh.fuel_remainder );
     data.read( "fuel_used_last_turn", veh.fuel_used_last_turn );
     data.read( "effects", veh.effects );
+}
+
+void deserialize_vehicle_navigation_and_zones( vehicle &veh, const JsonObject &data,
+        const units::angle fdir_angle )
+{
+    // Persist the pivot anchor so changes to pivot rules do not shift saved vehicles.
+    data.read( "pivot", veh.pivot_anchor[0] );
+    veh.pivot_anchor[1] = veh.pivot_anchor[0];
+    veh.pivot_rotation[1] = veh.pivot_rotation[0] = fdir_angle;
+    deserialize_autopilot_and_tags( veh, data );
 
     veh.refresh();
 
@@ -309,7 +356,6 @@ void deserialize_vehicle_navigation_and_zones( vehicle &veh, const JsonObject &d
     }
     data.read( "other_tow_point", veh.tow_data.other_towing_point );
 }
-
 } // namespace
 
 void vehicle::deserialize( const JsonObject &data )
@@ -333,6 +379,10 @@ void vehicle::deserialize( const JsonObject &data )
     }
 
     data.read( "type", type );
+    grid_scale = std::clamp( data.get_int( "grid_scale", 1 ), 1, 8 );
+    chassis_ballast_mass = 0_gram;
+    data.read( "chassis_ballast_mass", chassis_ballast_mass );
+    initial_structure_count = data.get_int( "initial_structure_count", 0 );
     data.read( "posx", pos.x() );
     data.read( "posy", pos.y() );
     data.read( "om_id", om_id );
@@ -345,27 +395,7 @@ void vehicle::deserialize( const JsonObject &data )
     turn_dir = units::from_degrees( turn_dir_int );
     data.read( "last_turn", turn_dir_int );
     last_turn = units::from_degrees( turn_dir_int );
-    data.read( "velocity", velocity );
-    data.read( "avg_velocity", avg_velocity );
-    data.read( "falling", is_falling );
-    if( !data.read( "in_deep_water", in_deep_water ) ) {
-        // fallback; remove after 0.I
-        data.read( "floating", in_deep_water );
-    }
-    data.read( "in_water", in_water );
-    data.read( "flying", is_flying );
-    data.read( "cruise_velocity", cruise_velocity );
-    data.read( "vertical_velocity", vertical_velocity );
-    data.read( "engine_on", engine_on );
-    data.read( "tracking_on", tracking_on );
-    data.read( "skidding", skidding );
-    data.read( "of_turn_carry", of_turn_carry );
-    data.read( "is_locked", is_locked );
-    data.read( "is_alarm_on", is_alarm_on );
-    data.read( "camera_on", camera_on );
-    data.read( "autopilot_on", autopilot_on );
-    data.read( "precollision_on", precollision_on );
-    data.read( "last_update_turn", last_update );
+    deserialize_motion_and_locks( *this, data );
 
     units::angle fdir_angle = units::from_degrees( fdir );
     face.init( fdir_angle );
@@ -410,6 +440,13 @@ void vehicle::serialize( JsonOut &json ) const
     json.start_object();
     json.member( "uid", uid_ );
     json.member( "type", type );
+    if( grid_scale != 1 ) {
+        json.member( "grid_scale", grid_scale );
+    }
+    if( chassis_ballast_mass > 0_gram ) {
+        json.member( "chassis_ballast_mass", chassis_ballast_mass );
+        json.member( "initial_structure_count", initial_structure_count );
+    }
     json.member( "posx", pos.x() );
     json.member( "posy", pos.y() );
     json.member( "om_id", om_id );
@@ -425,7 +462,13 @@ void vehicle::serialize( JsonOut &json ) const
     json.member( "in_water", in_water );
     json.member( "in_deep_water", in_deep_water );
     json.member( "flying", is_flying );
+    if( is_flying && flight_altitude_m ) {
+        json.member( "flight_altitude_m", *flight_altitude_m );
+    }
     json.member( "cruise_velocity", cruise_velocity );
+    json.member( "transmission_gear", transmission_gear );
+    json.member( "engine_load", engine_load );
+    json.member( "last_transmission_shift", last_transmission_shift );
     json.member( "vertical_velocity", vertical_velocity );
     json.member( "engine_on", engine_on );
     json.member( "tracking_on", tracking_on );
@@ -466,6 +509,15 @@ void vehicle::serialize( JsonOut &json ) const
     json.member( "other_tow_point", other_tow_temp_point );
 
     json.member( "is_locked", is_locked );
+    if( lock_key_id != 0 ) {
+        json.member( "lock_key_id", lock_key_id );
+    }
+    if( has_electronic_lock ) {
+        json.member( "has_electronic_lock", has_electronic_lock );
+    }
+    if( key_spawn_pending ) {
+        json.member( "key_spawn_pending", key_spawn_pending );
+    }
     json.member( "is_alarm_on", is_alarm_on );
     json.member( "camera_on", camera_on );
     json.member( "autopilot_on", autopilot_on );

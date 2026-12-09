@@ -1,0 +1,81 @@
+#pragma once
+#ifndef CATA_SRC_DOMAINS_VEHICLES_VEHICLE_SUBTILE_H
+#define CATA_SRC_DOMAINS_VEHICLES_VEHICLE_SUBTILE_H
+
+#include <optional>
+#include <set>
+#include <string>
+#include <vector>
+
+#include "domains/map/line.h"
+#include "domains/map/point.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/units.h"
+
+class Character;
+class map;
+class vehicle;
+class vpart_info;
+struct vehicle_part;
+struct vehicle_part_sprite;
+struct vpart_display;
+
+namespace ccb::domains::vehicles::subtile
+{
+
+struct part_subtile_box {
+    double min_x = 0.0;
+    double max_x = 0.0;
+    double min_y = 0.0;
+    double max_y = 0.0;
+};
+
+struct obb_2d {
+    double cx = 0.0;
+    double cy = 0.0;
+    double ux = 1.0;
+    double uy = 0.0;
+    double vx = 0.0;
+    double vy = 1.0;
+    double hx = 0.5;
+    double hy = 0.5;
+};
+
+point_rel_ms rotate_mount_to_tile( int grid_scale, const units::angle &dir,
+                                   const point_rel_ms &pivot, const point_rel_ms &p );
+rl_vec2d coord_translate_exact( const vehicle &veh, const units::angle &dir,
+                                const point_rel_ms &pivot, const point_rel_ms &p );
+point effective_sub_size( const vehicle &veh, const point_rel_ms &mount,
+                          const vpart_info &vpi, const std::string &variant,
+                          int mount_level = 0 );
+part_subtile_box local_part_box( const vehicle &veh, const vehicle_part &vp );
+obb_2d part_world_obb( const vehicle &veh, const map &here, const vehicle_part &vp,
+                       const tripoint_rel_ms &dp_veh );
+bool obbs_overlap( const obb_2d &a, const obb_2d &b );
+bool obb_overlaps_tile( const obb_2d &box, const tripoint_abs_ms &tile );
+
+void rebuild_world_tile_parts( vehicle &veh );
+std::vector<vehicle_part_sprite> build_subtile_sprites( const vehicle &veh,
+        const tripoint_rel_ms &world_rel, bool include_roof );
+vpart_display get_display_of_world_tile( const vehicle &veh, const tripoint_rel_ms &precalc_pos,
+        bool rotate, bool include_fake, bool below_roof, bool roof );
+int part_displayed_at_world_tile( const vehicle &veh, const tripoint_rel_ms &precalc_pos,
+                                  bool include_fake, bool below_roof, bool roof );
+
+bool subtile_overlaps_vehicle( const vehicle &self, const vehicle &other,
+                               const tripoint_rel_ms &dp_this, const map &here );
+bool subtile_overlaps_point( const vehicle &self, const tripoint_abs_ms &world_tile,
+                             const tripoint_rel_ms &dp_this, int part_idx );
+void collect_collision_candidates( const vehicle &self, std::vector<int> &coll_candidates,
+                                   bool &empty );
+int find_subtile_roof_index( const vehicle &self, const vehicle_part &vp );
+bool has_subtile_side_cover( const vehicle &self, const vehicle_part &vp,
+                             const vehicle_part &roof_vp );
+bool is_subtile_structure_connected( const vehicle &self, const vehicle_part &to,
+                                     const vehicle_part &from, const vehicle_part &excluded );
+std::vector<std::vector<int>> find_subtile_split_components( const vehicle &self,
+        const std::set<int> &exclude );
+
+} // namespace ccb::domains::vehicles::subtile
+
+#endif // CATA_SRC_DOMAINS_VEHICLES_VEHICLE_SUBTILE_H

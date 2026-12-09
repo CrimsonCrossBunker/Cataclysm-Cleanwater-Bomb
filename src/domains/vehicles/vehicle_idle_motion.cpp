@@ -65,6 +65,7 @@
 #include "domains/systems/translation.h"
 #include "domains/systems/translations.h"
 #include "domains/vehicles/veh_type.h"
+#include "domains/vehicles/vehicle_appliance.h"
 #include "domains/vehicles/vehicle_palette.h"
 #include "domains/vehicles/vehicle_selector.h"
 #include "domains/worldgen/weather.h"
@@ -117,6 +118,24 @@ void ccb::domains::vehicles::fuel::spew_field( const vehicle &veh_self,  map &he
  * load = how hard the engines are working, from 0.0 until 1.0
  * time = how many seconds to generated smoke for
  */
+static void warn_exhaust_leak_if_needed( vehicle &veh_self, map &here, const int exhaust_part )
+{
+    if( !veh_self.tags.count( "EXHAUST_REQUIRED" ) ) {
+        return;
+    }
+    if( exhaust_part >= 0 && veh_self.parts[exhaust_part].info().has_flag( "MUFFLER" ) ) {
+        return;
+    }
+    if( !calendar::once_every( here.world(), 30_seconds ) ) {
+        return;
+    }
+    if( Character *driver = vehicle_operator( veh_self, here ) ) {
+        driver->add_msg_if_player( m_warning,
+                                   _( "The %s's exhaust is leaking near the engine or under the body.  "
+                                      "Repair its exhaust pipes and muffler." ), veh_self.name );
+    }
+}
+
 void ccb::domains::vehicles::fuel::noise_and_smoke( vehicle &veh_self,  map &here, int load, time_duration time )
 {
     static const std::array<std::pair<std::string, int>, 8> sounds = { {
@@ -128,74 +147,59 @@ void ccb::domains::vehicles::fuel::noise_and_smoke( vehicle &veh_self,  map &her
     };
     const std::string heli_noise = translate_marker( "WUMPWUMPWUMP!" );
     double noise = 0.0;
-    double mufflesmoke = 0.0;
-    double muffle;
-    int exhaust_part;
-    std::tie( exhaust_part, muffle ) = ccb::domains::vehicles::fuel::get_exhaust_part( veh_self );
-
-    bool bad_filter = false;
+    std::map<int, std::pair<double, bool>> exhaust_smoke;
     bool combustion = false;
 
     veh_self.vehicle_noise = 0; // reset noise, in case all combustion engines are dead
     for( const int p : veh_self.engines ) {
         const vehicle_part &vp = veh_self.parts[p];
-        if( veh_self.engine_on && ccb::domains::vehicles::fuel::is_engine_on( veh_self,  vp ) && ccb::domains::vehicles::fuel::engine_fuel_left( veh_self,  here, vp ) ) {
-            // convert current engine load to units of watts/40K
-            // then spew more smoke and make more noise as the engine load increases
-            int part_watts = units::to_watt( ccb::domains::vehicles::fuel::part_vpower_w( veh_self,  here,  vp, true ) );
-            double max_stress = static_cast<double>( part_watts / 40000.0 );
-            double cur_stress = load / 1000.0 * max_stress;
-            // idle stress = 1.0 resulting in nominal working engine noise = engine_noise_factor()
-            // and preventing noise = 0
-            cur_stress = std::max( cur_stress, 1.0 );
-            double part_noise = cur_stress * vp.info().engine_info->noise_factor;
-
-            if( ccb::domains::vehicles::fuel::is_engine_type_combustion( veh_self,  vp ) ) {
-                combustion = true;
-                double health = vp.health_percent();
-                if( vp.has_fault_flag( "ENG_BACKFIRE" ) ) {
-                    health = 0.0;
-                }
-                if( health < vp.info().engine_info->backfire_threshold &&
-                    ccb::sim::random::chance( here.world(),  50 + 150 * health ) ) {
-                    ccb::domains::vehicles::fuel::backfire( veh_self,  &here, vp );
-                }
-                double j = cur_stress * to_turns<int>( time ) * muffle * 1000;
-
-                if( vp.has_fault_flag( "EXTRA_EXHAUST" ) ) {
-                    bad_filter = true;
-                    j *= j;
-                }
-
-                if( ( exhaust_part == -1 ) && veh_self.engine_on ) {
-                    ccb::domains::vehicles::fuel::spew_field( veh_self,  here, j, p, fd_smoke, bad_filter ? fd_smoke->get_max_intensity() : 1 );
-                } else {
-                    mufflesmoke += j;
-                }
-                part_noise = ( part_noise + max_stress * 3 + 5 ) * muffle;
-            }
-            noise = std::max( noise, part_noise ); // Only the loudest engine counts.
+        if( !veh_self.engine_on || !ccb::domains::vehicles::fuel::is_engine_on( veh_self, vp ) ||
+            !ccb::domains::vehicles::fuel::engine_fuel_left( veh_self, here, vp ) ) {
+            continue;
         }
+        const int part_watts = units::to_watt( ccb::domains::vehicles::fuel::part_vpower_w( veh_self, here, vp, true ) );
+        const double max_stress = static_cast<double>( part_watts / 40000.0 );
+        const double cur_stress = std::max( load / 1000.0 * max_stress, 1.0 );
+        double part_noise = cur_stress * vp.info().engine_info->noise_factor;
+
+        if( ccb::domains::vehicles::fuel::is_engine_type_combustion( veh_self, vp ) ) {
+            combustion = true;
+            const auto [exhaust_part, muffle] = ccb::domains::vehicles::fuel::get_exhaust_part( veh_self, p );
+            double health = vp.has_fault_flag( "ENG_BACKFIRE" ) ? 0.0 : vp.health_percent();
+            if( health < vp.info().engine_info->backfire_threshold &&
+                ccb::sim::random::chance( here.world(), 50 + 150 * health ) ) {
+                ccb::domains::vehicles::fuel::backfire( veh_self, &here, vp );
+            }
+            double j = cur_stress * to_turns<int>( time ) * muffle * 1000;
+            const bool bad_filter = vp.has_fault_flag( "EXTRA_EXHAUST" );
+            if( bad_filter ) {
+                j *= j;
+            }
+            auto &emission = exhaust_smoke[exhaust_part < 0 ? p : exhaust_part];
+            emission.first += j;
+            emission.second = emission.second || bad_filter;
+            warn_exhaust_leak_if_needed( veh_self, here, exhaust_part );
+            part_noise = ( part_noise + max_stress * 3 + 5 ) * muffle;
+        }
+        noise = std::max( noise, part_noise ); // Only the loudest engine counts.
     }
     if( !combustion ) {
         return;
     }
-    /// TODO: handle other engine types: muscle / animal / wind / coal / ...
-
-    if( exhaust_part != -1 && veh_self.engine_on ) {
-        ccb::domains::vehicles::fuel::spew_field( veh_self,  here, mufflesmoke, exhaust_part, fd_smoke,
-                    bad_filter ? fd_smoke->get_max_intensity() : 1 );
+    if( veh_self.engine_on ) {
+        for( const auto &emission : exhaust_smoke ) {
+            ccb::domains::vehicles::fuel::spew_field( veh_self, here, emission.second.first, emission.first, fd_smoke,
+                    emission.second.second ? fd_smoke->get_max_intensity() : 1 );
+        }
     }
     if( veh_self.is_rotorcraft( here ) ) {
         noise *= 2;
     }
-    // Cap engine noise to avoid deafening.
     noise = std::min( noise, 100.0 );
-    // Even a vehicle with engines off will make noise traveling at high speeds
     noise = std::max( noise, static_cast<double>( std::fabs( veh_self.velocity / 500.0 ) ) );
     int lvl = 0;
-    if( ccb::sim::random::chance( here.world(),  4 ) &&
-        ccb::sim::random::range( here.world(),  0, 30 ) < noise ) {
+    if( ccb::sim::random::chance( here.world(), 4 ) &&
+        ccb::sim::random::range( here.world(), 0, 30 ) < noise ) {
         while( noise > sounds[lvl].second ) {
             lvl++;
         }
@@ -260,59 +264,113 @@ void ccb::domains::vehicles::collision::check_flats_do_rim_damage_or_sounds( veh
     }
 }
 
+static void emit_idle_fields_and_sounds( vehicle &veh_self, map &here,
+        const Character *player_character )
+{
+    const std::pair<int, double> exhaust_and_muffle = ccb::domains::vehicles::fuel::get_exhaust_part( veh_self );
+    for( const int emitter_idx : veh_self.emitters ) {
+        const vehicle_part &pt = veh_self.parts[emitter_idx];
+        if( pt.is_unavailable() || !pt.enabled ) {
+            continue;
+        }
+        const tripoint_bub_ms emitter = veh_self.bub_part_pos( here, pt );
+        // Enclosed stationary heaters deliver heat through the room model.
+        if( !( veh_self.is_appliance() && pt.info().has_flag( "SPACE_HEATER" ) &&
+               is_hvac_indoors( here, emitter ) ) ) {
+            for( const emit_id &e : pt.info().emissions ) {
+                here.emit_field( emitter, e );
+            }
+        }
+        for( const emit_id &e : pt.info().exhaust ) {
+            if( exhaust_and_muffle.first == -1 ) {
+                here.emit_field( emitter, e );
+            } else {
+                here.emit_field( ccb::domains::vehicles::fuel::exhaust_dest( veh_self, &here, exhaust_and_muffle.first ), e );
+            }
+        }
+    }
+
+    const tiny_bitset flags = veh_self.has_parts( { "STEREO", "CHIMES", "CRASH_TERRAIN_AROUND" }, true );
+    if( flags.test( 0 ) ) {
+        ccb::domains::vehicles::interaction::play_music( veh_self, here );
+    }
+    if( flags.test( 1 ) ) {
+        ccb::domains::vehicles::interaction::play_chimes( veh_self, here );
+    }
+    if( flags.test( 2 ) ) {
+        ccb::domains::vehicles::collision::crash_terrain_around( veh_self, here );
+    }
+    if( veh_self.is_alarm_on ) {
+        ccb::domains::vehicles::interaction::alarm( veh_self, here );
+    }
+
+    const bool player_at_controls = player_character != nullptr &&
+                                    !veh_self.get_parts_at( player_character->pos_abs(), "CONTROLS",
+                                            part_status_flag::working ).empty();
+    for( vehicle_part *turret : ccb::domains::vehicles::interaction::turrets( veh_self ) ) {
+        item_location base = ccb::domains::vehicles::interaction::turret_query( veh_self, *turret ).base();
+        if( player_at_controls ||
+            ( player_character != nullptr && player_character->pos_abs() == base.pos_abs() ) ) {
+            ccb::domains::items::process( *base, here, player_character, base.pos_bub( here ) );
+        } else {
+            ccb::domains::items::process( *base, here, nullptr, base.pos_bub( here ) );
+        }
+    }
+}
+
 void ccb::domains::vehicles::kinematics::idle( vehicle &veh_self,  map &here, bool on_map )
 {
     veh_self.avg_velocity = ( veh_self.velocity + veh_self.avg_velocity ) / 2;
+    if( veh_self.uses_road_transmission() ) {
+        if( veh_self.cruise_velocity == 0 || veh_self.transmission_gear == 0 || !veh_self.engine_on ) {
+            veh_self.engine_load = 0;
+        }
+        for( const int p : veh_self.engines ) {
+            ccb::domains::vehicles::fuel::do_engine_damage( veh_self, here, veh_self.parts[p], 0 );
+        }
+    }
 
     ccb::domains::vehicles::power_grid::power_parts( veh_self,  here );
-    Character *const player_character = veh_self.world() != nullptr ?
-                                        veh_self.world()->primary_character() :
-                                        ( here.world() != nullptr ? here.world()->primary_character() : nullptr );
+    const ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() : here.world();
+    if( on_map && calendar::once_every( wr, 1_minutes ) ) {
+        update_vehicle_climate( here, veh_self );
+    }
+    Character *const player_character = wr != nullptr ? wr->primary_character() : nullptr;
     if( veh_self.engine_on && ccb::domains::vehicles::kinematics::total_power( veh_self,  here ) > 0_W ) {
-        // Consume fuel at here only if the vehicle is not thrusting.
-        // See the condition under which vehicle::thrust() is called in vehicle::gain_moves().
         if( !( ( vehicle_operator( veh_self, here ) || veh_self.tags.count( "IN_CONTROL_OVERRIDE" ) ||
                  veh_self.is_following || veh_self.is_patrolling ) &&
-               veh_self.cruise_velocity != 0 ) ) {
-            int idle_rate = veh_self.alternator_load;
-            if( idle_rate < 10 ) {
-                idle_rate = 10;    // minimum idle is 1% of full throttle
-            }
+               veh_self.cruise_velocity != 0 &&
+               !( veh_self.uses_road_transmission() && veh_self.transmission_gear == 0 ) ) ) {
+            int idle_rate = std::max( veh_self.alternator_load, 10 );
             if( ccb::domains::vehicles::fuel::has_engine_type_not( veh_self,  fuel_type_muscle, true ) ) {
                 ccb::domains::vehicles::fuel::consume_fuel( veh_self,  here, idle_rate, true );
             }
-
             if( on_map ) {
                 ccb::domains::vehicles::fuel::noise_and_smoke( veh_self,  here, idle_rate, 1_turns );
             }
         }
     } else {
         if( veh_self.engine_on &&
-            ( ccb::domains::vehicles::fuel::has_engine_type_not( veh_self,  fuel_type_muscle, true ) && ccb::domains::vehicles::fuel::has_engine_type_not( veh_self,  fuel_type_animal, true ) &&
-              ccb::domains::vehicles::fuel::has_engine_type_not( veh_self,  fuel_type_wind, true ) && ccb::domains::vehicles::fuel::has_engine_type_not( veh_self,  fuel_type_mana, true ) ) ) {
-            add_msg_if_player_sees( veh_self.world() != nullptr ? veh_self.world() : here.world(),
-                                    veh_self.pos_bub( here ), _( "The %s's engine dies!" ),
+            ( ccb::domains::vehicles::fuel::has_engine_type_not( veh_self,  fuel_type_muscle, true ) &&
+              ccb::domains::vehicles::fuel::has_engine_type_not( veh_self,  fuel_type_animal, true ) &&
+              ccb::domains::vehicles::fuel::has_engine_type_not( veh_self,  fuel_type_wind, true ) &&
+              ccb::domains::vehicles::fuel::has_engine_type_not( veh_self,  fuel_type_mana, true ) ) ) {
+            add_msg_if_player_sees( wr, veh_self.pos_bub( here ), _( "The %s's engine dies!" ),
                                     veh_self.name );
         }
         veh_self.engine_on = false;
     }
 
-    // FIXME/HACK: Always checks buckwheat seeds!
-    // Returned string intentionally discarded!
-    // TODO: move it to planter function that tries to plant, and maybe cache it there
-    // (warm_enough_to_plant() is very expensive)
-    if( !veh_self.planters.empty() && calendar::once_every( veh_self.world(), 5_minutes ) &&
-        veh_self.world() != nullptr && veh_self.world()->weather() != nullptr ) {
+    if( !veh_self.planters.empty() && calendar::once_every( wr, 5_minutes ) &&
+        wr != nullptr && wr->weather() != nullptr ) {
         const tripoint_bub_ms check_pos = player_character != nullptr ? player_character->pos_bub() :
                                           veh_self.pos_bub( here );
-        ret_val < void > can_plant = warm_enough_to_plant( *veh_self.world()->weather(), check_pos,
-                                     itype_seed_buckwheat );
+        ret_val<void> can_plant = warm_enough_to_plant( *wr->weather(), check_pos, itype_seed_buckwheat );
         if( !can_plant.success() ) {
             for( int i : veh_self.planters ) {
                 vehicle_part &vp = veh_self.parts[ i ];
                 if( vp.enabled ) {
-                    add_msg_if_player_sees( veh_self.world() != nullptr ? veh_self.world() : here.world(),
-                                            veh_self.pos_bub( here ),
+                    add_msg_if_player_sees( wr, veh_self.pos_bub( here ),
                                             _( "The %s's planter turns off due to unsuitable planting conditions." ),
                                             veh_self.name );
                     vp.enabled = false;
@@ -327,64 +385,9 @@ void ccb::domains::vehicles::kinematics::idle( vehicle &veh_self,  map &here, bo
 
     if( !on_map ) {
         return;
-    } else {
-        ccb::domains::vehicles::power_grid::update_time( veh_self,  here,
-                calendar::now( veh_self.world() ) );
     }
-
-    // Parts emitting fields
-    const std::pair < int, double > exhaust_and_muffle = ccb::domains::vehicles::fuel::get_exhaust_part(
-                veh_self );
-    for( const int emitter_idx : veh_self.emitters ) {
-        const vehicle_part &pt = veh_self.parts[emitter_idx];
-        if( pt.is_unavailable() || !pt.enabled ) {
-            continue;
-        }
-        for( const emit_id &e : pt.info().emissions ) {
-            here.emit_field( veh_self.bub_part_pos( here, pt ), e );
-        }
-        for( const emit_id &e : pt.info().exhaust ) {
-            if( exhaust_and_muffle.first == -1 ) {
-                here.emit_field( veh_self.bub_part_pos( here, pt ), e );
-            } else {
-                here.emit_field( ccb::domains::vehicles::fuel::exhaust_dest( veh_self,  &here, exhaust_and_muffle.first ), e );
-            }
-        }
-    }
-
-    tiny_bitset flags = veh_self.has_parts( { "STEREO", "CHIMES", "CRASH_TERRAIN_AROUND" }, true );
-
-    if( flags.test( 0 ) ) {
-        ccb::domains::vehicles::interaction::play_music( veh_self,  here );
-    }
-
-    if( flags.test( 1 ) ) {
-        ccb::domains::vehicles::interaction::play_chimes( veh_self,  here );
-    }
-
-    if( flags.test( 2 ) ) {
-        ccb::domains::vehicles::collision::crash_terrain_around( veh_self,  here );
-    }
-
-    if( veh_self.is_alarm_on ) {
-        ccb::domains::vehicles::interaction::alarm( veh_self,  here );
-    }
-
-    // Notify player about status of all turrets if they're at controls
-    bool player_at_controls = player_character != nullptr &&
-                              !veh_self.get_parts_at( player_character->pos_abs(), "CONTROLS",
-                                      part_status_flag::working ).empty();
-
-    for( vehicle_part *turret : ccb::domains::vehicles::interaction::turrets( veh_self ) ) {
-        item_location base = ccb::domains::vehicles::interaction::turret_query( veh_self,  *turret ).base();
-        // Notify player about status of a turret if they're on the same tile
-        if( player_at_controls ||
-            ( player_character != nullptr && player_character->pos_abs() == base.pos_abs() ) ) {
-            ccb::domains::items::process( *(base),  here, player_character, base.pos_bub( here ) );
-        } else {
-            ccb::domains::items::process( *(base),  here, nullptr, base.pos_bub( here ) );
-        }
-    }
+    ccb::domains::vehicles::power_grid::update_time( veh_self, here, calendar::now( wr ) );
+    emit_idle_fields_and_sounds( veh_self, here, player_character );
 }
 
 void ccb::domains::vehicles::kinematics::on_move( vehicle &veh_self,  map &here )

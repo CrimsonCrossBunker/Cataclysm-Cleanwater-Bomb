@@ -31,6 +31,8 @@ ccb.content.define_vehicle_part {
     flags = { "CARGO", "BOARDABLE", "COVERED", "CARGO_PASSABLE" },
     breaks_into = "ig_vp_cloth",
     variants = { { symbols = "o", broken_symbols = "#" } },
+    hardness = 4,
+    sub_size = { 3, 3 },
 }
 
 ccb.content.define_vehicle_part {
@@ -63,6 +65,8 @@ ccb.content.define_vehicle_part {
     flags = { "CARGO", "BOARDABLE", "CARGO_PASSABLE", "FLAT_SURF" },
     breaks_into = "ig_vp_sheet_metal",
     variants = { { symbols = "T", broken_symbols = "#" } },
+    hardness = 16,
+    sub_size = { 3, 3 },
 }
 
 -- weld together the edges of the basket, assume roughly 60 cm length each for 120 total, 30 cm per damage quadrant to repair
@@ -97,6 +101,8 @@ ccb.content.define_vehicle_part {
     flags = { "CARGO" },
     damage_reduction = { all = 6 },
     variants = { { symbols = "o", broken_symbols = "#" } },
+    hardness = 16,
+    sub_size = { 4, 4 },
 }
 
 ccb.content.define_vehicle_part {
@@ -105,6 +111,8 @@ ccb.content.define_vehicle_part {
     description = ccb.content.text("A large wire basket from a shopping cart."),
     variant_bases = { { id = "cart", label = "Cart" } },
     variants = { { symbols = "o", broken_symbols = "#" } },
+    hardness = 16,
+    sub_size = { 4, 4 },
 }
 
 -- weld together the edges of the basket, assume roughly 60 cm length, but only on one side, still 30 cm per repair.
@@ -141,6 +149,8 @@ ccb.content.define_vehicle_part {
     flags = { "UNMOUNT_ON_DAMAGE", "CARGO", "PROTRUSION", "CARGO_PASSABLE" },
     damage_reduction = { all = 6 },
     variants = { { symbols = "o", broken_symbols = "#" } },
+    hardness = 16,
+    sub_size = { 4, 4 },
 }
 
 -- weld together the edges of the basket, assume roughly 60 cm length each, 30 cm per damage quadrant to repair
@@ -177,6 +187,8 @@ ccb.content.define_vehicle_part {
     flags = { "CARGO" },
     damage_reduction = { all = 4 },
     variants = { { symbols = "o", broken_symbols = "#" } },
+    hardness = 12,
+    sub_size = { 4, 4 },
 }
 
 -- 10 cm per damage quadrant to repair
@@ -212,6 +224,8 @@ ccb.content.define_vehicle_part {
     flags = { "CARGO", "CARGO_PASSABLE" },
     damage_reduction = { all = 6 },
     variants = { { symbols = "o", broken_symbols = "#" } },
+    hardness = 14,
+    sub_size = { 3, 3 },
 }
 
 ccb.content.define_vehicle_part {
@@ -220,6 +234,8 @@ ccb.content.define_vehicle_part {
     description = ccb.content.text("A simple bike basket.  It is small and foldable."),
     variant_bases = { { id = "bike_rear", label = "Bike Rear" }, { id = "wheelchair", label = "Wheelchair" } },
     variants = { { symbols = "o", broken_symbols = "#" } },
+    hardness = 14,
+    sub_size = { 3, 3 },
 }
 
 -- weld one edge of the bike basket, assume roughly 20 cm, or 10 cm per repair
@@ -256,6 +272,8 @@ ccb.content.define_vehicle_part {
     flags = { "UNMOUNT_ON_DAMAGE", "CARGO", "PROTRUSION", "CARGO_PASSABLE" },
     damage_reduction = { all = 6 },
     variants = { { symbols = "o", broken_symbols = "#" } },
+    hardness = 14,
+    sub_size = { 3, 3 },
 }
 
 ccb.content.define_vehicle_part {
@@ -291,6 +309,8 @@ ccb.content.define_vehicle_part {
     breaks_into = "ig_vp_frame",
     damage_reduction = { all = 28 },
     variants = { { symbols = "o", broken_symbols = "#" } },
+    hardness = 22,
+    sub_size = { 5, 5 },
 }
 
 ccb.content.define_vehicle_part {
@@ -298,6 +318,8 @@ ccb.content.define_vehicle_part {
     id = "box",
     variant_bases = { { id = "wheelbarrow", label = "Wheelbarrow" } },
     variants = { { symbols = "o", broken_symbols = "#" } },
+    hardness = 22,
+    sub_size = { 5, 5 },
 }
 
 -- Volume based off of:
@@ -316,6 +338,8 @@ ccb.content.define_vehicle_part {
     delete = { flags = { "CARGO_PASSABLE" } },
     variant_bases = { { id = "trash can", label = "Trash Can" } },
     variants = { { symbols = ")", broken_symbols = "#" } },
+    hardness = 12,
+    sub_size = { 3, 3 },
 }
 
 -- assume 1 m sq cargo space affixed on one edge, 100 cm weld and 50 cm weld to repair each damage quadrant
@@ -350,6 +374,8 @@ ccb.content.define_vehicle_part {
     flags = { "UNMOUNT_ON_DAMAGE", "CARGO", "PROTRUSION", "COVERED", "BOARDABLE", "HUGE_OK", "CARGO_PASSABLE" },
     damage_reduction = { all = 26 },
     variants = { { symbols = "=", broken_symbols = "#" } },
+    hardness = 20,
+    sub_size = { 5, 5 },
 }
 
 -- 20 cm weld per damage quadrant to repair
@@ -386,6 +412,8 @@ ccb.content.define_vehicle_part {
     flags = { "BIKE_RACK_VEH", "MULTISQUARE" },
     damage_reduction = { all = 10 },
     variants = { { symbols = "=", broken_symbols = "#" } },
+    hardness = 20,
+    sub_size = { 2, 5 },
 }
 
 ccb.content.define_vehicle_part {
@@ -412,6 +440,8 @@ ccb.content.define_vehicle_part {
     flags = { "UNMOUNT_ON_DAMAGE", "PROTRUSION", "CARGO_PASSABLE" },
     damage_reduction = { all = 10 },
     variants = { { symbols = "o", broken_symbols = "#" } },
+    hardness = 22,
+    sub_size = { 5, 2 },
 }
 
 -- https://www.magliner.com/extruded-aluminum-nose-flush-mount-300248
@@ -445,4 +475,6 @@ ccb.content.define_vehicle_part {
     qualities = { { "LIFT", 1 }, { "JACK", 1 } },
     folded_volume = "7 L",
     size = "15000 ml",
+    hardness = 42,
+    sub_size = { 4, 4 },
 }

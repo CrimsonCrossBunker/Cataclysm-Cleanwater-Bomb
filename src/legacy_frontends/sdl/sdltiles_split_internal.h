@@ -69,6 +69,7 @@ bool handle_mouse_button_down( SDL_Renderer *r, Uint8 button );
 bool handle_mouse_button_up( Uint8 button );
 bool handle_mouse_wheel( float wheel_y );
 std::optional<tripoint_bub_ms> try_screen_to_tile( const point &coordinate );
+std::optional<std::pair<tripoint_bub_ms, point>> try_screen_to_subtile( const point &coordinate );
 } // namespace sdltiles_3d
 
 namespace sdltiles_shared

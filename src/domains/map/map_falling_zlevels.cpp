@@ -82,7 +82,8 @@ bool ccb::domains::maps::has_floor_or_support( const map &map_self,  const tripo
 
 bool ccb::domains::maps::has_vehicle_floor( const map &map_self,  const tripoint_bub_ms &p )
 {
-    return map_self.veh_at( p ).part_with_feature( "BOARDABLE", false ) ||
+    return map_self.veh_at( p ).standing_part() ||
+           map_self.veh_at( p ).part_with_feature( "BOARDABLE", false ) ||
            map_self.veh_at( p ).part_with_feature( "OBSTACLE", false );
 }
 
@@ -102,6 +103,97 @@ void ccb::domains::maps::drop_everything( map &map_self,  const tripoint_bub_ms 
 }
 
 
+namespace
+{
+
+int drop_furniture_support_state( map &map_self, const tripoint_bub_ms &pt )
+{
+    if( ccb::domains::maps::has_floor_or_water( map_self, pt ) ) {
+        return 3; // SS_FLOOR
+    }
+    const tripoint_bub_ms below_dest( pt.xy(), pt.z() - 1 );
+    if( ccb::domains::maps::supports_above( map_self, below_dest ) ) {
+        return 2; // SS_GOOD_SUPPORT
+    }
+    const furn_id &frn_id = map_self.furn( below_dest );
+    if( frn_id != furn_str_id::NULL_ID() ) {
+        const furn_t &frn = frn_id.obj();
+        if( !frn.has_flag( ter_furn_flag::TFLAG_TINY ) &&
+            !frn.has_flag( ter_furn_flag::TFLAG_NOCOLLIDE ) ) {
+            return 1; // SS_BAD_SUPPORT
+        }
+    }
+    creature_tracker *const creatures = map_self.world() != nullptr ? map_self.world()->creatures() : nullptr;
+    if( creatures != nullptr && creatures->creature_at( below_dest ) != nullptr ) {
+        return 4; // SS_CREATURE
+    }
+    return 0; // SS_NO_SUPPORT
+}
+
+int compute_dropped_furniture_weight( const furn_t &frn_obj )
+{
+    int weight = ( frn_obj.has_flag( ter_furn_flag::TFLAG_TINY ) ||
+                   frn_obj.has_flag( ter_furn_flag::TFLAG_NOCOLLIDE ) )
+                 ? 5
+                 : ( frn_obj.is_movable() ? frn_obj.move_str_req : 20 );
+    if( frn_obj.has_flag( ter_furn_flag::TFLAG_ROUGH ) ||
+        frn_obj.has_flag( ter_furn_flag::TFLAG_SHARP ) ) {
+        weight += 5;
+    }
+    return weight;
+}
+
+void smash_creature_under_furniture( map &map_self, const tripoint_bub_ms &below,
+                                     const std::string &furn_name, const int dmg )
+{
+    creature_tracker *const creatures = map_self.world() != nullptr ? map_self.world()->creatures() : nullptr;
+    Creature *critter = creatures != nullptr ? creatures->creature_at( below ) : nullptr;
+    if( critter == nullptr ) {
+        debugmsg( "drop_furniture couldn't find creature at %d,%d,%d",
+                  below.x(), below.y(), below.z() );
+        return;
+    }
+    critter->add_msg_player_or_npc( m_bad, _( "Falling %s hits you!" ),
+                                    _( "Falling %s hits <npcname>" ), furn_name );
+    if( !critter->has_multi_part_anatomy() ) {
+        critter->apply_damage( nullptr, bodypart_id( "torso" ),
+                               ccb::sim::random::range( map_self.world(), dmg, dmg * 2 ) );
+        return;
+    }
+    critter->deal_damage( nullptr, bodypart_id( "torso" ), damage_instance( damage_bash,
+                          ccb::sim::random::range( map_self.world(), dmg / 3, dmg ), 0, 0.5f ) );
+    critter->deal_damage( nullptr, bodypart_id( "head" ), damage_instance( damage_bash,
+                          ccb::sim::random::range( map_self.world(), dmg / 3, dmg ), 0, 0.5f ) );
+    critter->deal_damage( nullptr, bodypart_id( "leg_l" ), damage_instance( damage_bash,
+                          ccb::sim::random::range( map_self.world(), dmg / 2, dmg ), 0, 0.4f ) );
+    critter->deal_damage( nullptr, bodypart_id( "leg_r" ), damage_instance( damage_bash,
+                          ccb::sim::random::range( map_self.world(), dmg / 2, dmg ), 0, 0.4f ) );
+    critter->deal_damage( nullptr, bodypart_id( "arm_l" ), damage_instance( damage_bash,
+                          ccb::sim::random::range( map_self.world(), dmg / 2, dmg ), 0, 0.4f ) );
+    critter->deal_damage( nullptr, bodypart_id( "arm_r" ), damage_instance( damage_bash,
+                          ccb::sim::random::range( map_self.world(), dmg / 2, dmg ), 0, 0.4f ) );
+}
+
+bool has_corner_diagonal_match( const map &map_self, const tripoint_bub_ms &diagonal,
+                                const std::set<tripoint_bub_ms> &impassable_adjacent )
+{
+    if( impassable_adjacent.count( diagonal ) == 0 ) {
+        return false;
+    }
+    int f = 0;
+    for( const tripoint_bub_ms &l : map_self.points_in_radius( diagonal, 1 ) ) {
+        if( impassable_adjacent.count( l ) != 0 ) {
+            f++;
+        }
+        if( f > 2 ) {
+            return true;
+        }
+    }
+    return false;
+}
+
+} // namespace
+
 void ccb::domains::maps::drop_furniture( map &map_self,  const tripoint_bub_ms &p )
 {
     const furn_id &frn = map_self.furn( p );
@@ -109,69 +201,23 @@ void ccb::domains::maps::drop_furniture( map &map_self,  const tripoint_bub_ms &
         return;
     }
 
-    enum support_state {
-        SS_NO_SUPPORT = 0,
-        SS_BAD_SUPPORT, // TODO: Implement bad, shaky support
-        SS_GOOD_SUPPORT,
-        SS_FLOOR, // Like good support, but bash floor instead of tile below
-        SS_CREATURE
-    };
-
-    // Checks if the tile:
-    // has floor (supports unconditionally)
-    // has support below
-    // has unsupporting furniture below (bad support, things should "slide" if possible)
-    // has no support and thus allows things to fall through
-    const auto check_tile = [&map_self]( const tripoint_bub_ms & pt ) {
-        if( ccb::domains::maps::has_floor_or_water( map_self,  pt ) ) {
-            return SS_FLOOR;
-        }
-
-        tripoint_bub_ms below_dest( pt.xy(), pt.z() - 1 );
-        if( ccb::domains::maps::supports_above( map_self,  below_dest ) ) {
-            return SS_GOOD_SUPPORT;
-        }
-
-        const furn_id &frn_id = map_self.furn( below_dest );
-        if( frn_id != furn_str_id::NULL_ID() ) {
-            const furn_t &frn = frn_id.obj();
-            // Allow crushing tiny/nocollide furniture
-            if( !frn.has_flag( ter_furn_flag::TFLAG_TINY ) &&
-                !frn.has_flag( ter_furn_flag::TFLAG_NOCOLLIDE ) ) {
-                return SS_BAD_SUPPORT;
-            }
-        }
-
-        creature_tracker *const creatures = map_self.world() != nullptr ? map_self.world()->creatures() : nullptr;
-        if( creatures != nullptr && creatures->creature_at( below_dest ) != nullptr ) {
-            // Smash a critter
-            return SS_CREATURE;
-        }
-
-        return SS_NO_SUPPORT;
-    };
-
     tripoint_bub_ms current( point_bub_ms( p.xy() ), p.z() + 1 );
-    support_state last_state = SS_NO_SUPPORT;
-    while( last_state == SS_NO_SUPPORT ) {
+    int last_state = 0;
+    while( last_state == 0 ) {
         current.z()--;
-        // Check current tile
-        last_state = check_tile( current );
+        last_state = drop_furniture_support_state( map_self, current );
     }
 
     if( current == p ) {
-        // Nothing happened
-        if( last_state != SS_FLOOR ) {
-            ccb::domains::maps::support_dirty( map_self,  current );
+        if( last_state != 3 ) {
+            ccb::domains::maps::support_dirty( map_self, current );
         }
-
         return;
     }
 
     map_self.furn_set( p, furn_str_id::NULL_ID() );
     map_self.furn_set( current, frn );
 
-    // If it's sealed, we need to drop items with it
     const furn_t &frn_obj = frn.obj();
     if( frn_obj.has_flag( ter_furn_flag::TFLAG_SEALED ) && map_self.has_items( p ) ) {
         map_stack old_items = map_self.i_at( p );
@@ -179,80 +225,27 @@ void ccb::domains::maps::drop_furniture( map &map_self,  const tripoint_bub_ms &
         for( const item &it : old_items ) {
             new_items.insert( it );
         }
-
         map_self.i_clear( p );
     }
 
-    // Approximate weight/"bulkiness" based on strength to drag
-    int weight;
-    if( frn_obj.has_flag( ter_furn_flag::TFLAG_TINY ) ||
-        frn_obj.has_flag( ter_furn_flag::TFLAG_NOCOLLIDE ) ) {
-        weight = 5;
-    } else {
-        weight = frn_obj.is_movable() ? frn_obj.move_str_req : 20;
-    }
-
-    if( frn_obj.has_flag( ter_furn_flag::TFLAG_ROUGH ) ||
-        frn_obj.has_flag( ter_furn_flag::TFLAG_SHARP ) ) {
-        weight += 5;
-    }
-
-    // TODO: Balance this.
-    int dmg = weight * ( p.z() - current.z() );
-
-    if( last_state == SS_FLOOR ) {
-        // Bash the same tile twice - once for furniture, once for the floor
-        ccb::domains::maps::bash( map_self,  current, dmg, false, false, true );
-        ccb::domains::maps::bash( map_self,  current, dmg, false, false, true );
-    } else if( last_state == SS_BAD_SUPPORT || last_state == SS_GOOD_SUPPORT ) {
-        ccb::domains::maps::bash( map_self,  current, dmg, false, false, false );
-        tripoint_bub_ms below{ current + tripoint::below };
-        ccb::domains::maps::bash( map_self,  below, dmg, false, false, false );
-    } else if( last_state == SS_CREATURE ) {
-        const std::string &furn_name = frn_obj.name();
-        ccb::domains::maps::bash( map_self,  current, dmg, false, false, false );
-        tripoint_bub_ms below{ current + tripoint::below };
-        creature_tracker *const creatures = map_self.world() != nullptr ? map_self.world()->creatures() : nullptr;
-        Creature *critter = creatures != nullptr ? creatures->creature_at( below ) : nullptr;
-        if( critter == nullptr ) {
-            debugmsg( "drop_furniture couldn't find creature at %d,%d,%d",
-                      below.x(), below.y(), below.z() );
+    const int dmg = compute_dropped_furniture_weight( frn_obj ) * ( p.z() - current.z() );
+    if( last_state == 3 ) {
+        ccb::domains::maps::bash( map_self, current, dmg, false, false, true );
+        ccb::domains::maps::bash( map_self, current, dmg, false, false, true );
+    } else if( last_state == 1 || last_state == 2 ) {
+        ccb::domains::maps::bash( map_self, current, dmg, false, false, false );
+        const tripoint_bub_ms below{ current + tripoint::below };
+        ccb::domains::maps::bash( map_self, below, dmg, false, false, false );
+    } else if( last_state == 4 ) {
+        ccb::domains::maps::bash( map_self, current, dmg, false, false, false );
+        smash_creature_under_furniture( map_self, current + tripoint::below, frn_obj.name(), dmg );
+        if( map_self.world() == nullptr || map_self.world()->creatures() == nullptr ||
+            map_self.world()->creatures()->creature_at( current + tripoint::below ) == nullptr ) {
             return;
         }
-
-        critter->add_msg_player_or_npc( m_bad, _( "Falling %s hits you!" ),
-                                        _( "Falling %s hits <npcname>" ),
-                                        furn_name );
-        // TODO: A chance to dodge/uncanny dodge
-        if( critter->has_multi_part_anatomy() ) {
-            // FIXME: Hardcoded damage types
-            critter->deal_damage( nullptr, bodypart_id( "torso" ), damage_instance( damage_bash,
-                                  ccb::sim::random::range( map_self.world(),  dmg / 3, dmg ),
-                                  0, 0.5f ) );
-            critter->deal_damage( nullptr, bodypart_id( "head" ),  damage_instance( damage_bash,
-                                  ccb::sim::random::range( map_self.world(),  dmg / 3, dmg ),
-                                  0, 0.5f ) );
-            critter->deal_damage( nullptr, bodypart_id( "leg_l" ), damage_instance( damage_bash,
-                                  ccb::sim::random::range( map_self.world(),  dmg / 2, dmg ),
-                                  0, 0.4f ) );
-            critter->deal_damage( nullptr, bodypart_id( "leg_r" ), damage_instance( damage_bash,
-                                  ccb::sim::random::range( map_self.world(),  dmg / 2, dmg ),
-                                  0, 0.4f ) );
-            critter->deal_damage( nullptr, bodypart_id( "arm_l" ), damage_instance( damage_bash,
-                                  ccb::sim::random::range( map_self.world(),  dmg / 2, dmg ),
-                                  0, 0.4f ) );
-            critter->deal_damage( nullptr, bodypart_id( "arm_r" ), damage_instance( damage_bash,
-                                  ccb::sim::random::range( map_self.world(),  dmg / 2, dmg ),
-                                  0, 0.4f ) );
-        } else {
-            // TODO: Monster's armor and size - don't crush hulks with chairs
-            critter->apply_damage( nullptr, bodypart_id( "torso" ), ccb::sim::random::range( map_self.world(),
-                                   dmg, dmg * 2 ) );
-        }
     }
 
-    // Re-queue for another check, in case bash destroyed something
-    ccb::domains::maps::support_dirty( map_self,  current );
+    ccb::domains::maps::support_dirty( map_self, current );
 }
 
 
@@ -715,22 +708,17 @@ bool ccb::domains::maps::is_cornerfloor( const map &map_self,  const tripoint_bu
             impassable_adjacent.insert( pt );
         }
     }
-    if( !impassable_adjacent.empty() ) {
-        //to check if a floor is a corner we first search if any of its diagonal adjacent points is impassable
-        std::set< tripoint_bub_ms> diagonals = { p + tripoint::north_east, p + tripoint::north_west, p + tripoint::south_east, p + tripoint::south_west };
-        for( const tripoint_bub_ms &impassable_diagonal : diagonals ) {
-            if( impassable_adjacent.count( impassable_diagonal ) != 0 ) {
-                //for every impassable diagonal found, we check if that diagonal terrain has at least two impassable neighbors that also neighbor point p
-                int f = 0;
-                for( const tripoint_bub_ms &l : map_self.points_in_radius( impassable_diagonal, 1 ) ) {
-                    if( impassable_adjacent.count( l ) != 0 ) {
-                        f++;
-                    }
-                    if( f > 2 ) {
-                        return true;
-                    }
-                }
-            }
+    if( impassable_adjacent.empty() ) {
+        return false;
+    }
+    //to check if a floor is a corner we first search if any of its diagonal adjacent points is impassable
+    const std::set<tripoint_bub_ms> diagonals = {
+        p + tripoint::north_east, p + tripoint::north_west,
+        p + tripoint::south_east, p + tripoint::south_west
+    };
+    for( const tripoint_bub_ms &impassable_diagonal : diagonals ) {
+        if( has_corner_diagonal_match( map_self, impassable_diagonal, impassable_adjacent ) ) {
+            return true;
         }
     }
     return false;

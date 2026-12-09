@@ -383,9 +383,18 @@ void validate_vehicle_parts(
         if( part.wheel &&
             ( !std::isfinite( part.wheel->rolling_resistance ) ||
               !std::isfinite( part.wheel->offroad_rating ) ||
-              part.wheel->rolling_resistance < 0.0f || part.wheel->contact_area <= 0 ) ) {
+              part.wheel->rolling_resistance < 0.0f || part.wheel->contact_area <= 0 ||
+              ( part.wheel->tire && !part.wheel->tire->is_valid() ) ) ) {
             throw std::runtime_error( "vehicle part '" + part.id +
                                       "' has invalid wheel data" );
+        }
+        if( ( part.powertrain.hardness && *part.powertrain.hardness < 0 ) ||
+            ( part.powertrain.sub_size &&
+              ( ( *part.powertrain.sub_size )[0] < 1 || ( *part.powertrain.sub_size )[1] < 1 ) ) ||
+            ( part.powertrain.max_flight_altitude_m &&
+              *part.powertrain.max_flight_altitude_m <= 0 ) ) {
+            throw std::runtime_error( "vehicle part '" + part.id +
+                                      "' has invalid subtile or altitude metadata" );
         }
         if( ( part.rotor_diameter && *part.rotor_diameter <= 0 ) ||
             ( part.propeller_diameter && *part.propeller_diameter <= 0 ) ||
@@ -415,6 +424,29 @@ void validate_vehicle_parts(
     }
 }
 
+void validate_vehicle_powertrain( const vehicle_data &vehicle )
+{
+    const vehicle_powertrain_data &pt = vehicle.powertrain;
+    if( pt.grid_scale && ( *pt.grid_scale < 1 || *pt.grid_scale > 8 ) ) {
+        throw std::runtime_error( "vehicle '" + vehicle.id + "' has invalid grid_scale" );
+    }
+    if( pt.curb_mass_grams && *pt.curb_mass_grams < 0 ) {
+        throw std::runtime_error( "vehicle '" + vehicle.id + "' has negative curb_mass_grams" );
+    }
+    if( pt.drive_layout && !pt.drive_layout->empty() &&
+        *pt.drive_layout != "FWD" && *pt.drive_layout != "RWD" && *pt.drive_layout != "AWD" ) {
+        throw std::runtime_error( "vehicle '" + vehicle.id + "' has invalid drive_layout" );
+    }
+    if( pt.engine_orientation && !pt.engine_orientation->empty() &&
+        *pt.engine_orientation != "longitudinal" && *pt.engine_orientation != "transverse" ) {
+        throw std::runtime_error( "vehicle '" + vehicle.id + "' has invalid engine_orientation" );
+    }
+    if( pt.gear_selector && !pt.gear_selector->empty() &&
+        *pt.gear_selector != "floor" && *pt.gear_selector != "column" ) {
+        throw std::runtime_error( "vehicle '" + vehicle.id + "' has invalid gear_selector" );
+    }
+}
+
 void validate_vehicles(
     const std::vector<registration<vehicle_data>> &vehicles,
     const bool check_engine_state )
@@ -439,6 +471,7 @@ void validate_vehicles(
     for( const std::size_t index : vehicle_order ) {
         const registration<vehicle_data> &entry = vehicles[index];
         const vehicle_data &vehicle = *entry.definition;
+        validate_vehicle_powertrain( vehicle );
         if( ( vehicle.extend_parts || vehicle.delete_parts ) &&
             vehicle.copy_from.empty() ) {
             throw std::runtime_error( "vehicle '" + vehicle.id +
@@ -465,6 +498,7 @@ void validate_vehicles(
         // validate_finalized(), after the native part registry is complete.
         for( const vehicle_part_placement_data &part : vehicle.parts ) {
             if( part.part.empty() ||
+                !std::isfinite( part.direction ) || part.direction < 0 || part.direction >= 360 ||
                 part.with_ammo < 0 || part.with_ammo > 100 ||
                 ( part.ammo_quantity.first >= 0 &&
                   part.ammo_quantity.second < part.ammo_quantity.first ) ) {
@@ -480,6 +514,7 @@ void validate_vehicles(
             if( *patch ) {
                 for( const vehicle_part_placement_data &part : **patch ) {
                     if( part.part.empty() ||
+                        !std::isfinite( part.direction ) || part.direction < 0 || part.direction >= 360 ||
                         part.with_ammo < 0 || part.with_ammo > 100 ||
                         ( part.ammo_quantity.first >= 0 &&
                           part.ammo_quantity.second < part.ammo_quantity.first ) ) {

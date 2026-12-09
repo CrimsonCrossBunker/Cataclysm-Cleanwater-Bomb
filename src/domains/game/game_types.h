@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 
+#include "domains/map/point.h"
 #include "domains/systems/coordinates.h"
 #include "domains/systems/memory_fast.h"
 #include "domains/systems/type_id.h"
@@ -90,6 +91,7 @@ enum peek_act : int {
 
 struct look_around_result {
     std::optional<tripoint_bub_ms> position;
+    std::optional<point> subtile;
     std::optional<peek_act> peek_action;
     std::optional<view_action> selection;
 };

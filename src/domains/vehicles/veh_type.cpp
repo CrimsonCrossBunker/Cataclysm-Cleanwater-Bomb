@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cmath>
 #include <functional>
+#include <limits>
 #include <memory>
 #include <unordered_map>
 
@@ -54,6 +55,7 @@ generic_factory<vpart_info> &ccb::domains::registries::vehicle_part_registry()
 }
 
 static const ammotype ammo_battery( "battery" );
+static const damage_type_id damage_bash( "bash" );
 static const quality_id qual_PISTOL( "PISTOL" );
 static const quality_id qual_SMG( "SMG" );
 static const skill_id skill_launcher( "launcher" );
@@ -105,6 +107,7 @@ static const std::unordered_map<std::string, vpart_bitflags> vpart_bitflag_map =
     { "PROPELLER", VPFLAG_PROPELLER },
     { "LADDER", VPFLAG_LADDER },
     { "TRAP_PROOF", VPFLAG_TRAP_PROOF },
+    { "VEHICLE_SHELL", VPFLAG_SHELL },
     { "FLOATS", VPFLAG_FLOATS },
 
     { "NO_LEAK", VPFLAG_NO_LEAK },
@@ -232,23 +235,51 @@ static bool mountable_gun_filter( const itype &guntype )
     } );
 }
 
+static bool ammo_restriction_has_phase( const std::map<ammotype, int> &ammo_restriction,
+        phase_id phase )
+{
+    for( const std::pair<const ammotype, int> &res : ammo_restriction ) {
+        if( res.first->default_ammotype()->phase == phase ) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static bool items_accept_liquid_ammo( const std::vector<itype_id> &items )
+{
+    for( const itype_id &item_id : items ) {
+        for( const pocket_data &pkt : item_id.obj().pockets ) {
+            if( ammo_restriction_has_phase( pkt.ammo_restriction, phase_id::LIQUID ) ) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+static int max_battery_mag_drain( const pocket_data &pkt, int ammo_to_fire )
+{
+    int charges_used = 0;
+    for( const itype_id &restricted_type : pkt.item_id_restriction ) {
+        for( const pocket_data &maybe_mag : restricted_type.obj().pockets ) {
+            if( maybe_mag.ammo_restriction.count( ammo_battery ) > 0 ) {
+                charges_used = std::max( charges_used, ammo_to_fire );
+            }
+        }
+    }
+    return charges_used;
+}
+
 // @returns true if a gun accepts liquid directly, without a detachable fuel magazine.
 static bool gun_uses_liquid_ammo( const itype &guntype )
 {
     // Preserve detachable liquid tanks, while allowing an auxiliary battery
     // well on a gun whose fuel is held in its integral magazine pocket.
     for( const pocket_data &pkt : guntype.pockets ) {
-        if( pkt.type != pocket_type::MAGAZINE_WELL ) {
-            continue;
-        }
-        for( const itype_id &magazine : pkt.item_id_restriction ) {
-            for( const pocket_data &magazine_pocket : magazine.obj().pockets ) {
-                for( const std::pair<const ammotype, int> &ammo : magazine_pocket.ammo_restriction ) {
-                    if( ammo.first->default_ammotype()->phase == phase_id::LIQUID ) {
-                        return false;
-                    }
-                }
-            }
+        if( pkt.type == pocket_type::MAGAZINE_WELL &&
+            items_accept_liquid_ammo( pkt.item_id_restriction ) ) {
+            return false;
         }
     }
     for( const ammotype &at : guntype.gun->ammo ) {
@@ -257,21 +288,12 @@ static bool gun_uses_liquid_ammo( const itype &guntype )
         }
     }
     for( const pocket_data &pkt : guntype.pockets ) {
-        if( pkt.type == pocket_type::MAGAZINE ) {
-            for( const std::pair<const ammotype, int> &res : pkt.ammo_restriction ) {
-                if( res.first->default_ammotype()->phase == phase_id::LIQUID ) {
-                    return true;
-                }
-            }
+        if( pkt.type == pocket_type::MAGAZINE &&
+            ammo_restriction_has_phase( pkt.ammo_restriction, phase_id::LIQUID ) ) {
+            return true;
         }
-        for( const itype_id &restricted_types : pkt.item_id_restriction ) {
-            for( const pocket_data &maybe_mag : restricted_types.obj().pockets ) {
-                for( const std::pair<const ammotype, int> &res : maybe_mag.ammo_restriction ) {
-                    if( res.first->default_ammotype()->phase == phase_id::LIQUID ) {
-                        return true;
-                    }
-                }
-            }
+        if( items_accept_liquid_ammo( pkt.item_id_restriction ) ) {
+            return true;
         }
     }
     return false;
@@ -282,15 +304,9 @@ static int gun_battery_mags_drain( const itype &guntype )
 {
     int charges_used = 0;
     for( const pocket_data &maybe_mag_well : guntype.pockets ) {
-        for( const itype_id &restricted_type : maybe_mag_well.item_id_restriction ) {
-            for( const pocket_data &maybe_mag : restricted_type.obj().pockets ) {
-                for( const std::pair<const ammotype, int> &res : maybe_mag.ammo_restriction ) {
-                    if( res.first == ammo_battery ) {
-                        charges_used = std::max( charges_used, guntype.gun->ammo_to_fire );
-                    }
-                }
-            }
-        }
+        charges_used = std::max(
+                           charges_used,
+                           max_battery_mag_drain( maybe_mag_well, guntype.gun->ammo_to_fire ) );
     }
     if( guntype.gun->energy_drain > 0_kJ && charges_used > 0 ) {
         debugmsg( "%s uses both energy and battery magazines", guntype.nname( 1 ) );
@@ -414,6 +430,24 @@ void vehicles::parts::finalize()
     vpi_turret_generic.set_flag( "NO_INSTALL_HIDDEN" );
 }
 
+void finalize_vpart_hardness( int &hardness, const std::optional<vpslot_shell> &shell_info,
+                              const std::map<damage_type_id, float> &damage_reduction, int durability )
+{
+    if( hardness > 0 ) {
+        return;
+    }
+    if( shell_info ) {
+        hardness = shell_info->hardness;
+        return;
+    }
+    float bash_dr = 0.0f;
+    const auto bash_it = damage_reduction.find( damage_bash );
+    if( bash_it != damage_reduction.end() ) {
+        bash_dr = bash_it->second;
+    }
+    hardness = std::clamp( static_cast<int>( std::lround( bash_dr + durability / 35.0 ) ), 2, 100 );
+}
+
 void vpart_info::finalize()
 {
     if( default_tint_color_string ) {
@@ -442,6 +476,7 @@ void vpart_info::finalize()
     }
 
     finalize_damage_map( damage_reduction );
+    finalize_vpart_hardness( hardness, shell_info, damage_reduction, durability );
 
     std::set<std::pair<itype_id, int>> &pt = pseudo_tools;
     for( auto it = pt.begin(); it != pt.end(); /* blank */ ) {

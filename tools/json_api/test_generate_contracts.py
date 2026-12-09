@@ -21,6 +21,7 @@ try:
         build_contracts,
         git_tracked_files,
         parse_json_registrations,
+        read_text,
         resolve_json_pointer,
         source_fingerprint,
         validate_contracts,
@@ -34,6 +35,7 @@ except ImportError:
         build_contracts,
         git_tracked_files,
         parse_json_registrations,
+        read_text,
         resolve_json_pointer,
         source_fingerprint,
         validate_contracts,
@@ -42,6 +44,31 @@ except ImportError:
 
 
 class ParserFixtureTest(unittest.TestCase):
+    def test_tracked_symlink_placeholder_reads_target(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            subprocess.run(["git", "init", "-q", str(root)], check=True)
+            target = root / "data/json/order.md"
+            target.parent.mkdir(parents=True)
+            target.write_text("JSON loading order\n", encoding="utf-8")
+            link = root / "doc/JSON/order.md"
+            link.parent.mkdir(parents=True)
+            link.write_text("../../data/json/order.md", encoding="utf-8")
+            blob = subprocess.check_output(
+                ["git", "hash-object", "-w", "--stdin"], cwd=root,
+                input=link.read_bytes(),
+            ).decode().strip()
+            subprocess.run(
+                ["git", "update-index", "--add", "--cacheinfo",
+                 f"120000,{blob},doc/JSON/order.md"], cwd=root, check=True,
+            )
+            self.assertEqual(read_text(root, "doc/JSON/order.md"),
+                             target.read_text(encoding="utf-8"))
+            ordinary = root / "ordinary.md"
+            ordinary.write_text("data/json/order.md", encoding="utf-8")
+            self.assertEqual(read_text(root, "ordinary.md"),
+                             "data/json/order.md")
+
     def test_source_fingerprint_ignores_checkout_line_endings(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

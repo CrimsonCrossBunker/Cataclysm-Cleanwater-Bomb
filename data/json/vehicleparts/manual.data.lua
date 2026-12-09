@@ -12,6 +12,8 @@ ccb.content.define_vehicle_part {
     engine_exclusions = { "manual" },
     flags = { "ENGINE", "E_STARTS_INSTANTLY", "E_ALTERNATOR" },
     variants = { { symbols = "*", broken_symbols = "#" } },
+    hardness = 14,
+    sub_size = { 2, 2 },
 }
 
 ccb.content.define_vehicle_part {
@@ -43,6 +45,8 @@ ccb.content.define_vehicle_part {
     breaks_into = { { item = "mc_steel_chunk", count = { 1, 2 } }, { item = "scrap", count = { 0, 2 } } },
     extend = { flags = { "MUSCLE_LEGS", "CONTROLS" } },
     damage_reduction = { all = 4 },
+    hardness = 14,
+    sub_size = { 2, 2 },
 }
 
 ccb.content.define_vehicle_part {
@@ -75,6 +79,8 @@ ccb.content.define_vehicle_part {
     breaks_into = { { item = "mc_steel_chunk", count = { 1, 2 } }, { item = "scrap", count = { 0, 2 } } },
     extend = { flags = { "MUSCLE_ARMS", "CONTROLS" } },
     damage_reduction = { all = 4 },
+    hardness = 12,
+    sub_size = { 2, 2 },
 }
 
 ccb.content.define_vehicle_part {
@@ -95,6 +101,8 @@ ccb.content.define_vehicle_part {
     breaks_into = { { item = "splinter", count = { 2, 4 } } },
     damage_reduction = { all = 5 },
     variants = { { symbols = "*", broken_symbols = "#" } },
+    hardness = 10,
+    sub_size = { 3, 2 },
 }
 
 ccb.content.define_vehicle_part {
@@ -127,4 +135,6 @@ ccb.content.define_vehicle_part {
     flags = { "CONTROL_ANIMAL" },
     breaks_into = { { item = "leather", count = { 1, 2 } } },
     variants = { { symbols = "W", broken_symbols = "X" } },
+    hardness = 6,
+    sub_size = { 2, 3 },
 }

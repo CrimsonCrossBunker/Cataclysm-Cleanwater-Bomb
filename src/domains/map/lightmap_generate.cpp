@@ -174,8 +174,10 @@ void collect_submap_light_sources( map &map_self, level_cache &map_cache, int zl
 {
     auto &lm = map_cache.lm;
     auto &outside_cache = map_cache.outside_cache;
-    auto &prev_floor_cache = map_self.get_cache( clamp( zlev + 1, -OVERMAP_DEPTH,
-                             OVERMAP_DEPTH ) ).floor_cache;
+    const level_cache &prev_map_cache = map_self.get_cache( clamp( zlev + 1, -OVERMAP_DEPTH,
+                                        OVERMAP_DEPTH ) );
+    const auto &prev_floor_cache = prev_map_cache.floor_cache;
+    const auto &prev_vehicle_roof_cache = prev_map_cache.vehicle_roof_cache;
     const bool top_floor = zlev == OVERMAP_DEPTH;
     constexpr std::array<int, 4> dir_x = { { 0, -1, 1, 0 } };
     constexpr std::array<int, 4> dir_y = { { -1, 0, 0, 1 } };
@@ -200,12 +202,15 @@ void collect_submap_light_sources( map &map_self, level_cache &map_cache, int zl
                     const point_bub_ms p2( sx + smx * SEEX, sy + smy * SEEY );
                     const tripoint_bub_ms p( p2, zlev );
                     // Project light into any openings into buildings.
-                    if( !outside_cache[p.x()][p.y()] || ( !top_floor && prev_floor_cache[p.x()][p.y()] ) ) {
+                    if( !outside_cache[p.x()][p.y()] ||
+                        ( !top_floor && ( prev_floor_cache[p.x()][p.y()] ||
+                                          prev_vehicle_roof_cache[p.x()][p.y()] ) ) ) {
                         for( int i = 0; i < 4; ++i ) {
                             point_bub_ms neighbour = p.xy() + point( dir_x[i], dir_y[i] );
                             if( lightmap_boundaries.contains( neighbour )
                                 && outside_cache[neighbour.x()][neighbour.y()] &&
-                                ( top_floor || !prev_floor_cache[neighbour.x()][neighbour.y()] ) ) {
+                                ( top_floor || ( !prev_floor_cache[neighbour.x()][neighbour.y()] &&
+                                                 !prev_vehicle_roof_cache[neighbour.x()][neighbour.y()] ) ) ) {
                                 const float source_light =
                                     std::min( natural_light, lm[neighbour.x()][neighbour.y()].max() );
                                 if( ccb::domains::maps::light_transparency( map_self, p ) > LIGHT_TRANSPARENCY_SOLID ) {

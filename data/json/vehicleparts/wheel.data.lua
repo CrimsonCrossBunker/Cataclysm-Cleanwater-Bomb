@@ -31,6 +31,8 @@ ccb.content.define_vehicle_part {
     breaks_into = { { item = "2x4", count = { 2, 5 } } },
     damage_reduction = { all = 8 },
     variants = { { symbols = "-", broken_symbols = "X" } },
+    hardness = 10,
+    sub_size = { 3, 2 },
 }
 
 ccb.content.define_vehicle_part {
@@ -38,6 +40,8 @@ ccb.content.define_vehicle_part {
     copy_from = "wheel_mount_wood",
     name = ccb.content.text("wooden wheel mount (steerable)"),
     extend = { flags = { "STEERABLE" } },
+    hardness = 10,
+    sub_size = { 3, 2 },
 }
 
 -- 25 cm weld as a conservative estimate (not much welding going on to affix bike parts).
@@ -71,6 +75,8 @@ ccb.content.define_vehicle_part {
     breaks_into = { { item = "scrap", count = { 0, 1 } } },
     damage_reduction = { all = 10 },
     variants = { { symbols = "-", broken_symbols = "X" } },
+    hardness = 24,
+    sub_size = { 3, 2 },
 }
 
 ccb.content.define_vehicle_part {
@@ -78,6 +84,8 @@ ccb.content.define_vehicle_part {
     copy_from = "wheel_mount_light",
     name = ccb.content.text("light wheel mount (steerable)"),
     extend = { flags = { "STEERABLE" } },
+    hardness = 24,
+    sub_size = { 3, 2 },
 }
 
 -- 100 cm weld
@@ -110,6 +118,8 @@ ccb.content.define_vehicle_part {
     breaks_into = { { item = "scrap", count = { 1, 4 } }, { item = "mc_steel_chunk", count = { 2, 5 } } },
     damage_reduction = { all = 30 },
     variants = { { symbols = "-", broken_symbols = "X" } },
+    hardness = 34,
+    sub_size = { 4, 3 },
 }
 
 ccb.content.define_vehicle_part {
@@ -117,6 +127,8 @@ ccb.content.define_vehicle_part {
     copy_from = "wheel_mount_medium",
     name = ccb.content.text("medium wheel hub assembly (steerable)"),
     extend = { flags = { "STEERABLE" } },
+    hardness = 34,
+    sub_size = { 4, 3 },
 }
 
 -- 150 cm weld
@@ -149,6 +161,8 @@ ccb.content.define_vehicle_part {
     breaks_into = { { item = "scrap", count = { 1, 4 } }, { item = "mc_steel_chunk", count = { 3, 7 } } },
     damage_reduction = { all = 40 },
     variants = { { symbols = "-", broken_symbols = "X" } },
+    hardness = 50,
+    sub_size = { 5, 3 },
 }
 
 ccb.content.define_vehicle_part {
@@ -156,6 +170,8 @@ ccb.content.define_vehicle_part {
     copy_from = "wheel_mount_heavy",
     name = ccb.content.text("heavy wheel hub assembly (steerable)"),
     extend = { flags = { "STEERABLE" } },
+    hardness = 50,
+    sub_size = { 5, 3 },
 }
 
 ccb.content.define_vehicle_part {
@@ -191,6 +207,8 @@ ccb.content.define_vehicle_part {
     flags = { "WHEEL", "UNSTABLE_WHEEL", "NEEDS_JACKING", "RAIL" },
     damage_reduction = { all = 66 },
     variants = { { symbols = "|", broken_symbols = "x" } },
+    hardness = 62,
+    sub_size = { 6, 3 },
 }
 
 ccb.content.define_vehicle_part {
@@ -198,6 +216,8 @@ ccb.content.define_vehicle_part {
     copy_from = "rail_wheel",
     name = ccb.content.text("rail wheel (steerable)"),
     extend = { flags = { "STEERABLE" } },
+    hardness = 62,
+    sub_size = { 6, 3 },
 }
 
 ccb.content.define_vehicle_part {
@@ -227,6 +247,8 @@ ccb.content.define_vehicle_part {
     },
     damage_reduction = { all = 60 },
     variants = { { symbols = "=", broken_symbols = "x" } },
+    hardness = 54,
+    sub_size = { 4, 3 },
 }
 
 -- really big steel drum, assuming 100 cm of weld per quadrant of damage.
@@ -271,6 +293,8 @@ ccb.content.define_vehicle_part {
     contact_area = 1200,
     damage_reduction = { all = 20, bash = 80, cut = 140, stab = 110, bullet = 65 },
     variants = { { symbols = "B", broken_symbols = "E" } },
+    hardness = 68,
+    sub_size = { 6, 6 },
 }
 
 ccb.content.define_vehicle_part {
@@ -315,6 +339,19 @@ ccb.content.define_vehicle_part {
     flags = { "WHEEL", "UNSTABLE_WHEEL", "NEEDS_JACKING", "NEEDS_WHEEL_MOUNT_MEDIUM" },
     damage_reduction = { bash = 20 },
     variants = { { symbols = "0", broken_symbols = "x" } },
+    hardness = 22,
+    sub_size = { 5, 2 },
+    tire = {
+        width_mm = 225,
+        aspect_ratio = 55,
+        rim_diameter_in = 17,
+        type = "all_season",
+        rolling_coefficient = 0.012,
+        dry_grip = 0.95,
+        wet_grip = 0.78,
+        offroad_grip = 0.55,
+        ice_grip = 0.12,
+    },
 }
 
 ccb.content.define_vehicle_part {
@@ -329,6 +366,19 @@ ccb.content.define_vehicle_part {
     },
     contact_area = 180,
     damage_reduction = { bash = 12 },
+    hardness = 20,
+    sub_size = { 5, 2 },
+    tire = {
+        width_mm = 245,
+        aspect_ratio = 40,
+        rim_diameter_in = 18,
+        type = "slick",
+        rolling_coefficient = 0.016,
+        dry_grip = 1.42,
+        wet_grip = 0.18,
+        offroad_grip = 0.2,
+        ice_grip = 0.03,
+    },
 }
 
 ccb.content.define_vehicle_part {
@@ -372,6 +422,8 @@ ccb.content.define_vehicle_part {
     flags = { "WHEEL", "UNSTABLE_WHEEL", "NEEDS_JACKING", "NEEDS_WHEEL_MOUNT_HEAVY", "RESIST_RUNOVER_DAMAGE" },
     damage_reduction = { all = 60, cut = 30, stab = 16 },
     variants = { { symbols = "0", broken_symbols = "x" } },
+    hardness = 48,
+    sub_size = { 7, 3 },
 }
 
 ccb.content.define_vehicle_part {
@@ -419,6 +471,8 @@ ccb.content.define_vehicle_part {
     flags = { "WHEEL", "NEEDS_JACKING", "STABLE", "STEERABLE", "NEEDS_WHEEL_MOUNT_LIGHT" },
     damage_reduction = { bash = 10 },
     variants = { { symbols = "o", broken_symbols = "x" } },
+    hardness = 14,
+    sub_size = { 4, 1 },
 }
 
 ccb.content.define_vehicle_part {
@@ -468,6 +522,8 @@ ccb.content.define_vehicle_part {
         { id = "front", label = "Front", symbols = "|\\-/|\\-/", broken_symbols = "x" },
         { id = "rear", label = "Rear", symbols = "|\\-/|\\-/", broken_symbols = "x" },
     },
+    hardness = 12,
+    sub_size = { 5, 1 },
 }
 
 ccb.content.define_vehicle_part {
@@ -481,6 +537,8 @@ ccb.content.define_vehicle_part {
         { flag = "FLAT", move_override = 0, move_penalty = 3 },
         { flag = "ROAD", move_override = 0, move_penalty = 1 },
     },
+    hardness = 14,
+    sub_size = { 5, 1 },
 }
 
 ccb.content.define_vehicle_part {
@@ -524,6 +582,8 @@ ccb.content.define_vehicle_part {
     },
     flags = { "WHEEL", "NEEDS_JACKING", "STABLE" },
     variants = { { symbols = "o", broken_symbols = "x" } },
+    hardness = 18,
+    sub_size = { 2, 1 },
 }
 
 ccb.content.define_vehicle_part {
@@ -567,6 +627,8 @@ ccb.content.define_vehicle_part {
     },
     flags = { "WHEEL", "NEEDS_JACKING", "STABLE" },
     variants = { { symbols = "o", broken_symbols = "x" } },
+    hardness = 22,
+    sub_size = { 2, 2 },
 }
 
 ccb.content.define_vehicle_part {
@@ -613,6 +675,8 @@ ccb.content.define_vehicle_part {
     },
     flags = { "WHEEL", "NEEDS_JACKING", "STABLE" },
     variants = { { symbols = "o", broken_symbols = "x" } },
+    hardness = 20,
+    sub_size = { 3, 2 },
 }
 
 ccb.content.define_vehicle_part {
@@ -649,6 +713,8 @@ ccb.content.define_vehicle_part {
     },
     flags = { "WHEEL", "NEEDS_WHEEL_MOUNT_SKATEBOARD", "STABLE", "STEERABLE" },
     variants = { { symbols = "o", broken_symbols = "x" } },
+    hardness = 14,
+    sub_size = { 2, 1 },
 }
 
 ccb.content.define_vehicle_part {
@@ -679,6 +745,8 @@ ccb.content.define_vehicle_part {
     breaks_into = { { item = "scrap", count = { 0, 1 } }, { item = "scrap_aluminum", count = { 0, 2 } } },
     damage_reduction = { all = 10 },
     variants = { { symbols = "-", broken_symbols = "X" } },
+    hardness = 16,
+    sub_size = { 2, 2 },
 }
 
 ccb.content.define_vehicle_part {
@@ -728,6 +796,8 @@ ccb.content.define_vehicle_part {
         { id = "front", label = "Front", symbols = "o", broken_symbols = "x" },
         { id = "rear", label = "Rear", symbols = "o", broken_symbols = "x" },
     },
+    hardness = 20,
+    sub_size = { 5, 2 },
 }
 
 ccb.content.define_vehicle_part {
@@ -750,6 +820,8 @@ ccb.content.define_vehicle_part {
         { flag = "ROAD", move_override = 0, move_penalty = 1 },
     },
     damage_reduction = { bash = 10, cut = 8, stab = 4 },
+    hardness = 22,
+    sub_size = { 5, 2 },
 }
 
 ccb.content.define_vehicle_part {
@@ -801,6 +873,8 @@ ccb.content.define_vehicle_part {
         { id = "front", label = "Front", symbols = "o", broken_symbols = "x" },
         { id = "rear", label = "Rear", symbols = "o", broken_symbols = "x" },
     },
+    hardness = 18,
+    sub_size = { 4, 2 },
 }
 
 ccb.content.define_vehicle_part {
@@ -839,6 +913,8 @@ ccb.content.define_vehicle_part {
     flags = { "STABLE", "STEERABLE", "WHEEL", "NEEDS_JACKING" },
     damage_reduction = { bash = 8 },
     variants = { { symbols = "|", broken_symbols = "x" } },
+    hardness = 10,
+    sub_size = { 4, 1 },
 }
 
 ccb.content.define_vehicle_part {
@@ -886,6 +962,8 @@ ccb.content.define_vehicle_part {
     flags = { "WHEEL", "NEEDS_JACKING", "STABLE", "STEERABLE", "NEEDS_WHEEL_MOUNT_LIGHT" },
     damage_reduction = { bash = 8 },
     variants = { { symbols = "|", broken_symbols = "x" } },
+    hardness = 12,
+    sub_size = { 4, 1 },
 }
 
 ccb.content.define_vehicle_part {
@@ -935,6 +1013,8 @@ ccb.content.define_vehicle_part {
     flags = { "WHEEL", "NEEDS_JACKING", "STABLE", "STEERABLE", "NEEDS_WHEEL_MOUNT_LIGHT" },
     damage_reduction = { bash = 6 },
     variants = { { symbols = "|", broken_symbols = "x" } },
+    hardness = 12,
+    sub_size = { 5, 1 },
 }
 
 ccb.content.define_vehicle_part {
@@ -981,6 +1061,19 @@ ccb.content.define_vehicle_part {
     flags = { "WHEEL", "UNSTABLE_WHEEL", "NEEDS_JACKING", "NEEDS_WHEEL_MOUNT_MEDIUM" },
     damage_reduction = { bash = 25 },
     variants = { { symbols = "O", broken_symbols = "x" } },
+    hardness = 28,
+    sub_size = { 7, 3 },
+    tire = {
+        width_mm = 265,
+        aspect_ratio = 70,
+        rim_diameter_in = 17,
+        type = "all_terrain",
+        rolling_coefficient = 0.018,
+        dry_grip = 0.85,
+        wet_grip = 0.66,
+        offroad_grip = 0.95,
+        ice_grip = 0.14,
+    },
 }
 
 ccb.content.define_vehicle_part {
@@ -995,6 +1088,19 @@ ccb.content.define_vehicle_part {
     },
     contact_area = 320,
     damage_reduction = { bash = 20, cut = 15, stab = 10 },
+    hardness = 30,
+    sub_size = { 7, 3 },
+    tire = {
+        width_mm = 265,
+        aspect_ratio = 70,
+        rim_diameter_in = 17,
+        type = "all_terrain",
+        rolling_coefficient = 0.018,
+        dry_grip = 0.85,
+        wet_grip = 0.66,
+        offroad_grip = 0.95,
+        ice_grip = 0.14,
+    },
 }
 
 ccb.content.define_vehicle_part {
@@ -1035,6 +1141,8 @@ ccb.content.define_vehicle_part {
     flags = { "WHEEL", "UNSTABLE_WHEEL", "NEEDS_JACKING", "NEEDS_WHEEL_MOUNT_LIGHT" },
     damage_reduction = { all = 14 },
     variants = { { symbols = "|", broken_symbols = "x" } },
+    hardness = 10,
+    sub_size = { 5, 2 },
 }
 
 ccb.content.define_vehicle_part {
@@ -1050,6 +1158,8 @@ ccb.content.define_vehicle_part {
     rolling_resistance = 2.05,
     proportional = { durability = 2, damage_modifier = 2 },
     damage_reduction = { all = 20 },
+    hardness = 10,
+    sub_size = { 5, 2 },
 }
 
 ccb.content.define_vehicle_part {
@@ -1065,6 +1175,8 @@ ccb.content.define_vehicle_part {
     breaks_into = { { item = "scrap", count = { 1, 8 } } },
     damage_reduction = { all = 10 },
     variants = { { symbols = "-", broken_symbols = "X" } },
+    hardness = 42,
+    sub_size = { 5, 3 },
 }
 
 ccb.content.define_vehicle_part {
@@ -1092,4 +1204,6 @@ ccb.content.define_vehicle_part {
     contact_area = 60,
     flags = { "WHEEL", "UNSTABLE_WHEEL", "NEEDS_WHEEL_MOUNT_CONCRETE_MIX", "NO_INSTALL_HIDDEN" },
     variants = { { symbols = "o", broken_symbols = "x" } },
+    hardness = 46,
+    sub_size = { 6, 3 },
 }

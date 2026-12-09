@@ -293,6 +293,9 @@ void cata_tiles::draw_z_levels_and_overlays( map &here, const tripoint_bub_ms &c
     m_deferred_glide_critters.clear();
     m_collecting_glide_critters = !m_creature_anims.empty() || !m_creature_hit_anims.empty() ||
                                   !m_creature_attack_anims.empty();
+    m_deferred_subtile_tiles.clear();
+    m_deferred_subtile_critters.clear();
+    m_deferring_subtile_pass = true;
     int cur_zlevel = std::max( center.z() - ccb::domains::maps::observer_z_range( here, get_avatar() ),
                                here.min_z() );
     const cata_shader::variant_pass *const tint_vp = get_shared_variant_pass();
@@ -326,13 +329,18 @@ void cata_tiles::draw_z_levels_and_overlays( map &here, const tripoint_bub_ms &c
                           iso, shader_tint, captured_frame, do_draw_shadow, preparation_index,
                           row_sprites, row_tinted, snow_cover_for_cell, command_frame, draw_aborted,
                           invalid_silhouette_sprite );
+        flush_subtile_pass_for_z();
         draw_deferred_glide_critters_for_z();
+        m_deferring_subtile_pass = true;
         cur_zlevel += 1;
     }
     draw_upper_wall_points_pass( here, cur_zlevel, center, width, height, top_any_tile_range,
                                  command_frame, draw_aborted );
     m_collecting_glide_critters = false;
     m_deferred_glide_critters.clear();
+    m_deferring_subtile_pass = false;
+    m_deferred_subtile_tiles.clear();
+    m_deferred_subtile_critters.clear();
     m_zlev_tint_bound = false;
     if( invalid_silhouette_sprite ) {
         debugmsg( "tileset %s has no silhouette for sprite %d", tileset_ptr->get_tileset_id(),

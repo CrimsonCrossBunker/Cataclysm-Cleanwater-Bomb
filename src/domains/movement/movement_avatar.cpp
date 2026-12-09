@@ -342,7 +342,7 @@ bool try_avatar_vehicle_or_water_step( Character &you, map &m, map &here,
             you.add_msg_if_player( m_info, _( "There is another vehicle in the way." ) );
             return true;
         }
-        if( !vp1.part_with_feature( "BOARDABLE", true ) ) {
+        if( !vp1.standing_part() ) {
             you.add_msg_if_player( m_info, _( "That part of the vehicle is currently unsafe." ) );
             return true;
         }
@@ -426,8 +426,11 @@ bool try_avatar_door_or_bump( Character &you, map &m, const tripoint_bub_ms &des
     const optional_vpart_position current_vp = m.veh_at( you.pos_bub( m ) );
     if( door_vp ) {
         vehicle &door_vehicle = door_vp->vehicle();
-        const bool outside = !current_vp || &current_vp->vehicle() != &door_vehicle;
-        const int door = ccb::domains::vehicles::interaction::next_part_to_open( door_vehicle,  door_vp->part_index(), outside );
+        const bool outside = !current_vp || &current_vp->vehicle() != &door_vehicle ||
+                             ( current_vp->vehicle().is_subtile() &&
+                               current_vp->vehicle().find_passenger_part( you ) < 0 );
+        const int door = ccb::domains::vehicles::interaction::next_part_to_open(
+                             door_vehicle, door_vp->part_index(), outside, false );
         if( door >= 0 && !door_vehicle.part( door ).open ) {
             if( choices && door_vehicle.has_owner() && !door_vehicle.is_owned_by( you ) &&
                 !choices->permits_theft( door_vehicle ) ) {
@@ -442,7 +445,8 @@ bool try_avatar_door_or_bump( Character &you, map &m, const tripoint_bub_ms &des
                 return false;
             }
             const int current_door =
-                ccb::domains::vehicles::interaction::next_part_to_open( refreshed->vehicle(),  refreshed->part_index(), outside );
+                ccb::domains::vehicles::interaction::next_part_to_open(
+                    refreshed->vehicle(), refreshed->part_index(), outside, false );
             if( current_door < 0 ) {
                 return false;
             }
@@ -494,6 +498,65 @@ bool try_avatar_door_or_bump( Character &you, map &m, const tripoint_bub_ms &des
         if( locked_doors.find( t.id() ) != locked_doors.end() ) {
             you.add_msg_if_player( _( "That door is locked!" ) );
         }
+    }
+    return false;
+}
+
+bool try_auto_mine_step( Character &you, map &m, const tripoint_bub_ms &dest_loc,
+                         const bool local_input, const std::function<bool()> &at_origin )
+{
+    auto *const opts = you.world() != nullptr ? you.world()->options() : nullptr;
+    if( !local_input || !ccb::internal::game_split::has_no_seen_monsters( *m.world() ) ||
+        !options_manager::get_option<bool>( opts, "AUTO_FEATURES" ) ||
+        !options_manager::get_option<bool>( opts, "AUTO_MINING" ) ) {
+        return false;
+    }
+    const std::string method = automatic_mining_method( you, m, m.get_abs( dest_loc ) );
+    if( method.empty() ) {
+        return false;
+    }
+    const tripoint_abs_ms abs_dest = m.get_abs( dest_loc );
+    if( m.world() != nullptr && m.world()->mp_hooks() != nullptr &&
+        m.world()->mp_hooks()->client_auto_mine(
+            *m.world(), ccb::protocol::world_coord{ abs_dest.x(), abs_dest.y(), abs_dest.z() } ) ) {
+        return true;
+    }
+    you.invoke_item( &*you.get_wielded_item(), method, dest_loc );
+    if( at_origin() && you.mind().activity ) {
+        ccb::domains::character::defer_move( you, dest_loc );
+    }
+    return true;
+}
+
+bool try_avatar_open_step_door( Character &you, map &m, const tripoint_bub_ms &dest_loc,
+                                const std::function<bool()> &at_origin,
+                                const std::string &door_name, bool &out_result )
+{
+    const optional_vpart_position vp0 = m.veh_at( you.pos_bub() );
+    vehicle *const veh0 = veh_pointer_or_null( vp0 );
+    const optional_vpart_position vp1 = m.veh_at( dest_loc );
+    vehicle *const veh1 = veh_pointer_or_null( vp1 );
+    const bool outside_vehicle = veh0 == nullptr || veh0 != veh1 ||
+                                 ( veh0->is_subtile() && veh0->find_passenger_part( you ) < 0 );
+    bool veh_closed_door = false;
+    if( veh1 != nullptr ) {
+        const int dpart = ccb::domains::vehicles::interaction::next_part_to_open(
+                              *veh1, vp1->part_index(), outside_vehicle, false );
+        veh_closed_door = dpart >= 0 && !veh1->part( dpart ).open;
+    }
+    if( m.passable_ter_furn( dest_loc ) && ccb::domains::character::is_walking( you ) &&
+        !veh_closed_door && m.open_door( you, dest_loc, !m.is_outside( you.pos_bub() ) ) ) {
+        if( !at_origin() ) {
+            out_result = false;
+            return true;
+        }
+        you.mod_moves( -you.get_speed() );
+        you.add_msg_if_player( _( "You open the %s." ), door_name );
+        if( you.is_auto_moving() ) {
+            ccb::domains::character::defer_move( you, dest_loc );
+        }
+        out_result = true;
+        return true;
     }
     return false;
 }
@@ -593,25 +656,8 @@ bool MovementSystem::execute_avatar_step( Character &you, map &m, const tripoint
     if( handled ) {
         return true;
     }
-    if( local_input && ccb::internal::game_split::has_no_seen_monsters( *m.world() ) &&
-        options_manager::get_option<bool>( ( you.world() != nullptr ? you.world()->options() : nullptr ),
-                "AUTO_FEATURES" ) &&
-        options_manager::get_option<bool>( ( you.world() != nullptr ? you.world()->options() : nullptr ),
-                "AUTO_MINING" ) ) {
-        const std::string method = automatic_mining_method( you, m, m.get_abs( dest_loc ) );
-        if( !method.empty() ) {
-            const tripoint_abs_ms abs_dest = m.get_abs( dest_loc );
-            if( m.world() != nullptr && m.world()->mp_hooks() != nullptr &&
-                m.world()->mp_hooks()->client_auto_mine(
-                    *m.world(), ccb::protocol::world_coord{ abs_dest.x(), abs_dest.y(), abs_dest.z() } ) ) {
-                return true;
-            }
-            you.invoke_item( &*you.get_wielded_item(), method, dest_loc );
-            if( at_origin() && you.mind().activity ) {
-                ccb::domains::character::defer_move( you,  dest_loc );
-            }
-            return true;
-        }
+    if( try_auto_mine_step( you, m, dest_loc, local_input, at_origin ) ) {
+        return true;
     }
 
     const tripoint_bub_ms you_pos = you.pos_bub( m );
@@ -646,6 +692,11 @@ bool MovementSystem::execute_avatar_step( Character &you, map &m, const tripoint
         return false;
     }
 
+    bool subtile_result = false;
+    if( avatar_action::handle_subtile_vehicle_step( you, m, you.pos_bub( m ), dest_loc,
+            choices, local_input, at_origin, subtile_result ) ) {
+        return subtile_result;
+    }
     bool vw_handled = false;
     bool vw_result = false;
     if( try_avatar_vehicle_or_water_step( you, m, m, dest_loc, choices, local_input, origin,
@@ -654,27 +705,10 @@ bool MovementSystem::execute_avatar_step( Character &you, map &m, const tripoint
         return vw_result;
     }
 
-    const optional_vpart_position vp0 = m.veh_at( you.pos_bub() );
-    vehicle *const veh0 = veh_pointer_or_null( vp0 );
-    const optional_vpart_position vp1 = m.veh_at( dest_loc );
-    vehicle *const veh1 = veh_pointer_or_null( vp1 );
-    bool veh_closed_door = false;
-    if( veh1 != nullptr ) {
-        const int dpart = ccb::domains::vehicles::interaction::next_part_to_open( *(veh1),  vp1->part_index(), veh0 == nullptr || veh0 != veh1 );
-        veh_closed_door = dpart >= 0 && !veh1->part( dpart ).open;
-    }
-    const std::string door_name = ccb::domains::maps::obstacle_name( m,  dest_loc );
-    if( m.passable_ter_furn( dest_loc ) && ccb::domains::character::is_walking( you ) && !veh_closed_door &&
-        m.open_door( you, dest_loc, !m.is_outside( you.pos_bub() ) ) ) {
-        if( !at_origin() ) {
-            return false;
-        }
-        you.mod_moves( -you.get_speed() );
-        you.add_msg_if_player( _( "You open the %s." ), door_name );
-        if( you.is_auto_moving() ) {
-            ccb::domains::character::defer_move( you,  dest_loc );
-        }
-        return true;
+    const std::string door_name = ccb::domains::maps::obstacle_name( m, dest_loc );
+    bool step_door_result = false;
+    if( try_avatar_open_step_door( you, m, dest_loc, at_origin, door_name, step_door_result ) ) {
+        return step_door_result;
     }
 
     const tripoint_abs_ms old_abs_pos = you.pos_abs();

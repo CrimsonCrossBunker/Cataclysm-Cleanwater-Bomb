@@ -42,7 +42,7 @@ bool ccb::domains::maps::is_roofed( const map &map_self,  const tripoint_bub_ms 
 
         // Fast path: use floor_cache when it exists and is clean
         if( cache && !cache->floor_cache_dirty ) {
-            if( cache->floor_cache[p.x()][p.y()] ) {
+            if( cache->floor_cache[p.x()][p.y()] || cache->vehicle_roof_cache[p.x()][p.y()] ) {
                 return true;
             }
             // Transparent floors (glass, ramps, grates) are marked as "no floor"
@@ -381,7 +381,10 @@ bool ccb::domains::maps::terrain_moppable( map &map_self,  const tripoint_bub_ms
     // Moppable vehicles ( blood splatter )
     if( const optional_vpart_position ovp = map_self.veh_at( p ) ) {
         vehicle *const veh = &ovp->vehicle();
-        for( const int elem : veh->parts_at_relative( ovp->mount_pos3(), true ) ) {
+        const std::vector<int> candidates = veh->is_subtile()
+                                            ? veh->parts_at_world_tile( veh->part( ovp->part_index() ).precalc[0] )
+                                            : veh->parts_at_relative( ovp->mount_pos3(), true );
+        for( const int elem : candidates ) {
             const vehicle_part &vp = veh->part( elem );
             if( vp.blood > 0 ) {
                 return true;
@@ -427,7 +430,10 @@ bool ccb::domains::maps::mop_spills( map &map_self,  const tripoint_bub_ms &p )
 
     if( const optional_vpart_position ovp = map_self.veh_at( p ) ) {
         vehicle *const veh = &ovp->vehicle();
-        for( const int elem : veh->parts_at_relative( ovp->mount_pos3(), true ) ) {
+        const std::vector<int> candidates = veh->is_subtile()
+                                            ? veh->parts_at_world_tile( veh->part( ovp->part_index() ).precalc[0] )
+                                            : veh->parts_at_relative( ovp->mount_pos3(), true );
+        for( const int elem : candidates ) {
             vehicle_part &vp = veh->part( elem );
             if( vp.blood > 0 ) {
                 vp.blood = 0;

@@ -31,6 +31,8 @@ ccb.content.define_vehicle_part {
     flags = { "ARMOR" },
     damage_reduction = { all = 10, cut = 45, stab = 45 },
     variants = { { symbols = "X", broken_symbols = "*" } },
+    hardness = 30,
+    sub_size = { 6, 6 },
 }
 
 -- 1 m x 1 m sq metal plate + 3 9 cm springs ~= 400 cm weld or so, 50 cm per damage quadrant to repair
@@ -65,4 +67,6 @@ ccb.content.define_vehicle_part {
     flags = { "SHOCK_ABSORBER" },
     damage_reduction = { all = 25 },
     variants = { { symbols = "X", broken_symbols = "*" } },
+    hardness = 34,
+    sub_size = { 6, 6 },
 }

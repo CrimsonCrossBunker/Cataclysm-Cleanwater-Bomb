@@ -67,6 +67,7 @@ void vehmove( map &map_self, const std::vector<std::reference_wrapper<map>> &vie
 vehicle *veh_at_internal( map &map_self, const tripoint_bub_ms &p, int &part_num );
 const vehicle *veh_at_internal( const map &map_self, const tripoint_bub_ms &p, int &part_num );
 void board_vehicle( map &map_self, const tripoint_bub_ms &p, Character *pl );
+void board_vehicle_part( map &map_self, vehicle &veh, int part_idx, Character *pl );
 void unboard_vehicle( map &map_self, const vpart_reference &, Character *passenger, bool dead_passenger = false );
 void unboard_vehicle( map &map_self, const tripoint_bub_ms &p, bool dead_passenger = false );
 bool displace_vehicle( map &map_self, vehicle &veh, const tripoint_rel_ms &dp, bool adjust_pos = true, const std::set<int> &parts_to_move = {} );

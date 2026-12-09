@@ -4,6 +4,8 @@
 #include <array>
 #include <cstdint>
 #include <memory>
+#include <optional>
+#include <set>
 #include <string>
 #include <type_traits>
 #include <unordered_set>
@@ -476,6 +478,7 @@ void advanced_inventory::recalc_pane( side p )
         advanced_inv_area &alls = squares[AIM_ALL];
         alls.volume = 0_ml;
         alls.weight = 0_gram;
+        std::set<std::pair<const vehicle *, int>> seen_veh_parts;
         for( advanced_inv_area &s : squares ) {
             // All the surrounding squares, nothing else
             if( s.id < AIM_SOUTHWEST || s.id > AIM_NORTHEAST ) {
@@ -493,7 +496,7 @@ void advanced_inventory::recalc_pane( side p )
             // or the ground below the vehicle.
             if( s.can_store_in_vehicle() && !( same && there.in_vehicle() ) ) {
                 bool do_vehicle = there.get_area() == s.id ? !there.in_vehicle() : true;
-                pane.add_items_from_area( s, do_vehicle );
+                pane.add_items_from_area( s, do_vehicle, &seen_veh_parts );
                 alls.volume += s.volume_veh;
                 alls.weight += s.weight_veh;
             }

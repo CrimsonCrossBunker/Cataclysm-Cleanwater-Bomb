@@ -402,6 +402,7 @@ void cata_tiles::draw_cursor()
 {
     for( const tripoint_bub_ms &p : cursors ) {
         draw_from_id_string( "cursor", p, 0, 0, lit_level::LIT, false );
+        draw_subtile_cursor_marker( p );
     }
 }
 

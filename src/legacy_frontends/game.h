@@ -266,7 +266,8 @@ class game
                                         bool has_first_point, bool select_zone, bool peeking, bool is_moving_zone = false,
                                         const tripoint_bub_ms &end_point = tripoint_bub_ms::zero, bool change_lv = true );
         look_around_result look_around( look_around_params );
-        void draw_look_around_cursor( const tripoint_bub_ms &lp, const visibility_variables &cache );
+        void draw_look_around_cursor( const tripoint_bub_ms &lp, const visibility_variables &cache,
+                                      std::optional<point> subtile = std::nullopt );
         void draw_trail_to_square( const tripoint_rel_ms &t, bool bDrawX );
 
         enum inventory_item_menu_position { RIGHT_TERMINAL_EDGE, LEFT_OF_INFO, RIGHT_OF_INFO, LEFT_TERMINAL_EDGE };
@@ -322,7 +323,8 @@ class game
         void draw_sct() const;
         void draw_zones( const tripoint_bub_ms &start, const tripoint_bub_ms &end, const tripoint_rel_ms &offset ) const;
         void draw_critter( const Creature &critter, const tripoint_bub_ms &center );
-        void draw_cursor( const tripoint_bub_ms &p ) const;
+        void draw_cursor( const tripoint_bub_ms &p,
+                          std::optional<point> subtile = std::nullopt ) const;
         void draw_cursor_unobscuring( const tripoint_bub_ms &p ) const;
         void draw_highlight( const tripoint_bub_ms &p );
         void vehicle_turning_assist();

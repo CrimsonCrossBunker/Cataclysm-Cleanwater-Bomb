@@ -29,6 +29,33 @@ void load_keyboard_settings( std::map<char, action_id> &keymap,
     }
 }
 
+namespace
+{
+
+void read_keymap_bindings( std::istream &keymap_txt, std::map<char, action_id> &kmap,
+                           const std::string &id, const action_id act )
+{
+    while( !keymap_txt.eof() ) {
+        char ch;
+        keymap_txt >> std::noskipws >> ch >> std::skipws;
+        if( ch == '\n' ) {
+            break;
+        }
+        if( ch == ' ' && keymap_txt.peek() != '\n' ) {
+            continue;
+        }
+        if( kmap.find( ch ) != kmap.end() ) {
+            debugmsg( "Warning!  '%c' assigned twice in the keymap!\n"
+                      "%s is being ignored.\n"
+                      "Fix \"%s\" at your next chance!", ch, id, PATH_INFO::keymap() );
+        } else {
+            kmap[ ch ] = act;
+        }
+    }
+}
+
+} // namespace
+
 void parse_keymap( std::istream &keymap_txt, std::map<char, action_id> &kmap,
                    std::set<action_id> &unbound_keymap )
 {
@@ -38,36 +65,23 @@ void parse_keymap( std::istream &keymap_txt, std::map<char, action_id> &kmap,
         if( id.empty() || id[0] == '#' ) {
             // Empty line or comment, chomp it
             getline( keymap_txt, id );
-        } else if( id == "unbind" ) {
+            continue;
+        }
+        if( id == "unbind" ) {
             keymap_txt >> id;
             const action_id act = look_up_action( id );
             if( act != ACTION_NULL ) {
                 unbound_keymap.insert( act );
             }
             break;
-        } else {
-            const action_id act = look_up_action( id );
-            if( act == ACTION_NULL ) {
-                debugmsg( "Warning!  keymap.txt contains an unknown action, \"%s\"\n"
-                          "Fix \"%s\" at your next chance!", id, PATH_INFO::keymap() );
-            } else {
-                while( !keymap_txt.eof() ) {
-                    char ch;
-                    keymap_txt >> std::noskipws >> ch >> std::skipws;
-                    if( ch == '\n' ) {
-                        break;
-                    } else if( ch != ' ' || keymap_txt.peek() == '\n' ) {
-                        if( kmap.find( ch ) != kmap.end() ) {
-                            debugmsg( "Warning!  '%c' assigned twice in the keymap!\n"
-                                      "%s is being ignored.\n"
-                                      "Fix \"%s\" at your next chance!", ch, id, PATH_INFO::keymap() );
-                        } else {
-                            kmap[ ch ] = act;
-                        }
-                    }
-                }
-            }
         }
+        const action_id act = look_up_action( id );
+        if( act == ACTION_NULL ) {
+            debugmsg( "Warning!  keymap.txt contains an unknown action, \"%s\"\n"
+                      "Fix \"%s\" at your next chance!", id, PATH_INFO::keymap() );
+            continue;
+        }
+        read_keymap_bindings( keymap_txt, kmap, id, act );
     }
 }
 
@@ -265,6 +279,10 @@ const char *action_ident_items_and_combat( action_id act )
             return "vehicle_turning_assist";
         case ACTION_VEHICLE_GUIDANCE:
             return "vehicle_guidance";
+        case ACTION_VEHICLE_SHIFT_DOWN:
+            return "vehicle_shift_down";
+        case ACTION_VEHICLE_SHIFT_UP:
+            return "vehicle_shift_up";
         default:
             return nullptr;
     }

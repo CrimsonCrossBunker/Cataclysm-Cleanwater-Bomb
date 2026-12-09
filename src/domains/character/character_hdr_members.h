@@ -240,9 +240,9 @@
         bool can_start_craft( const recipe *rec, recipe_filter_flags, int batch_size = 1 ) const;
         void make_craft( const recipe_id &id, int batch_size, const std::optional < tripoint_bub_ms > &loc = std::nullopt );
         void make_all_craft( const recipe_id &id, int batch_size, const std::optional < tripoint_bub_ms > &loc );
-        std::list < item > consume_items( const comp_selection < item_comp > &is, int batch, const std::function < bool( const item & ) > &filter = return_true < item >, bool select_ind = false, bool disable_preference = false );
-        std::list < item > consume_items( map &m, const comp_selection < item_comp > &is, int batch, const std::function < bool( const item & ) > &filter = return_true < item >, const std::vector < tripoint_bub_ms > &reachable_pts = {}, bool select_ind = false, bool disable_preference = false );
-        std::list < item > consume_items( const std::vector < item_comp > &components, int batch = 1, const std::function < bool( const item & ) > &filter = return_true < item >, const std::function < bool( const itype_id & ) > &select_ind = return_false < itype_id >, bool can_cancel = false, bool disable_preference = false );
+        std::list < item > consume_items( const comp_selection < item_comp > &is, int batch, const std::function < bool( const item & ) > &filter = return_true < item >, bool select_ind = false, bool disable_preference = false, bool preserve_contents = false );
+        std::list < item > consume_items( map &m, const comp_selection < item_comp > &is, int batch, const std::function < bool( const item & ) > &filter = return_true < item >, const std::vector < tripoint_bub_ms > &reachable_pts = {}, bool select_ind = false, bool disable_preference = false, bool preserve_contents = false );
+        std::list < item > consume_items( const std::vector < item_comp > &components, int batch = 1, const std::function < bool( const item & ) > &filter = return_true < item >, const std::function < bool( const itype_id & ) > &select_ind = return_false < itype_id >, bool can_cancel = false, bool disable_preference = false, bool preserve_contents = false );
         void check_and_recover_morale();
         bool is_driving() const;
         float hearing_ability() const;

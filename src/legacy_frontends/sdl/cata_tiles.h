@@ -87,6 +87,8 @@ struct field_render_view;
 struct item_layer_view;
 struct dynamic_tile_context;
 struct sprite_draw_command;
+struct sprite_geometry_input;
+struct vehicle_part_sprite;
 class explosion_light;
 
 namespace catacurses
@@ -307,6 +309,28 @@ class cata_tiles
                                  const std::array<bool, 5> &invisible );
         bool draw_vpart_roof( const tripoint_bub_ms &p, lit_level ll, int &height_3d,
                               const std::array<bool, 5> &invisible );
+        std::optional<std::pair<std::string, std::string>> resolve_subtile_vpart_tile(
+                    const vehicle_part_sprite &entry ) const;
+        int subtile_vpart_z_order( const vehicle_part_sprite &entry ) const;
+        bool draw_subtile_vpart_entry( const vehicle_part_sprite &entry,
+                                       const tripoint_bub_ms &p, lit_level ll, int &height_3d,
+                                       subtile_vpart_pass pass = subtile_vpart_pass::all );
+        bool draw_subtile_vparts_in_tile( const tile_render_info::sprite &cap,
+                                          const tripoint_bub_ms &p, lit_level ll, int &height_3d,
+                                          const std::array<bool, 5> &invisible, bool roof );
+        void flush_subtile_pass_for_z();
+        void apply_subtile_sprite_geometry( const tile_type &tile, int sprite_count,
+                                            int sprite_num, bool rotate_sprite,
+                                            sprite_geometry_input &geometry_input ) const;
+        bool draw_subtile_vehicle_preview(
+            const catacurses::window &w_disp, const vehicle &veh,
+            const point_rel_ms &cursor_vp_mount, int &cpart,
+            const std::optional<std::pair<point_rel_ms, point_rel_ms>> &selection, int deck,
+            const point &win_px_beg, const point &win_px_size );
+        bool defer_or_offset_subtile_critter( const map &here, const tripoint_bub_ms &p,
+                                              lit_level ll, int height_3d,
+                                              const std::array<bool, 5> &invisible, point &off );
+        void draw_subtile_cursor_marker( const tripoint_bub_ms &p );
         std::optional<RGBColor> get_vpart_tint( const vehicle &veh,
                                                 const tripoint_rel_ms &mount ) const;
         std::optional<creature_render_view> capture_critter_view( const tripoint_bub_ms &p,
@@ -342,6 +366,10 @@ class cata_tiles
                                    const point_rel_ms &cursor_vp_mount, int &cpart,
                                    const std::optional<std::pair<point_rel_ms, point_rel_ms>> &selection = std::nullopt,
                                    int deck = 0 );
+
+        /** Convert a click/hover buffer coordinate inside w_disp into a mount cursor delta. */
+        std::optional<point_rel_ms> vehicle_preview_click_delta(
+            const catacurses::window &w_disp, const vehicle &veh, const point &coord_px );
 
         /** Convert an inclusive mount rectangle to pixels in the fixed vehicle preview layout. */
         static SDL_Rect vehicle_preview_selection_rect( const point_rel_ms &first,
@@ -382,6 +410,10 @@ class cata_tiles
             return player_to_screen( point_bub_ms( pos.raw() ) );
         }
         static point_bub_ms screen_to_player(
+            const point &scr_pos, const point &tile_size,
+            const point &win_size, const point_bub_ms &center,
+            bool iso );
+        static std::pair<point_bub_ms, point> screen_to_player_subtile(
             const point &scr_pos, const point &tile_size,
             const point &win_size, const point_bub_ms &center,
             bool iso );

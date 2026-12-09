@@ -308,8 +308,8 @@ void complete_vehicle_install( Character &you, map &here, vehicle &veh,
     }
     const temp_crafting_inventory &inv = you.crafting_inventory();
     const requirement_data reqs = vpinfo.install_requirements();
-    if( !reqs.can_make_with_inventory( &you, inv, is_crafting_component, 1, craft_flags::none,
-                                       false ) ) {
+    if( !reqs.can_make_with_inventory( &you, inv, veh_utils::is_installable_component, 1,
+                                       craft_flags::none, false ) ) {
         you.add_msg_player_or_npc( m_info,
                                    _( "You don't meet the requirements to install the %s." ),
                                    _( "<npcname> doesn't meet the requirements to install the %s." ),
@@ -323,10 +323,10 @@ void complete_vehicle_install( Character &you, map &here, vehicle &veh,
         base = item( vpinfo.base_item );
     } else {
         for( const std::vector<item_comp> &e : reqs.get_components() ) {
-            for( item &obj : you.consume_items( e, 1, is_crafting_component,
+            for( item &obj : you.consume_items( e, 1, veh_utils::is_installable_component,
             [&vpinfo]( const itype_id & itm ) {
             return itm == vpinfo.base_item;
-        }, false, true ) ) {
+        }, false, true, true ) ) {
                 if( obj.typeId() == vpinfo.base_item ) {
                     base = obj;
                 } else {
@@ -353,7 +353,6 @@ void complete_vehicle_install( Character &you, map &here, vehicle &veh,
         return;
     }
     ::vehicle_part &vp_new = veh.part( partnum );
-    ccb::domains::maps::add_vehicle_to_cache( here, &veh );
     const point_rel_ms q = ccb::domains::vehicles::topology::coord_translate( veh, d );
     if( owned_work ) {
         if( !owned_work->variant.empty() ) {
@@ -367,11 +366,15 @@ void complete_vehicle_install( Character &you, map &here, vehicle &veh,
             ccb::sim::prompts::change_vehicle_part_shape( here, veh, partnum );
         }
         if( vpinfo.has_flag( VPFLAG_CONE_LIGHT ) || vpinfo.has_flag( VPFLAG_WIDE_CONE_LIGHT ) ||
-            vpinfo.has_flag( VPFLAG_HALF_CIRCLE_LIGHT ) ) {
+            vpinfo.has_flag( VPFLAG_HALF_CIRCLE_LIGHT ) ||
+            vpinfo.has_flag( "SELECTABLE_ORIENTATION" ) ) {
             ccb::sim::prompts::orient_vehicle_part(
                 here, &veh, vpinfo, partnum, ccb::protocol::world_coord{ q.x(), q.y(), 0 } );
         }
     }
+
+    veh.refresh();
+    ccb::domains::maps::add_vehicle_to_cache( here, &veh );
 
     const tripoint_bub_ms vehp = veh.bub_part_pos( here, partnum );
     // TODO: allow boarding for non-players as well.
@@ -386,7 +389,6 @@ void complete_vehicle_install( Character &you, map &here, vehicle &veh,
     for( const auto &sk : vpinfo.install_skills ) {
         you.practice( sk.first, veh_utils::calc_xp_gain( vpinfo, sk.first, you ) );
     }
-    ccb::domains::maps::add_vehicle_to_cache( here, &veh );
 }
 
 void complete_vehicle_refill( Character &you, vehicle &veh, int vp_ind, item_location &src )
@@ -448,6 +450,39 @@ void complete_vehicle_refill( Character &you, vehicle &veh, int vp_ind, item_loc
     ccb::domains::vehicles::kinematics::invalidate_mass( veh );
 }
 
+void salvage_removed_part_components( Character &you, const map &here, vehicle_part &vp,
+                                      std::list<item> &resulting_items )
+{
+    // damage reduces chance of success (0.8^damage_level)
+    const double component_success_chance = std::pow( 0.8, vp.damage_level() );
+    const double charges_min = std::clamp( component_success_chance, 0.0, 1.0 );
+    const double charges_max = std::clamp( component_success_chance + 0.1, 0.0, 1.0 );
+    const time_point now = calendar::now( you.world() != nullptr ? you.world() : here.world() );
+    for( item &it : vp.get_salvageable( now ) ) {
+        if( it.count_by_charges() ) {
+            const int charges_befor = it.charges;
+            it.charges *= rng_float( you.world(), charges_min, charges_max );
+            const int charges_destroyed = charges_befor - it.charges;
+            if( charges_destroyed > 0 ) {
+                you.add_msg_player_or_npc( m_bad,
+                                           _( "You fail to recover %1$d %2$s." ),
+                                           _( "<npcname> fails to recover %1$d %2$s." ),
+                                           charges_destroyed, it.type_name( charges_destroyed ) );
+            }
+            if( it.charges > 0 ) {
+                resulting_items.push_back( it );
+            }
+        } else if( component_success_chance > rng_float( you.world(), 0, 1 ) ) {
+            resulting_items.push_back( it );
+        } else {
+            you.add_msg_player_or_npc( m_bad,
+                                       _( "You fail to recover %1$s." ),
+                                       _( "<npcname> fails to recover %1$s." ),
+                                       it.type_name() );
+        }
+    }
+}
+
 std::list<item> collect_removed_part_items( Character &you, map &here, vehicle &veh,
         vehicle_part &vp, const vpart_info &vpi, bool wall_wire_removal, bool broken,
         bool smash_remove )
@@ -470,46 +505,12 @@ std::list<item> collect_removed_part_items( Character &you, map &here, vehicle &
         ccb::domains::vehicles::topology::part_to_item( veh, here, vp );
     } else if( vpi.has_flag( "TOW_CABLE" ) ) {
         ccb::domains::vehicles::kinematics::invalidate_towing( veh, here, true, &you );
-    } else if( broken ) {
+    } else if( broken || smash_remove ) {
         item_group::ItemList pieces = vp.pieces_for_broken_part( calendar::now( here.world() ) );
         resulting_items.insert( resulting_items.end(), pieces.begin(), pieces.end() );
     } else {
-        if( smash_remove ) {
-            item_group::ItemList pieces = vp.pieces_for_broken_part( calendar::now( here.world() ) );
-            resulting_items.insert( resulting_items.end(), pieces.begin(), pieces.end() );
-        } else {
-            resulting_items.push_back( ccb::domains::vehicles::topology::removed_part( veh, here, vp ) );
-
-            // damage reduces chance of success (0.8^damage_level)
-            const double component_success_chance = std::pow( 0.8, vp.damage_level() );
-            const double charges_min = std::clamp( component_success_chance, 0.0, 1.0 );
-            const double charges_max = std::clamp( component_success_chance + 0.1, 0.0, 1.0 );
-            for( item &it : vp.get_salvageable(
-                     calendar::now( you.world() != nullptr ? you.world() : here.world() ) ) ) {
-                if( it.count_by_charges() ) {
-                    const int charges_befor = it.charges;
-                    it.charges *= rng_float( you.world(),  charges_min, charges_max );
-                    const int charges_destroyed = charges_befor - it.charges;
-                    if( charges_destroyed > 0 ) {
-                        you.add_msg_player_or_npc( m_bad,
-                                                   _( "You fail to recover %1$d %2$s." ),
-                                                   _( "<npcname> fails to recover %1$d %2$s." ),
-                                                   charges_destroyed,
-                                                   it.type_name( charges_destroyed ) );
-                    }
-                    if( it.charges > 0 ) {
-                        resulting_items.push_back( it );
-                    }
-                } else if( component_success_chance > rng_float( you.world(),  0, 1 ) ) {
-                    resulting_items.push_back( it );
-                } else {
-                    you.add_msg_player_or_npc( m_bad,
-                                               _( "You fail to recover %1$s." ),
-                                               _( "<npcname> fails to recover %1$s." ),
-                                               it.type_name() );
-                }
-            }
-        }
+        resulting_items.push_back( ccb::domains::vehicles::topology::removed_part( veh, here, vp ) );
+        salvage_removed_part_components( you, here, vp, resulting_items );
         for( const std::pair<const skill_id, int> &sk : vpi.install_skills ) {
             // removal is half as educational as installation
             you.practice( sk.first, veh_utils::calc_xp_gain( vpi, sk.first, you ) / 2 );

@@ -15,6 +15,7 @@ import json
 import re
 import subprocess
 import sys
+from functools import lru_cache
 from pathlib import Path
 from typing import Iterable
 
@@ -42,8 +43,27 @@ def git_tracked_files(root: Path, *pathspecs: str) -> list[str]:
     )
 
 
+@lru_cache(maxsize=None)
+def tracked_symlinks(root: Path) -> frozenset[str]:
+    completed = subprocess.run(
+        ["git", "ls-files", "--stage", "-z", "--",
+         *CONTRACT_ROOTS, "doc/JSON"],
+        cwd=root, capture_output=True, check=False,
+    )
+    return frozenset(
+        record.split(b"\t", 1)[1].decode("utf-8")
+        for record in completed.stdout.split(b"\0")
+        if record.startswith(b"120000 ")
+    )
+
+
 def read_text(root: Path, relative_path: str) -> str:
-    return (root / relative_path).read_text(encoding="utf-8")
+    path = root / relative_path
+    text = path.read_text(encoding="utf-8")
+    # core.symlinks=false checks links out as files containing their target.
+    if not path.is_symlink() and relative_path in tracked_symlinks(root):
+        return (path.parent / text).read_text(encoding="utf-8")
+    return text
 
 
 def line_number(text: str, offset: int) -> int:

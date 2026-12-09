@@ -27,6 +27,7 @@
 #include "domains/systems/units.h"
 #include "domains/systems/units_utility.h"
 #include "domains/vehicles/veh_type.h"
+#include "domains/vehicles/vehicle_drivetrain.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/vehicles/vpart_range.h"
 #include "domains/map/map_pathfinding_ops.h"
@@ -125,7 +126,7 @@ bool ccb::domains::vehicles::kinematics::check_heli_descend( const vehicle &veh_
     for( const tripoint_abs_ms &pt : veh_self.get_points( true ) ) {
         const tripoint_bub_ms pos = here.get_bub( pt );
         tripoint_bub_ms below( pos + tripoint::below );
-        if( pt.z() < -OVERMAP_DEPTH || !here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_NO_FLOOR, pos ) ) {
+        if( pt.z() < here.min_z() || !here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_NO_FLOOR, pos ) ) {
             p.add_msg_if_player( _( "You are already landed!" ) );
             return false;
         }
@@ -155,12 +156,18 @@ bool ccb::domains::vehicles::kinematics::check_heli_ascend( const vehicle &veh_s
         debugmsg( "A vehicle is somehow flying without being an aircraft" );
         return true;
     }
-    if( veh_self.velocity > 0 && !veh_self.is_flying_in_air() ) {
+    if( veh_self.velocity != 0 && !veh_self.is_flying_in_air() ) {
         p.add_msg_if_player( m_bad, _( "It would be unsafe to try and take off while you are moving." ) );
         return false;
     }
-    if( veh_self.sm_pos.z() + 1 >= OVERMAP_HEIGHT ) {
+    if( veh_self.sm_pos.z() + 1 >= here.max_z() ) {
         return false; // don't allow trying to ascend to max zlevel
+    }
+    const double step = ccb::domains::vehicles::drivetrain::floor_height_m;
+    if( !veh_self.can_climb_to( here, veh_self.pos_bub( here ) + tripoint::above,
+                                veh_self.operating_altitude( here ) + step ) ) {
+        p.add_msg_if_player( m_bad, _( "The %s has reached its climb limit." ), veh_self.name );
+        return false;
     }
     const creature_tracker *creatures = here.world() != nullptr ? here.world()->creatures() : nullptr;
     for( const tripoint_abs_ms &pt : veh_self.get_points( true ) ) {

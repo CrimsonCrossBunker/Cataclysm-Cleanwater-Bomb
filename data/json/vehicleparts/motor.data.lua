@@ -12,6 +12,8 @@ ccb.content.define_vehicle_part {
     broken_color = "red",
     flags = { "ENGINE", "E_HIGHER_SKILL", "E_HEATER" },
     variants = { { symbols = "*", broken_symbols = "#" } },
+    hardness = 34,
+    sub_size = { 4, 4 },
 }
 
 ccb.content.define_vehicle_part {
@@ -43,6 +45,9 @@ ccb.content.define_vehicle_part {
         },
     },
     breaks_into = { { item = "scrap", count = { 1, 4 } }, { item = "cable", count = { 1, 2 } } },
+    hardness = 24,
+    sub_size = { 2, 2 },
+    extend = { flags = { "SELECTABLE_ORIENTATION" } },
 }
 
 ccb.content.define_vehicle_part {
@@ -83,6 +88,9 @@ ccb.content.define_vehicle_part {
         { item = "cable", count = { 1, 2 } },
     },
     damage_reduction = { all = 6 },
+    hardness = 28,
+    sub_size = { 3, 2 },
+    extend = { flags = { "SELECTABLE_ORIENTATION" } },
 }
 
 -- 20 cm weld per quadrant of damage
@@ -127,6 +135,9 @@ ccb.content.define_vehicle_part {
         { item = "cable", count = { 4, 7 } },
     },
     damage_reduction = { all = 32 },
+    hardness = 34,
+    sub_size = { 4, 4 },
+    extend = { flags = { "SELECTABLE_ORIENTATION" } },
 }
 
 -- 30 cm weld per quadrant of damage
@@ -171,6 +182,9 @@ ccb.content.define_vehicle_part {
         { item = "cable", count = { 5, 15 } },
     },
     damage_reduction = { all = 43 },
+    hardness = 38,
+    sub_size = { 5, 4 },
+    extend = { flags = { "SELECTABLE_ORIENTATION" } },
 }
 
 -- 30 cm weld per quadrant of damage
@@ -215,6 +229,9 @@ ccb.content.define_vehicle_part {
         { item = "cable", count = { 3, 5 } },
     },
     damage_reduction = { all = 50 },
+    hardness = 38,
+    sub_size = { 4, 4 },
+    extend = { flags = { "SELECTABLE_ORIENTATION" } },
 }
 
 -- 3 cm weld per quadrant of damage
@@ -259,6 +276,9 @@ ccb.content.define_vehicle_part {
         { item = "cable", count = { 6, 10 } },
     },
     damage_reduction = { all = 60 },
+    hardness = 42,
+    sub_size = { 5, 5 },
+    extend = { flags = { "SELECTABLE_ORIENTATION" } },
 }
 
 -- 50 cm weld per quadrant of damage
@@ -303,4 +323,6 @@ ccb.content.define_vehicle_part {
         { item = "cable", count = { 26, 40 } },
     },
     damage_reduction = { all = 60 },
+    hardness = 52,
+    sub_size = { 6, 5 },
 }

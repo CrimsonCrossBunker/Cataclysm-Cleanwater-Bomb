@@ -514,7 +514,10 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("[50 merch] Fine."),
             next_topic = "TALK_OLD_GUARD_REP_SUNKEN_HELICOPTER_2",
             when = predicates.has_inventory("speaker", "FMCNote", 50),
-            actions = { actions.transfer_items("FMCNote", 50), actions.assign_mission("MISSION_FIND_SUNKEN_HELICOPTER") },
+            actions = {
+                actions.assign_mission("MISSION_FIND_SUNKEN_HELICOPTER"),
+                actions.conditional(predicates.has_mission("MISSION_FIND_SUNKEN_HELICOPTER"), actions.transfer_items("FMCNote", 50)),
+            },
             failure_topic = "TALK_DONE",
             failure_explanation = ccb.content.text("You don't have enough."),
         },
@@ -545,7 +548,11 @@ ccb.content.define_dialogue_topic {
 
 ccb.content.define_dialogue_topic {
     id = "TALK_OLD_GUARD_REP_SUNKEN_HELICOPTER_2",
-    line = ccb.content.text("Alright, give me your map I'll show you the location."),
+    line = {
+        when = predicates.has_mission("MISSION_FIND_SUNKEN_HELICOPTER"),
+        yes = ccb.content.text("Alright, give me your map I'll show you the location."),
+        no = ccb.content.text("I can't confirm a suitable deep-water wreck site in the charted region yet.  Explore a large lake and ask me again.  You haven't been charged."),
+    },
     replies = {
         {
             text = ccb.content.text("I had other questions."),

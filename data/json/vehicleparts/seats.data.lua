@@ -49,6 +49,8 @@ ccb.content.define_vehicle_part {
         { id = "right", label = "Right", symbols = "#", broken_symbols = "*" },
         { id = "rear", label = "Rear", symbols = "#", broken_symbols = "*" },
     },
+    hardness = 8,
+    sub_size = { 5, 6 },
 }
 
 ccb.content.define_vehicle_part {
@@ -58,6 +60,8 @@ ccb.content.define_vehicle_part {
     item = "seat_leather",
     description = ccb.content.text("A soft car seat covered with leather."),
     variant_bases = { { id = "windshield", label = "Windshield" } },
+    hardness = 9,
+    sub_size = { 5, 6 },
 }
 
 ccb.content.define_vehicle_part {
@@ -71,6 +75,8 @@ ccb.content.define_vehicle_part {
     name = ccb.content.text("reclining bucket seat"),
     extend = { flags = { "BED" } },
     variant_bases = { { id = "windshield", label = "Windshield" } },
+    hardness = 8,
+    sub_size = { 5, 6 },
 }
 
 ccb.content.define_vehicle_part {
@@ -81,6 +87,8 @@ ccb.content.define_vehicle_part {
     looks_like = "seat_leather",
     name = ccb.content.text("reclining leather bucket seat"),
     variant_bases = { { id = "windshield", label = "Windshield" } },
+    hardness = 9,
+    sub_size = { 5, 6 },
 }
 
 ccb.content.define_vehicle_part {
@@ -92,6 +100,8 @@ ccb.content.define_vehicle_part {
     item = "seat_bench",
     size = "50 L",
     extend = { flags = { "BED" } },
+    hardness = 8,
+    sub_size = { 5, 6 },
 }
 
 ccb.content.define_vehicle_part {
@@ -101,6 +111,8 @@ ccb.content.define_vehicle_part {
     item = "seat_bench_leather",
     description = ccb.content.text("A wide, flat seat like you'd find in the back of a sedan, upholstered with leather."),
     looks_like = "seat_leather",
+    hardness = 9,
+    sub_size = { 5, 6 },
 }
 
 -- weld repairs would mostly be the frame, so low 4 cm cost per quadrant
@@ -140,6 +152,8 @@ ccb.content.define_vehicle_part {
         { id = "motor", label = "Motorcycle", symbols = "#", broken_symbols = "*" },
         { id = "scooter", label = "Scooter", symbols = "#", broken_symbols = "*" },
     },
+    hardness = 8,
+    sub_size = { 5, 3 },
 }
 
 ccb.content.define_vehicle_part {
@@ -163,6 +177,8 @@ ccb.content.define_vehicle_part {
     extend = { flags = { "BELTABLE" } },
     delete = { flags = { "NONBELTABLE" } },
     variants = { { symbols = "#", broken_symbols = "*" } },
+    hardness = 7,
+    sub_size = { 4, 4 },
 }
 
 -- more metal here so bigger weld cost - 20 cm weld per damage quadrant
@@ -193,4 +209,6 @@ ccb.content.define_vehicle_part {
             using_requirements = { { "repair_welding_lc_steel", 2 } },
         },
     },
+    hardness = 16,
+    sub_size = { 5, 6 },
 }

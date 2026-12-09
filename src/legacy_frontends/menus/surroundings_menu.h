@@ -188,6 +188,14 @@ class surroundings_menu : public cataimgui::window
         void draw_monster_tab();
         void draw_terfurn_tab();
         void draw_examine_info();
+        void draw_item_row( map_entity_stack<item> *it, int &entry_no,
+                            std::string &last_category, float name_col_width );
+        void draw_item_info_pane();
+        void draw_monster_row( map_entity_stack<Creature> *it, int &entry_no,
+                               std::string &last_category );
+        void draw_terfurn_row( map_entity_stack<map_data_common_t> *it, int &entry_no,
+                               std::string &last_category );
+        bool is_monster_hotkey_hidden( const tab_data *tab, const std::string &button ) const;
         void draw_category_separator( const std::string &category, std::string &last_category,
                                       int target_col );
         std::vector<std::unordered_set<std::string>> get_shown_hotkeys( const tab_data *tab );

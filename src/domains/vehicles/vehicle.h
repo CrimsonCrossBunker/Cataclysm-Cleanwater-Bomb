@@ -46,6 +46,8 @@
 #include "domains/systems/type_id.h"
 #include "domains/systems/units.h"
 #include "domains/vehicles/veh_type.h"
+#include "domains/vehicles/vehicle_drivetrain.h" // IWYU pragma: export
+#include "domains/vehicles/vehicle_subtile.h" // IWYU pragma: export
 #include "domains/vehicles/vehicle_turning.h"
 #include "domains/vehicles/vehicle_uid.h"
 #include "domains/vehicles/vehicle_part.h"
@@ -71,6 +73,7 @@ struct RGBColorPair;
 struct islot_comestible;
 struct itype;
 struct vehicle_part;
+struct vehicle_part_sprite;
 template <typename E> struct enum_traits;
 class item_location;
 
@@ -98,6 +101,8 @@ class vehicle
         faction_id owner = faction_id::NULL_ID();
         faction_id old_owner = faction_id::NULL_ID();
         mutable double coefficient_air_resistance = 1; // NOLINT(cata-serialize)
+        mutable double cached_drag_coeff = 0.50; // NOLINT(cata-serialize)
+        mutable double cached_shell_integrity = 0.0; // NOLINT(cata-serialize)
         mutable double coefficient_rolling_resistance = 1; // NOLINT(cata-serialize)
         mutable double coefficient_water_resistance = 1; // NOLINT(cata-serialize)
         mutable double draft_m = 1; // NOLINT(cata-serialize)
@@ -135,9 +140,14 @@ class vehicle
         std::vector < int > cable_ports; // NOLINT(cata-serialize)
         std::vector < int > fake_parts; // NOLINT(cata-serialize)
         std::vector < int > control_req_parts; // NOLINT(cata-serialize)
+        std::vector < int > shells; // NOLINT(cata-serialize)
+        int grid_scale = 1;
+        units::mass chassis_ballast_mass = 0_gram;
+        int initial_structure_count = 0;
         std::string name;   // vehicle name
         vproto_id type;
         std::map < point_rel_ms, std::vector < int>> relative_parts; // NOLINT(cata-serialize)
+        std::unordered_map < tripoint_rel_ms, std::vector < int>> world_tile_parts; // NOLINT(cata-serialize)
         std::set < label > labels;         // stores labels
         std::set < std::string > tags;     // Properties of the vehicle
         std::map < itype_id, units::energy > fuel_remainder;
@@ -165,6 +175,10 @@ class vehicle
         int velocity = 0;
         int avg_velocity = 0;
         int cruise_velocity = 0;
+        int transmission_gear = 1;
+        double engine_load = 0.0;
+        time_point last_transmission_shift = calendar::before_time_starts;
+        double transmission_shift_loss = 0.0; // NOLINT(cata-serialize)
         int vertical_velocity = 0;
         int om_id = 0;
         units::angle turn_dir = 0_degrees;
@@ -196,6 +210,7 @@ class vehicle
         mutable bool in_deep_water = false;
         mutable bool in_water = false;
         mutable bool is_flying = false;
+        std::optional<double> flight_altitude_m;
         bool flyable = true;
         int requested_z_change = 0;
         bool is_on_ramp = false;
@@ -208,6 +223,9 @@ class vehicle
         bool engine_on = false;
         bool tracking_on = false;
         bool is_locked = false;
+        std::uint64_t lock_key_id = 0;
+        bool has_electronic_lock = false;
+        bool key_spawn_pending = false;
         bool is_alarm_on = false;
         bool camera_on = false;
         bool autopilot_on = false;
@@ -274,30 +292,14 @@ class vehicle
         bool is_owned_by( const Character &c, bool available_to_take = false ) const;
         bool is_old_owner( const Character &c, bool available_to_take = false ) const;
         std::string get_owner_name() const;
-        void set_old_owner( const faction_id &temp_owner ) {
-            theft_time = calendar::now( world() );
-            old_owner = temp_owner;
-        }
-        void remove_old_owner() {
-            theft_time = std::nullopt;
-            old_owner = faction_id::NULL_ID();
-        }
-        void set_owner( const faction_id &new_owner ) {
-            owner = new_owner;
-        }
+        void set_old_owner( const faction_id &temp_owner );
+        void remove_old_owner();
+        void set_owner( const faction_id &new_owner );
         void set_owner( const Character &c );
-        faction_id get_owner() const {
-            return owner;
-        }
-        faction_id get_old_owner() const {
-            return old_owner;
-        }
-        bool has_owner() const {
-            return !owner.is_null();
-        }
-        bool has_old_owner() const {
-            return !old_owner.is_null();
-        }
+        faction_id get_owner() const;
+        faction_id get_old_owner() const;
+        bool has_owner() const;
+        bool has_old_owner() const;
         bool handle_potential_theft( Character const &you, bool check_only = false, bool prompt = true );
         bool start_engine( map &here, vehicle_part &vp );
         bool start_engine( map &here, vehicle_part &vp, Character &driver );
@@ -353,6 +355,14 @@ class vehicle
                                bool below_roof = true, bool roof = true ) const;
         int part_displayed_at( const tripoint_rel_ms &dp, bool include_fake = false,
                                bool below_roof = true, bool roof = true ) const;
+        int part_displayed_at_world_tile( const tripoint_rel_ms &precalc_pos,
+                                          bool include_fake = false,
+                                          bool below_roof = true, bool roof = true ) const;
+        vpart_display get_display_of_world_tile( const tripoint_rel_ms &precalc_pos,
+                bool rotate = true, bool include_fake = true,
+                bool below_roof = true, bool roof = true ) const;
+        std::vector<vehicle_part_sprite> get_subtile_sprites( const tripoint_rel_ms &world_rel,
+                bool include_roof ) const;
         int roof_at_part( int p ) const;
         int index_of_part( const vehicle_part *part, bool include_removed = false ) const;
         std::vector < int > boarded_parts() const;
@@ -385,6 +395,33 @@ class vehicle
         units::mass total_mass( map &here ) const;
         units::mass unloaded_mass() const;
         int acceleration( map &here, bool fueled = true, int at_vel_in_vmi = -1 ) const;
+        std::optional<double> combined_liquid_fuel_consumption( map &here ) const;
+        double propulsion_power_w( map &here, double speed_mps, bool afloat, bool flying ) const;
+        units::power wheel_power( map &here, bool fueled = true, bool safe = false ) const;
+        int transmission_part() const;
+        const vpslot_transmission &transmission() const;
+        bool uses_road_transmission() const;
+        bool is_manual_transmission() const;
+        void set_transmission_manual_mode( bool manual );
+        double driven_wheel_radius() const;
+        double tire_grip( map &here, bool driven_only = true ) const;
+        std::vector<int> driven_wheels() const;
+        std::string drive_layout() const;
+        double driveline_efficiency() const;
+        double driven_axle_load( map &here, double acceleration ) const;
+        bool has_gear_selector() const;
+        void configure_driveline( map &here, const std::string &layout,
+                                  const std::string &orientation, const std::string &selector );
+        void configure_exhaust( map &here );
+        int engine_redline( const vehicle_part &vp ) const;
+        double engine_rpm( const vehicle_part &vp, double speed_mps = -1, int gear = -1 ) const;
+        double wheel_drive_force( map &here, double speed_mps, bool fueled = true,
+                                  int gear = -1, bool safe = false ) const;
+        double road_speed_limit( map &here, bool fueled, bool safe ) const;
+        double transmission_speed_limit( bool safe = false ) const;
+        void update_transmission( map &here, bool accelerating );
+        bool shift_transmission( Character &driver, int direction );
+        std::string engine_sound_state( const vehicle_part &vp ) const;
         bool is_moving() const;
         bool can_use_rails( map &here ) const;
         int max_velocity( map &here, bool fueled = true ) const;
@@ -398,6 +435,22 @@ class vehicle
         bool has_sufficient_rotorlift( map &here ) const;
         bool has_sufficient_balloonlift( map &here ) const;
         bool is_flying_in_air() const;
+        std::optional<double> flight_altitude() const;
+        struct flight_limits {
+            int operating_altitude_m;
+            std::optional<int> climb_ceiling_m;
+            std::optional<int> hover_ceiling_m;
+            bool rotorcraft;
+        };
+        std::optional<flight_limits> estimate_flight_limits( map &here ) const;
+        double operating_altitude( const map &here ) const;
+        units::power total_power_at_altitude( map &here, bool fueled, bool safe, double altitude_m ) const;
+        double rotor_disk_area() const;
+        double rotor_ground_effect( const map &here, const tripoint_bub_ms &position, double altitude_m ) const;
+        double rotor_lift_at_altitude( map &here, bool fueled, bool safe, double altitude_m, double disk_area ) const;
+        bool can_climb_to( map &here, const tripoint_bub_ms &position, double altitude_m ) const;
+        vehicle *move_atlas_aircraft( map &here, tripoint_rel_ms dp, const tileray &facing, Character *pilot );
+        bool change_speed_on_grade( map &here, const tripoint_bub_ms &from, const tripoint_bub_ms &to, float traction );
         bool is_rotorcraft( map &here ) const;
         bool is_airship( map &here ) const;
         bool is_flyable() const;
@@ -431,6 +484,64 @@ class vehicle
         void stop( map &here );
         void refresh_insides();
         void unboard_all( map &here ) const;
+        rl_vec2d coord_translate_exact( const units::angle &dir, const point_rel_ms &pivot,
+                                        const point_rel_ms &p ) const;
+        static point_rel_ms rotate_mount_to_tile( int grid_scale, const units::angle &dir,
+                const point_rel_ms &pivot, const point_rel_ms &p );
+        bool is_subtile() const {
+            return grid_scale > 1;
+        }
+        point effective_sub_size( const point_rel_ms &mount, const vpart_info &vpi,
+                                  const std::string &variant, int mount_level = 0 ) const;
+        point effective_sub_size( const vehicle_part &vp ) const;
+        bool hood_covers_part( const vehicle_part &hood, const vehicle_part &component ) const;
+        bool part_hidden_by_hood( int part_index ) const;
+        double metric_length() const;
+        double metric_width() const;
+        double aerodynamic_cd() const;
+        double shell_integrity() const;
+        int average_hardness() const;
+        void init_chassis_ballast( units::mass target_curb_mass );
+        units::mass current_chassis_ballast() const;
+        void rebuild_world_tile_parts();
+        const std::vector<int> &parts_at_world_tile( const tripoint_rel_ms &precalc_pos ) const;
+        std::vector<int> cargo_parts_at_world_tile( const tripoint_rel_ms &precalc_pos,
+                bool include_cleaner = false, bool allow_open_door_forward = true ) const;
+        bool has_adjacent_structure( const tripoint_rel_ms &dp, const vpart_info &vpi ) const;
+        bool sub_footprints_touch( const vehicle_part &a, const vehicle_part &b ) const;
+        int shell_covering_part( int part_idx ) const;
+        int effective_part_hardness( int part_idx ) const;
+        bool subtile_overlaps_vehicle( const vehicle &other, const tripoint_rel_ms &dp_this,
+                                       const map &here ) const;
+        bool subtile_overlaps_point( const tripoint_abs_ms &world_tile, const tripoint_rel_ms &dp_this,
+                                     int part_idx ) const;
+        point_rel_ms world_subtile_to_mount( const map &here, const tripoint_bub_ms &tile, point sub ) const;
+        std::vector<int> parts_at_subtile_world( const map &here, const tripoint_bub_ms &tile,
+                point sub, std::optional<int> deck_filter = std::nullopt ) const;
+        bool can_stand_on_part( int part_idx ) const;
+        int find_passenger_part( const Character &who ) const;
+        std::vector<int> cabin_windows_on_ray( const map &here, const Character &who,
+                                               const tripoint_bub_ms &target ) const;
+        int find_interior_move_target( int from_part, const point_rel_ms &world_dir,
+                                       int &blocking_door_part ) const;
+        int find_exit_door_or_blocker( int from_part, const point_rel_ms &world_dir,
+                                       bool &blocked_solid ) const;
+        int find_entry_seat_and_door( const tripoint_bub_ms &from_outside, const map &here,
+                                      const tripoint_bub_ms &target_tile, int &blocking_door_part,
+                                      bool &blocked_solid ) const;
+        int find_directional_door_part( const Character &who, const point_rel_ms &world_dir,
+                                        bool want_open ) const;
+        bool part_has_electronic_lock( int part_index ) const;
+        bool has_locked_electronic_part_at( const map &here, const tripoint_bub_ms &pos ) const;
+        bool is_part_locked_or_covered( int part_index, const Character *who = nullptr,
+                                        bool check_cargo_lids = true ) const;
+        bool is_tile_cargo_locked_from( const map &here, const tripoint_bub_ms &pos,
+                                        const Character *who = nullptr ) const;
+        bool has_broken_window_for_part( int part_index ) const;
+        bool character_has_matching_key( const Character &who ) const;
+        bool try_unlock_with_key( Character &who, const tripoint_bub_ms *pos = nullptr );
+        void lock_all_closed();
+        void assign_electronic_key_id();
         bool assign_seat( vehicle_part &pt, const npc &who );
         const std::set < tripoint_abs_ms > &get_points( bool force_refresh = false,
                 bool no_fake = false ) const;

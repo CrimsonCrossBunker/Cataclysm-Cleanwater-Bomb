@@ -41,6 +41,8 @@
 #include "domains/systems/units.h"
 #include "domains/combat/vfx_emit.h"
 #include "domains/game/viewer.h"
+#include "domains/vehicles/veh_type.h"
+#include "domains/vehicles/vehicle.h"
 #include "domains/vehicles/vpart_position.h"
 #include "sim/session/viewport_presentation_port.h"
 #include "domains/items/item_combat_ops.h"
@@ -90,6 +92,8 @@ struct ballistics_shot_context {
     tripoint_bub_ms target;
     std::vector<tripoint_bub_ms> trajectory;
     ccb::sim::combat::HitRoll hit_roll;
+    vehicle *cabin_vehicle = nullptr;
+    const Character *cabin_shooter = nullptr;
 };
 
 projectile_attack_aim compute_ballistics_aim( const projectile &proj_arg, const map &here,
@@ -399,11 +403,82 @@ void render_projectile_flight_and_vfx( const ballistics_shot_context &ctx, map *
     }
 }
 
+bool step_cabin_window_penetration( map *here, const tripoint_bub_ms &source,
+                                    const tripoint_bub_ms &tp, projectile &proj,
+                                    vehicle *cabin_vehicle,
+                                    const std::vector<int> &cabin_windows,
+                                    size_t &next_cabin_window,
+                                    bool &crossed_cabin_window )
+{
+    crossed_cabin_window = false;
+    while( cabin_vehicle != nullptr && next_cabin_window < cabin_windows.size() ) {
+        const int window = cabin_windows[next_cabin_window];
+        const tripoint_bub_ms window_pos = cabin_vehicle->bub_part_pos( *here, window );
+        if( rl_dist( source, window_pos ) > rl_dist( source, tp ) ) {
+            break;
+        }
+        ++next_cabin_window;
+        vehicle_part &glass = cabin_vehicle->part( window );
+        if( !glass.is_available() || glass.open ) {
+            continue;
+        }
+        crossed_cabin_window = true;
+        damage_instance &impact = proj.multishot ? proj.shot_impact : proj.impact;
+        const float initial = impact.total_damage();
+        float remaining = initial;
+        const damage_unit *primary = nullptr;
+        for( const damage_unit &unit : impact ) {
+            const float resistance = glass.info().damage_reduction.at( unit.type );
+            remaining -= std::max( 0.0f, resistance - unit.res_pen );
+            if( !primary || unit.amount > primary->amount ) {
+                primary = &unit;
+            }
+        }
+        if( primary && initial > 0 ) {
+            cabin_vehicle->damage_direct( *here, glass, static_cast<int>( initial ), primary->type );
+        }
+        impact.mult_damage( initial > 0 ? std::max( 0.0f, remaining ) / initial : 0.0f );
+        if( remaining <= 0 ) {
+            return false;
+        }
+    }
+    return true;
+}
+
+void maybe_draw_step_tracer( const ballistics_shot_context &ctx, const map *here,
+                             const tripoint_bub_ms &tp, const size_t step_idx,
+                             int &projectile_skip_current_frame,
+                             int &projectile_skip_calculation )
+{
+    if( !ctx.do_animation || ctx.do_draw_line || ctx.async_anim ) {
+        return;
+    }
+    if( projectile_skip_current_frame < projectile_skip_calculation ) {
+        projectile_skip_current_frame++;
+        return;
+    }
+    if( here->is_reality_bubble() ) {
+        std::vector<ccb::protocol::world_coord> traj_wc;
+        traj_wc.reserve( ctx.trajectory.size() );
+        for( const tripoint_bub_ms &pt : ctx.trajectory ) {
+            traj_wc.push_back( { pt.x(), pt.y(), pt.z() } );
+        }
+        ccb::sim::session::draw_bullet(
+            { tp.x(), tp.y(), tp.z() }, static_cast<int>( step_idx ),
+            traj_wc, ctx.bullet, ctx.custom_bullet_sprite );
+    }
+    projectile_skip_current_frame = 0;
+    const float projectile_skip_multiplier = 0.1f;
+    projectile_skip_calculation =
+        std::max( static_cast<size_t>( ctx.range ), step_idx ) * projectile_skip_multiplier;
+}
+
 bool step_pellet_tile_impact( const ballistics_shot_context &ctx, dealt_projectile_attack &attack,
                               projectile &proj, map *here, creature_tracker &creatures,
                               const tripoint_bub_ms &target_arg, const tripoint_bub_ms &target_c,
                               const tripoint_bub_ms &tp, const projectile_attack_aim &aim,
                               Creature *origin, const vehicle *in_veh,
+                              const bool crossed_cabin_window,
                               const weakpoint_attack &wp_attack,
                               const std::vector<tripoint_bub_ms> &t_copy, const size_t step_idx,
                               const int distance, const double spread, const bool first,
@@ -465,7 +540,8 @@ bool step_pellet_tile_impact( const ballistics_shot_context &ctx, dealt_projecti
         resolve_projectile_creature_hit(
             ctx, attack, proj, here, origin, *critter, tp, target_arg, t_copy,
             cur_missed_by, print_messages, wp_attack, step_idx, has_momentum, stop_idx );
-    } else if( in_veh != nullptr && veh_pointer_or_null( here->veh_at( tp ) ) == in_veh ) {
+    } else if( ( in_veh != nullptr && veh_pointer_or_null( here->veh_at( tp ) ) == in_veh ) ||
+               ( crossed_cabin_window && veh_pointer_or_null( here->veh_at( tp ) ) == ctx.cabin_vehicle ) ) {
         // Do not damage shooter's own vehicle
     } else {
         const double it = ccb::domains::maps::shoot( *here, tp, proj, !ctx.no_item_damage && tp == target_c );
@@ -520,6 +596,10 @@ void run_single_pellet_trace( const ballistics_shot_context &ctx, const projecti
                                         nullptr ),  0, projectile_skip_calculation );
     bool has_momentum = true;
     size_t stop_idx = traj_len > 0 ? traj_len - 1 : 0;
+    std::vector<int> cabin_windows = ctx.cabin_vehicle
+                                     ? ctx.cabin_vehicle->cabin_windows_on_ray( *here, *ctx.cabin_shooter, target_c )
+                                     : std::vector<int>();
+    size_t next_cabin_window = 0;
 
     for( size_t i = 1; i < traj_len && ( has_momentum || ctx.stream ); ++i ) {
         tp = t_copy[i];
@@ -544,24 +624,9 @@ void run_single_pellet_trace( const ballistics_shot_context &ctx, const projecti
                 break;
             }
         }
-        if( first && ctx.do_animation && !ctx.do_draw_line && !ctx.async_anim ) {
-            if( projectile_skip_current_frame >= projectile_skip_calculation ) {
-                if( here->is_reality_bubble() ) {
-                    std::vector<ccb::protocol::world_coord> traj_wc;
-                    traj_wc.reserve( ctx.trajectory.size() );
-                    for( const tripoint_bub_ms &pt : ctx.trajectory ) {
-                        traj_wc.push_back( { pt.x(), pt.y(), pt.z() } );
-                    }
-                    ccb::sim::session::draw_bullet(
-                        { tp.x(), tp.y(), tp.z() }, static_cast<int>( i ),
-                        traj_wc, ctx.bullet, ctx.custom_bullet_sprite );
-                }
-                projectile_skip_current_frame = 0;
-                projectile_skip_calculation =
-                    std::max( static_cast<size_t>( ctx.range ), i ) * projectile_skip_multiplier;
-            } else {
-                projectile_skip_current_frame++;
-            }
+        if( first ) {
+            maybe_draw_step_tracer( ctx, here, tp, i,
+                                    projectile_skip_current_frame, projectile_skip_calculation );
         }
         if( in_veh != nullptr ) {
             const optional_vpart_position other = here->veh_at( tp );
@@ -569,10 +634,17 @@ void run_single_pellet_trace( const ballistics_shot_context &ctx, const projecti
                 continue;
             }
         }
+        bool crossed_cabin_window = false;
+        if( !step_cabin_window_penetration( here, source, tp, proj, ctx.cabin_vehicle,
+                                             cabin_windows, next_cabin_window, crossed_cabin_window ) ) {
+            has_momentum = false;
+            stop_idx = i;
+            break;
+        }
         if( !step_pellet_tile_impact(
                 ctx, attack, proj, here, creatures, target_arg, target_c, tp, aim, origin, in_veh,
-                wp_attack, t_copy, i, distance, spread, first, print_messages, multishot,
-                point_blank_rescale, has_momentum, stop_idx ) ) {
+                crossed_cabin_window, wp_attack, t_copy, i, distance, spread, first, print_messages,
+                multishot, point_blank_rescale, has_momentum, stop_idx ) ) {
             break;
         }
         if( ( !has_momentum || traj_len == size_t( 2 ) ) && proj.count > 1 && distance <= 1 ) {
@@ -666,8 +738,14 @@ void projectile_attack( dealt_projectile_attack &attack, const projectile &proj_
         debugmsg( "Projectile_attack targeted own square." );
         return;
     }
-    const ballistics_shot_context ctx = build_ballistics_trace( proj_arg, here, creatures, source,
-                                        target_arg, aim, initial_range, target_size, wp_attack );
+    ballistics_shot_context ctx = build_ballistics_trace( proj_arg, here, creatures, source,
+                                  target_arg, aim, initial_range, target_size, wp_attack );
+    const Character *cabin_shooter = origin ? origin->as_character() : nullptr;
+    if( !in_veh && cabin_shooter && cabin_shooter->in_vehicle &&
+        cabin_shooter->pos_bub( *here ) == source ) {
+        ctx.cabin_shooter = cabin_shooter;
+        ctx.cabin_vehicle = veh_pointer_or_null( here->veh_at( source ) );
+    }
     bool first = true;
     bool print_messages = true;
     bool multishot = false;

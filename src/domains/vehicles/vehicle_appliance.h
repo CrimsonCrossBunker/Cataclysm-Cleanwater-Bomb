@@ -6,13 +6,17 @@
 #include <optional>
 
 #include "domains/crafting/craft_command.h"
+#include "domains/vehicles/vehicle_hvac_climate.h" // IWYU pragma: export
+#include "domains/vehicles/vehicle_hydronic_boiler.h" // IWYU pragma: export
 
 class Character;
 class JsonObject;
 class JsonOut;
+class item;
 class map;
 class vehicle;
 class veh_menu;
+struct tripoint_bub_ms;
 
 // Stable hardware identity and player choices, never client-computed costs.
 struct vehicle_appliance_selection {
@@ -33,5 +37,6 @@ bool execute_vehicle_appliance( Character &who, map &here, vehicle &target,
 void use_vehicle_appliance( Character &who, map &here, vehicle &target, int part );
 void add_vehicle_appliance_menu( veh_menu &menu, map &here, vehicle &target,
                                  const tripoint_abs_ms &position );
+std::optional<int> use_hvac_remote( Character *who, item *, const tripoint_bub_ms & );
 
 #endif // CATA_SRC_VEHICLE_APPLIANCE_H

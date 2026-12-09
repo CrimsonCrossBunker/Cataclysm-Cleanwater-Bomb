@@ -111,6 +111,9 @@
         std::optional<color_grading_mask> pending_color_grading_;
         bool pending_frozen_fallback_ = false;
         std::optional<double> pending_part_exact_angle_deg_ = std::nullopt;
+        point pending_part_offset_ = point::zero;
+        float pending_part_scale_x_ = 1.0f;
+        float pending_part_scale_y_ = 1.0f;
         // Shape-exact gray overlay applied to the next drawn sprite (overmap ground
         // shown through open air); set by draw_om around the draw call so multitile
         // and fallback sprites inherit it, then cleared.
@@ -181,6 +184,10 @@
         // for the deferred pass instead of drawing them in place. False during the
         // deferred pass itself so they draw normally.
         bool m_collecting_glide_critters = false;
+        std::vector<deferred_subtile_tile> m_deferred_subtile_tiles;
+        std::vector<deferred_subtile_critter> m_deferred_subtile_critters;
+        bool m_deferring_subtile_pass = false;
+        subtile_vpart_pass pending_subtile_vpart_pass_ = subtile_vpart_pass::all;
 
         SDL_Texture_Ptr snow_texture;
         bool tried_snow_texture = false;
@@ -368,6 +375,7 @@
         std::string line_endpoint_id;
 
         std::vector<tripoint_bub_ms> cursors;
+        std::map<tripoint_bub_ms, point> cursor_subtiles;
         std::vector<tripoint_bub_ms> highlights;
 
         weather_printable anim_weather;
@@ -555,7 +563,8 @@
                 sprite_screen_bounds &bounds );
         bool apply_critter_animation_offset( const map &here, const tripoint_bub_ms &p,
                                              lit_level ll, int height_3d,
-                                             const std::array<bool, 5> &invisible, bool &deferred );
+                                             const std::array<bool, 5> &invisible, point &off,
+                                             bool &deferred );
         void compute_active_critter_offset( const map &here, const tripoint_bub_ms &p,
                                             point &off );
         void draw_sct_ascii_effect( const sct_effect &eff, const point &screen_p, int fg );

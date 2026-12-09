@@ -444,7 +444,8 @@ bool is_owned_activation_iuse_type( const std::string &type )
            type == "HAND_CRANK" || type == "SCBA_MASK_ACTIVATE" ||
            type == "SCBA_TANK_ACTIVATE" || type == "SOLARPACK" ||
            type == "SOLARPACK_OFF" || type == "GASMASK_ACTIVATE" ||
-           type == "PAPR_MASK_ACTIVATE" || type == "BREAK_STICK";
+           type == "PAPR_MASK_ACTIVATE" || type == "BREAK_STICK" ||
+           type == "CAR_KEY";
 }
 } // namespace
 

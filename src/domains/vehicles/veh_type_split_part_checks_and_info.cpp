@@ -290,6 +290,7 @@ int vpart_info::format_description( std::string &msg, const nc_color &format_col
     };
 
     append_desc( description.translated() );
+    ccb::internal::veh_type_split::append_powertrain_and_shell_desc( *this, append_desc );
 
     for( const std::string &flagid : flags ) {
         if( flagid == "ALARMCLOCK" || flagid == "WATCH" ) {

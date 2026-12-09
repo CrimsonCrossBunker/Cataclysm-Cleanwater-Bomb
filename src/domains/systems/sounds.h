@@ -6,6 +6,7 @@
 #include <optional>
 #include <string> // IWYU pragma: keep
 #include <string_view>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -188,6 +189,8 @@ enum class channel : int {
     player_activities,
     exterior_engine_sound,
     interior_engine_sound,
+    exterior_engine_blend,
+    interior_engine_blend,
     radio,
     outdoors_portal_storm_env,
     outdoors_clear_env,

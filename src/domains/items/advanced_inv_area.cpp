@@ -38,7 +38,14 @@ int advanced_inv_area::get_item_count( const Character &player_character ) const
     } else if( id == AIM_ALL ) {
         return 0;
     } else if( id == AIM_DRAGGED ) {
-        return can_store_in_vehicle() ? get_vehicle_stack().size() : 0;
+        if( !can_store_in_vehicle() ) {
+            return 0;
+        }
+        int total = 0;
+        for( const int part_idx : vstor_parts ) {
+            total += veh->get_items( veh->part( part_idx ) ).size();
+        }
+        return total;
     } else {
         ccb::sim::WorldRuntime *const rt = player_character.world();
         if( rt == nullptr || rt->active_map_context() == nullptr ) {
@@ -61,11 +68,41 @@ advanced_inv_area::advanced_inv_area( aim_location id, const point &h, tripoint 
 {
 }
 
+static void populate_vehicle_cargo( const Character &player_character, const map &here,
+                                    const tripoint_bub_ms &pos,
+                                    vehicle *&veh, int &vstor, std::vector<int> &vstor_parts )
+{
+    veh = nullptr;
+    vstor = -1;
+    vstor_parts.clear();
+    const optional_vpart_position target_vp = here.veh_at( pos );
+    if( !target_vp ||
+        target_vp->vehicle().is_tile_cargo_locked_from( here, pos, &player_character ) ) {
+        return;
+    }
+    const std::vector<vpart_reference> cargo = target_vp.cargo_parts( true, true );
+    if( cargo.empty() ) {
+        return;
+    }
+    veh = &cargo.front().vehicle();
+    vstor = static_cast<int>( cargo.front().part_index() );
+    if( veh->part( vstor ).is_cleaner_on() ) {
+        return;
+    }
+    vstor_parts.reserve( cargo.size() );
+    for( const vpart_reference &vpr : cargo ) {
+        if( !vpr.part().is_cleaner_on() ) {
+            vstor_parts.push_back( static_cast<int>( vpr.part_index() ) );
+        }
+    }
+}
+
 void advanced_inv_area::init( Character &player_character )
 {
     pos = player_character.pos_bub() + off;
     veh = nullptr;
     vstor = -1;
+    vstor_parts.clear();
     // must update in main function
     volume = 0_ml;
     volume_veh = 0_ml;
@@ -93,9 +130,8 @@ void advanced_inv_area::init( Character &player_character )
             off = player_character.body_state().grab_point;
             // Reset position because offset changed
             pos = player_character.pos_bub() + off;
-            if( const std::optional<vpart_reference> vp = here.veh_at( pos ).cargo() ) {
-                veh = &vp->vehicle();
-                vstor = vp->part_index();
+            populate_vehicle_cargo( player_character, here, pos, veh, vstor, vstor_parts );
+            if( veh != nullptr && vstor >= 0 ) {
                 desc[0] = veh->name;
                 canputitemsloc = true;
                 max_size = max_item_in_square;
@@ -127,16 +163,13 @@ void advanced_inv_area::init( Character &player_character )
         case AIM_NORTHWEST:
         case AIM_NORTH:
         case AIM_NORTHEAST: {
-            const std::optional<vpart_reference> vp = here.veh_at( pos ).cargo();
-            if( vp ) {
-                veh = &vp->vehicle();
-                vstor = vp->part_index();
-            }
+            populate_vehicle_cargo( player_character, here, pos, veh, vstor, vstor_parts );
             canputitemsloc = can_store_in_vehicle() || here.can_put_items_ter_furn( pos );
             max_size = max_item_in_square;
             if( can_store_in_vehicle() ) {
-                std::string part_name = vp->info().name();
-                desc[1] = vp->get_label().value_or( part_name );
+                const vpart_reference vp( *veh, vstor );
+                std::string part_name = vp.info().name();
+                desc[1] = vp.get_label().value_or( part_name );
             }
             // get graffiti or terrain name
             desc[0] = ccb::domains::maps::has_graffiti_at( here,  pos ) ?
@@ -242,16 +275,11 @@ void advanced_inv_area::set_container_position( Character &player_character )
     if( rt == nullptr || rt->active_map_context() == nullptr ) {
         veh = nullptr;
         vstor = -1;
+        vstor_parts.clear();
         return;
     }
     const map &here = rt->current_map();
-    if( const std::optional<vpart_reference> vp = here.veh_at( pos ).cargo() ) {
-        veh = &vp->vehicle();
-        vstor = vp->part_index();
-    } else {
-        veh = nullptr;
-        vstor = -1;
-    }
+    populate_vehicle_cargo( player_character, here, pos, veh, vstor, vstor_parts );
 }
 
 aim_location advanced_inv_area::offset_to_location() const
@@ -286,6 +314,20 @@ vehicle_stack advanced_inv_area::get_vehicle_stack() const
     return veh->get_items( veh->part( vstor ) );
 }
 
+static bool try_add_to_existing_stack( advanced_inv_area::itemstack &stacks,
+                                       const std::set<int> &indices, item &elem )
+{
+    for( const int &idx : indices ) {
+        for( item *&it : stacks[idx] ) {
+            if( ccb::domains::items::display_stacked_with( *it, elem ) ) {
+                stacks[idx].push_back( &elem );
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 template <typename T>
 advanced_inv_area::itemstack advanced_inv_area::i_stacked( T items )
 {
@@ -297,22 +339,8 @@ advanced_inv_area::itemstack advanced_inv_area::i_stacked( T items )
     for( item &elem : items ) {
         const itype_id id = elem.typeId();
         auto iter = cache.find( id );
-        bool got_stacked = false;
-        // cache entry exists
-        if( iter != cache.end() ) {
-            // check to see if it stacks with each item in a stack, not just front()
-            for( const int &idx : iter->second ) {
-                for( item *&it : stacks[idx] ) {
-                    if( ( got_stacked = ccb::domains::items::display_stacked_with( *(it),  elem ) ) ) {
-                        stacks[idx].push_back( &elem );
-                        break;
-                    }
-                }
-                if( got_stacked ) {
-                    break;
-                }
-            }
-        }
+        const bool got_stacked = iter != cache.end() &&
+                                 try_add_to_existing_stack( stacks, iter->second, elem );
         if( !got_stacked ) {
             cache[id].insert( stacks.size() );
             stacks.push_back( { &elem } );

@@ -22,6 +22,7 @@
 #include "item.h"
 #include "domains/items/item_group.h"
 #include "domains/items/item_location.h"
+#include "domains/map/line.h"
 #include "domains/map/point.h"
 #include "domains/systems/type_id.h"
 #include "domains/systems/units.h"
@@ -272,6 +273,9 @@ struct vehicle_part {
 
         /** mount translated to face.dir [0] and turn_dir [1] */
         std::array<tripoint_rel_ms, 2> precalc = { { tripoint_rel_ms( -1, -1, 0 ), tripoint_rel_ms( -1, -1, 0 ) } };
+
+        /** Exact continuous rotated offset in world tiles (meters) from vehicle origin for face [0] and turn_dir [1] */
+        std::array<rl_vec2d, 2> world_offset = { { rl_vec2d( 0.0, 0.0 ), rl_vec2d( 0.0, 0.0 ) } }; // NOLINT(cata-serialize)
 
         /** temporarily held projected position */
         tripoint_abs_ms next_pos = tripoint_abs_ms( -1, -1, 0 ); // NOLINT(cata-serialize)

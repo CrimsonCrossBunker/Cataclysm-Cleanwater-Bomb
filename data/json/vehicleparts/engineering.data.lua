@@ -33,6 +33,8 @@ ccb.content.define_vehicle_part {
     pseudo_tools = { { id = "crane_pseudo_item" } },
     damage_reduction = { all = 48 },
     variants = { { symbols = "=", broken_symbols = "*" } },
+    hardness = 38,
+    sub_size = { 5, 4 },
 }
 
 ccb.content.define_vehicle_part {
@@ -43,6 +45,8 @@ ccb.content.define_vehicle_part {
     location = "center",
     delete = { flags = { "PROTRUSION" } },
     extend = { flags = { "OBSTACLE" } },
+    hardness = 38,
+    sub_size = { 5, 4 },
 }
 
 -- 30 cm of weld per quadrant of damage
@@ -79,6 +83,8 @@ ccb.content.define_vehicle_part {
     pseudo_tools = { { id = "crane_pseudo_item" } },
     damage_reduction = { all = 42 },
     variants = { { symbols = "=", broken_symbols = "*" } },
+    hardness = 32,
+    sub_size = { 4, 3 },
 }
 
 -- 30 cm of weld per quadrant of damage
@@ -113,6 +119,8 @@ ccb.content.define_vehicle_part {
     flags = { "PROTRUSION" },
     damage_reduction = { all = 40 },
     variants = { { symbols = "=", broken_symbols = "*" } },
+    hardness = 24,
+    sub_size = { 3, 2 },
 }
 
 -- 30 cm of weld per quadrant of damage, 60 cm of weld to install
@@ -149,6 +157,8 @@ ccb.content.define_vehicle_part {
     pseudo_tools = { { id = "crane_pseudo_item" } },
     damage_reduction = { all = 42 },
     variants = { { symbols = "|", broken_symbols = "x" } },
+    hardness = 52,
+    sub_size = { 6, 4 },
 }
 
 -- 40 cm of weld per quadrant of damage and 100 cm weld to install
@@ -187,6 +197,8 @@ ccb.content.define_vehicle_part {
     flags = { "PROTRUSION", "EXTRA_DRAG", "ROCKWHEEL", "TRANSFORM_TERRAIN" },
     damage_reduction = { all = 132 },
     variants = { { symbols = "&", broken_symbols = "x" } },
+    hardness = 64,
+    sub_size = { 5, 5 },
 }
 
 -- 30 cm of weld per quadrant of damage and 120 cm weld to install
@@ -225,6 +237,8 @@ ccb.content.define_vehicle_part {
     flags = { "PROTRUSION", "SELF_JACK" },
     damage_reduction = { all = 36 },
     variants = { { symbols = "[", broken_symbols = "/" } },
+    hardness = 32,
+    sub_size = { 3, 2 },
 }
 
 -- 20 cm of weld per quadrant of damage and 30 cm to install
@@ -257,6 +271,8 @@ ccb.content.define_vehicle_part {
     flags = { "SELF_JACK" },
     damage_reduction = { all = 5 },
     variants = { { symbols = "[", broken_symbols = "/" } },
+    hardness = 24,
+    sub_size = { 2, 1 },
 }
 
 ccb.content.define_vehicle_part {
@@ -286,4 +302,6 @@ ccb.content.define_vehicle_part {
     },
     breaks_into = { { item = "scrap", count = { 2, 4 } }, { item = "sheet_metal_small", count = { 1, 2 } } },
     variants = { { symbols = ")", broken_symbols = "x" } },
+    hardness = 12,
+    sub_size = { 5, 5 },
 }

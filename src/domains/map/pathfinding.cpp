@@ -21,6 +21,7 @@
 #include "domains/map/submap.h"
 #include "domains/map/trap.h"
 #include "domains/vehicles/veh_type.h"
+#include "domains/vehicles/vehicle.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_progression_social_ops.h"
@@ -150,26 +151,33 @@ namespace
 // 6 4 8
 
 std::optional<int> vehicle_obstacle_pass_cost( const map &map_self, const tripoint_bub_ms &cur,
-        const pathfinding_settings &settings, const vehicle &veh, int &part )
+        const tripoint_bub_ms &p, const pathfinding_settings &settings,
+        const ter_t &terrain, const furn_t &furniture, const field &field,
+        const vehicle &veh, int &part )
 {
     const std::map<damage_type_id, int> &bash = settings.bash_strength;
     const bool allow_open_doors = settings.allow_open_doors;
     const bool allow_unlock_doors = settings.allow_unlock_doors;
-    const auto vpobst = vpart_position( const_cast<vehicle &>( veh ), part ).obstacle_at_part();
+    const vpart_position vehicle_tile( const_cast<vehicle &>( veh ), part );
+    if( settings.allow_climb_vehicle_windows && terrain.movecost > 0 &&
+        ( !furniture.id || furniture.movecost >= 0 ) && field.total_move_cost() >= 0 &&
+        vehicle_tile.can_climb_through_window() ) {
+        return vpart_position::window_climb_movecost;
+    }
+    const auto vpobst = vehicle_tile.obstacle_at_part();
     part = vpobst ? vpobst->part_index() : -1;
     int dummy = -1;
     const bool is_outside_veh = ccb::domains::maps::veh_at_internal( map_self, cur, dummy ) != &veh;
+    ( void )p;
 
     if( part < 0 ) {
         return std::nullopt;
     }
-    if( allow_open_doors &&
-        ccb::domains::vehicles::interaction::next_part_to_open( veh, part, is_outside_veh ) != -1 ) {
+    if( allow_open_doors && veh.next_part_to_open( part, is_outside_veh, false ) != -1 ) {
         // Handle car doors, but don't try to path through curtains
         return 10; // One turn to open, 4 to move there
     }
-    if( allow_unlock_doors &&
-        ccb::domains::vehicles::interaction::next_part_to_unlock( veh, part, is_outside_veh ) != -1 ) {
+    if( allow_unlock_doors && veh.next_part_to_unlock( part, is_outside_veh ) != -1 ) {
         return 12; // 2 turns to open, 4 to move there
     }
     if( !bash.empty() ) {
@@ -194,7 +202,8 @@ std::optional<int> vehicle_obstacle_pass_cost( const map &map_self, const tripoi
         return 2 * hp / damage + 8 + 4;
     }
     const vehicle_part &vp = veh.part( part );
-    if( allow_open_doors && vp.info().has_flag( VPFLAG_OPENABLE ) ) {
+    if( allow_open_doors && vp.info().has_flag( VPFLAG_OPENABLE ) &&
+        !vp.info().has_flag( "ENGINE_HOOD" ) ) {
         // If we can open doors in general but weren't
         // able to open this one, we might be able to
         // open it if we try from another direction.
@@ -321,7 +330,7 @@ int ccb::domains::maps::cost_to_pass( const map &map_self,  const tripoint_bub_m
     // If there's a vehicle here, we need to assess that instead of the terrain.
     if( veh != nullptr ) {
         if( const std::optional<int> veh_cost =
-                vehicle_obstacle_pass_cost( map_self, cur, settings, *veh, part ) ) {
+                vehicle_obstacle_pass_cost( map_self, cur, p, settings, terrain, furniture, field, *veh, part ) ) {
             return *veh_cost;
         }
     }

@@ -190,6 +190,73 @@ int resolve_item_ammo_capacity( const item &it, const itype *adata,
     return 0;
 }
 
+static void resolve_magwell_pocket_display( const item_pocket *const p,
+        const ccb::sim::WorldRuntime *const world, int &well_amount, int &well_max,
+        const itype *&ammo_for_name, itype_id &ammo_id_for_name )
+{
+    const item *mag = p->magazine_current();
+    if( mag != nullptr ) {
+        well_amount = mag->ammo_remaining();
+        const itype *adata = ccb::domains::items::ammo_data( *mag );
+        well_max = resolve_item_ammo_capacity( *mag, adata, world );
+        ammo_for_name = adata;
+        ammo_id_for_name = mag->ammo_current();
+        if( ammo_id_for_name.is_null() ) {
+            ammo_id_for_name = mag->ammo_default();
+        }
+        return;
+    }
+    const itype_id default_mag = p->magazine_default();
+    if( default_mag.is_null() || !default_mag->magazine ) {
+        return;
+    }
+    const itype_id &default_ammo = default_mag->magazine->default_ammo;
+    if( !default_ammo.is_null() && default_ammo->ammo ) {
+        well_max = default_mag->magazine->capacity;
+        ammo_for_name = &*default_ammo;
+        ammo_id_for_name = default_ammo;
+    }
+}
+
+static void resolve_integral_pocket_display( const item_pocket *const p, int &well_amount,
+        int &well_max, const itype *&ammo_for_name, itype_id &ammo_id_for_name )
+{
+    // Integral MAGAZINE: capacity is per-ammotype. With alternative-ammo pockets,
+    // summing entries overstates the real cap; pick the loaded ammo's entry instead.
+    ammotype loaded_ammotype;
+    bool has_loaded_ammo = false;
+    for( const item *e : p->all_items_top() ) {
+        if( e->has_flag( flag_CASING ) ) {
+            continue;
+        }
+        well_amount += e->charges > 0 ? e->charges : 1;
+        if( ammo_for_name == nullptr && e->is_ammo() ) {
+            ammo_for_name = e->type;
+            ammo_id_for_name = e->typeId();
+            loaded_ammotype = e->ammo_type();
+            has_loaded_ammo = true;
+        }
+    }
+    if( p->get_pocket_data() == nullptr ) {
+        return;
+    }
+    const std::map<ammotype, int> &restrictions = p->get_pocket_data()->ammo_restriction;
+    if( has_loaded_ammo ) {
+        const auto it = restrictions.find( loaded_ammotype );
+        if( it != restrictions.end() ) {
+            well_max = p->ammo_capacity( loaded_ammotype );
+        }
+    } else if( !restrictions.empty() ) {
+        const std::pair<const ammotype, int> &first = *restrictions.begin();
+        well_max = p->ammo_capacity( first.first );
+        ammo_id_for_name = first.first->default_ammotype();
+        if( !ammo_id_for_name.is_null() && !ammo_id_for_name.is_empty() &&
+            item::type_is_defined( ammo_id_for_name ) ) {
+            ammo_for_name = &*ammo_id_for_name;
+        }
+    }
+}
+
 std::string format_multimag_ammo_display( const std::vector<const item_pocket *> &ammo_pockets,
         const ccb::sim::WorldRuntime *const world )
 {
@@ -203,65 +270,11 @@ std::string format_multimag_ammo_display( const std::vector<const item_pocket *>
         const itype *ammo_for_name = nullptr;
         itype_id ammo_id_for_name;
         if( p->is_type( pocket_type::MAGAZINE_WELL ) ) {
-            const item *mag = p->magazine_current();
-            if( mag != nullptr ) {
-                well_amount = mag->ammo_remaining();
-                const itype *adata = ccb::domains::items::ammo_data( *mag );
-                well_max = resolve_item_ammo_capacity( *mag, adata, world );
-                ammo_for_name = adata;
-                ammo_id_for_name = mag->ammo_current();
-                if( ammo_id_for_name.is_null() ) {
-                    ammo_id_for_name = mag->ammo_default();
-                }
-            } else {
-                const itype_id default_mag = p->magazine_default();
-                if( !default_mag.is_null() && default_mag->magazine ) {
-                    const itype_id &default_ammo = default_mag->magazine->default_ammo;
-                    if( !default_ammo.is_null() && default_ammo->ammo ) {
-                        well_max = default_mag->magazine->capacity;
-                        ammo_for_name = &*default_ammo;
-                        ammo_id_for_name = default_ammo;
-                    }
-                }
-            }
+            resolve_magwell_pocket_display( p, world, well_amount, well_max,
+                                            ammo_for_name, ammo_id_for_name );
         } else {
-            // Integral MAGAZINE: capacity is per-ammotype. With
-            // alternative-ammo pockets, summing entries overstates
-            // the real cap; pick the loaded ammo's entry instead.
-            ammotype loaded_ammotype;
-            bool has_loaded_ammo = false;
-            for( const item *e : p->all_items_top() ) {
-                if( e->has_flag( flag_CASING ) ) {
-                    continue;
-                }
-                well_amount += e->charges > 0 ? e->charges : 1;
-                if( ammo_for_name == nullptr && e->is_ammo() ) {
-                    ammo_for_name = e->type;
-                    ammo_id_for_name = e->typeId();
-                    loaded_ammotype = e->ammo_type();
-                    has_loaded_ammo = true;
-                }
-            }
-            if( p->get_pocket_data() != nullptr ) {
-                const std::map<ammotype, int> &restrictions =
-                    p->get_pocket_data()->ammo_restriction;
-                if( has_loaded_ammo ) {
-                    const auto it = restrictions.find( loaded_ammotype );
-                    if( it != restrictions.end() ) {
-                        // honor capacity_mods scaling
-                        well_max = p->ammo_capacity( loaded_ammotype );
-                    }
-                } else if( !restrictions.empty() ) {
-                    const std::pair<const ammotype, int> &first = *restrictions.begin();
-                    well_max = p->ammo_capacity( first.first );
-                    ammo_id_for_name = first.first->default_ammotype();
-                    if( !ammo_id_for_name.is_null() &&
-                        !ammo_id_for_name.is_empty() &&
-                        item::type_is_defined( ammo_id_for_name ) ) {
-                        ammo_for_name = &*ammo_id_for_name;
-                    }
-                }
-            }
+            resolve_integral_pocket_display( p, well_amount, well_max,
+                                             ammo_for_name, ammo_id_for_name );
         }
         nc_color color = c_white;
         if( well_amount == 0 ) {
@@ -486,7 +499,12 @@ std::string item::display_name( unsigned int quantity, bool color_faults,
                                           build_item_ammo_label( *this, world ) );
     }
     const std::string cable = build_item_cable_display( *this );
-    return string_format( "%s%s%s%s", name, sidetxt, amt, cable );
+    std::string key_hint;
+    const std::string veh_key_name = get_var( "vehicle_key_name" );
+    if( !veh_key_name.empty() ) {
+        key_hint = string_format( " (%s)", veh_key_name );
+    }
+    return string_format( "%s%s%s%s%s", name, sidetxt, key_hint, amt, cable );
 }
 
 nc_color item::color() const
@@ -573,6 +591,23 @@ int ccb::domains::items::price_no_contents( const item &item_self,  bool practic
     }
 
     return price;
+}
+
+static void apply_gun_sawnoff_weight_reduction( const item &item_self, units::mass &ret )
+{
+    if( ccb::domains::items::gunmod_find( item_self, itype_barrel_small ) ) {
+        const units::volume b = item_self.type->gun->barrel_volume;
+        const units::mass max_barrel_weight = units::from_gram( to_milliliter( b ) );
+        const units::mass barrel_weight = units::from_gram( b.value() * item_self.type->weight.value() /
+                                          item_self.type->volume.value() );
+        ret -= std::min( max_barrel_weight, barrel_weight );
+    }
+    if( ccb::domains::items::gunmod_find( item_self, itype_stock_none ) ) {
+        // Length taken from item::length(), height and width are "average" values
+        const float stock_dimensions = 0.26f * 0.11f * 0.04f; // length * height * width = 0.00114 m3.
+        const int density = 850;
+        ret -= units::from_kilogram( stock_dimensions * density );
+    }
 }
 
 // TODO: MATERIALS add a density field to materials.json
@@ -678,23 +713,7 @@ units::mass item::weight( bool include_contents, bool integral ) const
     // querying them for non-guns would build a throwaway gunmods() vector on hot
     // paths like fire processing.
     if( type->gun ) {
-        // reduce weight for sawn-off barrel capped to the apportioned weight of the barrel
-        if( ccb::domains::items::gunmod_find( *this,  itype_barrel_small ) ) {
-            const units::volume b = type->gun->barrel_volume;
-            const units::mass max_barrel_weight = units::from_gram( to_milliliter( b ) );
-            const units::mass barrel_weight = units::from_gram( b.value() * type->weight.value() /
-                type->volume.value() );
-            ret -= std::min( max_barrel_weight, barrel_weight );
-        }
-
-        // reduce weight for sawn-off stock
-        if( ccb::domains::items::gunmod_find( *this,  itype_stock_none ) ) {
-            // Length taken from item::length(), height and width are "average" values
-            const float stock_dimensions = 0.26f * 0.11f * 0.04f; // length * height * width = 0.00114 m3.
-            // density of 'wood' material
-            const int density = 850;
-            ret -= units::from_kilogram( stock_dimensions * density );
-        }
+        apply_gun_sawnoff_weight_reduction( *this, ret );
     }
 
     return ret;

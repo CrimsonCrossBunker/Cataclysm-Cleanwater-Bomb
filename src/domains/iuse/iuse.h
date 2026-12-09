@@ -94,6 +94,7 @@ std::optional<int> heat_solid_items( Character *p, item *it, const tripoint_bub_
 std::optional<int> heat_liquid_items( Character *p, item *it, const tripoint_bub_ms & );
 std::optional<int> heat_all_items( Character *p, item *it, const tripoint_bub_ms & );
 std::optional<int> capture_monster_veh( Character *, item *, const tripoint_bub_ms & );
+std::optional<int> car_key( Character *p, item *it, const tripoint_bub_ms & );
 std::optional<int> change_eyes( Character *, item *, const tripoint_bub_ms & );
 std::optional<int> change_skin( Character *, item *, const tripoint_bub_ms & );
 std::optional<int> chop_logs( Character *, item *, const tripoint_bub_ms & );
@@ -128,6 +129,7 @@ std::optional<int> granade_act( Character *, item *it, const tripoint_bub_ms & )
 std::optional<int> grenade_inc_act( Character *p, item *, const tripoint_bub_ms & );
 std::optional<int> gun_repair( Character *, item *, const tripoint_bub_ms & );
 std::optional<int> gunmod_attach( Character *, item *, const tripoint_bub_ms & );
+std::optional<int> hack_device( Character *p, item *it, const tripoint_bub_ms &pos );
 std::optional<int> hacksaw( Character *, item *, const tripoint_bub_ms &it_pnt );
 std::optional<int> hairkit( Character *, item *, const tripoint_bub_ms & );
 std::optional<int> hand_crank( Character *, item *, const tripoint_bub_ms & );

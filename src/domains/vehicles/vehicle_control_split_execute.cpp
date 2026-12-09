@@ -8,6 +8,7 @@
 
 #include "domains/map/clzones.h"
 #include "domains/creatures/creature_tracker.h"
+#include "domains/map/gates.h"
 #include "domains/npc/faction.h"
 #include "sim/world/world_session_hooks.h"
 #include "domains/systems/debug.h"
@@ -93,6 +94,39 @@ int management_part( const vehicle &target, const tripoint_abs_ms &position, int
     return -1;
 }
 
+bool hood_panels_locked( const vehicle &target, int part )
+{
+    for( const std::vector<int> &panels : target.find_lines_of_parts( part, "OPENABLE" ) ) {
+        for( const int panel : panels ) {
+            if( target.part( panel ).locked &&
+                ccb::domains::vehicles::interaction::part_has_lock( target, panel ) ) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+bool valid_hood_management( const Character &who, const vehicle &target,
+                            const tripoint_abs_ms &position, const std::string &operation,
+                            int part, const vehicle_part &selected )
+{
+    const bool opening = operation == "open_hood";
+    const point size = target.effective_sub_size( selected );
+    const int reach = 1 + ( target.is_subtile() ?
+                            ( std::max( size.x, size.y ) + 15 ) / 16 : 0 );
+    if( opening && hood_panels_locked( target, part ) ) {
+        return false;
+    }
+    return selected.info().has_flag( "ENGINE_HOOD" ) && selected.is_available() &&
+           selected.open != opening && rl_dist( who.pos_abs(), position ) <= reach &&
+           ( !opening || !selected.locked ||
+             !ccb::domains::vehicles::interaction::part_has_lock( target, part ) );
+}
+} // namespace
+
+namespace ccb::internal::vehicle_control_split
+{
 bool valid_vehicle_management( Character &who, map &here, vehicle &target,
                                const tripoint_abs_ms &position,
                                const vehicle_management_selection &choice, int part )
@@ -116,6 +150,9 @@ bool valid_vehicle_management( Character &who, map &here, vehicle &target,
         return false;
     }
     const vehicle_part &selected = target.part( part );
+    if( choice.operation == "open_hood" || choice.operation == "close_hood" ) {
+        return valid_hood_management( who, target, position, choice.operation, part, selected );
+    }
     if( choice.operation == "relabel" ) {
         return valid_vehicle_text( choice.text );
     }
@@ -148,14 +185,18 @@ bool valid_vehicle_management( Character &who, map &here, vehicle &target,
            !selected.info().has_flag( VPFLAG_WALL_MOUNTED ) &&
            ccb::domains::vehicles::topology::can_separate_from_grid( target,  selected.mount );
 }
+} // namespace ccb::internal::vehicle_control_split
 
+namespace
+{
 bool execute_vehicle_management( Character &who, map &here, vehicle &target,
                                  const vehicle_control_selection &request )
 {
     const vehicle_management_selection &choice = *request.management;
     const int part = management_part( target, request.position, choice.part_id );
     const bool check_theft = choice.operation != "hide_wiring";
-    if( !valid_vehicle_management( who, here, target, request.position, choice, part ) ||
+    if( !ccb::internal::vehicle_control_split::valid_vehicle_management(
+            who, here, target, request.position, choice, part ) ||
         ( check_theft && target.has_owner() && !target.is_owned_by( who ) && !request.allow_theft ) ) {
         return false;
     }
@@ -181,6 +222,25 @@ bool execute_vehicle_management( Character &who, map &here, vehicle &target,
         return false;
     }
     vehicle_part &selected = target.part( current_part );
+    if( choice.operation == "open_hood" || choice.operation == "close_hood" ) {
+        if( !ccb::internal::vehicle_control_split::valid_vehicle_management(
+                who, here, target, request.position, choice, current_part ) ) {
+            return false;
+        }
+        const bool opening = choice.operation == "open_hood";
+        if( opening ) {
+            target.open( here, current_part );
+        } else {
+            if( !target.can_close( current_part, who ) ) {
+                return false;
+            }
+            target.close( here, current_part );
+        }
+        if( actor && context ) {
+            who.mod_moves( -doors::opening_moves() );
+        }
+        return true;
+    }
     if( choice.operation == "relabel" ) {
         vpart_position( target, current_part ).set_label( choice.text );
     } else if( choice.operation == "crew" ) {
@@ -353,6 +413,14 @@ std::optional<bool> execute_vehicle_subsystem_action( Character &who, map &here,
         ccb::domains::vehicles::interaction::honk_horn( target, here, who );
         return true;
     }
+    if( selection.action == "transmission_manual" || selection.action == "transmission_auto" ) {
+        target.set_transmission_manual_mode( selection.action == "transmission_manual" );
+        who.mod_moves( -25 );
+        who.add_msg_if_player( target.is_manual_transmission() ?
+                               _( "You select manual shifting.  Use - and = to change gear." ) :
+                               _( "You select automatic shifting." ) );
+        return true;
+    }
     if( selection.action == "autopilot_patrol" ) {
         const ccb::sim::WorldRuntime *const wr = who.world() != nullptr ? who.world() :
                                                  ( target.world() != nullptr ? target.world() : here.world() );
@@ -464,6 +532,27 @@ bool execute_vehicle_engines_selection( Character &who, map &here, vehicle &targ
     return true;
 }
 
+void board_operator_at_seat( Character &who, map &here )
+{
+    const optional_vpart_position seat = here.veh_at( who.pos_bub() );
+    if( !seat ) {
+        return;
+    }
+    if( seat->vehicle().is_subtile() ) {
+        const std::optional<vpart_reference> ctrl = seat->avail_part_with_feature( "CONTROLS" );
+        const int board_part = ctrl
+                               ? seat->vehicle().part_with_feature( ctrl->mount_pos3(), VPFLAG_BOARDABLE, true )
+                               : -1;
+        if( board_part >= 0 ) {
+            ccb::domains::maps::board_vehicle_part( here, seat->vehicle(), board_part, &who );
+            return;
+        }
+    }
+    if( seat->part_with_feature( VPFLAG_BOARDABLE, true ) ) {
+        ccb::domains::maps::board_vehicle( here, who.pos_bub(), &who );
+    }
+}
+
 bool execute_vehicle_drive_state( Character &who, map &here, vehicle &target,
                                   const vehicle_control_selection &selection, const bool taking )
 {
@@ -488,10 +577,7 @@ bool execute_vehicle_drive_state( Character &who, map &here, vehicle &target,
     }
     if( taking ) {
         if( resolve_remote_vehicle( who, here ) != &target ) {
-            const optional_vpart_position seat = here.veh_at( who.pos_bub() );
-            if( seat && seat->part_with_feature( VPFLAG_BOARDABLE, false ) ) {
-                ccb::domains::maps::board_vehicle( here, who.pos_bub(), &who );
-            }
+            board_operator_at_seat( who, here );
         }
         if( target.engine_on ) {
             who.body_state().controlling_vehicle = true;
@@ -534,7 +620,8 @@ bool execute_vehicle_control( Character &who, map &here,
                              selection.action == "heating" || selection.action == "repair" ||
                              selection.action == "toolstation" || selection.action == "tool_use" ||
                              selection.action == "turret" || selection.action == "harness" || selection.action == "fold" ||
-                             ccb::internal::vehicle_control_split::autopilot_action( selection.action );
+                             ccb::internal::vehicle_control_split::autopilot_action( selection.action ) ||
+                             ccb::internal::vehicle_control_split::transmission_mode_action( selection.action );
     if( theft_check && target->has_owner() && !target->is_owned_by( who ) && !selection.allow_theft ) {
         return false;
     }

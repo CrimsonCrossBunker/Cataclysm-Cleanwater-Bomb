@@ -50,6 +50,8 @@ ccb.content.define_vehicle_part {
         { id = "wheel_left", label = "Wheel Left", symbols = "│\\─/│\\─/", broken_symbols = "#" },
         { id = "wheel_right", label = "Wheel Right", symbols = "│\\─/│\\─/", broken_symbols = "#" },
     },
+    hardness = 20,
+    sub_size = { 5, 5 },
 }
 
 -- 1 m square sheet, assume 200 cm weld, 50 cm weld per damage quadrant to repair
@@ -77,6 +79,8 @@ ccb.content.define_vehicle_part {
         },
     },
     damage_reduction = { all = 7 },
+    hardness = 20,
+    sub_size = { 5, 5 },
 }
 
 ccb.content.define_vehicle_part {
@@ -85,6 +89,8 @@ ccb.content.define_vehicle_part {
     name = ccb.content.text("board"),
     description = ccb.content.text("A metal wall.  Keeps zombies outside the vehicle and prevents people from seeing through it."),
     extend = { flags = { "OPAQUE", "FULL_BOARD" } },
+    hardness = 22,
+    sub_size = { 5, 5 },
 }
 
 ccb.content.define_vehicle_part {
@@ -94,6 +100,8 @@ ccb.content.define_vehicle_part {
     description = ccb.content.text("A half-height metal wall.  Keeps zombies outside the vehicle but allows people to see over it."),
     proportional = { durability = 0.8 },
     extend = { flags = { "HALF_BOARD" } },
+    hardness = 20,
+    sub_size = { 5, 5 },
 }
 
 ccb.content.define_vehicle_part {
@@ -122,6 +130,8 @@ ccb.content.define_vehicle_part {
         },
     },
     damage_reduction = { all = 0, bash = 3 },
+    hardness = 3,
+    sub_size = { 5, 5 },
 }
 
 ccb.content.define_vehicle_part {
@@ -130,6 +140,8 @@ ccb.content.define_vehicle_part {
     name = ccb.content.text("cloth board"),
     description = ccb.content.text("A cloth wall.  Keeps zombies outside the vehicle and prevents people from seeing through it."),
     extend = { flags = { "OPAQUE", "FULL_BOARD" } },
+    hardness = 3,
+    sub_size = { 5, 5 },
 }
 
 ccb.content.define_vehicle_part {
@@ -139,6 +151,8 @@ ccb.content.define_vehicle_part {
     description = ccb.content.text("A half-height cloth wall.  Keeps zombies outside the vehicle but allows people to see over it."),
     proportional = { durability = 0.8 },
     extend = { flags = { "HALF_BOARD" } },
+    hardness = 3,
+    sub_size = { 5, 5 },
 }
 
 -- 1 m square sheet, assume 200 cm weld, 50 cm weld per damage quadrant to repair
@@ -173,6 +187,8 @@ ccb.content.define_vehicle_part {
         flags = { "OPAQUE", "CARGO", "COVERED", "FULL_BOARD", "LOCKABLE_CARGO" },
     },
     damage_reduction = { all = 7 },
+    hardness = 20,
+    sub_size = { 5, 5 },
 }
 
 ccb.content.define_vehicle_part {
@@ -184,6 +200,8 @@ ccb.content.define_vehicle_part {
     broken_color = "dark_gray",
     proportional = { durability = 4.15, size = 0.76 },
     damage_reduction = { all = 20 },
+    hardness = 44,
+    sub_size = { 5, 5 },
 }
 
 -- steel plating doesn't have a defined length so assume 200 cm weld like regular board, 50 cm weld per damage quadrant to repair
@@ -213,6 +231,8 @@ ccb.content.define_vehicle_part {
         },
     },
     damage_reduction = { all = 20 },
+    hardness = 46,
+    sub_size = { 5, 5 },
 }
 
 ccb.content.define_vehicle_part {
@@ -220,6 +240,8 @@ ccb.content.define_vehicle_part {
     copy_from = "hdboard_abstract",
     name = ccb.content.text("heavy-duty board"),
     extend = { flags = { "OPAQUE", "FULL_BOARD" } },
+    hardness = 46,
+    sub_size = { 5, 5 },
 }
 
 ccb.content.define_vehicle_part {
@@ -229,6 +251,8 @@ ccb.content.define_vehicle_part {
     description = ccb.content.text("A half-height strong metal wall.  Keeps zombies outside the vehicle but allows people to see over it."),
     proportional = { durability = 0.8 },
     extend = { flags = { "HALF_BOARD" } },
+    hardness = 44,
+    sub_size = { 5, 5 },
 }
 
 ccb.content.define_vehicle_part {
@@ -257,6 +281,8 @@ ccb.content.define_vehicle_part {
         },
     },
     damage_reduction = { all = 5 },
+    hardness = 9,
+    sub_size = { 5, 5 },
 }
 
 ccb.content.define_vehicle_part {
@@ -265,6 +291,8 @@ ccb.content.define_vehicle_part {
     name = ccb.content.text("wooden board"),
     description = ccb.content.text("A wooden wall.  Keeps zombies outside the vehicle and prevents people from seeing through it."),
     extend = { flags = { "OPAQUE", "FULL_BOARD" } },
+    hardness = 10,
+    sub_size = { 5, 5 },
 }
 
 ccb.content.define_vehicle_part {
@@ -274,6 +302,8 @@ ccb.content.define_vehicle_part {
     description = ccb.content.text("A half-height wooden wall.  Keeps zombies outside the vehicle but allows people to see over it."),
     proportional = { durability = 0.8 },
     extend = { flags = { "HALF_BOARD" } },
+    hardness = 9,
+    sub_size = { 5, 5 },
 }
 
 -- 60 cm pipe, assume 120 cm weld, 30 weld per damage quadrant to repair
@@ -305,6 +335,8 @@ ccb.content.define_vehicle_part {
     },
     extend = { flags = { "HALF_BOARD" } },
     damage_reduction = { all = 5 },
+    hardness = 14,
+    sub_size = { 4, 4 },
 }
 
 -- 110 cm block, so 1/4 that, 30 cm weld per damage quadrant to repair
@@ -337,4 +369,36 @@ ccb.content.define_vehicle_part {
     },
     damage_reduction = { all = 20 },
     extend = { flags = { "HALF_BOARD" } },
+    hardness = 55,
+    sub_size = { 4, 4 },
+}
+
+ccb.content.define_vehicle_part {
+    id = "hood",
+    copy_from = "halfboard",
+    name = ccb.content.text("hood"),
+    description = ccb.content.text("A hinged metal engine cover.  Open it to inspect and expose the engine bay, or close it to shield the engine and keep aerodynamics streamlined."),
+    looks_like = "halfboard",
+    hardness = 20,
+    extend = { flags = { "OPENABLE", "ENGINE_HOOD", "LOCKABLE_DOOR", "SIMPLE_PART" } },
+}
+
+ccb.content.define_vehicle_part {
+    id = "hdhood",
+    copy_from = "hdhalfboard",
+    name = ccb.content.text("heavy-duty hood"),
+    description = ccb.content.text("A heavy-duty hinged steel engine cover.  Open it to inspect and expose the engine bay, or close it to armor the engine compartment."),
+    looks_like = "hdhalfboard",
+    hardness = 44,
+    extend = { flags = { "OPENABLE", "ENGINE_HOOD", "LOCKABLE_DOOR", "SIMPLE_PART" } },
+}
+
+ccb.content.define_vehicle_part {
+    id = "xlhood",
+    copy_from = "xlhalfboard",
+    name = ccb.content.text("extra-light hood"),
+    description = ccb.content.text("A hinged lightweight engine cover.  Open it to inspect and expose the engine bay, or close it to shield the engine and keep aerodynamics streamlined."),
+    looks_like = "xlhalfboard",
+    hardness = 14,
+    extend = { flags = { "OPENABLE", "ENGINE_HOOD", "LOCKABLE_DOOR", "SIMPLE_PART" } },
 }

@@ -393,6 +393,35 @@ bool vehicle::start_engine( map &here, vehicle_part &vp )
     return wr != nullptr && start_engine( here, vp, wr->player() );
 }
 
+namespace
+{
+void play_engine_start_sound( const vehicle &veh_self, const ccb::sim::WorldRuntime *wr,
+                              const tripoint_bub_ms &pos, const vehicle_part &vp )
+{
+    const vpart_info &vpi = vp.info();
+    sounds::sound( wr, pos, vpi.engine_info->noise_factor, sounds::sound_t::movement,
+                   string_format( _( "the %s starting." ), vp.name() ) );
+    std::string variant = vpi.id.str();
+    if( sfx::has_exact_variant_sound( wr, "vehicle_engine_external", variant + "/start" ) ) {
+        sfx::play_variant_sound( wr, "vehicle_engine_external", variant + "/start",
+                                 vpi.engine_info->noise_factor );
+        return;
+    }
+    if( sfx::has_variant_sound( wr, "engine_start", variant ) ) {
+        // has special sound variant for this vpart id
+    } else if( vpi.fuel_type == fuel_type_muscle ) {
+        variant = "muscle";
+    } else if( ccb::domains::vehicles::fuel::is_engine_type( veh_self, vp, fuel_type_wind ) ) {
+        variant = "wind";
+    } else if( ccb::domains::vehicles::fuel::is_engine_type( veh_self, vp, fuel_type_battery ) ) {
+        variant = "electric";
+    } else {
+        variant = "combustion";
+    }
+    sfx::play_variant_sound( wr, "engine_start", variant, vpi.engine_info->noise_factor );
+}
+} // namespace
+
 bool vehicle::start_engine( map &here, vehicle_part &vp, Character &player_character )
 {
     const vpart_info &vpi = vp.info();
@@ -494,23 +523,7 @@ bool vehicle::start_engine( map &here, vehicle_part &vp, Character &player_chara
                        "engine_clanking_fail" );
         return false;
     }
-    sounds::sound( wr, pos, vpi.engine_info->noise_factor, sounds::sound_t::movement,
-                   string_format( _( "the %s starting." ), vp.name() ) );
-
-    std::string variant = vpi.id.str();
-
-    if( sfx::has_variant_sound( wr, "engine_start", variant ) ) {
-        // has special sound variant for this vpart id
-    } else if( vpi.fuel_type == fuel_type_muscle ) {
-        variant = "muscle";
-    } else if( ccb::domains::vehicles::fuel::is_engine_type( *this,  vp, fuel_type_wind ) ) {
-        variant = "wind";
-    } else if( ccb::domains::vehicles::fuel::is_engine_type( *this,  vp, fuel_type_battery ) ) {
-        variant = "electric";
-    } else {
-        variant = "combustion";
-    }
-    sfx::play_variant_sound( wr, "engine_start", variant, vpi.engine_info->noise_factor );
+    play_engine_start_sound( *this, wr, pos, vp );
     return true;
 }
 
@@ -529,6 +542,12 @@ void vehicle::stop_engines( map &here )
                        _( "the engine go silent" ) );
 
         std::string variant = vp.info().id.str();
+
+        if( sfx::has_exact_variant_sound( wr, "vehicle_engine_external", variant + "/stop" ) ) {
+            sfx::play_variant_sound( wr, "vehicle_engine_external", variant + "/stop",
+                                     vp.info().engine_info->noise_factor );
+            continue;
+        }
 
         if( sfx::has_variant_sound( wr, "engine_stop", variant ) ) {
             // has special sound variant for this vpart id
