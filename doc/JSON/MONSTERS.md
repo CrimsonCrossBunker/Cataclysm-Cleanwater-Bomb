@@ -817,7 +817,7 @@ Black bears (including cubs), bats, chipmunks and groundhogs use `HIBERNATES`.
 Reptiles, amphibians, fish, mollusks and arthropods use cold-blooded behaviour;
 `WARM` overrides it. Hallucinations and fiery monsters are exempt.
 
-Flesh zombies cool gradually, with a size-dependent two-hour thermal time
+Flesh and plant-tissue zombies cool gradually, with a size-dependent two-hour thermal time
 constant, multiplied by four under shelter. Below 0 degrees C body temperature
 they lose 25% movement speed and sight range. At -8 degrees C they cannot move
 or attack, have no dodge, and stop tracking sounds. At -15 degrees C their flesh
@@ -838,8 +838,13 @@ retain their usual handling.
 | Other edged damage | 0.80 | 0.65 |
 
 The **B** menu can smash an adjacent, visible, still-living frozen zombie when
-the character wields a heavy bludgeon or a suitable ice axe/pickaxe. Each impact
-uses time and stamina, respects armour, and stops if the target thaws, moves
+the character wields a heavy bludgeon, a hammer or a suitable ice axe/pickaxe.
+The target menu estimates both seconds and action points without an additional
+confirmation. Full-body work takes at least as long as pulping the corresponding
+unfrozen corpse, scaled by tool impact and attack speed, strength, bashing and
+survival/first-aid skills, body volume, armour and freezing stage. Existing damage
+reduces the remaining work. Each impact is paid for over successive turns before
+it deals damage, uses stamina, respects armour, and stops if the target thaws, moves
 away or becomes inaccessible. A lethal impact leaves a pulped frozen corpse
 that cannot revive. Frozen corpses take three times as long to cut apart and
 require a metal saw; thaw them before bleeding, field dressing, skinning or
@@ -861,14 +866,20 @@ loaded cave or basement; distant caves never trigger map generation.
 
 Temperature updates run at most once per minute. Loading catches up at most
 48 hours in two-hour samples (24 samples), using the existing historical weather
-cache. Ambient mapgen monsters initialize with the same bounded world-weather
-history as reloaded monsters instead of starting at 20 degrees C in midwinter.
+cache. Ambient and directly placed monsters initialize with the same bounded
+world-weather history as reloaded monsters instead of starting at 20 degrees C in midwinter.
 Saved `weather_body_temperature_c`, `last_weather_update` and
-`weather_exposure_initialized` fields are optional for older saves. Missing
-initialization markers trigger a one-time catch-up on load, including saves made
+`weather_exposure_initialized` fields are optional for older saves. The optional
+`weather_exposure_version` marker permits a one-time catch-up for plant zombies
+that older builds excluded from cooling and saved at the default 20 degrees C.
+Flesh and plant-tissue zombies share the cooling model. Evolution preserves body
+temperature and freezing, including offspring created by splitting upgrades;
+fire and coldproof exemptions still apply. Missing initialization markers trigger
+a one-time catch-up on load, including saves made
 before mapgen initialization was fixed. Newly revived zombies retain the actual
-corpse temperature. Dormancy is re-evaluated on load, so a saved winter sleep
-does not persist through the following spring.
+corpse temperature after its temperature history has been updated, including
+refrigeration and freezer storage. Dormancy is re-evaluated on load, so a saved
+winter sleep does not persist through the following spring.
 
 These thresholds, time constants and damage multipliers are gameplay
 approximations. The physical distinction between gradual carcass cooling and

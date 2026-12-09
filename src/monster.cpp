@@ -459,6 +459,9 @@ void monster::poly( const mtype_id &id )
     reproduces = type->reproduces;
     biosignatures = type->biosignatures;
     aggro_character = type->aggro_character;
+    if( weather_exposure_initialized && get_map().inbounds( pos_bub() ) ) {
+        update_weather_exposure( true );
+    }
 }
 
 bool monster::can_upgrade() const
@@ -587,6 +590,14 @@ void monster::try_upgrade( bool pin_time )
                                 monster *spawned = g->place_critter_at( mgr.id, spawn_pos );
                                 if( spawned ) {
                                     spawned->friendly = friendly;
+                                    spawned->weather_body_temperature_c = weather_body_temperature_c;
+                                    spawned->weather_exposure_initialized = weather_exposure_initialized;
+                                    spawned->last_weather_update = last_weather_update;
+                                    if( is_weather_frozen() ) {
+                                        spawned->add_effect( effect_weather_cold, 1_turns, true,
+                                                             get_effect_int( effect_weather_cold ), true );
+                                    }
+                                    spawned->initialize_weather_exposure();
                                 }
                             }
                         }
@@ -3500,10 +3511,11 @@ void monster::initialize_weather_exposure()
 
 void monster::update_weather_exposure( bool force )
 {
-    if( !weather_exposure_initialized || last_weather_update == calendar::before_time_starts ||
-        last_weather_update > calendar::turn ) {
-        last_weather_update = calendar::turn;
+    if( !weather_exposure_initialized || last_weather_update == calendar::before_time_starts ) {
+        last_weather_update = std::min( calendar::start_of_cataclysm, calendar::turn );
         weather_exposure_initialized = true;
+    } else if( last_weather_update > calendar::turn ) {
+        last_weather_update = calendar::turn;
     }
     if( !force && calendar::turn - last_weather_update < 1_minutes ) {
         return;
@@ -3511,7 +3523,8 @@ void monster::update_weather_exposure( bool force )
     map &here = get_map();
     const bool exempt = is_hallucination() || has_flag( mon_flag_FIREY ) ||
                         has_flag( mon_flag_COLDPROOF.id() );
-    const bool undead = !exempt && in_species( species_ZOMBIE ) && made_of_any( Creature::cmat_flesh );
+    const bool undead = !exempt && in_species( species_ZOMBIE ) &&
+                        ( made_of_any( Creature::cmat_fleshnveg ) || is_weather_frozen() );
     const bool ectotherm = !exempt && !in_species( species_ZOMBIE ) && !is_warm() &&
                            ( has_flag( mon_flag_COLD_BLOODED.id() ) || has_flag( mon_flag_ARTHROPOD_BLOOD ) );
     const bool sheltered = !here.is_outside( pos_bub() );
@@ -4659,7 +4672,8 @@ bool monster::is_nemesis() const
 
 void monster::init_from_item( item &itm )
 {
-    if( itm.is_corpse() && in_species( species_ZOMBIE ) && made_of_any( Creature::cmat_flesh ) &&
+    if( itm.is_corpse() && in_species( species_ZOMBIE ) && made_of_any( Creature::cmat_fleshnveg ) &&
+        !is_hallucination() && !has_flag( mon_flag_FIREY ) && !has_flag( mon_flag_COLDPROOF.id() ) &&
         itm.temperature > units::from_kelvin( 0 ) ) {
         weather_body_temperature_c = units::to_celsius( itm.temperature );
         weather_exposure_initialized = true;

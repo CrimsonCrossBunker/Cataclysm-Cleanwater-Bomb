@@ -4484,8 +4484,10 @@ class shatter_frozen_activity_actor : public activity_actor
         static std::unique_ptr<activity_actor> deserialize( JsonValue &jsin );
     private:
         static int strike_damage( const Character &who );
-        static int strike_moves( const Character &who );
+        static int damage_per_strike( const Character &who, const monster &target );
+        static int strike_moves( const Character &who, const monster &target );
         std::int64_t target_uid;
+        int strike_progress = 0;
 };
 
 class pulp_activity_actor : public activity_actor
