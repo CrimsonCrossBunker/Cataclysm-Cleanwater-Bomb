@@ -42,6 +42,8 @@ void load_static_mapgen( const sol::table &options );
 void load_static_mapgen_palette( const sol::table &options, const std::string &source );
 
 // Items
+void write_static_color_grading_mask( native_flex_writer &json, const sol::table &options,
+                                      const char *description, bool allow_opacity );
 void write_item_materials( native_flex_writer &json, const sol::table &values, bool armor );
 void write_item_armor( native_flex_writer &json, const sol::table &armor );
 void write_item_vitamins( native_flex_writer &json, const sol::table &values, const char *field );

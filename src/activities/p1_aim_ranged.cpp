@@ -33,6 +33,7 @@
 #include "domains/items/gunmod_ui.h"
 #include "domains/iexamine/iexamine.h"
 #include "domains/items/item_factory.h"
+#include "domains/iuse/iuse_actor_transform_tools.h"
 #include "domains/items/item_location.h"
 #include "domains/items/item_pocket.h"
 #include "domains/items/itype.h"
@@ -582,7 +583,7 @@ bool gunmod_remove_activity_actor::gunmod_unload( Character &who, item &gunmod )
     // and once in
     // Character::gunmod_remove
     // Remove one of them before making gunmod_unload take time
-    item_location loc = item_location( who, &gunmod );
+    item_location loc = form_loc_recursive<Character>( who, gunmod );
     return !( gunmod.ammo_remaining( ) && !ccb::domains::character::unload( who,  loc, true ) );
 }
 

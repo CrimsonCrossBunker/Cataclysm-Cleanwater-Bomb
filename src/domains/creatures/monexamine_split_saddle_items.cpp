@@ -8,6 +8,7 @@
 #include <utility>
 #include <vector>
 
+#include "activities/p2_pet_transfer.h"
 #include "domains/character/bodypart.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_assert.h"
@@ -303,28 +304,15 @@ void attach_bag_to( monster &z )
         return;
     }
 
-    item &it = *loc;
-    if( it.weight() > z.weight_capacity() ) {
-        ccb::sim::messages::push( player_character.world(),
-                                  _( "The %1$s is too heavy for the %2$s to carry." ), it.tname(), pet_name );
+    const std::string bag_name = loc->display_name();
+    const ret_val<void> installed = pet_inventory_ui::install_equipment( player_character, z,
+                                    pet_slot_storage, loc );
+    if( !installed.success() ) {
+        ccb::sim::messages::push( player_character.world(), m_bad, "%s", installed.str() );
         return;
     }
-    if( !ccb::domains::items::is_container_empty( it ) ) {
-        for( item *top_item : it.all_items_top() ) {
-            item &i = *top_item;
-            z.add_item( i );
-            it.remove_item( i );
-        }
-    }
-    if( !z.equip_pet_equipment( pet_slot_storage, it ) ) {
-        return;
-    }
-    ccb::sim::messages::push( player_character.world(),  _( "You mount the %1$s on your %2$s." ),
-                              it.display_name(), pet_name );
-    player_character.i_rem( &it );
-    // Update encumbrance in case we were wearing it
-    ccb::domains::character::flag_encumbrance( player_character );
-    player_character.mod_moves( -to_moves<int>( 2_seconds ) );
+    ccb::sim::messages::push( player_character.world(), _( "You mount the %1$s on your %2$s." ),
+                              bag_name, pet_name );
 }
 
 void dump_items( monster &z )

@@ -3,6 +3,9 @@ local content = require("ccb").content
 do
     -- A general hardware group for retail, workshops, etc.
     local group = content.ItemGroup { id = "hardware", kind = "distribution" }
+    group:item("atlas_hydronic_boiler", 5)
+    group:item("atlas_hydronic_radiator", 8)
+    group:item("atlas_split_hvac_outdoor", 5)
     group:group("tools_general", 50)
     group:group("supplies_hardware", 50)
     group:group("hardware_clothing", 10)

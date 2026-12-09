@@ -66,4 +66,5 @@ ccb.content.define_monster {
     copy_from = "mon_tanglevine",
     species = { "PLANT", "SUMMONED_CREATURE" },
     default_faction = "triffid",
+    inheritance = { add = { flags = { "NO_FUNG_DMG" } } },
 }

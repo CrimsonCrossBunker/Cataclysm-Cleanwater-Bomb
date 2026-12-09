@@ -178,7 +178,9 @@ void quicksave( ccb::sim::WorldRuntime &wr, bool automatic )
     // already in progress. Check this here so every quicksave caller is safe.
     WORLD *cur = wr.current_world();
     if( cur == nullptr || sw.new_game ||
-        !sw.should_draw || sw.uquit != QUIT_NO || sw.save_in_progress || sw.quicksave_in_progress ) {
+        !sw.should_draw || sw.uquit != QUIT_NO ||
+        wr.transient_state().save_loading_failed ||
+        sw.save_in_progress || sw.quicksave_in_progress ) {
         return;
     }
     restore_on_out_of_scope restore_quicksaving( sw.quicksave_in_progress );
@@ -417,7 +419,8 @@ void save_pending_dimension_checkpoint( ccb::sim::WorldRuntime &wr )
     ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
     WORLD *cur = wr.current_world();
     if( !sw.dimension_checkpoint_pending || cur == nullptr ||
-        sw.new_game || !sw.should_draw || sw.uquit != QUIT_NO || sw.save_in_progress ||
+        sw.new_game || !sw.should_draw || sw.uquit != QUIT_NO ||
+        wr.transient_state().save_loading_failed || sw.save_in_progress ||
         ( wr.mp_hooks() != nullptr && wr.mp_hooks()->is_client_mode( wr ) ) ||
         sw.u.is_dead_state() ) {
         return;

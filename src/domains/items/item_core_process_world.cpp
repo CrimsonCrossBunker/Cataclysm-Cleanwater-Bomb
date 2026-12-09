@@ -98,157 +98,192 @@ static const trait_id trait_JITTERY( "JITTERY" );
 static const vitamin_id vitamin_cannabis( "cannabis" );
 static const vitamin_id vitamin_nicotine( "nicotine" );
 
-void ccb::domains::items::calc_temp( item &item_self,  const units::temperature &temp, const float insulation,
+namespace
+{
+struct thermal_phase_params {
+    float env_temperature = 0.0f;
+    float temperature_difference = 0.0f;
+    float mass = 0.0f;
+    float conductivity_term = 0.0f;
+    float specific_heat_liquid = 0.0f;
+    float specific_heat_solid = 0.0f;
+    float freezing_temperature = 0.0f;
+    units::specific_energy frozen_energy;
+    units::specific_energy liquid_energy;
+};
+
+bool calc_solid_temp( item &item_self, const thermal_phase_params &p,
+                      const time_duration &time_delta,
+                      float &new_specific_energy, float &new_item_temperature )
+{
+    new_item_temperature = -p.temperature_difference
+                           * std::exp( -to_turns<int>( time_delta ) * p.conductivity_term /
+                                       ( p.mass * p.specific_heat_solid ) )
+                           + p.env_temperature;
+    new_specific_energy = new_item_temperature * p.specific_heat_solid;
+    if( new_item_temperature <= p.freezing_temperature + 0.5 ) {
+        return false;
+    }
+    const int extra_time = to_turns<int>( time_delta )
+                           - std::log( -p.temperature_difference /
+                                       ( p.freezing_temperature - p.env_temperature ) )
+                           * ( p.mass * p.specific_heat_solid / p.conductivity_term );
+    new_specific_energy = units::to_joule_per_gram( p.frozen_energy )
+                          + p.conductivity_term * ( p.env_temperature - p.freezing_temperature ) *
+                          extra_time / p.mass;
+    new_item_temperature = p.freezing_temperature;
+    if( units::from_joule_per_gram( new_specific_energy ) > p.liquid_energy ) {
+        ccb::domains::items::set_item_temperature(
+            item_self, units::from_kelvin( p.env_temperature ) );
+        return true;
+    }
+    return false;
+}
+
+bool calc_liquid_temp( item &item_self, const thermal_phase_params &p,
+                       const time_duration &time_delta,
+                       float &new_specific_energy, float &new_item_temperature )
+{
+    new_item_temperature = -p.temperature_difference
+                           * std::exp( -to_turns<int>( time_delta ) * p.conductivity_term /
+                                       ( p.mass * p.specific_heat_liquid ) )
+                           + p.env_temperature;
+    new_specific_energy = ( new_item_temperature - p.freezing_temperature ) * p.specific_heat_liquid +
+                          units::to_joule_per_gram( p.liquid_energy );
+    if( new_item_temperature >= p.freezing_temperature - 0.5 ) {
+        return false;
+    }
+    const int extra_time = to_turns<int>( time_delta )
+                           - std::log( -p.temperature_difference /
+                                       ( p.freezing_temperature - p.env_temperature ) )
+                           * ( p.mass * p.specific_heat_liquid / p.conductivity_term );
+    new_specific_energy = units::to_joule_per_gram( p.liquid_energy )
+                          + p.conductivity_term * ( p.env_temperature - p.freezing_temperature ) *
+                          extra_time / p.mass;
+    new_item_temperature = p.freezing_temperature;
+    if( units::from_joule_per_gram( new_specific_energy ) < p.frozen_energy ) {
+        ccb::domains::items::set_item_temperature(
+            item_self, units::from_kelvin( p.env_temperature ) );
+        return true;
+    }
+    return false;
+}
+
+void calc_transition_temp( const item &item_self, const thermal_phase_params &p,
+                           const time_duration &time_delta,
+                           float &new_specific_energy, float &new_item_temperature )
+{
+    new_specific_energy = units::to_joule_per_gram( item_self.specific_energy ) +
+                          p.conductivity_term * p.temperature_difference *
+                          to_turns<int>( time_delta ) / p.mass;
+    new_item_temperature = p.freezing_temperature;
+    if( units::from_joule_per_gram( new_specific_energy ) > p.liquid_energy ) {
+        const int extra_time = to_turns<int>( time_delta ) -
+                               ( p.mass / ( p.conductivity_term * p.temperature_difference ) ) *
+                               units::to_joule_per_gram( p.liquid_energy - item_self.specific_energy );
+        new_item_temperature = ( p.freezing_temperature - p.env_temperature )
+                               * std::exp( -extra_time * p.conductivity_term /
+                                           ( p.mass * p.specific_heat_liquid ) )
+                               + p.env_temperature;
+        new_specific_energy = ( new_item_temperature - p.freezing_temperature ) * p.specific_heat_liquid +
+                              units::to_joule_per_gram( p.liquid_energy );
+    } else if( units::from_joule_per_gram( new_specific_energy ) < p.frozen_energy ) {
+        const int extra_time = to_turns<int>( time_delta ) -
+                               ( p.mass / ( p.conductivity_term * p.temperature_difference ) ) *
+                               units::to_joule_per_gram( p.frozen_energy - item_self.specific_energy );
+        new_item_temperature = ( p.freezing_temperature - p.env_temperature )
+                               * std::exp( -extra_time * p.conductivity_term /
+                                           ( p.mass * p.specific_heat_solid ) )
+                               + p.env_temperature;
+        new_specific_energy = new_item_temperature * p.specific_heat_solid;
+    }
+}
+
+void litcig_ground_fire_tick( const item &item_self, map &here, const tripoint_bub_ms &pos )
+{
+    if( item_self.item_counter % 5 != 0 ) {
+        return;
+    }
+    const bool tile_flammable = here.has_flag( ter_furn_flag::TFLAG_FLAMMABLE, pos ) ||
+                                here.has_flag( ter_furn_flag::TFLAG_FLAMMABLE_ASH, pos );
+    for( const item &i : here.i_at( pos ) ) {
+        if( i.typeId() == item_self.typeId() ) {
+            if( tile_flammable ) {
+                here.add_field( pos, fd_fire, 1 );
+                break;
+            }
+        } else if( ccb::domains::items::flammable( i, 0 ) ) {
+            here.add_field( pos, fd_fire, 1 );
+            break;
+        }
+    }
+}
+} // namespace
+
+void ccb::domains::items::calc_temp( item &item_self, const units::temperature &temp, const float insulation,
                       const time_duration &time_delta )
 {
-    const float env_temperature = units::to_kelvin( temp ); // K
-    const float old_temperature = units::to_kelvin( item_self.temperature ); // K
+    const float env_temperature = units::to_kelvin( temp );
+    const float old_temperature = units::to_kelvin( item_self.temperature );
     const float temperature_difference = env_temperature - old_temperature;
 
-    // If no or only small temperature difference then no need to do math.
     if( std::abs( temperature_difference ) < 0.4 ) {
         return;
     }
-    const float mass = static_cast<float>( to_gram( item_self.weight() ) ) /
-                       ( ccb::domains::items::is_stackable( item_self ) ? item_self.charges : 1 ); // g
-
-    // If item has negative energy set to environment temperature (it not been processed ever)
     if( units::to_joule_per_gram( item_self.specific_energy ) < 0 ) {
-        ccb::domains::items::set_item_temperature( item_self,  temp );
+        ccb::domains::items::set_item_temperature( item_self, temp );
         return;
     }
 
-    // specific_energy = item thermal energy (J/g). Stored in the item
-    // temperature = item temperature (K). Stored in the item
-    const float conductivity_term = 0.0076 * std::pow( to_milliliter( item_self.volume() ) /
-        ( ccb::domains::items::is_stackable( item_self ) ? item_self.charges : 1 ),
-        2.0 / 3.0 ) / insulation;
-    const float specific_heat_liquid = ccb::domains::items::get_specific_heat_liquid( item_self );
+    const int stack_charges = ccb::domains::items::is_stackable( item_self ) ? item_self.charges : 1;
     const float specific_heat_solid = ccb::domains::items::get_specific_heat_solid( item_self );
-    const float latent_heat = ccb::domains::items::get_latent_heat( item_self );
     const float freezing_temperature = units::to_kelvin( ccb::domains::items::get_freeze_point( item_self ) );
-    // Energy that the item would have if it was completely solid at freezing temperature
-    const units::specific_energy completely_frozen_specific_energy = units::from_joule_per_gram(
+    const units::specific_energy frozen_energy = units::from_joule_per_gram(
             specific_heat_solid * freezing_temperature );
-    // Energy that the item would have if it was completely liquid at freezing temperature
-    const units::specific_energy completely_liquid_specific_energy = completely_frozen_specific_energy +
-        units::from_joule_per_gram( latent_heat );
+    const units::specific_energy liquid_energy = frozen_energy +
+        units::from_joule_per_gram( ccb::domains::items::get_latent_heat( item_self ) );
+    const thermal_phase_params p {
+        env_temperature,
+        temperature_difference,
+        static_cast<float>( to_gram( item_self.weight() ) ) / stack_charges,
+        0.0076f * std::pow( to_milliliter( item_self.volume() ) / stack_charges, 2.0f / 3.0f ) / insulation,
+        ccb::domains::items::get_specific_heat_liquid( item_self ),
+        specific_heat_solid,
+        freezing_temperature,
+        frozen_energy,
+        liquid_energy
+    };
 
-    float new_specific_energy;
-    float new_item_temperature;
+    float new_specific_energy = 0.0f;
+    float new_item_temperature = 0.0f;
+    if( item_self.specific_energy < frozen_energy ) {
+        if( calc_solid_temp( item_self, p, time_delta, new_specific_energy, new_item_temperature ) ) {
+            return;
+        }
+    } else if( item_self.specific_energy > liquid_energy ) {
+        if( calc_liquid_temp( item_self, p, time_delta, new_specific_energy, new_item_temperature ) ) {
+            return;
+        }
+    } else {
+        calc_transition_temp( item_self, p, time_delta, new_specific_energy, new_item_temperature );
+    }
+
     float freeze_percentage = 0.0f;
-    int extra_time;
-
-    // Temperature calculations based on Newton's law of cooling.
-    // Calculations are done assuming that the item stays in its phase.
-    // This assumption can cause over heating when transitioning from melting to liquid.
-    // In other transitions the item may cool/heat too little but that won't be a problem.
-    if( item_self.specific_energy < completely_frozen_specific_energy ) {
-        // Was solid.
-        new_item_temperature = ( - temperature_difference
-                                 * std::exp( - to_turns<int>( time_delta ) * conductivity_term / ( mass * specific_heat_solid ) )
-                                 + env_temperature );
-        new_specific_energy = new_item_temperature * specific_heat_solid;
-        if( new_item_temperature > freezing_temperature + 0.5 ) {
-            // Started melting before temp was calculated.
-            // 0.5 is here because we don't care if it heats up a bit too high
-            // Calculate how long the item was solid
-            // and apply rest of the time as melting
-            extra_time = to_turns<int>( time_delta )
-                         - std::log( - temperature_difference / ( freezing_temperature - env_temperature ) )
-                         * ( mass * specific_heat_solid / conductivity_term );
-            new_specific_energy = units::to_joule_per_gram( completely_frozen_specific_energy )
-                                  + conductivity_term
-                                  * ( env_temperature - freezing_temperature ) * extra_time / mass;
-            new_item_temperature = freezing_temperature;
-            if( units::from_joule_per_gram( new_specific_energy ) > completely_liquid_specific_energy ) {
-                // The item then also finished melting.
-                // This may happen rarely with very small items
-                // Just set the item to environment temperature
-                ccb::domains::items::set_item_temperature( item_self,  units::from_kelvin( env_temperature ) );
-                return;
-            }
-        }
-    } else if( item_self.specific_energy > completely_liquid_specific_energy ) {
-        // Was liquid.
-        new_item_temperature = ( - temperature_difference
-                                 * std::exp( - to_turns<int>( time_delta ) * conductivity_term / ( mass *
-                                     specific_heat_liquid ) )
-                                 + env_temperature );
-        new_specific_energy = ( new_item_temperature - freezing_temperature ) * specific_heat_liquid +
-                              units::to_joule_per_gram( completely_liquid_specific_energy );
-        if( new_item_temperature < freezing_temperature - 0.5 ) {
-            // Started freezing before temp was calculated.
-            // 0.5 is here because we don't care if it cools down a bit too low
-            // Calculate how long the item was liquid
-            // and apply rest of the time as freezing
-            extra_time = to_turns<int>( time_delta )
-                         - std::log( - temperature_difference / ( freezing_temperature - env_temperature ) )
-                         * ( mass * specific_heat_liquid / conductivity_term );
-            new_specific_energy = units::to_joule_per_gram( completely_liquid_specific_energy )
-                                  + conductivity_term
-                                  * ( env_temperature - freezing_temperature ) * extra_time / mass;
-            new_item_temperature = freezing_temperature;
-            if( units::from_joule_per_gram( new_specific_energy ) < completely_frozen_specific_energy ) {
-                // The item then also finished freezing.
-                // This may happen rarely with very small itemsconductivity_term
-                // Just set the item to environment temperature
-                ccb::domains::items::set_item_temperature( item_self,  units::from_kelvin( env_temperature ) );
-                return;
-            }
-        }
+    if( units::from_joule_per_gram( new_specific_energy ) > liquid_energy ) {
+        freeze_percentage = 0.0f;
+    } else if( units::from_joule_per_gram( new_specific_energy ) < frozen_energy ) {
+        freeze_percentage = 1.0f;
     } else {
-        // Was melting or freezing
-        new_specific_energy = units::to_joule_per_gram( item_self.specific_energy ) + conductivity_term *
-                              temperature_difference * to_turns<int>( time_delta ) / mass;
-        new_item_temperature = freezing_temperature;
-        if( units::from_joule_per_gram( new_specific_energy ) > completely_liquid_specific_energy ) {
-            // Item melted before temp was calculated
-            // Calculate how long the item was melting
-            // and apply rest of the time as liquid
-            extra_time = to_turns<int>( time_delta ) - ( mass / ( conductivity_term * temperature_difference ) )
-                         *
-                         units::to_joule_per_gram( completely_liquid_specific_energy - item_self.specific_energy );
-            new_item_temperature = ( ( freezing_temperature - env_temperature )
-                                     * std::exp( - extra_time * conductivity_term / ( mass *
-                                         specific_heat_liquid ) )
-                                     + env_temperature );
-            new_specific_energy = ( new_item_temperature - freezing_temperature ) * specific_heat_liquid +
-                                  units::to_joule_per_gram( completely_liquid_specific_energy );
-        } else if( units::from_joule_per_gram( new_specific_energy ) < completely_frozen_specific_energy ) {
-            // Item froze before temp was calculated
-            // Calculate how long the item was freezing
-            // and apply rest of the time as solid
-            extra_time = to_turns<int>( time_delta ) - ( mass / ( conductivity_term * temperature_difference ) )
-                         *
-                         units::to_joule_per_gram( completely_frozen_specific_energy - item_self.specific_energy );
-            new_item_temperature = ( ( freezing_temperature - env_temperature )
-                                     * std::exp( - extra_time * conductivity_term / ( mass *
-                                         specific_heat_solid ) )
-                                     + env_temperature );
-            new_specific_energy = new_item_temperature * specific_heat_solid;
-        }
+        freeze_percentage = ( units::to_joule_per_gram( liquid_energy ) - new_specific_energy ) /
+                            units::to_joule_per_gram( liquid_energy - frozen_energy );
     }
-    // Check freeze status now based on energies.
-    if( units::from_joule_per_gram( new_specific_energy ) > completely_liquid_specific_energy ) {
-        freeze_percentage = 0;
-    } else if( units::from_joule_per_gram( new_specific_energy ) < completely_frozen_specific_energy ) {
-        // Item is solid
-        freeze_percentage = 1;
-    } else {
-        // Item is partially solid
-        freeze_percentage = ( units::to_joule_per_gram( completely_liquid_specific_energy ) -
-                              new_specific_energy ) /
-                            units::to_joule_per_gram( completely_liquid_specific_energy - completely_frozen_specific_energy );
-    }
-    //Debug mode message for reporting insulation in objects
     add_msg_debug( debugmode::DF_FOOD, "Insulation for %s: %.2f  New temp: %.2f Old temp: %.2f",
                    item_self.tname(),
                    insulation, new_item_temperature, old_temperature );
 
     item_self.temperature = units::from_kelvin( new_item_temperature );
     item_self.specific_energy = units::from_joule_per_gram( new_specific_energy );
-    ccb::domains::items::set_temp_flags( item_self,  item_self.temperature, freeze_percentage );
+    ccb::domains::items::set_temp_flags( item_self, item_self.temperature, freeze_percentage );
 }
 
 void ccb::domains::items::set_temp_flags( item &item_self,  units::temperature new_temperature, float freeze_percentage )
@@ -557,21 +592,7 @@ bool ccb::domains::items::process_litcig( item &item_self,  map &here, Character
         }
     } else {
         // If not carried by someone, but laying on the ground:
-        if( item_self.item_counter % 5 == 0 ) {
-            // lit cigarette can start fires
-            for( const item &i : here.i_at( pos ) ) {
-                if( i.typeId() == item_self.typeId() ) {
-                    if( here.has_flag( ter_furn_flag::TFLAG_FLAMMABLE, pos ) ||
-                        here.has_flag( ter_furn_flag::TFLAG_FLAMMABLE_ASH, pos ) ) {
-                        here.add_field( pos, fd_fire, 1 );
-                        break;
-                    }
-                } else if( ccb::domains::items::flammable( i,  0 ) ) {
-                    here.add_field( pos, fd_fire, 1 );
-                    break;
-                }
-            }
-        }
+        litcig_ground_fire_tick( item_self, here, pos );
     }
 
     // Item remains
@@ -673,6 +694,9 @@ void ccb::domains::items::actualize_scheduled( item &item_self,  item_wakeup_kin
 bool ccb::domains::items::process( item &item_self,  map &here, Character *carrier, const tripoint_bub_ms &pos, float insulation,
                     temperature_flag flag, float spoil_multiplier_parent, bool watertight_container, bool recursive )
 {
+    if( !ccb::domains::items::has_processing_work( item_self ) ) {
+        return false;
+    }
     ccb::domains::items::process_relic( item_self,  carrier, pos );
     if( recursive ) {
         item_self.get_contents().process( here, carrier, pos, insulation, flag,

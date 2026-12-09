@@ -68,7 +68,7 @@ std::unordered_set<item_location> map::all_items( const std::function<bool( cons
 {
     std::unordered_set<item_location> ret;
 
-    if( flags & Access_Inventory )  {
+    if( flags & Access_Inventory ) {
         for( item_location &it : who.all_items_loc() ) {
             if( filter( *it ) ) {
                 // NOTE: No need to recursively check here, all_items_loc() already did that.
@@ -77,23 +77,23 @@ std::unordered_set<item_location> map::all_items( const std::function<bool( cons
         }
     }
 
-    if( flags & Access_Map_All )  {
+    if( flags & Access_Map_All ) {
         for( int i = -OVERMAP_DEPTH; i <= OVERMAP_HEIGHT; i++ ) {
             for( const tripoint_bub_ms &pt : points_on_zlevel( i ) ) {
                 collect_map_tile_items( *this, pt, filter, ret );
             }
         }
-    } else if( flags & Access_Map_Current_Z )  {
+    } else if( flags & Access_Map_Current_Z ) {
         for( const tripoint_bub_ms &pt : points_on_zlevel( who.posz() ) ) {
             collect_map_tile_items( *this, pt, filter, ret );
         }
-    } else if( flags & Access_Map_Around )  {
+    } else if( flags & Access_Map_Around ) {
         for( const tripoint_bub_ms &pt : points_in_radius( who.pos_bub(), pickup_range ) ) {
             collect_map_tile_items( *this, pt, filter, ret );
         }
     }
 
-    if( flags & Access_Vehicle )  {
+    if( flags & Access_Vehicle ) {
         for( wrapped_vehicle &v : get_vehicles() ) {
             vehicle *veh = v.v;
             if( !veh ) {
@@ -319,8 +319,8 @@ int ccb::domains::maps::unload_furniture_item( map &map_self,  item_location sou
 }
 
 
-int ccb::domains::maps::unload_furniture_item( map &map_self,  const tripoint_bub_ms &destination, item_location source,
-                                item portion, Character &who, item_location *placed )
+int ccb::domains::maps::unload_furniture_item( map &map_self,  const tripoint_bub_ms &destination,
+        const item_location &source, item portion, Character &who, item_location *placed )
 {
     if( !source || source.where() != item_location::type::map || source.has_parent() ||
         !map_self.has_loaded_submap( destination ) || !map_self.inbounds( source.pos_abs() ) ) {

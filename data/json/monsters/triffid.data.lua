@@ -51,7 +51,7 @@ ccb.content.define_monster {
     harvest = "biollante",
     dissect = "dissect_plant_sample_single",
     attacks = { { reference = "SPIT_SAP", cooldown = 2 } },
-    flags = { "NOHEAD", "IMMOBILE" },
+    flags = { "NOHEAD", "IMMOBILE", "NO_FUNG_DMG" },
     armor = { electric = 3 },
     death = { drops = { kind = "collection", groups = { { id = "biollante", weight = 8 } } } },
 }
@@ -77,7 +77,7 @@ ccb.content.define_monster {
     families = { "prof_intro_biology", "prof_wp_triffid_basic", "prof_wp_triffid_advanced" },
     harvest = "exempt",
     attacks = { { reference = "GROW_VINE", cooldown = 60 } },
-    flags = { "NOHEAD", "IMMOBILE" },
+    flags = { "NOHEAD", "IMMOBILE", "NO_FUNG_DMG" },
     armor = { bash = 8, electric = 2 },
     death = {
         outcome = {
@@ -108,7 +108,7 @@ ccb.content.define_monster {
     families = { "prof_intro_biology", "prof_wp_triffid_basic", "prof_wp_triffid_advanced" },
     harvest = "exempt",
     attacks = { { reference = "VINE", cooldown = 100 } },
-    flags = { "NOHEAD", "HARDTOSHOOT", "PLASTIC", "IMMOBILE" },
+    flags = { "NOHEAD", "HARDTOSHOOT", "PLASTIC", "IMMOBILE", "NO_FUNG_DMG" },
     armor = { bash = 2, electric = 1 },
     death = { outcome = { spell = { id = "death_kill_vines", hit_self = true }, corpse = "NO_CORPSE" } },
 }
@@ -136,7 +136,7 @@ ccb.content.define_monster {
     families = { "prof_intro_biology", "prof_wp_triffid_basic", "prof_wp_triffid_advanced" },
     harvest = "triffid_small",
     upgrade = { grow_at_age = 14, monster = "mon_triffid_young" },
-    flags = { "HEARS", "SMELLS", "HAS_MIND", "NOHEAD", "STUMBLES" },
+    flags = { "HEARS", "SMELLS", "HAS_MIND", "NOHEAD", "STUMBLES", "NO_FUNG_DMG" },
     armor = { electric = 1 },
 }
 
@@ -166,7 +166,7 @@ ccb.content.define_monster {
     upgrade = { grow_at_age = 14, monster = "mon_triffid" },
     attacks = { { reference = "TRIFFID_GROWTH", cooldown = 28800 } },
     fungalize_into = "mon_fungaloid",
-    flags = { "HEARS", "SMELLS", "HAS_MIND", "NOHEAD", "PARALYZEVENOM" },
+    flags = { "HEARS", "SMELLS", "HAS_MIND", "NOHEAD", "PARALYZEVENOM", "NO_FUNG_DMG" },
     armor = { electric = 2 },
 }
 
@@ -195,7 +195,7 @@ ccb.content.define_monster {
     harvest = "triffid_paralytic",
     dissect = "dissect_plant_sample_single",
     fungalize_into = "mon_fungaloid",
-    flags = { "SEES", "SMELLS", "HAS_MIND", "BASHES", "GROUP_BASH", "NOHEAD", "PARALYZEVENOM" },
+    flags = { "SEES", "SMELLS", "HAS_MIND", "BASHES", "GROUP_BASH", "NOHEAD", "PARALYZEVENOM", "NO_FUNG_DMG" },
     armor = { bash = 10, cut = 4, bullet = 3, electric = 2 },
 }
 
@@ -225,7 +225,7 @@ ccb.content.define_monster {
     dissect = "dissect_plant_sample_small",
     attacks = { { reference = "GROWPLANTS", cooldown = 20 } },
     fungalize_into = "mon_fungaloid",
-    flags = { "HEARS", "SMELLS", "HAS_MIND", "BASHES", "NOHEAD", "PARALYZEVENOM" },
+    flags = { "HEARS", "SMELLS", "HAS_MIND", "BASHES", "NOHEAD", "PARALYZEVENOM", "NO_FUNG_DMG" },
     armor = { bash = 12, cut = 8, bullet = 6, electric = 4 },
 }
 
@@ -256,7 +256,7 @@ ccb.content.define_monster {
     families = { "prof_intro_biology", "prof_wp_triffid_basic", "prof_wp_triffid_advanced" },
     harvest = "triffid_small",
     dissect = "dissect_plant_sample_single",
-    flags = { "HEARS", "GOODHEARING", "NOHEAD", "HARDTOSHOOT", "GRABS", "PLASTIC", "WATER_CAMOUFLAGE" },
+    flags = { "HEARS", "GOODHEARING", "NOHEAD", "HARDTOSHOOT", "GRABS", "PLASTIC", "WATER_CAMOUFLAGE", "NO_FUNG_DMG" },
     armor = { bash = 18, electric = 3 },
 }
 
@@ -287,7 +287,7 @@ ccb.content.define_monster {
     dissect = "dissect_plant_sample_single",
     attack_effects = { { id = "paralyzepoison", intensity = { 3, 6 }, duration = { 20, 60 } } },
     attacks = { { reference = "PARA_STING", cooldown = 10 } },
-    flags = { "HEARS", "SMELLS", "NOHEAD", "CAN_DIG" },
+    flags = { "HEARS", "SMELLS", "NOHEAD", "CAN_DIG", "NO_FUNG_DMG" },
     armor = { bash = 4, cut = 6, bullet = 5, electric = 3 },
     death = { drops = { kind = "collection", groups = { { id = "fungal_sting", weight = 80 } } } },
 }
@@ -316,7 +316,7 @@ ccb.content.define_monster {
     harvest = "triffid_paralytic",
     dissect = "dissect_plant_sample_small",
     attacks = { { reference = "SPIT_SAP", cooldown = 3 }, { reference = "PARA_STING", cooldown = 12 } },
-    flags = { "NOHEAD", "IMMOBILE" },
+    flags = { "NOHEAD", "IMMOBILE", "NO_FUNG_DMG" },
     armor = { electric = 1 },
 }
 
@@ -342,7 +342,7 @@ ccb.content.define_monster {
     harvest = "triffid_small",
     dissect = "dissect_plant_sample_huge",
     attacks = { { reference = "TRIFFID_HEARTBEAT", cooldown = 50 } },
-    flags = { "NOHEAD", "HAS_MIND", "IMMOBILE", "QUEEN" },
+    flags = { "NOHEAD", "HAS_MIND", "IMMOBILE", "QUEEN", "NO_FUNG_DMG" },
     armor = { bash = 12, cut = 16, bullet = 13, electric = 7 },
     death = { outcome = { spell = { id = "death_triffid_heart", hit_self = true } } },
 }

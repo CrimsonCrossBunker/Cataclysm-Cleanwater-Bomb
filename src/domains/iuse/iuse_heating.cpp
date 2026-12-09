@@ -348,7 +348,10 @@ heater find_heater( Character *p, item *it, bool force_use_it )
     bool pseudo_flag = false;
     int available_heater = 1;
     int heating_effect = 0;
-    item_location loc = item_location( *p, it );
+    item_location loc = locate_cutting_tool( *p, *it );
+    if( !loc ) {
+        loc = item_location( *p, it );
+    }
     tripoint_abs_ms vpt;
     if( it->has_flag( flag_PSEUDO ) && it->has_quality( qual_HOTPLATE ) ) {
         pseudo_flag = true;

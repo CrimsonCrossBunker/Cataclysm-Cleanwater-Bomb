@@ -961,3 +961,9 @@ content.upsert_ammunition_type(content.AmmunitionType {
     name = ccb.content.text("boomer bile"),
     default_item = "boomer_bile",
 })
+
+content.upsert_ammunition_type(content.AmmunitionType {
+    id = "khuunaofaai_payload_fungicide",
+    name = ccb.content.text("Khuunäöfaai fungicidal payload"),
+    default_item = "khuunaofaai_ammo_fungicidal",
+})

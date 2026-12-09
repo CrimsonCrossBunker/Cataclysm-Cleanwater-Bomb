@@ -181,7 +181,10 @@ std::optional<int> iuse::ebooksave( Character *p, item *it, const tripoint_bub_m
         p->add_msg_if_player( m_info, _( "You can't see to do that!" ) );
         return std::nullopt;
     }
-    item_location ereader = item_location( *p, it );
+    item_location ereader = locate_cutting_tool( *p, *it );
+    if( !ereader ) {
+        return std::nullopt;
+    }
     drop_locations to_scan;
     {
         std::set<itype_id> already_saved;
@@ -332,7 +335,11 @@ std::optional<int> iuse::binder_add_recipe( Character *p, item *binder, const tr
         return std::nullopt;
     }
 
-    bookbinder_copy_activity_actor act( item_location( *p, binder ), recipes[selected_idx]->ident() );
+    const item_location binder_loc = locate_cutting_tool( *p, *binder );
+    if( !binder_loc ) {
+        return std::nullopt;
+    }
+    bookbinder_copy_activity_actor act( binder_loc, recipes[selected_idx]->ident() );
     p->assign_activity( act );
 
     return std::nullopt;

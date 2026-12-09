@@ -42,7 +42,7 @@ local function show_insight(character)
 end
 
 local time_enemies = {
-    mon_tindalos = 50, mon_zombie_monochrome_3 = 50, mon_lieutenant_shadow = 50,
+    mon_tindalos = 50, mon_zombie_monochrome_3 = 50,
     mon_hound_tindalos = 10, mon_zombie_monochrome_2 = 10, mon_skeleton_master = 10, mon_boomer_monochrome = 10,
     mon_zombie_monochrome = 5, mon_zombie_master = 5, mon_zombie_necro_boomer = 5, mon_xe_unicorn = 5, mon_xe_unicorn_foal = 5,
 }

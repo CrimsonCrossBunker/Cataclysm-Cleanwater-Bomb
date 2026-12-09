@@ -83,6 +83,7 @@ ccb.content.define_monster {
     attacks = { { cooldown = 15, kind = "bite" } },
     fear_triggers = { "SOUND", "PLAYER_CLOSE" },
     flags = {
+        "HIBERNATES",
         "SEES",
         "SMELLS",
         "HEARS",
@@ -162,7 +163,7 @@ ccb.content.define_monster {
         { reference = "BROWSE", cooldown = 40 },
     },
     flags = {
-        "SEES", "HEARS", "SMELLS", "ANIMAL", "PATH_AVOID_DANGER", "WARM", "BASHES", "PUSH_MON",
+        "HIBERNATES", "SEES", "HEARS", "SMELLS", "ANIMAL", "PATH_AVOID_DANGER", "WARM", "BASHES", "PUSH_MON",
         "CORNERED_FIGHTER", "EATS",
     },
     armor = { bash = 12, cut = 12, bullet = 4, electric = 1 },
@@ -740,7 +741,7 @@ ccb.content.define_monster {
     dissect = "dissect_mouse_sample_single",
     families = { "prof_gross_anatomy", "prof_intro_biology", "prof_physiology" },
     fear_triggers = { "SOUND", "PLAYER_CLOSE" },
-    flags = { "SEES", "SMELLS", "HEARS", "WARM", "ANIMAL", "PATH_AVOID_DANGER", "SMALL_HIDER" },
+    flags = { "HIBERNATES", "SEES", "SMELLS", "HEARS", "WARM", "ANIMAL", "PATH_AVOID_DANGER", "SMALL_HIDER" },
 }
 
 -- Cougars can breed all year, but mainly do so between January and August, they can have between 1 to 6 kittens at a time.
@@ -1702,6 +1703,7 @@ ccb.content.define_monster {
     attacks = { { reference = "GRAZE", cooldown = 100 } },
     fear_triggers = { "SOUND", "PLAYER_CLOSE" },
     flags = {
+        "HIBERNATES",
         "SEES",
         "HEARS",
         "GOODHEARING",

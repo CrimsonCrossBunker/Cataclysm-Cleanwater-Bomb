@@ -96,117 +96,130 @@ static void apply_host_mutations( npc &host_npc, const JsonObject &jo )
     mp_log( "[cdda-mp] host_npc overlays after appearance: [" + ov_log + "]" );
 }
 
+static std::string compute_host_gear_signature( const JsonObject &jo,
+                                                const std::string &incoming_wielded )
+{
+    // Fingerprint: worn list + appearance array + wielded + weight.
+    std::string sig;
+    for( const JsonValue &wv : jo.get_array( "host_worn" ) ) {
+        JsonObject wo = wv.get_object();
+        wo.allow_omitted_members();
+        sig += wo.get_string( "typeid", wo.get_string( "t", "" ) ) + ',';
+    }
+    if( jo.has_array( "host_appearance" ) ) {
+        for( const JsonValue &av : jo.get_array( "host_appearance" ) ) {
+            JsonObject ao = av.get_object();
+            ao.allow_omitted_members();
+            sig += ao.get_string( "type", "" ) + ':' + ao.get_string( "id", "" )
+                   + '/' + ao.get_string( "var", "" ) + '|';
+        }
+    }
+    sig += '|' + incoming_wielded;
+    if( jo.has_int( "host_weight" ) ) {
+        sig += "|w" + std::to_string( jo.get_int( "host_weight" ) );
+    }
+    return sig;
+}
+
+static void apply_host_worn_items( ccb::sim::WorldRuntime &rt, npc &host_npc,
+                                   const JsonObject &jo )
+{
+    const auto *ops = rt.session_domain_ops();
+    if( ops != nullptr ) {
+        ops->clear_worn( host_npc );
+    }
+    std::string applied_log;
+    for( const JsonValue &wv : jo.get_array( "host_worn" ) ) {
+        JsonObject wo = wv.get_object();
+        wo.allow_omitted_members();
+        item worn_item;
+        try {
+            worn_item.deserialize( wo );
+        } catch( const JsonError &e ) {
+            const itype_id tid( wo.get_string( "t", "" ) );
+            if( tid.is_valid() ) {
+                worn_item = item( tid );
+                const std::string var = wo.get_string( "v", "" );
+                if( !var.empty() && ops != nullptr ) {
+                    ops->set_itype_variant( worn_item, var, host_npc.world() );
+                }
+            }
+            mp_log( std::string( "[cdda-mp] host_worn: parse fallback: " ) + e.what() );
+        }
+        if( !worn_item.typeId().is_empty() && worn_item.typeId().is_valid() ) {
+            applied_log += worn_item.typeId().str() + ' ';
+            host_npc.inventory_state().worn.wear_item( host_npc, worn_item,
+                                                       false, false, true, true );
+        }
+    }
+    mp_log( "[cdda-mp] host_worn applied: [" + applied_log + "]" );
+}
+
+static void apply_host_wielded_and_inv( npc &host_npc, const JsonObject &jo,
+                                        const std::string &incoming_wielded )
+{
+    // Apply or clear the host's wielded weapon (full object preferred).
+    bool applied_wielded_full = false;
+    if( jo.has_object( "host_wielded_obj" ) ) {
+        try {
+            JsonObject wo = jo.get_object( "host_wielded_obj" );
+            wo.allow_omitted_members();
+            item tmp;
+            tmp.deserialize( wo );
+            host_npc.set_wielded_item( tmp );
+            applied_wielded_full = true;
+            mp_log( "[cdda-mp] host_wielded applied(full): " + tmp.typeId().str()
+                    + " charges=" + std::to_string( tmp.charges )
+                    + " ammo=" + std::to_string( tmp.ammo_remaining() ) );
+        } catch( const JsonError &e ) {
+            mp_log( std::string( "[cdda-mp] host_wielded_obj parse error: " ) + e.what() );
+        }
+    }
+    if( !applied_wielded_full ) {
+        if( incoming_wielded.empty() ) {
+            host_npc.remove_weapon();
+        } else if( const itype_id wid( incoming_wielded ); wid.is_valid() ) {
+            host_npc.set_wielded_item( item( wid ) );
+            mp_log( "[cdda-mp] host_wielded applied: " + incoming_wielded );
+        }
+    }
+    // Rebuild the host NPC's main inventory from the serialized blob.
+    if( jo.has_array( "host_inv" ) ) {
+        try {
+            host_npc.inventory_state().inv->clear();
+            JsonArray inv_ja = jo.get_array( "host_inv" );
+            host_npc.inventory_state().inv->json_load_items( inv_ja );
+            mp_log( "[cdda-mp] host_inv applied: items=" +
+                    std::to_string( host_npc.inventory_state().inv->size() ) );
+        } catch( const JsonError &e ) {
+            mp_log( std::string( "[cdda-mp] host_inv rebuild error: " ) + e.what() );
+        }
+    }
+}
+
 void apply_host_appearance_and_gear( ccb::sim::WorldRuntime &rt, const JsonObject &jo )
 {
     jo.bind_world( &rt );
     world_session &session = *rt.multiplayer_session();
-    if( jo.has_array( "host_worn" ) ) {
-        // Fingerprint: worn list + appearance array raw string + wielded.
-        std::string sig;
-        for( const JsonValue &wv : jo.get_array( "host_worn" ) ) {
-            JsonObject wo = wv.get_object();
-            wo.allow_omitted_members();
-            sig += wo.get_string( "typeid", wo.get_string( "t", "" ) ) + ',';
-        }
+    if( jo.has_array( "host_worn" ) && session.client_host_spawned ) {
         std::string incoming_wielded;
         jo.read( "host_wielded", incoming_wielded );
-        // Include the full appearance JSON in sig so any sub-field change triggers redress.
-        if( jo.has_array( "host_appearance" ) ) {
-            for( const JsonValue &av : jo.get_array( "host_appearance" ) ) {
-                JsonObject ao = av.get_object();
-                ao.allow_omitted_members();
-                sig += ao.get_string( "type", "" ) + ':' + ao.get_string( "id", "" )
-                       + '/' + ao.get_string( "var", "" ) + '|';
-            }
-        }
-        sig += '|' + incoming_wielded;
-        if( jo.has_int( "host_weight" ) ) {
-            sig += "|w" + std::to_string( jo.get_int( "host_weight" ) );
-        }
-
-        if( sig != session.replication.client.client_host_worn_sig &&
-            session.client_host_spawned ) {
+        const std::string sig = compute_host_gear_signature( jo, incoming_wielded );
+        if( sig != session.replication.client.client_host_worn_sig ) {
             mp_apply_step _dress( rt, "dress-host-npc" );
             session.replication.client.client_host_worn_sig = sig;
-            npc *host_npc = mp_host_view_actor( rt );
-            if( host_npc ) {
-                const auto *ops = rt.session_domain_ops();
-                if( jo.has_bool( "host_male" ) ) {
-                    host_npc->identity().male = jo.get_bool( "host_male" );
-                }
-                if( ops != nullptr ) {
-                    ops->clear_worn( *host_npc );
-                }
-                std::string applied_log;
-                for( const JsonValue &wv : jo.get_array( "host_worn" ) ) {
-                    JsonObject wo = wv.get_object();
-                    wo.allow_omitted_members();
-                    item worn_item;
-                    try {
-                        worn_item.deserialize( wo );
-                    } catch( const JsonError &e ) {
-                        const itype_id tid( wo.get_string( "t", "" ) );
-                        if( tid.is_valid() ) {
-                            worn_item = item( tid );
-                            const std::string var = wo.get_string( "v", "" );
-                            if( !var.empty() && ops != nullptr ) {
-                                ops->set_itype_variant( worn_item, var, host_npc->world() );
-                            }
-                        }
-                        mp_log( std::string( "[cdda-mp] host_worn: parse fallback: " )
-                                + e.what() );
-                    }
-                    if( !worn_item.typeId().is_empty() && worn_item.typeId().is_valid() ) {
-                        applied_log += worn_item.typeId().str() + ' ';
-                        host_npc->inventory_state().worn.wear_item( *host_npc, worn_item,
-                                                  false, false, true, true );
-                    }
-                }
-                mp_log( "[cdda-mp] host_worn applied: [" + applied_log + "]" );
+            if( npc *host_npc = mp_host_view_actor( rt ) ) {
+                apply_host_worn_items( rt, *host_npc, jo );
                 apply_host_mutations( *host_npc, jo );
-                // Apply or clear the host's wielded weapon (full object preferred).
-                bool applied_wielded_full = false;
-                if( jo.has_object( "host_wielded_obj" ) ) {
-                    try {
-                        JsonObject wo = jo.get_object( "host_wielded_obj" );
-                        wo.allow_omitted_members();
-                        item tmp;
-                        tmp.deserialize( wo );
-                        host_npc->set_wielded_item( tmp );
-                        applied_wielded_full = true;
-                        mp_log( "[cdda-mp] host_wielded applied(full): " + tmp.typeId().str()
-                                + " charges=" + std::to_string( tmp.charges )
-                                + " ammo=" + std::to_string( tmp.ammo_remaining() ) );
-                    } catch( const JsonError &e ) {
-                        mp_log( std::string( "[cdda-mp] host_wielded_obj parse error: " )
-                                + e.what() );
-                    }
-                }
-                if( !applied_wielded_full ) {
-                    if( incoming_wielded.empty() ) {
-                        host_npc->remove_weapon();
-                    } else {
-                        const itype_id wid( incoming_wielded );
-                        if( wid.is_valid() ) {
-                            host_npc->set_wielded_item( item( wid ) );
-                            mp_log( "[cdda-mp] host_wielded applied: " + incoming_wielded );
-                        }
-                    }
-                }
-                // Rebuild the host NPC's main inventory from the serialized blob.
-                if( jo.has_array( "host_inv" ) ) {
-                    try {
-                        host_npc->inventory_state().inv->clear();
-                        JsonArray inv_ja = jo.get_array( "host_inv" );
-                        host_npc->inventory_state().inv->json_load_items( inv_ja );
-                        mp_log( "[cdda-mp] host_inv applied: items=" +
-                                std::to_string( host_npc->inventory_state().inv->size() ) );
-                    } catch( const JsonError &e ) {
-                        mp_log( std::string( "[cdda-mp] host_inv rebuild error: " )
-                                + e.what() );
-                    }
-                }
+                apply_host_wielded_and_inv( *host_npc, jo, incoming_wielded );
             }
+        }
+    }
+    if( jo.has_bool( "host_male" ) && session.client_host_spawned ) {
+        if( npc *host_npc = mp_host_view_actor( rt ) ) {
+            const bool notify = session.replication.client.client_host_gender_initialized;
+            session.replication.client.client_host_gender_initialized = true;
+            host_npc->set_gender( jo.get_bool( "host_male" ), notify );
         }
     }
 }

@@ -2,7 +2,10 @@
 #include "sim/world/world_runtime.h"
 #include "domains/missions/mission.h"
 
-static std::map<string_id<npc_template>, npc_template> npc_templates;
+namespace
+{
+std::map<string_id<npc_template>, npc_template> npc_templates;
+} // namespace
 
 std::map<npc_template_id, npc_template> &npc_template::get_npc_templates()
 {
@@ -275,11 +278,23 @@ void npc::load_npc_template( const string_id<npc_template> &ident )
 
     idz = ident;
     myclass = npc_class_id( tguy.myclass );
-    randomize( myclass, ident );
-    if( tem.gender_override != npc_template::gender::random ) {
-        identity_.male = tem.gender_override == npc_template::gender::male;
+    if( !getID().is_valid() ) {
+        if( ccb::sim::WorldRuntime *const rt = world() ) {
+            ccb::domains::character::setID( *this, ccb::domains::game::assign_npc_id( *rt ) );
+        }
     }
-    identity_.name = SNIPPET.expand( identity_.male ? "<male_full_name>" : "<female_full_name>",
+    const character_action_guard lifetime( *this );
+    randomize( myclass, ident );
+    if( !lifetime.get() ) {
+        return;
+    }
+    if( tem.gender_override != npc_template::gender::random ) {
+        set_gender( tem.gender_override == npc_template::gender::male );
+        if( !lifetime.get() ) {
+            return;
+        }
+    }
+    identity_.name = SNIPPET.expand( get_gender() ? "<male_full_name>" : "<female_full_name>",
                                      world() );
     if( !tem.name_unique.empty() ) {
         identity_.name = tem.name_unique.translated();

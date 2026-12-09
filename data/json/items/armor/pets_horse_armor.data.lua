@@ -187,6 +187,20 @@ ccb.content.define_item {
     pet_armor = { thickness = 6 },
 }
 
+ccb.content.define_item {
+    id = "padded_armor_horse",
+    copy_from = "horse_armor",
+    name = ccb.content.text("padded horse barding"),
+    description = ccb.content.text("A quilted cloth covering with leather straps, fitted to protect a horse from bites and glancing blows.  It offers little protection against powerful attacks."),
+    color = "light_gray",
+    price = "120 USD",
+    survival_price = "25 USD",
+    materials = { "cotton", "leather" },
+    mass = "8 kg",
+    volume = "20 L",
+    pet_armor = { thickness = 4 },
+}
+
 -- each 15 L bag is ~ 60 x 25 x 10 cm
 ccb.content.define_item {
     id = "saddlebag",

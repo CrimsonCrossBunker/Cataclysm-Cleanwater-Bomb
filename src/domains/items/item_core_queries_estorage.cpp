@@ -612,3 +612,14 @@ void ccb::domains::items::clear_itype_variant( item &item_self )
 {
     item_self.runtime_state()._itype_variant = nullptr;
 }
+
+std::optional<color_grading_mask> item::get_color_grading_mask() const
+{
+    return runtime_state_.color_grading_override ? runtime_state_.color_grading_override :
+           type->color_grading;
+}
+
+void item::set_color_grading_mask( const std::optional<color_grading_mask> &mask )
+{
+    runtime_state_.color_grading_override = mask;
+}

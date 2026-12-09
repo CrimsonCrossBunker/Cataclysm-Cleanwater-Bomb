@@ -51,7 +51,7 @@ ccb.content.define_monster {
     harvest = "triffid_paralytic",
     dissect = "dissect_plant_sample_single",
     fungalize_into = "mon_fungaloid",
-    flags = { "SEES", "HAS_MIND", "SMELLS", "BASHES", "GROUP_BASH", "NOHEAD", "PARALYZEVENOM" },
+    flags = { "SEES", "HAS_MIND", "SMELLS", "BASHES", "GROUP_BASH", "NOHEAD", "PARALYZEVENOM", "NO_FUNG_DMG" },
     armor = { bash = 10, cut = 4, bullet = 3, electric = 2 },
     death = {
         drops = { kind = "collection", items = { { item = "triffid_spellbook", probability = 25 } } },
@@ -116,7 +116,7 @@ ccb.content.define_monster {
     emissions = { { id = "emit_pollen_stream", delay = "3 s" } },
     dissect = "dissect_plant_sample_single",
     fungalize_into = "mon_fungaloid",
-    flags = { "SEES", "SMELLS", "HAS_MIND", "BASHES", "GROUP_BASH", "NOHEAD", "PARALYZEVENOM" },
+    flags = { "SEES", "SMELLS", "HAS_MIND", "BASHES", "GROUP_BASH", "NOHEAD", "PARALYZEVENOM", "NO_FUNG_DMG" },
     armor = { bash = 10, cut = 4, bullet = 3, electric = 2 },
     death = {
         drops = { kind = "collection", items = { { item = "triffid_spellbook", probability = 25 } } },

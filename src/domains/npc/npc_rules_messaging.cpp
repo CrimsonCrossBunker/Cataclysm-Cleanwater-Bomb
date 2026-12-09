@@ -66,14 +66,14 @@ void npc::say( const std::string &line, const sounds::sound_t spriority ) const
     if( spriority == sounds::sound_t::order || spriority == sounds::sound_t::alert ) {
         sounds::sound( world(), pos_bub(), ccb::domains::character::get_shout_volume( *this ), spriority,
                        sound, false, "speech",
-                       identity_.male ? "NPC_m" : "NPC_f" );
+                       get_gender() ? "NPC_m" : "NPC_f" );
     } else {
         // Always shouting when in danger or short time since being in danger
         sounds::sound( world(), pos_bub(), danger_assessment() > NPC_DANGER_VERY_LOW ?
                        ccb::domains::character::get_shout_volume( *this ) : indoor_voice(),
                        sounds::sound_t::speech,
                        sound, false, "speech",
-                       identity_.male ? "NPC_m_loud" : "NPC_f_loud" );
+                       get_gender() ? "NPC_m_loud" : "NPC_f_loud" );
     }
 }
 

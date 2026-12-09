@@ -89,10 +89,15 @@
 
 #include "domains/iuse/iuse_internal.h"
 #include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_mutations_ops.h"
 #include "domains/items/item_armor_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
+#include "domains/items/item_reload.h"
+#include "domains/iuse/iuse_actor_transform_tools.h"
+#include "domains/vehicles/vehicle_selector.h"
 #include "sim/world/world_runtime.h"
 #include "domains/character/character.h"
 #include "domains/character/player_control.h"
@@ -606,9 +611,148 @@ std::optional<int> iuse::change_outfit( Character *p, item *it, const tripoint_b
         return std::nullopt;
     }
 
-    p->assign_activity( outfit_swap_actor( item_location{*p, it} ) );
+    const item_location outfit_loc = form_loc_recursive<Character>( *p, *it );
+    if( !outfit_loc ) {
+        return std::nullopt;
+    }
+    p->assign_activity( outfit_swap_actor( outfit_loc ) );
 
     // Deleting the item we activated is handled in outfit_swap_actor::finish
     return std::nullopt;
+}
+
+ret_val<void> iuse::can_attach_toolmod( const item_location &mod, const item *tool )
+{
+    if( !mod || !ccb::domains::items::is_toolmod( *mod ) ) {
+        return ret_val<void>::make_failure( _( "That tool modification is no longer available." ) );
+    }
+
+    bool installed = false;
+    if( mod.has_parent() ) {
+        const item_pocket *pocket = ccb::domains::items::contained_where( *mod.parent_item(), *mod );
+        installed = pocket && pocket->is_type( pocket_type::MOD );
+    }
+    if( !installed ) {
+        const auto find_mod = [&mod]( item * candidate, item * ) {
+            for( const item *attached : candidate->get_contents().all_items_top( pocket_type::MOD ) ) {
+                if( attached == mod.get_item() ) {
+                    return VisitResponse::ABORT;
+                }
+            }
+            return VisitResponse::NEXT;
+        };
+        if( Character *carrier = mod.carrier() ) {
+            installed = carrier->visit_items( find_mod ) == VisitResponse::ABORT;
+        } else if( const vehicle_cursor *cursor = mod.veh_cursor() ) {
+            installed = cursor->visit_items( find_mod ) == VisitResponse::ABORT;
+        } else if( mod.where_recursive() == item_location::type::map ) {
+            installed = map_cursor( mod.world(), mod.pos_abs() ).visit_items( find_mod ) == VisitResponse::ABORT;
+        }
+    }
+    if( installed ) {
+        return ret_val<void>::make_failure(
+                   _( "You must remove this modification from its tool before installing it elsewhere." ) );
+    }
+    if( !tool ) {
+        return ret_val<void>::make_success();
+    }
+    if( tool == mod.get_item() || !tool->is_tool() ) {
+        return ret_val<void>::make_failure( _( "You can only install this modification on a tool." ) );
+    }
+    if( ( mod->has_flag( flag_USE_UPS ) || mod->has_flag( flag_USES_BIONIC_POWER ) ) &&
+        ( tool->has_flag( flag_IS_UPS ) || tool->has_flag( flag_USE_UPS ) ||
+          tool->has_flag( flag_USES_BIONIC_POWER ) ) ) {
+        return ret_val<void>::make_failure( _( "This tool already uses an external power supply." ) );
+    }
+    if( !ccb::domains::items::toolmods( *tool ).empty() ) {
+        return ret_val<void>::make_failure( _( "This tool is already modified." ) );
+    }
+    if( ccb::domains::items::magazine_current( *tool ) ) {
+        return ret_val<void>::make_failure(
+                   _( "Remove the battery before installing a tool modification." ) );
+    }
+    if( tool->has_flag( flag_INTEGRATED ) ) {
+        return ret_val<void>::make_failure( _( "You can't modify an integrated tool." ) );
+    }
+    for( const ammotype &ammo : mod->type->mod->acceptable_ammo ) {
+        if( tool->type->tool->ammo_id.count( ammo ) ) {
+            return ret_val<void>::make_success();
+        }
+    }
+    return ret_val<void>::make_failure( _( "This modification is incompatible with the tool." ) );
+}
+
+std::optional<int> iuse::toolmod_attach( Character *p, item *it, const tripoint_bub_ms & )
+{
+    if( !it || !ccb::domains::items::is_toolmod( *(it) ) ) {
+        debugmsg( "tried to attach non-toolmod" );
+        return std::nullopt;
+    }
+
+    if( !p ) {
+        return std::nullopt;
+    }
+
+    item_location mod = form_loc_recursive( *p, *it );
+    if( !mod ) {
+        return std::nullopt;
+    }
+    const ret_val<void> source_check = can_attach_toolmod( mod );
+    if( !source_check.success() ) {
+        p->add_msg_if_player( m_info, "%s", source_check.str() );
+        return std::nullopt;
+    }
+    auto filter = [&mod]( const item & candidate ) {
+        return can_attach_toolmod( mod, &candidate ).success();
+    };
+
+    item_location loc;
+    {
+        map &here = target_map( p );
+        std::vector<item_location> candidates;
+        std::vector<ccb::protocol::ChoiceOption> opts;
+        for( const item_location &cand : p->all_items_loc() ) {
+            if( cand && filter( *cand ) ) {
+                opts.push_back( { std::to_string( candidates.size() ), cand->tname(), true } );
+                candidates.push_back( cand );
+            }
+        }
+        for( const tripoint_bub_ms &pos : here.points_in_radius( p->pos_bub( here ), 1 ) ) {
+            for( item &map_it : here.i_at( pos ) ) {
+                if( filter( map_it ) ) {
+                    opts.push_back( { std::to_string( candidates.size() ), map_it.tname(), true } );
+                    candidates.emplace_back( map_cursor( here, pos ), &map_it );
+                }
+            }
+        }
+        if( candidates.empty() ) {
+            ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ), m_info,
+                                      _( "You don't have compatible tools." ) );
+            return std::nullopt;
+        }
+        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                here.world(),
+            ccb::protocol::ChoiceSpec::select_one(
+                "iuse::toolmod_attach", _( "Select tool to modify:" ), std::move( opts ) ) );
+        if( ans && !ans->cancelled && ans->selected_index && *ans->selected_index >= 0 &&
+            static_cast<std::size_t>( *ans->selected_index ) < candidates.size() ) {
+            loc = candidates[*ans->selected_index];
+        }
+    }
+
+    if( !loc ) {
+        ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ), m_info, _( "Never mind." ) );
+        return std::nullopt;
+    }
+
+    if( loc->ammo_remaining( ) ) {
+        if( !ccb::domains::character::unload( *(p), loc ) ) {
+            p->add_msg_if_player( m_info, _( "You cancel unloading the tool." ) );
+            return std::nullopt;
+        }
+    }
+
+    ccb::domains::character::toolmod_add( *(p), std::move( loc ), std::move( mod ) );
+    return 0;
 }
 

@@ -26,6 +26,7 @@ void creatures_content_transaction::impl::apply_monster_scalar_fields(
                 source.description.native() );
     set_option( "symbol", native.sym, source.symbol );
     set_option( "color", native.color, color_from_string( source.color, report_color_error::no ) );
+    set_option( "color_grading_mask", native.color_grading, source.color_grading );
     set_option( "looks_like", native.looks_like, source.looks_like );
     set_option( "body_type", native.bodytype, source.body_type );
     set_option( "default_faction", native.default_faction,

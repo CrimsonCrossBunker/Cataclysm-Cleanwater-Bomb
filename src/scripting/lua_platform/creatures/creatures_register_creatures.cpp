@@ -381,6 +381,45 @@ void register_monsters_control_and_count_functions(
     } );
 }
 
+void register_creature_color_grading_services(
+    sol::table &creatures,
+    const std::function<game_handle_runtime()> &current_runtime_generation,
+    const std::function<std::size_t()> &current_world_generation,
+    const std::function<void()> &require_read,
+    const std::function<void()> &require_write )
+{
+    creatures.set_function(
+        "get_color_grading_mask",
+        [current_runtime_generation, current_world_generation, require_read](
+    sol::this_state lua_state, const game_handle & handle ) {
+        require_read();
+        sol::state_view state( lua_state );
+        const native_handle_result<Creature> resolved = handle.resolve_creature(
+                    current_runtime_generation(), current_world_generation() );
+        if( !resolved ) {
+            return make_game_error_result( state, *resolved.error );
+        }
+        return make_game_value_result( state, color_grading_mask_to_lua(
+                                           state, resolved.value->get_color_grading_mask() ) );
+    } );
+    creatures.set_function(
+        "set_color_grading_mask",
+        [current_runtime_generation, current_world_generation, require_write](
+    sol::this_state lua_state, const game_handle & handle, const sol::object & mask ) {
+        require_write();
+        sol::state_view state( lua_state );
+        const native_handle_result<Creature> resolved = handle.resolve_creature(
+                    current_runtime_generation(), current_world_generation() );
+        if( !resolved ) {
+            return make_game_error_result( state, *resolved.error );
+        }
+        resolved.value->set_color_grading_mask( color_grading_mask_from_lua(
+                mask, "services.creatures.set_color_grading_mask" ) );
+        return make_game_value_result( state, color_grading_mask_to_lua(
+                                           state, resolved.value->get_color_grading_mask() ) );
+    } );
+}
+
 } // namespace
 
 void register_creatures_and_monsters_services(
@@ -394,6 +433,9 @@ void register_creatures_and_monsters_services(
     sol::table creatures = lua.create_table();
     register_creatures_query_functions(
         creatures, current_runtime_generation, current_world_generation, require_read );
+    register_creature_color_grading_services(
+        creatures, current_runtime_generation, current_world_generation,
+        require_read, require_write );
     register_creatures_predicate_and_health_functions(
         creatures, current_runtime_generation, current_world_generation,
         require_read, require_write );

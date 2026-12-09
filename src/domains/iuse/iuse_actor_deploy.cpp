@@ -423,7 +423,7 @@ static ret_val<tripoint_bub_ms> check_deploy_square( Character *p, item &it,
             if( world == nullptr ) {
                 throw std::logic_error( "deploy_furn_check requires active world runtime" );
             }
-            if( world->u().crafting_inventory().has_quality( qual_MOP ) ) {
+            if( p->crafting_inventory().has_quality( qual_MOP ) ) {
                 ccb::domains::maps::mop_spills( *( here ),  pnt );
                 p->add_msg_if_player( m_info, _( "You mopped up the spill with a nearby mop when deploying a %s." ),
                                       it.tname() );

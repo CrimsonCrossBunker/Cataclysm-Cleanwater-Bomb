@@ -2757,7 +2757,6 @@ do
     part:sub_part("paw_broad_palm_l")
     part:sub_part("paw_broad_back_l")
     part:sub_part("paw_broad_fingers_l")
-    part:flag("HANDS_CANNOT_USE_FIREARMS")
     part:technique("TECH_BROAD_PAW_PUNCH")
     part:technique("TECH_BROAD_PAW_PUNCH_WITH_CLAWS")
     part:technique("TECH_BROAD_PAW_CLAW")
@@ -2848,7 +2847,6 @@ do
     part:sub_part("paw_palm_l")
     part:sub_part("paw_back_l")
     part:sub_part("paw_fingers_l")
-    part:flag("HANDS_CANNOT_USE_FIREARMS")
     part:technique("TECH_PAW_PUNCH")
     part:technique("TECH_PAW_PUNCH_WITH_CLAWS")
     part:technique("TECH_PAW_CLAW")
@@ -4201,7 +4199,7 @@ do
         encumbrance_threshold = 6,
         bmi_encumbrance_threshold = 7,
         bmi_encumbrance_scalar = 0.5,
-        main_part = "leg_crab_rear_l",
+        main_part = "leg_crab_rear_r",
         opposite = "leg_crab_rear_l",
         side = "right",
         fire_warmth_c = 0.15,
@@ -4977,7 +4975,7 @@ do
         encumbrance_threshold = 5,
         bmi_encumbrance_threshold = 20,
         bmi_encumbrance_scalar = 0.15,
-        main_part = "leg_r",
+        main_part = "leg_l",
         opposite = "hoof_r",
         side = "left",
         fire_warmth_c = 0.6,
@@ -5126,7 +5124,7 @@ do
         technique_encumbrance_limit = 40,
         bmi_encumbrance_threshold = 20,
         bmi_encumbrance_scalar = 0.15,
-        main_part = "leg_l",
+        main_part = "leg_r",
         opposite = "avian_talon_l",
         side = "right",
         fire_warmth_c = 0.6,
@@ -5214,7 +5212,7 @@ do
         technique_encumbrance_limit = 40,
         bmi_encumbrance_threshold = 20,
         bmi_encumbrance_scalar = 0.15,
-        main_part = "leg_l",
+        main_part = "leg_r",
         opposite = "animal_paw_l",
         side = "right",
         fire_warmth_c = 0.6,

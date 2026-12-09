@@ -270,7 +270,7 @@ void sfx::do_player_death_hurt( const Character &target, bool death )
     const bool indoors = !is_creature_outside( player_character );
     const bool night = is_night( rt, now );
     int heard_volume = get_heard_volume( &rt, target.pos_bub() );
-    const bool male = target.identity().male;
+    const bool male = target.get_gender();
     if( !male && !death ) {
         play_variant_sound( "deal_damage", "hurt_f", seas_str, indoors, night, heard_volume );
     } else if( male && !death ) {
@@ -365,51 +365,28 @@ void sfx::do_low_stamina_sfx( const ccb::sim::WorldRuntime *const world )
     /*15: Stamina 75%
     16: Stamina 50%
     17: Stamina 25%*/
-    if( player_character.get_stamina() >= player_character.get_stamina_max() * .75 ) {
+    const double stamina_ratio = static_cast<double>( player_character.get_stamina() ) /
+                                 std::max( 1, player_character.get_stamina_max() );
+    if( stamina_ratio >= 0.75 ) {
         fade_audio_group( group::low_stamina, 2000 );
         return;
-    } else if( player_character.get_stamina() <= player_character.get_stamina_max() * .74 &&
-               player_character.get_stamina() >= player_character.get_stamina_max() * .5 &&
-               player_character.identity().male && !is_channel_playing( channel::stamina_75 ) ) {
+    }
+    const bool is_male = player_character.get_gender();
+    const char *variant = nullptr;
+    sfx::channel chan = channel::stamina_75;
+    if( stamina_ratio <= 0.74 && stamina_ratio >= 0.5 ) {
+        variant = is_male ? "fatigue_m_low" : "fatigue_f_low";
+        chan = channel::stamina_75;
+    } else if( stamina_ratio <= 0.49 && stamina_ratio >= 0.25 ) {
+        variant = is_male ? "fatigue_m_med" : "fatigue_f_med";
+        chan = channel::stamina_50;
+    } else if( stamina_ratio <= 0.24 && player_character.get_stamina() >= 0 ) {
+        variant = is_male ? "fatigue_m_high" : "fatigue_f_high";
+        chan = channel::stamina_35;
+    }
+    if( variant != nullptr && !is_channel_playing( chan ) ) {
         fade_audio_group( group::low_stamina, 1000 );
-        play_ambient_variant_sound( "plmove", "fatigue_m_low", seas_str, indoors,
-                                    night, 100, channel::stamina_75, 1000 );
-        return;
-    } else if( player_character.get_stamina() <= player_character.get_stamina_max() * .49 &&
-               player_character.get_stamina() >= player_character.get_stamina_max() * .25 &&
-               player_character.identity().male && !is_channel_playing( channel::stamina_50 ) ) {
-        fade_audio_group( group::low_stamina, 1000 );
-        play_ambient_variant_sound( "plmove", "fatigue_m_med", seas_str, indoors,
-                                    night, 100, channel::stamina_50, 1000 );
-        return;
-    } else if( player_character.get_stamina() <= player_character.get_stamina_max() * .24 &&
-               player_character.get_stamina() >= 0 && player_character.identity().male &&
-               !is_channel_playing( channel::stamina_35 ) ) {
-        fade_audio_group( group::low_stamina, 1000 );
-        play_ambient_variant_sound( "plmove", "fatigue_m_high", seas_str, indoors,
-                                    night, 100, channel::stamina_35, 1000 );
-        return;
-    } else if( player_character.get_stamina() <= player_character.get_stamina_max() * .74 &&
-               player_character.get_stamina() >= player_character.get_stamina_max() * .5 &&
-               !player_character.identity().male && !is_channel_playing( channel::stamina_75 ) ) {
-        fade_audio_group( group::low_stamina, 1000 );
-        play_ambient_variant_sound( "plmove", "fatigue_f_low", seas_str, indoors,
-                                    night, 100, channel::stamina_75, 1000 );
-        return;
-    } else if( player_character.get_stamina() <= player_character.get_stamina_max() * .49 &&
-               player_character.get_stamina() >= player_character.get_stamina_max() * .25 &&
-               !player_character.identity().male && !is_channel_playing( channel::stamina_50 ) ) {
-        fade_audio_group( group::low_stamina, 1000 );
-        play_ambient_variant_sound( "plmove", "fatigue_f_med", seas_str, indoors,
-                                    night, 100, channel::stamina_50, 1000 );
-        return;
-    } else if( player_character.get_stamina() <= player_character.get_stamina_max() * .24 &&
-               player_character.get_stamina() >= 0 && !player_character.identity().male &&
-               !is_channel_playing( channel::stamina_35 ) ) {
-        fade_audio_group( group::low_stamina, 1000 );
-        play_ambient_variant_sound( "plmove", "fatigue_f_high", seas_str, indoors,
-                                    night, 100, channel::stamina_35, 1000 );
-        return;
+        play_ambient_variant_sound( "plmove", variant, seas_str, indoors, night, 100, chan, 1000 );
     }
 }
 

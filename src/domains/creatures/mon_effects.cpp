@@ -41,6 +41,8 @@ static const efftype_id effect_spooked_recent( "spooked_recent" );
 static const efftype_id effect_tied( "tied" );
 static const efftype_id effect_webbed( "webbed" );
 static const efftype_id effect_worked_on( "worked_on" );
+static const efftype_id effect_weather_cold( "weather_cold" );
+static const efftype_id effect_weather_torpor( "weather_torpor" );
 static const flag_id json_flag_CANNOT_MOVE( "CANNOT_MOVE" );
 static const flag_id json_flag_GRAB( "GRAB" );
 static const flag_id json_flag_GRAB_FILTER( "GRAB_FILTER" );
@@ -57,6 +59,7 @@ static const species_id species_FISH( "FISH" );
 static const species_id species_FUNGUS( "FUNGUS" );
 static const species_id species_MOLLUSK( "MOLLUSK" );
 static const species_id species_ROBOT( "ROBOT" );
+static const species_id species_ZOMBIE( "ZOMBIE" );
 
 bool monster::movement_impaired()
 {
@@ -282,19 +285,62 @@ std::string monster::get_effect_status() const
     return enumerate_as_string( effect_status );
 }
 
+namespace
+{
+void handle_monster_cold_cough( const monster &self, map *const here,
+                                ccb::sim::WorldRuntime *const effect_rt, const bool is_flu )
+{
+    if( effect_rt != nullptr && here != nullptr &&
+        calendar::once_every( effect_rt,
+                              time_duration::from_seconds( ccb::sim::random::range( effect_rt, 30, 300 ) ) ) &&
+        ccb::sim::random::chance( effect_rt, 2 ) ) {
+        sounds::sound( effect_rt, self.pos_bub( *here ), 4, sounds::sound_t::speech, _( "a hacking cough." ),
+                       false, "misc", "cough" );
+    }
+    if( effect_rt != nullptr && here != nullptr && effect_rt->primary_character() != nullptr ) {
+        Character &you = effect_rt->player(); // No NPCs for now.
+        if( rl_dist( self.pos_bub( *here ), you.pos_bub( *here ) ) <= 1 ) {
+            ccb::domains::character::get_sick( you, is_flu );
+        }
+    }
+}
+
+void dispatch_monster_effect_lua_hooks( const monster &self, const effect &it,
+        ccb::sim::WorldRuntime *const effect_rt )
+{
+    if( effect_rt == nullptr ) {
+        return;
+    }
+    const std::string body_part =
+        it.get_bp() == bodypart_str_id::NULL_ID() ? std::string() : it.get_bp().id().str();
+    const ccb::sim::scripting::DomainCallbackArgs payload = {
+        { "monster", static_cast<const Creature *>( &self ) },
+        { "effect", ccb::sim::scripting::DomainCallbackId { "effect", it.get_id().str() } },
+        { "body_part", ccb::sim::scripting::DomainCallbackId { "body_part", body_part } },
+        { "intensity", std::int64_t { it.get_intensity() } }
+    };
+    if( it.has_flag( flag_EFFECT_LUA_ON_ADDED ) &&
+        ccb::sim::scripting::domain_script_port( effect_rt ).has_native_hook( "on_mon_effect_added" ) ) {
+        ccb::sim::scripting::domain_script_port( effect_rt ).dispatch_native_hook(
+            "on_mon_effect_added", payload );
+    }
+    if( it.has_flag( flag_EFFECT_LUA_ON_TICK ) &&
+        ccb::sim::scripting::domain_script_port( effect_rt ).has_native_hook( "on_mon_effect" ) ) {
+        ccb::sim::scripting::domain_script_port( effect_rt ).dispatch_native_hook(
+            "on_mon_effect", payload );
+    }
+}
+} // namespace
+
 void monster::process_one_effect( effect &it, bool is_new )
 {
     ccb::sim::WorldRuntime *const effect_rt = world();
     map *const here = ( effect_rt != nullptr && effect_rt->active_map_context() != nullptr ) ?
                       &effect_rt->current_map() : nullptr;
 
-    // Monsters don't get trait-based reduction, but they do get effect based reduction
-    bool reduced = resists_effect( it );
-    const auto get_effect = [&it, is_new]( const std::string & arg, bool reduced ) {
-        if( is_new ) {
-            return it.get_amount( arg, reduced );
-        }
-        return it.get_mod( arg, reduced );
+    const bool reduced = resists_effect( it );
+    const auto get_effect = [&it, is_new]( const std::string & arg, bool is_reduced ) {
+        return is_new ? it.get_amount( arg, is_reduced ) : it.get_mod( arg, is_reduced );
     };
 
     mod_speed_bonus( get_effect( "SPEED", reduced ) );
@@ -304,25 +350,18 @@ void monster::process_one_effect( effect &it, bool is_new )
     mod_cut_bonus( get_effect( "CUT", reduced ) );
     mod_size_bonus( get_effect( "SIZE", reduced ) );
 
-    int val = get_effect( "HURT", reduced );
-    if( val > 0 ) {
-        if( is_new || it.activated( calendar::now( effect_rt ), "HURT", val, reduced, 1 ) ) {
-            apply_damage( it.get_source().resolve_creature( effect_rt ), bodypart_id( "torso" ), val );
-        }
+    const int val = get_effect( "HURT", reduced );
+    if( val > 0 && ( is_new || it.activated( calendar::now( effect_rt ), "HURT", val, reduced, 1 ) ) ) {
+        apply_damage( it.get_source().resolve_creature( effect_rt ), bodypart_id( "torso" ), val );
     }
 
     const efftype_id &id = it.get_id();
-    // TODO: MATERIALS use fire resistance
     if( it.impairs_movement() ) {
         effect_cache[MOVEMENT_IMPAIRED] = true;
     } else if( id == effect_onfire ) {
-        int dam = 0;
-        if( made_of( material_veggy ) ) {
-            dam = ccb::sim::random::range( effect_rt, 10, 20 );
-        } else if( made_of( material_flesh ) || made_of( material_iflesh ) ) {
-            dam = ccb::sim::random::range( effect_rt, 5, 10 );
-        }
-
+        int dam = made_of( material_veggy ) ? ccb::sim::random::range( effect_rt, 10, 20 ) :
+                  ( made_of( material_flesh ) || made_of( material_iflesh ) ) ?
+                  ccb::sim::random::range( effect_rt, 5, 10 ) : 0;
         dam -= get_armor_type( damage_heat, bodypart_id( "torso" ) );
         if( dam > 0 ) {
             apply_damage( it.get_source().resolve_creature( effect_rt ), bodypart_id( "torso" ), dam );
@@ -340,45 +379,13 @@ void monster::process_one_effect( effect &it, bool is_new )
             bleed( *here );
         }
         if( id == effect_bleed ) {
-            // monsters are simplified so they just take damage from bleeding
             apply_damage( it.get_source().resolve_creature( effect_rt ), bodypart_id( "torso" ), 1 );
         }
-    } else if( id == effect_fake_common_cold ) {
-        if( effect_rt != nullptr && here != nullptr &&
-            calendar::once_every( effect_rt,
-                                  time_duration::from_seconds( ccb::sim::random::range( effect_rt, 30, 300 ) ) ) &&
-            ccb::sim::random::chance( effect_rt, 2 ) ) {
-            sounds::sound( effect_rt, pos_bub( *here ), 4, sounds::sound_t::speech, _( "a hacking cough." ),
-                           false, "misc", "cough" );
-        }
-
-        if( effect_rt != nullptr && here != nullptr && effect_rt->primary_character() != nullptr ) {
-            Character &you = effect_rt->player(); // No NPCs for now.
-            if( rl_dist( pos_bub( *here ), you.pos_bub( *here ) ) <= 1 ) {
-                ccb::domains::character::get_sick( you, false );
-            }
-        }
-    } else if( id == effect_fake_flu ) {
-        // Need to define the two separately because it's theoretically (and realistically) possible to have both flu and cold at once, both for players and monsters.
-        if( effect_rt != nullptr && here != nullptr &&
-            calendar::once_every( effect_rt,
-                                  time_duration::from_seconds( ccb::sim::random::range( effect_rt, 30, 300 ) ) ) &&
-            ccb::sim::random::chance( effect_rt, 2 ) ) {
-            sounds::sound( effect_rt, pos_bub( *here ), 4, sounds::sound_t::speech, _( "a hacking cough." ),
-                           false, "misc", "cough" );
-        }
-
-        if( effect_rt != nullptr && here != nullptr && effect_rt->primary_character() != nullptr ) {
-            Character &you = effect_rt->player(); // No NPCs for now.
-            if( rl_dist( pos_bub( *here ), you.pos_bub( *here ) ) <= 1 ) {
-                ccb::domains::character::get_sick( you, true );
-            }
-        }
+    } else if( id == effect_fake_common_cold || id == effect_fake_flu ) {
+        handle_monster_cold_cough( *this, here, effect_rt, id == effect_fake_flu );
     }
 
-    //Process enchantments that apply to monsters.
     enchantment_cache->clear();
-
     for( const auto &elem : *effects ) {
         for( const enchantment_id &ench_id : elem.first->enchantments ) {
             const enchantment &ench = ench_id.obj();
@@ -387,45 +394,11 @@ void monster::process_one_effect( effect &it, bool is_new )
             }
         }
     }
-    //Reset max speed
     set_speed_bonus( calculate_by_enchantment( get_speed_base(), enchant_vals::mod::SPEED,
             true ) - get_speed_base() );
 
-    if( !is_new ) {
-        return;
-    }
-    const std::string body_part =
-        it.get_bp() == bodypart_str_id::NULL_ID() ?
-        std::string() : it.get_bp().id().str();
-    const ccb::sim::scripting::DomainCallbackArgs payload = {
-        { "monster", static_cast<const Creature *>( this ) },
-        {
-            "effect", ccb::sim::scripting::DomainCallbackId {
-                "effect", it.get_id().str()
-            }
-        },
-        {
-            "body_part", ccb::sim::scripting::DomainCallbackId {
-                "body_part", body_part
-            }
-        },
-        { "intensity", std::int64_t { it.get_intensity() } }
-    };
-    if( effect_rt != nullptr ) {
-        const bool dispatch_added =
-            it.has_flag( flag_EFFECT_LUA_ON_ADDED ) &&
-            ccb::sim::scripting::domain_script_port( effect_rt ).has_native_hook( "on_mon_effect_added" );
-        const bool dispatch_tick =
-            it.has_flag( flag_EFFECT_LUA_ON_TICK ) &&
-            ccb::sim::scripting::domain_script_port( effect_rt ).has_native_hook( "on_mon_effect" );
-        if( dispatch_added ) {
-            ccb::sim::scripting::domain_script_port( effect_rt ).dispatch_native_hook(
-                "on_mon_effect_added", payload );
-        }
-        if( dispatch_tick ) {
-            ccb::sim::scripting::domain_script_port( effect_rt ).dispatch_native_hook(
-                "on_mon_effect", payload );
-        }
+    if( is_new ) {
+        dispatch_monster_effect_lua_hooks( *this, it, effect_rt );
     }
 }
 
@@ -529,6 +502,23 @@ void monster::process_effects()
     ccb::sim::WorldRuntime *const rt = world();
     map *const here = ( rt != nullptr && rt->active_map_context() != nullptr ) ?
                       &rt->current_map() : nullptr;
+    if( get_effect_int( effect_weather_cold ) == 1 ) {
+        mod_speed_bonus( -get_speed_base() / 4 );
+    }
+    if( get_effect_int( effect_weather_torpor ) == 1 ) {
+        mod_speed_bonus( -get_speed_base() / 2 );
+    }
+    if( here != nullptr && rt != nullptr && rt->weather() != nullptr &&
+        here->is_outside( pos_bub( *here ) ) && !is_likely_underwater( *here ) &&
+        ( in_species( species_ZOMBIE ) || has_flag( mon_flag_ANIMAL ) ) ) {
+        const weather_manager &weather = *rt->weather();
+        int penalty = static_cast<int>( weather.weather_id->precip ) * 2 +
+                      std::clamp( ( weather.windspeed - 20 ) / 3, 0, 12 );
+        if( is_warm() && !in_species( species_ZOMBIE ) ) {
+            penalty /= 2;
+        }
+        mod_speed_bonus( -get_speed_base() * penalty / 100 );
+    }
 
     struct lua_effect_tick {
         std::string effect;

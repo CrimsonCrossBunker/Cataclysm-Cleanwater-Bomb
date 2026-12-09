@@ -126,6 +126,7 @@ ccb.content.define_item {
             allowed_items = {
                 "exodii_khuunaofaai_mag_firework", "exodii_khuunaofaai_mag_incendiary",
                 "exodii_khuunaofaai_mag_corrosive", "exodii_khuunaofaai_mag_adhesive",
+                "exodii_khuunaofaai_mag_fungicidal",
             },
         },
     },
@@ -137,6 +138,7 @@ ccb.content.define_item {
             "khuunaofaai_payload_fire",
             "khuunaofaai_payload_acid",
             "khuunaofaai_payload_glue",
+            "khuunaofaai_payload_fungicide",
         },
     },
 }

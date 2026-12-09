@@ -237,7 +237,7 @@ end)
 content.add(content.Mutation {
     id = "PAWS",
     name = content.text("Paws"),
-    description = content.text("Your hands have fused into quasi-paws.  Fine manipulation is a challenge: permanent hand encumbrance of 10, difficulty with delicate craftwork, and your gloves don't fit.  But they handle water better and bear weight well, allowing you to move on all fours when crouching and unarmed."),
+    description = content.text("Your hands have fused into quasi-paws.  Fine manipulation is a challenge: permanent hand encumbrance of 10, difficulty with delicate craftwork, a harder time with firearms, and your gloves don't fit.  But they handle water better and bear weight well, allowing you to move on all fours when crouching and unarmed."),
     categories = { "LUPINE", "FELINE", "BEAST", "URSINE" },
     types = { "HANDS" },
     points = 0,
@@ -272,7 +272,7 @@ content.add(content.Mutation {
 content.add(content.Mutation {
     id = "PAWS_LARGE",
     name = content.text("Broad Paws"),
-    description = content.text("Your paws are much larger now.  Manual dexterity is difficult: you have a penalty to your grip and manipulation scores, serious problems crafting, and can't wear gloves.  In return, though, you can swim better and move on all fours when crouching and unarmed."),
+    description = content.text("Your paws are much larger now.  Manual dexterity is difficult: you have a penalty to your grip and manipulation scores, serious problems crafting, a much harder time with firearms, and can't wear gloves.  In return, though, you can swim better and move on all fours when crouching and unarmed."),
     categories = { "BEAST", "URSINE" },
     types = { "HANDS" },
     points = 0,
@@ -387,6 +387,8 @@ content.add(content.Mutation {
     :relationship("enchantment", "INLINE_ENCH_ANIMAL_FEET_4")
     :wet_protection("foot_l", 0, 10, 0)
     :wet_protection("foot_r", 0, 10, 0)
+    :wet_protection("animal_paw_l", 0, 10, 0)
+    :wet_protection("animal_paw_r", 0, 10, 0)
     :reflex({
         {
             handler = "reflex_animal_feet",

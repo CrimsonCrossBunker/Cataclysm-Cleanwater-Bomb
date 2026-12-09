@@ -114,7 +114,11 @@ void event_bus::send_with_talker( Creature *alpha, Creature *beta,
                                   const cata::event &e ) const
 {
     for( event_subscriber *s : subscribers ) {
-        s->notify( e, talker::create( alpha ), beta ? talker::create( beta ) : nullptr );
+        if( s->needs_talker() ) {
+            s->notify( e, talker::create( alpha ), beta ? talker::create( beta ) : nullptr );
+        } else {
+            s->notify( e );
+        }
     }
 }
 
@@ -122,14 +126,22 @@ void event_bus::send_with_talker( Creature *alpha, item_location *beta,
                                   const cata::event &e ) const
 {
     for( event_subscriber *s : subscribers ) {
-        s->notify( e, talker::create( alpha ), talker::create( beta ) );
+        if( s->needs_talker() ) {
+            s->notify( e, talker::create( alpha ), talker::create( beta ) );
+        } else {
+            s->notify( e );
+        }
     }
 }
 
 void event_bus::send_with_talker( vehicle *alpha,  Creature *beta, const cata::event &e ) const
 {
     for( event_subscriber *s : subscribers ) {
-        s->notify( e, talker::create( alpha ), beta ? talker::create( beta ) : nullptr );
+        if( s->needs_talker() ) {
+            s->notify( e, talker::create( alpha ), beta ? talker::create( beta ) : nullptr );
+        } else {
+            s->notify( e );
+        }
     }
 }
 

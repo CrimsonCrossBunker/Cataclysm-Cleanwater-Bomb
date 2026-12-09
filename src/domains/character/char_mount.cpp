@@ -591,8 +591,11 @@ double ccb::domains::character::mount_speed( const Character &char_self )
         return char_self.body_state().mounted_creature->get_speed();
     }
     const riding_config &config = get_riding_config();
+    const double load_ratio =
+        static_cast<double>( char_self.body_state().mounted_creature->get_load_weight().value() ) /
+        std::max( 1_gram, char_self.body_state().mounted_creature->weight_capacity() ).value();
     return char_self.body_state().mounted_creature->get_speed() * ( char_self.is_running() ? config.animal_trot_speed_multiplier :
-            config.animal_walk_speed_multiplier );
+            config.animal_walk_speed_multiplier ) / std::max( 1.0, load_ratio );
 }
 
 

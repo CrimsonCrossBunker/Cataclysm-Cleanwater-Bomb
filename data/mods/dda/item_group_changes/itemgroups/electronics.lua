@@ -42,6 +42,16 @@ do
     group:item("antenna", 18)
     group:item("solar_cell", 5)
     group:item("compressor", 5)
+    group:entry {
+        collection = {
+            { item = "atlas_split_hvac_indoor" },
+            { item = "atlas_split_hvac_outdoor" },
+            { item = "atlas_hvac_remote" },
+        },
+        probability = 6,
+    }
+    group:item("atlas_hvac_remote", 8)
+    group:item("atlas_cabin_hvac", 4)
     group:item("screwdriver", 40)
     group:item("dremel", 40)
     group:item("screwdriver_set", 40)

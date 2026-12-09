@@ -35,10 +35,11 @@ void memory_cache_ter_set_dirty( const map &map_self, const tripoint_bub_ms &p, 
 void memory_clear_vehicle_points( const map &map_self, const vehicle &veh );
 void update_map_memory( map &map_self, Character &you );
 bool has_potential_los( const map &map_self, const tripoint_bub_ms &from, const tripoint_bub_ms &to );
-apparent_light_info apparent_light_helper( const map &here, const level_cache &map_cache, const tripoint_bub_ms &p );
+apparent_light_info apparent_light_helper( const map &here, const level_cache &map_cache, const tripoint_bub_ms &p, bool include_wall_surfaces = false );
 // STEP3-LEGACY-WRAPPER (LF-ONLY)
-apparent_light_info apparent_light_helper( const level_cache &map_cache, const tripoint_bub_ms &p );
+apparent_light_info apparent_light_helper( const level_cache &map_cache, const tripoint_bub_ms &p, bool include_wall_surfaces = false );
 lit_level apparent_light_at( const map &map_self, const tripoint_bub_ms &p, const visibility_variables &cache );
+lit_level apparent_light_on_wall_at( const map &map_self, const tripoint_bub_ms &p, const visibility_variables &cache );
 visibility_type get_visibility( const map &map_self, lit_level ll, const visibility_variables &cache );
 const_maptile maptile_at_internal( const map &map_self, const tripoint_bub_ms &p );
 maptile maptile_at_internal( map &map_self, const tripoint_bub_ms &p );

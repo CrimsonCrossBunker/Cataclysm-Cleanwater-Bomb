@@ -613,6 +613,7 @@ void load_static_monster( const sol::table &options, const std::string &source )
         { "mech_battery", "mech_battery" }, { "zombify_into", "zombify_into" },
         { "fungalize_into", "fungalize_into" }, { "burn_into", "burn_into" },
     } );
+    write_static_color_grading_mask( json, options, "Monster color_grading_mask", true );
     write_item_fields<int>( json, options, {
         { "difficulty_adjustment", "diff" }, { "hp", "hp" }, { "speed", "speed" },
         { "aggression", "aggression" }, { "morale", "morale" },

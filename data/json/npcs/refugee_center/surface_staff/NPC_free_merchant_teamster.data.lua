@@ -522,7 +522,7 @@ ccb.content.define_dialogue_topic {
             actions = { actions.handler("w16b_a_dda_9812bef589e2") },
         },
         {
-            text = ccb.content.text("Do you know anything about a trader near the New England Church Community, claims to be from here?"),
+            text = ccb.content.text("Do you know anything about a trader near the Church Community, claims to be from here?"),
             next_topic = "TALK_FREE_MERCHANT_TEAMSTER_Godco_Trader",
             when = predicates.handler("w16b_p_dda_eab15290189e"),
         },

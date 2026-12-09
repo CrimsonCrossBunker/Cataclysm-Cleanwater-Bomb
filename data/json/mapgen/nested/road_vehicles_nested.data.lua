@@ -1362,3 +1362,24 @@ ccb.content.define_mapgen {
         },
     },
 }
+
+ccb.content.define_mapgen {
+    kind = "nested",
+    id = "24x24_road_straight_vehicles_city_ew",
+    layout = {
+        size = { width = 24, height = 24 },
+        nested = {
+            {
+                choices = {
+                    { id = "24x24_road_vehicles_city_wrecks_east", weight = 132 },
+                    { id = "24x24_road_vehicles_city_wrecks_west", weight = 132 },
+                    { id = "24x24_road_vehicles_city_parked_east", weight = 264 },
+                    { id = "24x24_road_vehicles_city_parked_west", weight = 264 },
+                    { id = "24x24_road_vehicles_special", weight = 12 },
+                },
+                x = 0,
+                y = 0,
+            },
+        },
+    },
+}

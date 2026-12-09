@@ -1,5 +1,6 @@
 #include "mon_internal.h"
 #include "domains/systems/cata_assert.h"
+#include "domains/systems/color_grading_mask.h"
 #include "domains/map/map_destruction_ops.h"
 #include "sim/world/world_runtime.h"
 
@@ -37,6 +38,8 @@ static const efftype_id effect_venom_player1( "venom_player1" );
 static const efftype_id effect_venom_player2( "venom_player2" );
 static const efftype_id effect_venom_weaken( "venom_weaken" );
 static const efftype_id effect_webbed( "webbed" );
+static const efftype_id effect_weather_cold( "weather_cold" );
+static const efftype_id effect_weather_torpor( "weather_torpor" );
 static const flag_id json_flag_CANNOT_MOVE( "CANNOT_MOVE" );
 static const flag_id json_flag_DISABLE_FLIGHT( "DISABLE_FLIGHT" );
 static const material_id material_flesh( "flesh" );
@@ -229,20 +232,19 @@ bool monster::can_act() const
 int monster::sight_range( const float light_level ) const
 {
     // Non-aquatic monsters can't see much when submerged
-    if( !can_see() || effect_cache[VISION_IMPAIRED] ||
+    if( is_weather_frozen() || is_weather_dormant() || !can_see() || effect_cache[VISION_IMPAIRED] ||
         ( underwater && !swims() && !has_flag( mon_flag_AQUATIC ) && !digging() ) ) {
         return 1;
     }
-    static const float default_daylight = default_daylight_level();
-    if( light_level == 0 ) {
-        return calculate_by_enchantment( type->vision_night, enchant_vals::mod::VISION_RANGE, true );
-    } else if( light_level >= default_daylight ) {
-        return calculate_by_enchantment( type->vision_day, enchant_vals::mod::VISION_RANGE, true );
-    }
-    int range = ( light_level * type->vision_day + ( default_daylight - light_level ) *
+    const float default_daylight = default_daylight_level();
+    const float light = std::clamp( light_level, 0.0f, default_daylight );
+    int range = ( light * type->vision_day + ( default_daylight - light ) *
                   type->vision_night ) / default_daylight;
 
     range = calculate_by_enchantment( range, enchant_vals::mod::VISION_RANGE, true );
+    if( get_effect_int( effect_weather_cold ) == 1 || get_effect_int( effect_weather_torpor ) == 1 ) {
+        range = std::max( 1, range * 3 / 4 );
+    }
 
     return range;
 }
@@ -528,7 +530,7 @@ units::mass monster::get_weight() const
 
 units::mass monster::weight_capacity() const
 {
-    return type->weight * type->mountable_weight_ratio;
+    return get_weight() * type->mountable_weight_ratio;
 }
 
 units::volume monster::get_volume() const
@@ -628,7 +630,8 @@ std::function<bool( const tripoint_bub_ms & )> monster::get_path_avoid() const
 
 static void add_item_overlay_id( const item &item,
                                  std::vector<std::pair<std::string, std::string>> &overlay_ids,
-                                 const std::vector<std::string> &suffixes )
+                                 const std::vector<std::string> &suffixes,
+                                 std::vector<std::optional<color_grading_mask>> *masks )
 {
     const std::string overlay_id = "worn_" + item.typeId().str();
     for( const std::string &suffix : suffixes ) {
@@ -636,6 +639,9 @@ static void add_item_overlay_id( const item &item,
         full_id += "_";
         full_id += suffix;
         overlay_ids.emplace_back( std::move( full_id ), "" );
+        if( masks ) {
+            masks->push_back( item.get_color_grading_mask() );
+        }
     }
 }
 
@@ -651,7 +657,8 @@ static void add_generic_overlay_id( const std::string &base_id,
     }
 }
 
-std::vector<std::pair<std::string, std::string>> monster::get_overlay_ids() const
+std::vector<std::pair<std::string, std::string>> monster::get_overlay_ids(
+            std::vector<std::optional<color_grading_mask>> *masks ) const
 {
     std::vector<std::pair<std::string, std::string>> rval;
 
@@ -675,18 +682,27 @@ std::vector<std::pair<std::string, std::string>> monster::get_overlay_ids() cons
         overlay_suffixes.emplace_back( mon_id );
     }
 
+    if( masks ) {
+        masks->assign( rval.size(), std::nullopt );
+    }
     if( armor_item ) {
-        add_item_overlay_id( *armor_item, rval, overlay_suffixes );
+        add_item_overlay_id( *armor_item, rval, overlay_suffixes, masks );
     }
     if( tack_item ) {
         add_generic_overlay_id( "worn_tack", rval, overlay_suffixes );
+        if( masks ) {
+            masks->resize( rval.size(), tack_item->get_color_grading_mask() );
+        }
     }
     if( storage_item ) {
         add_generic_overlay_id( "worn_storage", rval, overlay_suffixes );
+        if( masks ) {
+            masks->resize( rval.size(), storage_item->get_color_grading_mask() );
+        }
     }
     for( const auto &[slot, equipment] : custom_pet_equipment ) {
         if( equipment ) {
-            add_item_overlay_id( *equipment, rval, overlay_suffixes );
+            add_item_overlay_id( *equipment, rval, overlay_suffixes, masks );
         }
     }
 

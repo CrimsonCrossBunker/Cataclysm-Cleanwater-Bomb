@@ -95,6 +95,7 @@
 #include "domains/worldgen/weather.h"
 
 #include "domains/iuse/iuse_internal.h"
+#include "domains/iuse/iuse_actor_transform_tools.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/game/world_ops.h"
 #include "domains/items/item_firearm_ops.h"
@@ -195,31 +196,21 @@ firestarter_actor::start_type firestarter_actor::prep_firestarter_use( Character
     }
     // Don't check if we're setting a fire on top of a fireplace
     if( !confirmed && !here->has_flag_furn( "FIRE_CONTAINER", pos ) ) {
-        // Check for an adjacent fire container
         for( const tripoint_bub_ms &query : here->points_in_radius( pos, 1 ) ) {
-            // Skip the position we're trying to light on fire
-            if( query == pos ) {
+            if( query == pos || ( &p == &world->player() &&
+                                  !p.has_memory_at( here->get_abs( query ) ) ) ||
+                !here->has_flag_ter_or_furn( "FIRE_CONTAINER", query ) ) {
                 continue;
             }
-            // Skip positions we've never seen
-            if( &p == &world->player() &&
-                !p.has_memory_at( here->get_abs( query ) ) ) {
-                continue;
+            const ccb::protocol::ChoiceAnswer *const adj_ans = ccb::sim::ChoiceSession::query_active(
+                world,
+                ccb::protocol::ChoiceSpec::confirm(
+                    "iuse_actor::firestarter_adjacent_container",
+                    _( "Are you sure you want to start fire here?  There's a much more appropriate spot adjacent." ) ) );
+            if( !adj_ans || adj_ans->cancelled || !adj_ans->confirmed ) {
+                return start_type::NONE;
             }
-            if( here->has_flag_ter_or_furn( "FIRE_CONTAINER", query ) ) {
-                const std::string prompt_msg =
-                    _( "Are you sure you want to start fire here?  There's a much more appropriate spot adjacent." );
-                const ccb::protocol::ChoiceAnswer *const adj_ans = ccb::sim::ChoiceSession::query_active(
-                    world,
-                    ccb::protocol::ChoiceSpec::confirm(
-                        "iuse_actor::firestarter_adjacent_container", prompt_msg ) );
-                if( !adj_ans || adj_ans->cancelled || !adj_ans->confirmed ) {
-                    return start_type::NONE;
-                } else {
-                    // Don't ask multiple times if they say no and there are multiple fireplaces
-                    break;
-                }
-            }
+            break;
         }
     }
     // Check for a brazier.
@@ -535,6 +526,47 @@ std::optional<int> firestarter_actor::use_firestarter( Character *p, item &it, m
     return 0;
 }
 
+namespace
+{
+bool consume_npc_tinder( npc &who, map &here, item &tool )
+{
+    item *tinder_item = nullptr;
+    who.visit_items( [&tinder_item, &tool]( item * it, item * ) -> VisitResponse {
+        if( it != &tool && it->has_flag( flag_TINDER ) ) {
+            tinder_item = it;
+            return VisitResponse::ABORT;
+        }
+        return VisitResponse::NEXT;
+    } );
+    item_location tinder = tinder_item ? form_loc_recursive( who, *tinder_item ) : item_location();
+    if( !tinder ) {
+        for( const tripoint_bub_ms &adj : here.points_in_radius( who.pos_bub(), 1 ) ) {
+            for( item &ground_item : here.i_at( adj ) ) {
+                if( ground_item.has_flag( flag_TINDER ) ) {
+                    tinder = item_location( map_cursor( here, adj ), &ground_item );
+                    break;
+                }
+            }
+            if( tinder ) {
+                break;
+            }
+        }
+    }
+    if( !tinder ) {
+        return false;
+    }
+    if( tinder->count_by_charges() ) {
+        tinder->charges--;
+        if( tinder->charges <= 0 ) {
+            tinder.remove_item();
+        }
+    } else {
+        tinder.remove_item();
+    }
+    return true;
+}
+} // namespace
+
 bool firestarter_actor::npc_start_fire( npc &who, item &tool,
                                         const tripoint_bub_ms &fire_pos ) const
 {
@@ -556,51 +588,15 @@ bool firestarter_actor::npc_start_fire( npc &who, item &tool,
     }
 
     // Subset of prep_firestarter_use validation (no UI prompts).
-    if( fire_pos == who.pos_bub() ) {
-        return false;
-    }
-    if( here.get_field( fire_pos, fd_fire ) ) {
+    if( fire_pos == who.pos_bub() || here.get_field( fire_pos, fd_fire ) ) {
         return false;
     }
 
     // Tinder handling -- bypass the inventory_pick_selector UI.
     bool tinder_consumed = false;
     if( tool.has_flag( flag_REQUIRES_TINDER ) ) {
-        // Search inventory and adjacent tiles (same scope as the
-        // tinder picker in fire_start_activity_actor::do_turn).
-        item_location tinder;
-        who.visit_items( [&tinder, &who, &tool]( item * it, item * ) -> VisitResponse {
-            if( it != &tool && it->has_flag( flag_TINDER ) )
-            {
-                tinder = item_location( who, it );
-                return VisitResponse::ABORT;
-            }
-            return VisitResponse::NEXT;
-        } );
-        if( !tinder ) {
-            // Check adjacent ground tiles.
-            for( const tripoint_bub_ms &adj : here.points_in_radius( who.pos_bub(), 1 ) ) {
-                for( item &ground_item : here.i_at( adj ) ) {
-                    if( ground_item.has_flag( flag_TINDER ) ) {
-                        tinder = item_location( map_cursor( here, adj ), &ground_item );
-                        break;
-                    }
-                }
-                if( tinder ) {
-                    break;
-                }
-            }
-        }
-        if( !tinder ) {
+        if( !consume_npc_tinder( who, here, tool ) ) {
             return false;
-        }
-        if( tinder->count_by_charges() ) {
-            tinder->charges--;
-            if( tinder->charges <= 0 ) {
-                tinder.remove_item();
-            }
-        } else {
-            tinder.remove_item();
         }
         tinder_consumed = true;
     }
@@ -631,7 +627,10 @@ bool firestarter_actor::npc_start_fire( npc &who, item &tool,
     }
 
     // Multi-turn activity.
-    item_location tool_loc( who, &tool );
+    const item_location tool_loc = locate_cutting_tool( who, tool );
+    if( !tool_loc ) {
+        return false;
+    }
     who.assign_activity( fire_start_activity_actor(
                              here.get_abs( fire_pos ), tool_loc,
                              potential_skill_gain, moves, tinder_consumed ) );

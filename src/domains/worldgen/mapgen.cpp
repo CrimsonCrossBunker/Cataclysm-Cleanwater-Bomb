@@ -164,8 +164,22 @@ void apply_mapgen_extras_and_spawns( map &m, const tripoint_abs_omt &p, const in
     }
 }
 
+std::vector<pp_sub_decision> *find_pp_gen_decisions(
+    std::vector<pp_resolved_generator> *stored_decisions, const pp_generator_id &gen_id )
+{
+    if( !stored_decisions ) {
+        return nullptr;
+    }
+    for( pp_resolved_generator &rg : *stored_decisions ) {
+        if( rg.generator == gen_id ) {
+            return &rg.sub_decisions;
+        }
+    }
+    return nullptr;
+}
+
 void apply_mapgen_post_process( map &m, const tripoint_abs_omt &p, const int gridz,
-                                mapgendata &dat )
+                                mapgendata &dat, const bool save_results )
 {
     const tripoint_abs_omt omt_point = { p.x(), p.y(), gridz };
     ccb::sim::WorldRuntime *const wr = m.world();
@@ -174,28 +188,28 @@ void apply_mapgen_post_process( map &m, const tripoint_abs_omt &p, const int gri
     oter_id omt = omb.ter( omt_point );
     std::vector<pp_resolved_generator> *stored_decisions =
         omb.pp_decisions( omt_point );
+    bool riot_damaged = false;
     if( omt->has_flag( oter_flags::road ) && omb.is_in_city( omt_point ) ) {
-        pp_generator_riot_damage_road.obj().execute( m, omt_point, nullptr );
+        riot_damaged = pp_generator_riot_damage_road.obj().execute( m, omt_point, nullptr );
     } else if( !omt->get_post_process_generators().empty() ) {
         for( const pp_generator_id &gen_id : omt->get_post_process_generators() ) {
-            std::vector<pp_sub_decision> *gen_decisions = nullptr;
-            if( stored_decisions ) {
-                for( pp_resolved_generator &rg : *stored_decisions ) {
-                    if( rg.generator == gen_id ) {
-                        gen_decisions = &rg.sub_decisions;
-                        break;
-                    }
-                }
+            std::vector<pp_sub_decision> *gen_decisions = find_pp_gen_decisions(
+                        stored_decisions, gen_id );
+            const bool affected = gen_id.obj().execute( m, omt_point, gen_decisions );
+            if( gen_id == pp_generator_riot_damage || gen_id == pp_generator_riot_damage_road ) {
+                riot_damaged |= affected;
             }
-            gen_id.obj().execute( m, omt_point, gen_decisions );
         }
     } else {
         if( omt->has_flag( oter_flags::pp_generate_riot_damage ) ) {
-            pp_generator_riot_damage.obj().execute( m, omt_point, nullptr );
+            riot_damaged = pp_generator_riot_damage.obj().execute( m, omt_point, nullptr );
         }
         if( omt->has_flag( oter_flags::pp_generate_ruined ) ) {
             pp_generator_aftershock_ruin.obj().execute( m, omt_point, nullptr );
         }
+    }
+    if( save_results && riot_damaged ) {
+        omb.set_riot_damage( omt_point );
     }
     ccb::sim::scripting::domain_script_port( wr ).dispatch_mapgen_postprocess( dat );
     set_queued_points( *wr );
@@ -290,7 +304,7 @@ void map::generate( const tripoint_abs_omt &p, const time_point &when, bool save
         if( any_missing || !save_results ) {
             apply_mapgen_extras_and_spawns( *this, p, gridz, terrain_type, dat );
             if( run_post_process ) {
-                apply_mapgen_post_process( *this, p, gridz, dat );
+                apply_mapgen_post_process( *this, p, gridz, dat, save_results );
             }
         }
     }

@@ -38,7 +38,9 @@
 #include "domains/items/item_healing.h"
 #include "domains/items/item_location.h"
 #include "domains/items/item_pocket.h"
+#include "domains/items/item_reload.h"
 #include "domains/items/itype.h"
+#include "domains/iuse/iuse.h"
 #include "sim/scripting/domain_script_port.h"
 #include "domains/systems/magic_enchantment.h"
 #include "domains/character/avatar_action_split_internal.h"
@@ -503,6 +505,15 @@ void avatar_action::use_item( Character &you, item_location &loc, std::string co
 
     if( !resolve_gun_use_choice( you, loc, method ) ) {
         return;
+    }
+
+    if( ccb::domains::items::is_toolmod( *loc ) &&
+        ( method.empty() || method == "TOOLMOD_ATTACH" ) ) {
+        const ret_val<void> source_check = iuse::can_attach_toolmod( loc );
+        if( !source_check.success() ) {
+            you.add_msg_if_player( m_info, "%s", source_check.str() );
+            return;
+        }
     }
 
     // Submit the original source before obtain/overflow can mutate the replica.

@@ -54,7 +54,10 @@ bool npc::find_corpse_to_pulp()
         {
             if( ccb::domains::items::can_revive( it ) ) {
                 const mtype &corpse = *ccb::domains::items::get_corpse_mon( it );
-                if( !ccb::domains::game::can_pulp_corpse( *rt, *this, corpse ) ) {
+                // Same limits as pulp_activity_actor: it refuses acid corpses, and a pulp over
+                // 600 seconds needs a confirmation that NPCs always decline.
+                if( !ccb::domains::game::can_pulp_acid_corpse( *rt, *this, corpse ) ||
+                    ccb::domains::game::calculate_pulpability( *rt, *this, corpse ).time_to_pulp > 600 ) {
                     continue;
                 }
 

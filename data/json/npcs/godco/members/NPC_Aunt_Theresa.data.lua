@@ -165,7 +165,7 @@ ccb.content.define_dialogue_topic {
 
 ccb.content.define_dialogue_topic {
     id = "TALK_GODCO_Theresa_Community",
-    line = ccb.content.text("That's right.  He wanted something to return for the guidance he received when he was at the lowest point of his life.  He created a charity group which, over the years, became what's now known as the New England Church Community.  He lead them for many decades, until his death a few years before his prophecy was fulfilled.  Now, our niece Helena leads the community."),
+    line = ccb.content.text("That's right.  He wanted something to return for the guidance he received when he was at the lowest point of his life.  He created a charity group which, over the years, became what's now known as the Church Community.  He lead them for many decades, until his death a few years before his prophecy was fulfilled.  Now, our niece Helena leads the community."),
     replies = {
         {
             text = ccb.content.text("Tell me about his visions."),

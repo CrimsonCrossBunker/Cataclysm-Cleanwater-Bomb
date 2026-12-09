@@ -201,6 +201,8 @@ std::string npc_action_name( npc_action action );
 void print_action( const char *prepend, npc_action action );
 std::optional<tripoint_bub_ms> nearest_passable( const map &here, const tripoint_bub_ms &p,
         const tripoint_bub_ms &closest_to );
+bool leaves_moving_vehicle( const map &here, const tripoint_bub_ms &from,
+                            const tripoint_bub_ms &to );
 float rate_food( const Character &who, const item &it, int want_nutr, int want_quench );
 
 } // namespace ccb::internal::npc_split

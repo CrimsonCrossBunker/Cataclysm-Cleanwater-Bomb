@@ -139,6 +139,17 @@ class advanced_inventory
         void start_activity( aim_location destarea, aim_location srcarea,
                              advanced_inv_listitem *sitem, int &amount_to_move,
                              bool from_vehicle, bool to_vehicle ) const;
+        void start_container_activity( advanced_inv_listitem *sitem, int &amount_to_move ) const;
+        void start_non_container_activity( aim_location destarea, advanced_inv_listitem *sitem,
+                                           int &amount_to_move, bool from_vehicle,
+                                           bool to_vehicle ) const;
+
+        static bool submit_advanced_move( Character &who, const std::vector<item_location> &items,
+                                          const std::vector<int> &quantities,
+                                          const tripoint_rel_ms &offset, bool cargo );
+        static bool submit_advanced_drop( Character &who,
+                                          const std::vector<drop_or_stash_item_info> &items,
+                                          const tripoint_rel_ms &offset, bool force_ground );
 
         /**
          * returns whether the display loop exits or not
@@ -146,11 +157,27 @@ class advanced_inventory
         bool action_move_item( advanced_inv_listitem *sitem,
                                advanced_inventory_pane &dpane, const advanced_inventory_pane &spane,
                                const std::string &action );
+        bool validate_move_item_locations( const advanced_inv_listitem &sitem,
+                                           const advanced_inventory_pane &dpane,
+                                           const advanced_inventory_pane &spane,
+                                           aim_location &destarea ) const;
+        bool validate_move_item_container( const advanced_inv_listitem &sitem,
+                                           const advanced_inventory_pane &dpane,
+                                           const advanced_inventory_pane &spane,
+                                           aim_location destarea, const item &it_copy ) const;
+        void execute_inventory_or_worn_move( advanced_inv_listitem *sitem,
+                                             aim_location destarea, aim_location srcarea,
+                                             int amount_to_move, bool from_vehicle,
+                                             bool to_vehicle );
 
         void action_examine( advanced_inv_listitem *sitem, advanced_inventory_pane &spane );
 
         bool action_unload( advanced_inv_listitem *sitem, advanced_inventory_pane &spane,
                             advanced_inventory_pane &dpane );
+
+        void edit_pane_filter( advanced_inventory_pane &spane );
+        void toggle_pane_vehicle( advanced_inventory_pane &spane, advanced_inventory_pane &dpane );
+        void setup_display_ui();
 
         // store/load settings (such as index, filter, etc)
         void save_settings( bool only_panes );
@@ -172,6 +199,12 @@ class advanced_inventory
         void redraw_sidebar();
 
         bool move_all_items();
+        bool validate_move_all_panes( const advanced_inventory_pane &spane,
+                                      const advanced_inventory_pane &dpane ) const;
+        void dispatch_move_all_transfer( const advanced_inventory_pane &spane,
+                                         const advanced_inventory_pane &dpane,
+                                         const advanced_inv_area &darea,
+                                         const std::vector<drop_or_stash_item_info> &pane_items );
         /**
         * Fills drop_or_stash_item_info vectors with the contents of the AIM's panes, for use with move_all_items.
         */

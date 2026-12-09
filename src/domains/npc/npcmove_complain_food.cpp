@@ -67,7 +67,7 @@ bool npc::consume_food_from_camp( consume_filter filter )
                                      bcp->fac() != nullptr ? bcp->fac()->food_supply().kcal() : 0 );
 
         if( kcals_to_eat > 0 ) {
-            bcp->feed_workers( *this, bcp->camp_food_supply( -kcals_to_eat ) );
+            bcp->feed_workers( *this, kcals_to_eat );
 
             return true;
         } else {
@@ -430,6 +430,9 @@ bool npc::wear_warmest_item()
 
 bool npc::take_shelter_nearby()
 {
+    const ccb::sim::WorldRuntime *const rt = world();
+    cata_assert( rt != nullptr && rt->active_map_context() != nullptr );
+    const map &here = rt->current_map();
     const auto shelters = find_nearby_shelters();
     for( const scored_shelter &s : shelters ) {
         if( square_dist( pos_bub(), s.pos ) <= 1 ) {
@@ -438,6 +441,9 @@ bool npc::take_shelter_nearby()
                 return true;
             }
         } else {
+            if( ccb::internal::npc_split::leaves_moving_vehicle( here, pos_bub(), s.pos ) ) {
+                continue;
+            }
             update_path( s.pos );
             if( path.empty() ) {
                 continue;

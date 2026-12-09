@@ -119,12 +119,21 @@ end
 
 do
     local group = content.ItemGroup {
-        id = "mon_feral_prepper_death_drops",
+        id = "feral_fancy_death_drops_crossbow",
+        kind = "collection",
+    }
+    group:entry { item = "rep_crossbow", damage = { 1, 3 } }
+    group:group("default_fancy_clothes")
+    content.add(group)
+end
+
+do
+    local group = content.ItemGroup {
+        id = "mon_feral_prepper_gear",
         kind = "collection",
         with_ammo = 20,
         with_magazine = 100,
     }
-    group:entry { group = "guns_pistol_common", charges = { 1, 30 }, damage = { 0, 2 }, probability = 30 }
     group:entry { group = "clothing_outdoor_set", damage = { 1, 4 } }
     group:entry { group = "bags", damage = { 1, 4 } }
     group:group("book_survival", 40)
@@ -134,6 +143,30 @@ do
     group:group("stash_food", 35)
     group:group("mil_food_nodrugs", 10)
     group:entry { group = "used_survival_kit", damage = { 1, 4 }, probability = 70 }
+    content.add(group)
+end
+
+do
+    local group = content.ItemGroup {
+        id = "mon_feral_prepper_gun_death_drops",
+        kind = "collection",
+        with_magazine = 100,
+    }
+    group:entry { item = "m9", charges = { 0, 0 }, damage = { 1, 4 } }
+    group:entry { item = "mace_pipe", damage = { 2, 4 } }
+    group:group("mon_feral_prepper_gear")
+    content.add(group)
+end
+
+do
+    local group = content.ItemGroup {
+        id = "mon_feral_prepper_death_drops",
+        kind = "collection",
+        with_ammo = 20,
+        with_magazine = 100,
+    }
+    group:entry { group = "guns_pistol_common", charges = { 1, 30 }, damage = { 0, 2 }, probability = 30 }
+    group:group("mon_feral_prepper_gear")
     content.add(group)
 end
 

@@ -214,13 +214,137 @@ void finalize_loaded_world_caches( ccb::sim::WorldRuntime &wr, map &here, event_
     }
 }
 
+bool load_character_save_entry( ccb::sim::WorldRuntime &wr, const save_t &name,
+                                const cata_path &save_file_path )
+{
+    ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
+    WORLD *cur = wr.current_world();
+    sw.u = Character();
+    ccb::domains::character::set_save_id( sw.u, name.decoded_name() );
+
+    if( cur->has_compression_enabled() ) {
+        std::optional<zzip> z = zzip::load( ( save_file_path + zzip_suffix ).get_unrelative_path() );
+        return z.has_value() &&
+               read_from_zzip_optional( z.value(), save_file_path.get_unrelative_path().filename(),
+        [&wr]( std::string_view sv ) {
+            unserialize( wr, std::string{ sv } );
+        } );
+    }
+    return read_from_file( save_file_path, [&wr, &save_file_path]( std::istream & is ) {
+        unserialize( wr, is, save_file_path );
+    } );
+}
+
+void finalize_loaded_character_session( ccb::sim::WorldRuntime &wr, const save_t &name,
+                                        const cata_path &worldpath )
+{
+    ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
+    map &here = wr.current_map();
+#if defined(__ANDROID__)
+    const cata_path shortcuts_filename = worldpath / ( name.base_path() + SAVE_EXTENSION_SHORTCUTS );
+    if( file_exist( shortcuts_filename ) ) {
+        load_shortcuts( wr, shortcuts_filename );
+    }
+#endif
+    static_cast<void>( name );
+    static_cast<void>( worldpath );
+    sw.weather.update_solar_location();
+    ccb::domains::character::recalc_sight_limits( sw.u );
+
+    if( !sw.gamemode ) {
+        sw.gamemode = std::make_unique<special_game>();
+    }
+    sw.mostseen = 0;
+    init_autosave( wr );
+    finalize_loaded_world_entities( wr, here );
+    finalize_loaded_world_caches( wr, here, *wr.events() );
+}
+
+bool run_save_component_writes( ccb::sim::WorldRuntime &wr,
+                                ccb::sim::scripting::IDomainScriptPort &script_port )
+{
+    if( ( wr.mp_hooks() != nullptr && !wr.mp_hooks()->mp_save_remote_player( wr ) ) ||
+        !save_player_data( wr ) ||
+        !save_achievements( wr ) ||
+        !save_factions_missions_npcs( wr ) ||
+        !save_external_options_record( wr ) ||
+        !save_dimension_data( wr ) ||
+        !save_maps( wr ) ||
+        !get_auto_pickup().save_character( &wr ) ||
+        !get_auto_notes_settings().save( true, &wr ) ||
+        !get_safemode().save_character( &wr ) ||
+        !wr.zones()->save_zones() ||
+        ( wr.services().save_session_ui_state != nullptr &&
+          !wr.services().save_session_ui_state( wr ) ) ) {
+        debugmsg( "game not saved" );
+        if( script_port.is_enabled() ) {
+            script_port.after_save( false, "main game save failed" );
+        }
+        return false;
+    }
+    return true;
+}
+
+bool finalize_saved_world_state( ccb::sim::WorldRuntime &wr,
+                                 const std::chrono::seconds total_time_played,
+                                 ccb::sim::scripting::IDomainScriptPort &script_port )
+{
+    ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
+    std::string platform_state_error;
+    bool platform_state_saved = true;
+    if( script_port.is_enabled() ) {
+        platform_state_saved = script_port.save_persistent_state( &wr, platform_state_error );
+        if( !platform_state_saved ) {
+            ccb::sim::messages::push( &wr, m_warning,
+                                      _( "Game saved, but Lua-first Platform state could not be saved: %s" ),
+                                      platform_state_error );
+            if( sw.dimension_checkpoint_pending ) {
+                script_port.after_save( false, platform_state_error );
+                return false;
+            }
+        }
+    }
+    worldfactory *wf = wr.worlds();
+    WORLD *cur = wr.current_world();
+    wf->last_world_name = cur->world_name;
+    wf->last_character_name = sw.u.identity().name;
+    wf->save_last_world_info();
+    const std::string save_id = ccb::domains::character::get_save_id( sw.u );
+    cur->add_save( save_t::from_save_id( save_id ) );
+    write_to_file( world_base_save_path( &wr ) / ( base64_encode(
+        save_id ) + ".pt" ), [&total_time_played]( std::ostream & fout ) {
+        fout.imbue( std::locale::classic() );
+        fout << total_time_played.count();
+    } );
+#if defined(EMSCRIPTEN)
+    EM_ASM( window.game_unsaved = false; );
+#endif
+    if( sw.dimension_checkpoint_pending &&
+        !save_snapshot::finish_dimension_transition( world_base_save_path( &wr ) ) ) {
+        ccb::sim::messages::push( ( wf != nullptr ? wf->world() : nullptr ), m_warning,
+                                  _( "Could not complete the dimension travel checkpoint.  Saving will be retried." ) );
+        if( script_port.is_enabled() ) {
+            script_port.after_save( false, "dimension recovery marker could not be removed" );
+        }
+        return false;
+    }
+    sw.dimension_checkpoint_pending = false;
+    if( script_port.is_enabled() ) {
+        script_port.after_save( platform_state_saved, platform_state_error );
+    }
+    return true;
+}
+
 } // namespace
 
 bool load( ccb::sim::WorldRuntime &wr, const save_t &name )
 {
+    wr.transient_state().save_loading_failed = false;
+    on_out_of_scope mark_failed( [&wr]() {
+        wr.transient_state().save_loading_failed = true;
+    } );
     ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
     map &here = wr.current_map();
-    WORLD *cur = wr.current_world();
 
     const cata_path worldpath = world_base_save_path( &wr );
     const bool recovering_transition = save_snapshot::dimension_transition_pending( worldpath );
@@ -236,100 +360,32 @@ bool load( ccb::sim::WorldRuntime &wr, const save_t &name )
             return false;
         }
     }
-    const cata_path save_file_path = world_base_save_path( &wr ) /
-                                     ( name.base_path() + SAVE_EXTENSION );
+    const cata_path save_file_path = worldpath / ( name.base_path() + SAVE_EXTENSION );
 
     ccb::sim::scripting::domain_script_port( &wr ).on_world_load_started();
     bool abort = false;
 
     using named_entry = std::pair<std::string, std::function<void()>>;
     const std::vector<named_entry> entries = {{
+            { _( "Master save" ), [&]() { abort = !load_master( wr ); } },
+            { _( "Character save" ), [&]() { abort = !load_character_save_entry( wr, name, save_file_path ); } },
             {
-                _( "Master save" ), [&]()
-                {
-                    // Now load up the master game data; factions (and more?)
-                    load_master( wr );
-                }
-            },
-            {
-                _( "Dimension data" ), [&]()
-                {
-                    // Load up dimension specific data (ie; weather, overmapstate)
-                    load_dimension_data( wr );
-                }
-            },
-            {
-                _( "Character save" ), [&]()
-                {
-                    sw.u = Character();
-                    ccb::domains::character::set_save_id( sw.u, name.decoded_name() );
-
-                    if( cur->has_compression_enabled() ) {
-                        std::optional<zzip> z = zzip::load( ( save_file_path + zzip_suffix ).get_unrelative_path() );
-                        abort = !z.has_value() ||
-                                  !read_from_zzip_optional( z.value(), save_file_path.get_unrelative_path().filename(),
-                        [&wr]( std::string_view sv ) {
-                            unserialize( wr, std::string{ sv } );
-                        } );
-                    } else {
-                        abort = !read_from_file(
-                                    save_file_path,
-                        [&wr, &save_file_path]( std::istream & is ) {
-                            unserialize( wr, is, save_file_path );
-                        } );
-                    }
-                }
-            },
-            {
-                _( "Map memory" ), [&]()
-                {
+                _( "Map memory" ), [&]() {
                     if( wr.mp_hooks() == nullptr || !wr.mp_hooks()->is_client_mode( wr ) ) {
                         ccb::domains::character::load_map_memory( sw.u );
                     }
                 }
             },
+            { _( "Diary" ), [&]() { ccb::domains::character::get_avatar_diary( sw.u )->load(); } },
             {
-                _( "Diary" ), [&]()
-                {
-                    ccb::domains::character::get_avatar_diary( sw.u )->load();
-                }
-            },
-            {
-                _( "Memorial" ), [&]()
-                {
-                    const cata_path log_filename =
-                    worldpath / ( name.base_path() + SAVE_EXTENSION_LOG );
-                    read_from_file_optional(
-                        log_filename.get_unrelative_path(),
-                    [&wr]( std::istream & is ) {
+                _( "Memorial" ), [&]() {
+                    const cata_path log_filename = worldpath / ( name.base_path() + SAVE_EXTENSION_LOG );
+                    read_from_file_optional( log_filename.get_unrelative_path(), [&wr]( std::istream & is ) {
                         wr.memorial()->load( is );
                     } );
                 }
             },
-            {
-                _( "Finalizing" ), [&]()
-                {
-#if defined(__ANDROID__)
-                    const cata_path shortcuts_filename =
-                    worldpath / ( name.base_path() + SAVE_EXTENSION_SHORTCUTS );
-                    if( file_exist( shortcuts_filename ) ) {
-                        load_shortcuts( wr, shortcuts_filename );
-                    }
-#endif
-                    // Now that the player's worn items are updated, their sight limits need to be
-                    // recalculated. (This would be cleaner if u.worn were private.)
-                    sw.weather.update_solar_location();
-                    ccb::domains::character::recalc_sight_limits( sw.u );
-
-                    if( !sw.gamemode ) {
-                        sw.gamemode = std::make_unique<special_game>();
-                    }
-                    sw.mostseen = 0; // ...and mostseen is 0, we haven't seen any monsters yet.
-                    init_autosave( wr );
-                    finalize_loaded_world_entities( wr, here );
-                    finalize_loaded_world_caches( wr, here, *wr.events() );
-                }
-            },
+            { _( "Finalizing" ), [&]() { finalize_loaded_character_session( wr, name, worldpath ); } },
         }
     };
 
@@ -344,14 +400,18 @@ bool load( ccb::sim::WorldRuntime &wr, const save_t &name )
 
     ccb::sim::session::loading_ui_done();
     if( recovering_transition ) {
-        ccb::sim::messages::push( here.world(),  m_warning,
-                 _( "Interrupted dimension travel was recovered from the pre-travel rollback save." ) );
+        ccb::sim::messages::push( here.world(), m_warning,
+                                  _( "Interrupted dimension travel was recovered from the pre-travel rollback save." ) );
     }
+    mark_failed.cancel();
     return true;
 }
 
 bool save_factions_missions_npcs( ccb::sim::WorldRuntime &wr )
 {
+    if( wr.transient_state().save_loading_failed ) {
+        return false;
+    }
     cata_path masterfile = world_base_save_path( &wr ) / SAVE_MASTER;
     return write_to_file( masterfile, [&]( std::ostream & fout ) {
         serialize_master( wr, fout );
@@ -360,6 +420,9 @@ bool save_factions_missions_npcs( ccb::sim::WorldRuntime &wr )
 //Saves per-dimension data like Weather and overmapbuffer state
 bool save_dimension_data( ccb::sim::WorldRuntime &wr )
 {
+    if( wr.transient_state().save_loading_failed ) {
+        return false;
+    }
     cata_path data_file = current_dimension_save_path( wr ) / SAVE_DIMENSION_DATA;
     return write_to_file( data_file, [&]( std::ostream & fout ) {
         serialize_dimension_data( wr, fout );
@@ -367,6 +430,9 @@ bool save_dimension_data( ccb::sim::WorldRuntime &wr )
 }
 bool save_maps( ccb::sim::WorldRuntime &wr )
 {
+    if( wr.transient_state().save_loading_failed ) {
+        return false;
+    }
     try {
         map &primary = ccb::internal::game_split::sim_world_ref( wr ).m;
         const auto *const mp_hooks = wr.mp_hooks();
@@ -397,6 +463,9 @@ bool save_maps( ccb::sim::WorldRuntime &wr )
 
 bool save_player_data( ccb::sim::WorldRuntime &wr )
 {
+    if( wr.transient_state().save_loading_failed ) {
+        return false;
+    }
     ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
     const cata_path playerfile = player_base_save_path( wr );
     WORLD *cur = wr.current_world();
@@ -411,6 +480,7 @@ bool save_player_data( ccb::sim::WorldRuntime &wr )
         tmp_path.concat( ".tmp" ); // NOLINT(cata-u8-path)
         std::optional<zzip> z = zzip::load( save_path );
         if( !z ) {
+            debugmsg( "Failed to open compressed player save %s", save_path.generic_u8string() );
             return false;
         }
         saved_data = z->add_file( ( playerfile + SAVE_EXTENSION ).get_unrelative_path().filename(),
@@ -419,10 +489,17 @@ bool save_player_data( ccb::sim::WorldRuntime &wr )
             z.reset();
             saved_data = rename_file( tmp_path, save_path );
         }
+        if( !saved_data ) {
+            debugmsg( "Failed to write compressed player save %s", save_path.generic_u8string() );
+            return false;
+        }
     } else {
         saved_data = write_to_file( playerfile + SAVE_EXTENSION, [&]( std::ostream & fout ) {
             serialize_json( wr, fout );
         }, _( "player data" ) );
+    }
+    if( !saved_data ) {
+        return false;
     }
     const bool saved_map_memory = ccb::domains::character::save_map_memory( sw.u );
     const bool saved_log = write_to_file( playerfile + SAVE_EXTENSION_LOG, [&](
@@ -445,6 +522,9 @@ bool save_player_data( ccb::sim::WorldRuntime &wr )
 
 bool save_achievements( ccb::sim::WorldRuntime &wr )
 {
+    if( wr.transient_state().save_loading_failed ) {
+        return false;
+    }
     ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
     const std::string &achievement_dir = PATH_INFO::achievementdir();
 
@@ -541,7 +621,7 @@ bool save( ccb::sim::WorldRuntime &wr )
     ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
     // Saving can pump UI events. These guards cover nested callbacks even if a
     // callback tries to enter through a different save entry point.
-    if( sw.save_in_progress ) {
+    if( sw.save_in_progress || wr.transient_state().save_loading_failed ) {
         return false;
     }
     restore_on_out_of_scope restore_saving( sw.save_in_progress );
@@ -554,11 +634,6 @@ bool save( ccb::sim::WorldRuntime &wr )
     if( &wr.current_map() != &sw.m ) {
         primary_context.emplace( sw.m );
     }
-    // total_time_played accumulates real wall-clock seconds, which is inherently
-    // non-deterministic. Under input replay we freeze the delta at 0 so the
-    // persisted playtime (written to both .pt and the character .sav) is
-    // reproducible -- otherwise two A/B replay runs differ by the seconds they
-    // happened to take. This is the only non-sim source the replay harness found.
     std::chrono::seconds time_since_load =
         replay_mode == replay_mode_t::replay
         ? std::chrono::seconds( 0 )
@@ -571,78 +646,15 @@ bool save( ccb::sim::WorldRuntime &wr )
     }
     wr.events()->send<event_type::game_save>( time_since_load, total_time_played );
     try {
-        if( ( wr.mp_hooks() != nullptr && !wr.mp_hooks()->mp_save_remote_player( wr ) ) ||
-            !save_player_data( wr ) ||
-            !save_achievements( wr ) ||
-            !save_factions_missions_npcs( wr ) ||
-            !save_external_options_record( wr ) ||
-            !save_dimension_data( wr ) ||
-            !save_maps( wr ) ||
-            !get_auto_pickup().save_character( &wr ) ||
-            !get_auto_notes_settings().save( true, &wr ) ||
-            !get_safemode().save_character( &wr ) ||
-            !wr.zones()->save_zones() ||
-            ( wr.services().save_session_ui_state != nullptr &&
-              !wr.services().save_session_ui_state( wr ) ) ) {
-            debugmsg( "game not saved" );
-            if( script_port.is_enabled() ) {
-                script_port.after_save( false, "main game save failed" );
-            }
+        if( !run_save_component_writes( wr, script_port ) ) {
             return false;
-        } else {
-            std::string platform_state_error;
-            bool platform_state_saved = true;
-            if( script_port.is_enabled() ) {
-                platform_state_saved = script_port.save_persistent_state(
-                                           &wr, platform_state_error );
-                if( !platform_state_saved ) {
-                    ccb::sim::messages::push( &wr,  m_warning,
-                             _( "Game saved, but Lua-first Platform state could not be saved: %s" ),
-                             platform_state_error );
-                    if( sw.dimension_checkpoint_pending ) {
-                        script_port.after_save( false, platform_state_error );
-                        return false;
-                    }
-                }
-            }
-            worldfactory *wf = wr.worlds();
-            WORLD *cur = wr.current_world();
-            wf->last_world_name = cur->world_name;
-            wf->last_character_name = sw.u.identity().name;
-            wf->save_last_world_info();
-            const std::string save_id = ccb::domains::character::get_save_id( sw.u );
-            cur->add_save( save_t::from_save_id( save_id ) );
-            write_to_file( world_base_save_path( &wr ) / ( base64_encode(
-            save_id ) + ".pt" ), [&total_time_played]( std::ostream & fout ) {
-                fout.imbue( std::locale::classic() );
-                fout << total_time_played.count();
-            } );
-#if defined(EMSCRIPTEN)
-            // This will allow the window to be closed without a prompt, until do_turn()
-            // is called.
-            EM_ASM( window.game_unsaved = false; );
-#endif
-            if( sw.dimension_checkpoint_pending &&
-                !save_snapshot::finish_dimension_transition( world_base_save_path( &wr ) ) ) {
-                ccb::sim::messages::push( ( wf != nullptr ? wf->world() : nullptr ),  m_warning,
-                         _( "Could not complete the dimension travel checkpoint.  Saving will be retried." ) );
-                if( script_port.is_enabled() ) {
-                    script_port.after_save( false, "dimension recovery marker could not be removed" );
-                }
-                return false;
-            }
-            sw.dimension_checkpoint_pending = false;
-            if( script_port.is_enabled() ) {
-                script_port.after_save( platform_state_saved,
-                                        platform_state_error );
-            }
-            return true;
         }
-    } catch( std::ios::failure & ) {
+        return finalize_saved_world_state( wr, total_time_played, script_port );
+    } catch( const std::exception &err ) {
         if( script_port.is_enabled() ) {
-            script_port.after_save( false, "I/O failure while saving game" );
+            script_port.after_save( false, err.what() );
         }
-        ccb::sim::messages::push( &wr, m_info, "%s", _( "Failed to save game data" ) );
+        debugmsg( "Failed to save game data: %s", err.what() );
         return false;
     }
 }

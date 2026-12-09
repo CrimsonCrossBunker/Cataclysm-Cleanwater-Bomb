@@ -96,6 +96,77 @@ void client_teleport_avatar( ccb::sim::WorldRuntime &rt, const tripoint_abs_ms &
     session.replication.client.position_received = true;
 }
 
+static void spawn_client_host_npc( ccb::sim::WorldRuntime &rt, world_session &session,
+                                   const tripoint_abs_ms &abs_pos, const std::string &name )
+{
+    shared_ptr_fast<npc> host_npc = make_shared_fast<npc>();
+    host_npc->bind_world( &rt );
+    host_npc->normalize();
+    if( const auto *ops = rt.session_domain_ops() ) {
+        if( auto *sim = rt.sim_ops() ) {
+            ops->set_npc_id( *host_npc, sim->assign_npc_id_raw() );
+        }
+    }
+    host_npc->set_value( "mp_proxy", std::string( "1" ) );
+    host_npc->identity().name = name.empty() ? "host" : name;
+    host_npc->spawn_at_precise( abs_pos );
+    overmapbuffer &omb = *rt.overmaps();
+    omb.insert_npc( host_npc );
+    if( const auto *ops = rt.session_domain_ops() ) {
+        ops->load_npcs( rt );
+    }
+    session.client_host_actor.bind_view( *host_npc, *rt.npc_lifetimes() );
+    session.client_host_spawned = true;
+    session.replication.client.client_host_gender_initialized = false;
+
+    // Apply ally status AFTER load_npcs so the NPC is fully wired into the
+    // game state (faction manager, critter tracker, etc.).
+    npc *hn = mp_host_view_actor( rt );
+    if( hn ) {
+        hn->set_attitude( NPCATT_FOLLOW );
+        hn->set_fac( faction_id( "your_followers" ) );
+        hn->chatbin.first_topic = "TALK_FRIEND";
+        hn->op_of_u.trust = 10;
+        hn->op_of_u.value = 10;
+        if( auto *sim = rt.sim_ops() ) {
+            sim->add_npc_follower( hn->getID().get_value() );
+        }
+    }
+    mp_log( "[cdda-mp] HOST-OVERLAY: spawned host NPC '" + host_npc->identity().name +
+            "' at abs " + abs_pos.to_string() );
+}
+
+static void move_client_host_npc_to_bubble( ccb::sim::WorldRuntime &rt, map &m, npc &host_npc,
+                                            const tripoint_bub_ms &bub, bool host_in_vehicle )
+{
+    // Mirror SP avatar_action::move boarding semantics for the host proxy:
+    // unboard from current tile before setpos, board at the new tile if
+    // boardable AND the host says they're in a vehicle.  Without this the
+    // proxy renders walking next to the car while the host is driving.
+    // Guard against stale in_vehicle (set by previous broadcast where the
+    // host was in a vehicle that has since moved or unloaded).
+    if( host_npc.body_state().in_vehicle ) {
+        if( m.veh_at( host_npc.pos_bub() ).part_with_feature( "BOARDABLE", true ) ) {
+            if( const auto *ops = rt.session_domain_ops() ) {
+                const tripoint_bub_ms cur_p = host_npc.pos_bub();
+                ops->unboard_vehicle( m, ccb::protocol::world_coord{ cur_p.x(), cur_p.y(), cur_p.z() } );
+            }
+        } else {
+            host_npc.body_state().in_vehicle = false;
+            host_npc.body_state().controlling_vehicle = false;
+        }
+    }
+    host_npc.setpos( m, bub );
+    if( host_in_vehicle &&
+        m.veh_at( host_npc.pos_bub() ).part_with_feature( "BOARDABLE", true ) ) {
+        if( const auto *ops = rt.session_domain_ops() ) {
+            const tripoint_bub_ms new_p = host_npc.pos_bub();
+            ops->board_vehicle( m, ccb::protocol::world_coord{ new_p.x(), new_p.y(), new_p.z() },
+                                &host_npc );
+        }
+    }
+}
+
 void update_client_host_npc( ccb::sim::WorldRuntime &rt, const tripoint_abs_ms &abs_pos,
                              const std::string &name,
                              bool host_in_vehicle, bool host_ctrl_veh )
@@ -105,40 +176,7 @@ void update_client_host_npc( ccb::sim::WorldRuntime &rt, const tripoint_abs_ms &
     world_session &session = *rt.multiplayer_session();
 
     if( !session.client_host_spawned ) {
-        shared_ptr_fast<npc> host_npc = make_shared_fast<npc>();
-        host_npc->bind_world( &rt );
-        host_npc->normalize();
-        if( const auto *ops = rt.session_domain_ops() ) {
-            if( auto *sim = rt.sim_ops() ) {
-                ops->set_npc_id( *host_npc, sim->assign_npc_id_raw() );
-            }
-        }
-        host_npc->set_value( "mp_proxy", std::string( "1" ) );
-        host_npc->identity().name = name.empty() ? "host" : name;
-        host_npc->spawn_at_precise( abs_pos );
-        overmapbuffer &omb = *rt.overmaps();
-        omb.insert_npc( host_npc );
-        if( const auto *ops = rt.session_domain_ops() ) {
-            ops->load_npcs( rt );
-        }
-        session.client_host_actor.bind_view( *host_npc, *rt.npc_lifetimes() );
-        session.client_host_spawned = true;
-
-        // Apply ally status AFTER load_npcs so the NPC is fully wired into the
-        // game state (faction manager, critter tracker, etc.).
-        npc *hn = mp_host_view_actor( rt );
-        if( hn ) {
-            hn->set_attitude( NPCATT_FOLLOW );
-            hn->set_fac( faction_id( "your_followers" ) );
-            hn->chatbin.first_topic = "TALK_FRIEND";
-            hn->op_of_u.trust = 10;
-            hn->op_of_u.value = 10;
-            if( auto *sim = rt.sim_ops() ) {
-                sim->add_npc_follower( hn->getID().get_value() );
-            }
-        }
-        mp_log( "[cdda-mp] HOST-OVERLAY: spawned host NPC '" + host_npc->identity().name +
-                "' at abs " + abs_pos.to_string() );
+        spawn_client_host_npc( rt, session, abs_pos, name );
         return;
     }
 
@@ -146,7 +184,6 @@ void update_client_host_npc( ccb::sim::WorldRuntime &rt, const tripoint_abs_ms &
     if( !host_npc ) {
         // NPC left the reality bubble — still in overmap buffer, just not loaded.
         // Don't reset spawned state or we'll create a duplicate on the next tick.
-        // If they're far enough to load, request a map reload in their direction.
         if( m.inbounds( abs_pos ) ) {
             if( npc *retained = session.client_host_actor.retained( *rt.npc_lifetimes() ) ) {
                 retained->spawn_at_precise( abs_pos );
@@ -173,49 +210,18 @@ void update_client_host_npc( ccb::sim::WorldRuntime &rt, const tripoint_abs_ms &
         }
     }
     const bool host_inb = m.inbounds( abs_pos );
-    {
-        // Diagnose "host overlay stuck on client": logs whenever the received host
-        // abs position, its in-bounds status, or the overlay's current bubble tile
-        // changes.  If recv_abs keeps changing but cur_bub doesn't, the apply is
-        // broken; if recv_abs stops changing, the host isn't broadcasting movement;
-        // if inbounds=0, the host left the client's bubble and the overlay freezes.
-        const std::string s = "recv_abs=" + abs_pos.to_string() +
-                              " inbounds=" + std::to_string( host_inb ) +
-                              " cur_bub=" + host_npc->pos_bub().to_string();
-        if( s != session.presentation.last_overlay ) {
-            session.presentation.last_overlay = s;
-            mp_log( "[cdda-mp] HOST-OVERLAY: " + s );
-        }
+    // Diagnose "host overlay stuck on client" when position/inbounds/bubble tile changes.
+    const std::string s = "recv_abs=" + abs_pos.to_string() +
+                          " inbounds=" + std::to_string( host_inb ) +
+                          " cur_bub=" + host_npc->pos_bub().to_string();
+    if( s != session.presentation.last_overlay ) {
+        session.presentation.last_overlay = s;
+        mp_log( "[cdda-mp] HOST-OVERLAY: " + s );
     }
     if( host_inb ) {
         const tripoint_bub_ms bub = m.get_bub( abs_pos );
         if( bub != host_npc->pos_bub() ) {
-            // Mirror SP avatar_action::move boarding semantics for the host proxy:
-            // unboard from current tile before setpos, board at the new tile if
-            // boardable AND the host says they're in a vehicle.  Without this the
-            // proxy renders walking next to the car while the host is driving.
-            // Guard against stale in_vehicle (set by previous broadcast where the
-            // host was in a vehicle that has since moved or unloaded).
-            if( host_npc->body_state().in_vehicle ) {
-                if( m.veh_at( host_npc->pos_bub() ).part_with_feature( "BOARDABLE", true ) ) {
-                    if( const auto *ops = rt.session_domain_ops() ) {
-                        const tripoint_bub_ms cur_p = host_npc->pos_bub();
-                        ops->unboard_vehicle( m, ccb::protocol::world_coord{ cur_p.x(), cur_p.y(), cur_p.z() } );
-                    }
-                } else {
-                    host_npc->body_state().in_vehicle = false;
-                    host_npc->body_state().controlling_vehicle = false;
-                }
-            }
-            host_npc->setpos( m, bub );
-            if( host_in_vehicle &&
-                m.veh_at( host_npc->pos_bub() ).part_with_feature( "BOARDABLE", true ) ) {
-                if( const auto *ops = rt.session_domain_ops() ) {
-                    const tripoint_bub_ms new_p = host_npc->pos_bub();
-                    ops->board_vehicle( m, ccb::protocol::world_coord{ new_p.x(), new_p.y(), new_p.z() },
-                                        host_npc );
-                }
-            }
+            move_client_host_npc_to_bubble( rt, m, *host_npc, bub, host_in_vehicle );
         }
     }
     // Apply driving state every tick so the proxy's flags track the host even when

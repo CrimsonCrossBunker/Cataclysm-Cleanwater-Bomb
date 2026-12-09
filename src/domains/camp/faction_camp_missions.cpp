@@ -60,6 +60,117 @@ static const std::string var_timer_time_of_last_succession = "timer_time_of_last
 
 using namespace ccb::internal::camp_split;
 
+namespace
+{
+
+int query_leader_choice_method( ccb::sim::WorldRuntime *const rt )
+{
+    const std::vector<ccb::protocol::ChoiceOption> method_opts = {
+        { "autocratic", _( "autocratic" ), true },
+        { "sortition", _( "sortition" ), true },
+        { "democratic", _( "democratic" ), true }
+    };
+    const ccb::protocol::ChoiceAnswer *const method_ans = ccb::sim::ChoiceSession::query_active(
+                rt,
+                ccb::protocol::ChoiceSpec::select_one(
+                    "basecamp::choose_new_leader::method",
+                    _( "Choose how the new leader will be determined." ), method_opts ) );
+    if( method_ans == nullptr ) {
+        return -2;
+    }
+    int choice = -1;
+    if( !method_ans->cancelled ) {
+        if( method_ans->selected_index && *method_ans->selected_index >= 0 &&
+            *method_ans->selected_index < 3 ) {
+            choice = *method_ans->selected_index;
+        } else if( method_ans->selected_id == "autocratic" ) {
+            choice = 0;
+        } else if( method_ans->selected_id == "sortition" ) {
+            choice = 1;
+        } else if( method_ans->selected_id == "democratic" ) {
+            choice = 2;
+        }
+    }
+    return choice;
+}
+
+bool confirm_leader_method( ccb::sim::WorldRuntime *const rt, const int choice )
+{
+    const char *id = choice == 0 ? "basecamp::choose_new_leader::autocratic" :
+                     ( choice == 1 ? "basecamp::choose_new_leader::sortition" :
+                       "basecamp::choose_new_leader::democratic" );
+    const std::string prompt = choice == 0 ?
+                               _( "As an experienced leader, only you know what will be required of future leaders.  You will choose.\n\nIs this acceptable?" ) :
+                               ( choice == 1 ?
+                                 _( "You will allow fate to choose the next leader.  Whether it's by dice, drawing straws, or picking names out of a hat, it will be purely random.\n\nIs this acceptable?" ) :
+                                 _( "A leader can only lead those willing to follow.  Everyone must get a say in choosing the new leader.\n\nIs this acceptable?" ) );
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                rt, ccb::protocol::ChoiceSpec::confirm( id, prompt ) );
+    return ans != nullptr && !ans->cancelled && ans->confirmed;
+}
+
+void add_unique_pseudo_item( std::vector<itype_id> &pseudo_items, const itype_id &item_id )
+{
+    if( std::find( pseudo_items.begin(), pseudo_items.end(), item_id ) == pseudo_items.end() ) {
+        pseudo_items.push_back( item_id );
+    }
+}
+
+void scan_expansion_pseudo_items( ccb::sim::WorldRuntime *const rt, const map &here,
+                                  const tripoint_abs_omt &tile,
+                                  std::vector<itype_id> &pseudo_items )
+{
+    pseudo_items.clear();
+    tinymap expansion_map( rt );
+    expansion_map.load( tile, false );
+
+    const tripoint_omt_ms mapmin{ 0, 0, tile.z() };
+    const tripoint_omt_ms mapmax{ 2 * SEEX - 1, 2 * SEEY - 1, tile.z() };
+    for( const tripoint_omt_ms &pos : expansion_map.points_in_rectangle( mapmin, mapmax ) ) {
+        const furn_id &f = expansion_map.furn( pos );
+        if( f != furn_str_id::NULL_ID() &&
+            f.obj().crafting_pseudo_item.is_valid() &&
+            f.obj().crafting_pseudo_item.obj().has_flag( flag_ALLOWS_REMOTE_USE ) ) {
+            add_unique_pseudo_item( pseudo_items, f.obj().crafting_pseudo_item );
+        }
+        const optional_vpart_position &vp = expansion_map.veh_at( pos );
+        if( !vp.has_value() || !vp->vehicle().is_appliance() ) {
+            continue;
+        }
+        for( const auto &[tool, discard_] : vp->get_tools( here ) ) {
+            if( tool.has_flag( flag_PSEUDO ) && tool.has_flag( flag_ALLOWS_REMOTE_USE ) ) {
+                add_unique_pseudo_item( pseudo_items, tool.typeId() );
+            }
+        }
+    }
+}
+
+void build_camp_crafting_dummy( ccb::sim::WorldRuntime *const rt, const comp_list &assigned_npcs,
+                                npc &dummy )
+{
+    dummy.bind_world( rt );
+    for( const recipe_id &some_known_recipe : recipe_deck_all() ) {
+        dummy.learn_recipe( &*some_known_recipe, true );
+    }
+    for( const npc_ptr &guy : assigned_npcs ) {
+        if( !guy.get() ) {
+            continue;
+        }
+        for( auto &skill_level_pair : ccb::domains::character::get_all_skills( *( guy ) ) ) {
+            if( skill_level_pair.second.level() > dummy.get_skill_level( skill_level_pair.first ) ) {
+                dummy.set_skill_level( skill_level_pair.first, skill_level_pair.second.level() );
+            }
+        }
+        for( auto &some_proficiency : ccb::domains::character::known_proficiencies( *( guy ) ) ) {
+            dummy.add_proficiency( some_proficiency, true, true );
+        }
+    }
+    // Force dummy to always be able to see for crafting. We don't care if it's dark out.
+    dummy.add_effect( effect_HACK_camp_vision_for_npc, 1_turns, true );
+}
+
+} // namespace
+
 void basecamp::choose_new_leader()
 {
     ccb::sim::WorldRuntime *const rt = world();
@@ -81,71 +192,24 @@ void basecamp::choose_new_leader()
                                       to_string( rt, next_succession_chance - calendar::now( world() ) ) ) );
         return;
     }
-    const std::vector<ccb::protocol::ChoiceOption> method_opts = {
-        { "autocratic", _( "autocratic" ), true },
-        { "sortition", _( "sortition" ), true },
-        { "democratic", _( "democratic" ), true }
-    };
-    const ccb::protocol::ChoiceAnswer *const method_ans = ccb::sim::ChoiceSession::query_active(
-                rt,
-                ccb::protocol::ChoiceSpec::select_one(
-                    "basecamp::choose_new_leader::method",
-                    _( "Choose how the new leader will be determined." ), method_opts ) );
-    if( method_ans == nullptr ) {
+    const int choice = query_leader_choice_method( rt );
+    if( choice == -2 ) {
         return;
-    }
-    int choice = -1;
-    if( !method_ans->cancelled ) {
-        if( method_ans->selected_index && *method_ans->selected_index >= 0 &&
-            *method_ans->selected_index < 3 ) {
-            choice = *method_ans->selected_index;
-        } else if( method_ans->selected_id == "autocratic" ) {
-            choice = 0;
-        } else if( method_ans->selected_id == "sortition" ) {
-            choice = 1;
-        } else if( method_ans->selected_id == "democratic" ) {
-            choice = 2;
-        }
     }
     if( choice < 0 || choice >= 3 ) {
         ccb::sim::messages::push( rt, m_info, "%s", _( "You choose to wait…" ) );
         return;
     }
+    if( !confirm_leader_method( rt, choice ) ) {
+        return;
+    }
 
     // Autocratic
     if( choice == 0 ) {
-        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-                    rt,
-                    ccb::protocol::ChoiceSpec::confirm(
-                        "basecamp::choose_new_leader::autocratic",
-                        _( "As an experienced leader, only you know what will be required of future leaders.  You will choose.\n\nIs this acceptable?" ) ) );
-        if( ans == nullptr || ans->cancelled || !ans->confirmed ) {
-            return;
-        }
         ccb::domains::character::control_npc_menu( u, false );
         // Possible to exit menu and not choose a *new* leader. However this doesn't reset global timer. 100% on purpose, since you are "choosing" yourself.
         player_character.set_value( var_timer_time_of_last_succession, current_time_int );
         return;
-    }
-
-    if( choice == 1 ) {
-        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-                    rt,
-                    ccb::protocol::ChoiceSpec::confirm(
-                        "basecamp::choose_new_leader::sortition",
-                        _( "You will allow fate to choose the next leader.  Whether it's by dice, drawing straws, or picking names out of a hat, it will be purely random.\n\nIs this acceptable?" ) ) );
-        if( ans == nullptr || ans->cancelled || !ans->confirmed ) {
-            return;
-        }
-    } else {
-        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-                    rt,
-                    ccb::protocol::ChoiceSpec::confirm(
-                        "basecamp::choose_new_leader::democratic",
-                        _( "A leader can only lead those willing to follow.  Everyone must get a say in choosing the new leader.\n\nIs this acceptable?" ) ) );
-        if( ans == nullptr || ans->cancelled || !ans->confirmed ) {
-            return;
-        }
     }
 
     // Vector of pairs containing a pointer to an NPC and their modified social score
@@ -239,8 +303,8 @@ npc_ptr basecamp::start_mission( const mission_id &miss_id, time_duration total_
         comp->companion_mission_exertion = exertion_level;
         if( must_feed ) {
             // TODO update spent food after assigning a specific worker to the mission and recalculating travel time
-            feed_workers( *comp, camp_food_supply( total_time, exertion_level,
-                    travel_time ) );
+            feed_workers( *comp, time_to_food( total_time, exertion_level,
+                          travel_time ) );
         }
         if( !equipment.empty() ) {
             map &target_map = get_camp_map();
@@ -346,7 +410,7 @@ comp_list basecamp::start_multi_mission( const mission_id &miss_id,
             for( npc_ptr &comp : result ) {
                 work_party.emplace_back( *comp );
             }
-            feed_workers( work_party, camp_food_supply( work_days * result.size(), making.exertion_level() ) );
+            feed_workers( work_party, time_to_food( work_days * result.size(), making.exertion_level() ) );
         }
         return result;
     }
@@ -494,51 +558,8 @@ void basecamp::scan_pseudo_items()
     cata_assert( rt != nullptr && rt->active_map_context() != nullptr );
     map &here = rt->current_map();
     for( auto &expansion : expansions ) {
-        expansion.second.available_pseudo_items.clear();
-        tripoint_abs_omt tile = omt_pos + expansion.first;
-        tinymap expansion_map( rt );
-        expansion_map.load( tile, false );
-
-        const tripoint_omt_ms mapmin{ 0, 0, omt_pos.z() };
-        const tripoint_omt_ms mapmax{ 2 * SEEX - 1, 2 * SEEY - 1, omt_pos.z() };
-        for( const tripoint_omt_ms &pos : expansion_map.points_in_rectangle( mapmin, mapmax ) ) {
-            const furn_id &f = expansion_map.furn( pos );
-            if( f != furn_str_id::NULL_ID() &&
-                f.obj().crafting_pseudo_item.is_valid() &&
-                f.obj().crafting_pseudo_item.obj().has_flag( flag_ALLOWS_REMOTE_USE ) ) {
-                bool found = false;
-                for( itype_id &element : expansion.second.available_pseudo_items ) {
-                    if( element == f.obj().crafting_pseudo_item ) {
-                        found = true;
-                        break;
-                    }
-                }
-                if( !found ) {
-                    expansion.second.available_pseudo_items.push_back( expansion_map.furn(
-                                pos ).obj().crafting_pseudo_item );
-                }
-            }
-
-            const optional_vpart_position &vp = expansion_map.veh_at( pos );
-            if( vp.has_value() &&
-                vp->vehicle().is_appliance() ) {
-                for( const auto &[tool, discard_] : vp->get_tools( here ) ) {
-                    if( tool.has_flag( flag_PSEUDO ) &&
-                        tool.has_flag( flag_ALLOWS_REMOTE_USE ) ) {
-                        bool found = false;
-                        for( itype_id &element : expansion.second.available_pseudo_items ) {
-                            if( element == tool.typeId() ) {
-                                found = true;
-                                break;
-                            }
-                        }
-                        if( !found ) {
-                            expansion.second.available_pseudo_items.push_back( tool.typeId() );
-                        }
-                    }
-                }
-            }
-        }
+        scan_expansion_pseudo_items( rt, here, omt_pos + expansion.first,
+                                     expansion.second.available_pseudo_items );
     }
 }
 
@@ -577,27 +598,7 @@ void basecamp::start_crafting( const mission_id &miss_id )
     }
     int num_to_make = 1;
     npc dummy;
-    dummy.bind_world( world() );
-    for( const recipe_id &some_known_recipe : recipe_deck_all() ) {
-        dummy.learn_recipe( &*some_known_recipe, true );
-    }
-    for( const npc_ptr &guy : assigned_npcs ) {
-        if( guy.get() ) {
-            // give the dummy a combination of all their skills
-            for( auto &skill_level_pair : ccb::domains::character::get_all_skills( *(guy) ) ) {
-                if( skill_level_pair.second.level() > dummy.get_skill_level( skill_level_pair.first ) ) {
-                    dummy.set_skill_level( skill_level_pair.first, skill_level_pair.second.level() );
-                }
-            }
-            // and their proficiencies
-            for( auto &some_proficiency : ccb::domains::character::known_proficiencies( *(guy) ) ) {
-                dummy.add_proficiency( some_proficiency, true, true );
-            }
-        }
-    }
-
-    // Force dummy to always be able to see for crafting. We don't care if it's dark out.
-    dummy.add_effect( effect_HACK_camp_vision_for_npc, 1_turns, true );
+    build_camp_crafting_dummy( world(), assigned_npcs, dummy );
 
     validate_sort_points();
     if( const ccb::sim::ChoiceSession *const cs = ccb::sim::active_choice_session( world() );

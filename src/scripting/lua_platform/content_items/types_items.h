@@ -58,6 +58,7 @@ extern "C" {
 #include "domains/crafting/butchery_requirements.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/color.h"
+#include "domains/systems/color_grading_mask.h"
 #include "domains/systems/coordinates.h"
 #include "domains/crafting/recipe_categories.h"
 #include "domains/creatures/creature.h"
@@ -73,6 +74,7 @@ extern "C" {
 #include "domains/items/item_category.h"
 #include "domains/items/item_factory.h"
 #include "domains/items/item_group.h"
+#include "scripting/lua_platform/lua_platform_values.h"
 #include "domains/items/item_transformation.h"
 #include "domains/items/itype.h"
 #include "domains/iuse/iuse.h"
@@ -408,6 +410,7 @@ struct item_definition_data {
     std::int64_t price_cents = 0;
     std::int64_t price_postapoc_cents = 0;
     std::string color = "white";
+    std::optional<color_grading_mask> color_grading;
     std::string category;
     std::string looks_like;
     std::optional<std::string> default_container;

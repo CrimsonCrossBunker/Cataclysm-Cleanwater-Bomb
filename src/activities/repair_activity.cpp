@@ -207,7 +207,7 @@ std::optional<prepared_tool> prepare_tool( Character &who, const repair_tool_sou
             }
         } else {
             result.fuel = ccb::domains::vehicles::interaction::tool_ammo_available( *(target),  here, type ).first;
-            if( target->is_locked && !result.fuel.is_null() &&
+            if( target->is_locked && !result.fuel.is_null() && result.fuel->ammo &&
                 result.fuel->ammo->type == ammotype( "battery" ) ) {
                 return std::nullopt;
             }
@@ -443,6 +443,45 @@ bool repair_activity_actor::apply_choice( Character &who, const repair_activity_
     return true;
 }
 
+namespace
+{
+void consume_repair_tool_resources( Character &who, prepared_tool &tool,
+                                  const repair_tool_source &saved_source,
+                                  const character_action_guard &lifetime )
+{
+    if( !tool.proxy && !tool.portable ) {
+        return;
+    }
+    map &here = repair_activity_detail::target_map( who );
+    ccb::domains::items::consume_tool_uses( *tool.tool, 1, here, who.pos_bub(), &who );
+    if( !lifetime ) {
+        return;
+    }
+    if( !saved_source.vehicle_id ) {
+        tool.portable.on_contents_changed();
+        return;
+    }
+    vehicle *current = vehicle::find_vehicle_by_uid( here, saved_source.vehicle_id );
+    if( !current || !hardware_present( *current, saved_source ) ) {
+        return;
+    }
+    if( ccb::domains::items::uses_firing_requirements( *tool.tool ) ) {
+        vehicle::drain_back_multimag( *current, here, *tool.tool, tool.bindings );
+        return;
+    }
+    const int spent = tool.initial_ammo - ccb::domains::items::ammo_remaining_linked(
+                          *tool.tool, here, nullptr );
+    if( spent <= 0 || tool.fuel.is_null() ) {
+        return;
+    }
+    if( tool.fuel->ammo && tool.fuel->ammo->type == ammotype( "battery" ) ) {
+        ccb::domains::vehicles::power_grid::discharge_battery( *current, here, spent );
+    } else {
+        ccb::domains::vehicles::fuel::drain( *current, here, tool.fuel, spent );
+    }
+}
+} // namespace
+
 void repair_activity_actor::finish( player_activity &act, Character &who )
 {
     if( waiting || !choice ) {
@@ -467,38 +506,16 @@ void repair_activity_actor::finish( player_activity &act, Character &who )
     const auto generation = act.identity_generation();
     const int old_level = who.get_skill_level( tool->action->used_skill );
     const auto attempt = tool->action->repair( who, *tool->tool, target,
-        refitting( selected.repeat ), &selected.material );
+                         refitting( selected.repeat ), &selected.material );
     if( !lifetime ) {
         return;
     }
     // The native handler does not bill a tool that may have been destroyed
     // together with the repaired item containing it.
-    if( attempt != repair_item_actor::AS_DESTROYED && attempt != repair_item_actor::AS_CANT &&
-        ( tool->proxy || tool->portable ) ) {
-        map &here = repair_activity_detail::target_map( who );
-        ccb::domains::items::consume_tool_uses( *( tool->tool ),  1, here, who.pos_bub(), &who );
+    if( attempt != repair_item_actor::AS_DESTROYED && attempt != repair_item_actor::AS_CANT ) {
+        consume_repair_tool_resources( who, *tool, saved_source, lifetime );
         if( !lifetime ) {
             return;
-        }
-        if( saved_source.vehicle_id ) {
-            vehicle *current = vehicle::find_vehicle_by_uid( here, saved_source.vehicle_id );
-            if( current && hardware_present( *current, saved_source ) ) {
-                if( ccb::domains::items::uses_firing_requirements( *(tool->tool) ) ) {
-                    vehicle::drain_back_multimag( *current, here, *tool->tool, tool->bindings );
-                } else {
-                    const int spent = tool->initial_ammo - ccb::domains::items::ammo_remaining_linked( *( tool->tool ),
-                        here, nullptr );
-                    if( spent > 0 && !tool->fuel.is_null() ) {
-                        if( tool->fuel->ammo->type == ammotype( "battery" ) ) {
-                            ccb::domains::vehicles::power_grid::discharge_battery( *( current ),  here, spent );
-                        } else {
-                            ccb::domains::vehicles::fuel::drain( *( current ),  here, tool->fuel, spent );
-                        }
-                    }
-                }
-            }
-        } else {
-            tool->portable.on_contents_changed();
         }
     }
     if( who.mind().activity.identity_generation() != generation ) {
@@ -559,6 +576,9 @@ std::optional<repair_activity_choice> repair_activity_actor::query_choice( Chara
             ccb::sim::prompts::inv_repair_into( who, tool->action, tool->tool, target );
         }
         if( !target ) {
+            return std::nullopt;
+        }
+        if( !tool->action->can_repair_target( who, *target, true, true ) ) {
             return std::nullopt;
         }
         const repair_repeat repeat = query_repair_repeat( who, *tool->tool, *target, *tool->action,

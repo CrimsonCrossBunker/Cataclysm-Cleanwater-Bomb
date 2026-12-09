@@ -42,6 +42,7 @@
 #include "domains/crafting/craft_reservation.h"
 #include "domains/creatures/creature_tracker.h"
 #include "domains/systems/debug.h"
+#include "domains/dialogue/dialogue.h"
 #include "domains/systems/display.h"
 #include "domains/character/effect.h"
 #include "domains/character/effect_source.h"
@@ -81,6 +82,7 @@
 #include "domains/map/submap.h"  // IWYU pragma: keep
 #include "domains/crafting/temp_crafting_inventory.h"
 #include "domains/systems/translation.h"
+#include "domains/dialogue/talker.h"
 #include "domains/systems/translations.h"
 #include "domains/map/trap.h"
 #include "domains/vehicles/veh_type.h"
@@ -280,6 +282,7 @@ void Character::recalculate_bodyparts()
             body[bp] = bodypart( bp );
         }
     }
+    ccb::domains::character::drench_mut_calc( *this );
     ccb::domains::character::tally_organic_size( *this );
     ccb::domains::character::recalc_limb_energy_usage( *this );
 
@@ -295,16 +298,26 @@ void Character::recalculate_bodyparts()
 void Character::recalculate_enchantment_cache( bool update_body )
 {
     enchantment_cache->clear();
+    std::optional<const_dialogue> context;
+    const auto add_enchantment = [this, &context]( const enchantment &ench ) {
+        if( !context.has_value() ) {
+            context.emplace( get_const_talker_for( *this ), nullptr );
+        }
+        enchantment_cache->force_add_with_dialogue( ench, *context );
+    };
 
-    ccb::domains::character::cache_visit_items_with( *this,  "is_relic", &item::is_relic, [this]( const item_location & it ) {
+    ccb::domains::character::cache_visit_items_with( *this,  "is_relic", &item::is_relic, [this, &add_enchantment]( const item_location & it ) {
+        if( !has_item( *it ) ) {
+            return;
+        }
         for( const enchant_cache &ench : ccb::domains::items::get_proc_enchantments( *(it) ) ) {
-            if( ench.is_active( *this, *it ) ) {
+            if( ench.is_active_for_owned_item( *this, *it ) ) {
                 enchantment_cache->force_add( ench );
             }
         }
         for( const enchantment &ench : ccb::domains::items::get_defined_enchantments( *(it) ) ) {
-            if( ench.is_active( *this, *it ) ) {
-                enchantment_cache->force_add( ench, *this );
+            if( ench.is_active_for_owned_item( *this, *it ) ) {
+                add_enchantment( ench );
             }
         }
     } );
@@ -317,7 +330,7 @@ void Character::recalculate_enchantment_cache( bool update_body )
             const enchantment &ench = ench_id.obj();
             if( ench.is_active( *this, bio.powered &&
                                 bid->has_flag( json_flag_BIONIC_TOGGLED ) ) ) {
-                enchantment_cache->force_add( ench, *this );
+                add_enchantment( ench );
             }
         }
     }
@@ -326,7 +339,7 @@ void Character::recalculate_enchantment_cache( bool update_body )
         for( const enchantment_id &ench_id : elem.first->enchantments ) {
             const enchantment &ench = ench_id.obj();
             if( ench.is_active( *this, true ) ) {
-                enchantment_cache->force_add( ench, *this );
+                add_enchantment( ench );
             }
         }
     }
@@ -352,7 +365,7 @@ void Character::recalculate_enchantment_cache( bool update_body )
             for( const enchantment_id &ench_id : mut.enchantments ) {
                 const enchantment &ench = ench_id.obj();
                 if( ench.is_active( *this, mut.activated && mut_map.second.powered ) ) {
-                    enchantment_cache->force_add( ench, *this );
+                    add_enchantment( ench );
                 }
             }
         }
@@ -371,6 +384,64 @@ void Character::recalculate_enchantment_cache( bool update_body )
     }
     ccb::domains::character::recalc_hp( *this );
 }
+
+namespace
+{
+
+void mark_conflicting_dirty_mutations( Character &char_self, const trait_id &kept )
+{
+    for( auto &iter : char_self.body_state().my_mutations_dirty ) {
+        if( ccb::domains::character::are_opposite_traits( kept, iter.first ) ||
+            ccb::domains::character::b_is_lower_trait_of_a( kept, iter.first ) ||
+            ccb::domains::character::are_same_type_traits( kept, iter.first ) ) {
+            ++iter.second.corrupted;
+            if( char_self.body_state().my_mutations.count( kept ) ) {
+                ++char_self.body_state().my_mutations[kept].corrupted;
+            }
+        }
+    }
+}
+
+void update_corrupted_on_loss( Character &char_self, const trait_id &mut )
+{
+    for( auto &iter : char_self.body_state().cached_mutations ) {
+        if( !( ccb::domains::character::are_opposite_traits( iter.first, mut ) ||
+               ccb::domains::character::b_is_higher_trait_of_a( iter.first, mut ) ||
+               ccb::domains::character::are_same_type_traits( iter.first, mut ) ) ||
+            iter.second.corrupted <= 0 ) {
+            continue;
+        }
+        --iter.second.corrupted;
+        if( char_self.body_state().my_mutations.count( iter.first ) ) {
+            --char_self.body_state().my_mutations[iter.first].corrupted;
+        }
+        if( iter.second.corrupted == 0 ) {
+            ccb::domains::character::mutation_effect( char_self, iter.first, false );
+            ccb::domains::character::do_mutation_updates( char_self );
+        }
+    }
+}
+
+void update_corrupted_on_add( Character &char_self, const trait_id &mut )
+{
+    for( auto &iter : char_self.body_state().cached_mutations ) {
+        if( !( ccb::domains::character::are_opposite_traits( iter.first, mut ) ||
+               ccb::domains::character::b_is_higher_trait_of_a( iter.first, mut ) ||
+               ccb::domains::character::are_same_type_traits( iter.first, mut ) ) ) {
+            continue;
+        }
+        ++iter.second.corrupted;
+        if( char_self.body_state().my_mutations.count( iter.first ) ) {
+            ++char_self.body_state().my_mutations[iter.first].corrupted;
+        }
+        if( iter.second.corrupted == 1 ) {
+            ccb::domains::character::mutation_loss_effect( char_self, iter.first );
+            ccb::domains::character::do_mutation_updates( char_self );
+        }
+    }
+}
+
+} // namespace
 
 void ccb::domains::character::update_cached_mutations( Character &char_self )
 {
@@ -393,15 +464,7 @@ void ccb::domains::character::update_cached_mutations( Character &char_self )
             if( remains == new_muts.end() ) {
                 char_self.body_state().mutations_to_remove.insert( it );
             } else {
-                for( auto &iter : char_self.body_state().my_mutations_dirty ) {
-                    if( are_opposite_traits( it, iter.first ) || b_is_lower_trait_of_a( it, iter.first )
-                        || are_same_type_traits( it, iter.first ) ) {
-                        ++iter.second.corrupted;
-                        if( char_self.body_state().my_mutations.count( it ) ) {
-                            ++char_self.body_state().my_mutations[it].corrupted;
-                        }
-                    }
-                }
+                mark_conflicting_dirty_mutations( char_self, it );
             }
         }
         for( auto &iter : char_self.body_state().my_mutations_dirty ) {
@@ -443,38 +506,14 @@ void ccb::domains::character::update_cached_mutations( Character &char_self )
         // since a trait from an item might be provided by another item as well
         auto it = std::find( current_traits.begin(), current_traits.end(), mut );
         if( it == current_traits.end() ) {
-            for( auto &iter : char_self.body_state().cached_mutations ) {
-                if( ( are_opposite_traits( iter.first, mut ) || b_is_higher_trait_of_a( iter.first, mut )
-                      || are_same_type_traits( iter.first, mut ) ) && iter.second.corrupted > 0 ) {
-                    --iter.second.corrupted;
-                    if( char_self.body_state().my_mutations.count( iter.first ) ) {
-                        --char_self.body_state().my_mutations[iter.first].corrupted;
-                    }
-                    if( iter.second.corrupted == 0 ) {
-                        ccb::domains::character::mutation_effect( char_self,  iter.first, false );
-                        ccb::domains::character::do_mutation_updates( char_self );
-                    }
-                }
-            }
+            update_corrupted_on_loss( char_self, mut );
             char_self.body_state().cached_mutations.erase( mut );
             ccb::domains::character::mutation_loss_effect( char_self,  mut );
             ccb::domains::character::do_mutation_updates( char_self );
         }
     }
     for( const trait_id &mut : char_self.body_state().mutations_to_add ) {
-        for( auto &iter : char_self.body_state().cached_mutations ) {
-            if( are_opposite_traits( iter.first, mut ) || b_is_higher_trait_of_a( iter.first, mut )
-                || are_same_type_traits( iter.first, mut ) ) {
-                ++iter.second.corrupted;
-                if( char_self.body_state().my_mutations.count( iter.first ) ) {
-                    ++char_self.body_state().my_mutations[iter.first].corrupted;
-                }
-                if( iter.second.corrupted == 1 ) {
-                    ccb::domains::character::mutation_loss_effect( char_self,  iter.first );
-                    ccb::domains::character::do_mutation_updates( char_self );
-                }
-            }
-        }
+        update_corrupted_on_add( char_self, mut );
         char_self.body_state().cached_mutations.emplace( mut, Character::trait_data() );
         ccb::domains::character::mutation_effect( char_self,  mut, true );
         ccb::domains::character::do_mutation_updates( char_self );

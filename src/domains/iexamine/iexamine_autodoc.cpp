@@ -238,7 +238,7 @@ void autodoc_execute_install_cbm( map &here, Character &you, Character &patient,
     const requirement_data req_anesth = *requirement_data_anesthetic * anesth_plan.install_req_multiplier;
 
     if( ccb::domains::character::can_install_bionics( patient, ( *itemtype ), installer, true,
-            has_install_program ? 10 : -1 ) ) {
+            has_install_program ? 10 : -1 ) && bionic ) {
         const time_duration duration = time_duration::from_minutes( anesth_plan.duration_minutes );
         ccb::domains::character::introduce_into_anesthesia( patient, duration, installer,
                 needs_anesthesia );
@@ -463,7 +463,7 @@ void iexamine::autodoc( Character &you, const tripoint_bub_ms &examp )
     Character &patient = player_on_couch( you, examp, null_player, adjacent_couch, couch_pos );
     Character &Operator = operator_present( you, examp, null_player );
 
-    static item null_cyborg;
+    item null_cyborg;
     item &cyborg = cyborg_on_couch( here, couch_pos, null_cyborg );
 
     ccb::domains::iexamine::autodoc_context ctx;

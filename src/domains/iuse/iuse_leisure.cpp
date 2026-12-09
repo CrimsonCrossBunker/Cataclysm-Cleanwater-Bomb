@@ -287,6 +287,52 @@ std::optional<int> iuse::rpgdie( Character *you, item *die, const tripoint_bub_m
     return roll;
 }
 
+namespace
+{
+void assign_portable_game_session( Character *p, item *it,
+                                 const std::vector<npc *> &friends_w_game,
+                                 bool w_friends )
+{
+    const item_location game_loc = locate_cutting_tool( *p, *it );
+    if( !game_loc ) {
+        return;
+    }
+    const size_t num_friends = w_friends ? friends_w_game.size() : 0;
+    std::vector<character_id> entertain_players = { p->getID() };
+    int winner = -1;
+    if( w_friends ) {
+        winner = ccb::sim::random::range( ( p != nullptr ? p->world() : nullptr ), 0, num_friends );
+        for( npc *n : friends_w_game ) {
+            entertain_players.emplace_back( n->getID() );
+        }
+        for( npc *n : friends_w_game ) {
+            std::vector<item_location> nit = ccb::domains::character::cache_get_items_with( *n, it->typeId(), [](
+            const item_location & i ) {
+                return ccb::domains::items::ammo_sufficient( *i, nullptr );
+            } );
+            portable_game_activity_actor portable_game_act( 15_minutes, nit.front(), entertain_players,
+                    winner );
+            n->assign_activity( portable_game_act );
+        }
+    }
+    portable_game_activity_actor portable_game_act( 15_minutes, game_loc,
+            entertain_players, winner );
+    p->assign_activity( portable_game_act );
+
+    if( w_friends ) {
+        const std::string it_name = it->type_name( num_friends + 1 );
+        if( num_friends > 1 ) {
+            p->add_msg_if_player( _( "You and your %1$u friends play on your %2$s for a while." ),
+                                  num_friends, it_name );
+        } else {
+            p->add_msg_if_player( _( "You and your friend play on your %s for a while." ), it_name );
+        }
+    } else {
+        p->add_msg_if_player( _( "You play on your %s for a while." ), it->tname() );
+    }
+}
+} // namespace
+
 std::optional<int> iuse::portable_game( Character *p, item *it, const tripoint_bub_ms & )
 {
     const map &here = target_map( p );
@@ -299,124 +345,52 @@ std::optional<int> iuse::portable_game( Character *p, item *it, const tripoint_b
         // Long action
         return std::nullopt;
     }
-    if( ccb::domains::character::cant_do_mounted( *(p) ) ) {
-        return std::nullopt;
-    }
-    if( p->cant_do_underwater() ) {
+    if( ccb::domains::character::cant_do_mounted( *(p) ) || p->cant_do_underwater() ) {
         return std::nullopt;
     }
     if( p->has_trait( trait_ILLITERATE ) ) {
         p->add_msg_if_player( m_info, _( "You can't make sense of the text." ) );
         return std::nullopt;
-    } else if( it->typeId() != itype_arcade_machine && !ccb::domains::items::ammo_sufficient( *(it),  p ) ) {
+    }
+    if( it->typeId() != itype_arcade_machine && !ccb::domains::items::ammo_sufficient( *(it), p ) ) {
         p->add_msg_if_player( m_info, _( "The %s's batteries are dead." ), it->tname() );
         return std::nullopt;
-    } else {
-        std::string loaded_software = "robot_finds_kitten";
-        // number of nearby friends with gaming devices
-        std::vector<npc *> friends_w_game = world->creatures()->get_npcs_if( [&it, p, &here]( const npc & n ) {
-            return n.is_player_ally() && p->sees( here,  n ) &&
-                   ccb::domains::character::can_hear( n,  p->pos_bub(), ccb::domains::character::get_shout_volume( *(p) ) ) &&
-            n.has_item_with( [&it]( const item & i ) {
-                return i.typeId() == it->typeId() && ccb::domains::items::ammo_sufficient( i,  nullptr );
-            } );
-        } );
-
-        std::vector<ccb::protocol::ChoiceOption> game_options = {
-            { "robotfindskitten", _( "robotfindskitten" ), true },
-            { "snake", _( "S N A K E" ), true },
-            { "sokoban", _( "Sokoban" ), true },
-            { "minesweeper", _( "Minesweeper" ), true },
-            { "lightson", _( "Lights on!" ), true },
-        };
-        if( friends_w_game.empty() ) {
-            game_options.push_back( { "play_anything", _( "Play anything for a while" ), true } );
-        } else {
-            game_options.push_back( { "play_friends", _( "Play something with friends" ), true } );
-            game_options.push_back( { "play_alone", _( "Play something alone" ), true } );
-        }
-        const ccb::protocol::ChoiceAnswer *const game_ans = ccb::sim::ChoiceSession::query_active(
-            world,
-            ccb::protocol::ChoiceSpec::select_one(
-                "iuse::portable_game", _( "What do you want to play?" ),
-                std::move( game_options ) ) );
-        const int game_choice = ( game_ans && !game_ans->cancelled && game_ans->selected_index )
-                                ? ( *game_ans->selected_index + 1 ) : -1;
-
-        bool w_friends = false;
-        switch( game_choice ) {
-            case 1:
-                loaded_software = "robot_finds_kitten";
-                break;
-            case 2:
-                loaded_software = "snake_game";
-                break;
-            case 3:
-                loaded_software = "sokoban_game";
-                break;
-            case 4:
-                loaded_software = "minesweeper_game";
-                break;
-            case 5:
-                loaded_software = "lightson_game";
-                break;
-            case 6:
-                loaded_software = "null";
-                w_friends = !friends_w_game.empty();
-                break;
-            case 7: {
-                if( friends_w_game.empty() ) {
-                    return std::nullopt;
-                }
-                loaded_software = "null";
-            }
-            break;
-            default:
-                //Cancel
-                return std::nullopt;
-        }
-        size_t num_friends = w_friends ? friends_w_game.size() : 0;
-        std::vector<character_id> entertain_players = { p->getID() };
-        int winner = -1;
-        if( w_friends ) {
-            winner = ccb::sim::random::range( ( p != nullptr ? p->world() : nullptr ),  0, num_friends );
-            for( npc *n : friends_w_game ) {
-                entertain_players.emplace_back( n->getID() );
-            }
-            for( npc *n : friends_w_game ) {
-                // this vector may be empty, so a nullptr would be passed
-                std::vector<item_location> nit = ccb::domains::character::cache_get_items_with( *(n),  it->typeId(), [](
-                const item_location & i ) {
-                    return ccb::domains::items::ammo_sufficient( *(i),  nullptr );
-                } );
-                portable_game_activity_actor portable_game_act( 15_minutes, nit.front(), entertain_players,
-                        winner );
-                n->assign_activity( portable_game_act );
-            }
-        }
-        portable_game_activity_actor portable_game_act( 15_minutes, item_location( *p, it ),
-                entertain_players, winner );
-        p->assign_activity( portable_game_act );
-
-        if( w_friends ) {
-            std::string it_name = it->type_name( num_friends + 1 );
-            if( num_friends > 1 ) {
-                p->add_msg_if_player( _( "You and your %1$u friends play on your %2$s for a while." ), num_friends,
-                                      it_name );
-            } else {
-                p->add_msg_if_player( _( "You and your friend play on your %s for a while." ), it_name );
-            }
-        } else {
-            p->add_msg_if_player( _( "You play on your %s for a while." ), it->tname() );
-        }
-
-        if( loaded_software == "null" ) {
-            return 0;
-        }
-        // Activity simulates playing the portable game without blocking SIM on a TUI minigame.
-        ( void )loaded_software;
-
     }
+
+    std::vector<npc *> friends_w_game = world->creatures()->get_npcs_if( [&it, p, &here]( const npc & n ) {
+        return n.is_player_ally() && p->sees( here, n ) &&
+               ccb::domains::character::can_hear( n, p->pos_bub(), ccb::domains::character::get_shout_volume( *p ) ) &&
+        n.has_item_with( [&it]( const item & i ) {
+            return i.typeId() == it->typeId() && ccb::domains::items::ammo_sufficient( i, nullptr );
+        } );
+    } );
+
+    std::vector<ccb::protocol::ChoiceOption> game_options = {
+        { "robotfindskitten", _( "robotfindskitten" ), true },
+        { "snake", _( "S N A K E" ), true },
+        { "sokoban", _( "Sokoban" ), true },
+        { "minesweeper", _( "Minesweeper" ), true },
+        { "lightson", _( "Lights on!" ), true },
+    };
+    if( friends_w_game.empty() ) {
+        game_options.push_back( { "play_anything", _( "Play anything for a while" ), true } );
+    } else {
+        game_options.push_back( { "play_friends", _( "Play something with friends" ), true } );
+        game_options.push_back( { "play_alone", _( "Play something alone" ), true } );
+    }
+    const ccb::protocol::ChoiceAnswer *const game_ans = ccb::sim::ChoiceSession::query_active(
+        world,
+        ccb::protocol::ChoiceSpec::select_one(
+            "iuse::portable_game", _( "What do you want to play?" ),
+            std::move( game_options ) ) );
+    const int game_choice = ( game_ans && !game_ans->cancelled && game_ans->selected_index )
+                            ? ( *game_ans->selected_index + 1 ) : -1;
+
+    if( game_choice < 1 || game_choice > 7 || ( game_choice == 7 && friends_w_game.empty() ) ) {
+        return std::nullopt;
+    }
+    const bool w_friends = game_choice == 6 && !friends_w_game.empty();
+    assign_portable_game_session( p, it, friends_w_game, w_friends );
     return 0;
 }
 
@@ -510,6 +484,10 @@ std::optional<int> iuse::vibe( Character *p, item *it, const tripoint_bub_ms & )
         return std::nullopt;
 
     } else {
+        const item_location vibe_loc = locate_cutting_tool( *p, *it );
+        if( !vibe_loc ) {
+            return std::nullopt;
+        }
         if( it->ammo_remaining( ) > 0 ) {
             p->add_msg_if_player( _( "You fire up your %s and start getting the tension out." ),
                                   it->tname() );
@@ -517,7 +495,7 @@ std::optional<int> iuse::vibe( Character *p, item *it, const tripoint_bub_ms & )
             p->add_msg_if_player( _( "You whip out your %s and start getting the tension out." ),
                                   it->tname() );
         }
-        p->assign_activity( vibe_activity_actor( 20_minutes, item_location( *p, it ) ) );
+        p->assign_activity( vibe_activity_actor( 20_minutes, vibe_loc ) );
     }
     return 1;
 }
@@ -592,7 +570,10 @@ std::optional<int> iuse::play_game( Character *p, item *it, const tripoint_bub_m
     const bool w_friends = fcount > 0;
     std::vector<character_id> entertain_players = { p->getID() };
     const time_duration play_time = 1_hours;
-    const item_location entertain_item( *p, it );
+    const item_location entertain_item = locate_cutting_tool( *p, *it );
+    if( !entertain_item ) {
+        return std::nullopt;
+    }
     int winner_index = -1;
 
     auto assign_game_activity = [&play_time, &entertain_item, &entertain_players,

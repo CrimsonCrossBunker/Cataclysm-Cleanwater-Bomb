@@ -200,10 +200,10 @@ double Creature::ranged_target_size() const
 
 int range_with_even_chance_of_good_hit( int dispersion )
 {
+    const std::vector<int> &even_good = Creature::even_good_hit_dispersion();
     int even_chance_range = 0;
-    while( static_cast<unsigned>( even_chance_range ) <
-           Creature::dispersion_for_even_chance_of_good_hit.size() &&
-           dispersion < Creature::dispersion_for_even_chance_of_good_hit[ even_chance_range ] ) {
+    while( static_cast<unsigned>( even_chance_range ) < even_good.size() &&
+           dispersion < even_good[ even_chance_range ] ) {
         even_chance_range++;
     }
     return even_chance_range;

@@ -338,3 +338,112 @@ content.add(content.Recipe {
     :proficiency("prof_welding_basic", { skill_penalty = 0.5 })
     :proficiency("prof_welding")
 )
+
+content.add(content.Recipe {
+    id = "atlas_hydronic_boiler",
+    result = "atlas_hydronic_boiler",
+    category = "CC_APPLIANCE",
+    subcategory = "CSC_APPLIANCE_UTILITY",
+    duration_moves = 720000,
+    activity_level = MODERATE_EXERCISE,
+    autolearn = true,
+    disassembly_moves = 210000,
+    skill = "electronics",
+    difficulty = 3,
+}
+    :component("metal_tank", 1)
+    :component("sheet_metal", 4)
+    :component("pipe", 2)
+    :component("pipe_fittings", 2)
+    :component("element", 3)
+    :component("thermostat", 1)
+    :component("cable", 4)
+    :quality("SCREW", 1, 1)
+    :quality("DRILL", 1, 1)
+    :quality("WRENCH", 1, 1)
+    :requirement("soldering_standard", 5)
+    :requires_skill("fabrication", 3)
+)
+
+content.add(content.Recipe {
+    id = "atlas_wood_hydronic_boiler",
+    result = "atlas_wood_hydronic_boiler",
+    category = "CC_APPLIANCE",
+    subcategory = "CSC_APPLIANCE_UTILITY",
+    duration_moves = 720000,
+    activity_level = MODERATE_EXERCISE,
+    autolearn = true,
+    disassembly_moves = 240000,
+    skill = "fabrication",
+    difficulty = 5,
+}
+    :component("metal_tank", 2)
+    :component("sheet_metal", 2)
+    :component("pipe", 2)
+    :component("pipe_fittings", 2)
+    :quality("SAW_M", 1, 1)
+    :quality("WRENCH", 1, 1)
+    :requires_skill("mechanics", 3)
+)
+
+content.add(content.Recipe {
+    id = "household_water_heater",
+    result = "household_water_heater",
+    category = "CC_APPLIANCE",
+    subcategory = "CSC_APPLIANCE_UTILITY",
+    duration_moves = 1080000,
+    activity_level = MODERATE_EXERCISE,
+    autolearn = true,
+    skill = "electronics",
+    difficulty = 3,
+}
+    :component("pipe", 1)
+    :component("scrap", 6)
+    :component("lc_steel_chunk", 3)
+    :component("sheet_metal", 6)
+    :component("cable", 5)
+    :component("cu_pipe", 5)
+    :component("hose", 2)
+    :component("element", 3)
+    :component("thermostat", 1)
+    :component("water_faucet", 1)
+    :component("pipe_fittings", 6)
+    :component("30gal_drum", 1)
+    :component("material_aluminium_ingot", 2)
+    :quality("SCREW", 1, 1)
+    :quality("DRILL", 1, 1)
+    :quality("WRENCH", 1, 1)
+    :requirement("soldering_standard", 5)
+    :requires_skill("fabrication", 4)
+)
+
+content.add(content.Recipe {
+    id = "household_water_heater_family",
+    result = "household_water_heater_family",
+    category = "CC_APPLIANCE",
+    subcategory = "CSC_APPLIANCE_UTILITY",
+    duration_moves = 1440000,
+    activity_level = MODERATE_EXERCISE,
+    autolearn = true,
+    skill = "electronics",
+    difficulty = 3,
+}
+    :component("pipe", 1)
+    :component("scrap", 6)
+    :component("lc_steel_chunk", 3)
+    :component("sheet_metal", 6)
+    :component("cable", 5)
+    :component("cu_pipe", 5)
+    :component("hose", 2)
+    :component("element", 3)
+    :component("thermostat", 1)
+    :component("water_faucet", 1)
+    :component("pipe_fittings", 6)
+    :component("55gal_drum", 1)
+    :component("material_aluminium_ingot", 4)
+    :quality("SCREW", 1, 1)
+    :quality("DRILL", 1, 1)
+    :quality("WRENCH", 1, 1)
+    :requirement("soldering_standard", 5)
+    :requires_skill("fabrication", 4)
+)

@@ -176,22 +176,19 @@ void npc::worker_downtime()
         } else {
             chair_pos = std::nullopt;
         }
-    } else {
-        // find a chair
-        if( !is_mounted() ) {
-            cata_assert( rt->overmaps() != nullptr );
-            overmapbuffer &omb = *rt->overmaps();
-            for( const tripoint_bub_ms &elem : here.points_in_radius( pos_bub(), 30 ) ) {
-                if( here.has_flag_furn( ter_furn_flag::TFLAG_CAN_SIT, elem ) && !creatures.creature_at( elem ) &&
-                    could_move_onto( elem ) && !!assigned_camp ) {
-                    std::optional<basecamp *> camp = omb.find_camp( assigned_camp->xy() );
-                    if( !!camp && !!( *camp ) &&
-                        ( *camp )->point_within_camp( project_to<coords::omt>( here.get_abs( elem ) ) ) ) {
-                        // this one will do
-                        chair_pos = here.get_abs( elem );
-                        return;
-                    }
-                }
+    if( !is_mounted() ) {
+        cata_assert( rt->overmaps() != nullptr );
+        overmapbuffer &omb = *rt->overmaps();
+        for( const tripoint_bub_ms &elem : here.points_in_radius( pos_bub(), 30 ) ) {
+            if( !here.has_flag_furn( ter_furn_flag::TFLAG_CAN_SIT, elem ) ||
+                creatures.creature_at( elem ) || !could_move_onto( elem ) || !assigned_camp ) {
+                continue;
+            }
+            std::optional<basecamp *> camp = omb.find_camp( assigned_camp->xy() );
+            if( camp && *camp &&
+                ( *camp )->point_within_camp( project_to<coords::omt>( here.get_abs( elem ) ) ) ) {
+                chair_pos = here.get_abs( elem );
+                return;
             }
         }
     }
@@ -321,7 +318,13 @@ void npc::look_for_player( const Character &sought )
     if( autonomy.search_origin != last_player_seen_pos ) {
         autonomy.search_origin = last_player_seen_pos;
         autonomy.search_goal = last_player_seen_pos;
+        autonomy.search_started = calendar::now( rt );
         autonomy.searched_positions.clear();
+    }
+    if( is_following() && calendar::now( rt ) - autonomy.search_started >= 30_seconds &&
+        autonomy.lost_reported < autonomy.search_started ) {
+        autonomy.lost_reported = calendar::now( rt );
+        sought.add_msg_if_player( m_warning, _( "%s has lost track of you." ), disp_name() );
     }
     for( auto it = autonomy.searched_positions.begin(); it != autonomy.searched_positions.end(); ) {
         if( it->second <= calendar::now( world() ) ) {
@@ -361,6 +364,13 @@ void npc::look_for_player( const Character &sought )
         return;
     }
     autonomy.search_checked = calendar::now( world() );
+    if( is_following() && calendar::now( rt ) - autonomy.search_started >= 5_minutes ) {
+        autonomy.search_goal = sought.pos_abs();
+        if( advance() ) {
+            autonomy.reason = _( "Heading for the team's current position." );
+            return;
+        }
+    }
     autonomous_announce( "search", _( "I've lost sight of you; I'll check where I last saw you." ) );
     const tripoint_bub_ms origin = here.get_bub( *autonomy.search_origin );
     std::vector<std::pair<int, tripoint_bub_ms>> candidates;

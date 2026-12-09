@@ -321,7 +321,9 @@ std::optional<int> mp3_iuse::use( Character *p, item &it, map *, const tripoint_
         p->add_msg_if_player( msg.translated() );
         it.convert( transform, p ).active = false;
         p->mod_moves( -200 );
-        ccb::sim::session::deactivate_music_id( ccb::sim::session::SoundMusicId::mp3 );
+        if( p->is_avatar() ) {
+            ccb::sim::session::deactivate_music_id( ccb::sim::session::SoundMusicId::mp3 );
+        }
     }
 
     return 0;

@@ -483,6 +483,33 @@ void register_character_health_and_memorial(
     } );
 }
 
+void register_character_gender_services(
+    sol::table &characters,
+    const std::function<game_handle_runtime()> &current_runtime_generation,
+    const std::function<std::size_t()> &current_world_generation,
+    const std::function<void()> &require_read,
+    const std::function<void()> &require_write )
+{
+    characters.set_function(
+        "get_gender",
+        [current_runtime_generation, current_world_generation, require_read](
+    sol::this_state lua_state, const game_handle & handle ) {
+        require_read();
+        return get_character_gender(
+                   lua_state, handle, current_runtime_generation(),
+                   current_world_generation() );
+    } );
+    characters.set_function(
+        "set_gender",
+        [current_runtime_generation, current_world_generation, require_write](
+    sol::this_state lua_state, const game_handle & handle, const std::string & gender ) {
+        require_write();
+        return set_character_gender(
+                   lua_state, handle, gender, current_runtime_generation(),
+                   current_world_generation() );
+    } );
+}
+
 } // namespace
 
 void register_character_query_services(
@@ -496,6 +523,9 @@ void register_character_query_services(
         characters, current_runtime_generation, current_world_generation,
         require_read, require_write );
     register_character_social_and_lookup(
+        characters, current_runtime_generation, current_world_generation,
+        require_read, require_write );
+    register_character_gender_services(
         characters, current_runtime_generation, current_world_generation,
         require_read, require_write );
     register_character_combat_queries(

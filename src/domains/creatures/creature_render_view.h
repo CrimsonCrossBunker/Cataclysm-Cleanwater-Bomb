@@ -7,6 +7,7 @@
 #include <utility>
 #include <vector>
 
+#include "domains/systems/color_grading_mask.h"
 #include "domains/map/coords_fwd.h"
 
 class Character;
@@ -24,19 +25,24 @@ struct entity_render_view {
     bool male = true;
     bool stack_overlays = false;
     std::vector<std::pair<std::string, std::string>> overlays;
+    std::vector<std::optional<color_grading_mask>> overlay_masks;
+    std::optional<color_grading_mask> color_grading;
 };
 
 entity_render_view capture_character_render_view( const Character &ch,
         FacingDirection facing_override );
 entity_render_view capture_monster_overlay_view( const monster &mon );
+bool is_creature_overlay_icon( const std::string &id );
 
 // The owner resolves visibility, underwater fallback, mount/summoner/avatar
 // appearance and disposition. The renderer only consumes these values, in the
 // same rider/body/effect/icon order as the legacy draw path.
 struct creature_render_view {
     std::string body;
+    std::string variant;
     std::string species;
     std::string ridden_body;
+    std::optional<color_grading_mask> color_grading;
     std::optional<entity_render_view> rider;
     std::optional<entity_render_view> character;
     std::optional<entity_render_view> monster_overlays;

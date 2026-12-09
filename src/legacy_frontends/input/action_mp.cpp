@@ -130,6 +130,9 @@
 #include "domains/map/map_pathfinding_ops.h"
 #include "domains/vehicles/vehicle_kinematics.h"
 #include "sim/prompts/vehicle_map_prompt_port.h"
+#if defined(TILES)
+    #include "legacy_frontends/sdl/cata_tiles.h"
+#endif
 
 enum class direction : unsigned int;
 
@@ -218,283 +221,308 @@ void advance_sct_animations( map &here, creature_tracker &creatures, avatar &u )
     }
 }
 
+#ifdef MP_ENABLED
+namespace
+{
+
+bool should_block_mp_locked_action( action_id act )
+{
+    static const std::set<action_id> menu_allowed_while_locked = {
+        ACTION_PICKUP, ACTION_PICKUP_ALL,
+        ACTION_BUTCHER, ACTION_LOOT,
+        ACTION_CRAFT, ACTION_RECRAFT, ACTION_LONGCRAFT,
+        ACTION_DISASSEMBLE,
+    };
+    static const std::set<action_id> blocked_while_locked = {
+        ACTION_WEAR, ACTION_TAKE_OFF, ACTION_WIELD,
+        ACTION_EAT, ACTION_OPEN_CONSUME,
+        ACTION_DROP, ACTION_DIR_DROP,
+        ACTION_UNLOAD, ACTION_UNLOAD_CONTAINER, ACTION_INSERT_ITEM,
+        ACTION_MEND, ACTION_SORT_ARMOR,
+        ACTION_RELOAD_ITEM, ACTION_RELOAD_WEAPON, ACTION_RELOAD_WIELDED,
+        ACTION_USE, ACTION_USE_WIELDED, ACTION_READ,
+        ACTION_PASS_ITEM, ACTION_HIGH_FIVE,
+        ACTION_CHAT,
+        ACTION_FIRE, ACTION_FIRE_BURST, ACTION_FIRE_SWEEP, ACTION_AUTOATTACK, ACTION_ACTIVE_TECHNIQUE,
+        ACTION_THROW, ACTION_THROW_WIELDED,
+        ACTION_CAST_SPELL, ACTION_RECAST_SPELL,
+        ACTION_SMASH,
+        ACTION_CONSTRUCT,
+        ACTION_GRAB, ACTION_HAUL, ACTION_HAUL_TOGGLE,
+        ACTION_OPEN, ACTION_CLOSE, ACTION_PEEK,
+        ACTION_EXAMINE, ACTION_EXAMINE_AND_PICKUP,
+        ACTION_CONTROL_VEHICLE,
+        ACTION_SLEEP, ACTION_WORKOUT, ACTION_WAIT,
+    };
+    if( menu_allowed_while_locked.count( act ) ) {
+        cata_mp::mp_log( "[cdda-mp] CLI-LOCKED-ALLOW: act=" + std::to_string( act ) );
+        return false;
+    }
+    if( blocked_while_locked.count( act ) ) {
+        cata_mp::mp_log( "[cdda-mp] CLI-LOCKED-BLOCK: act=" + std::to_string( act ) );
+        return true;
+    }
+    return false;
+}
+
+void mp_dispatch_action( avatar &player_character, action_id act, const std::string &json )
+{
+    const bool had_grant = player_character.get_moves() > 0;
+    cata_mp::mp_log( std::string( "[cdda-mp] mp_dispatch act=" ) +
+                     action_ident( act ) + " path=" +
+                     ( had_grant && !cata_mp::is_client_waiting_for_ack() ? "SEND" : "DROP" ) +
+                     " moves=" + std::to_string( player_character.get_moves() ) +
+                     " ack=" + std::to_string( cata_mp::is_client_waiting_for_ack() ) +
+                     " json=" + json.substr( 0, 60 ) );
+    if( had_grant && !cata_mp::is_client_waiting_for_ack() ) {
+        cata_mp::client_send( cata_mp::client_enrich_action( json ) );
+        ccb::domains::game::consume_avatar_moves_for_mp_dispatch( player_character );
+        cata_mp::client_mark_action_sent();
+    }
+}
+
+std::optional<bool> handle_mp_bump_creature( game &g_inst, avatar &player_character,
+        const map &here, const tripoint_bub_ms &target_pos )
+{
+    Creature *target = get_creature_tracker().creature_at( target_pos, true );
+    if( !target ) {
+        return std::nullopt;
+    }
+    if( npc *person = target->as_npc() ) {
+        if( player_character.is_auto_moving() ) {
+            player_character.add_msg_if_player( _( "NPC in the way, Auto move canceled." ) );
+            ccb::domains::character::abort_automove( player_character );
+            return true;
+        }
+        if( !person->is_enemy() ) {
+            ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+                g_inst.npc_menu( *person );
+            } );
+            return true;
+        }
+    }
+    const monster *mon = target->as_monster();
+    const bool submerged = mon && mon->is_underwater() &&
+                           here.has_flag( ter_furn_flag::TFLAG_SWIM_UNDER, target_pos );
+    if( !submerged && ( !mon || ( mon->friendly == 0 && !mon->has_effect( effect_pet ) ) ) ) {
+        if( player_character.is_auto_moving() ) {
+            player_character.add_msg_if_player( m_warning, _( "Monster in the way.  Auto move canceled." ) );
+            ccb::domains::character::abort_automove( player_character );
+            return true;
+        }
+        const bool attack_ok = !mon ||
+        ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+            return avatar_action::confirm_non_hostile_melee_attack( player_character, *mon );
+        } );
+        if( attack_ok ) {
+            ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+                cata_mp::client_request_melee( target_pos, cata_mp::melee_action::strike );
+            } );
+        }
+        return true;
+    }
+    return std::nullopt;
+}
+
+std::optional<bool> handle_mp_client_movement( game &g_inst, action_id act,
+        avatar &player_character, bool mp_locked )
+{
+    if( act == ACTION_MOVE_UP || act == ACTION_MOVE_DOWN ) {
+        if( mp_locked || cata_mp::is_client_waiting_for_ack() || player_character.mind().activity ) {
+            return false;
+        }
+        map &here = get_map();
+        const int direction = act == ACTION_MOVE_UP ? 1 : -1;
+        if( vehicle *craft = controlled_vehicle( player_character, here ); craft &&
+            ccb::domains::vehicles::kinematics::is_aircraft( *craft, here ) ) {
+            mp_dispatch_action( player_character, act,
+                                R"({"type":"action","action":"pldrive","dz":)" +
+                                std::to_string( direction ) + "}" );
+        } else {
+            ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+                cata_mp::client_query_vertical_move( direction );
+            } );
+        }
+        return true;
+    }
+    const point_rel_ms delta = get_delta_from_movement_action( act, iso_rotate::no );
+    if( delta == point_rel_ms::zero ) {
+        return std::nullopt;
+    }
+    map &here = get_map();
+    if( has_radio_car_binding( player_character ) ) {
+        cata_mp::client_drive_radio_car( get_delta_from_movement_action( act, iso_rotate::yes ) );
+        return true;
+    }
+    if( cata_mp::client_ctrl_veh() ) {
+        cata_mp::mp_log( "[cdda-mp] MOVE-EXIT: ctrl_veh path" );
+        if( delta.x() != 0 ) {
+            mp_dispatch_action( player_character, act,
+                                "{\"type\":\"action\",\"action\":\"pldrive\",\"dx\":" +
+                                std::to_string( delta.x() ) + ",\"dy\":" +
+                                std::to_string( delta.y() ) + "}" );
+        } else if( delta.y() != 0 ) {
+            mp_dispatch_action( player_character, act,
+                                R"({"type":"action","action":"cruise","dy":)" +
+                                std::to_string( delta.y() ) + "}" );
+        }
+        return true;
+    }
+    if( mp_locked || cata_mp::is_client_waiting_for_ack() || player_character.mind().activity ) {
+        return false;
+    }
+    const tripoint_rel_ms direction( get_delta_from_movement_action( act, iso_rotate::yes ), 0 );
+    const tripoint_bub_ms target_pos = player_character.pos_bub( here ) + direction;
+    if( !here.inbounds( target_pos ) ) {
+        return false;
+    }
+    if( cata_mp::client_auto_mine( here.get_abs( target_pos ) ) ) {
+        return true;
+    }
+    if( const std::optional<bool> bump_ret =
+            handle_mp_bump_creature( g_inst, player_character, here, target_pos ) ) {
+        return *bump_ret;
+    }
+    const auto hazards = g_inst.get_dangerous_tile( player_character, target_pos );
+    if( hazards.size() == 1 && hazards.front() == "ledge" ) {
+        cata_mp::client_query_ledge_move( here.get_abs( target_pos ) );
+        return true;
+    }
+    const auto choices = ccb::legacy_frontends::input::query_walk(
+                             player_character, here, direction );
+    if( choices ) {
+        cata_mp::client_walk( direction, *choices );
+    } else if( player_character.is_auto_moving() ) {
+        ccb::domains::character::abort_automove( player_character );
+    }
+    return true;
+}
+
+std::optional<bool> handle_mp_client_world_action( action_id act, avatar &player_character )
+{
+    if( act == ACTION_PAUSE ) {
+        if( player_character.mind().activity &&
+            player_character.mind().activity.is_interruptible_with_kb() ) {
+            ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+                g->cancel_activity_query( _( "Confirm:" ) );
+            } );
+            return true;
+        }
+        mp_dispatch_action( player_character, act, R"({"type":"action","action":"wait"})" );
+        return true;
+    }
+    if( act == ACTION_WAIT ) {
+        action_wait();
+        return true;
+    }
+    if( act == ACTION_SMASH && cata_mp::client_ctrl_veh() ) {
+        mp_dispatch_action( player_character, act, R"({"type":"action","action":"handbrake"})" );
+        return true;
+    }
+    if( act == ACTION_SMASH ) {
+        action_smash();
+        return true;
+    }
+    if( act == ACTION_OPEN || act == ACTION_CLOSE ) {
+        const bool is_open = act == ACTION_OPEN;
+        const std::optional<ccb::protocol::world_coord> doorpos =
+            ccb::sim::prompts::choose_adjacent_tile(
+                is_open ? _( "Open where?" ) : _( "Close where?" ), false );
+        if( !doorpos ) {
+            return true;
+        }
+        const tripoint_abs_ms abs_target =
+            get_map().get_abs( tripoint_bub_ms( doorpos->x, doorpos->y, doorpos->z ) );
+        const std::string verb = is_open ? "open" : "close";
+        const std::string json =
+            "{\"type\":\"action\",\"action\":\"" + verb +
+            "\",\"x\":" + std::to_string( abs_target.x() ) +
+            ",\"y\":" + std::to_string( abs_target.y() ) +
+            ",\"z\":" + std::to_string( abs_target.z() ) + "}";
+        mp_dispatch_action( player_character, act, json );
+        return true;
+    }
+    if( act == ACTION_SLEEP ) {
+        action_sleep();
+        return true;
+    }
+    if( act == ACTION_LOOK ) {
+        const int moves_before = player_character.get_moves();
+        ccb::sim::prompts::look_around_simple();
+        if( player_character.get_moves() < moves_before ) {
+            mp_dispatch_action( player_character, act, R"({"type":"action","action":"wait"})" );
+            return true;
+        }
+        return false;
+    }
+    if( act == ACTION_WEAR ) {
+        action_wear();
+        return true;
+    }
+    if( act == ACTION_TAKE_OFF ) {
+        action_takeoff();
+        return true;
+    }
+    if( act == ACTION_CONTROL_VEHICLE ) {
+        cata_mp::client_query_vehicle_control();
+        return true;
+    }
+    return std::nullopt;
+}
+
+} // namespace
+#endif
+
 std::optional<bool> do_regular_action_client_mp_common( game &g_inst, action_id &act,
         avatar &player_character )
 {
 #ifdef MP_ENABLED
-    if( cata_mp::is_client_mode() ) {
-        const bool mp_locked = player_character.get_moves() <= 0;
-
-        // Pure display/UI actions — always free, work even while locked.
+    if( !cata_mp::is_client_mode() ) {
+        return std::nullopt;
+    }
+    // Pure display/UI actions — always free, work even while locked.
+    if( act == ACTION_ZOOM_IN || act == ACTION_ZOOM_OUT ) {
+#if defined(TILES)
+        if( cata_tiles::handle_render3d_zoom_action( act == ACTION_ZOOM_IN ) ) {
+            g_inst.invalidate_main_ui_adaptor();
+            return false;
+        }
+#endif
         if( act == ACTION_ZOOM_IN ) {
             ccb::sim::session::zoom_in();
-            return false;
-        }
-        if( act == ACTION_ZOOM_OUT ) {
+        } else {
             ccb::sim::session::zoom_out();
-            return false;
         }
-        if( act == ACTION_LIST_ITEMS ) {
-            return std::nullopt;
-        }
-        if( act == ACTION_MORALE ) {
-            character_ui::disp_morale( player_character );
-            return false;
-        }
-
-        if( act == ACTION_SUICIDE ) {
-            add_msg( m_info, _( "Abandoning a character is unavailable to co-op guests." ) );
-            return false;
-        }
-
-        if( mp_locked ) {
-            static const std::set<action_id> menu_allowed_while_locked = {
-                ACTION_PICKUP, ACTION_PICKUP_ALL,
-                ACTION_BUTCHER, ACTION_LOOT,
-                ACTION_CRAFT, ACTION_RECRAFT, ACTION_LONGCRAFT,
-                ACTION_DISASSEMBLE,
-            };
-            static const std::set<action_id> blocked_while_locked = {
-                ACTION_WEAR, ACTION_TAKE_OFF, ACTION_WIELD,
-                ACTION_EAT, ACTION_OPEN_CONSUME,
-                ACTION_DROP, ACTION_DIR_DROP,
-                ACTION_UNLOAD, ACTION_UNLOAD_CONTAINER, ACTION_INSERT_ITEM,
-                ACTION_MEND, ACTION_SORT_ARMOR,
-                ACTION_RELOAD_ITEM, ACTION_RELOAD_WEAPON, ACTION_RELOAD_WIELDED,
-                ACTION_USE, ACTION_USE_WIELDED, ACTION_READ,
-                ACTION_PASS_ITEM, ACTION_HIGH_FIVE,
-                ACTION_CHAT,
-                ACTION_FIRE, ACTION_FIRE_BURST, ACTION_FIRE_SWEEP, ACTION_AUTOATTACK, ACTION_ACTIVE_TECHNIQUE,
-                ACTION_THROW, ACTION_THROW_WIELDED,
-                ACTION_CAST_SPELL, ACTION_RECAST_SPELL,
-                ACTION_SMASH,
-                ACTION_CONSTRUCT,
-                ACTION_GRAB, ACTION_HAUL, ACTION_HAUL_TOGGLE,
-                ACTION_OPEN, ACTION_CLOSE, ACTION_PEEK,
-                ACTION_EXAMINE, ACTION_EXAMINE_AND_PICKUP,
-                ACTION_CONTROL_VEHICLE,
-                ACTION_SLEEP, ACTION_WORKOUT, ACTION_WAIT,
-            };
-            if( menu_allowed_while_locked.count( act ) ) {
-                cata_mp::mp_log( "[cdda-mp] CLI-LOCKED-ALLOW: act=" +
-                                 std::to_string( act ) );
-            } else if( blocked_while_locked.count( act ) ) {
-                cata_mp::mp_log( "[cdda-mp] CLI-LOCKED-BLOCK: act=" +
-                                 std::to_string( act ) );
-                return false;
-            }
-        }
-
-        const auto mp_dispatch = [&]( const std::string & json ) {
-            const bool had_grant = player_character.get_moves() > 0;
-            cata_mp::mp_log( std::string( "[cdda-mp] mp_dispatch act=" ) +
-                             action_ident( act ) + " path=" +
-                             ( had_grant && !cata_mp::is_client_waiting_for_ack() ? "SEND" : "DROP" ) +
-                             " moves=" + std::to_string( player_character.get_moves() ) +
-                             " ack=" + std::to_string( cata_mp::is_client_waiting_for_ack() ) +
-                             " json=" + json.substr( 0, 60 ) );
-            if( had_grant && !cata_mp::is_client_waiting_for_ack() ) {
-                cata_mp::client_send( cata_mp::client_enrich_action( json ) );
-                ccb::domains::game::consume_avatar_moves_for_mp_dispatch( player_character );
-                cata_mp::client_mark_action_sent();
-            }
-        };
-
-        if( act == ACTION_MOVE_UP || act == ACTION_MOVE_DOWN ) {
-            if( mp_locked || cata_mp::is_client_waiting_for_ack() || player_character.mind().activity ) {
-                return false;
-            }
-            map &here = get_map();
-            const int direction = act == ACTION_MOVE_UP ? 1 : -1;
-            if( vehicle *craft = controlled_vehicle( player_character, here ); craft &&
-                ccb::domains::vehicles::kinematics::is_aircraft( *(craft),  here ) ) {
-                mp_dispatch( R"({"type":"action","action":"pldrive","dz":)" +
-                             std::to_string( direction ) + "}" );
-            } else {
-                ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
-                    cata_mp::client_query_vertical_move( direction );
-                } );
-            }
-            return true;
-        }
-
-        if( const point_rel_ms delta = get_delta_from_movement_action( act, iso_rotate::no );
-            delta != point_rel_ms::zero ) {
-            map &here = get_map();
-            if( has_radio_car_binding( player_character ) ) {
-                cata_mp::client_drive_radio_car( get_delta_from_movement_action( act, iso_rotate::yes ) );
-                return true;
-            }
-            // Vehicle control mode: route movement to pldrive instead of walk.
-            if( cata_mp::client_ctrl_veh() ) {
-                cata_mp::mp_log( "[cdda-mp] MOVE-EXIT: ctrl_veh path" );
-                if( delta.x() != 0 ) {
-                    const std::string json = "{\"type\":\"action\",\"action\":\"pldrive\""
-                                             ",\"dx\":" + std::to_string( delta.x() ) +
-                                             ",\"dy\":" + std::to_string( delta.y() ) + "}";
-                    mp_dispatch( json );
-                } else if( delta.y() != 0 ) {
-                    mp_dispatch( R"({"type":"action","action":"cruise","dy":)" +
-                                 std::to_string( delta.y() ) + "}" );
-                }
-                return true;
-            }
-
-            if( mp_locked || cata_mp::is_client_waiting_for_ack() || player_character.mind().activity ) {
-                return false;
-            }
-            const tripoint_rel_ms direction( get_delta_from_movement_action( act, iso_rotate::yes ), 0 );
-            const tripoint_bub_ms target_pos = player_character.pos_bub( here ) + direction;
-            if( !here.inbounds( target_pos ) ) {
-                return false;
-            }
-            if( cata_mp::client_auto_mine( here.get_abs( target_pos ) ) ) {
-                return true;
-            }
-            if( Creature *target = get_creature_tracker().creature_at( target_pos, true ) ) {
-                npc *person = target->as_npc();
-                if( person != nullptr && player_character.is_auto_moving() ) {
-                    player_character.add_msg_if_player( _( "NPC in the way, Auto move canceled." ) );
-                    ccb::domains::character::abort_automove( player_character );
-                    return true;
-                }
-                if( person != nullptr && !person->is_enemy() ) {
-                    ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
-                        g_inst.npc_menu( *person );
-                    } );
-                    return true;
-                }
-                const monster *mon = target->as_monster();
-                const bool submerged = mon && mon->is_underwater() &&
-                                       here.has_flag( ter_furn_flag::TFLAG_SWIM_UNDER, target_pos );
-                if( !submerged && ( !mon || ( mon->friendly == 0 && !mon->has_effect( effect_pet ) ) ) ) {
-                    if( player_character.is_auto_moving() ) {
-                        player_character.add_msg_if_player( m_warning, _( "Monster in the way.  Auto move canceled." ) );
-                        ccb::domains::character::abort_automove( player_character );
-                        return true;
-                    }
-                    const bool attack_ok = !mon ||
-                    ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
-                        return avatar_action::confirm_non_hostile_melee_attack( player_character, *mon );
-                    } );
-                    if( attack_ok ) {
-                        ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
-                            cata_mp::client_request_melee( target_pos, cata_mp::melee_action::strike );
-                        } );
-                    }
-                    return true;
-                }
-            }
-            const auto hazards = g_inst.get_dangerous_tile( player_character, target_pos );
-            if( hazards.size() == 1 && hazards.front() == "ledge" ) {
-                cata_mp::client_query_ledge_move( here.get_abs( target_pos ) );
-                return true;
-            }
-            const auto choices = ccb::legacy_frontends::input::query_walk(
-                                     player_character, here, direction );
-            if( choices ) {
-                cata_mp::client_walk( direction, *choices );
-            } else if( player_character.is_auto_moving() ) {
-                ccb::domains::character::abort_automove( player_character );
-            }
-            return true;
-        }
-        if( act == ACTION_PAUSE ) {
-            if( player_character.mind().activity && player_character.mind().activity.is_interruptible_with_kb() ) {
-                ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
-                    g->cancel_activity_query( _( "Confirm:" ) );
-                } );
-                return true;
-            }
-            mp_dispatch( R"({"type":"action","action":"wait"})" );
-            return true;
-        }
-        if( act == ACTION_WAIT ) {
-            action_wait();
-            return true;
-        }
-        if( act == ACTION_SMASH && cata_mp::client_ctrl_veh() ) {
-            mp_dispatch( R"({"type":"action","action":"handbrake"})" );
-            return true;
-        }
-        if( act == ACTION_SMASH ) {
-            action_smash();
-            return true;
-        }
-        if( act == ACTION_OPEN ) {
-            const std::optional<ccb::protocol::world_coord> doorpos =
-                ccb::sim::prompts::choose_adjacent_tile( _( "Open where?" ), false );
-            if( !doorpos ) {
-                return true;
-            }
-            // Submit the target; only the server mutates the door and charges
-            // the action. Prediction must not duplicate sounds or gameplay RNG.
-            const tripoint_abs_ms abs_target = get_map().get_abs( tripoint_bub_ms( doorpos->x, doorpos->y, doorpos->z ) );
-            const std::string json =
-                R"({"type":"action","action":"open","x":)" + std::to_string( abs_target.x() ) +
-                ",\"y\":" + std::to_string( abs_target.y() ) +
-                ",\"z\":" + std::to_string( abs_target.z() ) + "}";
-            mp_dispatch( json );
-            return true;
-        }
-        if( act == ACTION_CLOSE ) {
-            const std::optional<ccb::protocol::world_coord> doorpos =
-                ccb::sim::prompts::choose_adjacent_tile( _( "Close where?" ), false );
-            if( !doorpos ) {
-                return true;
-            }
-            // Closing, like opening, is settled by the server only.
-            const tripoint_abs_ms abs_target = get_map().get_abs( tripoint_bub_ms( doorpos->x, doorpos->y, doorpos->z ) );
-            const std::string json =
-                R"({"type":"action","action":"close","x":)" + std::to_string( abs_target.x() ) +
-                ",\"y\":" + std::to_string( abs_target.y() ) +
-                ",\"z\":" + std::to_string( abs_target.z() ) + "}";
-            mp_dispatch( json );
-            return true;
-        }
-
-        if( act == ACTION_SLEEP ) {
-            action_sleep();
-            return true;
-        }
-
-        if( act == ACTION_LOOK ) {
-            const int moves_before = player_character.get_moves();
-            ccb::sim::prompts::look_around_simple();
-            if( player_character.get_moves() < moves_before ) {
-                mp_dispatch( R"({"type":"action","action":"wait"})" );
-                return true;
-            }
-            return false;
-        }
-
-        if( act == ACTION_PICKUP || act == ACTION_PICKUP_ALL ||
-            act == ACTION_DROP || act == ACTION_DIR_DROP ) {
-            return std::nullopt;
-        }
-
-        if( act == ACTION_WEAR ) {
-            action_wear();
-            return true;
-        }
-
-        if( act == ACTION_TAKE_OFF ) {
-            action_takeoff();
-            return true;
-        }
-
-        if( act == ACTION_CONTROL_VEHICLE ) {
-            cata_mp::client_query_vehicle_control();
-            return true;
-        }
-
+        return false;
     }
+    if( act == ACTION_LIST_ITEMS || act == ACTION_PICKUP || act == ACTION_PICKUP_ALL ||
+        act == ACTION_DROP || act == ACTION_DIR_DROP ) {
+        return std::nullopt;
+    }
+    if( act == ACTION_MORALE ) {
+        character_ui::disp_morale( player_character );
+        return false;
+    }
+    if( act == ACTION_SUICIDE ) {
+        add_msg( m_info, _( "Abandoning a character is unavailable to co-op guests." ) );
+        return false;
+    }
+
+    const bool mp_locked = player_character.get_moves() <= 0;
+    if( mp_locked && should_block_mp_locked_action( act ) ) {
+        return false;
+    }
+    if( const std::optional<bool> move_ret =
+            handle_mp_client_movement( g_inst, act, player_character, mp_locked ) ) {
+        return *move_ret;
+    }
+    return handle_mp_client_world_action( act, player_character );
 #else
     ( void )g_inst;
     ( void )act;
     ( void )player_character;
-#endif
     return std::nullopt;
+#endif
 }
 
 bool run_avatar_walk_action( action_id &act, avatar &player_character, map &here,

@@ -1,0 +1,509 @@
+#if defined(TILES)
+
+#include "legacy_frontends/sdl/cata_tiles_split_internal.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+#include <functional>
+#include <optional>
+#include <sstream>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+#include "avatar.h"
+#include "domains/character/char_progression_social_ops.h"
+#include "domains/character/player_session_state.h"
+#include "domains/map/level_cache.h"
+#include "domains/map/map.h"
+#include "domains/map/mapdata.h"
+#include "domains/systems/cached_options.h"
+#include "domains/systems/cata_assert.h"
+#include "domains/systems/cata_utility.h"
+#include "domains/systems/debug.h"
+#include "domains/systems/game_constants.h"
+#include "domains/systems/overlay_ordering.h"
+#include "domains/systems/type_id.h"
+#include "legacy_frontends/output.h"
+#include "legacy_frontends/sdl/pixel_minimap.h"
+#include "legacy_frontends/sdl/sdl_renderer_recovery.h"
+#include "legacy_frontends/sdl/sdl_wrappers.h"
+#include "legacy_frontends/sdl/sdltiles.h"
+#include "legacy_frontends/sdl/tileset_loader.h"
+#include "legacy_frontends/uistate.h"
+
+void tileset::clear()
+{
+    tile_values.clear();
+    shadow_tile_values.clear();
+    night_tile_values.clear();
+    overexposed_tile_values.clear();
+    memory_tile_values.clear();
+    silhouette_tile_values.clear();
+    tinted_tile_values.clear();
+    atlas_descriptors.clear();
+    default_item_highlight_index.reset();
+    renderer_instance_generation_at_upload = 0;
+    gpu_textures_generation_at_upload = 0;
+    duplicate_ids.clear();
+    tile_ids.clear();
+    for( std::unordered_map<std::string, season_tile_value> &m : tile_ids_by_season ) {
+        m.clear();
+    }
+    item_layer_data.clear();
+    field_layer_data.clear();
+}
+
+uint64_t compute_tileset_filter_fingerprint( const std::string &memory_map_mode )
+{
+    auto mix = []( uint64_t & h, uint64_t v ) {
+        h ^= v + 0x9e3779b97f4a7c15ULL + ( h << 6 ) + ( h >> 2 );
+    };
+    uint64_t h = 0;
+    mix( h, std::hash<std::string> {}( get_option<std::string>( "SCALING_MODE" ) ) );
+    if( memory_map_mode == "color_pixel_custom" ) {
+        mix( h, static_cast<uint64_t>( get_option<int>( "MEMORY_RGB_DARK_RED" ) ) );
+        mix( h, static_cast<uint64_t>( get_option<int>( "MEMORY_RGB_DARK_GREEN" ) ) );
+        mix( h, static_cast<uint64_t>( get_option<int>( "MEMORY_RGB_DARK_BLUE" ) ) );
+        mix( h, static_cast<uint64_t>( get_option<int>( "MEMORY_RGB_BRIGHT_RED" ) ) );
+        mix( h, static_cast<uint64_t>( get_option<int>( "MEMORY_RGB_BRIGHT_GREEN" ) ) );
+        mix( h, static_cast<uint64_t>( get_option<int>( "MEMORY_RGB_BRIGHT_BLUE" ) ) );
+        const float gamma = get_option<float>( "MEMORY_GAMMA" );
+        uint32_t gamma_bits = 0;
+        std::memcpy( &gamma_bits, &gamma, sizeof( gamma_bits ) );
+        mix( h, static_cast<uint64_t>( gamma_bits ) );
+    }
+    return h;
+}
+
+const tile_type *tileset::find_tile_type( const std::string &id ) const
+{
+    const auto iter = tile_ids.find( id );
+    return iter != tile_ids.end() ? &iter->second : nullptr;
+}
+
+std::optional<tile_lookup_res>
+tileset::find_tile_type_by_season( const std::string &id, season_type season ) const
+{
+    cata_assert( season < season_type::NUM_SEASONS );
+    const auto iter = tile_ids_by_season[season].find( id );
+    if( iter == tile_ids_by_season[season].end() ) {
+        return std::nullopt;
+    }
+    const tileset::season_tile_value &res = iter->second;
+    if( res.season_tile ) {
+        return res.season_tile;
+    } else if( res.default_tile ) {
+        return tile_lookup_res( iter->first, *res.default_tile );
+    }
+    debugmsg( "empty record found in `tile_ids_by_season` for key: %s", id );
+    return std::nullopt;
+}
+
+tile_type &tileset::create_tile_type( const std::string &id, tile_type &&new_tile_type )
+{
+    tile_ids[id] = std::move( new_tile_type );
+    auto inserted = tile_ids.find( id );
+    const std::string &inserted_id = inserted->first;
+    tile_type &inserted_tile = inserted->second;
+
+    constexpr size_t suffix_len = 15;
+    // NOLINTNEXTLINE(cata-use-mdarray,modernize-avoid-c-arrays)
+    constexpr char season_suffix[NUM_SEASONS][suffix_len] = {
+        "_season_spring", "_season_summer", "_season_autumn", "_season_winter"
+    };
+    bool has_season_suffix = false;
+    for( int i = 0; i < NUM_SEASONS; i++ ) {
+        if( string_ends_with( id, season_suffix[i] ) ) {
+            has_season_suffix = true;
+            season_tile_value &value = tile_ids_by_season[i][id.substr( 0,
+                                       id.size() - strlen( season_suffix[i] ) )];
+            value.season_tile = tile_lookup_res( inserted_id, inserted_tile );
+            break;
+        }
+    }
+    if( !has_season_suffix ) {
+        for( auto &by_season_map : tile_ids_by_season ) {
+            by_season_map[id].default_tile = &inserted_tile;
+        }
+    }
+    return inserted_tile;
+}
+
+bool service_mode2_upload_interrupt( const atlas_upload_interrupt interrupt,
+                                     atlas_replay_quarantine &quarantine,
+                                     const uint64_t instance_before )
+{
+    if( interrupt == atlas_upload_interrupt::renderer_invalidated ) {
+        quarantine.abandon_pre_lost_renderer();
+    } else if( interrupt == atlas_upload_interrupt::shader_boundary_lost ) {
+        quarantine.abandon_pre_lost_renderer();
+        renderer_coordinator.request_recovery( renderer_recovery_severity::device_lost );
+    } else if( interrupt == atlas_upload_interrupt::paused ) {
+        pump_until_renderer_foreground();
+    }
+    drain_renderer_recovery();
+    const bool recovered = renderer_coordinator.state() == renderer_recovery_state::ready;
+    if( !quarantine.empty() ) {
+        if( recovered && renderer_coordinator.instance_generation() == instance_before ) {
+            quarantine.drain_live_renderer();
+        } else {
+            quarantine.abandon_pre_lost_renderer();
+        }
+    }
+    return recovered;
+}
+
+void cata_tiles::load_tileset( const std::string &tileset_id, const bool precheck,
+                               const bool force, const bool pump_events, const bool terrain )
+{
+    renderer_texture_generations gens = renderer_coordinator.texture_generations();
+    const uint64_t current_platform_sprite_sheet_generation = platform_sprite_sheet_generation();
+    const bool platform_sprite_sheets_changed =
+        platform_sprite_sheet_generation_at_load != current_platform_sprite_sheet_generation;
+    if( tileset_ptr && tileset_ptr->get_tileset_id() == tileset_id && !force
+        && tileset_ptr->get_renderer_instance_generation_at_upload() == gens.instance
+        && tileset_ptr->get_gpu_textures_generation_at_upload() == gens.textures
+        && !platform_sprite_sheets_changed
+        && tileset_ptr->get_memory_map_mode_at_upload() == memory_map_mode
+        && tileset_ptr->get_filter_fingerprint_at_upload()
+        == compute_tileset_filter_fingerprint( memory_map_mode ) ) {
+        return;
+    }
+    const std::map<std::string, int> overlay_ordering_snapshot = tileset_mutation_overlay_ordering;
+    tileset_mutation_overlay_ordering.clear();
+
+    atlas_replay_quarantine quarantine;
+    const atlas_upload_poll poll = []() {
+        return renderer_coordinator.mode2_upload_poll();
+    };
+    bool published = false;
+    while( true ) {
+        atlas_upload_interrupt interrupt = atlas_upload_interrupt::none;
+        std::shared_ptr<const tileset> loaded;
+        const uint64_t instance_before = gens.instance;
+        {
+            atlas_upload_scope upload_guard( !precheck );
+            loaded = cache.load_tileset( tileset_id, renderer, precheck,
+                                         force || platform_sprite_sheets_changed, pump_events, terrain,
+                                         memory_map_mode, gens.instance, gens.textures,
+                                         precheck ? atlas_upload_poll{} : poll,
+                                         precheck ? nullptr : &quarantine, &interrupt );
+        }
+        if( interrupt == atlas_upload_interrupt::none ) {
+            tileset_ptr = loaded;
+            platform_sprite_sheet_generation_at_load = current_platform_sprite_sheet_generation;
+            published = true;
+            break;
+        }
+        if( !service_mode2_upload_interrupt( interrupt, quarantine, instance_before ) ) {
+            break;
+        }
+        gens = renderer_coordinator.texture_generations();
+    }
+
+    if( !published ) {
+        tileset_mutation_overlay_ordering = overlay_ordering_snapshot;
+    }
+    set_draw_scale( 16 );
+    fog_alpha = is_isometric() ? std::min( std::max( int( 255.0f - 255.0f * pow( 155.0f / 255.0f,
+        zlevel_height / 100.0f ) ), 40 ), 150 ) : 100;
+
+    if( !precheck && published ) {
+        drain_renderer_recovery();
+    }
+}
+
+void cata_tiles::reinit()
+{
+    set_draw_scale( 16 );
+    void_explosion_light();
+    clear_screen_shake();
+    void_bullet_anim();
+    display_buffer_draw_scope draw_scope;
+    if( !draw_scope.should_draw() ) {
+        return;
+    }
+    RenderClear( renderer );
+}
+
+const texture *cata_tiles::ui_sprite( const std::string &id ) const
+{
+    if( !tileset_ptr ) {
+        return nullptr;
+    }
+    const tile_type *tile = tileset_ptr->find_tile_type( id );
+    if( tile == nullptr ) {
+        return nullptr;
+    }
+    const std::vector<int> *sprites = tile->fg.pick( 0 );
+    if( sprites == nullptr || sprites->empty() ) {
+        sprites = tile->bg.pick( 0 );
+    }
+    return sprites == nullptr || sprites->empty() ? nullptr :
+           tileset_ptr->get_tile( static_cast<std::size_t>( sprites->front() ) );
+}
+
+void cata_tiles::set_draw_scale( int scale )
+{
+    cata_assert( tileset_ptr );
+    if( scale <= 0 ) {
+        debugmsg( "Invalid tileset draw scale %d, using default %d", scale, DEFAULT_TILESET_ZOOM );
+        scale = DEFAULT_TILESET_ZOOM;
+    }
+    const int mult = tileset_ptr->get_tile_pixelscale() * scale;
+    const int div = 16;
+    tile_width = tileset_ptr->get_tile_width() * mult / div;
+    tile_height = tileset_ptr->get_tile_height() * mult / div;
+    max_tile_extent = tileset_ptr->get_max_tile_extent();
+    max_tile_extent.p_min.x = divide_round_down( max_tile_extent.p_min.x * mult, div );
+    max_tile_extent.p_min.y = divide_round_down( max_tile_extent.p_min.y * mult, div );
+    max_tile_extent.p_max.x = divide_round_down( max_tile_extent.p_max.x * mult, div );
+    max_tile_extent.p_max.y = divide_round_down( max_tile_extent.p_max.y * mult, div );
+    zlevel_height = tileset_ptr->get_zlevel_height();
+}
+
+void cata_tiles::set_draw_cache_dirty()
+{
+    draw_cache_state_.dirty = true;
+}
+
+void cata_tiles::draw_minimap( const point &dest, const tripoint_bub_ms &center, int width,
+                               int height, const bool force_scale_to_fit )
+{
+    minimap->set_type( is_isometric() ? pixel_minimap_type::iso : pixel_minimap_type::ortho );
+    minimap->draw( SDL_Rect{ dest.x, dest.y, width, height }, center, force_scale_to_fit );
+}
+
+bool cata_tiles::has_blinking_minimap() const
+{
+    return minimap->has_blinking_beacons();
+}
+
+void cata_tiles::reset_minimap()
+{
+    minimap->reset();
+}
+
+void cata_tiles::reset_character_preview()
+{
+    char_preview_work_tex.reset();
+    char_preview_tex.reset();
+    char_preview_work_w = 0;
+    char_preview_work_h = 0;
+    char_preview_w = 0;
+    char_preview_h = 0;
+}
+
+void cata_tiles::reset_tint_mask()
+{
+    tint_mask_tex.reset();
+    tint_mask_w = 0;
+    tint_mask_h = 0;
+}
+
+std::optional<smooth_lighting::lit_failure> smooth_lightmap::ensure_texture(
+    const SDL_Renderer_Ptr &renderer )
+{
+    if( !texture_ ) {
+        texture_ = CreateTexture( renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING,
+                                  smooth_lighting::lightmap_width, smooth_lighting::lightmap_height );
+        keys_.forget_all();
+        uploaded_ = {};
+    }
+    if( !texture_ ) {
+        return smooth_lighting::lit_failure::texture_create;
+    }
+    return std::nullopt;
+}
+
+void smooth_lightmap::reset()
+{
+    texture_.reset();
+    keys_.forget_all();
+    uploaded_ = {};
+    extent_ = {};
+    failures_.reset();
+}
+
+std::optional<smooth_lighting::lit_failure> smooth_lightmap::fill( const map &here,
+        const smooth_lighting::lightmap_fill_settings &settings, const int min_z, const int max_z )
+{
+    keys_.begin_frame( settings );
+    extent_ = { settings.area, min_z, max_z };
+    const avatar &u = get_avatar();
+    for( int z = min_z; z <= max_z; ++z ) {
+        const level_cache &ch = here.access_cache( z );
+        const smooth_lighting::layer_inputs inputs{ ch.lightmap_generation, ch.visibility_generation,
+                here.seen_generation(), ccb::domains::character::aim_generation( u ),
+                ( u.body_state().recoil < MAX_RECOIL ) &&u.mind().last_target_pos.has_value() };
+        if( !keys_.needs_fill( z, inputs ) ) {
+            continue;
+        }
+        smooth_lighting::encode_lightmap_layer( here, z, settings, scratch_ );
+        const int layer = z + OVERMAP_DEPTH;
+        std::vector<smooth_lighting::lightmap_texel> &uploaded = uploaded_[layer];
+        if( scratch_ != uploaded ) {
+            const SDL_Rect rect = { 0, layer * MAPSIZE_Y,
+                                    settings.masks ? smooth_lighting::lightmap_width : smooth_lighting::reach_column,
+                                    MAPSIZE_Y
+                                  };
+            if( !UpdateTexture( texture_, &rect, scratch_.data(), smooth_lighting::lightmap_width * 4 ) ) {
+                uploaded.clear();
+                keys_.forget( z );
+                return smooth_lighting::lit_failure::upload;
+            }
+            uploaded.swap( scratch_ );
+        }
+        keys_.mark_filled( z, inputs );
+    }
+    return std::nullopt;
+}
+
+std::optional<smooth_lighting::light_anchor> cata_tiles::default_light_anchor(
+    const TILE_CATEGORY category, const std::string &id )
+{
+    if( category == TILE_CATEGORY::TERRAIN ) {
+        const ter_str_id ter( id );
+        if( ter.is_valid() ) {
+            return smooth_lighting::terrain_light_anchor( ter.obj() );
+        }
+        return std::nullopt;
+    }
+    if( category == TILE_CATEGORY::FURNITURE || category == TILE_CATEGORY::MONSTER ||
+        category == TILE_CATEGORY::VEHICLE_PART ) {
+        return smooth_lighting::light_anchor::base;
+    }
+    return std::nullopt;
+}
+
+cata_shader::memory_look cata_tiles::memory_look_from_options(
+    const std::optional<cata_shader::memory_preset> active )
+{
+    cata_shader::memory_look look;
+    look.preset = active;
+    if( !active ) {
+        look.custom_dark = { get_option<int>( "MEMORY_RGB_DARK_RED" ) / 255.0f,
+                             get_option<int>( "MEMORY_RGB_DARK_GREEN" ) / 255.0f,
+                             get_option<int>( "MEMORY_RGB_DARK_BLUE" ) / 255.0f
+                           };
+        look.custom_light = { get_option<int>( "MEMORY_RGB_BRIGHT_RED" ) / 255.0f,
+                              get_option<int>( "MEMORY_RGB_BRIGHT_GREEN" ) / 255.0f,
+                              get_option<int>( "MEMORY_RGB_BRIGHT_BLUE" ) / 255.0f
+                            };
+        look.custom_gamma = get_option<float>( "MEMORY_GAMMA" );
+    }
+    return look;
+}
+
+void cata_tiles::note_lighting_status( const smooth_lighting::lighting_status s )
+{
+    if( s != lighting_status_ ) {
+        DebugLog( D_INFO, DC_ALL ) << "smooth lighting: " << smooth_lighting::to_string( s );
+        lighting_status_ = s;
+    }
+}
+
+bool cata_tiles::begin_smooth_lighting( const visibility_variables &cache,
+                                        const half_open_rectangle<point> &fill_area, const int min_z, const int max_z )
+{
+    using smooth_lighting::lighting_status;
+    smooth_lighting_active = false;
+    const std::string &mode = get_option<std::string>( "LIGHTING_MODE" );
+    if( mode == "classic" || get_map().z_origin() != 0 ) {
+        note_lighting_status( lighting_status::classic_by_option );
+        return false;
+    }
+    cata_shader::variant_pass *vp = get_shared_variant_pass();
+    smooth_lightmap *lightmap = get_shared_lightmap();
+    if( !vp || !vp->available() || !lightmap ) {
+        note_lighting_status( lighting_status::classic_no_shader_path );
+        return false;
+    }
+    smooth_lighting::failure_policy &failures = lightmap->failures();
+    failures.rebuilt( vp->resource_generation() );
+    if( failures.latched() ) {
+        note_lighting_status( lighting_status::classic_failed );
+        return false;
+    }
+    const auto fail_frame = [&]( const smooth_lighting::lit_failure f ) {
+        if( failures.fail( f ) ) {
+            DebugLog( D_ERROR, DC_ALL ) << "smooth lighting off until the renderer is rebuilt: "
+                                        << smooth_lighting::to_string( f );
+            note_lighting_status( lighting_status::classic_failed );
+        } else {
+            note_lighting_status( lighting_status::classic_this_frame );
+        }
+        return false;
+    };
+    if( const std::optional<smooth_lighting::lit_failure> f = lightmap->ensure_texture( renderer ) ) {
+        return fail_frame( *f );
+    }
+    cata_shader::lit_frame frame;
+    frame.lightmap = lightmap->texture();
+    frame.memory = memory_look_from_options( vp->active_memory_preset() );
+    frame.blend_memory = get_option<bool>( "LIGHTING_MEMORY_BLEND" );
+    frame.per_tile = mode == "smooth";
+    frame.iso = is_isometric();
+    frame.night_vision = nv_goggles_activated && get_option<bool>( "NV_GREEN_TOGGLE" );
+    const cata_shader::lit_begin_result begun = vp->begin_lit( frame );
+    switch( cata_shader::action_for( begun.outcome ) ) {
+        case smooth_lighting::lit_frame_action::abort_frame:
+            abort_lit_frame();
+        case smooth_lighting::lit_frame_action::draw_classic:
+            if( begun.failure ) {
+                return fail_frame( *begun.failure );
+            }
+            note_lighting_status( lighting_status::classic_no_shader_path );
+            return false;
+        case smooth_lighting::lit_frame_action::draw_lit:
+            break;
+    }
+    smooth_lighting::lightmap_fill_settings settings;
+    settings.area = fill_area;
+    settings.vision_threshold = cache.vision_threshold;
+    settings.tint = !tint_overlay_disabled();
+    settings.masks = mode == "smooth_filtered";
+    if( const std::optional<smooth_lighting::lit_failure> f = lightmap->fill( get_map(), settings,
+        std::max( min_z, -OVERMAP_DEPTH ), std::min( max_z, OVERMAP_HEIGHT ) ) ) {
+        vp->end_lit();
+        return fail_frame( *f );
+    }
+    failures.succeed();
+    lit_extent = lightmap->extent();
+    smooth_lighting_active = true;
+    lit_per_tile = frame.per_tile;
+    note_lighting_status( frame.per_tile ? lighting_status::smooth : lighting_status::smooth_filtered );
+    return true;
+}
+
+smooth_lighting::lit_quad_params cata_tiles::prepare_lit_sprite( const texture &tex,
+        const SDL_Rect &dst, const smooth_lighting::quarter_turn turn,
+        const CataFlipMode flip, const tripoint_bub_ms &pos, const point &anchor,
+        const bool standing )
+{
+    SDL_Texture *const atlas = tex.get_texture_ptr().get();
+    const SDL_Rect &src = tex.get_source_rect();
+    cata_assert( lit_extent.covers( pos ) );
+    smooth_lighting::lit_quad_params q;
+    q.screen = { static_cast<float>( dst.x ), static_cast<float>( dst.y ),
+                 static_cast<float>( dst.x + dst.w ), static_cast<float>( dst.y + dst.h )
+               };
+    q.uv = { static_cast<float>( src.x ) / atlas->w, static_cast<float>( src.y ) / atlas->h,
+             static_cast<float>( src.x + src.w ) / atlas->w, static_cast<float>( src.y + src.h ) / atlas->h
+           };
+    q.flip_horizontal = ( flip & SDL_FLIP_HORIZONTAL ) != 0;
+    q.flip_vertical = ( flip & SDL_FLIP_VERTICAL ) != 0;
+    q.turn = turn;
+    q.iso = is_isometric();
+    q.tile_width = static_cast<float>( tile_width );
+    q.tile_height = static_cast<float>( tile_height );
+    q.ground_x = static_cast<float>( anchor.x );
+    q.ground_y = static_cast<float>( anchor.y + lit_ground_dy );
+    q.pos = pos;
+    q.standing = standing;
+    return q;
+}
+
+#endif // TILES

@@ -73,21 +73,27 @@ class item_location::impl::item_on_map : public item_location::impl
             impl( idx, make_map_ref( cur, uid ) ), cur( cur ) {}
 
         void serialize( JsonOut &js ) const override {
-            if( !target() ) {
-                item_location::nowhere.serialize( js );
-                return;
-            }
-            int idx = find_index( cur, target() );
-            if( idx < 0 ) {
-                item_location::nowhere.serialize( js );
-                return;
+            int saved_index = -1;
+            int64_t saved_uid = 0;
+            if( !get_unresolved_reference( saved_index, saved_uid ) ) {
+                const item *target_item = target();
+                if( !target_item ) {
+                    item_location::nowhere.serialize( js );
+                    return;
+                }
+                saved_uid = target_item->uid().get_value();
+                saved_index = find_index( cur, target_item );
+                if( saved_index < 0 ) {
+                    item_location::nowhere.serialize( js );
+                    return;
+                }
             }
             js.start_object();
             js.member( "type", "map" );
             js.member( "position", pos_abs() );
-            js.member( "idx", idx );
-            if( target()->uid().is_valid() ) {
-                js.member( "uid", target()->uid().get_value() );
+            js.member( "idx", saved_index );
+            if( saved_uid != 0 ) {
+                js.member( "uid", saved_uid );
             }
             js.end_object();
         }

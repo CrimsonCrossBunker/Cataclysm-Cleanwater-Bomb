@@ -36,6 +36,7 @@
 #include "domains/character/character_martial_arts.h"
 #include "domains/systems/color.h"
 #include "domains/systems/coordinates.h"
+#include "sim/scripting/domain_script_port.h"
 #include "sim/world/world_runtime.h"
 #include "domains/character/player_control.h"
 #include "domains/creatures/creature.h"
@@ -307,6 +308,13 @@ bool ccb::domains::character::can_install_bionics( const Character &char_self,  
         debugmsg( "Tried to install NULL bionic" );
         return false;
     }
+    const character_action_guard patient_lifetime( const_cast<Character &>( char_self ) );
+    const character_action_guard installer_lifetime( installer );
+    if( !ccb::sim::scripting::domain_script_port( char_self.world() ).dispatch_befor_installs_cbm(
+            char_self, installer, type.bionic->id.str(), autodoc ) ||
+        !patient_lifetime || !installer_lifetime ) {
+        return false;
+    }
     if( char_self.has_trait( trait_DEBUG_BIONICS ) || char_self.has_flag( json_flag_MANUAL_CBM_INSTALLATION ) ) {
         return true;
     }
@@ -541,18 +549,74 @@ void Character::perform_install( const bionic_id &bid, bionic_uid upbio_uid, int
     }
 }
 
+namespace
+{
+bool apply_faulty_cbm_failure( Character &char_self,
+                               const safe_reference<Creature> &character_reference )
+{
+    ccb::sim::messages::push( char_self.world(),  m_bad, _( "The installation is faulty!" ) );
+    std::vector<bionic_id> valid;
+    std::copy_if( begin( ccb::internal::bionics_split::faulty_bionics_list() ),
+                  end( ccb::internal::bionics_split::faulty_bionics_list() ), std::back_inserter( valid ),
+    [&]( const bionic_id & id ) {
+        return !char_self.has_bionic( id ) && !id->dupes_allowed;
+    } );
+
+    if( valid.empty() ) {
+        // No unique faulty bionics left. Pick one that allows dupes
+        std::copy_if( begin( ccb::internal::bionics_split::faulty_bionics_list() ),
+                      end( ccb::internal::bionics_split::faulty_bionics_list() ), std::back_inserter( valid ),
+        [&]( const bionic_id & id ) {
+            return id->dupes_allowed;
+        } );
+    }
+
+    if( valid.empty() ) {
+        // Shouldn't happen unless no faulty bionic has allow_dupes=true
+        debugmsg( "Couldn't find any faulty bionics to install!" );
+        return true;
+    }
+    const bionic_id &id = random_entry( char_self.world(),  valid );
+    char_self.add_bionic( id );
+    if( !character_reference ) {
+        return false;
+    }
+    if( char_self.world() != nullptr && char_self.world()->events() != nullptr ) {
+        char_self.world()->events()->send<event_type::installs_faulty_cbm>( char_self.getID(), id );
+    }
+    return static_cast<bool>( character_reference );
+}
+
+bool damage_operated_body_parts( Character &char_self,
+                                 const safe_reference<Creature> &character_reference )
+{
+    std::set<bodypart_id> bp_hurt;
+    for( const bodypart_id &bp : char_self.get_all_body_parts() ) {
+        if( !character_reference ) {
+            return false;
+        }
+        if( !char_self.has_effect( effect_under_operation, bp.id() ) || bp_hurt.count( bp->main_part ) > 0 ) {
+            continue;
+        }
+        bp_hurt.emplace( bp->main_part );
+        char_self.apply_damage( &char_self, bp, ccb::sim::random::range( char_self.world(), 25, 50 ), true );
+        if( !character_reference ) {
+            return false;
+        }
+        ccb::domains::character::roll_critical_bionics_failure( char_self, bp );
+        char_self.add_msg_player_or_npc( m_bad, _( "Your %s is damaged." ),
+                                         _( "<npcname>'s %s is damaged." ), body_part_name_accusative( bp ) );
+    }
+    return true;
+}
+} // namespace
+
 void ccb::domains::character::bionics_install_failure( Character &char_self,  const bionic_id &bid, const std::string &installer,
         int difficulty, int success, float adjusted_skill, const tripoint_bub_ms &patient_pos )
 {
     const safe_reference<Creature> character_reference = char_self.get_safe_reference();
-    // "success" should be passed in as a negative integer representing how far off we
-    // were for a successful install.  We use this to determine consequences for failing.
     success = std::abs( success );
 
-    // failure level is decided by how far off the character was from a successful install, and
-    // this is scaled up or down by the ratio of difficulty/skill.  At high skill levels (or low
-    // difficulties), only minor consequences occur.  At low skill levels, severe consequences
-    // are more likely.
     int failure_level = static_cast<int>( std::sqrt( success * 4.0 * difficulty / adjusted_skill ) );
     int fail_type = failure_level > 5 ? 5 : failure_level;
     bool drop_cbm = false;
@@ -563,8 +627,6 @@ void ccb::domains::character::bionics_install_failure( Character &char_self,  co
         ccb::sim::messages::push( char_self.world(),  m_neutral,
                                   _( "%s training helps to minimize the complications." ),
                                   installer );
-        // In addition to the bonus, medical residents know enough OR protocol to avoid botching.
-        // Take MD and be immune to faulty bionics.
         if( fail_type > 3 ) {
             fail_type = ccb::sim::random::range( char_self.world(),  1, 3 );
         }
@@ -573,84 +635,21 @@ void ccb::domains::character::bionics_install_failure( Character &char_self,  co
         ccb::sim::messages::push( char_self.world(),  m_neutral,
                                   _( "The installation fails without incident." ) );
         drop_cbm = true;
-    } else {
-        std::set<bodypart_id> bp_hurt;
-        switch( fail_type ) {
-
-            case 1:
-                if( !char_self.has_flag( json_flag_PAIN_IMMUNE ) ) {
-                    char_self.add_msg_if_player( m_bad, _( "It really hurts!" ) );
-                    char_self.mod_pain( ccb::sim::random::range( char_self.world(),  10, 30 ) );
-                }
-                drop_cbm = true;
-                break;
-
-            case 2:
-            case 3: {
-                ccb::sim::messages::push( char_self.world(),  m_bad, _( "The installation is faulty!" ) );
-                std::vector<bionic_id> valid;
-                std::copy_if( begin( ccb::internal::bionics_split::faulty_bionics_list() ),
-                              end( ccb::internal::bionics_split::faulty_bionics_list() ), std::back_inserter( valid ),
-                [&]( const bionic_id & id ) {
-                    return !char_self.has_bionic( id ) && !id->dupes_allowed;
-                } );
-
-                if( valid.empty() ) {
-                    // No unique faulty bionics left. Pick one that allows dupes
-                    std::copy_if( begin( ccb::internal::bionics_split::faulty_bionics_list() ),
-                                  end( ccb::internal::bionics_split::faulty_bionics_list() ), std::back_inserter( valid ),
-                    [&]( const bionic_id & id ) {
-                        return id->dupes_allowed;
-                    } );
-                }
-
-                if( valid.empty() ) {
-                    // Shouldn't happen unless no faulty bionic has allow_dupes=true
-                    debugmsg( "Couldn't find any faulty bionics to install!" );
-                } else {
-                    const bionic_id &id = random_entry( char_self.world(),  valid );
-                    char_self.add_bionic( id );
-                    if( !character_reference ) {
-                        return;
-                    }
-                    if( char_self.world() != nullptr && char_self.world()->events() != nullptr ) {
-                        char_self.world()->events()->send<event_type::installs_faulty_cbm>( char_self.getID(), id );
-                    }
-                    if( !character_reference ) {
-                        return;
-                    }
-                }
-
-                break;
-            }
-            case 4:
-            case 5: {
-                const std::vector<bodypart_id> all_body_parts = char_self.get_all_body_parts();
-                for( const bodypart_id &bp : all_body_parts ) {
-                    if( !character_reference ) {
-                        return;
-                    }
-                    if( char_self.has_effect( effect_under_operation, bp.id() ) ) {
-                        if( bp_hurt.count( bp->main_part ) > 0 ) {
-                            continue;
-                        }
-                        bp_hurt.emplace( bp->main_part );
-
-                        char_self.apply_damage( &char_self, bp, ccb::sim::random::range( char_self.world(),  25, 50 ),
-                                                true );
-                        if( !character_reference ) {
-                            return;
-                        }
-                        ccb::domains::character::roll_critical_bionics_failure( char_self, bp );
-
-                        char_self.add_msg_player_or_npc( m_bad, _( "Your %s is damaged." ),
-                                                         _( "<npcname>'s %s is damaged." ), body_part_name_accusative( bp ) );
-                    }
-                }
-                drop_cbm = true;
-                break;
-            }
+    } else if( fail_type == 1 ) {
+        if( !char_self.has_flag( json_flag_PAIN_IMMUNE ) ) {
+            char_self.add_msg_if_player( m_bad, _( "It really hurts!" ) );
+            char_self.mod_pain( ccb::sim::random::range( char_self.world(),  10, 30 ) );
         }
+        drop_cbm = true;
+    } else if( fail_type == 2 || fail_type == 3 ) {
+        if( !apply_faulty_cbm_failure( char_self, character_reference ) ) {
+            return;
+        }
+    } else if( fail_type == 4 || fail_type == 5 ) {
+        if( !damage_operated_body_parts( char_self, character_reference ) ) {
+            return;
+        }
+        drop_cbm = true;
     }
     if( drop_cbm ) {
         if( !character_reference ) {

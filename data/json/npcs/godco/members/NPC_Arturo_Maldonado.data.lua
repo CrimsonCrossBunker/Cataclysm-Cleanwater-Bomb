@@ -112,7 +112,7 @@ ccb.content.define_dialogue_topic {
 
 ccb.content.define_dialogue_topic {
     id = "TALK_GODCO_Arturo_Story",
-    line = ccb.content.text("I've had a bad run of things.  I grew up real poor, in a bad part of town, always got my nose where it shouldn't have been.  When I was about eighteen, I started doing coke heavily.  Every two days, I'd get spaced out on the stuff; started robbing gas stations and dumb <freaking> things like that for a fix.  I went to jail, and I met the New England Church Community there.  I joined up to find penance for my sins.  Another thing, stay off of that <freaking> stuff; I messed up my brain real bad doin' that."),
+    line = ccb.content.text("I've had a bad run of things.  I grew up real poor, in a bad part of town, always got my nose where it shouldn't have been.  When I was about eighteen, I started doing coke heavily.  Every two days, I'd get spaced out on the stuff; started robbing gas stations and dumb <freaking> things like that for a fix.  I went to jail, and I met the Church Community there.  I joined up to find penance for my sins.  Another thing, stay off of that <freaking> stuff; I messed up my brain real bad doin' that."),
     replies = {
         {
             text = ccb.content.text_without_extraction("<done_conversation_section>"),

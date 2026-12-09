@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "domains/character/character_id.h"
+#include "domains/systems/color_grading_mask.h"
 #include "domains/map/coords_fwd.h"
 #include "domains/systems/enums.h"
 #include "domains/systems/game_constants.h"
@@ -58,6 +59,7 @@ struct tint_sprite_record {
     } destination;         // screen-space destination rect at time of draw
     double angle;          // rotation angle (0, -90, 90)
     int flip;              // CataFlipMode cast to int (avoids SDL include)
+    float opacity;
 };
 
 struct tile_render_info {
@@ -143,6 +145,7 @@ struct tile_render_info {
         itype_id item_content;
         mtype_id item_corpse_mtype;
         std::string item_variant;
+        std::optional<color_grading_mask> item_color_grading;
         int item_count = 0;
         bool sees_items = false;
 
@@ -188,10 +191,12 @@ struct tile_render_info {
         }
         void set_item_content( const itype_id &it, const mtype_id &corpse_mt,
                                const std::string &variant, const int count,
-                               const bool sees ) {
+                               const bool sees,
+                               const std::optional<color_grading_mask> &mask = std::nullopt ) {
             item_content = it;
             item_corpse_mtype = corpse_mt;
             item_variant = variant;
+            item_color_grading = mask;
             item_count = count;
             sees_items = sees;
         }
@@ -319,6 +324,13 @@ class draw_points_cache_t
                     }
                     return rows[idx];
                 }
+                row_vec *find( const int row ) {
+                    if( !initialized || row < row_base ) {
+                        return nullptr;
+                    }
+                    const size_t index = static_cast<size_t>( row - row_base );
+                    return index < rows.size() && rows[index].size() > 0 ? &rows[index] : nullptr;
+                }
                 void soft_clear() {
                     for( row_vec &r : rows ) {
                         r.clear(); // keep capacity
@@ -343,8 +355,11 @@ class draw_points_cache_t
                 std::vector<row_vec> rows;
         };
 
+        void set_first_z( int z ) {
+            first_z = z;
+        }
         level_rows &operator[]( const int zlevel ) {
-            return levels[zlevel + OVERMAP_DEPTH];
+            return levels[zlevel - first_z];
         }
         void soft_clear() {
             for( level_rows &lr : levels ) {
@@ -352,6 +367,7 @@ class draw_points_cache_t
             }
         }
     private:
+        int first_z = -OVERMAP_DEPTH;
         std::array<level_rows, OVERMAP_LAYERS> levels;
 };
 

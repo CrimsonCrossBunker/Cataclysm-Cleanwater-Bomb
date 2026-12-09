@@ -116,13 +116,119 @@ static const itype_id itype_battery( "battery" );
 static const itype_id itype_radio_car_on( "radio_car_on" );
 
 
+namespace
+{
+std::optional<int> handle_radiocar_payload( ccb::sim::WorldRuntime *world, Character *p, item *it,
+        item *bomb_it )
+{
+    if( bomb_it != nullptr ) { // Disarm the car
+        p->mod_moves( -to_moves<int>( 2_seconds ) );
+        p->inventory_state().inv->assign_empty_invlet( *bomb_it, *p, true ); // force getting an invlet.
+        p->i_add( *bomb_it );
+        it->remove_item( *bomb_it );
+        p->add_msg_if_player( _( "You disarmed your RC car." ) );
+        return 1;
+    }
+
+    item_location loc;
+    if( world != nullptr && p == &world->player() ) {
+        std::vector<item_location> candidates;
+        std::vector<ccb::protocol::ChoiceOption> bomb_opts;
+        for( const item_location &cand : p->all_items_loc() ) {
+            if( cand && cand->has_flag( flag_RADIOCARITEM ) ) {
+                bomb_opts.push_back( { std::to_string( candidates.size() ), cand->tname(), true } );
+                candidates.push_back( cand );
+            }
+        }
+        if( !candidates.empty() ) {
+            const ccb::protocol::ChoiceAnswer *const bomb_ans = ccb::sim::ChoiceSession::query_active(
+                world,
+                ccb::protocol::ChoiceSpec::select_one(
+                    "iuse::radiocar_arm", _( "Arm what?" ), std::move( bomb_opts ) ) );
+            if( bomb_ans && !bomb_ans->cancelled && bomb_ans->selected_index &&
+                *bomb_ans->selected_index >= 0 &&
+                static_cast<std::size_t>( *bomb_ans->selected_index ) < candidates.size() ) {
+                loc = candidates[*bomb_ans->selected_index];
+            }
+        }
+    }
+    if( !loc ) {
+        p->add_msg_if_player( m_info, _( "You don't have that item!" ) );
+        return 0;
+    }
+    item &put = *loc;
+    if( put.has_flag( flag_RADIOCARITEM ) && ( put.volume() <= 1250_ml ||
+            ( put.weight() <= 2_kilogram ) ) ) {
+        p->mod_moves( -to_moves<int>( 3_seconds ) );
+        p->add_msg_if_player( _( "You armed your RC car with %s." ), put.tname() );
+        it->put_in( p->i_rem( &put ), pocket_type::CONTAINER );
+    } else if( !put.has_flag( flag_RADIOCARITEM ) ) {
+        p->add_msg_if_player( _( "You want to arm your RC car with %s?  But how?" ), put.tname() );
+    } else {
+        p->add_msg_if_player( _( "Your %s is too heavy or bulky for this RC car." ), put.tname() );
+    }
+    return 1;
+}
+
+bool trigger_radio_receiver( Character &p, map &here, item_location &location,
+                             const flag_id &signal, const character_action_guard &lifetime )
+{
+    if( !location ) {
+        return true;
+    }
+    const tripoint_bub_ms point = location.pos_bub( here );
+    item &it = *location;
+    if( it.has_flag( flag_RADIO_ACTIVATION ) && it.has_flag( signal ) ) {
+        sounds::sound( p.world(), p.pos_bub(), 6, sounds::sound_t::alarm, _( "beep" ), true,
+                       "misc", "beep" );
+        if( it.has_flag( flag_RADIO_INVOKE_PROC ) ) {
+            const auto methods = it.type->use_methods;
+            const auto transform = methods.find( "transform" );
+            if( transform != methods.end() ) {
+                transform->second.call( &p, it, point );
+            } else if( !methods.empty() ) {
+                methods.begin()->second.call( &p, it, point );
+            }
+            if( !lifetime ) {
+                return false;
+            }
+            if( location ) {
+                ccb::domains::maps::update_lum( here, location, true );
+            }
+        }
+        return true;
+    }
+    if( ccb::domains::items::empty_container( it ) ) {
+        return true;
+    }
+    item *inside = ccb::domains::items::get_item_with( it, [&signal]( const item & candidate ) {
+        return candidate.has_flag( signal );
+    } );
+    if( !inside ) {
+        return true;
+    }
+    item_location child( location, inside );
+    sounds::sound( p.world(), p.pos_bub(), 6, sounds::sound_t::alarm, _( "beep" ), true,
+                   "misc", "beep" );
+    if( inside->has_flag( flag_RADIO_INVOKE_PROC ) ) {
+        inside->type->invoke( &p, *inside, &here, point );
+        if( !lifetime ) {
+            return false;
+        }
+        if( child ) {
+            ccb::domains::maps::update_lum( here, child, true );
+        }
+    }
+    return true;
+}
+} // namespace
+
 std::optional<int> iuse::radiocar( Character *p, item *it, const tripoint_bub_ms & )
 {
     if( p == nullptr ) {
         return std::nullopt;
     }
     ccb::sim::WorldRuntime *const world = p->world();
-    int choice = -1;
     item *bomb_it = ccb::domains::items::get_item_with( *(it),  []( const item & c ) {
         return c.has_flag( flag_RADIOCARITEM );
     } );
@@ -135,8 +241,8 @@ std::optional<int> iuse::radiocar( Character *p, item *it, const tripoint_bub_ms
     const ccb::protocol::ChoiceAnswer *const rc_ans = ccb::sim::ChoiceSession::query_active(
         world,
         ccb::protocol::ChoiceSpec::select_one( "iuse::radiocar", title, std::move( options ) ) );
-    choice = ( rc_ans && !rc_ans->cancelled && rc_ans->selected_index )
-             ? *rc_ans->selected_index : -1;
+    const int choice = ( rc_ans && !rc_ans->cancelled && rc_ans->selected_index )
+                       ? *rc_ans->selected_index : -1;
     if( choice < 0 ) {
         return std::nullopt;
     }
@@ -162,59 +268,7 @@ std::optional<int> iuse::radiocar( Character *p, item *it, const tripoint_bub_ms
     }
 
     if( choice == 1 ) {
-
-        if( bomb_it == nullptr ) { //arming car with bomb
-
-            item_location loc;
-            if( world != nullptr && p == &world->player() ) {
-                std::vector<item_location> candidates;
-                std::vector<ccb::protocol::ChoiceOption> bomb_opts;
-                for( const item_location &cand : p->all_items_loc() ) {
-                    if( cand && cand->has_flag( flag_RADIOCARITEM ) ) {
-                        bomb_opts.push_back( { std::to_string( candidates.size() ), cand->tname(), true } );
-                        candidates.push_back( cand );
-                    }
-                }
-                if( !candidates.empty() ) {
-                    const ccb::protocol::ChoiceAnswer *const bomb_ans = ccb::sim::ChoiceSession::query_active(
-                        world,
-                        ccb::protocol::ChoiceSpec::select_one(
-                            "iuse::radiocar_arm", _( "Arm what?" ), std::move( bomb_opts ) ) );
-                    if( bomb_ans && !bomb_ans->cancelled && bomb_ans->selected_index &&
-                        *bomb_ans->selected_index >= 0 &&
-                        static_cast<std::size_t>( *bomb_ans->selected_index ) < candidates.size() ) {
-                        loc = candidates[*bomb_ans->selected_index];
-                    }
-                }
-            }
-            if( !loc ) {
-                p->add_msg_if_player( m_info, _( "You don't have that item!" ) );
-                return 0;
-            }
-            item &put = *loc;
-
-            if( put.has_flag( flag_RADIOCARITEM ) && ( put.volume() <= 1250_ml ||
-                    ( put.weight() <= 2_kilogram ) ) ) {
-                p->mod_moves( -to_moves<int>( 3_seconds ) );
-                p->add_msg_if_player( _( "You armed your RC car with %s." ),
-                                      put.tname() );
-                it->put_in( p->i_rem( &put ), pocket_type::CONTAINER );
-            } else if( !put.has_flag( flag_RADIOCARITEM ) ) {
-                p->add_msg_if_player( _( "You want to arm your RC car with %s?  But how?" ),
-                                      put.tname() );
-            } else {
-                p->add_msg_if_player( _( "Your %s is too heavy or bulky for this RC car." ),
-                                      put.tname() );
-            }
-        } else { // Disarm the car
-            p->mod_moves( -to_moves<int>( 2_seconds ) );
-
-            p->inventory_state().inv->assign_empty_invlet( *bomb_it, *p, true ); // force getting an invlet.
-            p->i_add( *bomb_it );
-            it->remove_item( *bomb_it );
-
-            p->add_msg_if_player( _( "You disarmed your RC car." ) );
-        }
+        return handle_radiocar_payload( world, p, it, bomb_it );
     }
 
     return 1;
@@ -228,9 +282,10 @@ static void sendRadioSignal( Character &p, const flag_id &signal )
     for( const tripoint_bub_ms &point : here.points_in_radius( p.pos_bub(), MAX_VIEW_DISTANCE ) ) {
         for( item &it : here.i_at( point ) ) {
             if( ( it.has_flag( flag_RADIO_ACTIVATION ) && it.has_flag( signal ) ) ||
-            ( !ccb::domains::items::empty_container( it ) && ccb::domains::items::get_item_with( it,  [&signal]( const item & inside ) {
-            return inside.has_flag( signal );
-            } ) ) ) {
+                ( !ccb::domains::items::empty_container( it ) &&
+                  ccb::domains::items::get_item_with( it, [&signal]( const item & inside ) {
+                  return inside.has_flag( signal );
+                  } ) ) ) {
                 receivers.emplace_back( map_cursor( here, point ), &it );
             }
         }
@@ -239,50 +294,8 @@ static void sendRadioSignal( Character &p, const flag_id &signal )
     // the initial signal recipients individually rather than retaining map
     // stack iterators across their native/Lua callbacks.
     for( item_location &location : receivers ) {
-        if( !lifetime ) {
+        if( !lifetime || !trigger_radio_receiver( p, here, location, signal, lifetime ) ) {
             return;
-        }
-        if( !location ) {
-            continue;
-        }
-        const tripoint_bub_ms point = location.pos_bub( here );
-        item &it = *location;
-        if( it.has_flag( flag_RADIO_ACTIVATION ) && it.has_flag( signal ) ) {
-            sounds::sound( p.world(), p.pos_bub(), 6, sounds::sound_t::alarm, _( "beep" ), true,
-                           "misc", "beep" );
-            if( it.has_flag( flag_RADIO_INVOKE_PROC ) ) {
-                const auto methods = it.type->use_methods;
-                const auto transform = methods.find( "transform" );
-                if( transform != methods.end() ) {
-                    transform->second.call( &p, it, point );
-                } else if( !methods.empty() ) {
-                    methods.begin()->second.call( &p, it, point );
-                }
-                if( !lifetime ) {
-                    return;
-                }
-                if( location ) {
-                    ccb::domains::maps::update_lum( here,  location, true );
-                }
-            }
-        } else if( !ccb::domains::items::empty_container( it ) ) {
-            item *inside = ccb::domains::items::get_item_with( it,  [&signal]( const item & candidate ) {
-                return candidate.has_flag( signal );
-            } );
-            if( inside ) {
-                item_location child( location, inside );
-                sounds::sound( p.world(), p.pos_bub(), 6, sounds::sound_t::alarm, _( "beep" ), true,
-                               "misc", "beep" );
-                if( inside->has_flag( flag_RADIO_INVOKE_PROC ) ) {
-                    inside->type->invoke( &p, *inside, &here, point );
-                    if( !lifetime ) {
-                        return;
-                    }
-                    if( child ) {
-                        ccb::domains::maps::update_lum( here,  child, true );
-                    }
-                }
-            }
         }
     }
 }
@@ -355,7 +368,7 @@ std::optional<int> iuse::radiocontrol_action( Character *p, item *it, int choice
     }
 
     const bool carried = p->has_item( *it );
-    const item_location source = carried ? item_location( *p, it ) : item_location();
+    const item_location source = carried ? locate_cutting_tool( *p, *it ) : item_location();
     map &here = target_map( p );
     if( choice < 0 ) {
         return 0;

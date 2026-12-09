@@ -87,6 +87,81 @@ SurveyConfirmResult query_survey_finish(
     return SurveyConfirmResult::Continue;
 }
 
+void apply_salt_water_pipe_update( ccb::sim::WorldRuntime *const wr,
+                                   const expansion_salt_water_pipe_segment &segment,
+                                   const mission_id &miss_id,
+                                   const bool orthogonal, const bool mirror_horizontal,
+                                   const bool mirror_vertical, const int rotation )
+{
+    const update_mapgen_id &update_id = orthogonal ?
+                                      update_mapgen_faction_expansion_salt_water_pipe_N :
+                                      update_mapgen_faction_expansion_salt_water_pipe_NE;
+    run_mapgen_update_func( wr, update_id, segment.point, {}, nullptr, true,
+                            mirror_horizontal, mirror_vertical, rotation );
+    apply_construction_marker( wr, update_id, segment.point, miss_id.mapgen_args,
+                               mirror_horizontal, mirror_vertical, rotation, false );
+}
+
+enum class SurveyExpansionPickResult {
+    Selected,
+    Unsupported,
+    Pending,
+};
+
+SurveyExpansionPickResult pick_survey_expansion_recipe(
+    ccb::sim::WorldRuntime *const rt, overmapbuffer &omb, const tripoint_abs_omt &where,
+    const int step, recipe_id &expansion_out )
+{
+    const oter_id &omt_ref = omb.ter( where );
+    const std::optional<mapgen_arguments> *maybe_args = omb.mapgen_args( where );
+    const auto &pos_expansions = recipe_group::get_recipes_by_id( "all_faction_base_expansions",
+        omt_ref, maybe_args );
+    if( pos_expansions.empty() ) {
+        return SurveyExpansionPickResult::Unsupported;
+    }
+    std::vector<std::pair<std::string, std::string>> exp_option_pairs;
+    exp_option_pairs.reserve( pos_expansions.size() );
+    for( const auto &entry : pos_expansions ) {
+        exp_option_pairs.emplace_back( entry.first.str(), entry.second.translated() );
+    }
+    bool exp_pending = false;
+    const std::string chosen_exp_id = select_camp_option_choice(
+        rt, exp_option_pairs, _( "Select an expansion:" ),
+        "basecamp::survey_return::expansion_" + std::to_string( step ), &exp_pending );
+    if( exp_pending ) {
+        return SurveyExpansionPickResult::Pending;
+    }
+    expansion_out = chosen_exp_id.empty() ? recipe_id::NULL_ID() : recipe_id( chosen_exp_id );
+    return SurveyExpansionPickResult::Selected;
+}
+
+SurveyConfirmResult run_survey_expansion_placement(
+    basecamp &camp, ccb::sim::WorldRuntime *const rt, npc &comp,
+    const tripoint_abs_omt &where, const point_rel_omt &dir,
+    const recipe_id &expansion_type, const int step,
+    bool mirror_horizontal, bool mirror_vertical, int rotation )
+{
+    const ret_val<void> has_vehicle_collision = run_mapgen_update_func( rt,
+        update_mapgen_id( expansion_type.str() ), where, {}, nullptr, true,
+        mirror_horizontal, mirror_vertical, rotation );
+    if( has_vehicle_collision.success() ) {
+        rt->overmaps()->ter_set( where, oter_id( expansion_type.str() ) );
+        camp.add_expansion( expansion_type.str(), where, dir );
+        return SurveyConfirmResult::Finish;
+    }
+    const std::string collision_msg = string_format(
+        _( "%1$s failed to add the %2$s expansion, %3$s vehicle/appliance seems to be in the way." ),
+        comp.disp_name(), expansion_type->blueprint_name(), has_vehicle_collision.str() );
+    const SurveyConfirmResult res = query_survey_finish(
+        rt, "basecamp::survey_return::collision_" + std::to_string( step ),
+        collision_msg + "\n\n" +
+        _( "Do you want to finish this mission?  If not, another tile can be checked, or you can try again after clearing away the obstacle." ) );
+    if( res != SurveyConfirmResult::Pending ) {
+        ccb::sim::messages::push( rt, m_info, "%s", collision_msg );
+    }
+    return res;
+}
+
 } // namespace
 
 bool basecamp::salt_water_pipe_swamp_return( const mission_id &miss_id,
@@ -237,45 +312,13 @@ bool basecamp::salt_water_pipe_return( const mission_id &miss_id,
 
     salt_water_pipe_orientation_adjustment( previous_construction_direction, orthogonal,
                                             mirror_vertical, mirror_horizontal, rotation );
-
-    if( orthogonal ) {
-        run_mapgen_update_func( world(), update_mapgen_faction_expansion_salt_water_pipe_N,
-                                pipe->segments[segment_number].point, {}, nullptr, true,
-                                mirror_horizontal, mirror_vertical, rotation );
-        apply_construction_marker( world(), update_mapgen_faction_expansion_salt_water_pipe_N,
-                                   pipe->segments[segment_number].point,
-                                   miss_id.mapgen_args, mirror_horizontal,
-                                   mirror_vertical, rotation, false );
-    } else {
-        run_mapgen_update_func( world(), update_mapgen_faction_expansion_salt_water_pipe_NE,
-                                pipe->segments[segment_number].point, {}, nullptr, true,
-                                mirror_horizontal, mirror_vertical, rotation );
-        apply_construction_marker( world(), update_mapgen_faction_expansion_salt_water_pipe_NE,
-                                   pipe->segments[segment_number].point,
-                                   miss_id.mapgen_args, mirror_horizontal,
-                                   mirror_vertical, rotation, false );
-    }
+    apply_salt_water_pipe_update( world(), pipe->segments[segment_number], miss_id,
+                                  orthogonal, mirror_horizontal, mirror_vertical, rotation );
 
     salt_water_pipe_orientation_adjustment( next_construction_direction, orthogonal, mirror_vertical,
                                             mirror_horizontal, rotation );
-
-    if( orthogonal ) {
-        run_mapgen_update_func( world(), update_mapgen_faction_expansion_salt_water_pipe_N,
-                                pipe->segments[segment_number].point, {}, nullptr, true,
-                                mirror_horizontal, mirror_vertical, rotation );
-        apply_construction_marker( world(), update_mapgen_faction_expansion_salt_water_pipe_N,
-                                   pipe->segments[segment_number].point,
-                                   miss_id.mapgen_args, mirror_horizontal,
-                                   mirror_vertical, rotation, false );
-    } else {
-        run_mapgen_update_func( world(), update_mapgen_faction_expansion_salt_water_pipe_NE,
-                                pipe->segments[segment_number].point, {}, nullptr, true,
-                                mirror_horizontal, mirror_vertical, rotation );
-        apply_construction_marker( world(), update_mapgen_faction_expansion_salt_water_pipe_NE,
-                                   pipe->segments[segment_number].point,
-                                   miss_id.mapgen_args, mirror_horizontal,
-                                   mirror_vertical, rotation, false );
-    }
+    apply_salt_water_pipe_update( world(), pipe->segments[segment_number], miss_id,
+                                  orthogonal, mirror_horizontal, mirror_vertical, rotation );
 
     pipe->segments[segment_number].finished = true;
 
@@ -375,7 +418,9 @@ void basecamp::recruit_return( const mission_id &miss_id, int score )
         return;
     }
     // Time durations always subtract from camp food supply
-    camp_food_supply( 1_days * food_desire );
+    if( food_desire > 0 ) {
+        camp_food_supply( 1_days * food_desire );
+    }
     ccb::sim::WorldRuntime *const rt = world();
     cata_assert( rt != nullptr && rt->primary_avatar() != nullptr && rt->overmaps() != nullptr &&
                  rt->missions() != nullptr );
@@ -598,16 +643,18 @@ bool basecamp::survey_return( const mission_id &miss_id )
         }
 
         overmapbuffer &omb = *rt->overmaps();
-        const oter_id &omt_ref = omb.ter( where );
-        const std::optional<mapgen_arguments> *maybe_args = omb.mapgen_args( where );
-        const auto &pos_expansions = recipe_group::get_recipes_by_id( "all_faction_base_expansions",
-            omt_ref, maybe_args );
-        if( pos_expansions.empty() ) {
+        recipe_id expansion_type = recipe_id::NULL_ID();
+        const SurveyExpansionPickResult pick = pick_survey_expansion_recipe(
+            rt, omb, where, step, expansion_type );
+        if( pick == SurveyExpansionPickResult::Pending ) {
+            return false;
+        }
+        if( pick == SurveyExpansionPickResult::Unsupported ) {
             const SurveyConfirmResult res = query_survey_finish(
                 rt, "basecamp::survey_return::unsupported_" + std::to_string( step ),
                 string_format(
                     _( "You can't build any expansion in a %s.  Do you want to finish this mission?  If not, another tile can be checked." ),
-                    omt_ref.id().c_str() ) );
+                    omb.ter( where ).id().c_str() ) );
             if( res == SurveyConfirmResult::Pending ) {
                 return false;
             }
@@ -617,21 +664,6 @@ bool basecamp::survey_return( const mission_id &miss_id )
             }
             continue;
         }
-
-        std::vector<std::pair<std::string, std::string>> exp_option_pairs;
-        exp_option_pairs.reserve( pos_expansions.size() );
-        for( const auto &entry : pos_expansions ) {
-            exp_option_pairs.emplace_back( entry.first.str(), entry.second.translated() );
-        }
-        bool exp_pending = false;
-        const std::string chosen_exp_id = select_camp_option_choice(
-            rt, exp_option_pairs, _( "Select an expansion:" ),
-            "basecamp::survey_return::expansion_" + std::to_string( step ), &exp_pending );
-        if( exp_pending ) {
-            return false;
-        }
-        const recipe_id expansion_type = chosen_exp_id.empty() ? recipe_id::NULL_ID()
-                                         : recipe_id( chosen_exp_id );
 
         std::string placement_error;
         const bool placement_is_valid =
@@ -663,34 +695,20 @@ bool basecamp::survey_return( const mission_id &miss_id )
             continue;
         }
 
-        const ret_val<void> has_vehicle_collision = run_mapgen_update_func( world(),
-            update_mapgen_id( expansion_type.str() ), where, {}, nullptr, true,
+        const SurveyConfirmResult placed = run_survey_expansion_placement(
+            *this, rt, *comp, where, dir, expansion_type, step,
             mirror_horizontal, mirror_vertical, rotation );
-        if( !has_vehicle_collision.success() ) {
-            const std::string collision_msg = string_format(
-                _( "%1$s failed to add the %2$s expansion, %3$s vehicle/appliance seems to be in the way." ),
-                comp->disp_name(),
-                expansion_type->blueprint_name(),
-                has_vehicle_collision.str() );
-            const SurveyConfirmResult res = query_survey_finish(
-                rt, "basecamp::survey_return::collision_" + std::to_string( step ),
-                collision_msg + "\n\n" +
-                _( "Do you want to finish this mission?  If not, another tile can be checked, or you can try again after clearing away the obstacle." ) );
-            if( res == SurveyConfirmResult::Pending ) {
-                return false;
-            }
-            ccb::sim::messages::push( rt, m_info, "%s", collision_msg );
-            if( res == SurveyConfirmResult::Finish ) {
-                finish_return( *comp, true, abort_msg, skill_construction.str(), 0 );
-                return true;
-            }
-            continue;
+        if( placed == SurveyConfirmResult::Pending ) {
+            return false;
         }
-        omb.ter_set( where, oter_id( expansion_type.str() ) );
-        add_expansion( expansion_type.str(), where, dir );
-        const std::string msg = _( "returns from surveying for the expansion." );
-        finish_return( *comp, true, msg, skill_construction.str(), 2 );
-        return true;
+        if( placed == SurveyConfirmResult::Finish ) {
+            const bool did_expand = omb.ter( where ) == oter_id( expansion_type.str() );
+            const std::string msg = did_expand ?
+                                    _( "returns from surveying for the expansion." ) : abort_msg;
+            finish_return( *comp, true, msg, skill_construction.str(), did_expand ? 2 : 0 );
+            return true;
+        }
+        continue;
     }
 }
 

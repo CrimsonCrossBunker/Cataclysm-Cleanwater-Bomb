@@ -1,6 +1,7 @@
 #if defined(SDL_SOUND)
 
 #include "legacy_frontends/audio/sdlsound.h"
+#include "legacy_frontends/audio/sdlsound_internal.h"
 
 #include <algorithm>
 #include <array>
@@ -311,30 +312,9 @@ struct sfx_resources_t {
     std::vector<sound_effect_resource> resource;
     sfx_map sound_effects;
 };
-
-struct music_playlist {
-    // Entries normally name files relative to the soundpack location.  Platform-owned
-    // playlists may instead use a validated absolute Mod asset path.
-    struct entry {
-        std::string file;
-        int volume;
-        bool absolute_path = false;
-    };
-    std::vector<entry> entries;
-    bool shuffle;
-
-    music_playlist() : shuffle( false ) {
-    }
-};
 } // namespace
-/** The music we're currently playing. */
-static sound_backend::music_source *current_music = nullptr;
-static int current_music_track_volume = 0;
-static std::string current_playlist;
-static std::optional<std::string> temporary_music_playlist;
-static size_t current_playlist_at = 0;
-static size_t absolute_playlist_at = 0;
-static std::vector<std::size_t> playlist_indexes;
+using music_playlist = ccb::legacy_frontends::audio_internal::music_playlist_data;
+
 bool sound_init_success = false;
 static std::map<std::string, music_playlist> playlists;
 static cata_path current_soundpack_path;
@@ -342,7 +322,6 @@ static cata_path current_soundpack_path;
 static std::unordered_map<std::string, int> unique_paths;
 static std::unordered_map<std::string, int> direct_sfx_paths;
 static sfx_resources_t sfx_resources;
-static sfx::sound_effect_queue sound_queue;
 static std::vector<sfx_args> sfx_preload;
 
 bool sounds::sound_enabled = false;
@@ -351,8 +330,6 @@ static bool check_sound( const int volume = 1 )
 {
     return sound_init_success && sounds::sound_enabled && volume > 0;
 }
-
-static bool is_time_slowed();
 
 static const int audio_rate = 44100; // samples per second
 
@@ -379,191 +356,22 @@ bool init_sound()
         return false;
     }
 
-    std::array<sfx::group, static_cast<size_t>( sfx::channel::MAX_CHANNEL )> groups{};
-    groups[static_cast<size_t>( sfx::channel::daytime_outdoors_env )] = sfx::group::time_of_day;
-    groups[static_cast<size_t>( sfx::channel::nighttime_outdoors_env )] = sfx::group::time_of_day;
-    for( int i = static_cast<int>( sfx::channel::underground_env );
-         i <= static_cast<int>( sfx::channel::outdoor_blizzard ); ++i ) {
-        groups[i] = sfx::group::weather;
-    }
-    for( int i = static_cast<int>( sfx::channel::danger_extreme_theme );
-         i <= static_cast<int>( sfx::channel::danger_low_theme ); ++i ) {
-        groups[i] = sfx::group::context_themes;
-    }
-    for( int i = static_cast<int>( sfx::channel::stamina_75 );
-         i <= static_cast<int>( sfx::channel::stamina_35 ); ++i ) {
-        groups[i] = sfx::group::low_stamina;
-    }
-    sound_backend::tag_reserved_groups( groups );
+    ccb::legacy_frontends::audio_internal::tag_reserved_groups();
 
-    sound_backend::set_slow_time_predicate( &is_time_slowed );
+    sound_backend::set_slow_time_predicate(
+        &ccb::legacy_frontends::audio_internal::is_time_slowed );
 
     sound_init_success = true;
     return true;
 }
 void shutdown_sound()
 {
-    sfx::clear_queued_sounds();
+    ccb::legacy_frontends::audio_internal::clear_ambient_and_music_on_shutdown();
     sfx_resources.resource.clear();
     sfx_resources.sound_effects.clear();
     direct_sfx_paths.clear();
     playlists.clear();
-    temporary_music_playlist.reset();
     sound_backend::shutdown();
-}
-
-static void musicFinished();
-
-static void play_music_file( const std::string &filename, int volume, const bool absolute_path )
-{
-    if( test_mode ) {
-        return;
-    }
-
-    if( !check_sound( volume ) ) {
-        return;
-    }
-
-    const std::string path = absolute_path ? filename :
-                             ( current_soundpack_path / filename ).get_unrelative_path().u8string();
-    current_music = sound_backend::load_music( path );
-    if( current_music == nullptr ) {
-        return;
-    }
-    sound_backend::set_music_volume( volume * get_option<int>( "MUSIC_VOLUME" ) / 100 );
-
-    if( !sound_backend::play_music( current_music, 0, 0 ) ) {
-        return;
-    }
-    sound_backend::set_music_finished_cb( musicFinished );
-}
-
-/** Callback called when we finish playing music. */
-void musicFinished()
-{
-    if( test_mode ) {
-        return;
-    }
-
-    sound_backend::stop_music( 0 );
-    sound_backend::free_music( current_music );
-    current_music = nullptr;
-
-    const std::string new_playlist = temporary_music_playlist.value_or(
-                                         music::get_music_id_string() );
-
-    if( current_playlist != new_playlist ) {
-        play_music( new_playlist );
-        return;
-    }
-
-    const auto iter = playlists.find( current_playlist );
-    if( iter == playlists.end() ) {
-        return;
-    }
-    const music_playlist &list = iter->second;
-    if( list.entries.empty() ) {
-        return;
-    }
-
-    // Load the next file to play.
-    absolute_playlist_at++;
-
-    // Wrap around if we reached the end of the playlist.
-    if( absolute_playlist_at >= list.entries.size() ) {
-        absolute_playlist_at = 0;
-    }
-
-    current_playlist_at = playlist_indexes.at( absolute_playlist_at );
-
-    const music_playlist::entry &next = list.entries[current_playlist_at];
-    play_music_file( next.file, next.volume, next.absolute_path );
-}
-
-void play_music( std::string_view playlist )
-{
-    // Don't interrupt playlist that's already playing.
-    if( playlist == current_playlist ) {
-        return;
-    } else {
-        stop_music();
-    }
-
-    const auto iter = playlists.find( std::string( playlist ) );
-    if( iter == playlists.end() ) {
-        return;
-    }
-    const music_playlist &list = iter->second;
-    if( list.entries.empty() ) {
-        return;
-    }
-
-    for( size_t i = 0; i < list.entries.size(); i++ ) {
-        playlist_indexes.push_back( i );
-    }
-    if( list.shuffle ) {
-        // Son't need to worry about the determinism check here because it only
-        // affects audio, not game logic.
-        // NOLINTNEXTLINE(cata-determinism)
-        static cata_default_random_engine eng = cata_default_random_engine(
-                std::chrono::steady_clock::now().time_since_epoch().count() );
-        std::shuffle( playlist_indexes.begin(), playlist_indexes.end(), eng );
-    }
-
-    current_playlist = playlist;
-    current_playlist_at = playlist_indexes.at( absolute_playlist_at );
-
-    const music_playlist::entry &next = list.entries[current_playlist_at];
-    current_music_track_volume = next.volume;
-    play_music_file( next.file, next.volume, next.absolute_path );
-}
-
-void set_temporary_music( const std::string_view playlist )
-{
-    temporary_music_playlist = std::string( playlist );
-    play_music( playlist );
-}
-
-void clear_temporary_music()
-{
-    temporary_music_playlist.reset();
-}
-
-void stop_music()
-{
-    if( test_mode ) {
-        return;
-    }
-
-    sound_backend::free_music( current_music );
-    sound_backend::stop_music( 0 );
-    current_music = nullptr;
-
-    playlist_indexes.clear();
-    current_playlist.clear();
-    current_playlist_at = 0;
-    absolute_playlist_at = 0;
-}
-
-void update_music_volume()
-{
-    if( test_mode ) {
-        return;
-    }
-
-    sound_backend::set_music_volume( current_music_track_volume * get_option<int>( "MUSIC_VOLUME" ) /
-                                     100 );
-
-    bool sound_enabled_old = sounds::sound_enabled;
-    sounds::sound_enabled = ::get_option<bool>( "SOUND_ENABLED" );
-
-    if( !sounds::sound_enabled ) {
-        stop_music();
-        music::deactivate_music_id_all();
-        return;
-    } else if( !sound_enabled_old ) {
-        play_music( music::get_music_id_string() );
-    }
 }
 
 // Resolve the cached SFX handle for a resource id, loading on first use.
@@ -816,229 +624,55 @@ void sfx::playlist_registry_erase( const std::string_view id )
     }
 }
 
-// Returns a random sound effect matching given id and variant, but with fallback to "default" variants.
-// May still return `nullptr`
-static const sound_effect *find_random_effect( const std::string &id, const std::string &variant,
-        const std::string &season, const std::optional<bool> &is_indoors,
-        const std::optional<bool> &is_night, std::minstd_rand0 *presentation_rng = nullptr )
+namespace ccb::legacy_frontends::audio_internal
 {
-    const std::vector<sound_effect> *iter = sfx_resources.sound_effects.find( id, variant, season,
-        is_indoors,
-        is_night );
-    if( !iter ) {
-        return nullptr;
-    }
 
+bool check_sound( const int volume )
+{
+    return ::check_sound( volume );
+}
+
+const cata_path &current_soundpack_path()
+{
+    return ::current_soundpack_path;
+}
+
+sound_backend::sfx_audio *get_sfx_resource( const int resource_id )
+{
+    return ::get_sfx_resource( resource_id );
+}
+
+bool find_random_effect( const std::string &id, const std::string &variant,
+                         const std::string &season, const std::optional<bool> &is_indoors,
+                         const std::optional<bool> &is_night, std::minstd_rand0 *presentation_rng,
+                         const bool no_fallback, int &out_volume, int &out_resource_id )
+{
+    const std::vector<sound_effect> *iter = no_fallback ?
+                                            sfx_resources.sound_effects.find_no_fallback( id, variant, season, is_indoors, is_night ) :
+                                            sfx_resources.sound_effects.find( id, variant, season, is_indoors, is_night );
+    if( !iter || iter->empty() ) {
+        return false;
+    }
+    const sound_effect *selected = nullptr;
     if( presentation_rng ) {
         const size_t index = std::uniform_int_distribution<size_t>( 0, iter->size() - 1 )(
                                  *presentation_rng );
-        return &( *iter )[index];
+        selected = &( *iter )[index];
+    } else {
+        selected = &random_entry_ref( *iter );
     }
-    return &random_entry_ref( *iter );
+    out_volume = selected->volume;
+    out_resource_id = selected->resource_id;
+    return true;
 }
 
-bool sfx::has_variant_sound( std::string_view id, std::string_view variant,
-                             std::string_view season, const std::optional<bool> &is_indoors,
-                             const std::optional<bool> &is_night )
+const music_playlist_data *find_playlist( const std::string &name )
 {
-    return find_random_effect( std::string( id ), std::string( variant ), std::string( season ),
-                               is_indoors, is_night ) != nullptr;
+    const auto iter = playlists.find( name );
+    return iter != playlists.end() ? &iter->second : nullptr;
 }
 
-// Returns a sound effect matching given id and variant.
-// Unlike has_variant_sound(), this doesn't fallback to "default" variants.
-bool sfx::has_exact_variant_sound( std::string_view id, std::string_view variant,
-                                   std::string_view season, const std::optional<bool> &is_indoors,
-                                   const std::optional<bool> &is_night )
-{
-
-    const std::vector<sound_effect> *iter = sfx_resources.sound_effects.find_no_fallback(
-            std::string( id ), std::string( variant ), std::string( season ),
-            is_indoors,
-            is_night );
-
-    return iter != nullptr;
-}
-
-static bool is_time_slowed()
-{
-    if( g == nullptr || g->sim_world().uquit != QUIT_NO ) {
-        return false;
-    }
-    // if the player have significantly more moves than their speed, they probably used an artifact/CBM to slow time.
-    // I checked; the only things that increase a player's # of moves is spells/cbms that slow down time (and also unit tests) so this should work.
-    // Would get_speed_base() be better?
-    return std::max( get_avatar().get_speed(), 100 ) * 2 < get_avatar().get_moves();
-}
-
-
-void sfx::play_variant_sound( std::string_view id, std::string_view variant,
-                              std::string_view season, const std::optional<bool> &is_indoors,
-                              const std::optional<bool> &is_night, int volume )
-{
-    if( test_mode ) {
-        return;
-    }
-
-    add_msg_debug( debugmode::DF_SOUND, "sound id: %s, variant: %s, volume: %d ", id, variant, volume );
-
-    if( !check_sound( volume ) ) {
-        return;
-    }
-    const std::string id_s( id );
-    const sound_effect *eff = find_random_effect( id_s, std::string( variant ), std::string( season ),
-        is_indoors, is_night );
-    if( eff == nullptr ) {
-        eff = find_random_effect( id_s, "default", "", std::optional<bool>(), std::optional<bool>() );
-        if( eff == nullptr ) {
-            return;
-        }
-    }
-    const sound_effect &selected_sound_effect = *eff;
-
-    sound_backend::sfx_audio *effect_to_play = get_sfx_resource( selected_sound_effect.resource_id );
-
-    sound_backend::play_opts opts;
-    opts.volume = selected_sound_effect.volume *
-                  get_option<int>( "SOUND_EFFECT_VOLUME" ) * volume / ( 100 * 100 );
-    sound_backend::play_oneshot( effect_to_play, opts );
-    if( cata_mp::is_hosting() ) {
-        cata_mp::host_queue_sfx( std::string( id ), std::string( variant ), volume );
-    }
-}
-
-static void play_positional_variant_sound( std::string_view id, std::string_view variant,
-        std::string_view season, const std::optional<bool> &is_indoors,
-        const std::optional<bool> &is_night, int volume, units::angle angle,
-        double pitch_min, double pitch_max, std::minstd_rand0 *presentation_rng )
-{
-    if( test_mode ) {
-        return;
-    }
-
-    add_msg_debug( debugmode::DF_SOUND, "sound id: %s, variant: %s, volume: %d ", id, variant, volume );
-
-    if( !check_sound( volume ) ) {
-        return;
-    }
-    const sound_effect *eff = find_random_effect( std::string( id ), std::string( variant ),
-        std::string( season ), is_indoors, is_night, presentation_rng );
-    if( eff == nullptr ) {
-        return;
-    }
-    const sound_effect &selected_sound_effect = *eff;
-
-    sound_backend::sfx_audio *effect_to_play = get_sfx_resource( selected_sound_effect.resource_id );
-    const bool is_pitched = ( pitch_min > 0 ) && ( pitch_max > 0 );
-
-    sound_backend::play_opts opts;
-    opts.volume = selected_sound_effect.volume *
-                  get_option<int>( "SOUND_EFFECT_VOLUME" ) * volume / ( 100 * 100 );
-    opts.angle_deg = static_cast<int>( to_degrees( angle ) );
-    opts.positional = true;
-    opts.pitch = 1.0f;
-    if( is_pitched ) {
-        opts.pitch = static_cast<float>( presentation_rng ?
-                                         std::uniform_real_distribution<double>( pitch_min, pitch_max )( *presentation_rng ) :
-                                         rng_float( pitch_min, pitch_max ) );
-    }
-    sound_backend::play_oneshot( effect_to_play, opts );
-    if( cata_mp::is_hosting() ) {
-        cata_mp::host_queue_sfx( std::string( id ), std::string( variant ), volume );
-    }
-}
-
-void sfx::play_variant_sound( std::string_view id, std::string_view variant,
-                              std::string_view season, const std::optional<bool> &is_indoors,
-                              const std::optional<bool> &is_night, int volume, units::angle angle,
-                              double pitch_min, double pitch_max )
-{
-    play_positional_variant_sound( id, variant, season, is_indoors, is_night, volume, angle,
-                                   pitch_min, pitch_max, nullptr );
-}
-
-void sfx::queue_melee_sound( melee_sound_sequence sequence )
-{
-    if( !test_mode && sound_init_success && sounds::sound_enabled ) {
-        CATA_PROFILE_SCOPE_NAMED( "enqueue_melee_sound" );
-        sound_queue.enqueue( std::move( sequence ), sound_effect_queue::clock::now() );
-    }
-}
-
-void sfx::queue_gunshot( queued_sound sound, sound_effect_queue::clock::time_point burst_start,
-                         int rpm, int shot_index )
-{
-    if( !test_mode && check_sound( sound.volume ) ) {
-        sound_queue.enqueue_gunshot( std::move( sound ), burst_start, rpm, shot_index );
-        if( shot_index == 0 ) {
-            process_queued_sounds();
-        }
-    }
-}
-
-void sfx::process_queued_sounds()
-{
-    if( sound_queue.empty() || test_mode ) {
-        return;
-    }
-    CATA_PROFILE_SCOPE_NAMED( "process_queued_sounds" );
-    const sound_effect_queue::clock::time_point now = sound_effect_queue::clock::now();
-    while( std::optional<queued_sound> sound = sound_queue.pop_due( now ) ) {
-        std::minstd_rand0 presentation_rng( sound->random_seed );
-        play_positional_variant_sound( sound->id, sound->variant, sound->season, sound->indoors,
-                                       sound->night, sound->volume, sound->angle, 0.8, 1.2, &presentation_rng );
-    }
-}
-
-std::optional<uint32_t> sfx::queued_sound_wait_ms()
-{
-    return sound_queue.wait_ms( sound_effect_queue::clock::now() );
-}
-
-void sfx::clear_queued_sounds()
-{
-    sound_queue.clear();
-}
-
-void sfx::play_ambient_variant_sound( std::string_view id, std::string_view variant,
-                                      std::string_view season, const std::optional<bool> &is_indoors,
-                                      const std::optional<bool> &is_night, int volume,
-                                      channel channel, int fade_in_duration, double pitch, int loops )
-{
-    if( test_mode ) {
-        return;
-    }
-    if( !check_sound( volume ) ) {
-        return;
-    }
-    if( is_channel_playing( channel ) ) {
-        return;
-    }
-    const sound_effect *eff = find_random_effect( std::string( id ), std::string( variant ),
-        std::string( season ), is_indoors, is_night );
-    if( eff == nullptr ) {
-        return;
-    }
-    const sound_effect &selected_sound_effect = *eff;
-
-    sound_backend::sfx_audio *effect_to_play = get_sfx_resource( selected_sound_effect.resource_id );
-    const bool is_pitched = pitch > 0;
-
-    // Ambient sounds use a two-stage volume scale: the AMBIENT_SOUND_VOLUME
-    // pre-multiply followed by the standard effect-level multiply.
-    // Composed formula:
-    //   effect.volume^2 * AMBIENT_SOUND_VOLUME * SOUND_EFFECT_VOLUME * volume / 1e8
-    volume = selected_sound_effect.volume * get_option<int>( "AMBIENT_SOUND_VOLUME" ) * volume /
-             ( 100 * 100 );
-
-    sound_backend::play_opts opts;
-    opts.loops = loops;
-    opts.fade_in_ms = fade_in_duration;
-    opts.volume = selected_sound_effect.volume *
-                  get_option<int>( "SOUND_EFFECT_VOLUME" ) * volume / ( 100 * 100 );
-    opts.pitch = is_pitched ? static_cast<float>( pitch ) : 1.0f;
-    sound_backend::play_reserved( effect_to_play, channel, opts );
-}
+} // namespace ccb::legacy_frontends::audio_internal
 
 void load_soundset()
 {

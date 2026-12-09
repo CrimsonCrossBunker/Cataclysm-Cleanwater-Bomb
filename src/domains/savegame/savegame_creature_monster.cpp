@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "domains/systems/calendar.h"
+#include "domains/systems/color_grading_mask.h"
 #include "domains/character/character_id.h"
 #include "domains/systems/coordinates.h"
 #include "domains/creatures/creature.h"
@@ -192,12 +193,45 @@ void load_monster_pet_equipment( monster &mon, const JsonObject &data )
 
 } // namespace
 
+namespace
+{
+void load_legacy_monster_location( monster &mon, const JsonObject &data,
+                                   std::optional<tripoint_abs_ms> &goal,
+                                   tripoint_abs_ms &wander_pos )
+{
+    const tripoint_bub_ms legacy_pos = ccb::internal::savegame_split::read_legacy_creature_pos( data );
+    tripoint_bub_ms wand;
+    data.read( "wandx", wand.x() );
+    data.read( "wandy", wand.y() );
+    data.read( "wandz", wand.z() );
+    if( mon.world() != nullptr && mon.world()->active_map_context() != nullptr ) {
+        const map &here = mon.world()->current_map();
+        mon.set_pos_abs_only( ccb::domains::maps::get_abs( here, legacy_pos ) );
+        wander_pos = ccb::domains::maps::get_abs( here, wand );
+    }
+    tripoint_rel_ms destination;
+    data.read( "destination", destination );
+    if( destination != tripoint_rel_ms::zero ) {
+        goal = mon.pos_abs() + destination;
+    }
+}
+} // namespace
+
 void monster::load( const JsonObject &data )
 {
     if( world() != nullptr && data.world() == nullptr ) {
         data.bind_world( world() );
     } else if( world() == nullptr && data.world() != nullptr ) {
         bind_world( data.world() );
+    }
+    data.read( "weather_body_temperature_c", weather_body_temperature_c );
+    data.read( "weather_exposure_initialized", weather_exposure_initialized );
+    data.read( "last_weather_update", last_weather_update );
+    if( !weather_exposure_initialized ) {
+        // Older ambient spawns may have never caught up with world weather.
+        last_weather_update = std::min( calendar::start_of_cataclysm_for( world() ),
+                                        calendar::now( world() ) );
+        weather_exposure_initialized = true;
     }
     Creature::load( data );
 
@@ -211,21 +245,7 @@ void monster::load( const JsonObject &data )
 
     // TEMPORARY until 0.G
     if( !data.has_member( "location" ) ) {
-        const tripoint_bub_ms legacy_pos = ccb::internal::savegame_split::read_legacy_creature_pos( data );
-        tripoint_bub_ms wand;
-        data.read( "wandx", wand.x() );
-        data.read( "wandy", wand.y() );
-        data.read( "wandz", wand.z() );
-        if( world() != nullptr && world()->active_map_context() != nullptr ) {
-            const map &here = world()->current_map();
-            set_pos_abs_only( ccb::domains::maps::get_abs( here, legacy_pos ) );
-            wander_pos = ccb::domains::maps::get_abs( here, wand );
-        }
-        tripoint_rel_ms destination;
-        data.read( "destination", destination );
-        if( destination != tripoint_rel_ms::zero ) {
-            goal = pos_abs() + destination;
-        }
+        load_legacy_monster_location( *this, data, goal, wander_pos );
     }
 
     const mtype_id montype( data.get_string( "typeid", "invalid*type" ) );
@@ -322,6 +342,9 @@ void monster::serialize( JsonOut &json ) const
 
 void monster::store( JsonOut &json ) const
 {
+    json.member( "weather_body_temperature_c", weather_body_temperature_c );
+    json.member( "weather_exposure_initialized", weather_exposure_initialized );
+    json.member( "last_weather_update", last_weather_update );
     Creature::store( json );
     json.member( "uid", uid_ );
     json.member( "typeid", type->id );
@@ -412,6 +435,9 @@ void mon_special_attack::serialize( JsonOut &json ) const
 void Creature::store( JsonOut &jsout ) const
 {
     jsout.member( "location", location );
+    if( color_grading_override ) {
+        jsout.member( "color_grading_mask", *color_grading_override );
+    }
 
     jsout.member( "moves", moves );
     jsout.member( "pain", pain );
@@ -464,38 +490,38 @@ void Creature::load( const JsonObject &jsin )
         bind_world( jsin.world() );
     }
     jsin.read( "location", location );
+    color_grading_override.reset();
+    load_color_grading_mask( jsin, color_grading_override );
     jsin.read( "moves", moves );
     jsin.read( "pain", pain );
 
     killer = nullptr; // see Creature::load
 
     // TEMPORARY until 0.F
-    if( savegame_loading_version < 31 ) {
-        if( jsin.has_object( "effects" ) ) {
-            // Because JSON requires string keys we need to convert back to our bp keys
-            std::unordered_map<std::string, std::unordered_map<std::string, effect>> tmp_map;
-            jsin.read( "effects", tmp_map );
-            int key_num = 0;
-            for( const auto &maps : tmp_map ) {
-                const efftype_id id( maps.first );
-                if( !id.is_valid() ) {
-                    debugmsg( "Invalid effect: %s", id.c_str() );
-                    continue;
+    if( savegame_loading_version >= 31 ) {
+        jsin.read( "effects", *effects );
+    } else if( jsin.has_object( "effects" ) ) {
+        // Because JSON requires string keys we need to convert back to our bp keys
+        std::unordered_map<std::string, std::unordered_map<std::string, effect>> tmp_map;
+        jsin.read( "effects", tmp_map );
+        int key_num = 0;
+        for( const auto &maps : tmp_map ) {
+            const efftype_id id( maps.first );
+            if( !id.is_valid() ) {
+                debugmsg( "Invalid effect: %s", id.c_str() );
+                continue;
+            }
+            for( const auto &i : maps.second ) {
+                if( !( std::istringstream( i.first ) >> key_num ) ) {
+                    key_num = 0;
                 }
-                for( const auto &i : maps.second ) {
-                    if( !( std::istringstream( i.first ) >> key_num ) ) {
-                        key_num = 0;
-                    }
-                    const bodypart_str_id &bp = convert_bp( static_cast<body_part>( key_num ) );
-                    const effect &e = i.second;
+                const bodypart_str_id &bp = convert_bp( static_cast<body_part>( key_num ) );
+                const effect &e = i.second;
 
-                    ( *effects )[id][bp] = e;
-                    on_effect_int_change( id, e.get_intensity(), bp );
-                }
+                ( *effects )[id][bp] = e;
+                on_effect_int_change( id, e.get_intensity(), bp );
             }
         }
-    } else {
-        jsin.read( "effects", *effects );
     }
 
     migrate_effects();

@@ -15,6 +15,7 @@
 #include "domains/systems/cata_scope_helpers.h"
 #include "domains/systems/cata_utility.h"
 #include "domains/systems/color.h"
+#include "domains/systems/color_grading_mask.h"
 #include "domains/combat/damage.h"
 #include "domains/systems/debug.h"
 #include "domains/systems/enum_conversions.h"
@@ -435,6 +436,7 @@ void load_itype_physical_and_combat( itype &def, const JsonObject &jo, const boo
     optional( jo, was_loaded, "repairs_with", def.repairs_with, auto_flags_reader<material_id> {} );
     optional( jo, was_loaded, "ememory_size", def.ememory_size );
     optional( jo, was_loaded, "color", def.color, nc_color_reader{}, c_white );
+    load_color_grading_mask( jo, def.color_grading );
     optional( jo, was_loaded, "repairs_like", def.repairs_like );
     optional( jo, true, "weapon_category", def.weapon_category, auto_flags_reader<weapon_category_id> {} );
     optional( jo, was_loaded, "melee_damage", def.melee );

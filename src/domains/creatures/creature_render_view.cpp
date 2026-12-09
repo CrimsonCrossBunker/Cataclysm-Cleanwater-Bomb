@@ -1,5 +1,6 @@
 #include "domains/creatures/creature_render_view.h"
 
+#include "domains/systems/color_grading_mask.h"
 #include "domains/creatures/creature_tracker.h"
 #include "domains/dialogue/dialogue.h"
 #include "domains/character/effect.h"
@@ -24,11 +25,17 @@ int rotation_for( FacingDirection facing )
 }
 } // namespace
 
+bool is_creature_overlay_icon( const std::string &id )
+{
+    return id.compare( 0, 7, "effect_" ) == 0 || move_mode_id( id ).is_valid();
+}
+
 entity_render_view capture_character_render_view( const Character &ch,
         FacingDirection facing_override )
 {
     entity_render_view view;
-    view.male = ch.identity().male;
+    view.male = ch.get_gender();
+    view.color_grading = ch.get_color_grading_mask();
     view.rotation = rotation_for( facing_override == FacingDirection::NONE ? ch.facing :
                                   facing_override );
     const std::vector<trait_id> mutations = ccb::domains::character::get_functioning_mutations( ch,  true,
@@ -38,10 +45,10 @@ entity_render_view capture_character_render_view( const Character &ch,
     if( mutations.empty() ) {
         const bool controlled = ch.world() != nullptr && ch.world()->controls() != nullptr ?
                                 ch.world()->controls()->controlled( ch ) : ch.has_native_player_control();
-        view.body = !controlled ? ( ch.identity().male ? "npc_male" : "npc_female" ) :
-                    ( ch.identity().male ? "player_male" : "player_female" );
+        view.body = !controlled ? ( ch.get_gender() ? "npc_male" : "npc_female" ) :
+                    ( ch.get_gender() ? "player_male" : "player_female" );
         view.category = "none";
-        view.overlays = ch.get_overlay_ids();
+        view.overlays = ch.get_overlay_ids( &view.overlay_masks );
     } else {
         const mutation_branch::OverrideLook &look = *mutations.front().obj().override_look;
         view.body = look.id;
@@ -56,7 +63,8 @@ entity_render_view capture_monster_overlay_view( const monster &mon )
     entity_render_view view;
     view.rotation = rotation_for( mon.facing );
     view.stack_overlays = true;
-    view.overlays = mon.get_overlay_ids();
+    view.color_grading = mon.get_color_grading_mask();
+    view.overlays = mon.get_overlay_ids( &view.overlay_masks );
     return view;
 }
 
@@ -76,6 +84,10 @@ void monster::populate_render_view( creature_render_view &view,
         return;
     }
     view.body = type->id.str();
+    if( is_weather_frozen() ) {
+        view.variant = "frozen";
+    }
+    view.color_grading = get_color_grading_mask();
     view.species = type->species.empty() ? std::string{} :
                    type->species.begin()->str();
     if( has_effect( efftype_id( "ridden" ) ) ) {
@@ -91,6 +103,9 @@ void monster::populate_render_view( creature_render_view &view,
             view.body = summoner_mtype->str();
         } else {
             summoner->populate_render_view( view, facing );
+            if( view.character ) {
+                view.character->color_grading = view.color_grading;
+            }
         }
         view.ridden_body.clear();
     } else if( has_flag( mon_flag_COPY_AVATAR_LOOK ) ) {
@@ -99,6 +114,7 @@ void monster::populate_render_view( creature_render_view &view,
         ccb::sim::WorldRuntime *const wr = world();
         if( wr != nullptr && wr->primary_avatar() != nullptr ) {
             view.character = capture_character_render_view( wr->u(), facing );
+            view.character->color_grading = view.color_grading;
         }
         // Retain the legacy copy-avatar branch's false result after drawing.
     }
@@ -119,6 +135,7 @@ std::optional<creature_render_view> capture_creature_render_view( const map &her
     if( !critter ) {
         return std::nullopt;
     }
+    view.color_grading = critter->get_color_grading_mask();
     const bool always_visible = critter->has_flag( mon_flag_ALWAYS_VISIBLE );
     const bool visible_branch = !invisible || always_visible;
     if( !visible_branch || !you.sees( here, *critter ) ) {

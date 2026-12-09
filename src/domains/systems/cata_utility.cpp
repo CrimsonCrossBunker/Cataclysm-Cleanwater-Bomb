@@ -443,19 +443,22 @@ static bool is_easter( int day, int month, int year )
     return false;
 }
 
+namespace
+{
+holiday cached_holiday = holiday::none;
+bool holiday_is_cached = false;
+} // namespace
+
 holiday get_holiday_from_time( std::time_t time, bool force_refresh )
 {
-    static holiday cached_holiday = holiday::none;
-    static bool is_cached = false;
-
     if( force_refresh ) {
-        is_cached = false;
+        holiday_is_cached = false;
     }
-    if( is_cached ) {
+    if( holiday_is_cached ) {
         return cached_holiday;
     }
 
-    is_cached = true;
+    holiday_is_cached = true;
 
     bool success = false;
 

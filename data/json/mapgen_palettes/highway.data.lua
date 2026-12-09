@@ -5,6 +5,7 @@ ccb.content.define_mapgen_palette {
     layout = {
         terrain = {
             ["'"] = "t_open_air",
+            [":"] = "t_atlas_pavement_white",
             [";"] = "t_sidewalk",
             ["."] = "t_pavement",
             ["*"] = "t_pavement_y",

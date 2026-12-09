@@ -307,7 +307,7 @@ void pulp_activity_actor::send_final_message( Character &you ) const
                 n_gettext( "<npcname> left one corpse unpulped, for %1$s has no tool heavy enough to deal with it.",
                            "<npcname> left some corpses unpulped, for %1$s has no tool heavy enough to deal with it.",
                            unpulped_corpses_qty ),
-                you.identity().male ? pgettext( "npc", "he" ) : pgettext( "npc", "she" )
+                you.get_gender() ? pgettext( "npc", "he" ) : pgettext( "npc", "she" )
             );
         }
         return;

@@ -114,6 +114,9 @@ ccb.content.define_mapgen {
         },
         vehicle_glyphs = { n = { id = "hospital_bed", status = 0 } },
         monster_glyphs = { ["~"] = { id = "mon_turret_rifle" } },
+        monster_group_placements = {
+            { group = "FCL_GROUP_ZOMBIE_BIO_OP", x = { 19, 21 }, y = { 2, 4 }, chance = 15, repetitions = { 1, 3 } },
+        },
     },
 }
 
@@ -261,5 +264,8 @@ ccb.content.define_mapgen {
             { id = "stereo", x = 19, y = 15, chance = 80 },
         },
         monster_glyphs = { ["~"] = { id = "mon_turret_rifle" } },
+        monster_group_placements = {
+            { group = "FCL_GROUP_ZOMBIE_BIO_OP", x = { 19, 21 }, y = { 2, 4 }, chance = 15, repetitions = { 1, 3 } },
+        },
     },
 }

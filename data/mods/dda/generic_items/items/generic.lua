@@ -1296,7 +1296,7 @@ do
     }
     item:material("steel", 1)
     item:clear_use_actions()
-    item:deploy_furniture("f_water_heater")
+    item:deploy_appliance("ap_household_water_heater")
     item:clear_melee_damage()
     item:melee_damage("bash", 5)
     content.add(item)
@@ -1318,7 +1318,7 @@ do
     }
     item:material("steel", 1)
     item:clear_use_actions()
-    item:deploy_furniture("f_water_heater_family")
+    item:deploy_appliance("ap_household_water_heater_family")
     item:clear_melee_damage()
     item:melee_damage("bash", 5)
     content.add(item)

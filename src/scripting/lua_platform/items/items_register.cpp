@@ -378,6 +378,45 @@ void register_item_category_services(
     services["item_categories"] = std::move( item_categories );
 }
 
+void register_item_color_grading_services(
+    sol::table &items,
+    const std::function<game_handle_runtime()> &current_runtime_generation,
+    const std::function<std::size_t()> &current_world_generation,
+    const std::function<void()> &require_read,
+    const std::function<void()> &require_item_write )
+{
+    items.set_function(
+        "get_color_grading_mask",
+        [current_runtime_generation, current_world_generation, require_read](
+    sol::this_state lua_state, const game_handle & handle ) {
+        require_read();
+        sol::state_view state( lua_state );
+        const native_handle_result<item> resolved = handle.resolve_item(
+                    current_runtime_generation(), current_world_generation() );
+        if( !resolved ) {
+            return make_game_error_result( state, *resolved.error );
+        }
+        return make_game_value_result( state, color_grading_mask_to_lua(
+                                           state, resolved.value->get_color_grading_mask() ) );
+    } );
+    items.set_function(
+        "set_color_grading_mask",
+        [current_runtime_generation, current_world_generation, require_item_write](
+    sol::this_state lua_state, const game_handle & handle, const sol::object & mask ) {
+        require_item_write();
+        sol::state_view state( lua_state );
+        const native_handle_result<item> resolved = handle.resolve_item(
+                    current_runtime_generation(), current_world_generation() );
+        if( !resolved ) {
+            return make_game_error_result( state, *resolved.error );
+        }
+        resolved.value->set_color_grading_mask( color_grading_mask_from_lua(
+                mask, "services.items.set_color_grading_mask" ) );
+        return make_game_value_result( state, color_grading_mask_to_lua(
+                                           state, resolved.value->get_color_grading_mask() ) );
+    } );
+}
+
 } // namespace
 
 void register_item_services(
@@ -393,6 +432,9 @@ void register_item_services(
     register_item_core_and_query_services(
         items, current_runtime_generation, current_world_generation,
         require_read, require_item_write, current_time );
+    register_item_color_grading_services(
+        items, current_runtime_generation, current_world_generation,
+        require_read, require_item_write );
     register_item_property_and_var_services(
         items, current_runtime_generation, current_world_generation,
         require_read, require_item_write );

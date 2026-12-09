@@ -29,11 +29,28 @@ ccb.content.define_overmap_terrain {
 }
 
 ccb.content.define_overmap_terrain {
+    id = "atlas_highway_north_south",
+    copy_from = "road_abstract",
+    name = ccb.content.text("highway"),
+    symbol = "║",
+    looks_like = "road",
+    flags = { "NO_ROTATE", "ROAD" },
+    mapgen = { { layout = { fill_terrain = "t_grass" } } },
+}
+
+ccb.content.define_overmap_terrain {
+    id = "atlas_highway_east_west",
+    copy_from = "atlas_highway_north_south",
+    symbol = "═",
+    mapgen = { { layout = { fill_terrain = "t_grass" } } },
+}
+
+ccb.content.define_overmap_terrain {
     id = "atlas_avenue_flank_ns",
     copy_from = "road_abstract",
     name = ccb.content.text("avenue"),
     symbol = "║",
-    looks_like = "road_ns",
+    looks_like = "atlas_highway_north_south",
     flags = { "NO_ROTATE", "ROAD", "SIDEWALK" },
     mapgen = { { layout = { fill_terrain = "t_pavement" } } },
 }
@@ -43,9 +60,38 @@ ccb.content.define_overmap_terrain {
     copy_from = "road_abstract",
     name = ccb.content.text("avenue"),
     symbol = "═",
-    looks_like = "road_ew",
+    looks_like = "atlas_highway_east_west",
     flags = { "NO_ROTATE", "ROAD", "SIDEWALK" },
     mapgen = { { layout = { fill_terrain = "t_pavement" } } },
+}
+
+ccb.content.define_overmap_terrain {
+    id = "atlas_road_bridge",
+    copy_from = "road_abstract",
+    name = ccb.content.text("road bridge"),
+    color = "white",
+    flags = { "LINEAR", "BRIDGE", "ROAD", "SIDEWALK", "REQUIRES_PREDECESSOR" },
+    directional_mapgen = {
+        straight = { { layout = { fill_terrain = "t_water_moving_dp" } } },
+        curved = { { layout = { fill_terrain = "t_water_moving_dp" } } },
+        end_cap = { { layout = { fill_terrain = "t_water_moving_dp" } } },
+        tee = { { layout = { fill_terrain = "t_water_moving_dp" } } },
+        four_way = { { layout = { fill_terrain = "t_water_moving_dp" } } },
+    },
+}
+
+ccb.content.define_overmap_terrain {
+    id = "atlas_raised_bridge_deck",
+    copy_from = "bridge_road",
+    looks_like = "road",
+    flags = { "LINEAR", "BRIDGE", "ROAD", "SIDEWALK" },
+    directional_mapgen = {
+        straight = { { layout = { fill_terrain = "t_open_air" } } },
+        curved = { { layout = { fill_terrain = "t_open_air" } } },
+        end_cap = { { layout = { fill_terrain = "t_open_air" } } },
+        tee = { { layout = { fill_terrain = "t_open_air" } } },
+        four_way = { { layout = { fill_terrain = "t_open_air" } } },
+    },
 }
 
 ccb.content.define_overmap_terrain {

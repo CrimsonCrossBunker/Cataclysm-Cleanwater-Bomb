@@ -25,6 +25,13 @@ struct mounted_charge_profile {
     }
 };
 
+inline const mounted_charge_profile mounted_body_charge_profile_data { 5, "bash", 0.20f, 2.0f };
+
+inline const mounted_charge_profile &mounted_body_charge_profile()
+{
+    return mounted_body_charge_profile_data;
+}
+
 inline float mounted_charge_multiplier( const mounted_charge_profile &profile,
                                         int completed_steps, double mount_speed )
 {

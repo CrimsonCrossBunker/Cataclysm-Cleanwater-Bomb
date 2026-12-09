@@ -438,3 +438,9 @@ content.add(content.MonsterFlag { id = "ONE_DIMENSIONAL_Y" })
 
 -- Monsters that exist in the z dimension, for creatures that exist in fewer than 3
 content.add(content.MonsterFlag { id = "ONE_DIMENSIONAL_Z" })
+
+-- Warm-blooded wildlife seeks nearby shelter and hibernates during cold autumns and winters.
+content.add(content.MonsterFlag { id = "HIBERNATES" })
+
+-- Body temperature follows the environment; cold causes reversible torpor rather than undead freezing.
+content.add(content.MonsterFlag { id = "COLD_BLOODED" })

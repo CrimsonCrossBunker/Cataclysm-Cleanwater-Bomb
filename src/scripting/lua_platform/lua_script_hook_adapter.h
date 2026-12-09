@@ -379,6 +379,11 @@ class LuaDomainScriptPortAdapter final : public ccb::sim::scripting::IDomainScri
         std::string invoke_ordered_dialogue_line(
             std::string_view mod_id, std::string_view handler_id,
             ::dialogue &dialogue ) override;
+        bool dispatch_befor_installs_cbm(
+            const Character &character, const Character &installer,
+            std::string_view bionic, bool autodoc ) override;
+        void dispatch_character_gender_changed(
+            Character &character, bool old_male, bool new_male ) override;
 };
 
 LuaScriptHookAdapter &shared_lua_script_hook_adapter() noexcept;

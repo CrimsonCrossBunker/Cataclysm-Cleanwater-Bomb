@@ -50,6 +50,7 @@
 #include "domains/items/visitable.h"
 #include "domains/worldgen/weather.h"
 #include "domains/worldgen/weather_gen.h"
+#include "domains/worldgen/regional_climate.h"
 #include "domains/systems/weighted_list.h"
 #include "domains/items/item_armor_ops.h"
 #include "domains/items/item_combat_ops.h"
@@ -481,6 +482,88 @@ static units::temperature adjust_temperature_for_flag( units::temperature temp,
     }
 }
 
+namespace
+{
+
+bool process_historical_temperature_rot( item &item_self, float insulation,
+        const tripoint_bub_ms &pos, map &here, Character *carrier,
+        const temperature_flag flag, float spoil_modifier,
+        bool process_rot, bool decays_in_air, int64_t max_air_exposure_hours,
+        const time_point now, const time_point thermal_history_start,
+        bool carried, time_point &time )
+{
+    ccb::sim::WorldRuntime *const wr = here.world();
+    weather_manager *const wmgr = wr != nullptr ? wr->weather() : nullptr;
+    if( wmgr == nullptr || wr == nullptr ) {
+        return false;
+    }
+    const weather_generator &wgen = wmgr->get_cur_weather_gen();
+    const unsigned int seed = ccb::domains::game::get_seed( *wr );
+    const tripoint_abs_ms location = here.get_abs( pos );
+    const std::optional<regional_climate::normals> local_climate = wgen.climate_at( wr, location );
+
+    units::temperature_delta temp_mod = units::from_kelvin_delta( 0 );
+    // Toilets and vending machines will try to get the heat radiation and convection during mapgen and segfault.
+    if( wr->sim_world() != nullptr && !wr->sim_world()->new_game &&
+        !wr->sim_world()->swapping_dimensions ) {
+        temp_mod = ccb::domains::items::get_heat_radiation( *wr, pos );
+        temp_mod += ccb::domains::items::get_convection_temperature( *wr, pos );
+        temp_mod += ccb::domains::maps::get_temperature_mod( here, pos );
+    }
+    if( carried ) {
+        temp_mod += units::from_fahrenheit_delta( 5 ); // body heat increases inventory temperature
+    }
+
+    while( now - time > 1_hours ) {
+        const bool historical = time < thermal_history_start;
+        time_duration time_delta = 1_hours;
+        time_point sample_time = time + time_delta;
+        if( historical ) {
+            // Sample fixed six-hour bands so items share regional weather work.
+            constexpr time_duration band = 6_hours;
+            const time_duration into_band = ( ( time - calendar::turn_zero ) % band + band ) % band;
+            const time_point band_start = time - into_band;
+            time_delta = std::min( band - into_band, thermal_history_start - time );
+            sample_time = band_start + band / 2;
+        }
+        time += time_delta;
+
+        units::temperature env_temperature;
+        if( pos.z() >= 0 && flag != temperature_flag::ROOT_CELLAR ) {
+            env_temperature = historical ? wmgr->get_historical_temperature( location, sample_time ) :
+                              wgen.get_weather_temperature( location, sample_time, seed,
+                                      &local_climate, wr );
+        } else {
+            env_temperature = units::from_celsius( wgen.base_temperature );
+        }
+        env_temperature += temp_mod;
+        env_temperature = ccb::domains::items::adjust_temperature_for_flag(
+                              env_temperature, flag,
+                              units::from_celsius( wgen.base_temperature ), true );
+
+        if( !historical ) {
+            ccb::domains::items::calc_temp( item_self, env_temperature, insulation, time_delta );
+        }
+        item_self.runtime_state().last_temp_check = time;
+
+        if( decays_in_air &&
+            ccb::domains::items::process_decay_in_air( item_self, here, carrier, pos,
+                    max_air_exposure_hours, time_delta ) ) {
+            return true;
+        }
+
+        if( process_rot ) {
+            ccb::domains::items::calc_rot( item_self, env_temperature, spoil_modifier, time_delta );
+            if( ccb::domains::items::has_rotten_away( item_self ) && carrier == nullptr ) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+} // namespace
+
 bool ccb::domains::items::process_temperature_rot( item &item_self,  float insulation, const tripoint_bub_ms &pos, map &here,
                                     Character *carrier, const temperature_flag flag, float spoil_modifier, bool watertight_container )
 {
@@ -521,67 +604,24 @@ bool ccb::domains::items::process_temperature_rot( item &item_self,  float insul
     int64_t max_air_exposure_hours = decays_in_air ? ccb::domains::items::get_property_int64_t( item_self,  "max_air_exposure_hours" ) :
                                      0;
 
-    if( now - time > 1_hours && wmgr != nullptr && wr != nullptr ) {
+    const time_point thermal_history_start = now - 2_days;
+    if( time < thermal_history_start && !process_rot && !decays_in_air ) {
+        // Older temperature samples only affect spoilage and air exposure.
+        time = thermal_history_start;
+        item_self.runtime_state().last_temp_check = time;
+    }
+
+    if( now - time > 1_hours ) {
         // This code is for items that were left out of reality bubble for long time
-
-        const weather_generator &wgen = wmgr->get_cur_weather_gen();
-        const unsigned int seed = ccb::domains::game::get_seed( *wr );
-
-        units::temperature_delta temp_mod;
-        // Toilets and vending machines will try to get the heat radiation and convection during mapgen and segfault.
-        if( wr->sim_world() != nullptr && !wr->sim_world()->new_game &&
-            !wr->sim_world()->swapping_dimensions ) {
-            temp_mod = get_heat_radiation( *wr, pos );
-            temp_mod += get_convection_temperature( *wr, pos );
-            temp_mod += ccb::domains::maps::get_temperature_mod( here,  pos );
-        } else {
-            temp_mod = units::from_kelvin_delta( 0 );
+        if( process_historical_temperature_rot(
+                item_self, insulation, pos, here, carrier, flag, spoil_modifier,
+                process_rot, decays_in_air, max_air_exposure_hours, now,
+                thermal_history_start, carried, time ) ) {
+            return !decays_in_air || ccb::domains::items::has_rotten_away( item_self );
         }
-
-        if( carried ) {
-            temp_mod += units::from_fahrenheit_delta( 5 ); // body heat increases inventory temperature
-        }
-
-        // Process the past of this item in 1h chunks until there is less than 1h left.
-        time_duration time_delta = 1_hours;
-
-        while( now - time > 1_hours ) {
-            time += time_delta;
-
-            // Get the environment temperature
-            // Use weather if above ground, use map temp if below
-            units::temperature env_temperature;
-            if( pos.z() >= 0 && flag != temperature_flag::ROOT_CELLAR ) {
-                env_temperature = wgen.get_weather_temperature( here.get_abs( pos ), time, seed,
-                                                                nullptr, wr );
-            } else {
-                env_temperature = units::from_celsius( wgen.base_temperature );
-            }
-            env_temperature += temp_mod;
-            env_temperature = adjust_temperature_for_flag(
-                env_temperature, flag, units::from_celsius( wgen.base_temperature ), true );
-
-            // Calculate item temperature from environment temperature
-            // If the time was more than 2 d ago we do not care about item temperature.
-            if( now - time < 2_days ) {
-                ccb::domains::items::calc_temp( item_self,  env_temperature, insulation, time_delta );
-            }
-            item_self.runtime_state().last_temp_check = time;
-
-            if( decays_in_air &&
-                ccb::domains::items::process_decay_in_air( item_self,  here, carrier, pos, max_air_exposure_hours, time_delta ) ) {
-                return false;
-            }
-
-            // Calculate item rot
-            if( process_rot ) {
-                ccb::domains::items::calc_rot( item_self,  env_temperature, spoil_modifier, time_delta );
-
-                if( ccb::domains::items::has_rotten_away( item_self ) && carrier == nullptr ) {
-                    // No need to track item that will be gone
-                    return true;
-                }
-            }
+        if( decays_in_air && item_self.runtime_state().last_temp_check == time &&
+            now - time > 1_hours ) {
+            return false;
         }
     }
 

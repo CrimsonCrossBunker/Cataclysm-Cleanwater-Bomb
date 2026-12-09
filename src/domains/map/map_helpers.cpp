@@ -5,6 +5,8 @@
 #include "domains/systems/calendar.h"
 #include "domains/systems/cached_options.h"
 #include "domains/systems/profiling.h"
+#include "domains/game/init.h"
+#include "domains/systems/options.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
 #include "domains/systems/rng.h"
 
@@ -236,6 +238,90 @@ void memorize_ascii_symbol_at( map &here, Character &you, const tripoint_bub_ms 
     }
 }
 
+bool any_cache_visibility( const cata::mdarray<float, point_bub_ms> &values )
+{
+    for( int x = 0; x < MAPSIZE_X; ++x ) {
+        for( int y = 0; y < MAPSIZE_Y; ++y ) {
+            if( values[x][y] > 0.0f ) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+void memorize_level_memory( map &here, Character &you, const visibility_variables &cache,
+                            const int z, const int mem_z,
+                            const point &min_visible, const point &max_visible )
+{
+    const level_cache &ch = here.access_cache( mem_z );
+    // A level with no direct or camera sight coverage cannot contain a new
+    // visible memory. Clairvoyance remains a per-tile decision below.
+    if( mem_z != z && cache.u_clairvoyance <= 0 && !cache.clairvoyance_field &&
+        !any_cache_visibility( ch.seen_cache ) && !any_cache_visibility( ch.camera_cache ) ) {
+        return;
+    }
+
+    const auto lighting_at = [&]( const tripoint_bub_ms & p ) -> lit_level {
+        if( mem_z <= z ) {
+            return ch.visibility_cache[p.x()][p.y()];
+        }
+        // Upper levels have no freshly rebuilt visibility_cache. Match the
+        // 3D renderer: cheap sight rejection, then apparent light on demand.
+        if( ch.seen_cache[p.x()][p.y()] <= 0.0f &&
+            ch.camera_cache[p.x()][p.y()] <= 0.0f &&
+            cache.u_clairvoyance <= 0 && !cache.clairvoyance_field ) {
+            return lit_level::BLANK;
+        }
+        return ccb::domains::maps::apparent_light_at( here, p, cache );
+    };
+    const auto neighbour_invisible = [&]( const tripoint_bub_ms & np ) -> bool {
+        return np.y() < min_visible.y || np.y() > max_visible.y ||
+               np.x() < min_visible.x || np.x() > max_visible.x ||
+               ccb::domains::maps::get_visibility( here, lighting_at( np ), cache ) !=
+               visibility_type::CLEAR;
+    };
+    const auto memorize_visible_tile = [&]( const tripoint_bub_ms & p ) {
+        const lit_level lighting = lighting_at( p );
+        if( ccb::domains::maps::get_visibility( here, lighting, cache ) != visibility_type::CLEAR ) {
+            return;
+        }
+        std::array<bool, 5> invisible;
+        invisible[0] = false;
+        for( int i = 0; i < 4; i++ ) {
+            invisible[1 + i] = neighbour_invisible( p + neighborhood[i] );
+        }
+        if( !is_draw_tiles_mode() &&
+            ( ccb::domains::maps::memory_cache_dec_is_dirty( here, p ) ||
+              ( ccb::domains::character::should_show_map_memory( you ) &&
+                ccb::domains::character::get_memorized_tile(
+                    you, here.get_abs( p ) ).symbol == 0 ) ) ) {
+            ccb::domains::maps::memory_cache_ter_set_dirty( here, p, true );
+        }
+        memorize_terrain_at( here, you, p, invisible );
+        if( ccb::domains::maps::memory_cache_dec_is_dirty( here, p ) ) {
+            ccb::domains::character::memorize_clear_decoration( you, here.get_abs( p ), "" );
+            memorize_furniture_at( here, you, p, invisible );
+            memorize_trap_at( here, you, p, invisible );
+            memorize_part_con_at( here, you, p, invisible );
+            memorize_vpart_at( here, you, p, invisible );
+            ccb::domains::maps::memory_cache_dec_set_dirty( here, p, false );
+        }
+        if( is_draw_tiles_mode() ) {
+            ccb::domains::maps::memory_cache_ter_set_dirty( here, p, false );
+        } else if( ccb::domains::maps::memory_cache_ter_is_dirty( here, p ) ) {
+            const const_maptile tile = ccb::domains::maps::maptile_at_internal( here, p );
+            memorize_ascii_symbol_at( here, you, p, tile );
+        }
+    };
+
+    for( int mem_y = min_visible.y; mem_y <= max_visible.y; mem_y++ ) {
+        for( int mem_x = min_visible.x; mem_x <= max_visible.x; mem_x++ ) {
+            memorize_visible_tile( tripoint_bub_ms( mem_x, mem_y, mem_z ) );
+        }
+    }
+}
+
 } // namespace
 
 } // namespace ccb::internal::map_split
@@ -245,6 +331,12 @@ void ccb::domains::maps::update_map_memory( map &map_self, Character &you )
     CATA_PROFILE_SCOPE();
     map &here = map_self;
     const int z = you.posz();
+    const bool cross_level_memory = is_draw_tiles_mode() &&
+                                    options_manager::get_option<bool>(
+                                        ( here.world() != nullptr ? here.world()->options() :
+                                          DynamicDataLoader::get_instance().options() ),
+                                        "RENDER3D_EXPERIMENTAL" ) &&
+                                    here.supports_zlevels();
 
     ccb::domains::maps::build_map_cache( here, z );
     here.update_visibility_cache( z );
@@ -255,55 +347,21 @@ void ccb::domains::maps::update_map_memory( map &map_self, Character &you )
     const point min_visible( you_pos.x() % SEEX, you_pos.y() % SEEY );
     const point max_visible( ( you_pos.x() % SEEX ) + ( MAPSIZE - 1 ) * SEEX,
                              ( you_pos.y() % SEEY ) + ( MAPSIZE - 1 ) * SEEY );
-    const level_cache &ch = here.access_cache( z );
+    const int lowest_vis_z = cross_level_memory ?
+                             std::max( std::min( z, ccb::domains::maps::observer_position( here, you ).z() -
+                                       ccb::domains::maps::observer_z_range( here, you ) ), -OVERMAP_DEPTH ) :
+                             z;
+    const int highest_mem_z = cross_level_memory ? OVERMAP_HEIGHT : z;
+    const int memory_region_z = cross_level_memory ? 0 : z;
 
     ccb::domains::character::prepare_map_memory_region(
         you,
-        here.get_abs( tripoint_bub_ms( min_visible.x, min_visible.y, z ) ),
-        here.get_abs( tripoint_bub_ms( max_visible.x, max_visible.y, z ) ) );
+        here.get_abs( tripoint_bub_ms( min_visible.x, min_visible.y, memory_region_z ) ),
+        here.get_abs( tripoint_bub_ms( max_visible.x, max_visible.y, memory_region_z ) ) );
 
-    const auto neighbour_invisible = [&]( const tripoint_bub_ms & np ) -> bool {
-        return np.y() < min_visible.y || np.y() > max_visible.y ||
-               np.x() < min_visible.x || np.x() > max_visible.x ||
-               ccb::domains::maps::get_visibility( here, ch.visibility_cache[np.x()][np.y()], cache ) !=
-               visibility_type::CLEAR;
-    };
-
-    for( int mem_y = min_visible.y; mem_y <= max_visible.y; mem_y++ ) {
-        for( int mem_x = min_visible.x; mem_x <= max_visible.x; mem_x++ ) {
-            const tripoint_bub_ms p( mem_x, mem_y, z );
-            const lit_level lighting = ch.visibility_cache[p.x()][p.y()];
-            if( ccb::domains::maps::get_visibility( here, lighting, cache ) != visibility_type::CLEAR ) {
-                continue;
-            }
-            std::array<bool, 5> invisible;
-            invisible[0] = false;
-            for( int i = 0; i < 4; i++ ) {
-                invisible[1 + i] = neighbour_invisible( p + neighborhood[i] );
-            }
-            if( !is_draw_tiles_mode() &&
-                ( ccb::domains::maps::memory_cache_dec_is_dirty( here, p ) ||
-                  ( ccb::domains::character::should_show_map_memory( you ) &&
-                    ccb::domains::character::get_memorized_tile(
-                        you, here.get_abs( p ) ).symbol == 0 ) ) ) {
-                ccb::domains::maps::memory_cache_ter_set_dirty( here, p, true );
-            }
-            ccb::internal::map_split::memorize_terrain_at( here, you, p, invisible );
-            if( ccb::domains::maps::memory_cache_dec_is_dirty( here, p ) ) {
-                ccb::domains::character::memorize_clear_decoration( you, here.get_abs( p ), "" );
-                ccb::internal::map_split::memorize_furniture_at( here, you, p, invisible );
-                ccb::internal::map_split::memorize_trap_at( here, you, p, invisible );
-                ccb::internal::map_split::memorize_part_con_at( here, you, p, invisible );
-                ccb::internal::map_split::memorize_vpart_at( here, you, p, invisible );
-                ccb::domains::maps::memory_cache_dec_set_dirty( here, p, false );
-            }
-            if( is_draw_tiles_mode() ) {
-                ccb::domains::maps::memory_cache_ter_set_dirty( here, p, false );
-            } else if( ccb::domains::maps::memory_cache_ter_is_dirty( here, p ) ) {
-                const const_maptile tile = ccb::domains::maps::maptile_at_internal( here, p );
-                ccb::internal::map_split::memorize_ascii_symbol_at( here, you, p, tile );
-            }
-        }
+    for( int mem_z = lowest_vis_z; mem_z <= highest_mem_z; mem_z++ ) {
+        ccb::internal::map_split::memorize_level_memory(
+            here, you, cache, z, mem_z, min_visible, max_visible );
     }
 }
 

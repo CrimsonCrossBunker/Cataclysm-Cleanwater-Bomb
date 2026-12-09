@@ -7,6 +7,7 @@
 #include <memory>
 #include <optional>
 #include <set>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -17,6 +18,7 @@
 #include "domains/systems/coordinates.h"
 #include "domains/crafting/craft_reservation.h"
 #include "domains/systems/enums.h"
+#include "domains/npc/faction.h"
 #include "domains/map/finite_water.h"
 #include "domains/items/flag.h"
 #include "domains/iexamine/iexamine.h"
@@ -28,6 +30,8 @@
 #include "domains/map/mapdata.h"
 #include "domains/items/pocket_type.h"
 #include "sim/world/world_runtime.h"
+#include "domains/systems/string_formatter.h"
+#include "domains/systems/translations.h"
 #include "domains/systems/type_id.h"
 #include "domains/vehicles/vehicle_selector.h"
 #include "domains/vehicles/vpart_position.h"
@@ -119,6 +123,7 @@ temp_crafting_inventory::temp_crafting_inventory( const temp_crafting_inventory 
         add_item_copy( *it );
     }
     items_loc = v.items_loc;
+    map_crafter_faction = v.map_crafter_faction;
     max_empty_liq_cont = v.max_empty_liq_cont;
 }
 
@@ -133,6 +138,7 @@ temp_crafting_inventory &temp_crafting_inventory::operator=( const temp_crafting
         add_item_copy( *it );
     }
     items_loc = v.items_loc;
+    map_crafter_faction = v.map_crafter_faction;
     max_empty_liq_cont = v.max_empty_liq_cont;
     return *this;
 }
@@ -147,10 +153,12 @@ void temp_crafting_inventory::clear()
     invalidate_query_cache();
     items.clear();
     items_loc.clear();
+    map_crafter_faction.reset();
     item_copies.clear();
     temp_owned_items.clear();
     max_empty_liq_cont.clear();
     pseudo_items.clear();
+    pseudo_source_names.clear();
 }
 
 void temp_crafting_inventory::add_item_ref( item &item )
@@ -187,6 +195,22 @@ item &temp_crafting_inventory::add_pseudo_item( const itype_id &id )
     }
 }
 
+void temp_crafting_inventory::add_pseudo_source( const itype_id &id, const std::string &source )
+{
+    pseudo_source_names[id].insert( source );
+}
+
+const std::set<std::string> &temp_crafting_inventory::pseudo_sources( const item &it ) const
+{
+    static const std::set<std::string> none;
+    const auto pseudo = pseudo_items.find( it.typeId() );
+    if( pseudo == pseudo_items.end() || pseudo->second != &it ) {
+        return none;
+    }
+    const auto found = pseudo_source_names.find( it.typeId() );
+    return found == pseudo_source_names.end() ? none : found->second;
+}
+
 item &temp_crafting_inventory::add_pseudo_item( const item &it )
 {
     auto iter = pseudo_items.find( it.typeId() );
@@ -204,6 +228,22 @@ item &temp_crafting_inventory::add_pseudo_item( const item &it )
     } else {
         return *iter->second;
     }
+}
+
+void temp_crafting_inventory::add_pseudo_source( const itype_id &id, const std::string &source )
+{
+    pseudo_source_names[id].insert( source );
+}
+
+const std::set<std::string> &temp_crafting_inventory::pseudo_sources( const item &it ) const
+{
+    static const std::set<std::string> none;
+    const auto pseudo = pseudo_items.find( it.typeId() );
+    if( pseudo == pseudo_items.end() || pseudo->second != &it ) {
+        return none;
+    }
+    const auto found = pseudo_source_names.find( it.typeId() );
+    return found == pseudo_source_names.end() ? none : found->second;
 }
 
 void temp_crafting_inventory::add_all_ref( const read_only_visitable &v )
@@ -319,10 +359,78 @@ bool tile_has_sufficient_sunlight( const map &m, const tripoint_bub_ms &p )
     return incident_sun_irradiance( wr, wtype, calendar::now( wr ) ) > irradiance::high;
 }
 
+namespace
+{
+void add_furniture_pseudo_items( temp_crafting_inventory &inv, map &m, const tripoint_bub_ms &p,
+                                 bool pseudo_tools_reserved )
+{
+    const furn_t &fo = m.furn( p ).obj();
+    const itype_id &pseudo_id = fo.crafting_pseudo_item;
+    if( pseudo_tools_reserved || !pseudo_id.is_valid() ) {
+        return;
+    }
+    if( pseudo_id->has_flag( flag_NEEDS_SUNLIGHT ) && !tile_has_sufficient_sunlight( m, p ) ) {
+        return;
+    }
+    item &furn_item = inv.add_pseudo_item( fo.crafting_pseudo_item );
+    //~ Source of a crafting tool. %s: furniture name.
+    inv.add_pseudo_source( fo.crafting_pseudo_item, string_format( _( "%s (furniture)" ), fo.name() ) );
+    if( !ccb::domains::items::has_pocket_type( furn_item, pocket_type::MAGAZINE ) ) {
+        return;
+    }
+    const bool using_ammotype = fo.has_flag( ter_furn_flag::TFLAG_AMMOTYPE_RELOAD );
+    for( const itype *ammo : fo.crafting_ammo_item_types() ) {
+        // NOTE: This only works if the pseudo item has a MAGAZINE pocket, not a MAGAZINE_WELL!
+        const itype_id ammo_id = ammo->get_id();
+        // Some furniture can consume more than one item type.
+        // This might be redundant now that we iterate over the ammotypes.
+        const int amount = using_ammotype ?
+                           count_charges_in_list( &ammo->ammo->type, m.i_at( p ), ammo_id ) :
+                           count_charges_in_list( ammo, m.i_at( p ) );
+        if( amount > 0 ) {
+            item furn_ammo( ammo_id, calendar::now( m.world() ), amount );
+            ccb::domains::items::force_insert_item( furn_item, furn_ammo, pocket_type::MAGAZINE );
+        }
+    }
+}
+
+void add_map_tile_items( temp_crafting_inventory &inv, map &m, const tripoint_bub_ms &p,
+                         const Character *pl )
+{
+    if( !ccb::domains::maps::accessible_items( m, p ) ) {
+        return;
+    }
+    for( item &i : m.i_at( p ) ) {
+        // if it's *the* player requesting this from from map inventory
+        // then don't allow items owned by another faction to be factored into recipe components etc.
+        if( pl && !i.is_owned_by( *pl, true ) ) {
+            continue;
+        }
+        // crafting query walks the whole tree under each entry, so a container holding
+        // a reserved provider is hidden with it. before the liquid count too
+        if( craft_reservation::contains_reserved( i ) ) {
+            continue;
+        }
+        if( !i.made_of( phase_id::LIQUID ) ) {
+            if( ccb::domains::items::empty_container( i ) &&
+                ccb::domains::items::is_watertight_container( i ) ) {
+                const int count = i.count_by_charges() ? i.charges : 1;
+                inv.update_liq_container_count( i.typeId(), count );
+            }
+            inv.add_item_loc( item_location( map_cursor( m, p ), &i ) );
+        }
+    }
+}
+} // namespace
+
 void temp_crafting_inventory::form_from_map( map &m, std::vector<tripoint_bub_ms> pts,
         const Character *pl )
 {
     clear();
+    if( pl ) {
+        const faction *owner = pl->get_faction();
+        map_crafter_faction = owner ? owner->id : faction_id::NULL_ID();
+    }
 
     std::set<vehicle *> vehicles_found;
     std::set<tripoint_abs_ms> finite_liquid_tiles_seen;
@@ -335,67 +443,20 @@ void temp_crafting_inventory::form_from_map( map &m, std::vector<tripoint_bub_ms
         // a temporary hack while trees are terrain
         if( !pseudo_tools_reserved && t->has_flag( ter_furn_flag::TFLAG_TREE ) ) {
             add_pseudo_item( itype_butchery_tree_pseudo );
+            //~ Source of a crafting tool. %s: terrain name.
+            add_pseudo_source( itype_butchery_tree_pseudo, string_format( _( "%s (terrain)" ), t->name() ) );
         }
         // Another terrible hack, as terrain can't provide pseudo items, and construction can't do multi-step furniture
         ter_id brick_oven( "t_brick_oven" );
         if( !pseudo_tools_reserved && t == brick_oven ) {
             add_pseudo_item( itype_brick_oven_pseudo );
+            //~ Source of a crafting tool. %s: terrain name.
+            add_pseudo_source( itype_brick_oven_pseudo, string_format( _( "%s (terrain)" ), t->name() ) );
         }
-        const furn_id &f = m.furn( p );
-        const furn_t &fo = f.obj();
-        const itype_id &pseudo_id = fo.crafting_pseudo_item;
-        if( !pseudo_tools_reserved && pseudo_id.is_valid() ) {
-            if(
-                pseudo_id->has_flag( flag_NEEDS_SUNLIGHT ) &&
-                !tile_has_sufficient_sunlight( m, p ) ) {
-                // Not enough sunlight for this tool
-            } else {
-                item &furn_item = add_pseudo_item( fo.crafting_pseudo_item );
-                for( const itype *ammo : fo.crafting_ammo_item_types() ) {
-                    if( ccb::domains::items::has_pocket_type( furn_item,  pocket_type::MAGAZINE ) ) {
-                        // NOTE: This only works if the pseudo item has a MAGAZINE pocket, not a MAGAZINE_WELL!
-                        const bool using_ammotype = fo.has_flag( ter_furn_flag::TFLAG_AMMOTYPE_RELOAD );
-                        int amount = 0;
-                        itype_id ammo_id = ammo->get_id();
-                        // Some furniture can consume more than one item type.
-                        // This might be redundant now that we iterate over the ammotypes.
-                        if( using_ammotype ) {
-                            amount = count_charges_in_list( &ammo->ammo->type, m.i_at( p ), ammo_id );
-                        } else {
-                            amount = count_charges_in_list( ammo, m.i_at( p ) );
-                        }
-                        if( amount > 0 ) {
-                            item furn_ammo( ammo_id, calendar::now( m.world() ), amount );
-                            ccb::domains::items::force_insert_item( furn_item,  furn_ammo, pocket_type::MAGAZINE );
-                        }
-                    }
-                }
-            }
-        }
-        if( ccb::domains::maps::accessible_items( m,  p ) ) {
-            map_stack items_here = m.i_at( p );
-            for( item &i : items_here ) {
-                // if it's *the* player requesting this from from map inventory
-                // then don't allow items owned by another faction to be factored into recipe components etc.
-                if( pl && !i.is_owned_by( *pl, true ) ) {
-                    continue;
-                }
-                // crafting query walks the whole tree under each entry, so a container holding
-                // a reserved provider is hidden with it. before the liquid count too
-                if( craft_reservation::contains_reserved( i ) ) {
-                    continue;
-                }
-                if( !i.made_of( phase_id::LIQUID ) ) {
-                    if( ccb::domains::items::empty_container( i ) && ccb::domains::items::is_watertight_container( i ) ) {
-                        const int count = i.count_by_charges() ? i.charges : 1;
-                        update_liq_container_count( i.typeId(), count );
-                    }
-                    add_item_loc( item_location( map_cursor( m, p ), &i ) );
-                }
-            }
-        }
+        add_furniture_pseudo_items( *this, m, p, pseudo_tools_reserved );
+        add_map_tile_items( *this, m, p, pl );
         // Kludges for now!
-        if( ccb::domains::maps::has_nearby_fire( m,  p, 0 ) ) {
+        if( ccb::domains::maps::has_nearby_fire( m, p, 0 ) ) {
             item &fire = add_pseudo_item( itype_fire );
             fire.charges = 1;
         }
@@ -403,7 +464,7 @@ void temp_crafting_inventory::form_from_map( map &m, std::vector<tripoint_bub_ms
         // several of its tiles are reachable from the crafting position.
         const tripoint_abs_ms abs_p = m.get_abs( p );
         if( finite_liquid_tiles_seen.count( abs_p ) == 0 ) {
-            item water = ccb::domains::maps::liquid_from( m,  p );
+            item water = ccb::domains::maps::liquid_from( m, p );
             if( water.is_null() ) {
                 std::vector<tripoint_abs_ms> body_tiles;
                 item finite = finite_water::finite_liquid_from( m, abs_p, &body_tiles );
@@ -420,9 +481,8 @@ void temp_crafting_inventory::form_from_map( map &m, std::vector<tripoint_bub_ms
         }
 
         // keg-kludge
-        if( f->has_examine( iexamine::keg ) ) {
-            map_stack liq_contained = m.i_at( p );
-            for( item &i : liq_contained ) {
+        if( m.furn( p )->has_examine( iexamine::keg ) ) {
+            for( item &i : m.i_at( p ) ) {
                 if( i.made_of( phase_id::LIQUID ) ) {
                     add_item_loc( item_location( map_cursor( m, p ), &i ) );
                 }

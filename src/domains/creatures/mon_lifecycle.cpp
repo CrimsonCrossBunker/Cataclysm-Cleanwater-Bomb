@@ -20,6 +20,101 @@ map &target_map( const Creature &who )
     cata_assert( who.world() != nullptr && who.world()->active_map_context() != nullptr );
     return who.world()->current_map();
 }
+
+void spawn_multi_upgrade_pack( monster &self, map &here, const std::vector<MonsterGroupResult> &res )
+{
+    ccb::sim::WorldRuntime *const rt = self.world() != nullptr ? self.world() : here.world();
+    cata_assert( rt != nullptr );
+    for( const MonsterGroupResult &mgr : res ) {
+        if( !mgr.id ) {
+            continue;
+        }
+        for( int i = 0; i < mgr.pack_size; i++ ) {
+            tripoint_bub_ms spawn_pos;
+            if( ccb::domains::game::find_nearby_spawn_point( *rt, self.pos_bub(), mgr.id, 1,
+                    *self.type->upgrade_multi_range, spawn_pos, false, false ) ) {
+                monster *spawned = ccb::domains::game::place_critter_at( *rt, mgr.id, spawn_pos );
+                if( spawned ) {
+                    spawned->friendly = self.friendly;
+                }
+            }
+        }
+    }
+}
+
+bool try_group_upgrade( monster &self, map &here )
+{
+    mtype_id new_type;
+    if( self.type->upgrade_multi_range ) {
+        bool ret_default = false;
+        std::vector<MonsterGroupResult> res = MonsterGroupManager::GetResultFromGroup(
+                self.type->upgrade_group, nullptr, nullptr, false, &ret_default, false, here.world() );
+        if( !res.empty() && !ret_default ) {
+            // Set the type to poly the current monster (preserves inventory)
+            new_type = res.front().id;
+            res.front().pack_size--;
+            spawn_multi_upgrade_pack( self, here, res );
+        }
+    } else {
+        new_type = MonsterGroupManager::GetRandomMonsterFromGroup( self.type->upgrade_group, here.world() );
+    }
+    if( new_type.is_empty() ) {
+        return true;
+    }
+    if( new_type ) {
+        self.poly( new_type );
+        return true;
+    }
+    // "upgrading" to mon_null
+    if( self.type->upgrade_null_despawn ) {
+        const ccb::sim::WorldRuntime *const rt = self.world() != nullptr ? self.world() : here.world();
+        if( rt != nullptr && rt->creatures() != nullptr ) {
+            rt->creatures()->remove( self );
+        }
+    } else {
+        self.die( &here, nullptr );
+    }
+    return false;
+}
+
+void recover_morale_and_anger_on_load( monster &self, const time_duration &dt )
+{
+    if( self.morale != self.type->morale ) {
+        int dt_left_m = to_turns<int>( dt );
+        if( std::abs( self.morale - self.type->morale ) > 15 ) {
+            const int adjust_by_m = std::min( dt_left_m / 4,
+                                              std::abs( self.morale - self.type->morale ) - 15 );
+            dt_left_m -= adjust_by_m * 4;
+            self.morale += self.morale < self.type->morale ? adjust_by_m : -adjust_by_m;
+        }
+        if( self.morale < self.type->morale ) {
+            self.morale += std::min( static_cast<int>( std::ceil( dt_left_m / 8.0 ) ),
+                                     std::abs( self.morale - self.type->morale ) );
+        } else {
+            self.morale -= std::min( dt_left_m / 8, std::abs( self.morale - self.type->morale ) );
+        }
+    }
+    if( self.anger != self.type->agro ) {
+        int dt_left_a = to_turns<int>( dt );
+        if( std::abs( self.anger - self.type->agro ) > 15 ) {
+            const int adjust_by_a = std::min( dt_left_a / 4,
+                                              std::abs( self.anger - self.type->agro ) - 15 );
+            dt_left_a -= adjust_by_a * 4;
+            self.anger += self.anger < self.type->agro ? adjust_by_a : -adjust_by_a;
+        }
+        if( self.anger > self.type->agro ) {
+            self.anger -= std::min( static_cast<int>( std::ceil( dt_left_a / 8.0 ) ),
+                                    std::abs( self.anger - self.type->agro ) );
+        } else {
+            self.anger += std::min( dt_left_a / 8, std::abs( self.anger - self.type->agro ) );
+        }
+        if( self.aggro_character && !self.type->aggro_character &&
+            !ccb::sim::random::ratio( self.world(), self.anger, 100 ) ) {
+            add_msg_debug( debugmode::DF_MONSTER, "%s's character aggro reset", self.name() );
+            self.aggro_character = false;
+        }
+    }
+}
 } // namespace
 
 static const anatomy_id anatomy_default_anatomy( "default_anatomy" );
@@ -159,9 +254,17 @@ void monster::on_move( const tripoint_abs_ms &old_pos )
     if( old_pos == pos_abs() ) {
         return;
     }
-    const ccb::sim::WorldRuntime *const rt = world();
+    ccb::sim::WorldRuntime *const rt = world();
     if( rt != nullptr && rt->creatures() != nullptr ) {
         rt->creatures()->update_pos( *this, old_pos, pos_abs() );
+    }
+    if( has_flag( mon_flag_PET_MOUNTABLE ) && rt != nullptr && rt->overmaps() != nullptr ) {
+        if( mounted_player != nullptr ) {
+            rt->overmaps()->update_tracked_pet( *this, *mounted_player );
+        } else if( rt->primary_character() != nullptr && rt->active_map_context() != nullptr &&
+                   rt->primary_character()->sees( target_map( *this ), *this ) ) {
+            rt->overmaps()->update_tracked_pet( *this, *rt->primary_character() );
+        }
     }
     if( has_effect( effect_onfire ) ||
         calculate_by_enchantment( type->luminance, enchant_vals::mod::LUMINATION, true ) > 0 ) {
@@ -333,54 +436,8 @@ void monster::try_upgrade( bool pin_time )
                 return;
             }
             poly( type->upgrade_into );
-        } else {
-            mtype_id new_type;
-            if( type->upgrade_multi_range ) {
-                bool ret_default = false;
-                std::vector<MonsterGroupResult> res = MonsterGroupManager::GetResultFromGroup(
-                        type->upgrade_group, nullptr, nullptr, false, &ret_default, false, here.world() );
-                if( !res.empty() && !ret_default ) {
-                    // Set the type to poly the current monster (preserves inventory)
-                    new_type = res.front().id;
-                    res.front().pack_size--;
-                    for( const MonsterGroupResult &mgr : res ) {
-                        if( !mgr.id ) {
-                            continue;
-                        }
-                        for( int i = 0; i < mgr.pack_size; i++ ) {
-                            tripoint_bub_ms spawn_pos;
-                            ccb::sim::WorldRuntime *const rt = world() != nullptr ? world() : here.world();
-                            cata_assert( rt != nullptr );
-                            if( ccb::domains::game::find_nearby_spawn_point( *rt, pos_bub(), mgr.id, 1,
-                                    *type->upgrade_multi_range,
-                                    spawn_pos, false, false ) ) {
-                                monster *spawned = ccb::domains::game::place_critter_at( *rt, mgr.id, spawn_pos );
-                                if( spawned ) {
-                                    spawned->friendly = friendly;
-                                }
-                            }
-                        }
-                    }
-                }
-            } else {
-                new_type = MonsterGroupManager::GetRandomMonsterFromGroup( type->upgrade_group, here.world() );
-            }
-            if( !new_type.is_empty() ) {
-                if( new_type ) {
-                    poly( new_type );
-                } else {
-                    // "upgrading" to mon_null
-                    if( type->upgrade_null_despawn ) {
-                        const ccb::sim::WorldRuntime *const rt = world() != nullptr ? world() : here.world();
-                        if( rt != nullptr && rt->creatures() != nullptr ) {
-                            rt->creatures()->remove( *this );
-                        }
-                    } else {
-                        die( &here, nullptr );
-                    }
-                    return;
-                }
-            }
+        } else if( !try_group_upgrade( *this, here ) ) {
+            return;
         }
 
         if( !upgrades ) {
@@ -584,6 +641,7 @@ void monster::on_load()
     };
 
     try_upgrade( false );
+    initialize_weather_exposure();
     try_reproduce();
     try_biosignature();
 
@@ -598,57 +656,7 @@ void monster::on_load()
         return;
     }
 
-    if( morale != type->morale ) { // if works, will put into helper function
-        int dt_left_m = to_turns<int>( dt );
-
-        if( std::abs( morale - type->morale ) > 15 ) {
-            const int adjust_by_m = std::min( ( dt_left_m / 4 ),
-                                              ( std::abs( morale - type->morale ) - 15 ) );
-            dt_left_m -= adjust_by_m * 4;
-            if( morale < type->morale ) {
-                morale += adjust_by_m;
-            } else {
-                morale -= adjust_by_m;
-            }
-        }
-
-        // Avoiding roll_remainder - PC out of situation, monster can calm down
-        if( morale < type->morale ) {
-            morale += std::min( static_cast<int>( std::ceil( dt_left_m / 8.0 ) ),
-                                std::abs( morale - type->morale ) );
-        } else {
-            morale -= std::min( ( dt_left_m / 8 ),
-                                std::abs( morale - type->morale ) );
-        }
-    }
-    if( anger != type->agro ) {
-        int dt_left_a = to_turns<int>( dt );
-
-        if( std::abs( anger - type->agro ) > 15 ) {
-            const int adjust_by_a = std::min( ( dt_left_a / 4 ),
-                                              ( std::abs( anger - type->agro ) - 15 ) );
-            dt_left_a -= adjust_by_a * 4;
-            if( anger < type->agro ) {
-                anger += adjust_by_a;
-            } else {
-                anger -= adjust_by_a;
-            }
-        }
-
-        if( anger > type->agro ) {
-            anger -= std::min( static_cast<int>( std::ceil( dt_left_a / 8.0 ) ),
-                               std::abs( anger - type->agro ) );
-        } else {
-            anger += std::min( ( dt_left_a / 8 ),
-                               std::abs( anger - type->agro ) );
-        }
-        // If we got angry at characters have a chance at calming down
-        if( aggro_character && !type->aggro_character &&
-            !ccb::sim::random::ratio( world(),  anger, 100 ) ) {
-            add_msg_debug( debugmode::DF_MONSTER, "%s's character aggro reset", name() );
-            aggro_character = false;
-        }
-    }
+    recover_morale_and_anger_on_load( *this, dt );
 
     // TODO: regen_morale
     float regen = type->regenerates;

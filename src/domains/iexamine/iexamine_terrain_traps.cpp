@@ -65,6 +65,7 @@
 #include "domains/iexamine/terrain_examine.h"
 #include "domains/iuse/iuse.h"
 #include "domains/iuse/iuse_actor.h"
+#include "domains/iuse/iuse_actor_transform_tools.h"
 #include "domains/crafting/keg.h"
 #include "domains/items/liquid_transfer.h"
 #include "domains/systems/magic_teleporter_list.h"
@@ -314,7 +315,7 @@ void iexamine::locked_object( Character &you, const tripoint_bub_ms &examp )
             you.world()->mp_hooks() != nullptr ) {
             const tripoint_abs_ms target_abs = here.get_abs( examp );
             if( you.world()->mp_hooks()->client_examine_pry(
-                    *you.world(), item_location( you, &best_prying ),
+                    *you.world(), form_loc_recursive<Character>( you, best_prying ),
                     ccb::protocol::world_coord{ target_abs.x(), target_abs.y(), target_abs.z() } ) ) {
                 return;
             }
@@ -387,7 +388,8 @@ void iexamine::locked_object_pickable( Character &you, const tripoint_bub_ms &ex
 
     for( size_t idx = 0; idx < picklocks.size(); ++idx ) {
         item *const it = picklocks[idx];
-        int required_moves = lockpick_activity_actor::lockpicking_moves( item_location{you, it}, you );
+        const item_location pick_loc = form_loc_recursive<Character>( you, *it );
+        int required_moves = lockpick_activity_actor::lockpicking_moves( pick_loc, you );
         time_duration required_time = time_duration::from_turns( required_moves / you.get_speed() );
         const std::string time_string = colorize( to_string( you.world(), required_time, true ),
                                         c_light_gray );
@@ -414,7 +416,7 @@ void iexamine::locked_object_pickable( Character &you, const tripoint_bub_ms &ex
                 you.world()->mp_hooks() != nullptr ) {
                 const tripoint_abs_ms target_abs = here.get_abs( examp );
                 if( you.world()->mp_hooks()->client_activate_item(
-                        *you.world(), item_location( you, it ), method,
+                        *you.world(), pick_loc, method,
                         ccb::protocol::world_coord{ target_abs.x(), target_abs.y(), target_abs.z() },
                         nullptr ) ) {
                     return;
@@ -428,6 +430,43 @@ void iexamine::locked_object_pickable( Character &you, const tripoint_bub_ms &ex
     }
 }
 
+namespace
+{
+bool try_claim_unoccupied_camp( Character &you, overmapbuffer &omb, basecamp *temp_camp )
+{
+    std::vector<shared_ptr_fast<npc>> nearby_npcs = omb.get_npcs_near_player( HALF_MAPSIZE );
+    for( npc_ptr &some_guy : nearby_npcs ) {
+        if( some_guy && some_guy->get_faction()->id == temp_camp->get_owner() ) {
+            return false;
+        }
+    }
+    const std::string claim_prompt = string_format(
+            _( "There's nobody here to protect %s.  Do you want to claim ownership?" ),
+            temp_camp->camp_name() );
+    const std::optional<bool> claim_ans = ccb::internal::iexamine_split::query_confirm(
+            you.world(), "iexamine::bulletin_board_claim", claim_prompt );
+    if( !claim_ans ) {
+        return true;
+    }
+    if( !*claim_ans ) {
+        return false;
+    }
+    const std::string owner_name =
+        temp_camp->fac() != nullptr ? temp_camp->fac()->get_name() :
+        temp_camp->get_owner().str();
+    const std::string plunder_prompt = string_format(
+            _( "Take whatever you can find from the stores?  This may anger %s and their allies." ),
+            owner_name );
+    const std::optional<bool> plunder_ans = ccb::internal::iexamine_split::query_confirm(
+            you.world(), "iexamine::bulletin_board_plunder", plunder_prompt );
+    if( !plunder_ans ) {
+        return true;
+    }
+    temp_camp->handle_takeover_by( you.get_faction()->id, *plunder_ans );
+    return true;
+}
+} // namespace
+
 void iexamine::bulletin_board( Character &you, const tripoint_bub_ms &examp )
 {
     if( you.world() == nullptr || you.world()->overmaps() == nullptr ) {
@@ -438,70 +477,38 @@ void iexamine::bulletin_board( Character &you, const tripoint_bub_ms &examp )
     overmapbuffer &omb = *you.world()->overmaps();
     point_abs_omt omt( coords::project_to<coords::omt>( here.get_abs( examp ) ).xy() );
     std::optional<basecamp *> bcp = omb.find_camp( omt );
-    if( bcp ) {
-        basecamp *temp_camp = *bcp;
-        if( !temp_camp->allowed_access_by( you ) ) {
-            if( &you != &you.world()->player() ) {
-                return; // One day, NPCs may be able to use bulletin boards
-            }
-            // Checks the reality bubble for NPCs
-            std::vector<shared_ptr_fast<npc>> nearby_npcs = omb.get_npcs_near_player( HALF_MAPSIZE );
-            bool unoccupied_camp = true;
-            for( npc_ptr &some_guy : nearby_npcs ) {
-                if( !some_guy ) {
-                    continue;
-                } else if( some_guy->get_faction()->id == temp_camp->get_owner() ) {
-                    unoccupied_camp = false;
-                }
-            }
-            if( unoccupied_camp ) {
-                const std::string claim_prompt = string_format(
-                                                     _( "There's nobody here to protect %s.  Do you want to claim ownership?" ),
-                                                     temp_camp->camp_name() );
-                const std::optional<bool> claim_ans = ccb::internal::iexamine_split::query_confirm(
-                        you.world(), "iexamine::bulletin_board_claim", claim_prompt );
-                if( !claim_ans ) {
-                    return;
-                }
-                if( *claim_ans ) {
-                    const std::string owner_name =
-                        temp_camp->fac() != nullptr ? temp_camp->fac()->get_name() :
-                        temp_camp->get_owner().str();
-                    const std::string plunder_prompt = string_format(
-                                                           _( "Take whatever you can find from the stores?  This may anger %s and their allies." ),
-                                                           owner_name );
-                    const std::optional<bool> plunder_ans = ccb::internal::iexamine_split::query_confirm(
-                            you.world(), "iexamine::bulletin_board_plunder", plunder_prompt );
-                    if( !plunder_ans ) {
-                        return;
-                    }
-                    temp_camp->handle_takeover_by( you.get_faction()->id, *plunder_ans );
-                    return;
-                }
-            }
-            you.add_msg_if_player( _( "You don't run this camp, the board is useless to you." ) );
+    if( !bcp ) {
+        you.add_msg_if_player( _( "This bulletin board is not inside a camp." ) );
+        return;
+    }
+    basecamp *temp_camp = *bcp;
+    if( !temp_camp->allowed_access_by( you ) ) {
+        if( &you != &you.world()->player() ) {
+            return; // One day, NPCs may be able to use bulletin boards
+        }
+        if( try_claim_unoccupied_camp( you, omb, temp_camp ) ) {
             return;
         }
+        you.add_msg_if_player( _( "You don't run this camp, the board is useless to you." ) );
+        return;
+    }
 
-        temp_camp->validate_bb_pos( here.get_abs( examp ) );
-        temp_camp->validate_assignees();
-        temp_camp->validate_sort_points();
-        temp_camp->scan_pseudo_items();
+    temp_camp->validate_bb_pos( here.get_abs( examp ) );
+    temp_camp->validate_assignees();
+    temp_camp->validate_sort_points();
+    temp_camp->scan_pseudo_items();
 
-        const std::string title = "Base Missions";
-        mission_data mission_key;
-        mission_key.bind_world( here.world() != nullptr ? here.world() : you.world() );
-        temp_camp->set_by_radio( false );
-        temp_camp->get_available_missions( mission_key, here );
-        const tripoint_abs_omt camp_omt = temp_camp->camp_omt_pos();
-        if( ccb::sim::prompts::display_and_choose_mission_opts(
-                mission_key,
-                ccb::protocol::world_coord{ camp_omt.x(), camp_omt.y(), camp_omt.z() },
-                "FACTION_CAMP", title ) ) {
-            temp_camp->handle_mission( mission_key.cur_key.id );
-        }
-    } else {
-        you.add_msg_if_player( _( "This bulletin board is not inside a camp." ) );
+    const std::string title = "Base Missions";
+    mission_data mission_key;
+    mission_key.bind_world( here.world() != nullptr ? here.world() : you.world() );
+    temp_camp->set_by_radio( false );
+    temp_camp->get_available_missions( mission_key, here );
+    const tripoint_abs_omt camp_omt = temp_camp->camp_omt_pos();
+    if( ccb::sim::prompts::display_and_choose_mission_opts(
+            mission_key,
+            ccb::protocol::world_coord{ camp_omt.x(), camp_omt.y(), camp_omt.z() },
+            "FACTION_CAMP", title ) ) {
+        temp_camp->handle_mission( mission_key.cur_key.id );
     }
 }
 

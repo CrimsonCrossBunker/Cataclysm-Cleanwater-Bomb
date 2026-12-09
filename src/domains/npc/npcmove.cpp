@@ -171,7 +171,8 @@ static bool is_committed_goal_completed( npc &who, const std::string &committed,
         return gp && who.pos_abs() == *gp;
     }
     if( committed == "hold_position" || committed == "follow_embarked" ||
-        committed == "camp_work" || committed == "return_to_camp" || committed == "free_time" ) {
+        committed == "camp_work" || committed == "return_to_camp" || committed == "free_time" ||
+        committed == "fight" || committed == "flee" || committed == "investigate_sound" ) {
         return new_goal != committed;
     }
     if( committed == "follow_player" ) {
@@ -310,7 +311,8 @@ static npc_action dispatch_npc_bt_decision( npc &who, npc_short_term_cache &ai_c
         who.last_job_scan = calendar::now( who.world() );
         action = who.find_job_to_perform() ? npc_player_activity : npc_worker_downtime;
     } else if( new_goal == "return_to_camp" ) {
-        if( who.assigned_camp ) {
+        if( who.assigned_camp &&
+            ( who.goal != *who.assigned_camp || who.mind().omt_path.empty() ) ) {
             who.goal = *who.assigned_camp;
             tripoint_abs_omt surface = who.pos_abs_omt();
             surface.z() = 0;
@@ -320,6 +322,9 @@ static npc_action dispatch_npc_bt_decision( npc &who, npc_short_term_cache &ai_c
             who.mind().omt_path = omb.get_travel_path(
                                       surface, *who.assigned_camp,
                                       overmap_path_params::for_npc() ).points;
+            if( who.mind().omt_path.empty() ) {
+                who.autonomy.failed_actions[new_goal] = calendar::now( wr ) + 1_minutes;
+            }
         }
         action = npc_goto_destination;
     } else if( new_goal == "free_time" ) {
@@ -597,6 +602,59 @@ static bool handle_npc_field_escape( npc &who, const map &here, const bool dange
     return false;
 }
 
+namespace
+{
+
+ccb::sim::creatures::NpcPerceptionSnapshot make_early_npc_snapshot(
+    const npc &who, const item_location &held )
+{
+    ccb::sim::creatures::NpcPerceptionSnapshot snap;
+    snap.actor_id = who.getID().get_value();
+    snap.self_pos = { who.pos_abs().x(), who.pos_abs().y(), who.pos_abs().z() };
+    snap.activity_uninterruptible =
+        who.mind().activity.id() == ACT_OPERATION || who.mind().activity.id() == ACT_SPELLCASTING;
+    snap.in_stasis = who.has_trait( trait_NPC_STASIS );
+    snap.holding_armed_explosive = held && held->has_flag( flag_NPC_THROW_NOW );
+    snap.is_hallucination = who.is_hallucination();
+    return snap;
+}
+
+bool try_handle_npc_early_move_plan( npc &who, const item_location &held,
+                                     ccb::sim::creatures::NpcPerceptionSnapshot &early_snap )
+{
+    const auto early_plan = ccb::sim::creatures::plan_npc_early_turn( early_snap );
+    if( early_plan.directive == ccb::sim::creatures::NpcPlanDirective::continue_activity ) {
+        who.execute_action( npc_player_activity );
+        return true;
+    }
+    if( early_plan.directive == ccb::sim::creatures::NpcPlanDirective::wait_stasis ) {
+        who.move_pause();
+        return true;
+    }
+    if( early_plan.directive == ccb::sim::creatures::NpcPlanDirective::dispose_armed_explosive ) {
+        dispose_armed_explosive( who, held );
+        return true;
+    }
+    who.act_on_danger_assessment();
+    early_snap.activity_yieldable_forage =
+        who.mind().activity.id() == ACT_FORAGE || who.mind().activity.id() == ACT_HARVEST;
+    early_snap.danger = who.ai_cache.danger;
+    early_snap.danger_very_low_threshold = NPC_DANGER_VERY_LOW;
+    early_snap.holding_armed_explosive = false;
+    const auto post_danger_plan = ccb::sim::creatures::plan_npc_early_turn( early_snap );
+    if( post_danger_plan.directive == ccb::sim::creatures::NpcPlanDirective::continue_activity ) {
+        who.execute_action( npc_player_activity );
+        return true;
+    }
+    if( post_danger_plan.directive ==
+        ccb::sim::creatures::NpcPlanDirective::yield_activity_and_replan ) {
+        who.cancel_activity();
+    }
+    return false;
+}
+
+} // namespace
+
 void npc::move()
 {
     ccb::sim::WorldRuntime *const wr = world();
@@ -610,43 +668,9 @@ void npc::move()
     regen_ai_cache();
 
     item_location held = get_wielded_item();
-    ccb::sim::creatures::NpcPerceptionSnapshot early_snap;
-    early_snap.actor_id = getID().get_value();
-    early_snap.self_pos = { pos_abs().x(), pos_abs().y(), pos_abs().z() };
-    early_snap.activity_uninterruptible =
-        mind_.activity.id() == ACT_OPERATION || mind_.activity.id() == ACT_SPELLCASTING;
-    early_snap.in_stasis = has_trait( trait_NPC_STASIS );
-    early_snap.holding_armed_explosive = held && held->has_flag( flag_NPC_THROW_NOW );
-    early_snap.is_hallucination = is_hallucination();
-
-    const auto early_plan = ccb::sim::creatures::plan_npc_early_turn( early_snap );
-    if( early_plan.directive == ccb::sim::creatures::NpcPlanDirective::continue_activity ) {
-        execute_action( npc_player_activity );
+    ccb::sim::creatures::NpcPerceptionSnapshot early_snap = make_early_npc_snapshot( *this, held );
+    if( try_handle_npc_early_move_plan( *this, held, early_snap ) ) {
         return;
-    }
-    if( early_plan.directive == ccb::sim::creatures::NpcPlanDirective::wait_stasis ) {
-        move_pause();
-        return;
-    }
-    if( early_plan.directive == ccb::sim::creatures::NpcPlanDirective::dispose_armed_explosive ) {
-        dispose_armed_explosive( *this, held );
-        return;
-    }
-
-    act_on_danger_assessment();
-    early_snap.activity_yieldable_forage =
-        mind_.activity.id() == ACT_FORAGE || mind_.activity.id() == ACT_HARVEST;
-    early_snap.danger = ai_cache.danger;
-    early_snap.danger_very_low_threshold = NPC_DANGER_VERY_LOW;
-    early_snap.holding_armed_explosive = false;
-    const auto post_danger_plan = ccb::sim::creatures::plan_npc_early_turn( early_snap );
-    if( post_danger_plan.directive == ccb::sim::creatures::NpcPlanDirective::continue_activity ) {
-        execute_action( npc_player_activity );
-        return;
-    }
-    if( post_danger_plan.directive ==
-        ccb::sim::creatures::NpcPlanDirective::yield_activity_and_replan ) {
-        cancel_activity();
     }
 
     static const std::string no_target_str = "none";

@@ -346,9 +346,7 @@ std::optional<int> iuse::solarpack_off( Character *p, item *it, const tripoint_b
 
 std::optional<int> iuse::hand_crank( Character *p, item *it, const tripoint_bub_ms & )
 {
-    if( !( p->world() != nullptr &&
-           p->world()->controls() != nullptr ? p->world()->controls()->controlled(
-               *p ) : p->has_native_player_control() ) ) {
+    if( p->is_npc() && p->mind().activity.execution() != activity_execution::authoritative ) {
         // Long action
         return std::nullopt;
     }
@@ -371,8 +369,12 @@ std::optional<int> iuse::hand_crank( Character *p, item *it, const tripoint_bub_
                                                 p->world() ) > it->ammo_remaining() ) {
             p->add_msg_if_player( _( "You start cranking the %s to charge its %s." ), it->tname(),
                                   ccb::domains::items::magazine_current( *(it) )->tname() );
+            const item_location crank_loc = locate_cutting_tool( *p, *it );
+            if( !crank_loc ) {
+                return std::nullopt;
+            }
             // 1 day is an upper bound; expectation is it runs until the player is too tired.
-            p->assign_activity( hand_crank_activity_actor( 1_days, item_location( *p, it ) ) );
+            p->assign_activity( hand_crank_activity_actor( 1_days, crank_loc ) );
         } else {
             p->add_msg_if_player( _( "You could use the %s to charge its %s, but it's already charged." ),
                                   it->tname(), magazine->tname() );

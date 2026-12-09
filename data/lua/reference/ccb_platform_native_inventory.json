@@ -749,7 +749,7 @@
         "namespace": "ccb",
         "source": {
           "path": "src/scripting/lua_platform/lua_platform_runtime_lifecycle.cpp",
-          "line": 740
+          "line": 744
         },
         "direct_roots": []
       },
@@ -1109,7 +1109,7 @@
         "namespace": "global",
         "source": {
           "path": "src/scripting/lua_platform/lua_platform_handle.cpp",
-          "line": 688
+          "line": 707
         },
         "direct_roots": [
           "GameHandle"
@@ -9951,7 +9951,7 @@
       "registration_name": "GameHandle",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_handle.cpp",
-        "line": 694,
+        "line": 713,
         "installer": "shared.install_game_handle_api",
         "namespace": "global"
       },
@@ -9995,7 +9995,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_handle.cpp",
-                "line": 698
+                "line": 717
               }
             ]
           },
@@ -10012,7 +10012,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_handle.cpp",
-                "line": 702
+                "line": 721
               }
             ]
           },
@@ -10029,7 +10029,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_handle.cpp",
-                "line": 696
+                "line": 715
               }
             ]
           },
@@ -10046,7 +10046,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_handle.cpp",
-                "line": 699
+                "line": 718
               }
             ]
           },
@@ -10131,7 +10131,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_handle.h",
-                "line": 205
+                "line": 207
               }
             ]
           },
@@ -10185,7 +10185,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_handle.cpp",
-                "line": 707
+                "line": 726
               }
             ]
           },
@@ -10202,7 +10202,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_handle.cpp",
-                "line": 697
+                "line": 716
               }
             ]
           }

@@ -602,8 +602,13 @@ bool Character::dispose_item( item_location &&obj, const std::string &prompt )
 
 void ccb::domains::character::toolmod_add( Character &char_self,  item_location tool, item_location mod )
 {
-    if( !tool && !mod ) {
+    if( !tool || !mod ) {
         debugmsg( "Tried toolmod installation but mod/tool not available" );
+        return;
+    }
+    const ret_val<void> installation_check = iuse::can_attach_toolmod( mod, tool.get_item() );
+    if( !installation_check.success() ) {
+        char_self.add_msg_if_player( m_info, "%s", installation_check.str() );
         return;
     }
     // first check at least the minimum requirements are met

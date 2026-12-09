@@ -587,6 +587,7 @@ content.add(content.ActivityType {
     verb = ccb.content.text("fetching components"),
     based_on = "neither",
     activity_level = 4,
+    can_resume = false,
 })
 
 content.add(content.ActivityType {
@@ -1299,3 +1300,19 @@ content.add(content.ActivityType {
     based_on = "time",
     activity_level = 1,
 }:on_turn("saline_infusion_turn"))
+
+content.add(content.ActivityType {
+    id = "ACT_PET_TRANSFER",
+    verb = ccb.content.text("transferring animal cargo"),
+    based_on = "neither",
+    activity_level = 2,
+    can_resume = false,
+})
+
+content.add(content.ActivityType {
+    id = "ACT_SHATTER_FROZEN",
+    verb = ccb.content.text("smashing a frozen creature"),
+    based_on = "neither",
+    activity_level = 10,
+    can_resume = false,
+})

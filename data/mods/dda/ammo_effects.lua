@@ -378,3 +378,7 @@ content.add(content.AmmoEffect { id = "BILE_IRRITATE" }
 
 content.add(content.AmmoEffect { id = "BILE_BLIND" }
     :on_hit{ effect = "boomered", duration_turns = 30, intensity = 1, touch_skin = true })
+
+-- Creates a large cloud of fungicidal gas on hit
+content.add(content.AmmoEffect { id = "GAS_FUNGICIDAL_BIG" }
+    :field_burst{ field = "fd_fungicidal_gas", intensity_min = 3, intensity_max = 3, radius = 5 })

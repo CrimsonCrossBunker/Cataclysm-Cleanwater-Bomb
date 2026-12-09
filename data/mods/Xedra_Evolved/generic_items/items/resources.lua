@@ -219,19 +219,6 @@ end
 
 do
     local item = content.Item {
-        id = "shadow_singularity_piece",
-        copy_from = "rock",
-        looks_like = "rock",
-        name = ccb.content.plural_text("piece of the darkest shadow", "pieces of the darkest shadow"),
-        color = "black",
-        description = ccb.content.text("A chunk of darkness, torn from a powerful shadow.  It is so dark that no light reflect from it."),
-    }
-    item:material("monolith", 1)
-    content.add(item)
-end
-
-do
-    local item = content.Item {
         id = "skull_march_lord",
         name = ccb.content.plural_text("march lord skull", "march lord skulls"),
         description = ccb.content.text("The skull of a march lord.  You can feel its lingering power as you touch it."),

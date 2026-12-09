@@ -174,6 +174,7 @@ void process_zlight_tile(
     const array_of_grids_of<T> &output_caches,
     const array_of_grids_of<const T> &input_arrays,
     const array_of_grids_of<const bool> &floor_caches,
+    const array_of_grids_of<T> *floor_blocked_caches,
     const tripoint_bub_ms &offset, const int offset_distance,
     const T numerator, const bool use_trig_distance,
     const tripoint_bub_ms &current, const tripoint_rel_ms &delta,
@@ -213,7 +214,13 @@ void process_zlight_tile(
                                        square_dist( tripoint_rel_ms::zero, delta ) ) + offset_distance;
     last_intensity = calc( numerator, this_span->cumulative_value, dist );
 
-    if( !floor_block ) {
+    if( floor_block ) {
+        if( floor_blocked_caches != nullptr ) {
+            cata::mdarray<T, point_bub_ms> &walls = *( *floor_blocked_caches )[z_index];
+            walls[current.x()][current.y()] =
+                std::max( walls[current.x()][current.y()], last_intensity );
+        }
+    } else {
         ( *output_caches[z_index] )[current.x()][current.y()] =
             std::max( ( *output_caches[z_index] )[current.x()][current.y()], last_intensity );
     }
@@ -266,6 +273,61 @@ void advance_zlight_span(
 
 } // namespace
 
+template<int xx_transform, int xy_transform, int yx_transform, int yy_transform, typename T,
+         T( *calc )( const T &, const T &, const int & ),
+         bool( *is_transparent )( const T &, const T & ),
+         T( *accumulate )( const T &, const T &, const int & )>
+static void cast_horizontal_zlight_row(
+    const half_open_rectangle<point_bub_ms> &bounds,
+    const array_of_grids_of<T> &output_caches,
+    const array_of_grids_of<const T> &input_arrays,
+    const array_of_grids_of<const bool> &floor_caches,
+    const array_of_grids_of<T> *floor_blocked_caches,
+    const tripoint_bub_ms &offset, const int offset_distance,
+    const T numerator, const bool use_trig_distance,
+    const int distance, const int z_index,
+    const slope &trailing_edge_major, const slope &leading_edge_major,
+    cata::list<span<T>> &spans, typename cata::list<span<T>>::iterator &this_span,
+    tripoint_bub_ms &current, tripoint_rel_ms &delta,
+    bool &started_block, T &current_transparency, T &last_intensity, slope &new_start_minor )
+{
+    bool started_span = false;
+    for( delta.x() = 0; delta.x() <= distance; delta.x()++ ) {
+        current.x() = offset.x() + delta.x() * xx_transform + delta.y() * xy_transform;
+        current.y() = offset.y() + delta.x() * yx_transform + delta.y() * yy_transform;
+        const slope trailing_edge_minor( delta.x() * 2 - 1, delta.y() * 2 + 1 );
+        const slope leading_edge_minor( delta.x() * 2 + 1, delta.y() * 2 - 1 );
+
+        if( !bounds.contains( current.xy() ) ) {
+            continue;
+        }
+        if( this_span->start_minor > leading_edge_minor ) {
+            continue;
+        }
+        if( this_span->skip_first_row && this_span->start_major == leading_edge_major ) {
+            continue;
+        }
+        if( this_span->skip_first_column && this_span->start_minor == leading_edge_minor ) {
+            continue;
+        }
+        if( this_span->end_minor < trailing_edge_minor ) {
+            break;
+        }
+
+        process_zlight_tile<T, calc, is_transparent, accumulate>(
+            output_caches, input_arrays, floor_caches, floor_blocked_caches,
+            offset, offset_distance, numerator, use_trig_distance, current, delta,
+            z_index, distance, spans, this_span, started_block, started_span,
+            current_transparency, last_intensity, new_start_minor,
+            trailing_edge_major, leading_edge_major,
+            trailing_edge_minor, leading_edge_minor );
+    }
+
+    if( !is_transparent( current_transparency, last_intensity ) ) {
+        this_span->start_major = leading_edge_major;
+    }
+}
+
 template<int xx_transform, int xy_transform, int yx_transform, int yy_transform, int z_transform, typename T,
          T( *calc )( const T &, const T &, const int & ),
          bool( *is_transparent )( const T &, const T & ),
@@ -275,13 +337,14 @@ static void cast_horizontal_zlight_segment(
     const array_of_grids_of<const T> &input_arrays,
     const array_of_grids_of<const bool> &floor_caches,
     const tripoint_bub_ms &offset, const int offset_distance,
-    const T numerator, const bool use_trig_distance )
+    const T numerator, const bool use_trig_distance,
+    const array_of_grids_of<T> *floor_blocked_caches )
 {
     const int radius = MAX_VIEW_DISTANCE - offset_distance;
 
     constexpr int min_z = -OVERMAP_DEPTH;
     constexpr int max_z = OVERMAP_HEIGHT;
-    static half_open_rectangle<point_bub_ms> bounds( point_bub_ms::zero, point_bub_ms( MAPSIZE_X,
+    const half_open_rectangle<point_bub_ms> bounds( point_bub_ms::zero, point_bub_ms( MAPSIZE_X,
             MAPSIZE_Y ) );
 
     slope new_start_minor( 1, 1 );
@@ -290,112 +353,42 @@ static void cast_horizontal_zlight_segment(
     tripoint_rel_ms delta;
     tripoint_bub_ms current;
 
-    // We start out with one span covering the entire horizontal and vertical space
-    // we are interested in.  Then as changes in transparency are encountered, we truncate
-    // that initial span and insert new spans before/after it in the list, removing any that
-    // are no longer needed as we go.
     cata::list<span<T>> spans = { {
             slope( 0, 1 ), slope( 1, 1 ),
             slope( 0, 1 ), slope( 1, 1 ),
             T( LIGHT_TRANSPARENCY_OPEN_AIR )
         }
     };
-    // At each "depth", a.k.a. distance from the origin, we iterate once over the list of spans,
-    // possibly splitting them.
     for( int distance = 1; distance <= radius; distance++ ) {
         delta.y() = distance;
         T current_transparency( 0.0f );
 
         for( auto this_span = spans.begin(); this_span != spans.end(); ) {
             bool started_block = false;
-            // TODO: Precalculate min/max delta.z based on start/end and distance
             for( delta.z() = 0; delta.z() <= distance; delta.z()++ ) {
-                // Shadowcasting sweeps from the cardinal to the most extreme edge of the octant
-                // XXXX
-                // --->
-                // XXX
-                // -->
-                // XX
-                // ->
-                // X
-                // @
-                //
-                // Trailing edge -> +-
-                //                  |+| <- Center of tile
-                //                   -+ <- Leading Edge
-                //  Direction of sweep --->
-                // Use corners of given tile as above to determine angles of
-                // leading and trailing edges being considered.
                 const slope trailing_edge_major( delta.z() * 2 - 1, delta.y() * 2 + 1 );
                 const slope leading_edge_major( delta.z() * 2 + 1, delta.y() * 2 - 1 );
                 current.z() = offset.z() + delta.z() * z_transform;
                 if( current.z() > max_z || current.z() < min_z ) {
-                    // Current tile is out of bounds, advance to the next tile.
                     continue;
                 }
                 if( this_span->start_major > leading_edge_major ) {
-                    // Current span has a higher z-value,
-                    // jump to next iteration to catch up.
                     continue;
                 }
                 if( this_span->skip_first_row && this_span->start_major == leading_edge_major ) {
-                    // Prevents an infinite loop in some cases after splitting off the D span.
-                    // We don't want to recheck the row that just caused the D span to be split off,
-                    // since that can lead to an identical span being split off again, hence the
-                    // infinite loop.
-                    //
-                    // This could also be accomplished by adding a small epsilon to the start_major
-                    // of the D span but that causes artifacts.
                     continue;
                 }
                 if( this_span->end_major < trailing_edge_major ) {
-                    // We've escaped the bounds of the current span we're considering,
-                    // So continue to the next span.
                     break;
                 }
 
-                bool started_span = false;
                 const int z_index = current.z() + OVERMAP_DEPTH;
-                for( delta.x() = 0; delta.x() <= distance; delta.x()++ ) {
-                    current.x() = offset.x() + delta.x() * xx_transform + delta.y() * xy_transform;
-                    current.y() = offset.y() + delta.x() * yx_transform + delta.y() * yy_transform;
-                    // See definition of trailing_edge_major and leading_edge_major for clarification.
-                    const slope trailing_edge_minor( delta.x() * 2 - 1, delta.y() * 2 + 1 );
-                    const slope leading_edge_minor( delta.x() * 2 + 1, delta.y() * 2 - 1 );
-
-                    if( !bounds.contains( current.xy() ) ) {
-                        // Current tile is out of bounds, advance to the next tile.
-                        continue;
-                    }
-                    if( this_span->start_minor > leading_edge_minor ) {
-                        // Current tile comes before the span we're considering, advance to the next tile.
-                        continue;
-                    }
-                    if( this_span->skip_first_column && this_span->start_minor == leading_edge_minor ) {
-                        // If the split is due to two transparent squares with different transparency,
-                        // We want to check the blocks that are likely to cause split only in B,
-                        // rather than in B & C, which can lead to performance hit.
-                        continue;
-                    }
-
-                    if( this_span->end_minor < trailing_edge_minor ) {
-                        // Current tile is after the span we're considering, continue to next row.
-                        break;
-                    }
-
-                    process_zlight_tile<T, calc, is_transparent, accumulate>(
-                        output_caches, input_arrays, floor_caches, offset, offset_distance,
-                        numerator, use_trig_distance, current, delta, z_index, distance,
-                        spans, this_span, started_block, started_span, current_transparency,
-                        last_intensity, new_start_minor, trailing_edge_major, leading_edge_major,
-                        trailing_edge_minor, leading_edge_minor );
-                }
-
-                // If we end the row with an opaque tile, set the span to start at the next row
-                // since we don't need to process the current one any more.
-                if( !is_transparent( current_transparency, last_intensity ) ) {
-                    this_span->start_major = leading_edge_major;
-                }
+                cast_horizontal_zlight_row<xx_transform, xy_transform, yx_transform, yy_transform,
+                    T, calc, is_transparent, accumulate>(
+                        bounds, output_caches, input_arrays, floor_caches, floor_blocked_caches,
+                        offset, offset_distance, numerator, use_trig_distance, distance, z_index,
+                        trailing_edge_major, leading_edge_major, spans, this_span, current, delta,
+                        started_block, current_transparency, last_intensity, new_start_minor );
             }
 
             advance_zlight_span<T, is_transparent, accumulate>(
@@ -413,7 +406,8 @@ static void cast_vertical_zlight_segment(
     const array_of_grids_of<const T> &input_arrays,
     const array_of_grids_of<const bool> &floor_caches,
     const tripoint_bub_ms &offset, const int offset_distance,
-    const T numerator, const bool use_trig_distance )
+    const T numerator, const bool use_trig_distance,
+    const array_of_grids_of<T> *floor_blocked_caches )
 {
     const int radius = MAX_VIEW_DISTANCE - offset_distance;
 
@@ -498,7 +492,8 @@ static void cast_vertical_zlight_segment(
 
                     const int z_index = current.z() + OVERMAP_DEPTH;
                     process_zlight_tile<T, calc, is_transparent, accumulate>(
-                        output_caches, input_arrays, floor_caches, offset, offset_distance,
+                        output_caches, input_arrays, floor_caches, floor_blocked_caches,
+                        offset, offset_distance,
                         numerator, use_trig_distance, current, delta, z_index, distance,
                         spans, this_span, started_block, started_span, current_transparency,
                         last_intensity, new_start_minor, trailing_edge_major, leading_edge_major,
@@ -527,11 +522,12 @@ void horizontal_segment( const array_of_grids_of<T> &out,
                          const array_of_grids_of<const T> &in,
                          const array_of_grids_of<const bool> &floors,
                          const tripoint_bub_ms &origin, int penalty, T numerator,
-                         bool use_trig_distance, unsigned segment )
+                         bool use_trig_distance, unsigned segment,
+                         const array_of_grids_of<T> *floor_blocked_caches )
 {
 #define CAST_SEGMENT(N, XX, XY, YX, YY) \
     case N: cast_horizontal_zlight_segment<XX, XY, YX, YY, Z, T, calc, check, accumulate>( \
-            out, in, floors, origin, penalty, numerator, use_trig_distance ); break
+            out, in, floors, origin, penalty, numerator, use_trig_distance, floor_blocked_caches ); break
     switch( segment ) {
             CAST_SEGMENT( 0, 0, 1, 1, 0 );
             CAST_SEGMENT( 1, 1, 0, 0, 1 );
@@ -551,16 +547,17 @@ void vertical_segments( const array_of_grids_of<T> &out,
                         const array_of_grids_of<const T> &in,
                         const array_of_grids_of<const bool> &floors,
                         const tripoint_bub_ms &origin, int penalty, T numerator,
-                        bool use_trig_distance )
+                        bool use_trig_distance,
+                        const array_of_grids_of<T> *floor_blocked_caches )
 {
     cast_vertical_zlight_segment<1, 1, Z, T, calc, check, accumulate>( out, in, floors,
-            origin, penalty, numerator, use_trig_distance );
+            origin, penalty, numerator, use_trig_distance, floor_blocked_caches );
     cast_vertical_zlight_segment < 1, -1, Z, T, calc, check, accumulate > ( out, in, floors,
-            origin, penalty, numerator, use_trig_distance );
+            origin, penalty, numerator, use_trig_distance, floor_blocked_caches );
     cast_vertical_zlight_segment < -1, 1, Z, T, calc, check, accumulate > ( out, in, floors,
-            origin, penalty, numerator, use_trig_distance );
+            origin, penalty, numerator, use_trig_distance, floor_blocked_caches );
     cast_vertical_zlight_segment < -1, -1, Z, T, calc, check, accumulate > ( out, in, floors,
-            origin, penalty, numerator, use_trig_distance );
+            origin, penalty, numerator, use_trig_distance, floor_blocked_caches );
 }
 } // namespace
 
@@ -569,33 +566,37 @@ namespace vision_preparation
 void cast_horizontal( const array_of_grids_of<float> &out,
                       const array_of_grids_of<const float> &in,
                       const array_of_grids_of<const bool> &floors,
-                      const snapshot &p, unsigned segment )
+                      const snapshot &p, unsigned segment,
+                      const array_of_grids_of<float> *floor_blocked_caches )
 {
     const bool down = p.direction == vertical_direction::DOWN ||
                       ( p.direction == vertical_direction::BOTH && segment < 8 );
     if( down ) {
         horizontal_segment < -1, float, sight_calc, sight_check, accumulate_transparency > (
-            out, in, floors, p.origin, p.offset_distance, p.numerator, p.trig_distance, segment % 8 );
+            out, in, floors, p.origin, p.offset_distance, p.numerator, p.trig_distance, segment % 8,
+            floor_blocked_caches );
     } else {
         horizontal_segment<1, float, sight_calc, sight_check, accumulate_transparency>(
-            out, in, floors, p.origin, p.offset_distance, p.numerator, p.trig_distance, segment % 8 );
+            out, in, floors, p.origin, p.offset_distance, p.numerator, p.trig_distance, segment % 8,
+            floor_blocked_caches );
     }
 }
 void cast_vertical( const array_of_grids_of<float> &out,
                     const array_of_grids_of<const float> &in,
                     const array_of_grids_of<const bool> &floors,
                     const tripoint_bub_ms &origin, int penalty, float numerator,
-                    vertical_direction direction, bool use_trig_distance )
+                    vertical_direction direction, bool use_trig_distance,
+                    const array_of_grids_of<float> *floor_blocked_caches )
 {
     if( direction != vertical_direction::UP ) {
         CATA_PROFILE_SCOPE_NAMED( "vision.vertical_down" );
         vertical_segments < -1, float, sight_calc, sight_check, accumulate_transparency > (
-            out, in, floors, origin, penalty, numerator, use_trig_distance );
+            out, in, floors, origin, penalty, numerator, use_trig_distance, floor_blocked_caches );
     }
     if( direction != vertical_direction::DOWN ) {
         CATA_PROFILE_SCOPE_NAMED( "vision.vertical_up" );
         vertical_segments<1, float, sight_calc, sight_check, accumulate_transparency>(
-            out, in, floors, origin, penalty, numerator, use_trig_distance );
+            out, in, floors, origin, penalty, numerator, use_trig_distance, floor_blocked_caches );
     }
 }
 } // namespace vision_preparation
@@ -607,7 +608,8 @@ void cast_zlight( const array_of_grids_of<T> &out,
                   const array_of_grids_of<const T> &in,
                   const array_of_grids_of<const bool> &floors,
                   const tripoint_bub_ms &origin, int penalty, T numerator, vertical_direction dir,
-                  double *horizontal_cost_ms )
+                  double *horizontal_cost_ms,
+                  const array_of_grids_of<T> *floor_blocked_caches )
 {
     CATA_PROFILE_SCOPE();
     const bool use_trig_distance = trigdist;
@@ -617,13 +619,13 @@ void cast_zlight( const array_of_grids_of<T> &out,
     // Axes and diagonals overlap. Legacy/shared-output casting stays serial;
     // map vision uses owned snapshots and private outputs for bounded workers.
     if( dir != vertical_direction::UP ) {
-        const auto start = horizontal_cost_ms ? std::chrono::steady_clock::now() :
-                           std::chrono::steady_clock::time_point{};
+        const std::chrono::steady_clock::time_point start = horizontal_cost_ms ?
+                std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
         {
             CATA_PROFILE_SCOPE_NAMED( "vision.horizontal_segments" );
             for( unsigned i = 0; i < 8; ++i ) {
                 horizontal_segment < -1, T, calc, check, accumulate > ( out, in, floors, origin,
-                    penalty, numerator, use_trig_distance, i );
+                    penalty, numerator, use_trig_distance, i, floor_blocked_caches );
             }
         }
         if( horizontal_cost_ms ) {
@@ -632,16 +634,16 @@ void cast_zlight( const array_of_grids_of<T> &out,
         }
         CATA_PROFILE_SCOPE_NAMED( "vision.vertical_down" );
         vertical_segments < -1, T, calc, check, accumulate > ( out, in, floors, origin,
-                penalty, numerator, use_trig_distance );
+                penalty, numerator, use_trig_distance, floor_blocked_caches );
     }
     if( dir != vertical_direction::DOWN ) {
-        const auto start = horizontal_cost_ms ? std::chrono::steady_clock::now() :
-                           std::chrono::steady_clock::time_point{};
+        const std::chrono::steady_clock::time_point start = horizontal_cost_ms ?
+                std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
         {
             CATA_PROFILE_SCOPE_NAMED( "vision.horizontal_segments" );
             for( unsigned i = 0; i < 8; ++i ) {
                 horizontal_segment<1, T, calc, check, accumulate>( out, in, floors, origin,
-                    penalty, numerator, use_trig_distance, i );
+                    penalty, numerator, use_trig_distance, i, floor_blocked_caches );
             }
         }
         if( horizontal_cost_ms ) {
@@ -650,7 +652,7 @@ void cast_zlight( const array_of_grids_of<T> &out,
         }
         CATA_PROFILE_SCOPE_NAMED( "vision.vertical_up" );
         vertical_segments<1, T, calc, check, accumulate>( out, in, floors, origin,
-                penalty, numerator, use_trig_distance );
+                penalty, numerator, use_trig_distance, floor_blocked_caches );
     }
 }
 
@@ -661,11 +663,13 @@ template void cast_zlight<float, sight_calc, sight_check, accumulate_transparenc
     const array_of_grids_of<const float> &input_arrays,
     const array_of_grids_of<const bool> &floor_caches,
     const tripoint_bub_ms &origin, int offset_distance, float numerator,
-    vertical_direction dir, double *horizontal_cost_ms );
+    vertical_direction dir, double *horizontal_cost_ms,
+    const array_of_grids_of<float> *floor_blocked_caches );
 
 template void cast_zlight<fragment_cloud, shrapnel_calc, shrapnel_check, accumulate_fragment_cloud>(
     const array_of_grids_of<fragment_cloud> &output_caches,
     const array_of_grids_of<const fragment_cloud> &input_arrays,
     const array_of_grids_of<const bool> &floor_caches,
     const tripoint_bub_ms &origin, int offset_distance, fragment_cloud numerator,
-    vertical_direction dir, double *horizontal_cost_ms );
+    vertical_direction dir, double *horizontal_cost_ms,
+    const array_of_grids_of<fragment_cloud> *floor_blocked_caches );

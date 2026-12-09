@@ -1514,7 +1514,7 @@ ccb.content.define_mission {
 ccb.content.define_mission {
     id = "MISSION_INVESTIGATE_TRADER",
     name = ccb.content.text("Investigate the Trader"),
-    description = ccb.content.text("Find some proof that the representative near the New England Community Church is crooked."),
+    description = ccb.content.text("Find some proof that the representative near the Church Community is crooked."),
     goal = "MGOAL_CONDITION",
     difficulty = 1,
     value = 0,

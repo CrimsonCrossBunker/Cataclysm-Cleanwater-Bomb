@@ -2,6 +2,7 @@
 #ifndef CATA_SRC_OVERMAPBUFFER_TYPES_STATE_H
 #define CATA_SRC_OVERMAPBUFFER_TYPES_STATE_H
 
+#include <cstdint>
 #include <map>
 #include <optional>
 #include <string>
@@ -10,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "domains/character/character_id.h"
 #include "domains/systems/coordinates.h"
 #include "domains/map/map_scale_constants.h"
 #include "domains/systems/memory_fast.h"
@@ -164,6 +166,16 @@ struct unique_special_deck_state {
     void deserialize( const JsonObject &json );
 };
 
+struct overmap_tracked_pet {
+    int64_t uid = 0;
+    character_id owner;
+    tripoint_abs_omt position;
+    std::string name;
+
+    void serialize( JsonOut &json ) const;
+    void deserialize( const JsonObject &json );
+};
+
 /**
 * Helper struct for dynamic data about the world's overmaps (not including overmap objects themselves).
 * For example: unique overmap special counts, highway intersection locations.
@@ -185,6 +197,7 @@ struct overmap_global_state {
     highway_intersection_grid highway_intersections;
     // placed regions by overmap
     std::unordered_map<tripoint_abs_om, region_settings_id> placed_regions;
+    std::vector<overmap_tracked_pet> tracked_pets;
 
     void clear();
     void reset();

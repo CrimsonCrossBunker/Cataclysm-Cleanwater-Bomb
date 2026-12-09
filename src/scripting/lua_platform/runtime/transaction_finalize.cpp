@@ -117,9 +117,10 @@ bool validate_finalized_catalogs_and_visuals( const Impl &self, std::string &err
         return false;
     }
     for( const hit_range_registration &entry : self.hit_ranges ) {
+        const auto &dispersion = Creature::even_good_hit_dispersion();
         const std::vector<std::int64_t> actual(
-            Creature::dispersion_for_even_chance_of_good_hit.begin(),
-            Creature::dispersion_for_even_chance_of_good_hit.end() );
+            dispersion.begin(),
+            dispersion.end() );
         if( actual != entry.definition->even_good ) {
             error = "Lua-first hit range did not survive global finalization";
             return false;

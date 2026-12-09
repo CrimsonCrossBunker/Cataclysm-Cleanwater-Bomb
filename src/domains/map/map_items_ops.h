@@ -36,7 +36,7 @@ units::volume free_volume( map &map_self, const tripoint_bub_ms &p );
 units::volume stored_volume( map &map_self, const tripoint_bub_ms &p );
 int transfer_item_or_charges( map &map_self, const tripoint_bub_ms &pos, item_location source, item prepared, Character &dropper, int source_range = 1, bool overflow = false, item_location *placed = nullptr );
 int unload_furniture_item( map &map_self, item_location source, Character &who, item_location *placed = nullptr );
-int unload_furniture_item( map &map_self, const tripoint_bub_ms &destination, item_location source, item portion, Character &who, item_location *placed = nullptr );
+int unload_furniture_item( map &map_self, const tripoint_bub_ms &destination, const item_location &source, item portion, Character &who, item_location *placed = nullptr );
 int settle_item_on_ground( map &map_self, const tripoint_bub_ms &pos, item_location source, Character *dropper, item_location *placed = nullptr );
 float item_category_spawn_rate( map &map_self, const item &itm );
 item &add_item_unprocessed( map &map_self, const tripoint_bub_ms &p, item new_item, bool retain_liquid = false );

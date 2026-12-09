@@ -73,7 +73,7 @@ enum complex_bit : std::uint8_t {
     c_charged_qualities, c_properties, c_variables, c_memory_card,
     c_minimum_skills, c_accuracy, c_transform_into, c_blast,
     c_use_actions, c_tick_actions, c_countdown_action, c_drop_action,
-    c_inheritance
+    c_inheritance, c_color_grading_mask
 };
 
 struct item_opt_desc {
@@ -176,6 +176,7 @@ const std::unordered_map<std::string_view, item_opt_desc> &item_opt_map()
         { "countdown_action", { f_complex, c_countdown_action, "countdown_action", "" } },
         { "drop_action", { f_complex, c_drop_action, "drop_action", "" } },
         { "inheritance", { f_complex, c_inheritance, "inheritance", "" } },
+        { "color_grading_mask", { f_complex, c_color_grading_mask, "color_grading_mask", "" } },
     };
     return map;
 }
@@ -461,30 +462,35 @@ void write_static_item_combat_and_structure(
     }
 }
 
+void write_static_item_variables( native_flex_writer &json, const sol::table &variables )
+{
+    json.member( "variables" );
+    json.start_object();
+    for( const auto &[key, value] : variables ) {
+        const std::string name = key.as<std::string>();
+        if( value.get_type() == sol::type::string ) {
+            json.member( name, value.as<std::string>() );
+        } else if( value.get_type() == sol::type::boolean ) {
+            json.member( name, value.as<bool>() );
+        } else if( value.get_type() == sol::type::number ) {
+            if( value.is<lua_Integer>() ) {
+                json.member( name, static_cast<std::int64_t>( value.as<lua_Integer>() ) );
+            } else {
+                json.member( name, value.as<double>() );
+            }
+        } else {
+            throw std::invalid_argument( "item variable requires a string, number or boolean" );
+        }
+    }
+    json.end_object();
+}
+
 void write_static_item_variables_and_metadata(
     native_flex_writer &json, const sol::table &options, const std::uint64_t complex_mask )
 {
     if( has_complex( complex_mask, c_variables ) ) {
         if( const auto variables = options.get<sol::optional<sol::table>>( "variables" ) ) {
-            json.member( "variables" );
-            json.start_object();
-            for( const auto &[key, value] : *variables ) {
-                const std::string name = key.as<std::string>();
-                if( value.get_type() == sol::type::string ) {
-                    json.member( name, value.as<std::string>() );
-                } else if( value.get_type() == sol::type::boolean ) {
-                    json.member( name, value.as<bool>() );
-                } else if( value.get_type() == sol::type::number ) {
-                    if( value.is<lua_Integer>() ) {
-                        json.member( name, static_cast<std::int64_t>( value.as<lua_Integer>() ) );
-                    } else {
-                        json.member( name, value.as<double>() );
-                    }
-                } else {
-                    throw std::invalid_argument( "item variable requires a string, number or boolean" );
-                }
-            }
-            json.end_object();
+            write_static_item_variables( json, *variables );
         }
     }
     if( has_complex( complex_mask, c_memory_card ) ) {
@@ -596,6 +602,9 @@ void load_static_item( const sol::table &options, const std::string &source )
     }
     if( !used_fast_scan ) {
         write_static_item_fallback_strings( json, options );
+    }
+    if( has_complex( complex_mask, c_color_grading_mask ) ) {
+        write_static_color_grading_mask( json, options, "Item color_grading_mask", true );
     }
     if( has_complex( complex_mask, c_snippet_category ) ) {
         write_static_item_snippet_category( json, options );

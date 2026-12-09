@@ -185,6 +185,9 @@ std::vector<matec_id> ccb::domains::character::active_techniques( const Characte
     if( wielded && ccb::domains::items::has_technique( *(wielded),  tec_mounted_charge ) ) {
         candidates.push_back( tec_mounted_charge );
     }
+    if( char_self.is_mounted() ) {
+        candidates.push_back( tec_wild_charge );
+    }
     const time_point now = calendar::now( char_self.world() );
     for( const matec_id &id : candidates ) {
         if( !id.is_valid() || !id->can_activate() || !seen.insert( id ).second ) {
@@ -223,13 +226,27 @@ ret_val<void> Character::active_technique_availability( const matec_id &techniqu
           body_state_.mounted_creature->has_flag( mon_flag_RIDEABLE_MECH ) ) ) {
         return ret_val<void>::make_failure( _( "You cannot attack right now." ) );
     }
-    const time_duration remaining = progression_.martial_arts_data->technique_cooldown_remaining(
-                                        technique, calendar::now( world() ) );
+    const time_point now = calendar::now( world() );
+    time_duration remaining = progression_.martial_arts_data->technique_cooldown_remaining(
+                                  technique, now );
+    if( technique == tec_mounted_charge || technique == tec_wild_charge ) {
+        remaining = std::max( remaining, progression_.martial_arts_data->technique_cooldown_remaining(
+                                  technique == tec_mounted_charge ? tec_wild_charge : tec_mounted_charge,
+                                  now ) );
+        if( !is_mounted() || !body_state_.mounted_creature ||
+            body_state_.mounted_creature->has_flag( mon_flag_RIDEABLE_MECH ) ) {
+            return ret_val<void>::make_failure( _( "Requires an animal mount." ) );
+        }
+        if( body_state_.mounted_creature->get_load_weight() >
+            body_state_.mounted_creature->weight_capacity() ) {
+            return ret_val<void>::make_failure( _( "The mount is overloaded." ) );
+        }
+        if( technique == tec_wild_charge && !is_running() ) {
+            return ret_val<void>::make_failure( _( "The mount must be trotting to charge." ) );
+        }
+    }
     if( remaining > 0_turns ) {
         return ret_val<void>::make_failure( _( "Cooldown: %s" ), to_string( world(), remaining ) );
-    }
-    if( technique == tec_mounted_charge && ( !is_mounted() || !body_state_.mounted_creature ) ) {
-        return ret_val<void>::make_failure( _( "Requires an animal mount." ) );
     }
     if( !technique->is_valid_character( *this ) ) {
         return ret_val<void>::make_failure( _( "Technique requirements are not met." ) );
@@ -555,6 +572,7 @@ bool ccb::domains::character::use_active_technique( Character &char_self,  const
 bool ccb::domains::character::use_active_technique( Character &char_self,  Creature &target, const matec_id &technique )
 {
     if( !technique.is_valid() || technique->targets_position() || technique == tec_mounted_charge ||
+        technique == tec_wild_charge ||
         !technique->can_activate() || !technique->activation_allowed( char_self, "start" ) ||
         &target == (&char_self) || target.is_dead_state() ||
         !technique->activation_allowed( char_self, "target", &target ) ||

@@ -168,11 +168,6 @@ ccb.content.define_dialogue_topic {
             when = predicates.has_mission("MISSION_KILL_TITAN_BEETLE_FOR_BOANN"),
         },
         {
-            text = ccb.content.text("I'd like some advice about the shadow and its piece."),
-            next_topic = "TALK_GET_SHADOW_SINGULARITY_PIECE_ADVICE",
-            when = predicates.has_mission("MISSION_GET_SHADOW_SINGULARITY_PIECE_FOR_BOANN"),
-        },
-        {
             text = ccb.content.text("I'd like some advice about the star-crowned hound."),
             next_topic = "TALK_KILL_STAR_CROWN_HOUND_ADVICE",
             when = predicates.has_mission("MISSION_KILL_STAR_CROWN_HOUND_FOR_BOANN"),
@@ -224,12 +219,6 @@ ccb.content.define_dialogue_topic {
             next_topic = "TALK_KILL_TITAN_BEETLE_COMPLETED",
             when = predicates.any_equal({ "yes", { scope = "speaker", key = "killed_titan_beetle_for_boann" } }),
             actions = { actions.handler("dlg_a_xedra_evolved_6d66d884babf"), actions.clear_actor_value("speaker", "killed_titan_beetle_for_boann"), actions.set_actor_value("speaker", "completed_boann_kill_titan_beetle", "yes") },
-        },
-        {
-            text = ccb.content.text("I'm back and I killed the Shadow.  [Give her the piece of shadow]"),
-            next_topic = "TALK_GET_SHADOW_SINGULARITY_PIECE_COMPLETED",
-            when = predicates.all({ predicates.has_mission("MISSION_GET_SHADOW_SINGULARITY_PIECE_FOR_BOANN"), predicates.has_item("speaker", "shadow_singularity_piece") }),
-            actions = { actions.handler("dlg_a_xedra_evolved_f5ff0d9bcf33"), actions.set_actor_value("speaker", "completed_boann_bring_shadow_piece", "yes"), actions.finish_mission("MISSION_GET_SHADOW_SINGULARITY_PIECE_FOR_BOANN", { success = true }) },
         },
         {
             text = ccb.content.text("I'm back and I killed the star-crowned hound."),
@@ -376,11 +365,6 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("[Kill a titan stag beetle]"),
             next_topic = "TALK_KILL_TITAN_BEETLE_OFFER",
             when = predicates.handler("dlg_p_xedra_evolved_b71db82a456b"),
-        },
-        {
-            text = ccb.content.text("[Bring me back a piece of the darkest shadow]"),
-            next_topic = "TALK_GET_SHADOW_SINGULARITY_PIECE_OFFER",
-            when = predicates.handler("dlg_p_xedra_evolved_1f936a76f1ea"),
         },
         {
             text = ccb.content.text("[Kill a star-crowned hound]"),
@@ -917,70 +901,6 @@ ccb.content.define_dialogue_topic {
 ccb.content.define_dialogue_topic {
     id = { "TALK_KILL_TITAN_BEETLE_COMPLETED" },
     line = ccb.content.text("I give you Väinämöinen's Kantele.  Take care of it, it's very precious."),
-    replies = {
-        { text = ccb.content.text("Can I talk about something else?"), next_topic = "TALK_BOANN_1" },
-        { text = ccb.content.text("Thank you."), next_topic = "TALK_DONE" },
-    },
-}
-
-ccb.content.define_dialogue_topic {
-    id = { "TALK_GET_SHADOW_SINGULARITY_PIECE_OFFER" },
-    line = ccb.content.text("There is a shadow that haunts the night.  Bring me proof that you killed it and I'll grant you the right to bear my banner."),
-    replies = {
-        {
-            text = ccb.content.text("I'll do it."),
-            next_topic = "TALK_GET_SHADOW_SINGULARITY_PIECE_ACCEPTED",
-            when = predicates.negate(predicates.has_mission("MISSION_GET_SHADOW_SINGULARITY_PIECE_FOR_BOANN")),
-            actions = { actions.assign_mission("MISSION_GET_SHADOW_SINGULARITY_PIECE_FOR_BOANN"), actions.handler("dlg_a_xedra_evolved_cc650a073f83") },
-        },
-        {
-            text = ccb.content.text("Do you have any advice?"),
-            next_topic = "TALK_GET_SHADOW_SINGULARITY_PIECE_ADVICE",
-        },
-        {
-            text = ccb.content.text("I'm not sure if I want to do it.  See you."),
-            next_topic = "TALK_DONE",
-        },
-    },
-}
-
-ccb.content.define_dialogue_topic {
-    id = "TALK_GET_SHADOW_SINGULARITY_PIECE_ADVICE",
-    line = ccb.content.text("To encounter it, stand alone or accompanied by at most two allies in a field or a forest at night.  It might take multiple nights for it to show itself so prepare something to do while you wait.  Light massively weaken it so ensure the battlefield is well lit.  Separate it from its minions, as it can create more than you'll manage to kill and heal its wounds over time.  It is also particularly resilient against bullets so engage in melee if you manage to get close enough."),
-    replies = {
-        {
-            text = ccb.content.text("I'll do it."),
-            next_topic = "TALK_GET_SHADOW_SINGULARITY_PIECE_ACCEPTED",
-            when = predicates.negate(predicates.has_mission("MISSION_GET_SHADOW_SINGULARITY_PIECE_FOR_BOANN")),
-            actions = { actions.assign_mission("MISSION_GET_SHADOW_SINGULARITY_PIECE_FOR_BOANN"), actions.handler("dlg_a_xedra_evolved_cc650a073f83") },
-        },
-        {
-            text = ccb.content.text("Can I see the other quests first?"),
-            next_topic = "TALK_QUEST_LIST",
-        },
-        {
-            text = ccb.content.text("I'm not sure if I want to do it.  See you."),
-            next_topic = "TALK_DONE",
-        },
-    },
-}
-
-ccb.content.define_dialogue_topic {
-    id = "TALK_GET_SHADOW_SINGULARITY_PIECE_ACCEPTED",
-    line = ccb.content.text("I had no doubts in you."),
-    replies = {
-        { text = ccb.content.text("Can I see the other quests?"), next_topic = "TALK_QUEST_LIST" },
-        {
-            text = ccb.content.text("Do you have any advice?"),
-            next_topic = "TALK_GET_SHADOW_SINGULARITY_PIECE_ADVICE",
-        },
-        { text = ccb.content.text("I'm going to head on now."), next_topic = "TALK_DONE" },
-    },
-}
-
-ccb.content.define_dialogue_topic {
-    id = { "TALK_GET_SHADOW_SINGULARITY_PIECE_COMPLETED" },
-    line = ccb.content.text("I am honored to give you this banner.  Wear it with pride, as you more than earned that right."),
     replies = {
         { text = ccb.content.text("Can I talk about something else?"), next_topic = "TALK_BOANN_1" },
         { text = ccb.content.text("Thank you."), next_topic = "TALK_DONE" },

@@ -493,7 +493,7 @@ content.add(content.ItemMigration {
 content.add(content.ItemMigration { from = { "airgun_pellet_target" }, to = "rifle_pellet_target" })
 content.add(content.ItemMigration { from = { "airgun_pellet_hunting" }, to = "rifle_pellet_hunting" })
 content.add(content.ItemMigration {
-    from = { "84x246mm_smoke", "khuunaofaai_ammo_firework", "khuunaofaai_ammo_foam" },
+    from = { "84x246mm_smoke", "khuunaofaai_ammo_firework", "khuunaofaai_ammo_foam", "khuunaofaai_ammo_fungicidal" },
     to = "rocket_smoke",
 })
 content.add(content.ItemMigration { from = { "33naval_ball" }, to = "rifle_ball_cannon" })
@@ -836,7 +836,7 @@ content.add(content.ItemMigration {
 content.add(content.ItemMigration { from = { "m107a1", "as50", "tac50" }, to = "rifle_huge_amr" })
 content.add(content.ItemMigration { from = { "win70_458", "bfg50" }, to = "rifle_huge_double" })
 content.add(content.ItemMigration { from = { "m2browning" }, to = "rifle_huge_hmg" })
-content.add(content.ItemMigration { from = { "m134", "m249", "m240", "m60", "rm614_lmg" }, to = "rifle_lmg" })
+content.add(content.ItemMigration { from = { "m134", "m249", "m240", "m60", "rm614_lmg", "c9a2", "c6a1" }, to = "rifle_lmg" })
 content.add(content.ItemMigration {
     from = {
         "survivor_special_700",
@@ -930,6 +930,10 @@ content.add(content.ItemMigration {
         "aksemi",
         "805_bren",
         "bren2_556",
+        "c7a2",
+        "c8a3",
+        "fx05",
+        "fx05_patrol",
         "robofac_gun",
         "psl",
         "xedra_gun",

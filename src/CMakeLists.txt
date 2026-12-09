@@ -150,7 +150,8 @@ set(LUA_PLATFORM_ENABLED_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/scripting/lua_platform/lua_platform_registry.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/scripting/lua_platform/lua_platform_services.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/scripting/lua_platform/lua_platform_values.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/scripting/lua_platform/lua_script_hook_adapter_ext.cpp)
+    ${CMAKE_CURRENT_SOURCE_DIR}/scripting/lua_platform/lua_script_hook_adapter_ext.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/scripting/lua_platform/rt_hooks/platform_event_dispatch.cpp)
 if (CATA_ENABLE_LUA_PLATFORM)
     list(REMOVE_ITEM CCB_SCRIPTING_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/scripting/lua_platform/lua_platform_disabled.cpp)

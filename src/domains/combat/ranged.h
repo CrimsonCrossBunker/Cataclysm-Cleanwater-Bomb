@@ -34,6 +34,7 @@ constexpr double MIN_RECOIL_IMPROVEMENT = 0.01;
 
 constexpr int min_firearm_burst_rounds = 2;
 constexpr int max_firearm_burst_rounds = 30;
+constexpr int short_firearm_burst_rounds = 3;
 
 constexpr bool valid_firearm_burst_rounds( int rounds )
 {

@@ -248,7 +248,9 @@ ccb.content.define_mapgen {
         },
         traps = { q = "tr_beartrap" },
         fill_terrain = "t_dirtfloor",
-        sealed_item_glyphs = { ["#"] = { item = { id = "seed_corn", chance = 100 }, furniture = "f_plant_seedling" } },
+        sealed_item_glyphs = {
+            ["#"] = { item = { id = "seed_corn", chance = 100 }, furniture = "f_plant_seedling", regional_crop = true },
+        },
         item_spawns = {
             ["?"] = { id = "bottle_glass", chance = 70, repetitions = 6 },
             ["^"] = { { id = "bucket_5gal", chance = 100 }, { id = "mop", chance = 100 } },

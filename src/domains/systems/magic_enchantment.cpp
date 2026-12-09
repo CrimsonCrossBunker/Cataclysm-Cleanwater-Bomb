@@ -28,6 +28,222 @@
 #include "domains/dialogue/talker.h"
 #include "domains/character/char_progression_social_ops.h"
 
+namespace
+{
+std::optional<std::string_view> enchant_mod_name_primary( enchant_vals::mod data )
+{
+    switch( data ) {
+        case enchant_vals::mod::ARTIFACT_RESONANCE: return "ARTIFACT_RESONANCE";
+        case enchant_vals::mod::STRENGTH: return "STRENGTH";
+        case enchant_vals::mod::DEXTERITY: return "DEXTERITY";
+        case enchant_vals::mod::PERCEPTION: return "PERCEPTION";
+        case enchant_vals::mod::INTELLIGENCE: return "INTELLIGENCE";
+        case enchant_vals::mod::SPEED: return "SPEED";
+        case enchant_vals::mod::ATTACK_SPEED: return "ATTACK_SPEED";
+        case enchant_vals::mod::AIMING_SPEED: return "AIMING_SPEED";
+        case enchant_vals::mod::RELOADING_SPEED: return "RELOADING_SPEED";
+        case enchant_vals::mod::MOVE_COST: return "MOVE_COST";
+        case enchant_vals::mod::METABOLISM: return "METABOLISM";
+        case enchant_vals::mod::MAX_MANA: return "MAX_MANA";
+        case enchant_vals::mod::REGEN_MANA: return "REGEN_MANA";
+        case enchant_vals::mod::BIONIC_POWER: return "BIONIC_POWER";
+        case enchant_vals::mod::POWER_TRICKLE: return "POWER_TRICKLE";
+        case enchant_vals::mod::MAX_STAMINA: return "MAX_STAMINA";
+        case enchant_vals::mod::REGEN_STAMINA: return "REGEN_STAMINA";
+        case enchant_vals::mod::FAT_TO_MAX_HP: return "FAT_TO_MAX_HP";
+        case enchant_vals::mod::CARDIO_MULTIPLIER: return "CARDIO_MULTIPLIER";
+        case enchant_vals::mod::MAX_HP: return "MAX_HP";
+        case enchant_vals::mod::REGEN_HP: return "REGEN_HP";
+        case enchant_vals::mod::REGEN_HP_AWAKE: return "REGEN_HP_AWAKE";
+        case enchant_vals::mod::MUT_INSTABILITY_MOD: return "MUT_INSTABILITY_MOD";
+        case enchant_vals::mod::MUT_ADDITIONAL_OPTIONS: return "MUT_ADDITIONAL_OPTIONS";
+        case enchant_vals::mod::RANGE_DODGE: return "RANGE_DODGE";
+        case enchant_vals::mod::HUNGER: return "HUNGER";
+        case enchant_vals::mod::THIRST: return "THIRST";
+        case enchant_vals::mod::SLEEPINESS: return "SLEEPINESS";
+        case enchant_vals::mod::SLEEPINESS_REGEN: return "SLEEPINESS_REGEN";
+        case enchant_vals::mod::FOCUS_REGEN: return "FOCUS_REGEN";
+        case enchant_vals::mod::PAIN: return "PAIN";
+        case enchant_vals::mod::PAIN_REMOVE: return "PAIN_REMOVE";
+        case enchant_vals::mod::PAIN_PENALTY_MOD_STR: return "PAIN_PENALTY_MOD_STR";
+        case enchant_vals::mod::PAIN_PENALTY_MOD_DEX: return "PAIN_PENALTY_MOD_DEX";
+        case enchant_vals::mod::PAIN_PENALTY_MOD_INT: return "PAIN_PENALTY_MOD_INT";
+        case enchant_vals::mod::PAIN_PENALTY_MOD_PER: return "PAIN_PENALTY_MOD_PER";
+        case enchant_vals::mod::PAIN_PENALTY_MOD_SPEED: return "PAIN_PENALTY_MOD_SPEED";
+        case enchant_vals::mod::MELEE_DAMAGE: return "MELEE_DAMAGE";
+        case enchant_vals::mod::MELEE_RANGE_MODIFIER: return "MELEE_RANGE_MODIFIER";
+        case enchant_vals::mod::MELEE_TO_HIT: return "MELEE_TO_HIT";
+        case enchant_vals::mod::SMASH_BONUS: return "SMASH_BONUS";
+        case enchant_vals::mod::RANGED_DAMAGE: return "RANGED_DAMAGE";
+        case enchant_vals::mod::RANGED_ARMOR_PENETRATION: return "RANGED_ARMOR_PENETRATION";
+        case enchant_vals::mod::DODGE_CHANCE: return "DODGE_CHANCE";
+        case enchant_vals::mod::FREE_DODGES: return "FREE_DODGES";
+        case enchant_vals::mod::BONUS_BLOCK: return "BONUS_BLOCK";
+        case enchant_vals::mod::BONUS_DODGE: return "BONUS_DODGE";
+        case enchant_vals::mod::ATTACK_NOISE: return "ATTACK_NOISE";
+        case enchant_vals::mod::SHOUT_NOISE: return "SHOUT_NOISE";
+        case enchant_vals::mod::FOOTSTEP_NOISE: return "FOOTSTEP_NOISE";
+        case enchant_vals::mod::VISION_RANGE: return "VISION_RANGE";
+        case enchant_vals::mod::CARRY_WEIGHT: return "CARRY_WEIGHT";
+        case enchant_vals::mod::WEAPON_DISPERSION: return "WEAPON_DISPERSION";
+        case enchant_vals::mod::SOCIAL_LIE: return "SOCIAL_LIE";
+        case enchant_vals::mod::SOCIAL_PERSUADE: return "SOCIAL_PERSUADE";
+        case enchant_vals::mod::SOCIAL_INTIMIDATE: return "SOCIAL_INTIMIDATE";
+        case enchant_vals::mod::SLEEPY: return "SLEEPY";
+        case enchant_vals::mod::BODYTEMP_SLEEP: return "BODYTEMP_SLEEP";
+        case enchant_vals::mod::LUMINATION: return "LUMINATION";
+        case enchant_vals::mod::EFFECTIVE_HEALTH_MOD: return "EFFECTIVE_HEALTH_MOD";
+        case enchant_vals::mod::MOD_HEALTH: return "MOD_HEALTH";
+        case enchant_vals::mod::MOD_HEALTH_CAP: return "MOD_HEALTH_CAP";
+        case enchant_vals::mod::HEALTHY_RATE: return "HEALTHY_RATE";
+        case enchant_vals::mod::READING_EXP: return "READING_EXP";
+        default: return std::nullopt;
+    }
+}
+
+std::optional<std::string_view> enchant_mod_name_secondary( enchant_vals::mod data )
+{
+    switch( data ) {
+        case enchant_vals::mod::SKILL_RUST_RESIST: return "SKILL_RUST_RESIST";
+        case enchant_vals::mod::OVERMAP_SIGHT: return "OVERMAP_SIGHT";
+        case enchant_vals::mod::READING_SPEED_MULTIPLIER: return "READING_SPEED_MULTIPLIER";
+        case enchant_vals::mod::KCAL: return "KCAL";
+        case enchant_vals::mod::VITAMIN_ABSORB_MOD: return "VITAMIN_ABSORB_MOD";
+        case enchant_vals::mod::MELEE_STAMINA_CONSUMPTION: return "MELEE_STAMINA_CONSUMPTION";
+        case enchant_vals::mod::OBTAIN_COST_MULTIPLIER: return "OBTAIN_COST_MULTIPLIER";
+        case enchant_vals::mod::CASTING_TIME_MULTIPLIER: return "CASTING_TIME_MULTIPLIER";
+        case enchant_vals::mod::CRAFTING_SPEED_MULTIPLIER: return "CRAFTING_SPEED_MULTIPLIER";
+        case enchant_vals::mod::BIONIC_MANA_PENALTY: return "BIONIC_MANA_PENALTY";
+        case enchant_vals::mod::STEALTH_MODIFIER: return "STEALTH_MODIFIER";
+        case enchant_vals::mod::WEAKNESS_TO_WATER: return "WEAKNESS_TO_WATER";
+        case enchant_vals::mod::MENDING_MODIFIER: return "MENDING_MODIFIER";
+        case enchant_vals::mod::STOMACH_SIZE_MULTIPLIER: return "STOMACH_SIZE_MULTIPLIER";
+        case enchant_vals::mod::DIGESTION_RATE_MULTIPLIER: return "DIGESTION_RATE_MULTIPLIER";
+        case enchant_vals::mod::LEARNING_FOCUS: return "LEARNING_FOCUS";
+        case enchant_vals::mod::RECOIL_MODIFIER: return "RECOIL_MODIFIER";
+        case enchant_vals::mod::ARMOR_ALL: return "ARMOR_ALL";
+        case enchant_vals::mod::EXTRA_ELEC_PAIN: return "EXTRA_ELEC_PAIN";
+        case enchant_vals::mod::ITEM_ATTACK_SPEED: return "ITEM_ATTACK_SPEED";
+        case enchant_vals::mod::EQUIPMENT_DAMAGE_CHANCE: return "EQUIPMENT_DAMAGE_CHANCE";
+        case enchant_vals::mod::THEORETICAL_SKILL_CATCHUP_BONUS: return "THEORETICAL_SKILL_CATCHUP_BONUS";
+        case enchant_vals::mod::CLIMATE_CONTROL_HEAT: return "CLIMATE_CONTROL_HEAT";
+        case enchant_vals::mod::CLIMATE_CONTROL_CHILL: return "CLIMATE_CONTROL_CHILL";
+        case enchant_vals::mod::COMBAT_CATCHUP: return "COMBAT_CATCHUP";
+        case enchant_vals::mod::KNOCKBACK_RESIST: return "KNOCKBACK_RESIST";
+        case enchant_vals::mod::KNOCKDOWN_RESIST: return "KNOCKDOWN_RESIST";
+        case enchant_vals::mod::FALL_DAMAGE: return "FALL_DAMAGE";
+        case enchant_vals::mod::FORCEFIELD: return "FORCEFIELD";
+        case enchant_vals::mod::EVASION: return "EVASION";
+        case enchant_vals::mod::OVERKILL_DAMAGE: return "OVERKILL_DAMAGE";
+        case enchant_vals::mod::RANGE: return "RANGE";
+        case enchant_vals::mod::AVOID_FRIENDRY_FIRE: return "AVOID_FRIENDRY_FIRE";
+        case enchant_vals::mod::MOVECOST_SWIM_MOD: return "MOVECOST_SWIM_MOD";
+        case enchant_vals::mod::MOVECOST_OBSTACLE_MOD: return "MOVECOST_OBSTACLE_MOD";
+        case enchant_vals::mod::MOVECOST_FLATGROUND_MOD: return "MOVECOST_FLATGROUND_MOD";
+        case enchant_vals::mod::PHASE_DISTANCE: return "PHASE_DISTANCE";
+        case enchant_vals::mod::SHOUT_NOISE_STR_MULT: return "SHOUT_NOISE_STR_MULT";
+        case enchant_vals::mod::NIGHT_VIS: return "NIGHT_VIS";
+        case enchant_vals::mod::HEARING_MULT: return "HEARING_MULT";
+        case enchant_vals::mod::BANDAGE_BONUS: return "BANDAGE_BONUS";
+        case enchant_vals::mod::DISINFECTANT_BONUS: return "DISINFECTANT_BONUS";
+        case enchant_vals::mod::BLEED_STOP_BONUS: return "BLEED_STOP_BONUS";
+        case enchant_vals::mod::UGLINESS: return "UGLINESS";
+        case enchant_vals::mod::VOMIT_MUL: return "VOMIT_MUL";
+        case enchant_vals::mod::SCENT_MASK: return "SCENT_MASK";
+        case enchant_vals::mod::CONSUME_TIME_MOD: return "CONSUME_TIME_MOD";
+        case enchant_vals::mod::THROW_STR: return "THROW_STR";
+        case enchant_vals::mod::THROW_DAMAGE: return "THROW_DAMAGE";
+        case enchant_vals::mod::SWEAT_MULTIPLIER: return "SWEAT_MULTIPLIER";
+        case enchant_vals::mod::STAMINA_REGEN_MOD: return "STAMINA_REGEN_MOD";
+        case enchant_vals::mod::MOVEMENT_EXERTION_MODIFIER: return "MOVEMENT_EXERTION_MODIFIER";
+        case enchant_vals::mod::WEAKPOINT_ACCURACY: return "WEAKPOINT_ACCURACY";
+        case enchant_vals::mod::BLEEDING_RATE: return "BLEEDING_RATE";
+        case enchant_vals::mod::WEIGHT: return "WEIGHT";
+        case enchant_vals::mod::MOTION_ALARM: return "MOTION_ALARM";
+        case enchant_vals::mod::TOTAL_WEIGHT: return "TOTAL_WEIGHT";
+        case enchant_vals::mod::FUEL_USAGE: return "FUEL_USAGE";
+        case enchant_vals::mod::TURNING_DIFFICULTY: return "TURNING_DIFFICULTY";
+        case enchant_vals::mod::SENSITIVE_MOD: return "SENSITIVE_MOD";
+        case enchant_vals::mod::SENSITIVE_RATE: return "SENSITIVE_RATE";
+        case enchant_vals::mod::SENSITIVE_RATE_UP: return "SENSITIVE_RATE_UP";
+        case enchant_vals::mod::SENSITIVE_RATE_DOWN: return "SENSITIVE_RATE_DOWN";
+        case enchant_vals::mod::NUM_MOD:
+        default: return std::nullopt;
+    }
+}
+
+void load_intermittent_activation( enchantment &ench, const JsonObject &jo )
+{
+    if( !jo.has_object( "intermittent_activation" ) ) {
+        return;
+    }
+    JsonObject jobj = jo.get_object( "intermittent_activation" );
+    for( const JsonObject effect_obj : jobj.get_array( "effects" ) ) {
+        time_duration dur = read_from_json_string<time_duration>(
+                                effect_obj.get_member( "frequency" ), time_duration::units );
+        if( effect_obj.has_array( "spell_effects" ) ) {
+            for( const JsonObject fake_spell_obj : effect_obj.get_array( "spell_effects" ) ) {
+                fake_spell fake;
+                fake.load( fake_spell_obj );
+                ench.add_activation( dur, fake );
+            }
+        } else if( effect_obj.has_object( "spell_effects" ) ) {
+            fake_spell fake;
+            JsonObject fake_spell_obj = effect_obj.get_object( "spell_effects" );
+            fake.load( fake_spell_obj );
+            ench.add_activation( dur, fake );
+        }
+    }
+}
+
+void load_limb_score_modifiers( enchantment &ench, const JsonObject &jo )
+{
+    if( !jo.has_array( "limb_score_modifier" ) ) {
+        return;
+    }
+    for( const JsonObject value_obj : jo.get_array( "limb_score_modifier" ) ) {
+        enchantment::limb_score_mod_bp mod;
+        mandatory( value_obj, false, "score", mod.score );
+        optional( value_obj, false, "part", mod.part, bodypart_str_id::NULL_ID() );
+        if( value_obj.has_member( "add" ) ) {
+            mod.add = get_dbl_or_var( value_obj, "add" );
+        }
+        if( value_obj.has_member( "multiply" ) ) {
+            mod.mult = get_dbl_or_var( value_obj, "multiply" );
+        }
+        ench.limb_score_mods.emplace_back( mod );
+    }
+}
+
+void load_special_visions( enchantment &ench, const JsonObject &jo, bool was_loaded )
+{
+    if( !jo.has_array( "special_vision" ) ) {
+        return;
+    }
+    for( const JsonObject vision_obj : jo.get_array( "special_vision" ) ) {
+        enchantment::special_vision vision;
+        enchantment::special_vision_descriptions desc;
+        if( vision_obj.has_array( "descriptions" ) ) {
+            for( const JsonObject descriptions_obj : vision_obj.get_array( "descriptions" ) ) {
+                mandatory( descriptions_obj, was_loaded, "id", desc.id );
+                if( descriptions_obj.has_string( "color" ) ) {
+                    desc.color = color_from_string( descriptions_obj.get_string( "color" ) );
+                }
+                optional( descriptions_obj, was_loaded, "symbol", desc.symbol );
+                mandatory( descriptions_obj, was_loaded, "text", desc.description );
+                read_condition( descriptions_obj, "text_condition", desc.condition, true );
+                vision.special_vision_descriptions_vector.emplace_back( desc );
+            }
+        }
+        mandatory( vision_obj, was_loaded, "distance", vision.range );
+        read_condition( vision_obj, "condition", vision.condition, true );
+        optional( vision_obj, was_loaded, "precise", vision.precise );
+        optional( vision_obj, was_loaded, "ignores_aiming_cone", vision.ignores_aiming_cone );
+        ench.special_vision_vector.emplace_back( vision );
+    }
+}
+} // namespace
+
 namespace io
 {
     // *INDENT-OFF*
@@ -59,135 +275,11 @@ namespace io
     template<>
     std::string enum_to_string<enchant_vals::mod>( enchant_vals::mod data )
     {
-        switch ( data ) {
-            case enchant_vals::mod::ARTIFACT_RESONANCE: return "ARTIFACT_RESONANCE";
-            case enchant_vals::mod::STRENGTH: return "STRENGTH";
-            case enchant_vals::mod::DEXTERITY: return "DEXTERITY";
-            case enchant_vals::mod::PERCEPTION: return "PERCEPTION";
-            case enchant_vals::mod::INTELLIGENCE: return "INTELLIGENCE";
-            case enchant_vals::mod::SPEED: return "SPEED";
-            case enchant_vals::mod::ATTACK_SPEED: return "ATTACK_SPEED";
-            case enchant_vals::mod::AIMING_SPEED: return "AIMING_SPEED";
-            case enchant_vals::mod::RELOADING_SPEED: return "RELOADING_SPEED";
-            case enchant_vals::mod::MOVE_COST: return "MOVE_COST";
-            case enchant_vals::mod::METABOLISM: return "METABOLISM";
-            case enchant_vals::mod::MAX_MANA: return "MAX_MANA";
-            case enchant_vals::mod::REGEN_MANA: return "REGEN_MANA";
-            case enchant_vals::mod::BIONIC_POWER: return "BIONIC_POWER";
-            case enchant_vals::mod::POWER_TRICKLE: return "POWER_TRICKLE";
-            case enchant_vals::mod::MAX_STAMINA: return "MAX_STAMINA";
-            case enchant_vals::mod::REGEN_STAMINA: return "REGEN_STAMINA";
-            case enchant_vals::mod::FAT_TO_MAX_HP: return "FAT_TO_MAX_HP";
-            case enchant_vals::mod::CARDIO_MULTIPLIER: return "CARDIO_MULTIPLIER";
-            case enchant_vals::mod::MAX_HP: return "MAX_HP";
-            case enchant_vals::mod::REGEN_HP: return "REGEN_HP";
-            case enchant_vals::mod::REGEN_HP_AWAKE: return "REGEN_HP_AWAKE";
-            case enchant_vals::mod::MUT_INSTABILITY_MOD: return "MUT_INSTABILITY_MOD";
-            case enchant_vals::mod::MUT_ADDITIONAL_OPTIONS: return "MUT_ADDITIONAL_OPTIONS";
-            case enchant_vals::mod::RANGE_DODGE: return "RANGE_DODGE";
-            case enchant_vals::mod::HUNGER: return "HUNGER";
-            case enchant_vals::mod::THIRST: return "THIRST";
-            case enchant_vals::mod::SLEEPINESS: return "SLEEPINESS";
-            case enchant_vals::mod::SLEEPINESS_REGEN: return "SLEEPINESS_REGEN";
-            case enchant_vals::mod::FOCUS_REGEN: return "FOCUS_REGEN";
-            case enchant_vals::mod::PAIN: return "PAIN";
-            case enchant_vals::mod::PAIN_REMOVE: return "PAIN_REMOVE";
-            case enchant_vals::mod::PAIN_PENALTY_MOD_STR: return "PAIN_PENALTY_MOD_STR";
-            case enchant_vals::mod::PAIN_PENALTY_MOD_DEX: return "PAIN_PENALTY_MOD_DEX";
-            case enchant_vals::mod::PAIN_PENALTY_MOD_INT: return "PAIN_PENALTY_MOD_INT";
-            case enchant_vals::mod::PAIN_PENALTY_MOD_PER: return "PAIN_PENALTY_MOD_PER";
-            case enchant_vals::mod::PAIN_PENALTY_MOD_SPEED: return "PAIN_PENALTY_MOD_SPEED";
-            case enchant_vals::mod::MELEE_DAMAGE: return "MELEE_DAMAGE";
-            case enchant_vals::mod::MELEE_RANGE_MODIFIER: return "MELEE_RANGE_MODIFIER";
-            case enchant_vals::mod::MELEE_TO_HIT: return "MELEE_TO_HIT";
-            case enchant_vals::mod::SMASH_BONUS: return "SMASH_BONUS";
-            case enchant_vals::mod::RANGED_DAMAGE: return "RANGED_DAMAGE";
-			case enchant_vals::mod::RANGED_ARMOR_PENETRATION: return "RANGED_ARMOR_PENETRATION";
-            case enchant_vals::mod::DODGE_CHANCE: return "DODGE_CHANCE";
-            case enchant_vals::mod::FREE_DODGES: return "FREE_DODGES";
-            case enchant_vals::mod::BONUS_BLOCK: return "BONUS_BLOCK";
-            case enchant_vals::mod::BONUS_DODGE: return "BONUS_DODGE";
-            case enchant_vals::mod::ATTACK_NOISE: return "ATTACK_NOISE";
-            case enchant_vals::mod::SHOUT_NOISE: return "SHOUT_NOISE";
-            case enchant_vals::mod::FOOTSTEP_NOISE: return "FOOTSTEP_NOISE";
-            case enchant_vals::mod::VISION_RANGE: return "VISION_RANGE";
-            case enchant_vals::mod::CARRY_WEIGHT: return "CARRY_WEIGHT";
-            case enchant_vals::mod::WEAPON_DISPERSION: return "WEAPON_DISPERSION";
-            case enchant_vals::mod::SOCIAL_LIE: return "SOCIAL_LIE";
-            case enchant_vals::mod::SOCIAL_PERSUADE: return "SOCIAL_PERSUADE";
-            case enchant_vals::mod::SOCIAL_INTIMIDATE: return "SOCIAL_INTIMIDATE";
-            case enchant_vals::mod::SLEEPY: return "SLEEPY";
-            case enchant_vals::mod::BODYTEMP_SLEEP: return "BODYTEMP_SLEEP";
-            case enchant_vals::mod::LUMINATION: return "LUMINATION";
-            case enchant_vals::mod::EFFECTIVE_HEALTH_MOD: return "EFFECTIVE_HEALTH_MOD";
-            case enchant_vals::mod::MOD_HEALTH: return "MOD_HEALTH";
-            case enchant_vals::mod::MOD_HEALTH_CAP: return "MOD_HEALTH_CAP";
-            case enchant_vals::mod::HEALTHY_RATE: return "HEALTHY_RATE";
-            case enchant_vals::mod::READING_EXP: return "READING_EXP";
-            case enchant_vals::mod::SKILL_RUST_RESIST: return "SKILL_RUST_RESIST";
-            case enchant_vals::mod::OVERMAP_SIGHT: return "OVERMAP_SIGHT";
-            case enchant_vals::mod::READING_SPEED_MULTIPLIER: return "READING_SPEED_MULTIPLIER";
-            case enchant_vals::mod::KCAL: return "KCAL";
-            case enchant_vals::mod::VITAMIN_ABSORB_MOD: return "VITAMIN_ABSORB_MOD";
-            case enchant_vals::mod::MELEE_STAMINA_CONSUMPTION: return "MELEE_STAMINA_CONSUMPTION";
-            case enchant_vals::mod::OBTAIN_COST_MULTIPLIER: return "OBTAIN_COST_MULTIPLIER";
-            case enchant_vals::mod::CASTING_TIME_MULTIPLIER: return "CASTING_TIME_MULTIPLIER";
-            case enchant_vals::mod::CRAFTING_SPEED_MULTIPLIER: return "CRAFTING_SPEED_MULTIPLIER";
-            case enchant_vals::mod::BIONIC_MANA_PENALTY: return "BIONIC_MANA_PENALTY";
-            case enchant_vals::mod::STEALTH_MODIFIER: return "STEALTH_MODIFIER";
-            case enchant_vals::mod::WEAKNESS_TO_WATER: return "WEAKNESS_TO_WATER";
-            case enchant_vals::mod::MENDING_MODIFIER: return "MENDING_MODIFIER";
-            case enchant_vals::mod::STOMACH_SIZE_MULTIPLIER: return "STOMACH_SIZE_MULTIPLIER";
-            case enchant_vals::mod::DIGESTION_RATE_MULTIPLIER: return "DIGESTION_RATE_MULTIPLIER";
-            case enchant_vals::mod::LEARNING_FOCUS: return "LEARNING_FOCUS";
-            case enchant_vals::mod::RECOIL_MODIFIER: return "RECOIL_MODIFIER";
-            case enchant_vals::mod::ARMOR_ALL: return "ARMOR_ALL";
-            case enchant_vals::mod::EXTRA_ELEC_PAIN: return "EXTRA_ELEC_PAIN";
-            case enchant_vals::mod::ITEM_ATTACK_SPEED: return "ITEM_ATTACK_SPEED";
-            case enchant_vals::mod::EQUIPMENT_DAMAGE_CHANCE: return "EQUIPMENT_DAMAGE_CHANCE";
-            case enchant_vals::mod::THEORETICAL_SKILL_CATCHUP_BONUS: return "THEORETICAL_SKILL_CATCHUP_BONUS";
-            case enchant_vals::mod::CLIMATE_CONTROL_HEAT: return "CLIMATE_CONTROL_HEAT";
-            case enchant_vals::mod::CLIMATE_CONTROL_CHILL: return "CLIMATE_CONTROL_CHILL";
-            case enchant_vals::mod::COMBAT_CATCHUP: return "COMBAT_CATCHUP";
-            case enchant_vals::mod::KNOCKBACK_RESIST: return "KNOCKBACK_RESIST";
-            case enchant_vals::mod::KNOCKDOWN_RESIST: return "KNOCKDOWN_RESIST";
-            case enchant_vals::mod::FALL_DAMAGE: return "FALL_DAMAGE";
-            case enchant_vals::mod::FORCEFIELD: return "FORCEFIELD";
-            case enchant_vals::mod::EVASION: return "EVASION";
-            case enchant_vals::mod::OVERKILL_DAMAGE: return "OVERKILL_DAMAGE";
-            case enchant_vals::mod::RANGE: return "RANGE";
-            case enchant_vals::mod::AVOID_FRIENDRY_FIRE: return "AVOID_FRIENDRY_FIRE";
-            case enchant_vals::mod::MOVECOST_SWIM_MOD: return "MOVECOST_SWIM_MOD";
-            case enchant_vals::mod::MOVECOST_OBSTACLE_MOD: return "MOVECOST_OBSTACLE_MOD";
-            case enchant_vals::mod::MOVECOST_FLATGROUND_MOD: return "MOVECOST_FLATGROUND_MOD";
-            case enchant_vals::mod::PHASE_DISTANCE: return "PHASE_DISTANCE";
-            case enchant_vals::mod::SHOUT_NOISE_STR_MULT: return "SHOUT_NOISE_STR_MULT";
-            case enchant_vals::mod::NIGHT_VIS: return "NIGHT_VIS";
-            case enchant_vals::mod::HEARING_MULT: return "HEARING_MULT";
-            case enchant_vals::mod::BANDAGE_BONUS: return "BANDAGE_BONUS";
-            case enchant_vals::mod::DISINFECTANT_BONUS: return "DISINFECTANT_BONUS";
-            case enchant_vals::mod::BLEED_STOP_BONUS: return "BLEED_STOP_BONUS";
-            case enchant_vals::mod::UGLINESS: return "UGLINESS";
-            case enchant_vals::mod::VOMIT_MUL: return "VOMIT_MUL";
-            case enchant_vals::mod::SCENT_MASK: return "SCENT_MASK";
-            case enchant_vals::mod::CONSUME_TIME_MOD: return "CONSUME_TIME_MOD";
-            case enchant_vals::mod::THROW_STR: return "THROW_STR";
-            case enchant_vals::mod::THROW_DAMAGE: return "THROW_DAMAGE";
-            case enchant_vals::mod::SWEAT_MULTIPLIER: return "SWEAT_MULTIPLIER";
-            case enchant_vals::mod::STAMINA_REGEN_MOD: return "STAMINA_REGEN_MOD";
-            case enchant_vals::mod::MOVEMENT_EXERTION_MODIFIER: return "MOVEMENT_EXERTION_MODIFIER";
-            case enchant_vals::mod::WEAKPOINT_ACCURACY: return "WEAKPOINT_ACCURACY";
-            case enchant_vals::mod::BLEEDING_RATE: return "BLEEDING_RATE";
-            case enchant_vals::mod::WEIGHT: return "WEIGHT";
-            case enchant_vals::mod::MOTION_ALARM: return "MOTION_ALARM";
-            case enchant_vals::mod::TOTAL_WEIGHT: return "TOTAL_WEIGHT";
-            case enchant_vals::mod::FUEL_USAGE: return "FUEL_USAGE";
-            case enchant_vals::mod::TURNING_DIFFICULTY: return "TURNING_DIFFICULTY";
-            case enchant_vals::mod::SENSITIVE_MOD: return "SENSITIVE_MOD";
-            case enchant_vals::mod::SENSITIVE_RATE: return "SENSITIVE_RATE";
-            case enchant_vals::mod::SENSITIVE_RATE_UP: return "SENSITIVE_RATE_UP";
-            case enchant_vals::mod::SENSITIVE_RATE_DOWN: return "SENSITIVE_RATE_DOWN";
-            case enchant_vals::mod::NUM_MOD: break;
+        if( const std::optional<std::string_view> name = enchant_mod_name_primary( data ) ) {
+            return std::string( *name );
+        }
+        if( const std::optional<std::string_view> name = enchant_mod_name_secondary( data ) ) {
+            return std::string( *name );
         }
         cata_fatal( "Invalid enchant_vals::mod" );
     }
@@ -280,10 +372,11 @@ enchantment_id enchantment::load_inline_enchantment( const JsonValue &jv,
 
 bool enchantment::is_active( const Character &guy, const item &parent ) const
 {
-    if( !guy.has_item( parent ) ) {
-        return false;
-    }
+    return guy.has_item( parent ) && is_active_for_owned_item( guy, parent );
+}
 
+bool enchantment::is_active_for_owned_item( const Character &guy, const item &parent ) const
+{
     if( active_conditions.first == has::HELD &&
         active_conditions.second == condition::ALWAYS ) {
         return true;
@@ -464,25 +557,7 @@ void enchantment::load( const JsonObject &jo, std::string_view,
     jo.read( "hit_me_effect", hit_me_effect );
     jo.read( "emitter", emitter );
 
-    if( jo.has_object( "intermittent_activation" ) ) {
-        JsonObject jobj = jo.get_object( "intermittent_activation" );
-        for( const JsonObject effect_obj : jobj.get_array( "effects" ) ) {
-            time_duration dur = read_from_json_string<time_duration>( effect_obj.get_member( "frequency" ),
-                                time_duration::units );
-            if( effect_obj.has_array( "spell_effects" ) ) {
-                for( const JsonObject fake_spell_obj : effect_obj.get_array( "spell_effects" ) ) {
-                    fake_spell fake;
-                    fake.load( fake_spell_obj );
-                    add_activation( dur, fake );
-                }
-            } else if( effect_obj.has_object( "spell_effects" ) ) {
-                fake_spell fake;
-                JsonObject fake_spell_obj = effect_obj.get_object( "spell_effects" );
-                fake.load( fake_spell_obj );
-                add_activation( dur, fake );
-            }
-        }
-    }
+    load_intermittent_activation( *this, jo );
 
     active_conditions.first = io::string_to_enum<has>( jo.get_string( "has", "HELD" ) );
     if( jo.has_string( "condition" ) ) {
@@ -532,20 +607,7 @@ void enchantment::load( const JsonObject &jo, std::string_view,
     load_add_and_multiply_dbl_or_var<bodypart_str_id>( jo, "max_hp_modifier", "part",
             max_hp_values_add, max_hp_values_multiply );
 
-    if( jo.has_array( "limb_score_modifier" ) ) {
-        for( const JsonObject value_obj : jo.get_array( "limb_score_modifier" ) ) {
-            limb_score_mod_bp mod;
-            mandatory( value_obj, false, "score", mod.score );
-            optional( value_obj, false, "part", mod.part, bodypart_str_id::NULL_ID() );
-            if( value_obj.has_member( "add" ) ) {
-                mod.add = get_dbl_or_var( value_obj, "add" );
-            }
-            if( value_obj.has_member( "multiply" ) ) {
-                mod.mult = get_dbl_or_var( value_obj, "multiply" );
-            }
-            limb_score_mods.emplace_back( mod );
-        }
-    }
+    load_limb_score_modifiers( *this, jo );
 
     load_add_and_multiply_dbl_or_var<damage_type_id>( jo, "melee_damage_bonus", "type",
             damage_values_add, damage_values_multiply );
@@ -556,30 +618,7 @@ void enchantment::load( const JsonObject &jo, std::string_view,
     load_add_and_multiply_dbl_or_var<damage_type_id>( jo, "incoming_damage_mod_post_absorbed", "type",
             extra_damage_add, extra_damage_multiply );
 
-    if( jo.has_array( "special_vision" ) ) {
-        for( const JsonObject vision_obj : jo.get_array( "special_vision" ) ) {
-            special_vision _vision;
-            special_vision_descriptions _desc;
-            if( vision_obj.has_array( "descriptions" ) ) {
-                for( const JsonObject descriptions_obj : vision_obj.get_array( "descriptions" ) ) {
-                    mandatory( descriptions_obj, was_loaded, "id", _desc.id );
-                    if( descriptions_obj.has_string( "color" ) ) {
-                        _desc.color = color_from_string( descriptions_obj.get_string( "color" ) );
-                    }
-                    optional( descriptions_obj, was_loaded, "symbol", _desc.symbol );
-                    mandatory( descriptions_obj, was_loaded, "text", _desc.description );
-                    read_condition( descriptions_obj, "text_condition", _desc.condition, true );
-                    _vision.special_vision_descriptions_vector.emplace_back( _desc );
-                }
-            }
-
-            mandatory( vision_obj, was_loaded, "distance", _vision.range );
-            read_condition( vision_obj, "condition", _vision.condition, true );
-            optional( vision_obj, was_loaded, "precise", _vision.precise );
-            optional( vision_obj, was_loaded, "ignores_aiming_cone", _vision.ignores_aiming_cone );
-            special_vision_vector.emplace_back( _vision );
-        }
-    }
+    load_special_visions( *this, jo, was_loaded );
 }
 
 double enchantment::get_value_add( const enchant_vals::mod value, const Character &guy ) const

@@ -405,102 +405,11 @@ void prying_activity_actor::do_turn( player_activity &act, Character &who )
     }
 }
 
-void prying_activity_actor::handle_prying( Character &who )
+namespace
 {
-    map &here = target_map( who );
-    const activity_data_common *data;
-
-    // check if Character passed the difficulty check
-    auto difficulty_check = [&]( const activity_data_common & data ) -> bool {
-        const pry_data &pdata = data.prying_data();
-
-        int difficulty = pdata.difficulty;
-        difficulty -= ccb::domains::items::get_quality( *(tool),  qual_PRY ) - pdata.prying_level;
-
-        /** @ARM_STR increases chance of prying success */
-        const int dice_str = dice( who.world(),  4, ccb::domains::character::get_arm_str( who ) );
-
-        return dice( who.world(),  4, difficulty ) < dice_str;
-    };
-
-    auto handle_failure = [&]( const pry_data & pdata ) -> void {
-        if( pdata.breakable )
-    {
-        int difficulty = pdata.difficulty;
-        difficulty -= ccb::domains::items::get_quality( *(tool),  qual_PRY ) - pdata.prying_level;
-
-            /** @EFFECT_MECHANICS reduces chance of breaking when prying */
-            const int dice_mech = dice( who.world(),  2,
-                                        static_cast<int>( round( who.get_skill_level( skill_mechanics ) ) ) );
-            /** @ARM_STR reduces chance of breaking when prying */
-            const int dice_str = dice( who.world(),  2, ccb::domains::character::get_arm_str( who ) );
-
-            if( dice( who.world(),  4, difficulty ) > dice_mech + dice_str ) {
-                // bash will always succeed
-                ccb::domains::maps::bash( here,  target, 0, false, true );
-            }
-        }
-
-        if( !data->prying_data().failure.empty() )
-        {
-            who.add_msg_if_player( m_info, data->prying_data().failure.translated() );
-        }
-    };
-
-    if( here.has_furn( target ) ) {
-        const furn_id &furn_type = here.furn( target );
-        if( !furn_type->prying->valid() ) {
-            if( !testing ) {
-                debugmsg( "%s prying is invalid", furn_type.id().str() );
-            }
-            return;
-        }
-
-        data = static_cast<const activity_data_common *>( &*furn_type->prying );
-        if( !difficulty_check( *furn_type->prying ) ) {
-            handle_failure( furn_type->prying->prying_data() );
-            return;
-        }
-
-        const furn_str_id new_furn = furn_type->prying->result();
-        if( !new_furn.is_valid() ) {
-            if( !testing ) {
-                debugmsg( "prying furniture: %s invalid furniture", new_furn.str() );
-            }
-            return;
-        }
-
-        here.furn_set( target, new_furn );
-    } else if( const ter_id &ter_type = here.ter( target ); !ter_type->is_null() ) {
-        if( !ter_type->prying->valid() ) {
-            if( !testing ) {
-                debugmsg( "%s prying is invalid", ter_type.id().str() );
-            }
-            return;
-        }
-
-        data = static_cast<const activity_data_common *>( &*ter_type->prying );
-        if( !difficulty_check( *ter_type->prying ) ) {
-            handle_failure( ter_type->prying->prying_data() );
-            return;
-        }
-
-        const ter_str_id new_ter = ter_type->prying->result();
-        if( !new_ter.is_valid() ) {
-            if( !testing ) {
-                debugmsg( "prying terrain: %s invalid terrain", new_ter.str() );
-            }
-            return;
-        }
-
-        here.ter_set( target, new_ter );
-    } else {
-        if( !testing ) {
-            debugmsg( "prying activity finished on invalid terrain" );
-        }
-        return;
-    }
-
+void emit_prying_outcome( Character &who, map &here, const tripoint_bub_ms &target,
+                          const activity_data_common *data )
+{
     for( const activity_byproduct &byproduct : data->byproducts() ) {
         const int amount = byproduct.roll();
         if( byproduct.item->count_by_charges() ) {
@@ -519,7 +428,6 @@ void prying_activity_actor::handle_prying( Character &who )
         sounds::sound( who.world(), target, 12, sounds::sound_t::combat, _( "crunch!" ), true,
                        "tool", "crowbar" );
     }
-
     if( pdata.alarm ) {
         if( who.world() != nullptr && who.world()->events() != nullptr ) {
             who.world()->events()->send<event_type::triggers_alarm>( who.getID() );
@@ -527,10 +435,95 @@ void prying_activity_actor::handle_prying( Character &who )
         sounds::sound( who.world(), who.pos_bub(), 40, sounds::sound_t::alarm,
                        _( "an alarm sound!" ), true, "environment", "alarm" );
     }
-
     if( !data->message().empty() ) {
         who.add_msg_if_player( m_info, data->message().translated() );
     }
+}
+} // namespace
+
+void prying_activity_actor::handle_prying( Character &who )
+{
+    map &here = target_map( who );
+    const activity_data_common *data;
+
+    // check if Character passed the difficulty check
+    auto difficulty_check = [&]( const activity_data_common & d ) -> bool {
+        const pry_data &pdata = d.prying_data();
+        const int difficulty = pdata.difficulty -
+        ( ccb::domains::items::get_quality( *tool, qual_PRY ) - pdata.prying_level );
+        /** @ARM_STR increases chance of prying success */
+        const int dice_str = dice( who.world(), 4, ccb::domains::character::get_arm_str( who ) );
+        return dice( who.world(), 4, difficulty ) < dice_str;
+    };
+
+    auto handle_failure = [&]( const pry_data & pdata ) -> void {
+        if( pdata.breakable ) {
+            const int difficulty = pdata.difficulty -
+                                   ( ccb::domains::items::get_quality( *tool, qual_PRY ) - pdata.prying_level );
+            /** @EFFECT_MECHANICS reduces chance of breaking when prying */
+            const int dice_mech = dice( who.world(), 2,
+                                        static_cast<int>( round( who.get_skill_level( skill_mechanics ) ) ) );
+            /** @ARM_STR reduces chance of breaking when prying */
+            const int dice_str = dice( who.world(), 2, ccb::domains::character::get_arm_str( who ) );
+            if( dice( who.world(), 4, difficulty ) > dice_mech + dice_str ) {
+                // bash will always succeed
+                ccb::domains::maps::bash( here, target, 0, false, true );
+            }
+        }
+        if( !data->prying_data().failure.empty() ) {
+            who.add_msg_if_player( m_info, data->prying_data().failure.translated() );
+        }
+    };
+
+    if( here.has_furn( target ) ) {
+        const furn_id &furn_type = here.furn( target );
+        if( !furn_type->prying->valid() ) {
+            if( !testing ) {
+                debugmsg( "%s prying is invalid", furn_type.id().str() );
+            }
+            return;
+        }
+        data = static_cast<const activity_data_common *>( &*furn_type->prying );
+        if( !difficulty_check( *furn_type->prying ) ) {
+            handle_failure( furn_type->prying->prying_data() );
+            return;
+        }
+        const furn_str_id new_furn = furn_type->prying->result();
+        if( !new_furn.is_valid() ) {
+            if( !testing ) {
+                debugmsg( "prying furniture: %s invalid furniture", new_furn.str() );
+            }
+            return;
+        }
+        here.furn_set( target, new_furn );
+    } else if( const ter_id &ter_type = here.ter( target ); !ter_type->is_null() ) {
+        if( !ter_type->prying->valid() ) {
+            if( !testing ) {
+                debugmsg( "%s prying is invalid", ter_type.id().str() );
+            }
+            return;
+        }
+        data = static_cast<const activity_data_common *>( &*ter_type->prying );
+        if( !difficulty_check( *ter_type->prying ) ) {
+            handle_failure( ter_type->prying->prying_data() );
+            return;
+        }
+        const ter_str_id new_ter = ter_type->prying->result();
+        if( !new_ter.is_valid() ) {
+            if( !testing ) {
+                debugmsg( "prying terrain: %s invalid terrain", new_ter.str() );
+            }
+            return;
+        }
+        here.ter_set( target, new_ter );
+    } else {
+        if( !testing ) {
+            debugmsg( "prying activity finished on invalid terrain" );
+        }
+        return;
+    }
+
+    emit_prying_outcome( who, here, target, data );
 }
 
 void prying_activity_actor::handle_prying_nails( Character &who )
@@ -664,6 +657,10 @@ void hand_crank_activity_actor::do_turn( player_activity &act, Character &who )
     // to 10 watt (suspicious claims from some manufacturers) sustained output.
     // It takes 2.4 minutes to produce 1kj at just slightly under 7 watts (25 kj per hour)
     // time-based instead of speed based because it's a sustained activity
+    if( !hand_crank_tool ) {
+        act.set_to_null();
+        return;
+    }
     item &hand_crank_item = *hand_crank_tool;
 
     int time_to_crank = to_seconds<int>( 144_seconds );

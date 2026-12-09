@@ -333,6 +333,7 @@ void write_static_tile_shared( native_flex_writer &json, const sol::table &optio
 void write_static_tile_terrain( native_flex_writer &json, const sol::table &options )
 {
     write_static_tile_shared( json, options );
+    write_static_color_grading_mask( json, options, "Terrain color_grading_mask", false );
     write_item_fields<std::string>( json, options, {
         { "transforms_into", "transforms_into" }, { "roof", "roof" }, { "trap", "trap" },
         { "phase_method", "phase_method" }
@@ -352,6 +353,7 @@ void write_static_tile_terrain( native_flex_writer &json, const sol::table &opti
 void write_static_tile_furniture( native_flex_writer &json, const sol::table &options )
 {
     write_static_tile_shared( json, options );
+    write_static_color_grading_mask( json, options, "Furniture color_grading_mask", false );
     write_item_fields<std::string>( json, options, {
         { "crafting_pseudo_item", "crafting_pseudo_item" }, { "deployed_item", "deployed_item" }
     } );

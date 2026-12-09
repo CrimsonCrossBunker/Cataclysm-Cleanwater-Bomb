@@ -45,6 +45,9 @@ void items_content_transaction::impl::apply_item_basic_properties(
     if( definition.has_color ) {
         native.color = color_from_string( definition.color, report_color_error::no );
     }
+    if( definition.color_grading ) {
+        native.color_grading = definition.color_grading;
+    }
     if( definition.has_category ) {
         native.category_force = item_category_id( definition.category );
     }

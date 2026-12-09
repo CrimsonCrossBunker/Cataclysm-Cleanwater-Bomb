@@ -414,3 +414,19 @@ content.add(content.Recipe {
     :proficiency("prof_closures")
     :proficiency("prof_leatherworking")
 )
+
+content.add(content.Recipe {
+    id = "padded_armor_horse",
+    result = "padded_armor_horse",
+    category = "CC_ANIMALS",
+    subcategory = "CSC_ANIMALS_EQUINE ARMOR",
+    duration_moves = 1080000,
+    activity_level = LIGHT_EXERCISE,
+    autolearn = true,
+    skill = "tailor",
+    difficulty = 2,
+}
+    :requirement("tailoring_cotton_patchwork", 40)
+    :requirement("tailoring_leather_patchwork", 8)
+    :requirement("clasps", 2)
+)

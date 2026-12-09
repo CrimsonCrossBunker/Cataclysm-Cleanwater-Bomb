@@ -456,21 +456,90 @@ void move_save_to_graveyard( ccb::sim::WorldRuntime &wr )
     }
 }
 
-void load_master( ccb::sim::WorldRuntime &wr )
+namespace
 {
-    const cata_path datafile = world_base_save_path( &wr ) / SAVE_MASTER;
-    read_from_file_optional( datafile, [&wr, &datafile]( std::istream & is ) {
+bool world_has_save_data( const cata_path &worldpath )
+{
+    if( !std::filesystem::exists( worldpath.get_unrelative_path() ) ) {
+        return false;
+    }
+    if( !dir_exist( worldpath.get_unrelative_path() ) ) {
+        return true;
+    }
+    for( const std::filesystem::directory_entry &entry :
+         std::filesystem::directory_iterator( worldpath.get_unrelative_path() ) ) {
+        const std::string filename = entry.path().filename().u8string();
+        const std::string extension = entry.path().extension().u8string();
+        if( extension == ".gsav" || extension == SAVE_EXTENSION || extension == zzip_suffix ||
+            extension == ".pt" || filename.compare( 0, 2, "o." ) == 0 ) {
+            return true;
+        }
+        if( filename == "maps" || filename == "overmaps" || filename == "dimensions" ||
+            filename == "snapshots" ) {
+            if( !entry.is_directory() || !std::filesystem::is_empty( entry.path() ) ) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+} // namespace
+
+bool load_master( ccb::sim::WorldRuntime &wr )
+{
+    const cata_path worldpath = world_base_save_path( &wr );
+    const cata_path datafile = worldpath / SAVE_MASTER;
+    WORLD *const cur = wr.current_world();
+    if( !file_exist( datafile ) ) {
+        if( ( cur == nullptr || cur->world_saves.empty() ) && !world_has_save_data( worldpath ) ) {
+            return true;
+        }
+        debugmsg( "Missing master save %s", datafile.generic_u8string() );
+        wr.transient_state().save_loading_failed = true;
+        return false;
+    }
+    const bool loaded = read_from_file( datafile, [&wr, &datafile]( std::istream & is ) {
         unserialize_master( wr, datafile, is );
     } );
+    if( !loaded ) {
+        wr.transient_state().save_loading_failed = true;
+    }
+    return loaded;
 }
 
-bool load_dimension_data( ccb::sim::WorldRuntime &wr )
+bool load_dimension_data( ccb::sim::WorldRuntime &wr, bool allow_new_dimension )
 {
-    const cata_path datafile = current_dimension_save_path( wr ) / SAVE_DIMENSION_DATA;
-    // If dimension_data.gsav doesn't exist, return false
-    return read_from_file_optional( datafile, [&wr, &datafile]( std::istream & is ) {
+    const cata_path dimensionpath = current_dimension_save_path( wr );
+    const cata_path datafile = dimensionpath / SAVE_DIMENSION_DATA;
+    const bool exists = file_exist( datafile );
+    if( !exists && allow_new_dimension && !world_has_save_data( dimensionpath ) ) {
+        return false;
+    }
+    const bool previous_failure = wr.transient_state().save_loading_failed;
+    wr.transient_state().save_loading_failed = true;
+    if( !exists ) {
+        const cata_path masterfile = world_base_save_path( &wr ) / SAVE_MASTER;
+        if( get_dimension_prefix( wr ) == dimension_world_default && file_exist( masterfile ) ) {
+            bool legacy_loaded = false;
+            const bool loaded = read_from_file( masterfile, [&wr, &masterfile, &legacy_loaded](
+            std::istream & is ) {
+                legacy_loaded = unserialize_legacy_dimension_data( wr, masterfile, is );
+            } );
+            if( loaded && legacy_loaded ) {
+                wr.transient_state().save_loading_failed = previous_failure;
+                return true;
+            }
+        }
+        debugmsg( "Missing dimension save %s", datafile.generic_u8string() );
+        return false;
+    }
+    const bool loaded = read_from_file( datafile, [&wr, &datafile]( std::istream & is ) {
         unserialize_dimension_data( wr, datafile, is );
     } );
+    if( loaded ) {
+        wr.transient_state().save_loading_failed = previous_failure;
+    }
+    return loaded;
 }
 
 bool load( ccb::sim::WorldRuntime &wr, const std::string &world )
@@ -491,13 +560,11 @@ bool load( ccb::sim::WorldRuntime &wr, const std::string &world )
         if( !setup( wr ) ) {
             return false;
         }
-        load( wr, wptr->world_saves.front() );
+        return load( wr, wptr->world_saves.front() );
     } catch( const std::exception &err ) {
         debugmsg( "cannot load world '%s': %s", world, err.what() );
         return false;
     }
-
-    return true;
 }
 
 void load_world_modfiles( ccb::sim::WorldRuntime &wr )

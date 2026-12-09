@@ -6,6 +6,7 @@
 #include "domains/creatures/mattack_common.h"
 #include "domains/systems/translation.h"
 #include "domains/systems/type_id.h"
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -15,6 +16,7 @@
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_assert.h"
 #include "domains/character/character_attire.h"
+#include "domains/character/character_id.h"
 #include "domains/dialogue/condition.h"
 #include "domains/systems/coordinates.h"
 #include "domains/creatures/creature.h"
@@ -36,6 +38,7 @@
 #include "sim/scripting/domain_script_port.h"
 #include "domains/map/map_iterator.h"
 #include "domains/map/mapdata.h"
+#include "domains/systems/math_parser_diag_value.h"
 #include "domains/combat/melee.h"
 #include "domains/systems/messages.h"
 #include "domains/creatures/monster.h"
@@ -61,6 +64,7 @@
 
 static const efftype_id effect_badpoison( "badpoison" );
 static const efftype_id effect_bite( "bite" );
+static const efftype_id effect_grabbed( "grabbed" );
 static const efftype_id effect_infected( "infected" );
 static const efftype_id effect_poison( "poison" );
 static const efftype_id effect_run( "run" );
@@ -147,6 +151,71 @@ int prepare_grab_bodypart( monster &z, Creature *target, const melee_actor &acto
     return 1;
 }
 
+const std::string grab_sequence_key( "mattack_grab_sequence" );
+
+std::string grab_sequence_target( const Creature &target )
+{
+    if( const Character *character = target.as_character() ) {
+        if( character->getID().is_valid() ) {
+            return "character:" + std::to_string( character->getID().get_value() );
+        }
+    } else if( const monster *mon = target.as_monster() ) {
+        if( mon->uid().is_valid() ) {
+            return "monster:" + std::to_string( mon->uid().get_value() );
+        }
+    }
+    return {};
+}
+
+std::string grab_sequence_token( const std::string &target_id, const effect &held )
+{
+    return target_id + ":" + held.get_bp().id().str() + ":" +
+           std::to_string( to_turn<std::int64_t>( held.get_start_time() ) );
+}
+
+bool ready_grab_followup( monster &z, const Creature &target )
+{
+    const diag_value *recorded = z.maybe_get_value( grab_sequence_key );
+    if( !recorded || !recorded->is_str() ) {
+        return false;
+    }
+    const std::string target_id = grab_sequence_target( target );
+    if( !target_id.empty() &&
+        z.has_effect( ccb::internal::mattack_actors_split::effect_grabbing_id() ) ) {
+        for( const effect &held : target.get_effects_with_flag( json_flag_GRAB ) ) {
+            if( held.get_id() == effect_grabbed &&
+                ( target.is_monster() || z.is_grabbing( held.get_bp().id() ) ) &&
+                recorded->str() == grab_sequence_token( target_id, held ) ) {
+                // Special attacks can run in the same move, even after spending moves on the grab.
+                return held.get_start_time() < calendar::now( z.world() );
+            }
+        }
+    }
+    z.remove_value( grab_sequence_key );
+    return false;
+}
+
+void apply_non_dmg_effects( const melee_actor &actor, Creature *target,
+                            const std::vector<bodypart_id> &bodyparts_hit )
+{
+    ccb::sim::WorldRuntime *const eff_world = target != nullptr ? target->world() : nullptr;
+    for( const mon_effect_data &eff : actor.effects ) {
+        if( !ccb::sim::random::ratio( eff_world, eff.chance, 100 ) ) {
+            continue;
+        }
+        for( const bodypart_id &bp_id : bodyparts_hit ) {
+            const bodypart_id affected_bp = eff.affect_hit_bp ? bp_id : eff.bp.id();
+            if( actor.effects_require_organic && affected_bp->has_flag( json_flag_BIONIC_LIMB ) ) {
+                continue;
+            }
+            const int dur_turns = ccb::sim::random::range( eff_world, eff.duration.first, eff.duration.second );
+            const int intensity = ccb::sim::random::range( eff_world, eff.intensity.first, eff.intensity.second );
+            target->add_effect( eff.id, time_duration::from_turns( dur_turns ), affected_bp, eff.permanent,
+                                intensity );
+        }
+    }
+}
+
 void apply_melee_actor_post_hit( const melee_actor &actor, monster &z, Creature *target,
                                  const std::vector<bodypart_id> &bodyparts_hit,
                                  const std::optional<bodypart_id> &grabbed_bp_id,
@@ -177,21 +246,7 @@ void apply_melee_actor_post_hit( const melee_actor &actor, monster &z, Creature 
                                                "LOG_MONSTER_ATTACK_MONSTER" ) ? actor.no_dmg_msg_npc : translation(),
                                        mon_name, body_part_name_accusative( grabbed_bp_id.value_or( bodyparts_hit.front() ) ) );
         if( !actor.effects_require_dmg ) {
-            for( const mon_effect_data &eff : actor.effects ) {
-                if( ccb::sim::random::ratio( ( target != nullptr ? target->world() : nullptr ),  eff.chance,
-                                             100 ) ) {
-                    for( const bodypart_id &bp_id : bodyparts_hit ) {
-                        const bodypart_id affected_bp = eff.affect_hit_bp ? bp_id : eff.bp.id();
-                        if( !( actor.effects_require_organic && affected_bp->has_flag( json_flag_BIONIC_LIMB ) ) ) {
-                            target->add_effect( eff.id, time_duration::from_turns( ccb::sim::random::range( (
-                                                    target != nullptr ? target->world() : nullptr ),  eff.duration.first,
-                                                eff.duration.second ) ), affected_bp, eff.permanent,
-                                                ccb::sim::random::range( ( target != nullptr ? target->world() : nullptr ),  eff.intensity.first,
-                                                        eff.intensity.second ) );
-                        }
-                    }
-                }
-            }
+            apply_non_dmg_effects( actor, target, bodyparts_hit );
         }
     }
 
@@ -224,6 +279,70 @@ void apply_melee_actor_post_hit( const melee_actor &actor, monster &z, Creature 
             z.type->id.str(), actor.id, z.type->lua_platform_attack_mod,
             handler->second, z, target, damage_total );
     }
+}
+
+bool try_melee_dodge_miss( const melee_actor &actor, const ccb::sim::WorldRuntime *rt,
+                           monster &z, Creature *target,
+                           const std::vector<bodypart_id> &bodyparts_hit,
+                           const game_message_type msg_type, const std::string &mon_name,
+                           const int hitspread )
+{
+    const translation npc_miss =
+        options_manager::get_option<bool>( rt->options(), "LOG_MONSTER_ATTACK_MONSTER" ) ?
+        actor.miss_msg_npc : translation();
+    if( actor.uncanny_dodgeable && target->uncanny_dodge() ) {
+        sfx::play_variant_sound( z.world(), "mon_bite", "bite_miss",
+                                 sfx::get_heard_volume( z.world(), z.pos_bub() ),
+                                 sfx::get_heard_angle( z.world(), z.pos_bub() ) );
+        target->add_msg_player_or_npc( msg_type, actor.miss_msg_u, npc_miss,
+                                       z.name(), body_part_name_accusative( bodyparts_hit.front() ) );
+        return true;
+    }
+    if( actor.dodgeable && hitspread < 0 ) {
+        sfx::play_variant_sound( z.world(), "mon_bite", "bite_miss",
+                                 sfx::get_heard_volume( z.world(), z.pos_bub() ),
+                                 sfx::get_heard_angle( z.world(), z.pos_bub() ) );
+        target->add_msg_player_or_npc( msg_type, actor.miss_msg_u, npc_miss,
+                                       mon_name, body_part_name_accusative( bodyparts_hit.front() ) );
+        return true;
+    }
+    return false;
+}
+
+int execute_melee_grab_step( const melee_actor &actor, monster &z, Creature *target,
+                             const game_message_type msg_type, const std::string &mon_name,
+                             std::vector<bodypart_id> &bodyparts_hit,
+                             std::optional<bodypart_id> &grabbed_bp_id )
+{
+    if( bodyparts_hit.size() > 1 ) {
+        debugmsg( "Monster %s tries to grab, but target multiple limbs.  Currently it is not supported, only limb %s will be picked.",
+                  z.type->id.c_str(), bodyparts_hit.front()->id.c_str() );
+    }
+    bodypart_id bp_id = bodyparts_hit.front();
+    bool switched_to_another_bp = false;
+    const int prep = prepare_grab_bodypart( z, target, actor, msg_type, mon_name, bp_id,
+                                            switched_to_another_bp );
+    if( prep <= 0 ) {
+        return prep;
+    }
+    const int result = actor.do_grab( z, target, bp_id );
+    if( result <= 0 ) {
+        return result;
+    }
+    grabbed_bp_id = bp_id;
+    if( actor.grab_sequence ) {
+        const bodypart_id held_bp = target->is_monster() ? bodypart_str_id::NULL_ID().id() : bp_id;
+        const effect &held = target->get_effect( effect_grabbed, held_bp );
+        const std::string target_id = grab_sequence_target( *target );
+        if( !target_id.empty() && !held.is_null() && held.get_start_time() == calendar::now( z.world() ) ) {
+            z.set_value( grab_sequence_key, grab_sequence_token( target_id, held ) );
+        }
+    }
+    if( switched_to_another_bp ) {
+        bodyparts_hit.clear();
+        bodyparts_hit.emplace_back( bp_id );
+    }
+    return 1;
 }
 
 } // namespace
@@ -282,6 +401,9 @@ bool melee_actor::call( monster &z ) const
         here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_SWIM_UNDER, z.pos_bub() ) ) {
         return false;
     }
+    if( grab_sequence && !is_grab && !ready_grab_followup( z, *target ) ) {
+        return false;
+    }
     if( has_condition ) {
         dialogue d( talker::create( &z ), talker::create( *target ) );
         if( !condition( d ) ) {
@@ -329,54 +451,16 @@ bool melee_actor::call( monster &z ) const
         z.add_effect( effect_run, 4_turns );
     }
 
-    if( uncanny_dodgeable && target->uncanny_dodge() ) {
-        sfx::play_variant_sound( z.world(), "mon_bite", "bite_miss",
-                                 sfx::get_heard_volume( z.world(), z.pos_bub() ),
-                                 sfx::get_heard_angle( z.world(), z.pos_bub() ) );
-        target->add_msg_player_or_npc( msg_type, miss_msg_u,
-                                       options_manager::get_option<bool>( rt->options(),
-                                               "LOG_MONSTER_ATTACK_MONSTER" ) ? miss_msg_npc : translation(),
-                                       z.name(), body_part_name_accusative( bodyparts_hit.front() ) );
-        return true;
-    }
-    if( dodgeable && hitspread < 0 ) {
-        sfx::play_variant_sound( z.world(), "mon_bite", "bite_miss",
-                                 sfx::get_heard_volume( z.world(), z.pos_bub() ),
-                                 sfx::get_heard_angle( z.world(), z.pos_bub() ) );
-        target->add_msg_player_or_npc( msg_type, miss_msg_u,
-                                       options_manager::get_option<bool>( rt->options(),
-                                               "LOG_MONSTER_ATTACK_MONSTER" ) ? miss_msg_npc : translation(),
-                                       mon_name, body_part_name_accusative( bodyparts_hit.front() ) );
+    if( try_melee_dodge_miss( *this, rt, z, target, bodyparts_hit, msg_type, mon_name, hitspread ) ) {
         return true;
     }
 
     std::optional<bodypart_id> grabbed_bp_id;
     if( is_grab ) {
-        if( bodyparts_hit.size() > 1 ) {
-            debugmsg( "Monster %s tries to grab, but target multiple limbs.  Currently it is not supported, only limb %s will be picked.",
-                      z.type->id.c_str(), bodyparts_hit.front()->id.c_str() );
-        }
-        bodypart_id bp_id = bodyparts_hit.front();
-        bool switched_to_another_bp = false;
-        const int prep = prepare_grab_bodypart( z, target, *this, msg_type, mon_name, bp_id,
-                                                switched_to_another_bp );
-        if( prep < 0 ) {
-            return false;
-        }
-        if( prep == 0 ) {
-            return true;
-        }
-        const int result = do_grab( z, target, bp_id );
-        if( result < 0 ) {
-            return false;
-        }
-        if( result == 0 ) {
-            return true;
-        }
-        grabbed_bp_id = bp_id;
-        if( switched_to_another_bp ) {
-            bodyparts_hit.clear();
-            bodyparts_hit.emplace_back( bp_id );
+        const int grab_res = execute_melee_grab_step( *this, z, target, msg_type, mon_name,
+                             bodyparts_hit, grabbed_bp_id );
+        if( grab_res <= 0 ) {
+            return grab_res == 0;
         }
     }
 

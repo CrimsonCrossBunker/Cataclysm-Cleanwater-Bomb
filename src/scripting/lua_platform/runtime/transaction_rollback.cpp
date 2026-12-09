@@ -395,7 +395,7 @@ void content_transaction::impl::rollback_vehicles_and_worldgen()
                             detail::overmap_land_use_code_registry() );
 
     if( hit_range_undo ) {
-        Creature::dispersion_for_even_chance_of_good_hit = *hit_range_undo;
+        Creature::even_good_hit_dispersion() = *hit_range_undo;
         hit_range_undo.reset();
     }
     rollback_registry_undo( limb_score_undo, detail::limb_score_registry() );

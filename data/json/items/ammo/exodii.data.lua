@@ -358,6 +358,20 @@ ccb.content.define_item {
     },
 }
 
+ccb.content.define_item {
+    id = "khuunaofaai_ammo_fungicidal",
+    copy_from = "khuunaofaai_ammo_firework",
+    name = ccb.content.text("Khuunäöfaai fungicidal payload"),
+    description = ccb.content.text("Pressurized chemical payload for the Khuunäöfaai.  A concentrated fungicide aerosol that is deadly to fungal life and poisonous to anyone who breathes it without gas-proof gear.  Removing it from the tank would be a bad idea."),
+    mass = "6 g",
+    survival_price = "6 USD 50 cent",
+    ammunition = {
+        type = "khuunaofaai_payload_fungicide",
+        effects = { "NON_FOULING", "GAS_FUNGICIDAL_BIG" },
+        damage = { type = "bullet", amount = 10, penetration = 4 },
+    },
+}
+
 -- secretly just 23x152mm; 236 x 33 mm of size
 -- it has 90 kj of muzzle energy, but i just scaled .50 bmg stats.  TODO
 ccb.content.define_item {

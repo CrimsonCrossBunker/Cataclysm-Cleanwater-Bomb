@@ -183,6 +183,9 @@ class emit_actor : public iuse_actor
 
         explicit emit_actor( const std::string &type = "emit_actor" ) : iuse_actor( type ) {}
         ~emit_actor() override = default;
+        bool supports_owned_activation() const override {
+            return true;
+        }
         void load( const JsonObject &obj, const std::string & ) override;
         using iuse_actor::use;
         std::optional<int> use( Character *, item &it, map *here,

@@ -79,6 +79,60 @@ static const flag_id json_flag_CANNOT_MOVE( "CANNOT_MOVE" );
 static const flag_id json_flag_GRAB( "GRAB" );
 static const flag_id json_flag_GRAB_FILTER( "GRAB_FILTER" );
 
+static bool try_monster_scent_or_wander_dest( monster &mon, const map &here,
+        tripoint_bub_ms &out_dest )
+{
+    if( mon.has_flag( mon_flag_SMELLS ) ) {
+        mon.unset_dest();
+        const tripoint_bub_ms tmp = tripoint_bub_ms( mon.scent_move() );
+        if( tmp.x() != -1 ) {
+            out_dest = tmp;
+            return true;
+        }
+    }
+    if( mon.wandf > 0 && mon.friendly == 0 ) {
+        mon.unset_dest();
+        if( mon.wander_pos != mon.pos_abs() ) {
+            out_dest = here.get_bub( mon.wander_pos );
+            return true;
+        }
+    }
+    return false;
+}
+
+static void update_monster_move_path( monster &mon, map &here,
+                                      std::vector<tripoint_bub_ms> &path,
+                                      const tripoint_bub_ms &local_dest,
+                                      const std::function<bool()> &can_pf,
+                                      const std::function<void()> &reset_pf_cd,
+                                      const std::function<void()> &inc_pf_cd )
+{
+    while( !path.empty() && path.front() == mon.pos_bub() ) {
+        path.erase( path.begin() );
+    }
+    const pathfinding_settings &pf_settings = mon.get_pathfinding_settings();
+    if( pf_settings.max_dist < rl_dist( mon.pos_abs(), mon.get_dest() ) ) {
+        return;
+    }
+    if( !path.empty() && rl_dist( mon.pos_bub(), path.front() ) < 2 && path.back() == local_dest ) {
+        return;
+    }
+    if( can_pf() ) {
+        path = ccb::domains::maps::route( here, mon, pathfinding_target::point( local_dest ) );
+        if( path.empty() ) {
+            inc_pf_cd();
+        }
+    } else {
+        path = ccb::domains::maps::straight_route( here, mon.pos_bub(), local_dest );
+        if( !path.empty() && std::any_of( path.begin(), path.end(), mon.get_path_avoid() ) ) {
+            path.clear();
+        }
+    }
+    if( !path.empty() ) {
+        reset_pf_cd();
+    }
+}
+
 // General movement.
 // Currently, priority goes:
 // 1) Special Attack
@@ -105,44 +159,10 @@ static bool resolve_monster_move_destination( monster &mon, map &here,
     if( try_to_move ) {
         bool move_without_target = false;
         if( mon.is_wandering() && mon.has_intelligence() && mon.can_see() ) {
-            if( mon.has_flag( mon_flag_SMELLS ) ) {
-                mon.unset_dest();
-                const tripoint_bub_ms tmp = tripoint_bub_ms( mon.scent_move() );
-                if( tmp.x() != -1 ) {
-                    local_dest = tmp;
-                    move_without_target = true;
-                }
-            }
-            if( !move_without_target && mon.wandf > 0 && mon.friendly == 0 ) {
-                mon.unset_dest();
-                if( mon.wander_pos != mon.pos_abs() ) {
-                    local_dest = here.get_bub( mon.wander_pos );
-                    move_without_target = true;
-                }
-            }
+            move_without_target = try_monster_scent_or_wander_dest( mon, here, local_dest );
         }
         if( !mon.is_wandering() || move_without_target ) {
-            while( !path.empty() && path.front() == mon.pos_bub() ) {
-                path.erase( path.begin() );
-            }
-            const pathfinding_settings &pf_settings = mon.get_pathfinding_settings();
-            if( pf_settings.max_dist >= rl_dist( mon.pos_abs(), mon.get_dest() ) &&
-                ( path.empty() || rl_dist( mon.pos_bub(), path.front() ) >= 2 || path.back() != local_dest ) ) {
-                if( can_pf() ) {
-                    path = ccb::domains::maps::route( here, mon, pathfinding_target::point( local_dest ) );
-                    if( path.empty() ) {
-                        inc_pf_cd();
-                    }
-                } else {
-                    path = ccb::domains::maps::straight_route( here, mon.pos_bub(), local_dest );
-                    if( !path.empty() && std::any_of( path.begin(), path.end(), mon.get_path_avoid() ) ) {
-                        path.clear();
-                    }
-                }
-                if( !path.empty() ) {
-                    reset_pf_cd();
-                }
-            }
+            update_monster_move_path( mon, here, path, local_dest, can_pf, reset_pf_cd, inc_pf_cd );
             if( !path.empty() && path.back() == local_dest ) {
                 destination = path.front();
                 moved = true;
@@ -153,20 +173,8 @@ static bool resolve_monster_move_destination( monster &mon, map &here,
             }
         }
     }
-    if( !moved && mon.has_flag( mon_flag_SMELLS ) ) {
-        mon.unset_dest();
-        const tripoint_bub_ms tmp = tripoint_bub_ms( mon.scent_move() );
-        if( tmp.x() != -1 ) {
-            destination = tmp;
-            moved = true;
-        }
-    }
-    if( mon.wandf > 0 && !moved && mon.friendly == 0 ) {
-        mon.unset_dest();
-        if( mon.wander_pos != mon.pos_abs() ) {
-            destination = here.get_bub( mon.wander_pos );
-            moved = true;
-        }
+    if( !moved && try_monster_scent_or_wander_dest( mon, here, destination ) ) {
+        moved = true;
     }
     return moved;
 }
@@ -331,25 +339,32 @@ static void run_monster_turn_specials(
     }
 }
 
+static monster_attitude resolve_monster_current_attitude(
+    const monster &mon, const Character &player_character )
+{
+    monster_attitude current_attitude = mon.attitude( nullptr );
+    if( mon.is_wandering() ) {
+        return current_attitude;
+    }
+    if( mon.get_dest() == player_character.pos_abs() ) {
+        return mon.attitude( &player_character );
+    }
+    const ccb::sim::WorldRuntime *const rt = mon.world();
+    cata_assert( rt != nullptr && rt->creatures() != nullptr );
+    for( const npc &guy : rt->creatures()->all_npcs() ) {
+        if( mon.get_dest() == guy.pos_abs() ) {
+            current_attitude = mon.attitude( &guy );
+        }
+    }
+    return current_attitude;
+}
+
 static void populate_monster_idle_attitude_snapshot(
     const monster &mon, const map &here, const Character &player_character,
     const std::vector<tripoint_abs_ms> &patrol_route,
+    const monster_attitude current_attitude, const bool seeking_shelter,
     ccb::sim::creatures::MonsterPerceptionSnapshot &snap )
 {
-    monster_attitude current_attitude = mon.attitude( nullptr );
-    if( !mon.is_wandering() ) {
-        if( mon.get_dest() == player_character.pos_abs() ) {
-            current_attitude = mon.attitude( &player_character );
-        } else {
-            const ccb::sim::WorldRuntime *const rt = mon.world();
-            cata_assert( rt != nullptr && rt->creatures() != nullptr );
-            for( const npc &guy : rt->creatures()->all_npcs() ) {
-                if( mon.get_dest() == guy.pos_abs() ) {
-                    current_attitude = mon.attitude( &guy );
-                }
-            }
-        }
-    }
     if( mon.is_pet_follow() || ( mon.friendly != 0 && mon.has_effect( effect_led_by_leash ) ) ) {
         const int dist = rl_dist( mon.pos_abs(), mon.get_dest() );
         snap.pet_or_leashed_close_to_player =
@@ -359,10 +374,48 @@ static void populate_monster_idle_attitude_snapshot(
             mon.pos_abs().z() == player_character.pos_abs().z();
     } else {
         snap.idle_attitude_or_within_tracking =
-            ( current_attitude == MATT_IGNORE && patrol_route.empty() ) ||
+            ( current_attitude == MATT_IGNORE && patrol_route.empty() && !seeking_shelter ) ||
             ( ( current_attitude == MATT_FOLLOW ||
                 ( mon.has_flag( mon_flag_KEEP_DISTANCE ) && current_attitude != MATT_FLEE ) ) &&
               rl_dist( mon.pos_abs(), mon.get_dest() ) <= mon.type->tracking_distance );
+    }
+}
+
+static void execute_resolved_monster_move(
+    monster &mon, map &here, creature_tracker &creatures,
+    const ccb::sim::creatures::MonsterPerceptionSnapshot &snap,
+    const tripoint_bub_ms &destination, bool moved, const bool pathed,
+    const bool pacified, const tripoint_abs_ms &drag_to, Character *dragged_foe,
+    std::vector<tripoint_bub_ms> &path, const Character &player_character )
+{
+    tripoint_abs_ms next_step;
+    const bool can_open_doors = mon.has_flag( mon_flag_CAN_OPEN_DOORS ) && !mon.is_hallucination();
+    if( moved ) {
+        const monster_step_selection selection =
+            select_monster_move_step( mon, here, creatures, destination, pathed, can_open_doors );
+        moved = selection.selected;
+        next_step = selection.destination;
+    }
+    if( moved ) {
+        const ccb::protocol::WorldCommand move_cmd = ccb::sim::creatures::make_ai_walk_command(
+                    ccb::protocol::ActorRef::from_monster( snap.monster_uid ),
+                    snap.self_pos, { next_step.x(), next_step.y(), next_step.z() } );
+        static_cast<void>( move_cmd );
+        const monster_movement_result result =
+            ccb::domains::movement::default_movement_system().execute_monster_step(
+                mon, here, next_step, destination, pacified, can_open_doors, drag_to, dragged_foe );
+        if( result == monster_movement_result::stale ||
+            result == monster_movement_result::cancelled ) {
+            return;
+        }
+    } else {
+        mon.set_moves( 0 );
+        mon.stumble_voluntary();
+        path.clear();
+    }
+    if( mon.has_effect( effect_led_by_leash ) && rl_dist( mon.pos_abs(), player_character.pos_abs() ) > 2 ) {
+        mon.remove_effect( effect_led_by_leash );
+        ccb::sim::messages::push( player_character.world(),  m_info, _( "You lose hold of a leash." ) );
     }
 }
 
@@ -387,6 +440,10 @@ static void update_monster_move_facing( monster &mon, const tripoint_bub_ms &des
 
 void monster::move()
 {
+    if( is_weather_frozen() || is_weather_dormant() ) {
+        moves = 0;
+        return;
+    }
     map &here = target_map( *this );
     add_msg_debug( debugmode::DF_MONMOVE, "Monster %s starting monmove::move, remaining moves %d",
                    name(), moves );
@@ -461,7 +518,16 @@ void monster::move()
         }
     }
 
-    populate_monster_idle_attitude_snapshot( *this, here, player_character, patrol_route, snap );
+    const monster_attitude current_attitude =
+        resolve_monster_current_attitude( *this, player_character );
+    bool moved_below = false;
+    const bool seeking_shelter =
+        seek_weather_shelter_in_move( here, current_attitude == MATT_IGNORE, moved_below );
+    if( moved_below ) {
+        return;
+    }
+    populate_monster_idle_attitude_snapshot(
+        *this, here, player_character, patrol_route, current_attitude, seeking_shelter, snap );
     gate = ccb::sim::creatures::plan_monster_turn_gate( snap );
     if( gate.directive == ccb::sim::creatures::MonsterPlanDirective::stumble_voluntary ) {
         moves = 0;
@@ -472,7 +538,7 @@ void monster::move()
     creature_tracker &creatures = *rt->creatures();
     tripoint_bub_ms destination;
     bool pathed = false;
-    bool moved = resolve_monster_move_destination(
+    const bool moved = resolve_monster_move_destination(
     *this, here, creatures, path, [this]() {
         return can_pathfind();
     }, [this]() {
@@ -482,36 +548,9 @@ void monster::move()
     }, destination, pathed );
 
     update_monster_move_facing( *this, destination );
-
-    tripoint_abs_ms next_step;
-    const bool can_open_doors = has_flag( mon_flag_CAN_OPEN_DOORS ) && !is_hallucination();
-    if( moved ) {
-        const monster_step_selection selection =
-            select_monster_move_step( *this, here, creatures, destination, pathed, can_open_doors );
-        moved = selection.selected;
-        next_step = selection.destination;
-    }
-    if( moved ) {
-        const ccb::protocol::WorldCommand move_cmd = ccb::sim::creatures::make_ai_walk_command(
-                    ccb::protocol::ActorRef::from_monster( snap.monster_uid ),
-                    snap.self_pos, { next_step.x(), next_step.y(), next_step.z() } );
-        static_cast<void>( move_cmd );
-        const monster_movement_result result =
-            ccb::domains::movement::default_movement_system().execute_monster_step(
-                *this, here, next_step, destination, pacified, can_open_doors, drag_to, dragged_foe );
-        if( result == monster_movement_result::stale ||
-            result == monster_movement_result::cancelled ) {
-            return;
-        }
-    } else {
-        moves = 0;
-        stumble_voluntary();
-        path.clear();
-    }
-    if( has_effect( effect_led_by_leash ) && rl_dist( pos_abs(), player_character.pos_abs() ) > 2 ) {
-        remove_effect( effect_led_by_leash );
-        ccb::sim::messages::push( player_character.world(),  m_info, _( "You lose hold of a leash." ) );
-    }
+    execute_resolved_monster_move(
+        *this, here, creatures, snap, destination, moved, pathed, pacified,
+        drag_to, dragged_foe, path, player_character );
 }
 
 Character *monster::find_dragged_foe()

@@ -11,34 +11,64 @@
 
 namespace
 {
+std::unique_ptr<flexbuffer_cache> base_cache_ptr;
+std::unique_ptr<flexbuffer_cache> config_cache_ptr;
+std::unique_ptr<flexbuffer_cache> data_cache_ptr;
+std::filesystem::path memorial_cache_root;
+std::unique_ptr<flexbuffer_cache> memorial_cache_ptr;
+std::filesystem::path user_cache_root;
+std::unique_ptr<flexbuffer_cache> user_cache_ptr;
+
 flexbuffer_cache &base_cache()
 {
-    static flexbuffer_cache cache{ ( PATH_INFO::base_path() / "cache" ).get_unrelative_path(), PATH_INFO::base_path().get_unrelative_path() };
-    return cache;
+    if( !base_cache_ptr ) {
+        base_cache_ptr = std::make_unique<flexbuffer_cache>(
+                             ( PATH_INFO::base_path() / std::filesystem::u8path( "cache" ) ).get_unrelative_path(),
+                             PATH_INFO::base_path().get_unrelative_path() );
+    }
+    return *base_cache_ptr;
 }
 
 flexbuffer_cache &config_cache()
 {
-    static flexbuffer_cache cache{ ( PATH_INFO::config_dir_path() / "cache" ).get_unrelative_path(), PATH_INFO::config_dir_path().get_unrelative_path() };
-    return cache;
+    if( !config_cache_ptr ) {
+        config_cache_ptr = std::make_unique<flexbuffer_cache>(
+                               ( PATH_INFO::config_dir_path() / std::filesystem::u8path( "cache" ) ).get_unrelative_path(),
+                               PATH_INFO::config_dir_path().get_unrelative_path() );
+    }
+    return *config_cache_ptr;
 }
 
 flexbuffer_cache &data_cache()
 {
-    static flexbuffer_cache cache{ ( PATH_INFO::datadir_path() / "cache" ).get_unrelative_path(), PATH_INFO::datadir_path().get_unrelative_path() };
-    return cache;
+    if( !data_cache_ptr ) {
+        data_cache_ptr = std::make_unique<flexbuffer_cache>(
+                             ( PATH_INFO::datadir_path() / std::filesystem::u8path( "cache" ) ).get_unrelative_path(),
+                             PATH_INFO::datadir_path().get_unrelative_path() );
+    }
+    return *data_cache_ptr;
 }
 
 flexbuffer_cache &memorial_cache()
 {
-    static flexbuffer_cache cache{ ( PATH_INFO::memorialdir_path() / "cache" ).get_unrelative_path(), PATH_INFO::memorialdir_path().get_unrelative_path() };
-    return cache;
+    const std::filesystem::path root = PATH_INFO::memorialdir_path().get_unrelative_path();
+    if( !memorial_cache_ptr || memorial_cache_root != root ) {
+        memorial_cache_ptr = std::make_unique<flexbuffer_cache>(
+                                 root / std::filesystem::u8path( "cache" ), root );
+        memorial_cache_root = root;
+    }
+    return *memorial_cache_ptr;
 }
 
 flexbuffer_cache &user_cache()
 {
-    static flexbuffer_cache cache{ ( PATH_INFO::user_dir_path() / "cache" ).get_unrelative_path(), PATH_INFO::user_dir_path().get_unrelative_path() };
-    return cache;
+    const std::filesystem::path root = PATH_INFO::user_dir_path().get_unrelative_path();
+    if( !user_cache_ptr || user_cache_root != root ) {
+        user_cache_ptr = std::make_unique<flexbuffer_cache>(
+                             root / std::filesystem::u8path( "cache" ), root );
+        user_cache_root = root;
+    }
+    return *user_cache_ptr;
 }
 
 std::unordered_map<std::string, std::unique_ptr<flexbuffer_cache>> save_caches;

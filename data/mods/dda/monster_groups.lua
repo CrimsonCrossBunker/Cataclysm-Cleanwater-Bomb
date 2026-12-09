@@ -2073,6 +2073,7 @@ content.add(content.MonsterGroup { id = "GROUP_BLACK_ROAD", load_mode = "append"
 content.add(content.MonsterGroup { id = "GROUP_MANSION_START", load_mode = "append" }
     :group("GROUP_MANSION_PURSUERS", 1600, 1, 1, 1)
     :monster("mon_feral_fancy_rapier", 200, 1, 1, 1)
+    :monster("mon_feral_fancy_crossbow", 50, 5, 1, 1)
     :monster("mon_feral_fancy_rapier_fake", 300, 1, 1, 1))
 
 content.add(content.MonsterGroup { id = "GROUP_MANSION_PURSUERS", load_mode = "append" }
@@ -3866,6 +3867,7 @@ content.add(content.MonsterGroup { id = "GROUP_HOUSE", load_mode = "append" }
     :monster("mon_zombie_static", 30, 5, 1, 1)
     :monster("mon_feral_prepper_knife", 1, 2, 1, 1, { starts = duration(40, "day") })
     :monster("mon_feral_prepper_mace", 1, 2, 1, 1, { starts = duration(40, "day") })
+    :monster("mon_feral_prepper", 1, 2, 1, 1, { starts = duration(40, "day") })
     :monster("mon_feral_survivalist", 1, 2, 1, 1, { starts = duration(116, "day") })
     :monster("mon_zombie_paramilitary", 1, 25, 1, 1)
     :monster("mon_zombie_survivor", 1, 25, 1, 1, { starts = duration(120, "day") })
@@ -3894,6 +3896,7 @@ content.add(content.MonsterGroup {
     :monster("mon_civilian_panic", 20, 0, 1, 1, { ends = duration(20, "day") })
     :monster("mon_feral_prepper_knife", 180, 5, 1, 1)
     :monster("mon_feral_prepper_mace", 180, 5, 1, 1)
+    :monster("mon_feral_prepper", 90, 5, 1, 1)
     :monster("mon_feral_survivalist", 180, 10, 1, 1)
     :monster("mon_feral_militia", 150, 10, 1, 1, { starts = duration(90, "day") })
     :monster("mon_feral_jackboot", 110, 10, 1, 2, { starts = duration(90, "day") })
@@ -4092,6 +4095,7 @@ content.add(content.MonsterGroup { id = "GROUP_SCENARIO_PANICROOM", load_mode = 
 content.add(content.MonsterGroup { id = "GROUP_PANICROOM", load_mode = "append" }
     :monster("mon_zombie", 120, 2, 1, 1)
     :group("GROUP_SCENARIO_PANICROOM", 680, 1, 1, 1)
+    :monster("mon_feral_fancy_crossbow", 50, 5, 1, 1)
     :group("GROUP_FERAL", 150, 2, 1, 1)
     :monster("mon_zombie_dog", 20, 1, 1, 1))
 
@@ -4193,6 +4197,7 @@ content.add(content.MonsterGroup { id = "GROUP_FIRE", load_mode = "append" }
 content.add(content.MonsterGroup { id = "FERAL_HUMANS", load_mode = "append" }
     :monster("mon_feral_prepper_knife", 14, 2, 1, 1, { starts = duration(116, "day") })
     :monster("mon_feral_prepper_mace", 14, 2, 1, 1, { starts = duration(116, "day") })
+    :monster("mon_feral_prepper", 14, 2, 1, 1, { starts = duration(116, "day") })
     :monster("mon_feral_survivalist", 14, 2, 1, 1, { starts = duration(116, "day") })
     :monster("mon_feral_militia", 14, 2, 1, 1, { starts = duration(240, "day") })
     :monster("mon_feral_human_pipe", 840, 1, 1, 1)

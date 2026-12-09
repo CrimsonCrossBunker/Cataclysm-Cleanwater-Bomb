@@ -72,7 +72,7 @@ static int npc_burst_estimate( burst_rule rule, npc_gun_range range )
 {
     switch( rule ) {
         case burst_rule::SHORT:
-            return 3;
+            return short_firearm_burst_rounds;
         case burst_rule::LONG:
             return 7;
         case burst_rule::FULL_AUTO:
@@ -84,7 +84,7 @@ static int npc_burst_estimate( burst_rule rule, npc_gun_range range )
                 case npc_gun_range::MEDIUM:
                     return 7;
                 case npc_gun_range::LONG:
-                    return 3;
+                    return short_firearm_burst_rounds;
             }
     }
     return 0;

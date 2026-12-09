@@ -107,6 +107,10 @@ void append_monster_scalars_fingerprint(
     hash_part( state, value.description );
     hash_part( state, value.symbol );
     hash_part( state, value.color );
+    if( value.color_grading ) {
+        hash_part( state, "color_grading_mask" );
+        hash_part( state, color_grading_mask_fingerprint( *value.color_grading ) );
+    }
     hash_part( state, value.looks_like );
     hash_part( state, value.body_type );
     hash_part( state, value.default_faction );

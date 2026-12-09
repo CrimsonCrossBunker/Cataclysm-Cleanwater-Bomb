@@ -71,7 +71,7 @@ sol::table character_demographic_state(
     result["base_age"] = character.base_age();
     result["height_cm"] = character.height();
     result["base_height_cm"] = character.base_height();
-    result["male"] = character.identity().male;
+    result["male"] = character.get_gender();
     result["bmi"] = character.get_bmi();
     result["fat_bmi"] = character.get_bmi_fat();
     result["lean_bmi"] = character.get_bmi_lean();
@@ -111,7 +111,12 @@ sol::table set_character_demographics(
         character->set_base_height( *updates.height_cm );
     }
     if( updates.male.has_value() ) {
-        character->identity().male = *updates.male;
+        character->set_gender( *updates.male );
+        character = resolve_exact_character(
+                        handle, runtime_generation, world_generation, error );
+        if( character == nullptr ) {
+            return make_game_error_result( state, *error );
+        }
     }
     sol::table value = state.create_table();
     value["before"] = std::move( before );
@@ -480,6 +485,51 @@ sol::table character_body_parts(
     result["limit"] = limit;
     result["truncated"] = returned < body_parts.size();
     return result;
+}
+
+sol::table get_character_gender(
+    sol::this_state lua, const game_handle &handle,
+    const game_handle_runtime &runtime_generation,
+    const std::size_t world_generation )
+{
+    sol::state_view state( lua );
+    std::optional<game_handle_error> error;
+    const Character *character = resolve_exact_character(
+                                     handle, runtime_generation, world_generation, error );
+    if( character == nullptr ) {
+        return make_game_error_result( state, *error );
+    }
+    return make_game_value_result(
+               state, sol::make_object( state, character->get_gender() ? "male" : "female" ) );
+}
+
+sol::table set_character_gender(
+    sol::this_state lua, const game_handle &handle,
+    const std::string &gender,
+    const game_handle_runtime &runtime_generation,
+    const std::size_t world_generation )
+{
+    if( gender != "male" && gender != "female" ) {
+        throw std::invalid_argument( "services.characters.set_gender expects 'male' or 'female'" );
+    }
+    sol::state_view state( lua );
+    std::optional<game_handle_error> error;
+    Character *character = resolve_exact_character(
+                               handle, runtime_generation, world_generation, error );
+    if( character == nullptr ) {
+        return make_game_error_result( state, *error );
+    }
+    const bool is_male = gender == "male";
+    const bool changed = character->get_gender() != is_male;
+    character->set_gender( is_male );
+    character = resolve_exact_character( handle, runtime_generation, world_generation, error );
+    if( character == nullptr ) {
+        return make_game_error_result( state, *error );
+    }
+    sol::table value = state.create_table();
+    value["gender"] = character->get_gender() ? "male" : "female";
+    value["changed"] = changed;
+    return make_game_value_result( state, sol::make_object( state, std::move( value ) ) );
 }
 
 } // namespace cata::lua_platform::creatures_service_detail

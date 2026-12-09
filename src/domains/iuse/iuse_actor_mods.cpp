@@ -386,7 +386,8 @@ void molle_detach_actor::load( const JsonObject &jo, const std::string & )
 std::optional<int> install_bionic_actor::use( Character *p, item &it,
         map *, const tripoint_bub_ms & ) const
 {
-    if( ccb::domains::character::can_install_bionics( *(p),  *it.type, *p, false ) ) {
+    const safe_reference<item> source = it.get_safe_reference();
+    if( ccb::domains::character::can_install_bionics( *(p),  *it.type, *p, false ) && source ) {
         if( !p->has_trait( trait_DEBUG_BIONICS ) && !p->has_flag( json_flag_MANUAL_CBM_INSTALLATION ) ) {
             ccb::domains::character::consume_installation_requirement( *(p),  it.type->bionic->id );
             ccb::domains::character::consume_anesth_requirement( *(p),  *it.type, *p );

@@ -28,6 +28,7 @@ struct monster_definition_data {
     authored_text description;
     std::string symbol = "?";
     std::string color = "white";
+    std::optional<color_grading_mask> color_grading;
     std::string looks_like;
     std::string body_type;
     std::string default_faction;

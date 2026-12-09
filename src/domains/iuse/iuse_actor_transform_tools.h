@@ -169,6 +169,9 @@ class message_iuse : public iuse_actor
         translation message;
 
         ~message_iuse() override = default;
+        bool supports_owned_activation() const override {
+            return true;
+        }
         void load( const JsonObject &obj, const std::string & ) override;
         using iuse_actor::use;
         std::optional<int> use( Character *, item &, map *here, const tripoint_bub_ms &pos ) const override;
@@ -232,6 +235,9 @@ class sound_iuse : public iuse_actor
         std::string sound_variant;
 
         ~sound_iuse() override = default;
+        bool supports_owned_activation() const override {
+            return true;
+        }
         void load( const JsonObject &obj, const std::string & ) override;
         std::optional<int> use( Character *, item &, map *, const tripoint_bub_ms & ) const override;
         std::unique_ptr<iuse_actor> clone() const override;
@@ -273,6 +279,9 @@ class explosion_iuse : public iuse_actor
         explicit explosion_iuse( const std::string &type = "explosion" ) : iuse_actor( type ) {}
 
         ~explosion_iuse() override = default;
+        bool supports_owned_activation() const override {
+            return true;
+        }
         void load( const JsonObject &obj, const std::string & ) override;
         using iuse_actor::use;
         std::optional<int> use( Character *p, item &it, map *here,
@@ -334,6 +343,9 @@ class consume_drug_iuse : public iuse_actor
         explicit consume_drug_iuse( const std::string &type = "consume_drug" ) : iuse_actor( type ) {}
 
         ~consume_drug_iuse() override = default;
+        bool supports_owned_activation() const override {
+            return true;
+        }
         void load( const JsonObject &obj, const std::string & ) override;
         using iuse_actor::use;
         std::optional<int> use( Character *p, item &it, map *here, const tripoint_bub_ms & ) const override;
@@ -449,6 +461,9 @@ class change_scent_iuse : public iuse_actor
 
         change_scent_iuse() : iuse_actor( "change_scent" ) { }
         ~change_scent_iuse() override = default;
+        bool supports_owned_activation() const override {
+            return true;
+        }
         void load( const JsonObject &obj, const std::string & ) override;
         void finalize( const itype_id &my_item_type ) override;
         using iuse_actor::use;

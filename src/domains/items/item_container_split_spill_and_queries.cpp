@@ -9,6 +9,7 @@
 #include "domains/systems/translations.h"
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <functional>
 #include <list>
 #include <string>
@@ -414,7 +415,12 @@ bool ccb::domains::items::has_unrestricted_pockets( const item &item_self )
 void ccb::domains::items::remove_internal( item &item_self,  const std::function<bool( item & )> &filter,
                             int &count, std::list<item> &res )
 {
+    const std::size_t mod_count = item_self.get_contents().all_items_top( pocket_type::MOD ).size();
     item_self.get_contents().remove_internal( filter, count, res );
+    if( item_self.get_contents().all_items_top( pocket_type::MOD ).size() != mod_count ) {
+        ccb::domains::items::update_modified_pockets( item_self );
+        item_self.on_contents_changed();
+    }
 }
 
 std::list<const item *> item::all_items_top() const

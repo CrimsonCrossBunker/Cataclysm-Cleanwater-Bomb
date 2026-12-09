@@ -8,9 +8,46 @@
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
 #include "scripting/lua_platform/lua_platform_content_text.h"
+#include "scripting/lua_platform/lua_platform_values.h"
 
 namespace cata::lua_platform::loader_detail
 {
+
+void write_static_color_grading_mask(
+    native_flex_writer &json, const sol::table &options,
+    const char *description, const bool allow_opacity )
+{
+    const sol::object value = options.raw_get<sol::object>( "color_grading_mask" );
+    if( value.get_type() == sol::type::nil ) {
+        return;
+    }
+    if( value.is<script_null_value>() ) {
+        json.member( "color_grading_mask" );
+        json.write_null();
+        return;
+    }
+    const std::optional<color_grading_mask> mask =
+        color_grading_mask_from_lua( value, description );
+    if( !mask ) {
+        return;
+    }
+    if( !allow_opacity && mask->opacity != 1.0f ) {
+        throw std::invalid_argument(
+            std::string( description ) + " does not support transparency" );
+    }
+    json.member( "color_grading_mask" );
+    json.start_object();
+    if( mask->color ) {
+        json.member( "color", mask->color->to_hex() );
+    }
+    if( mask->intensity != 1.0f ) {
+        json.member( "intensity", mask->intensity );
+    }
+    if( allow_opacity && mask->opacity != 1.0f ) {
+        json.member( "opacity", mask->opacity );
+    }
+    json.end_object();
+}
 
 void write_item_materials( native_flex_writer &json, const sol::table &values, bool armor )
 {

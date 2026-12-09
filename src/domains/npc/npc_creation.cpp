@@ -75,9 +75,14 @@ void npc::randomize( const npc_class_id &type, const npc_template_id &tem_id )
             ccb::domains::character::setID( *this, ccb::domains::game::assign_npc_id( *rt ) );
         }
     }
+    const bool previous_gender = get_gender();
+    const character_action_guard lifetime( *this );
     if( type.is_null() || type == NC_NONE ) {
         Character::randomize( false );
         starting_inv_passtime();
+        if( lifetime.get() ) {
+            notify_gender_change( previous_gender );
+        }
         return;
     }
 
@@ -86,7 +91,10 @@ void npc::randomize( const npc_class_id &type, const npc_template_id &tem_id )
     randomize_personality();
     moves = 100;
     mission = NPC_MISSION_NULL;
-    identity_.male = ccb::sim::random::chance( world(),  2 );
+    set_gender( ccb::sim::random::chance( world(), 2 ) );
+    if( !lifetime.get() ) {
+        return;
+    }
     ccb::domains::character::pick_name( *this );
     ccb::domains::character::randomize_height( *this );
     ccb::domains::character::randomize_blood( *this );
@@ -154,7 +162,7 @@ void npc::randomize( const npc_class_id &type, const npc_template_id &tem_id )
                      ? weight_percent * get_healthy_kcal()
                      : get_healthy_kcal() );
     starting_weapon( myclass );
-    starting_clothes( *this, myclass, identity_.male );
+    starting_clothes( *this, myclass, get_gender() );
     starting_inv( *this, myclass );
     has_new_items = true;
     apply_npc_class_traits_and_abilities( *this );
@@ -452,7 +460,7 @@ void starting_inv_ammo( npc &who, std::list<item> &res, int multiplier )
 
 void npc::starting_inv_passtime()
 {
-    static int max_time = to_days<int>( 180_days );
+    static const int max_time = to_days<int>( 180_days );
     auto found_good_item = [this]( int day ) {
         return ( ccb::sim::random::ratio( world(),  day, max_time ) ? NC_NONE_HARDENED : NC_NONE );
     };

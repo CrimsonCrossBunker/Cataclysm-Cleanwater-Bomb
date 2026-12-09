@@ -149,6 +149,32 @@ bool try_damage_bash_target( map &map_self, const tripoint_bub_ms &p, bash_param
     return true;
 }
 
+void take_down_bashed_tent( map &map_self, const tripoint_bub_ms &p,
+                          const std::pair<tripoint_bub_ms, furn_id> &tentp,
+                          const std::set<furn_id> &centers )
+{
+    const std::optional<map_furn_bash_info> &tent_bash = tentp.second.obj().bash;
+    const int rad = tent_bash ? tent_bash->collapse_radius : 0;
+    for( const tripoint_bub_ms &pt : map_self.points_in_radius( tentp.first, rad ) ) {
+        const furn_id &frn = map_self.furn( pt );
+        if( frn == furn_str_id::NULL_ID() ) {
+            continue;
+        }
+        const std::optional<map_furn_bash_info> &tent_recur_bash = frn.obj().bash;
+        if( !tent_recur_bash ) {
+            continue;
+        }
+        for( const auto &cur_id : tent_recur_bash->tent_centers ) {
+            if( centers.count( cur_id.id() ) > 0 ) {
+                map_self.spawn_items( p, item_group::items_from( tent_recur_bash->drop_group,
+                                      calendar::now( map_self.world() ) ) );
+                map_self.furn_set( pt, tent_recur_bash->furn_set );
+                break;
+            }
+        }
+    }
+}
+
 void collapse_bashed_tent( map &map_self, const tripoint_bub_ms &p, const bash_target_state &state )
 {
     // Get ids of possible centers
@@ -175,41 +201,19 @@ void collapse_bashed_tent( map &map_self, const tripoint_bub_ms &p, const bash_t
             }
         }
     }
-    // Didn't find any tent center, wreck the current tile
-    if( !tentp ) {
-        if( state.bash ) {
-            if( state.smash_ter ) {
-                ccb::domains::maps::drop_bash_results( map_self, state.terid, p );
-            } else {
-                ccb::domains::maps::drop_bash_results( map_self, state.furnid, p );
-            }
-            map_self.spawn_items( p, item_group::items_from( state.bash->drop_group,
-                                  calendar::now( map_self.world() ) ) );
-            map_self.furn_set( p, state.furn_bash.furn_set );
+    if( tentp ) {
+        take_down_bashed_tent( map_self, p, *tentp, centers );
+        return;
+    }
+    if( state.bash ) {
+        if( state.smash_ter ) {
+            ccb::domains::maps::drop_bash_results( map_self, state.terid, p );
+        } else {
+            ccb::domains::maps::drop_bash_results( map_self, state.furnid, p );
         }
-    } else {
-        // Take the tent down
-        const std::optional<map_furn_bash_info> &tent_bash = tentp->second.obj().bash;
-        const int rad = tent_bash ? tent_bash->collapse_radius : 0;
-        for( const tripoint_bub_ms &pt : map_self.points_in_radius( tentp->first, rad ) ) {
-            const furn_id &frn = map_self.furn( pt );
-            if( frn == furn_str_id::NULL_ID() ) {
-                continue;
-            }
-            const std::optional<map_furn_bash_info> &tent_recur_bash = frn.obj().bash;
-            // Check if we share a center type and thus a "tent type"
-            if( tent_recur_bash ) {
-                for( const auto &cur_id : tent_recur_bash->tent_centers ) {
-                    if( centers.count( cur_id.id() ) > 0 ) {
-                        // Found same center, wreck current tile
-                        map_self.spawn_items( p, item_group::items_from( tent_recur_bash->drop_group,
-                                              calendar::now( map_self.world() ) ) );
-                        map_self.furn_set( pt, tent_recur_bash->furn_set );
-                        break;
-                    }
-                }
-            }
-        }
+        map_self.spawn_items( p, item_group::items_from( state.bash->drop_group,
+                              calendar::now( map_self.world() ) ) );
+        map_self.furn_set( p, state.furn_bash.furn_set );
     }
 }
 
@@ -399,6 +403,9 @@ bash_params ccb::domains::maps::bash( map &map_self,  const tripoint_bub_ms &p, 
         return bsh;
     }
 
+    const ter_id old_terrain = map_self.ter( p );
+    const furn_id old_furniture = map_self.furn( p );
+    const int old_damage = ccb::domains::maps::get_map_damage( map_self, p );
     bool bashed_sealed = false;
     if( map_self.has_flag( ter_furn_flag::TFLAG_SEALED, p ) ) {
         ccb::domains::maps::bash_ter_furn( map_self,  p, bsh, repair_missing_ground );
@@ -429,6 +436,8 @@ bash_params ccb::domains::maps::bash( map &map_self,  const tripoint_bub_ms &p, 
         ccb::domains::maps::clear_original_terrain_at( map_self,  p );
     }
 
+    bsh.did_damage |= map_self.ter( p ) != old_terrain || map_self.furn( p ) != old_furniture ||
+                      ccb::domains::maps::get_map_damage( map_self, p ) != old_damage;
     return bsh;
 }
 
@@ -449,6 +458,7 @@ void ccb::domains::maps::bash_items( map &map_self,  const tripoint_bub_ms &p, b
         if( glass_portion && !bashed_item->active &&
             rng_float( map_self.world(),  0.0f, 1.0f ) < glass_fraction * 0.5f ) {
             params.did_bash = true;
+            params.did_damage = true;
             smashed_glass = true;
             for( const item *bashed_content : bashed_item->all_items_top() ) {
                 smashed_contents.emplace_back( *bashed_content );
@@ -473,9 +483,22 @@ void ccb::domains::maps::bash_vehicle( map &map_self,  const tripoint_bub_ms &p,
 {
     // Smash vehicle if present
     if( const optional_vpart_position vp = map_self.veh_at( p ) ) {
+        int hp_before = 0;
+        int parts_before = 0;
+        for( const vpart_reference &part : vp->vehicle().get_all_parts() ) {
+            hp_before += part.part().hp();
+            ++parts_before;
+        }
         for( const std::pair<const damage_type_id, int> &dam : params.strength ) {
             ccb::domains::vehicles::collision::damage( vp->vehicle(),  map_self, vp->part_index(), dam.second, dam.first );
         }
+        int hp_after = 0;
+        int parts_after = 0;
+        for( const vpart_reference &part : vp->vehicle().get_all_parts() ) {
+            hp_after += part.part().hp();
+            ++parts_after;
+        }
+        params.did_damage |= hp_after < hp_before || parts_after < parts_before;
         if( !params.silent ) {
             sounds::sound( map_self.world(), p, 18, sounds::sound_t::combat, _( "crash!" ), false,
                            "smash_success", "hit_vehicle" );
@@ -499,6 +522,7 @@ void ccb::domains::maps::bash_field( map &map_self,  const tripoint_bub_ms &p, b
         }
     }
     for( field_type_id fd : to_remove ) {
+        params.did_damage = true;
         map_self.remove_field( p, fd );
         // A zero-intensity entry remains in the field container until field
         // processing runs.  That stale entry would intercept an immediate

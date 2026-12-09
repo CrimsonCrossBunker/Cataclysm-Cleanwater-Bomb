@@ -286,7 +286,7 @@ void ccb::domains::character::pick_name( Character &char_self, bool bUseDefault 
         !options_manager::get_option<std::string>( opts, "DEF_CHAR_NAME" ).empty() && is_u ) {
         char_self.identity().name = options_manager::get_option<std::string>( opts, "DEF_CHAR_NAME" );
     } else {
-        char_self.identity().name = SNIPPET.expand( char_self.identity().male ? "<male_full_name>" :
+        char_self.identity().name = SNIPPET.expand( char_self.get_gender() ? "<male_full_name>" :
                                     "<female_full_name>", char_self.world() );
     }
 }
@@ -412,7 +412,7 @@ void Character::randomize( const bool random_scenario, bool play_now )
     reset_for_chargen();
 
     const bool gender_selection = ccb::sim::random::chance( world(),  2 );
-    identity_.male = gender_selection;
+    set_gender( gender_selection, false );
     if( world() != nullptr ) {
         world()->transient_state().chargen_outfit_gender =
             ccb::sim::random::chance( world(), 10 ) ? !gender_selection : gender_selection;
@@ -449,7 +449,7 @@ void Character::randomize( const bool random_scenario, bool play_now )
                                       world()->scenario() != nullptr ) ? world()->scenario() :
                                     scenario::generic();
     identity_.prof = scenario_from->weighted_random_profession( uses_npc_chargen_tables(), world() );
-    identity_.play_name_suffix = identity_.prof->gender_appropriate_name( identity_.male );
+    identity_.play_name_suffix = identity_.prof->gender_appropriate_name( get_gender() );
     ccb::domains::character::zero_all_skills( *this );
 
     identity_.init_age = ccb::sim::random::range( world(),  this->identity().prof->age_lower,
@@ -518,7 +518,7 @@ void ccb::domains::character::add_profession_items( Character &char_self, bool i
 
     const bool outfit_gender = char_self.world() != nullptr
                                ? char_self.world()->transient_state().chargen_outfit_gender
-                               : !char_self.identity().male ? false : true;
+                               : !char_self.get_gender() ? false : true;
     std::list<item> prof_items = char_self.identity().prof->items(
                                      outfit_gender,
                                      char_self.get_mutations(),

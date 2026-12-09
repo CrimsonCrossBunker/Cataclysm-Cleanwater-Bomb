@@ -297,7 +297,7 @@ ccb.content.define_dialogue_topic {
 
 ccb.content.define_dialogue_topic {
     id = "TALK_GODCO_Katherine_Community",
-    line = ccb.content.text("I've been a member of the New England Church Community for a quarter of a century, took part in each and every sermon and gathering they held even while I was carrying my boy Jeremiah.  Not to mention the countless times we visited those filthy homeless shelters and prisons filled with sinners.  I even met the Founder himself.  I can confidently say I'm more worthy to be here than those impostors who leech on us at this camp."),
+    line = ccb.content.text("I've been a member of the Church Community for a quarter of a century, took part in each and every sermon and gathering they held even while I was carrying my boy Jeremiah.  Not to mention the countless times we visited those filthy homeless shelters and prisons filled with sinners.  I even met the Founder himself.  I can confidently say I'm more worthy to be here than those impostors who leech on us at this camp."),
     replies = {
         { text = ccb.content.text("The Founder?"), next_topic = "TALK_GODCO_Katherine_Founder" },
         {

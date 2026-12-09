@@ -222,6 +222,8 @@ void io_item_components_and_attachments( item &it, Archive &archive, item_load_c
         return iv->id;
     };
     archive.io( "variant", rt._itype_variant, ivload, ivsave, false );
+    archive.io( "color_grading_mask", rt.color_grading_override,
+                std::optional<color_grading_mask>() );
     archive.io( "light", rt.light.luminance, nolight.luminance );
     archive.io( "light_width", rt.light.width, nolight.width );
     archive.io( "light_dir", rt.light.direction, nolight.direction );

@@ -54,7 +54,7 @@ content.add(content.Recipe {
     difficulty = 6,
 }
     :component("cotton_patchwork", 60)
-    :component("down_feather", 60000)
+    :component("down_feather", 57000)
     :requirement("sewing_standard", 12)
 )
 

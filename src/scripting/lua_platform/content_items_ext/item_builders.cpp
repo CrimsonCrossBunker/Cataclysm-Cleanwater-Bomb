@@ -79,6 +79,8 @@ void read_item_identity_and_display( const sol::table &options, item_definition_
                definition.translated_description, false );
     read_string( "symbol", definition.symbol, definition.has_symbol );
     read_string( "color", definition.color, definition.has_color );
+    definition.color_grading = color_grading_mask_from_lua(
+                                   options["color_grading_mask"], "Item color_grading_mask" );
     read_string( "category", definition.category, definition.has_category );
     read_string( "looks_like", definition.looks_like, definition.has_looks_like );
     if( const auto picture = options.get<sol::optional<std::string>>( "ascii_picture" ) ) {

@@ -59,6 +59,7 @@ void store_player_session_fields( const Character &who, JsonOut &json );
 player_id validate_restored_player_id( const JsonObject &data );
 void load_player_session_fields( Character &who, const player_id &restored_player,
                                  const JsonObject &data );
+void migrate_character_bionics( Character &who );
 
 } // namespace ccb::internal::savegame_split
 

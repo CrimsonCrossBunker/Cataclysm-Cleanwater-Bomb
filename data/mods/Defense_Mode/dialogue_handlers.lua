@@ -178,10 +178,6 @@ ccb.runtime.handler("dlg_p_defense_mode_98997d9c77a9", function(ctx)
     return (H.global_var_num("random_events_allowed") == 1)
 end)
 
-ccb.runtime.handler("dlg_a_defense_mode_cab489514716", function(ctx)
-    H.set_var("global", nil, ctx, "final_wave_defeated", 0)
-end)
-
 ccb.runtime.handler("dlg_a_defense_mode_0626ec5c1519", function(ctx)
     H.set_var("global", nil, ctx, "regular_zombies_allowed", 1)
 end)

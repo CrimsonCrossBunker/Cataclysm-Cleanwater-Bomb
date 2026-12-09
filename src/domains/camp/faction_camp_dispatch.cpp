@@ -340,13 +340,12 @@ void player_eats_meal_choice( basecamp &camp )
                                   _( "You check storage for some food, but there is nothing but dust and cobwebs…" ) );
         return;
     }
-    if( food_available <= kcal_to_eat ) {
+    if( food_available < kcal_to_eat ) {
         ccb::sim::messages::push( wr, "%s",
                                   _( "There's only one meal left.  Guess that's dinner!" ) );
         kcal_to_eat = food_available;
     }
-    nutrients dinner = camp.camp_food_supply( -kcal_to_eat );
-    camp.feed_workers( you, dinner, true );
+    camp.feed_workers( you, kcal_to_eat, true );
 }
 
 bool handle_camp_management_mission( basecamp &camp, const ui_mission_id &miss_id )

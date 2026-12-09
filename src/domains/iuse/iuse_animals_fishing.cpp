@@ -277,8 +277,12 @@ std::optional<int> iuse::fishing_rod( Character *p, item *it, const tripoint_bub
     if( p == nullptr || p->world() == nullptr ) {
         throw std::logic_error( "iuse::fishing_rod requires character with active world" );
     }
+    const item_location rod = locate_cutting_tool( *p, *it );
+    if( !rod ) {
+        return std::nullopt;
+    }
     p->add_msg_if_player( _( "You cast your line and wait to hook something…" ) );
-    p->assign_activity( fish_activity_actor( item_location( *p, it ),
+    p->assign_activity( fish_activity_actor( rod,
             ccb::domains::game::get_fishable_locations_abs( *p->world(), MAX_VIEW_DISTANCE, *found ), 5_hours ) );
     return 0;
 }

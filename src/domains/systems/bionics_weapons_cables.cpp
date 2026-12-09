@@ -250,6 +250,38 @@ ret_val<void> Character::can_deactivate_bionic( bionic &bio, bool eff_only ) con
     return ret_val<void>::make_success();
 }
 
+namespace
+{
+void announce_bionic_weapon_withdrawal( Character &who, const item &weapon )
+{
+    who.add_msg_if_player( _( "You withdraw your %s." ), weapon.tname() );
+    if( who.world() == nullptr || who.world()->active_map_context() == nullptr ||
+        who.world()->player_view() == nullptr ) {
+        return;
+    }
+    const map &here = who.world()->current_map();
+    if( who.world()->player_view()->sees( here, who.pos_bub( here ) ) ) {
+        who.add_msg_if_npc( m_info,
+                            who.get_gender() ? _( "<npcname> withdraws his %s." ) :
+                            _( "<npcname> withdraws her %s." ),
+                            weapon.tname() );
+    }
+}
+
+bool item_matches_bionic_fuel_material( const item_location &it, const material_id &mat )
+{
+    if( it->ammo_remaining() && ccb::domains::items::first_ammo( *it ).made_of( mat ) ) {
+        return true;
+    }
+    for( item *cit : it->all_items_top() ) {
+        if( cit->made_of( mat ) ) {
+            return true;
+        }
+    }
+    return false;
+}
+} // namespace
+
 bool Character::deactivate_bionic( bionic &initial_bio, bool eff_only )
 {
     const character_action_guard lifetime( *this, eff_only );
@@ -308,19 +340,7 @@ bool Character::deactivate_bionic( bionic &initial_bio, bool eff_only )
     if( bio.info().has_flag( json_flag_BIONIC_WEAPON ) ) {
         if( bio.get_uid() == get_weapon_bionic_uid() ) {
             bio.set_weapon( *get_wielded_item() );
-            add_msg_if_player( _( "You withdraw your %s." ), inventory_.weapon.tname() );
-            if( world() != nullptr && world()->active_map_context() != nullptr &&
-                world()->player_view() != nullptr ) {
-                const map &here = world()->current_map();
-                viewer &player_view = *world()->player_view();
-                if( player_view.sees( here, pos_bub( here ) ) ) {
-                    if( identity_.male ) {
-                        add_msg_if_npc( m_info, _( "<npcname> withdraws his %s." ), inventory_.weapon.tname() );
-                    } else {
-                        add_msg_if_npc( m_info, _( "<npcname> withdraws her %s." ), inventory_.weapon.tname() );
-                    }
-                }
-            }
+            announce_bionic_weapon_withdrawal( *this, inventory_.weapon );
             set_wielded_item( item() );
             body_state_.weapon_bionic_uid = 0;
             mind_.cached_info.erase( "weapon_value" );
@@ -408,17 +428,8 @@ std::vector<item *> ccb::domains::character::get_bionic_fuels( Character &char_s
             continue;
         }
         for( const material_id &mat : bio->fuel_opts ) {
-            if( it->ammo_remaining( ) && ccb::domains::items::first_ammo( *(it) ).made_of( mat ) ) {
-                // Ammo from magazines
+            if( item_matches_bionic_fuel_material( it, mat ) ) {
                 stored_fuels.emplace_back( it.get_item() );
-            } else {
-                for( item *cit : it->all_items_top() ) {
-                    // Fuel from containers
-                    if( cit->made_of( mat ) ) {
-                        stored_fuels.emplace_back( it.get_item() );
-                        break;
-                    }
-                }
             }
         }
     }

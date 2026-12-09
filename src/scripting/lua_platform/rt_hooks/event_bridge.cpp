@@ -165,6 +165,9 @@ Character *platform_event_character( const ccb::sim::WorldRuntime *world,
 
 bool platform_event_contract_exists( const std::string_view name )
 {
+    if( name == "befor_installs_cbm" || name == "character_gender_changed" ) {
+        return true;
+    }
     for( int raw = 0; raw < static_cast<int>( event_type::num_event_types ); ++raw ) {
         if( io::enum_to_string( static_cast<event_type>( raw ) ) == name ) {
             return true;
@@ -302,20 +305,21 @@ sol::table event_to_lua( runtime &owner, const cata::event &event,
     return result;
 }
 
-void dispatch_event_handler( runtime &owner, const std::string &name,
-                             const std::string &handler_id, const sol::object &payload )
+bool dispatch_event_handler( runtime &owner, const std::string &name,
+                             const std::string &handler_id, const sol::object &payload,
+                             const bool cancellable )
 {
     if( owner.callback_depth >= 16 ) {
         DebugLog( D_ERROR, D_MAIN ) << "Lua-first event recursion limit reached for '"
                                     << owner.mod_id << ':' << name << "'";
-        return;
+        return true;
     }
     const auto handler = owner.handlers.find( handler_id );
     if( handler == owner.handlers.end() ) {
         DebugLog( D_ERROR, D_MAIN ) << "Lua-first event '" << name
                                     << "' references missing handler '"
                                     << owner.mod_id << ":" << handler_id << "'";
-        return;
+        return true;
     }
     sol::protected_function callback = handler->second.callback;
     callback_scope scope( owner );
@@ -333,7 +337,21 @@ void dispatch_event_handler( runtime &owner, const std::string &name,
     const sol::protected_function_result result = callback( payload );
     if( !result.valid() ) {
         report_callback_error( owner, handler_id, result, "event " + name );
+        return true;
     }
+    if( !cancellable || result.return_count() == 0 ) {
+        return true;
+    }
+    const sol::object returned = result.get<sol::object>();
+    if( returned.get_type() == sol::type::nil ) {
+        return true;
+    }
+    if( returned.get_type() != sol::type::boolean ) {
+        DebugLog( D_ERROR, D_MAIN ) << "Lua-first event '" << owner.mod_id << ':' << name
+                                    << ':' << handler_id << "' must return boolean or nil; ignoring";
+        return true;
+    }
+    return returned.as<bool>();
 }
 
 // Own the payload reference throughout callbacks that may mutate Lua state.

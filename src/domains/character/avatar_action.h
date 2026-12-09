@@ -41,8 +41,8 @@ void swim( map &m, Character &you, const tripoint_bub_ms &p,
 bool confirm_non_hostile_melee_attack( Character &you, const monster &critter );
 void autoattack( Character &you, map &m );
 /** Whether the currently wielded weapon offers a usable mounted charge. */
-bool mounted_charge_available( const Character &you );
-void mounted_charge( Character &you );
+bool mounted_charge_available( const Character &you, bool body_charge = false );
+void mounted_charge( Character &you, bool body_charge = false );
 
 void mend( Character &you, item_location loc );
 

@@ -533,7 +533,7 @@ std::string build_host_fields_json( const ccb::sim::WorldRuntime &rt,
                                     remote_player_session &recipient, const Character &host,
                                     const tripoint_abs_ms &host_pos )
 {
-    const std::string host_male_str = host.identity().male ? "true" : "false";
+    const std::string host_male_str = host.get_gender() ? "true" : "false";
     const std::string host_appearance_json = build_host_appearance_json( host );
 
     // Host wielded weapon — typeId for legacy, full object for trade/skill checks.

@@ -42,6 +42,65 @@ static bool within_visual_range( monster *z, int max_range )
               !z->sees( here, player_character ) );
 }
 
+namespace
+{
+bool handle_photograph_badge( map &here, monster *z, const Character &player_character,
+                              const trait_id &prof, const itype_id &badge,
+                              const int depart_chance, const char *depart_msg,
+                              const char *ack_msg, const char *followup_msg,
+                              bool &action_result )
+{
+    if( !player_character.has_trait( prof ) || !player_character.is_wearing( badge ) ) {
+        return false;
+    }
+    if( depart_chance <= 1 || ccb::sim::random::chance( player_character.world(), depart_chance ) ) {
+        ccb::sim::messages::push( player_character.world(), m_info, _( depart_msg ), z->name() );
+        z->no_corpse_quiet = true;
+        z->no_extra_death_drops = true;
+        z->die( &here, nullptr );
+        action_result = false;
+        return true;
+    }
+    if( ack_msg != nullptr ) {
+        ccb::sim::messages::push( player_character.world(), m_info, _( ack_msg ), z->name() );
+    }
+    if( followup_msg != nullptr ) {
+        ccb::sim::messages::push( player_character.world(), m_info, _( followup_msg ) );
+    }
+    action_result = true;
+    return true;
+}
+
+bool check_photograph_badges( map &here, monster *z, const Character &pc, bool &action_result )
+{
+    if( handle_photograph_badge( here, z, pc, trait_PROF_POLICE, itype_badge_deputy, 3,
+                                 "The %s flashes a LED and departs.  Human officer on scene.",
+                                 "The %s acknowledges you as an officer responding, but hangs around to watch.",
+                                 "Probably some now-obsolete Internal Affairs subroutine…",
+                                 action_result ) ) {
+        return true;
+    }
+    if( handle_photograph_badge( here, z, pc, trait_PROF_PD_DET, itype_badge_detective, 4,
+                                 "The %s flashes a LED and departs.  Human officer on scene.",
+                                 "The %s acknowledges you as an officer responding, but hangs around to watch.",
+                                 "Ops used to do that in case you needed backup…",
+                                 action_result ) ) {
+        return true;
+    }
+    if( !pc.has_trait( trait_PROF_PD_DET ) &&
+        handle_photograph_badge( here, z, pc, trait_PROF_SWAT, itype_badge_swat, 3,
+                                 "The %s flashes a LED and departs.  SWAT's working the area.",
+                                 "The %s acknowledges you as SWAT onsite, but hangs around to watch.",
+                                 "Probably some now-obsolete Internal Affairs subroutine…",
+                                 action_result ) ) {
+        return true;
+    }
+    return handle_photograph_badge( here, z, pc, trait_PROF_FED, itype_badge_marshal, 1,
+                                    "The %s flashes a LED and departs.  The Feds got this.",
+                                    nullptr, nullptr, action_result );
+}
+} // namespace
+
 bool mattack::photograph( monster *z )
 {
     map &here = target_map( z );
@@ -54,83 +113,9 @@ bool mattack::photograph( monster *z )
     cata_assert( rt != nullptr && rt->primary_character() != nullptr );
     Character &player_character = rt->player();
     const item_location weapon = player_character.get_wielded_item();
-    // Badges should NOT be swappable between roles.
-    // Hence separate checking.
-    // If you are in fact listed as a police officer
-    if( player_character.has_trait( trait_PROF_POLICE ) ) {
-        // And you're wearing your badge
-        if( player_character.is_wearing( itype_badge_deputy ) ) {
-            if( ccb::sim::random::chance( player_character.world(),  3 ) ) {
-                ccb::sim::messages::push( player_character.world(),  m_info,
-                                          _( "The %s flashes a LED and departs.  Human officer on scene." ),
-                                          z->name() );
-                z->no_corpse_quiet = true;
-                z->no_extra_death_drops = true;
-                z->die( &here, nullptr );
-                return false;
-            } else {
-                ccb::sim::messages::push( player_character.world(),  m_info,
-                                          _( "The %s acknowledges you as an officer responding, but hangs around to watch." ),
-                                          z->name() );
-                ccb::sim::messages::push( player_character.world(),  m_info,
-                                          _( "Probably some now-obsolete Internal Affairs subroutine…" ) );
-                return true;
-            }
-        }
-    }
-
-    if( player_character.has_trait( trait_PROF_PD_DET ) ) {
-        // And you have your shield on
-        if( player_character.is_wearing( itype_badge_detective ) ) {
-            if( ccb::sim::random::chance( player_character.world(),  4 ) ) {
-                ccb::sim::messages::push( player_character.world(),  m_info,
-                                          _( "The %s flashes a LED and departs.  Human officer on scene." ),
-                                          z->name() );
-                z->no_corpse_quiet = true;
-                z->no_extra_death_drops = true;
-                z->die( &here, nullptr );
-                return false;
-            } else {
-                ccb::sim::messages::push( player_character.world(),  m_info,
-                                          _( "The %s acknowledges you as an officer responding, but hangs around to watch." ),
-                                          z->name() );
-                ccb::sim::messages::push( player_character.world(),  m_info,
-                                          _( "Ops used to do that in case you needed backup…" ) );
-                return true;
-            }
-        }
-    } else if( player_character.has_trait( trait_PROF_SWAT ) ) {
-        // And you're wearing your badge
-        if( player_character.is_wearing( itype_badge_swat ) ) {
-            if( ccb::sim::random::chance( player_character.world(),  3 ) ) {
-                ccb::sim::messages::push( player_character.world(),  m_info,
-                                          _( "The %s flashes a LED and departs.  SWAT's working the area." ),
-                                          z->name() );
-                z->no_corpse_quiet = true;
-                z->no_extra_death_drops = true;
-                z->die( &here, nullptr );
-                return false;
-            } else {
-                ccb::sim::messages::push( player_character.world(),  m_info,
-                                          _( "The %s acknowledges you as SWAT onsite, but hangs around to watch." ),
-                                          z->name() );
-                ccb::sim::messages::push( player_character.world(),  m_info,
-                                          _( "Probably some now-obsolete Internal Affairs subroutine…" ) );
-                return true;
-            }
-        }
-    }
-
-    if( player_character.has_trait( trait_PROF_FED ) ) {
-        // And you're wearing your badge
-        if( player_character.is_wearing( itype_badge_marshal ) ) {
-            ccb::sim::messages::push( player_character.world(),  m_info,
-                                      _( "The %s flashes a LED and departs.  The Feds got this." ), z->name() );
-            z->no_corpse_quiet = true;
-            z->no_extra_death_drops = true;
-            z->die( &here, nullptr );
-            return false;
-        }
+    bool badge_result = false;
+    if( check_photograph_badges( here, z, player_character, badge_result ) ) {
+        return badge_result;
     }
 
     if( z->friendly || ( weapon && weapon->typeId() == itype_e_handcuffs ) ) {
@@ -144,13 +129,10 @@ bool mattack::photograph( monster *z )
     // TODO: Make the player known to the faction
     std::string msg;
     if( ccb::sim::random::chance( player_character.world(),  6 ) ) {
-        if( player_character.identity().male ) {
-            msg = SNIPPET.expand( _( "a robotic voice boom, \"Citizen <male_full_name>!\"" ),
-                                  player_character.world() );
-        } else {
-            msg = SNIPPET.expand( _( "a robotic voice boom, \"Citizen <female_full_name>!\"" ),
-                                  player_character.world() );
-        }
+        msg = SNIPPET.expand( player_character.get_gender()
+                              ? _( "a robotic voice boom, \"Citizen <male_full_name>!\"" )
+                              : _( "a robotic voice boom, \"Citizen <female_full_name>!\"" ),
+                              player_character.world() );
     } else if( ccb::sim::random::chance( player_character.world(),  3 ) ) {
         msg = string_format( _( "a robotic voice boom, \"Citizen %s!\"" ), player_character.identity().name );
     } else {

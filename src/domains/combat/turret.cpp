@@ -52,8 +52,6 @@ map &turret_runtime_map( const vehicle *veh )
 
 } // namespace
 
-static const ammo_effect_str_id ammo_effect_BOUNCE( "BOUNCE" );
-
 static const efftype_id effect_on_roof( "on_roof" );
 
 static const itype_id fuel_type_battery( "battery" );
@@ -170,6 +168,52 @@ itype_id turret_data::ammo_current() const
     return opts.empty() ? itype_id::NULL_ID() : *opts.begin();
 }
 
+namespace
+{
+void collect_magazine_tank_ammo( const vehicle &veh, const pocket_data &pdat,
+                                 std::set<itype_id> &opts )
+{
+    for( const std::pair<const ammotype, int> &ar : pdat.ammo_restriction ) {
+        for( const vpart_reference &tvp :
+             veh.get_avail_parts( vpart_bitflags::VPFLAG_FLUIDTANK ) ) {
+            const itype_id &tank_ammo = tvp.part().ammo_current();
+            if( !tank_ammo.is_null() && tank_ammo->ammo && tank_ammo->ammo->type == ar.first ) {
+                opts.insert( tank_ammo );
+            }
+        }
+    }
+}
+
+void collect_firing_req_ammo_options( const vehicle &veh, const item &gun,
+                                      std::set<itype_id> &opts )
+{
+    // TODO(multimag): base itype firing_requirements only; gunmod-owned
+    // modes (mode_firing_requirements) are not resolved for turrets.
+    const std::vector<pocket_consumption_entry> *entries =
+        gun.type->firing_requirements.for_mode( ccb::domains::items::gun_get_mode_id( gun ) );
+    if( entries == nullptr ) {
+        return;
+    }
+    for( const pocket_consumption_entry &pce : *entries ) {
+        const item_pocket *pkt = ccb::domains::items::pocket_by_id( gun, pce.pocket );
+        const pocket_data *pdat = pkt != nullptr ? pkt->get_pocket_data() : nullptr;
+        if( pdat == nullptr || ccb::domains::items::pocket_accepts_battery( gun, pkt ) ) {
+            continue;
+        }
+        if( pdat->type == pocket_type::MAGAZINE ) {
+            collect_magazine_tank_ammo( veh, *pdat, opts );
+        } else if( pdat->type == pocket_type::MAGAZINE_WELL ) {
+            const itype_id loaded = ccb::domains::items::ammo_data( gun )
+                                    ? ccb::domains::items::ammo_data( gun )->get_id()
+                                    : itype_id::NULL_ID();
+            if( !loaded.is_null() ) {
+                opts.insert( loaded );
+            }
+        }
+    }
+}
+} // namespace
+
 std::set<itype_id> turret_data::ammo_options() const
 {
     std::set<itype_id> opts;
@@ -180,46 +224,7 @@ std::set<itype_id> turret_data::ammo_options() const
 
     if( ccb::domains::items::uses_firing_requirements( part->base ) ) {
         // Battery pockets are not user-selectable and never enumerated.
-        const item &gun = part->base;
-        // TODO(multimag): base itype firing_requirements only; gunmod-owned
-        // modes (mode_firing_requirements) are not resolved for turrets.
-        const std::vector<pocket_consumption_entry> *entries =
-            gun.type->firing_requirements.for_mode( ccb::domains::items::gun_get_mode_id( gun ) );
-        if( entries == nullptr ) {
-            return opts;
-        }
-        for( const pocket_consumption_entry &pce : *entries ) {
-            const item_pocket *pkt = ccb::domains::items::pocket_by_id( gun,  pce.pocket );
-            if( pkt == nullptr ) {
-                continue;
-            }
-            const pocket_data *pdat = pkt->get_pocket_data();
-            if( pdat == nullptr ) {
-                continue;
-            }
-            if( ccb::domains::items::pocket_accepts_battery( gun,  pkt ) ) {
-                continue;
-            }
-            if( pdat->type == pocket_type::MAGAZINE ) {
-                for( const std::pair<const ammotype, int> &ar : pdat->ammo_restriction ) {
-                    for( const vpart_reference &tvp :
-                         veh->get_avail_parts( vpart_bitflags::VPFLAG_FLUIDTANK ) ) {
-                        const itype_id &tank_ammo = tvp.part().ammo_current();
-                        if( tank_ammo.is_null() || !tank_ammo->ammo ) {
-                            continue;
-                        }
-                        if( tank_ammo->ammo->type == ar.first ) {
-                            opts.insert( tank_ammo );
-                        }
-                    }
-                }
-            } else if( pdat->type == pocket_type::MAGAZINE_WELL ) {
-                const itype_id loaded = ccb::domains::items::ammo_data( gun ) ? ccb::domains::items::ammo_data( gun )->get_id() : itype_id::NULL_ID();
-                if( !loaded.is_null() ) {
-                    opts.insert( loaded );
-                }
-            }
-        }
+        collect_firing_req_ammo_options( *veh, part->base, opts );
         return opts;
     }
 
@@ -229,7 +234,7 @@ std::set<itype_id> turret_data::ammo_options() const
         }
 
     } else {
-        for( const auto &e : veh->fuels_left( ) ) {
+        for( const auto &e : veh->fuels_left() ) {
             const itype *fuel = item::find_type( e.first );
             if( fuel->ammo && part->base.ammo_types().count( fuel->ammo->type ) &&
                 e.second >= ccb::domains::items::ammo_required( part->base ) ) {
@@ -551,11 +556,12 @@ int turret_data::fire( Character &c, map *here, const tripoint_bub_ms &target,
     }
 
     prepare_fire( c, limit );
-    if( sweep && automatic ) {
+    if( automatic && mode.full_auto() ) {
         mode.start_firing( now );
     }
-    const int shots = sweep ? ccb::domains::character::fire_gun_sweep( c,  *here, *sweep, mode, limit, automatic ) :
-                      c.fire_gun( *here, target, mode );
+    const int shots = sweep ? ccb::domains::character::fire_gun_sweep( c, *here, *sweep, mode, limit, automatic ) :
+                      c.fire_gun( *here, target, mode, item_location(),
+                                  automatic && mode.full_auto() ? short_firearm_burst_rounds : 0 );
     post_fire( here, c, shots );
     return shots;
 }
@@ -690,7 +696,6 @@ int ccb::domains::vehicles::interaction::automatic_fire_turret( vehicle &veh_sel
     const bool u_hear = player_character != nullptr && !player_character->is_deaf();
     // The current target of the turret.
     auto &target = pt.target;
-    const bool automatic_target = target.first == target.second;
     if( target.first == target.second ) {
         // Manual target not set, find one automatically.
         // BEWARE: Calling turret_data.fire on tripoint min coordinates starts a crash
@@ -740,13 +745,7 @@ int ccb::domains::vehicles::interaction::automatic_fire_turret( vehicle &veh_sel
     tripoint_bub_ms targ( here.get_bub( target.second ) );
     pt.reset_target( here.get_abs( pos ) );
 
-    const gun_mode mode = ccb::domains::items::gun_current_mode( *( gun.base() ) );
-    const auto sweep = automatic_target && mode && mode.full_auto() && area == 0 &&
-                       !gun.ammo_effects().count( ammo_effect_BOUNCE )
-                       ? find_firearm_sweep( cpu, here, targ, gun.range(), mode.rpm,
-                               mode.shots_available( calendar::now( here.world() != nullptr ? here.world() : veh_self.world() ) ) )
-                       : std::nullopt;
-    shots = gun.fire( cpu, &here, targ, sweep ? &*sweep : nullptr, true );
+    shots = gun.fire( cpu, &here, targ, nullptr, true );
 
     if( shots && u_see ) {
         add_msg_if_player_sees( here.world() != nullptr ? here.world() : veh_self.world(),

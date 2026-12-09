@@ -4,6 +4,11 @@
 
 #include <cstring>
 
+namespace
+{
+uint64_t cache_generation_last = 0;
+} // namespace
+
 level_cache::level_cache()
 {
     clear();
@@ -11,8 +16,7 @@ level_cache::level_cache()
 
 uint64_t next_cache_generation()
 {
-    static uint64_t last = 0;
-    return ++last;
+    return ++cache_generation_last;
 }
 
 void level_cache::clear()
@@ -33,6 +37,7 @@ void level_cache::clear()
     vision_transparency_low_profile = false;
     outside_cache_dirty = true;
     floor_cache_dirty = false;
+    vehicle_overlay_dirty = true;
     seen_cache_dirty = false;
     lightmap_dirty = true;
     has_colored_lights = false;

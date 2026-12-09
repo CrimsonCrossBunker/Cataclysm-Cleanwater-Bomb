@@ -55,39 +55,57 @@ static const mongroup_id GROUP_ZOMBIE_HORDE( "GROUP_ZOMBIE_HORDE" );
 static const oter_str_id oter_omt_obsolete( "omt_obsolete" );
 static const string_id<overmap_connection> overmap_connection_local_road( "local_road" );
 
+namespace
+{
+
+void load_mongroup_tripoint( overmap &om, mongroup &new_group, const JsonValue &tripoint_json,
+                             const bool reset_target,
+                             const std::function<void( const tripoint_om_sm &, const mtype_id &, int )> &spawn_fn,
+                             const std::function<void( const tripoint_om_sm &, std::vector<monster> & )> &spawn_mon_fn,
+                             const std::function<void( const mongroup & )> &add_fn )
+{
+    tripoint_om_sm temp;
+    temp.deserialize( tripoint_json );
+    new_group.abs_pos = project_combine( om.pos(), temp );
+    if( reset_target ) { // Remove after 0.I
+        new_group.set_target( new_group.abs_pos.xy() );
+    }
+    if( !new_group.horde ) {
+        add_fn( new_group );
+        return;
+    }
+    if( !new_group.monsters.empty() ) {
+        spawn_mon_fn( temp, new_group.monsters );
+        return;
+    }
+    if( new_group.type == GROUP_ZOMBIE ) {
+        new_group.type = GROUP_ZOMBIE_HORDE;
+    }
+    spawn_fn( temp, new_group.type, new_group.population );
+}
+
+} // namespace
+
 void overmap::load_monster_groups( const JsonArray &jsin )
 {
+    const auto spawn_group = [this]( const tripoint_om_sm & p, const mongroup_id & type, int count ) {
+        spawn_mongroup( p, type, count );
+    };
+    const auto spawn_mons = [this]( const tripoint_om_sm & p, std::vector<monster> &monsters ) {
+        spawn_monsters( p, monsters );
+    };
+    const auto add_group = [this]( const mongroup & group ) {
+        add_mon_group( group );
+    };
     for( JsonArray mongroup_with_tripoints : jsin ) {
         mongroup new_group;
         new_group.deserialize( mongroup_with_tripoints.next_object() );
-        bool reset_target = false;
-        if( new_group.target ==  point_abs_sm() ) { // Remove after 0.I
-            reset_target = true;
-        }
-
+        const bool reset_target = new_group.target == point_abs_sm(); // Remove after 0.I
         JsonArray tripoints_json = mongroup_with_tripoints.next_array();
-        tripoint_om_sm temp;
         for( JsonValue tripoint_json : tripoints_json ) {
-            temp.deserialize( tripoint_json );
-            new_group.abs_pos = project_combine( pos(), temp );
-            if( reset_target ) { // Remove after 0.I
-                new_group.set_target( new_group.abs_pos.xy() );
-            }
-            if( new_group.horde ) {
-                // Migrate "horde" type monster groups to new horde map.
-                if( !new_group.monsters.empty() ) {
-                    spawn_monsters( temp, new_group.monsters );
-                } else {
-                    if( new_group.type == GROUP_ZOMBIE ) {
-                        new_group.type = GROUP_ZOMBIE_HORDE;
-                    }
-                    spawn_mongroup( temp, new_group.type, new_group.population );
-                }
-            } else {
-                add_mon_group( new_group );
-            }
+            load_mongroup_tripoint( *this, new_group, tripoint_json, reset_target,
+                                    spawn_group, spawn_mons, add_group );
         }
-
         if( mongroup_with_tripoints.has_more() ) {
             mongroup_with_tripoints.throw_error( 2, "Unexpected value for mongroups json" );
         }
@@ -396,6 +414,28 @@ void unserialize_overmap_scents( const JsonArray &scents_json,
     }
 }
 
+void record_special_placement_points(
+    const JsonArray &points_json, const overmap_special_id &s, const bool is_safe_zone,
+    std::unordered_map<tripoint_om_omt, overmap_special_id> &overmap_special_placements,
+    std::unordered_set<tripoint_om_omt> &safe_at_worldgen )
+{
+    for( JsonObject point_json : points_json ) {
+        for( JsonMember point_member : point_json ) {
+            if( point_member.name() != "p" ) {
+                continue;
+            }
+            tripoint_om_omt p;
+            point_member.read( p );
+            if( !s.is_null() ) {
+                overmap_special_placements[p] = s;
+                if( is_safe_zone ) {
+                    safe_at_worldgen.emplace( p );
+                }
+            }
+        }
+    }
+}
+
 void unserialize_overmap_special_placements(
     const JsonArray &special_placements_json,
     std::unordered_map<tripoint_om_omt, overmap_special_id> &overmap_special_placements,
@@ -411,30 +451,14 @@ void unserialize_overmap_special_placements(
                 is_safe_zone = s->has_flag( "SAFE_AT_WORLDGEN" );
             }
         }
-        for( JsonMember special_placement_member : special_placement_json ) {
-            if( special_placement_member.name() == "placements" ) {
-                JsonArray placements_json = special_placement_member;
-                for( JsonObject placement_json : placements_json ) {
-                    for( JsonMember placement_member : placement_json ) {
-                        if( placement_member.name() == "points" ) {
-                            JsonArray points_json = placement_member;
-                            for( JsonObject point_json : points_json ) {
-                                tripoint_om_omt p;
-                                for( JsonMember point_member : point_json ) {
-                                    if( point_member.name() == "p" ) {
-                                        point_member.read( p );
-                                        if( !s.is_null() ) {
-                                            overmap_special_placements[p] = s;
-                                            if( is_safe_zone ) {
-                                                safe_at_worldgen.emplace( p );
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
+        if( !special_placement_json.has_array( "placements" ) ) {
+            continue;
+        }
+        for( JsonObject placement_json : special_placement_json.get_array( "placements" ) ) {
+            if( placement_json.has_array( "points" ) ) {
+                record_special_placement_points(
+                    placement_json.get_array( "points" ), s, is_safe_zone,
+                    overmap_special_placements, safe_at_worldgen );
             }
         }
     }
@@ -503,6 +527,7 @@ void overmap::unserialize( const JsonObject &jsobj )
     unserialize_overmap_arg_tables( jsobj, mapgen_arg_storage, mapgen_args_index,
                                     omt_stack_arguments_map, pp_decision_storage,
                                     pp_decisions_index );
+    riot_damage.clear();
     std::vector<tripoint_abs_omt> camps_to_place;
     // Extract layers first so predecessor deduplication can happen.
     if( jsobj.has_member( "layers" ) ) {
@@ -592,6 +617,8 @@ void overmap::unserialize( const JsonObject &jsobj )
             }
         } else if( name == "predecessors" ) {
             unserialize_overmap_predecessors( *this, om_member, layer, predecessors_ );
+        } else if( name == "riot_damage" ) {
+            om_member.read( riot_damage );
         }
     }
     migrate_camps( camps_to_place );

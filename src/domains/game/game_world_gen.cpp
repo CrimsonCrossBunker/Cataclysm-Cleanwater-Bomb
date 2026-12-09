@@ -295,6 +295,35 @@ void spawn_starting_monsters( ccb::sim::WorldRuntime &wr, map &here,
     }
 }
 
+namespace
+{
+void place_heli_crash_start( ccb::sim::SimWorld &world, map &here, const start_location &start_loc )
+{
+    start_loc.handle_heli_crash( world.u );
+    for( wrapped_vehicle &v : here.get_vehicles() ) {
+        if( v.v->type.str().find( "helicopter" ) == std::string::npos ) {
+            continue;
+        }
+        bool placed = false;
+        for( const vpart_reference &vp : v.v->get_any_parts( VPFLAG_CONTROLS ) ) {
+            world.u.setpos( vp.pos_abs() );
+            for( const int sp : v.v->parts_at_relative( vp.mount_pos3(), true ) ) {
+                vpart_reference( *v.v, sp ).items().clear();
+            }
+            if( auto mons = world.critter_tracker->find( world.u.pos_abs() ) ) {
+                world.critter_tracker->remove( *mons );
+            }
+            placed = true;
+            break;
+        }
+        if( placed ) {
+            v.v->name = "Bird Wreckage";
+            break;
+        }
+    }
+}
+} // namespace
+
 void apply_starting_scenario_world_effects( ccb::sim::WorldRuntime &wr, map &here,
         const start_location &start_loc, const tripoint_abs_omt &omtstart )
 {
@@ -303,35 +332,7 @@ void apply_starting_scenario_world_effects( ccb::sim::WorldRuntime &wr, map &her
         start_loc.burn( &wr, omtstart, 3, 3 );
     }
     if( world.scen->has_flag( "HELI_CRASH" ) ) {
-        start_loc.handle_heli_crash( world.u );
-        bool success = false;
-        for( wrapped_vehicle v : here.get_vehicles() ) {
-            std::string name = v.v->type.str();
-            std::string search = std::string( "helicopter" );
-            if( name.find( search ) != std::string::npos ) {
-                for( const vpart_reference &vp : v.v->get_any_parts( VPFLAG_CONTROLS ) ) {
-                    const tripoint_abs_ms pos = vp.pos_abs();
-                    world.u.setpos( pos );
-
-                    // Delete the items that would have spawned here from a "corpse"
-                    for( const int sp : v.v->parts_at_relative( vp.mount_pos3(), true ) ) {
-                        vpart_reference( *v.v, sp ).items().clear();
-                    }
-
-                    auto mons = world.critter_tracker->find( world.u.pos_abs() );
-                    if( mons != nullptr ) {
-                        world.critter_tracker->remove( *mons );
-                    }
-
-                    success = true;
-                    break;
-                }
-                if( success ) {
-                    v.v->name = "Bird Wreckage";
-                    break;
-                }
-            }
-        }
+        place_heli_crash_start( world, here, start_loc );
     }
     if( world.scen->has_flag( "BORDERED" ) ) {
         const point_abs_omt p_player = world.u.pos_abs_omt().xy();
@@ -459,7 +460,9 @@ bool start_game( ccb::sim::WorldRuntime &wr )
     ccb::sim::prompts::ScopedGameplayWorldGenWait world_gen_wait(
         _( "Please wait as we build your world" ) );
 
-    load_master( wr );
+    if( !load_master( wr ) ) {
+        return false;
+    }
     if( north_america::offer_starting_city( &wr ) ) {
         sw.north_america_world = true;
     }

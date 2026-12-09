@@ -314,7 +314,7 @@ void knockback_monster( ccb::sim::WorldRuntime &wr, map &here, creature_tracker 
                 ccb::sim::messages::push( here.world(),  _( "%s collided with something else and sent it flying!" ),
                                           targ->name() );
             } else if( npc *const guy = creatures.creature_at<npc>( traj.front() ) ) {
-                ccb::sim::messages::push( ( guy != nullptr ? guy->world() : nullptr ),  guy->identity().male ?
+                ccb::sim::messages::push( ( guy != nullptr ? guy->world() : nullptr ), guy->get_gender() ?
                          _( "%s collided with someone else and sent him flying!" ) :
                          _( "%s collided with someone else and sent her flying!" ), targ->name() );
             } else if( pos == traj.front() ) {
@@ -377,7 +377,7 @@ void knockback_npc( ccb::sim::WorldRuntime &wr, map &here, creature_tracker &cre
                 ccb::sim::messages::push( here.world(),  _( "%s collided with something else and sent it flying!" ),
                                           targ->get_name() );
             } else if( npc *const guy = creatures.creature_at<npc>( traj_front ) ) {
-                ccb::sim::messages::push( ( guy != nullptr ? guy->world() : nullptr ),  guy->identity().male ?
+                ccb::sim::messages::push( ( guy != nullptr ? guy->world() : nullptr ), guy->get_gender() ?
                          _( "%s collided with someone else and sent him flying!" ) :
                          _( "%s collided with someone else and sent her flying!" ), targ->get_name() );
             } else if( pos.x() == traj_front.x() && pos.y() == traj_front.y() &&
@@ -427,7 +427,7 @@ void knockback_player( ccb::sim::WorldRuntime &wr, map &here, creature_tracker &
             if( creatures.creature_at<monster>( traj.front() ) ) {
                 ccb::sim::messages::push( here.world(),  _( "You collided with something and sent it flying!" ) );
             } else if( npc *const guy = creatures.creature_at<npc>( traj.front() ) ) {
-                ccb::sim::messages::push( ( guy != nullptr ? guy->world() : nullptr ),  guy->identity().male ?
+                ccb::sim::messages::push( ( guy != nullptr ? guy->world() : nullptr ), guy->get_gender() ?
                          _( "You collided with someone and sent him flying!" ) :
                          _( "You collided with someone and sent her flying!" ) );
             }

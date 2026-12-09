@@ -722,6 +722,7 @@ local ModDefinition = {}
 ---@field description? string|LocalizedText Player-facing description; plural text is rejected.
 ---@field symbol? string Map symbol; defaults to `?`.
 ---@field color? string Native color id.
+---@field color_grading_mask? CcbColorGradingMask Omit to inherit from `copy_from`; `{}` sets an identity mask.
 ---@field category? string Native item-category id.
 ---@field looks_like? string Tileset key used for presentation fallback; need not identify a registered item.
 ---@field ascii_picture? string Native ASCII art id for the item.
@@ -2731,6 +2732,7 @@ function BodyGraphDefinition:part(symbol, options) end
 ---@field description? string|LocalizedText Player-facing description.
 ---@field symbol? string Exactly one display-cell glyph.
 ---@field color? string Native color name.
+---@field color_grading_mask? CcbColorGradingMask Default sprite mask for instances of this monster type.
 ---@field looks_like? string Tileset fallback id.
 ---@field body_type? string Native visual body-type tag.
 ---@field default_faction? string Existing or same-transaction MonsterFaction id. Omit to inherit the parent's faction.
@@ -4206,11 +4208,16 @@ function ConstructionDefinition:post_flag(flag_id) end
 ---@field destroy_damage integer[] Inclusive damage thresholds for destroying the terrain.
 ---@field no_laser_destroy? boolean Whether a laser is prevented from destroying the terrain.
 
+---@class CcbMapColorGradingMask
+---@field color? string|integer[] Opaque hex/named RGB color or dense three-channel RGB array (0..255); random selectors and console color names are rejected.
+---@field intensity? number Finite 0..1 recoloring strength; defaults to 1. Terrain and furniture do not support sprite opacity changes.
+
 ---@class FurnitureDefinitionOptions
 ---@field id string Stable furniture id.
 ---@field name string|LocalizedText Player-facing furniture name.
 ---@field description? string|LocalizedText Furniture description.
 ---@field color string Native color name.
+---@field color_grading_mask? CcbMapColorGradingMask Type-level sprite recoloring; omitted or nil means no grading in this complete definition.
 ---@field symbol string Single map symbol character.
 ---@field looks_like? string Native tileset fallback furniture id.
 ---@field coverage? integer Native signed-int concealment coverage.
@@ -4249,6 +4256,7 @@ function FurnitureDefinition:on_examine(handler_id) end
 ---@field name? string|LocalizedText Player-facing terrain name. Required without copy_from.
 ---@field description? string|LocalizedText Terrain description.
 ---@field color? string Native color name. Required without copy_from.
+---@field color_grading_mask? CcbMapColorGradingMask Type-level sprite recoloring; omitted or nil means no grading in this complete definition.
 ---@field symbol? string Single map symbol character. Required without copy_from.
 ---@field looks_like? string Native tileset fallback id; defaults to the parent id when inherited.
 ---@field move_cost? integer Non-negative move cost modifier.
@@ -12035,6 +12043,34 @@ function CcbPlatformContent.edit_forest_biome_mapgen(id) end
 ---@field actors table<string, CcbDialogueParticipant|CcbDetachedDialogueParticipant>
 ---@field participants { speaker?: CcbNativeEventCreature, interlocutor?: CcbNativeEventCreature }
 
+---@class CcbPlatformBeforInstallsCbmData
+---@field character integer Patient character id.
+---@field installer integer Installer character id.
+---@field bionic string Bionic id being considered for installation.
+---@field autodoc boolean Whether this is an autodoc installation.
+
+---@class CcbPlatformBeforInstallsCbmActors
+---@field character GameHandle Patient Character.
+---@field installer GameHandle Installer Character; may be the same as the patient.
+
+---@class CcbPlatformBeforInstallsCbmEvent: CcbPlatformNativeEvent
+---@field type 'befor_installs_cbm' Lua-only synchronous installation permission request.
+---@field data CcbPlatformBeforInstallsCbmData
+---@field actors CcbPlatformBeforInstallsCbmActors
+
+---@class CcbPlatformCharacterGenderChangedData
+---@field character integer Character id.
+---@field old_male boolean Gender before the change.
+---@field new_male boolean Gender after the change.
+
+---@class CcbPlatformCharacterGenderChangedActors
+---@field character GameHandle Character whose gender changed.
+
+---@class CcbPlatformCharacterGenderChangedEvent: CcbPlatformNativeEvent
+---@field type 'character_gender_changed'
+---@field data CcbPlatformCharacterGenderChangedData
+---@field actors CcbPlatformCharacterGenderChangedActors
+
 ---@class CcbNativeEventCreature
 ---@field kind 'avatar'|'npc'|'monster'|'creature'
 ---@field dead boolean Native death state captured for this event.
@@ -12169,7 +12205,17 @@ function CcbPlatformRuntime.character_recurring(effect_handler, interval_handler
 ---`character_conditions_changed` runs after native trait or bionic changes.
 ---`avatar_death` receives PlatformAvatarDeathPayload after rescue hooks, before
 ---messages are disabled. It runs once before the death camera, with no live actor handle.
----@param event_name string `world_ready`, `before_save`, `after_save`, `shutdown`, `character_ready`, `character_conditions_changed`, `avatar_death`, or `game:<event>`.
+---`game:befor_installs_cbm` receives CcbPlatformBeforInstallsCbmEvent before
+---installation costs or surgery. Returning false cancels the attempt; true, nil,
+---or no return allows native checks to continue. The first false stops dispatch.
+---Errors and invalid return types are logged and ignored. Other event returns
+---are ignored. The permission is not rechecked during an ongoing operation.
+---`game:character_gender_changed` receives CcbPlatformCharacterGenderChangedEvent
+---synchronously after a net gender change. Handler returns cannot cancel the
+---change or stop other observers. Construction, loading, character creation,
+---and initial multiplayer snapshots do not notify. Later local replica changes
+---notify locally; this subscription does not itself transmit network events.
+---@param event_name string `world_ready`, `before_save`, `after_save`, `shutdown`, `character_ready`, `character_conditions_changed`, `avatar_death`, `game:befor_installs_cbm`, `game:character_gender_changed`, or `game:<event>`.
 ---@param handler_id string
 function CcbPlatformRuntime.on(event_name, handler_id) end
 
@@ -14142,6 +14188,30 @@ function CcbCharactersApi.random_body_part(character, main_parts_only) end
 ---@return CcbResult result `value` is the current integer score; unavailable/stale handles return an error.
 function CcbCharactersApi.intimidation(character) end
 
+---@alias CcbCharacterGender 'male'|'female'
+
+---@class CcbCharacterGenderResult: CcbResult
+---@field value? CcbCharacterGender
+
+---@class CcbCharacterSetGenderValue
+---@field gender CcbCharacterGender Gender after synchronous observers finish.
+---@field changed boolean Whether the requested write changed the previous value.
+
+---@class CcbCharacterSetGenderResult: CcbResult
+---@field value? CcbCharacterSetGenderValue
+
+---Read the exact live Character's gender.
+---@param character GameHandle
+---@return CcbCharacterGenderResult
+function CcbCharactersApi.get_gender(character) end
+
+---Set the exact live Character's gender and notify on changes only.
+---Returns a handle error if an observer removes or invalidates the Character.
+---@param character GameHandle
+---@param gender CcbCharacterGender Only 'male' and 'female' are accepted.
+---@return CcbCharacterSetGenderResult
+function CcbCharactersApi.set_gender(character, gender) end
+
 ---@param character GameHandle Exact live Character handle; subtype and lifecycle are checked before access.
 ---@param body_part_limit? integer
 ---@return CcbResult result `value` is a detached CcbCharacterSnapshot.
@@ -16062,6 +16132,11 @@ function CcbItemCategoriesApi.set_spawn_rate(id, rate) end
 ---@return CcbResult result `value` is a CcbItemCategorySpawnRateBatchResult.
 function CcbItemCategoriesApi.set_spawn_rates(updates) end
 
+---@class CcbColorGradingMask
+---@field color? string|integer[] Opaque hex/named RGB color or dense three-channel RGB array (0..255); random selectors and console color names are rejected. Reads return hex.
+---@field intensity? number Finite 0..1 blend with the vehicle-paint recoloring result; defaults to 1.
+---@field opacity? number Finite 0..1 multiplier of the source sprite alpha; defaults to 1.
+
 ---@class CcbItemsApi
 local CcbItemsApi = {}
 
@@ -16087,8 +16162,15 @@ function CcbItemsApi.page(holder, options, continuation) end
 function CcbItemsApi.on_map(center, minimum, maximum) end
 ---@param handle GameHandle Exact live item handle.
 ---@param relation_limit? integer
----@return CcbResult result `value` is a detached bounded item snapshot.
+---@return CcbResult result `value` is a detached bounded item snapshot, including optional effective `color_grading_mask` (CcbColorGradingMask).
 function CcbItemsApi.snapshot(handle, relation_limit) end
+---@param handle GameHandle Exact live item handle.
+---@return CcbResult result `value` is the effective CcbColorGradingMask or nil.
+function CcbItemsApi.get_color_grading_mask(handle) end
+---@param handle GameHandle Exact live item handle.
+---@param mask? CcbColorGradingMask Nil restores the type default; an empty table installs an identity override.
+---@return CcbResult result `value` is the effective CcbColorGradingMask or nil after the saved instance update.
+function CcbItemsApi.set_color_grading_mask(handle, mask) end
 ---@param id GameId GameId<item>
 ---@return integer
 function CcbItemsApi.food_fun(id) end
@@ -18639,6 +18721,7 @@ local CcbPlatformGameplayApi = {}
 ---@field truncated boolean
 
 ---@class CcbCreatureSnapshot
+---@field color_grading_mask? CcbColorGradingMask Detached effective type or instance mask.
 ---@field kind 'avatar'|'npc'|'monster'|'creature'
 ---@field size 'tiny'|'small'|'medium'|'large'|'huge'|'unknown'
 ---@field name string
@@ -18675,6 +18758,15 @@ function CcbCreaturesApi.avatar() end
 ---@param handle GameHandle Exact live Creature handle.
 ---@return CcbResult result `value` is a detached CcbCreatureSnapshot; stale or dead handles fail closed.
 function CcbCreaturesApi.snapshot(handle) end
+
+---@param handle GameHandle Exact live avatar, NPC or monster.
+---@return CcbResult result `value` is the effective CcbColorGradingMask or nil.
+function CcbCreaturesApi.get_color_grading_mask(handle) end
+
+---@param handle GameHandle Exact live avatar, NPC or monster.
+---@param mask? CcbColorGradingMask Nil restores the type default; an empty table installs an identity override.
+---@return CcbResult result `value` is the effective CcbColorGradingMask or nil after the saved instance update.
+function CcbCreaturesApi.set_color_grading_mask(handle, mask) end
 
 ---Use total volume, including carried and wielded items for Characters.
 ---@param creature GameHandle Exact live Creature handle.
@@ -18889,19 +18981,42 @@ function CcbVitaminsApi.definitions(options) end
 ---@field details? boolean
 ---@field order? "id"|"native" Default id; native retains registry enumeration order before filtering and pagination.
 
+---@class CcbRegistrySnapshot
+---@field kind string
+---@field name? string
+---@field book_skill? string Raw skill ID, present only for books that teach a skill.
+
+---@class CcbRegistryRawSnapshot: CcbRegistrySnapshot
+---@field id string
+
+---@class CcbRegistryTypedSnapshot: CcbRegistrySnapshot
+---@field id GameId
+---@field value string
+---@field valid true
+---@field detail_level "snapshot"|"identity"
+
 ---@class CcbRegistryDefinitionsApi
 local CcbRegistryDefinitionsApi = {}
+---@param id GameId
+---@return CcbRegistryTypedSnapshot? snapshot
+function CcbRegistryDefinitionsApi.get(id) end
+
 ---@param kind string
 ---@param options? CcbRegistryQuery
----@return table page
+---@return table page Item entries include `book_skill` when `details` is true and the book teaches a skill.
 function CcbRegistryDefinitionsApi.list(kind, options) end
 
 ---@class CcbRegistryApi
 ---@field definitions CcbRegistryDefinitionsApi
 local CcbRegistryApi = {}
 ---@param kind string
+---@param id string
+---@return CcbRegistryRawSnapshot? snapshot
+function CcbRegistryApi.get(kind, id) end
+
+---@param kind string
 ---@param options? CcbRegistryQuery
----@return table page
+---@return table page Item entries include `book_skill` when `details` is true and the book teaches a skill.
 function CcbRegistryApi.list(kind, options) end
 
 ---Read the native monster definition's default faction as raw text.

@@ -155,9 +155,9 @@ class mounted_charge_activity_actor : public activity_actor
         mounted_charge_activity_actor( const tripoint_abs_ms &destination,
                                        int64_t mount_uid, int64_t weapon_uid,
                                        const tripoint_abs_ms &origin,
-                                       const itype_id &charge_item_type ) :
+                                       const itype_id &charge_item_type, bool body_charge = false ) :
             destination( destination ), mount_uid( mount_uid ), weapon_uid( weapon_uid ), origin( origin ),
-            charge_item_type( charge_item_type ) {}
+            charge_item_type( charge_item_type ), body_charge( body_charge ) {}
 
         const activity_id &get_type() const override {
             static const activity_id ACT_MOUNTED_CHARGE( "ACT_MOUNTED_CHARGE" );
@@ -183,10 +183,19 @@ class mounted_charge_activity_actor : public activity_actor
         int64_t weapon_uid = 0;
         tripoint_abs_ms origin = tripoint_abs_ms::min;
         itype_id charge_item_type;
+        bool body_charge = false;
         int completed_steps = 0;
         bool cooldown_started = false;
 
         bool valid_state( Character &who, const item *&weapon ) const;
+        const mounted_charge_profile &charge_profile( const item *weapon ) const;
+        std::optional<bool> execute_body_charge( player_activity &act, Character &who, map &here,
+                Creature &target, const mounted_charge_profile &profile, const matec_id &technique,
+                units::mass combined_weight ) const;
+        bool resolve_target_collision( player_activity &act, Character &who, map &here,
+                                       const tripoint_bub_ms &current, const tripoint_bub_ms &next,
+                                       Creature &target, const mounted_charge_profile &profile,
+                                       const matec_id &technique, time_duration cooldown );
         tripoint_abs_ms route_destination( int max_steps ) const;
         void stop( player_activity &act ) const;
 };

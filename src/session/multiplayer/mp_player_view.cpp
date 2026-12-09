@@ -41,7 +41,7 @@ void write_player_view( JsonOut &out, const player_id &id, const npc &actor,
     std::ostringstream appearance_text;
     JsonOut appearance( appearance_text );
     appearance.start_object();
-    appearance.member( "male", actor.identity().male );
+    appearance.member( "male", actor.get_gender() );
     appearance.member( "carried" );
     ccb::domains::character::store_carried_items( actor,  appearance );
     appearance.member( "mutations" );
@@ -171,10 +171,11 @@ void apply_player_view( ccb::sim::WorldRuntime &rt, const JsonObject &message, p
     actor->op_of_u.value = 10;
     ccb::domains::game::add_npc_follower( rt, actor->getID() );
 
+    const bool previous_gender = actor->get_gender();
     if( message.has_object( "appearance" ) ) {
         const JsonObject appearance = message.get_object( "appearance" );
         appearance.allow_omitted_members();
-        actor->identity().male = appearance.get_bool( "male" );
+        actor->set_gender( appearance.get_bool( "male" ), false );
         const std::vector<trait_id> previous = actor->get_mutations();
         for( const trait_id &trait : previous ) {
             actor->unset_mutation( trait );
@@ -209,6 +210,9 @@ void apply_player_view( ccb::sim::WorldRuntime &rt, const JsonObject &message, p
         observation.partner_hp_max += hp.get_int( "maximum" );
     }
     applied = true;
+    if( !created ) {
+        actor->notify_gender_change( previous_gender );
+    }
 }
 
 character_id host_npc_identity( const npc &actor )
@@ -231,7 +235,7 @@ void write_npc_view( JsonOut &out, const npc &actor, const Character &viewer,
     std::ostringstream appearance_text;
     JsonOut appearance( appearance_text );
     appearance.start_object();
-    appearance.member( "male", actor.identity().male );
+    appearance.member( "male", actor.get_gender() );
     appearance.member( "carried" );
     ccb::domains::character::store_carried_items( actor,  appearance );
     appearance.member( "mutations" );
@@ -361,7 +365,7 @@ npc *ensure_npc_view_actor(
 void apply_npc_view_appearance( npc &actor, const JsonObject &appearance )
 {
     appearance.allow_omitted_members();
-    actor.identity().male = appearance.get_bool( "male" );
+    actor.set_gender( appearance.get_bool( "male" ), false );
     const std::vector<trait_id> previous = actor.get_mutations();
     for( const trait_id &trait : previous ) {
         actor.unset_mutation( trait );
@@ -445,6 +449,7 @@ void apply_npc_view( ccb::sim::WorldRuntime &rt, const JsonObject &message, npc_
             actor->opinion_of( rt.u().getID() ) = actor->op_of_u;
         }
     }
+    const bool previous_gender = actor->get_gender();
     if( message.has_object( "appearance" ) ) {
         apply_npc_view_appearance( *actor, message.get_object( "appearance" ) );
     }
@@ -464,6 +469,9 @@ void apply_npc_view( ccb::sim::WorldRuntime &rt, const JsonObject &message, npc_
         }
     }
     applied = true;
+    if( !created ) {
+        actor->notify_gender_change( previous_gender );
+    }
 }
 
 void write_mission_view( JsonOut &out, const Character &who )

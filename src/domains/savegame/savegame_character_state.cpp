@@ -525,7 +525,9 @@ void load_player_core_fields( Character &ch, const JsonObject &data )
     read_required_player_field( data, "last_sleep_check", metabolism.last_sleep_check );
     read_required_player_field( data, "slow_rad", metabolism.slow_rad );
     read_required_player_field( data, "scent", body_state.scent );
-    read_required_player_field( data, "male", identity.male );
+    bool loaded_gender = ch.get_gender();
+    read_required_player_field( data, "male", loaded_gender );
+    ch.set_gender( loaded_gender, false );
     read_required_player_field( data, "free_dodges_left", body_state.free_dodges_left );
     read_required_player_field( data, "cash", identity.cash );
     read_required_player_field( data, "recoil", body_state.recoil );

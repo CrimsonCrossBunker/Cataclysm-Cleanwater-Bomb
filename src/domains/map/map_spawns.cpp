@@ -245,8 +245,11 @@ void ccb::domains::maps::spawn_monsters_submap( map &map_self,  const tripoint_r
             // reality bubble reloaded them. Only run the evolution catch-up (not the whole
             // on_load()) and leave mission targets alone so MGOAL_KILL_MONSTERS still sees its
             // original target type.
-            if( placed != nullptr && i.mission_id <= 0 ) {
-                placed->try_upgrade( false );
+            if( placed != nullptr ) {
+                if( i.mission_id <= 0 ) {
+                    placed->try_upgrade( false );
+                }
+                placed->initialize_weather_exposure();
             }
         }
     }

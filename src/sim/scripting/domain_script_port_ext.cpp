@@ -735,4 +735,30 @@ std::string NullDomainScriptPort::invoke_ordered_dialogue_line(
     return IDomainScriptPortExt::invoke_ordered_dialogue_line( mod_id, handler_id, dialogue );
 }
 
+bool IDomainScriptPortExt::dispatch_befor_installs_cbm(
+    const Character &, const Character &, std::string_view, bool )
+{
+    return true;
+}
+
+void IDomainScriptPortExt::dispatch_character_gender_changed(
+    Character &, bool, bool )
+{
+}
+
+bool NullDomainScriptPort::dispatch_befor_installs_cbm(
+    const Character &character, const Character &installer,
+    std::string_view bionic, bool autodoc )
+{
+    return IDomainScriptPortExt::dispatch_befor_installs_cbm(
+        character, installer, bionic, autodoc );
+}
+
+void NullDomainScriptPort::dispatch_character_gender_changed(
+    Character &character, bool old_male, bool new_male )
+{
+    IDomainScriptPortExt::dispatch_character_gender_changed(
+        character, old_male, new_male );
+}
+
 } // namespace ccb::sim::scripting

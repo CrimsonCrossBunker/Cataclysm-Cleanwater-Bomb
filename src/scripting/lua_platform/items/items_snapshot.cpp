@@ -288,6 +288,8 @@ sol::table snapshot_item(
     result["id"] = script_game_id(
                        "item", entry.typeId().str() );
     result["name"] = bounded_item_text( entry.tname() );
+    result["color_grading_mask"] = color_grading_mask_to_lua(
+                                       lua, entry.get_color_grading_mask() );
     result["display_name"] =
         bounded_item_text( entry.display_name() );
     result["type_name"] =

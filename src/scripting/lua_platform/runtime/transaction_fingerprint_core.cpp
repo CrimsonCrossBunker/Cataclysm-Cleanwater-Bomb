@@ -31,6 +31,7 @@
 #include "domains/systems/calendar.h"
 #include "domains/systems/catacharset.h"
 #include "domains/systems/color.h"
+#include "domains/systems/color_grading_mask.h"
 #include "domains/systems/coordinates.h"
 #include "domains/creatures/creature.h"
 #include "domains/systems/enum_conversions.h"
@@ -117,6 +118,22 @@ void hash_tile_bash( const tile_bash_definition_data &value, std::uint64_t &stat
     hash_part( state, value.result_from_above );
 }
 
+void hash_map_color_grading_mask(
+    const std::optional<color_grading_mask> &mask, std::uint64_t &state )
+{
+    hash_part( state, mask ? "color_grading_mask" : "no_color_grading_mask" );
+    if( mask ) {
+        std::ostringstream value;
+        value.imbue( std::locale::classic() );
+        value.precision( std::numeric_limits<float>::max_digits10 );
+        if( mask->color ) {
+            value << mask->color->to_hex();
+        }
+        value << ':' << mask->intensity;
+        hash_part( state, value.str() );
+    }
+}
+
 void hash_furniture( const std::vector<furniture_registration> &furniture,
                      std::uint64_t &state )
 {
@@ -128,6 +145,7 @@ void hash_furniture( const std::vector<furniture_registration> &furniture,
         hash_part( state, value.name );
         hash_part( state, value.description );
         hash_part( state, value.color );
+        hash_map_color_grading_mask( value.color_grading, state );
         hash_part( state, value.symbol );
         hash_part( state, std::to_string( value.movecost ) );
         hash_part( state, std::to_string( value.required_str ) );
@@ -209,6 +227,7 @@ void hash_terrain( const std::vector<terrain_registration> &terrain, std::uint64
             hash_part( state, *value.description );
         }
         hash_part( state, value.color );
+        hash_map_color_grading_mask( value.color_grading, state );
         hash_part( state, value.symbol );
         hash_option( "looks_like", value.looks_like );
         hash_integer( "coverage", value.coverage );

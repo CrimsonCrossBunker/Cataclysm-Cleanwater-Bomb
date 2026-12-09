@@ -705,6 +705,8 @@ content.add(content.Enchantment { id = "INLINE_ENCH_SHORTER_FINGERS_0" }
     :effect("effect_shorter_fingers_manipulation_penalty", 1))
 
 content.add(content.Enchantment { id = "INLINE_ENCH_PAWS_1" }
+    :value("RECOIL_MODIFIER", { multiply = 0.5 })
+    :value("WEAPON_DISPERSION", { multiply = 0.1 })
     :bodypart_change("", "hand_l")
     :bodypart_change("", "hand_r")
     :bodypart_change("paw_l", "")
@@ -719,6 +721,8 @@ content.add(content.Enchantment { id = "INLINE_ENCH_PAWS_RAT_0" }
     :bodypart_change("paw_rat_r", ""))
 
 content.add(content.Enchantment { id = "INLINE_ENCH_PAWS_LARGE_1" }
+    :value("RECOIL_MODIFIER", { multiply = 1 })
+    :value("WEAPON_DISPERSION", { multiply = 0.2 })
     :bodypart_change("", "hand_l")
     :bodypart_change("", "hand_r")
     :bodypart_change("paw_broad_l", "")

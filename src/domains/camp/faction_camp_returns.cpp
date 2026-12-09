@@ -64,6 +64,28 @@ update_mapgen_faction_expansion_salt_water_pipe_swamp_N( "faction_expansion_salt
 
 using namespace ccb::internal::camp_split;
 
+namespace
+{
+
+void adjust_recalled_upgrade_workers( const comp_list &npc_list, const npc_ptr &recalled,
+                                      const time_point now )
+{
+    if( npc_list.size() <= 1 ) {
+        return;
+    }
+    time_duration remaining_time = recalled->companion_mission_time_ret - now;
+    if( remaining_time > time_duration::from_turns( 0 ) ) {
+        remaining_time = remaining_time * npc_list.size() / ( npc_list.size() - 1 );
+    }
+    for( const npc_ptr &worker : npc_list ) {
+        if( worker != recalled ) {
+            worker->companion_mission_time_ret = now + remaining_time;
+        }
+    }
+}
+
+} // namespace
+
 static bool survive_random_encounter( npc &comp, std::string &situation, int favor, int threat );
 
 npc_ptr basecamp::companion_choose_return( const mission_id &miss_id,
@@ -144,7 +166,7 @@ void basecamp::finish_return( npc &comp, const bool fixed_time, const std::strin
     // Missions that are not fixed_time can try to draw more food than is in the food supply.
     // Fixed-time missions paid up front and have no food to deduct here.
     if( need_food > 0 ) {
-        feed_workers( comp, camp_food_supply( -need_food ) );
+        feed_workers( comp, need_food );
     }
     if( has_water() ) {
         comp.set_thirst( 0 );
@@ -187,20 +209,8 @@ npc_ptr basecamp::emergency_recall( const mission_id &miss_id )
         //  blueprint are on the same mission. Won't work with e.g. crafting, as different instances of
         //  the same crafting mission may be in various stages of completion concurrently.
         if( comp->get_companion_mission().miss_id.id == Camp_Upgrade ) {
-            comp_list npc_list = get_mission_workers( comp->get_companion_mission().miss_id );
-
-            if( npc_list.size() > 1 ) {
-                time_duration remaining_time = comp->companion_mission_time_ret - calendar::now( world() );
-                if( remaining_time > time_duration::from_turns( 0 ) ) {
-                    remaining_time = remaining_time * npc_list.size() / ( npc_list.size() - 1 );
-                }
-
-                for( npc_ptr &worker : npc_list ) {
-                    if( worker != comp ) {
-                        worker->companion_mission_time_ret = calendar::now( world() ) + remaining_time;
-                    }
-                }
-            }
+            const comp_list npc_list = get_mission_workers( comp->get_companion_mission().miss_id );
+            adjust_recalled_upgrade_workers( npc_list, comp, calendar::now( world() ) );
         }
 
         const std::string return_msg = _( "responds to the emergency recall…" );

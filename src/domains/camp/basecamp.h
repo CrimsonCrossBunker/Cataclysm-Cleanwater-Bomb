@@ -49,23 +49,7 @@ class recipe;
 enum class farm_ops;
 struct MonsterGroupResult;
 
-const int work_day_hours = 10;
-const int work_day_rest_hours = 8;
-const int work_day_idle_hours = 6;
-
-#include "domains/camp/basecamp_types_platform.h"
-
-class basecamp_map
-{
-        friend basecamp;
-    private:
-        std::unique_ptr<map> map_;
-    public:
-        basecamp_map() = default;
-        ~basecamp_map();
-        basecamp_map( const basecamp_map & );
-        basecamp_map &operator=( const basecamp_map & );
-};
+#include "domains/camp/basecamp_hdr_types.h" // IWYU pragma: export
 
 class basecamp
 {
@@ -81,35 +65,15 @@ class basecamp
         void set_platform_id( std::uint64_t id );
         /** Lifetime-safe reference for one exact basecamp object. */
         safe_reference<basecamp> get_safe_reference();
-        inline bool is_valid() const {
-            return !name.empty() && omt_pos != tripoint_abs_omt();
-        }
-        inline int board_x() const {
-            return bb_pos.x();
-        }
-        inline int board_y() const {
-            return bb_pos.y();
-        }
-        inline tripoint_abs_omt camp_omt_pos() const {
-            return omt_pos;
-        }
-        inline const std::string &camp_name() const {
-            return name;
-        }
-        tripoint_abs_ms get_bb_pos() const {
-            return bb_pos;
-        }
-        tripoint_abs_ms get_bb_pos_abs() const {
-            return bb_pos;
-        }
-        void validate_bb_pos( const tripoint_abs_ms &new_abs_pos ) {
-            if( bb_pos.raw() == tripoint::zero ) {
-                bb_pos = new_abs_pos;
-            }
-        }
-        void set_bb_pos( const tripoint_abs_ms &new_abs_pos ) {
-            bb_pos = new_abs_pos;
-        }
+        bool is_valid() const;
+        int board_x() const;
+        int board_y() const;
+        tripoint_abs_omt camp_omt_pos() const;
+        const std::string &camp_name() const;
+        tripoint_abs_ms get_bb_pos() const;
+        tripoint_abs_ms get_bb_pos_abs() const;
+        void validate_bb_pos( const tripoint_abs_ms &new_abs_pos );
+        void set_bb_pos( const tripoint_abs_ms &new_abs_pos );
         void set_by_radio( bool access_by_radio );
 
         std::string board_name() const;
@@ -166,12 +130,19 @@ class basecamp
         /// Changes the faction food supply by @ref change, returns the amount of kcal+vitamins consumed, a negative
         /// total food supply hurts morale
         /// Handles vitamin consumption when only a kcal value is supplied
-        nutrients camp_food_supply( nutrients change );
+        nutrients camp_food_supply( nutrients change,
+                                    std::map<time_point, nutrients> *withdrawn = nullptr );
         /// Constructs a new nutrients struct in place and forwards it. Passed argument should be in kilocalories.
-        nutrients camp_food_supply( int change );
+        nutrients camp_food_supply( int change,
+                                    std::map<time_point, nutrients> *withdrawn = nullptr );
         /// Calculates raw kcal cost from duration (including non-work hours) and work exercise, then forwards it to above
         nutrients camp_food_supply( const time_duration &total_time, float exertion_level = NO_EXERCISE,
                                     const time_duration &travel_time = 0_hours );
+        /// Draws up to kcal from camp stores and splits the food evenly among the workers.
+        void feed_workers( const std::vector<std::reference_wrapper <Character>> &workers, int kcal,
+                           bool is_player_meal = false );
+        /// Helper, forwards to above
+        void feed_workers( Character &worker, int kcal, bool is_player_meal = false );
         /// Evenly distributes the actual consumed food from a work project to the workers assigned to it
         void feed_workers( const std::vector<std::reference_wrapper <Character>> &workers, nutrients food,
                            bool is_player_meal = false );
@@ -535,24 +506,16 @@ class basecamp
         void serialize( JsonOut &json ) const;
         void deserialize( const JsonObject &data );
         void load_data( const std::string &data );
-        inline const std::unordered_set<tripoint_abs_ms> &get_storage_tiles() const {
-            return src_set;
-        }
-        inline void set_storage_tiles( const std::unordered_set<tripoint_abs_ms> &tiles ) {
-            src_set = tiles;
-        }
+        const std::unordered_set<tripoint_abs_ms> &get_storage_tiles() const;
+        void set_storage_tiles( const std::unordered_set<tripoint_abs_ms> &tiles );
         void form_storage_zones( map &here, const tripoint_abs_ms &abspos );
         map &get_camp_map();
         void unload_camp_map();
         void set_owner( faction_id new_owner );
         faction_id get_owner();
         faction *fac() const;
-        void bind_world( ccb::sim::WorldRuntime *w ) noexcept {
-            world_.bind( w );
-        }
-        ccb::sim::WorldRuntime *world() const noexcept {
-            return world_.get();
-        }
+        void bind_world( ccb::sim::WorldRuntime *w ) noexcept;
+        ccb::sim::WorldRuntime *world() const noexcept;
     private:
         friend class basecamp_action_components;
 
@@ -603,26 +566,6 @@ class basecamp
         ccb::sim::WorldBinding world_; // NOLINT(cata-serialize)
 };
 
-class basecamp_action_components
-{
-    public:
-        basecamp_action_components( const recipe &making, const mapgen_arguments &, int batch_size,
-                                    basecamp & );
-
-        // Returns true iff all necessary components were successfully chosen
-        bool choose_components();
-        void consume_components();
-        item_components &consumed_components() {
-            return consumed_components_;
-        }
-    private:
-        const recipe &making_;
-        const mapgen_arguments &args_;
-        int batch_size_;
-        basecamp &base_;
-        std::vector<comp_selection<item_comp>> item_selections_;
-        std::vector<comp_selection<tool_comp>> tool_selections_;
-        item_components consumed_components_;
-};
+#include "domains/camp/basecamp_hdr_inl.h" // IWYU pragma: export
 
 #endif // CATA_SRC_BASECAMP_H

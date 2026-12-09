@@ -36,6 +36,7 @@
 #include "domains/systems/event.h"
 #include "domains/systems/event_bus.h"
 #include "domains/npc/faction.h"
+#include "domains/systems/filesystem.h"
 #include "domains/game/gamemode.h"
 #include "domains/map/gates.h"
 #include "domains/systems/global_vars.h"
@@ -254,6 +255,35 @@ void reset_game_state( ccb::sim::WorldRuntime &wr )
     globvars.clear_global_values();
     sw.unique_npcs.clear();
     wr.weather()->weather_override = WEATHER_NULL;
+    wr.transient_state().save_loading_failed = false;
+}
+
+bool load_new_character_world( ccb::sim::WorldRuntime &wr )
+{
+    ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
+    restore_on_out_of_scope restore_version( savegame_loading_version );
+    wr.transient_state().save_loading_failed = false;
+    on_out_of_scope mark_failed( [&wr]() {
+        wr.transient_state().save_loading_failed = true;
+    } );
+    wr.overmaps()->clear();
+    const cata_path worldpath = wr.current_world() != nullptr ?
+                                wr.current_world()->folder_path() : PATH_INFO::savedir_path();
+    const bool master_exists = file_exist( worldpath / SAVE_MASTER );
+    if( !load_master( wr ) ) {
+        return false;
+    }
+    if( !master_exists ) {
+        sw.seed = rng_bits();
+    }
+    sw.dimension_prefix = dimension_id( "default" );
+    load_dimension_data( wr, !master_exists );
+    if( wr.transient_state().save_loading_failed ) {
+        return false;
+    }
+    wr.overmaps()->init_region_layout();
+    mark_failed.cancel();
+    return true;
 }
 
 bool reload_active_save( ccb::sim::WorldRuntime &wr, const save_t &save_file )

@@ -215,6 +215,7 @@ void ccb::domains::maps::build_outside_cache( map &map_self,  const int zlev )
         return;
     }
     level_cache &ch = *ch_lazy;
+    ch.vehicle_overlay_dirty = true;
 
     // Make a bigger cache to avoid bounds checking
     // We will later copy it to our regular cache
@@ -226,6 +227,7 @@ void ccb::domains::maps::build_outside_cache( map &map_self,  const int zlev )
     if( zlev < 0 ) {
         std::uninitialized_fill_n(
             &outside_cache[0][0], MAPSIZE_X * MAPSIZE_Y, false );
+        ch.outside_cache_dirty = false;
         return;
     }
 
@@ -377,6 +379,7 @@ bool ccb::domains::maps::build_floor_cache( map &map_self,  const int zlev )
         return false;
     }
     level_cache &ch = *ch_lazy;
+    ch.vehicle_overlay_dirty = true;
 
     auto &floor_cache = ch.floor_cache;
     std::uninitialized_fill_n(
@@ -491,24 +494,67 @@ void ccb::domains::maps::do_vehicle_caching( map &map_self,  int z )
 }
 
 
-void ccb::domains::maps::build_map_cache( map &map_self,  const int zlev, bool skip_lightmap )
+namespace
+{
+bool collect_vehicle_overlay_dirty( map &map_self, const int minz, const int maxz,
+                                    std::size_t &vehicle_index )
+{
+    bool dirty = false;
+    auto &versions = map_self.cache_state().vehicle_overlay_versions_;
+    for( int z = minz; z <= maxz; z++ ) {
+        const level_cache *cache = map_self.get_cache_lazy( z );
+        if( !cache ) {
+            dirty = true;
+            continue;
+        }
+        dirty |= cache->vehicle_overlay_dirty || cache->outside_cache_dirty ||
+                 cache->floor_cache_dirty || cache->transparency_cache_dirty.any();
+        for( const vehicle *veh : cache->vehicle_list ) {
+            const auto version = std::make_pair( veh, veh->map_cache_revision );
+            if( vehicle_index == versions.size() ) {
+                versions.push_back( version );
+                dirty = true;
+            } else if( versions[vehicle_index] != version ) {
+                versions[vehicle_index] = version;
+                dirty = true;
+            }
+            dirty |= veh->map_cache_revision == UINT64_MAX;
+            ++vehicle_index;
+        }
+    }
+    return dirty;
+}
+} // namespace
+
+void ccb::domains::maps::build_map_cache( map &map_self, const int zlev, bool skip_lightmap )
 {
     CATA_PROFILE_SCOPE();
     const int minz = map_self.supports_zlevels() ? -OVERMAP_DEPTH : zlev;
     const int maxz = map_self.supports_zlevels() ? OVERMAP_HEIGHT : zlev;
     bool seen_cache_dirty = false;
     bool camera_cache_dirty = false;
+    std::size_t vehicle_index = 0;
+    bool vehicle_overlay_dirty = collect_vehicle_overlay_dirty(
+                                     map_self, minz, maxz, vehicle_index );
     for( int z = minz; z <= maxz; z++ ) {
-        ccb::domains::maps::build_outside_cache( map_self,  z );
-        ccb::domains::maps::build_transparency_cache( map_self,  z );
-        bool floor_cache_was_dirty = ccb::domains::maps::build_floor_cache( map_self,  z );
+        ccb::domains::maps::build_outside_cache( map_self, z );
+        ccb::domains::maps::build_transparency_cache( map_self, z );
+        bool floor_cache_was_dirty = ccb::domains::maps::build_floor_cache( map_self, z );
+        vehicle_overlay_dirty |= map_self.get_cache( z ).vehicle_overlay_dirty;
         seen_cache_dirty |= floor_cache_was_dirty;
         seen_cache_dirty |= map_self.get_cache( z ).seen_cache_dirty;
     }
-    // needs a separate pass as it changes the caches on neighbour z-levels (e.g. floor_cache);
-    // otherwise such changes might be overwritten by main cache-building logic
-    for( int z = minz; z <= maxz; z++ ) {
-        ccb::domains::maps::do_vehicle_caching( map_self,  z );
+    auto &versions = map_self.cache_state().vehicle_overlay_versions_;
+    vehicle_overlay_dirty |= vehicle_index != versions.size();
+    versions.resize( vehicle_index );
+    // Reapply overlays after all terrain caches, including floors on adjacent levels.
+    if( vehicle_overlay_dirty ) {
+        for( int z = minz; z <= maxz; z++ ) {
+            ccb::domains::maps::do_vehicle_caching( map_self, z );
+        }
+        for( int z = minz; z <= maxz; z++ ) {
+            map_self.get_cache( z ).vehicle_overlay_dirty = false;
+        }
     }
     for( int z = minz; z <= maxz; z++ ) {
         seen_cache_dirty |= ccb::domains::maps::build_vision_transparency_cache( map_self,  z );

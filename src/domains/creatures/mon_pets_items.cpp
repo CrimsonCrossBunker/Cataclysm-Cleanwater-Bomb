@@ -8,9 +8,11 @@
 
 static const efftype_id effect_monster_armor( "monster_armor" );
 static const flag_id json_flag_FILTHY( "FILTHY" );
+static const efftype_id effect_ridden( "ridden" );
 static const pet_slot_id pet_slot_armor( "armor" );
 static const pet_slot_id pet_slot_saddle( "saddle" );
 static const pet_slot_id pet_slot_storage( "storage" );
+static const species_id species_ZOMBIE( "ZOMBIE" );
 
 int monster::get_worn_armor_val( const damage_type_id &dt ) const
 {
@@ -413,6 +415,14 @@ units::mass monster::get_carried_weight() const
     return total_weight;
 }
 
+units::mass monster::get_load_weight( const Character *rider ) const
+{
+    if( rider == nullptr && has_effect( effect_ridden ) ) {
+        rider = mounted_player;
+    }
+    return get_carried_weight() + ( rider != nullptr ? rider->get_weight() : 0_gram );
+}
+
 units::volume monster::get_carried_volume() const
 {
     units::volume total_volume = 0_ml;
@@ -432,6 +442,10 @@ void monster::move_special_item_to_inv( cata::value_ptr<item> &it )
 
 void monster::init_from_item( item &itm )
 {
+    if( itm.is_corpse() && in_species( species_ZOMBIE ) && made_of_any( Creature::cmat_flesh ) &&
+        itm.temperature > units::from_kelvin( 0 ) ) {
+        init_frozen_temperature( units::to_celsius( itm.temperature ) );
+    }
     if( itm.is_corpse() ) {
         set_speed_base( get_speed_base() * 0.8 );
         const int burnt_penalty = itm.burnt;

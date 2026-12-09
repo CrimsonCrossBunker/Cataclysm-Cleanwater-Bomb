@@ -143,6 +143,73 @@ void serialize_json( ccb::sim::WorldRuntime &wr, std::ostream &fout )
 
 } // namespace ccb::domains::game
 
+namespace
+{
+void append_scent_rle_grid( std::ostringstream &rle_out,
+                            const std::array<std::array<int, MAPSIZE_Y>, MAPSIZE_X> &grscent )
+{
+    int rle_lastval = -1;
+    int rle_count = 0;
+    for( const auto &elem : grscent ) {
+        for( const int &val : elem ) {
+            if( val == rle_lastval ) {
+                rle_count++;
+            } else {
+                if( rle_count ) {
+                    rle_out << rle_count << " ";
+                }
+                rle_out << val << " ";
+                rle_lastval = val;
+                rle_count = 1;
+            }
+        }
+    }
+    rle_out << rle_count;
+}
+
+void require_save_array( const JsonObject &data, std::string_view name )
+{
+    const JsonValue value = data.get_member( name );
+    if( !value.test_array() ) {
+        value.throw_error( "Expected an array" );
+    }
+}
+
+std::optional<tripoint_bub_ms> validate_save_payload_fields( const JsonObject &data )
+{
+    const JsonObject player = data.get_member( "player" ).get_object();
+    player.allow_omitted_members();
+    player.get_string( "name" );
+    for( const std::string_view name : {
+             "str_max", "dex_max", "int_max", "per_max"
+         } ) {
+        player.get_int( name );
+    }
+    std::optional<tripoint_bub_ms> legacy_position;
+    if( player.has_member( "location" ) ) {
+        tripoint_abs_ms location;
+        player.get_member( "location" ).read( location, true );
+    } else {
+        legacy_position.emplace( player.get_int( "posx" ), player.get_int( "posy" ),
+                                 player.get_int( "posz" ) );
+    }
+    require_save_array( player, "inv" );
+    const JsonValue worn = player.get_member( "worn" );
+    if( !worn.test_array() ) {
+        const JsonObject outfit = worn.get_object();
+        outfit.allow_omitted_members();
+        require_save_array( outfit, "worn" );
+    }
+    for( const std::string_view name : {
+             "turn", "calendar_start", "run_mode", "levx", "levy",
+             "levz", "om_x", "om_y"
+         } ) {
+        data.get_int( name );
+    }
+    return legacy_position;
+}
+} // namespace
+
 std::string scent_map::serialize( bool is_type ) const
 {
     std::ostringstream rle_out;
@@ -150,23 +217,7 @@ std::string scent_map::serialize( bool is_type ) const
     if( is_type ) {
         rle_out << typescent.str();
     } else {
-        int rle_lastval = -1;
-        int rle_count = 0;
-        for( const auto &elem : grscent ) {
-            for( const int &val : elem ) {
-                if( val == rle_lastval ) {
-                    rle_count++;
-                } else {
-                    if( rle_count ) {
-                        rle_out << rle_count << " ";
-                    }
-                    rle_out << val << " ";
-                    rle_lastval = val;
-                    rle_count = 1;
-                }
-            }
-        }
-        rle_out << rle_count;
+        append_scent_rle_grid( rle_out, grscent );
     }
 
     return rle_out.str();
@@ -188,7 +239,11 @@ size_t chkversion( std::istream &fin )
             savegame_loading_version = savedver;
         }
     }
-    return fin.tellg();
+    const std::streampos position = fin.tellg();
+    if( position == std::streampos( -1 ) ) {
+        throw std::runtime_error( "Could not determine save JSON offset" );
+    }
+    return static_cast<size_t>( position );
 }
 } // namespace savegame_detail
 
@@ -206,6 +261,7 @@ void unserialize_impl( ccb::sim::WorldRuntime &wr, const JsonObject &data )
 {
     data.bind_world( &wr );
     ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
+    const std::optional<tripoint_bub_ms> legacy_position = validate_save_payload_fields( data );
     int tmpturn = 0;
     int tmpcalstart = 0;
     int tmprun = 0;
@@ -218,14 +274,16 @@ void unserialize_impl( ccb::sim::WorldRuntime &wr, const JsonObject &data )
     calendar::set_initial_season( wr, static_cast<season_type>( data.get_int( "initial_season",
                                   static_cast<int>( SPRING ) ) ) );
 
-    dimension_id loaded_dimension_prefix;
-    if( data.read( "dimension_prefix", loaded_dimension_prefix ) ) {
-        if( !loaded_dimension_prefix.is_valid() ) {
-            debugmsg( "invalid dimension loaded, using default dimension instead" );
-            loaded_dimension_prefix = dimension_world_default;
-        }
-        sw.dimension_prefix = loaded_dimension_prefix;
-        load_dimension_data( wr );
+    dimension_id loaded_dimension_prefix = dimension_world_default;
+    data.read( "dimension_prefix", loaded_dimension_prefix );
+    if( !loaded_dimension_prefix.is_valid() ) {
+        debugmsg( "invalid dimension loaded, using default dimension instead" );
+        loaded_dimension_prefix = dimension_world_default;
+    }
+    sw.dimension_prefix = loaded_dimension_prefix;
+    load_dimension_data( wr );
+    if( wr.transient_state().save_loading_failed ) {
+        throw std::runtime_error( "Failed to load the character's dimension data" );
     }
 
     data.read( "auto_travel_mode", sw.auto_travel_mode );
@@ -272,6 +330,9 @@ void unserialize_impl( ccb::sim::WorldRuntime &wr, const JsonObject &data )
     data.read( "turnssincelastmon", sw.turnssincelastmon );
     data.read( "bVMonsterLookFire", sw.bVMonsterLookFire );
 
+    if( legacy_position ) {
+        sw.u.set_pos_abs_only( wr.current_map().get_abs( *legacy_position ) );
+    }
     // Older saves kept this character's count in the game root. Migrate it
     // before native loading/cache reconstruction, which can query that count.
     const JsonObject player_data = data.get_object( "player" );
@@ -321,8 +382,8 @@ void unserialize( ccb::sim::WorldRuntime &wr, std::istream &fin, const cata_path
             data.read( "savegame_loading_version", savegame_loading_version );
         }
         unserialize_impl( wr, data );
-    } catch( const JsonError &jsonerr ) {
-        debugmsg( "Bad save json\n%s", jsonerr.c_str() );
+    } catch( const std::exception & ) {
+        wr.transient_state().save_loading_failed = true;
         throw;
     }
 }
@@ -333,8 +394,8 @@ void unserialize( ccb::sim::WorldRuntime &wr, std::string fin )
         JsonObject data = json_loader::from_string( std::move( fin ) );
         savegame_loading_version = data.get_int( "savegame_loading_version" );
         unserialize_impl( wr, data );
-    } catch( const JsonError &jsonerr ) {
-        debugmsg( "Bad save json\n%s", jsonerr.c_str() );
+    } catch( const std::exception & ) {
+        wr.transient_state().save_loading_failed = true;
         throw;
     }
 }

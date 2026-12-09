@@ -33,6 +33,7 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/iuse/iuse.h"
 #include "domains/game/sim_world.h"
 #include "sim/world/world_runtime.h"
 
@@ -236,39 +237,40 @@ bool avatar_action::check_stealing( Character &who, item &weapon )
 
 void wield_activity_actor::do_turn( player_activity &, Character &who )
 {
-    if( who.get_moves() > 0 ) {
-        if( target_item ) {
-            // Make copies so the original remains untouched if wielding fails
-            item newit = *target_item;
-            item leftovers = newit;
+    if( who.get_moves() <= 0 ) {
+        return;
+    }
+    if( target_item ) {
+        // Make copies so the original remains untouched if wielding fails
+        item newit = *target_item;
+        item leftovers = newit;
 
-            // Handle charges, quantity == 0 means move all
-            if( quantity != 0 && newit.count_by_charges() ) {
-                leftovers.charges = newit.charges - quantity;
-                if( leftovers.charges > 0 ) {
-                    newit.charges = quantity;
-                }
-            } else {
-                leftovers.charges = 0;
+        // Handle charges, quantity == 0 means move all
+        if( quantity != 0 && newit.count_by_charges() ) {
+            leftovers.charges = newit.charges - quantity;
+            if( leftovers.charges > 0 ) {
+                newit.charges = quantity;
             }
-
-            if( check_stealing( who, newit ) ) {
-                handler.unseal_pocket_containing( target_item );
-                if( who.wield( newit ) ) {
-                    // If we wielded up a whole stack, remove the original item
-                    // Otherwise, replace the item with the leftovers
-                    if( leftovers.charges > 0 ) {
-                        *target_item = std::move( leftovers );
-                    } else {
-                        target_item.remove_item();
-                    }
-                }
-                handler.handle_by( who );
-            }
+        } else {
+            leftovers.charges = 0;
         }
 
-        who.cancel_activity();
+        if( check_stealing( who, newit ) ) {
+            handler.unseal_pocket_containing( target_item );
+            if( who.wield( newit ) ) {
+                // If we wielded up a whole stack, remove the original item
+                // Otherwise, replace the item with the leftovers
+                if( leftovers.charges > 0 ) {
+                    *target_item = std::move( leftovers );
+                } else {
+                    target_item.remove_item();
+                }
+            }
+            handler.handle_by( who );
+        }
     }
+
+    who.cancel_activity();
 }
 
 void wield_activity_actor::serialize( JsonOut &jsout ) const
@@ -590,9 +592,19 @@ void toolmod_add_activity_actor::finish( player_activity &act, Character &who )
         debugmsg( "toolmod_add_activity_actor lost target tool or toolmod" );
         return;
     }
+    const ret_val<void> installation_check = iuse::can_attach_toolmod( mod_installed,
+            tool_to_mod.get_item() );
+    if( !installation_check.success() ) {
+        who.add_msg_if_player( m_info, "%s", installation_check.str() );
+        return;
+    }
+    const ret_val<void> inserted = tool_to_mod->put_in( *mod_installed, pocket_type::MOD );
+    if( !inserted.success() ) {
+        who.add_msg_if_player( m_info, "%s", inserted.str() );
+        return;
+    }
     who.add_msg_if_player( m_good, _( "You successfully attached the %1$s to your %2$s." ),
                            mod_installed->tname(), tool_to_mod->tname() );
-    tool_to_mod->put_in( *mod_installed, pocket_type::MOD );
     tool_to_mod->on_contents_changed();
     mod_installed.remove_item();
 }

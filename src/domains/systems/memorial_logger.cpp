@@ -122,7 +122,7 @@ void memorial_logger::add( std::string_view male_msg,
         return;
     }
     Character &player_character = rt->player();
-    const std::string_view msg = player_character.identity().male ? male_msg : female_msg;
+    const std::string_view msg = player_character.get_gender() ? male_msg : female_msg;
 
     if( msg.empty() ) {
         return;
@@ -211,19 +211,19 @@ void write_memorial_header_and_stats( std::ostream &file, const Character &u,
                                       const std::string &epitaph, const std::string &indent,
                                       const char *eol )
 {
-    const std::string pronoun = u.identity().male ? _( "He" ) : _( "She" );
+    const std::string pronoun = u.get_gender() ? _( "He" ) : _( "She" );
 
     //Avoid saying "a male unemployed" or similar
     std::string profession_name;
     if( u.identity().prof == profession::generic() ) {
-        if( u.identity().male ) {
+        if( u.get_gender() ) {
             profession_name = _( "an unemployed male" );
         } else {
             profession_name = _( "an unemployed female" );
         }
     } else {
         profession_name = string_format( _( "a %s" ),
-                                         u.identity().prof->gender_appropriate_name( u.identity().male ) );
+                                         u.identity().prof->gender_appropriate_name( u.get_gender() ) );
     }
 
     const ccb::sim::WorldRuntime *const wr = u.world();

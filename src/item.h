@@ -143,6 +143,8 @@ class item : public visitable
         bool is_corpse() const;
         bool is_cash_card() const;
         nc_color color() const;
+        std::optional<color_grading_mask> get_color_grading_mask() const;
+        void set_color_grading_mask( const std::optional<color_grading_mask> &mask );
         std::string tname( unsigned int quantity = 1, tname::segment_bitset const &segments = tname::default_tname, bool color_faults = false ) const;
         std::string tname( unsigned int quantity, bool with_prefix, bool color_faults = false ) const;
         static std::string tname( const itype_id &id, unsigned int quantity = 1, tname::segment_bitset const &segments = tname::default_tname );

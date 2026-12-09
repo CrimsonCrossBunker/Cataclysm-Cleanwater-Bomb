@@ -120,6 +120,30 @@ void monster::footsteps( const tripoint_bub_ms &p )
     sounds::add_footstep( rt, p, volume, dist, this, type->get_footsteps() );
 }
 
+static bool is_monster_scent_compatible( const mtype *type, const scenttype_id &type_scent )
+{
+    const std::set<scenttype_id> &tracked_scents = type->scents_tracked;
+    const std::set<scenttype_id> &ignored_scents = type->scents_ignored;
+    bool right_scent = false;
+    if( !tracked_scents.empty() ) {
+        right_scent = tracked_scents.find( type_scent ) != tracked_scents.end();
+    }
+    if( !type_scent.is_empty() ) {
+        const std::set<species_id> &receptive_species = type_scent->receptive_species;
+        const std::set<species_id> &monster_species = type->species;
+        std::vector<species_id> v_intersection;
+        std::set_intersection( receptive_species.begin(), receptive_species.end(), monster_species.begin(),
+                               monster_species.end(), std::back_inserter( v_intersection ) );
+        if( !v_intersection.empty() ) {
+            right_scent = true;
+        }
+    }
+    if( !ignored_scents.empty() && ignored_scents.find( type_scent ) != ignored_scents.end() ) {
+        right_scent = false;
+    }
+    return right_scent;
+}
+
 tripoint_bub_ms monster::scent_move()
 {
     map &here = target_map( *this );
@@ -135,9 +159,6 @@ tripoint_bub_ms monster::scent_move()
         return { -1, -1, INT_MIN };
     }
 
-    const std::set<scenttype_id> &tracked_scents = type->scents_tracked;
-    const std::set<scenttype_id> &ignored_scents = type->scents_ignored;
-
     std::vector<tripoint_bub_ms> sdirection;
     std::vector<tripoint_bub_ms> smoves;
 
@@ -146,6 +167,16 @@ tripoint_bub_ms monster::scent_move()
     if( has_flag( mon_flag_KEENNOSE ) ) {
         bestsmell = 1;
         smell_threshold = 400;
+    }
+    if( here.is_outside( pos_bub() ) && !is_likely_underwater( here ) &&
+        rt->weather() != nullptr ) {
+        weather_manager &weather = *rt->weather();
+        const int precipitation = static_cast<int>( weather.weather_id->precip );
+        const int wind = std::max( 0, weather.windspeed );
+        bestsmell += precipitation * 3 + wind / 5;
+        if( weather.get_temperature( pos_bub() ) < units::from_celsius( 0 ) ) {
+            bestsmell *= is_warm() && !in_species( species_ZOMBIE ) ? 2 : 3;
+        }
     }
 
     Character &player_character = rt->player();
@@ -162,27 +193,7 @@ tripoint_bub_ms monster::scent_move()
     }
     // Check for the scent type being compatible.
     const scenttype_id &type_scent = scents.get_type();
-    bool right_scent = false;
-    // is the monster tracking this scent
-    if( !tracked_scents.empty() ) {
-        right_scent = tracked_scents.find( type_scent ) != tracked_scents.end();
-    }
-    //is this scent recognised by the monster species
-    if( !type_scent.is_empty() ) {
-        const std::set<species_id> &receptive_species = type_scent->receptive_species;
-        const std::set<species_id> &monster_species = type->species;
-        std::vector<species_id> v_intersection;
-        std::set_intersection( receptive_species.begin(), receptive_species.end(), monster_species.begin(),
-                               monster_species.end(), std::back_inserter( v_intersection ) );
-        if( !v_intersection.empty() ) {
-            right_scent = true;
-        }
-    }
-    // is the monster actually ignoring this scent
-    if( !ignored_scents.empty() && ( ignored_scents.find( type_scent ) != ignored_scents.end() ) ) {
-        right_scent = false;
-    }
-    if( !right_scent ) {
+    if( !is_monster_scent_compatible( type, type_scent ) ) {
         return { -1, -1, INT_MIN };
     }
 

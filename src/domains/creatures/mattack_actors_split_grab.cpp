@@ -115,6 +115,7 @@ void melee_actor::load_internal( const JsonObject &obj, const std::string &src )
     optional( obj, was_loaded, "effects_require_dmg", effects_require_dmg, true );
     optional( obj, was_loaded, "effects_require_organic", effects_require_organic, false );
     optional( obj, was_loaded, "grab", is_grab, false );
+    optional( obj, was_loaded, "grab_sequence", grab_sequence, false );
     optional( obj, was_loaded, "attack_amount", attack_amount, pair_reader<int> {}, {1, 1} );
     optional( obj, was_loaded, "spread_damage", spread_damage, false );
     optional( obj, was_loaded, "throw_strength", throw_strength, 0 );
@@ -155,6 +156,9 @@ void melee_actor::load_internal( const JsonObject &obj, const std::string &src )
     }
     if( is_grab ) {
         grab_data.load_grab( obj.get_object( "grab_data" ) );
+        if( grab_sequence && grab_data.grab_effect != effect_grabbed ) {
+            obj.throw_error_at( "grab_sequence", "A grab sequence must start with the grabbed effect." );
+        }
     }
 
     optional( obj, was_loaded, "body_part_types", body_parts_types );

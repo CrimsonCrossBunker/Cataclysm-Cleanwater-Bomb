@@ -2,11 +2,82 @@
 #include "domains/character/player_session_state.h"
 #include "sim/world/world_runtime.h"
 #include "domains/systems/calendar.h"
+#include <algorithm>
+#include <array>
+#include <string_view>
+
+namespace
+{
+const std::string broken_reinforced_door_flag( "BARRICADABLE_DOOR_REINFORCED_DAMAGED" );
+constexpr std::array<std::string_view, 7> thin_ground_ids = {{
+        "t_sewage_pipe", "t_nl_sewage_pipe", "t_nl_sewage_pipe_border",
+        "t_LIXA_tube", "t_LIXA_unfolded_tube", "t_LIXA_unfolded_tube_broken",
+        "t_gutter"
+    }
+};
+constexpr std::array<std::string_view, 4> thin_roof_ids = {{
+        "t_gutter_drop", "t_gutter_downspout",
+        "t_vitrified_gutter_drop", "t_vitrified_downspout"
+    }
+};
+constexpr std::array<std::string_view, 2> upright_equipment_ids = {{
+        "t_monkey_bars", "t_slide"
+    }
+};
+} // namespace
+
+bool map::has_wall_surface( const tripoint_bub_ms &p ) const
+{
+    const ter_id id = ter( p );
+    if( !id ) {
+        return false;
+    }
+    const ter_t &t = id.obj();
+    if( t.has_flag( ter_furn_flag::TFLAG_NO_FLOOR ) ||
+        t.has_flag( "TREE" ) || t.has_flag( "SHRUB" ) ) {
+        return false;
+    }
+    const auto door_or_window = [&t] {
+        return t.has_flag( ter_furn_flag::TFLAG_DOOR ) ||
+               t.has_flag( ter_furn_flag::TFLAG_WINDOW ) || !t.open.is_null() ||
+               t.has_flag( ter_furn_flag::TFLAG_BARRICADABLE_DOOR ) ||
+               t.has_flag( ter_furn_flag::TFLAG_BARRICADABLE_DOOR_DAMAGED ) ||
+               t.has_flag( ter_furn_flag::TFLAG_BARRICADABLE_DOOR_REINFORCED ) ||
+               ( t.has_flag( ter_furn_flag::TFLAG_LOCKED ) &&
+                 !t.has_flag( ter_furn_flag::TFLAG_THIN_OBSTACLE ) ) ||
+               t.has_flag( broken_reinforced_door_flag );
+    };
+    const int wall_group = get_connect_group( "WALL" ).index;
+    const bool joins_wall_line = t.connect_to_groups.test( wall_group );
+    const bool wall_opening = !t.has_flag( ter_furn_flag::TFLAG_WINDOW ) &&
+                              !t.has_flag( ter_furn_flag::TFLAG_DOOR ) &&
+                              t.movecost > 0 &&
+                              !t.has_flag( ter_furn_flag::TFLAG_WALL ) &&
+                              !t.has_flag( ter_furn_flag::TFLAG_THIN_OBSTACLE ) &&
+                              joins_wall_line &&
+                              ( !t.close.is_null() ||
+                                ( t.has_flag( ter_furn_flag::TFLAG_FLAT ) &&
+                                  t.has_flag( ter_furn_flag::TFLAG_SUPPORTS_ROOF ) ) );
+    if( door_or_window() || wall_opening ) {
+        return true;
+    }
+    const std::string_view terrain_id( t.id.str() );
+    if( t.has_flag( ter_furn_flag::TFLAG_THIN_OBSTACLE ) ) {
+        const bool flat = std::find( thin_ground_ids.begin(), thin_ground_ids.end(),
+                                     terrain_id ) != thin_ground_ids.end() ||
+                          ( p.z() > 0 && std::find( thin_roof_ids.begin(), thin_roof_ids.end(),
+                                  terrain_id ) != thin_roof_ids.end() );
+        return !flat;
+    }
+    return std::find( upright_equipment_ids.begin(), upright_equipment_ids.end(),
+                      terrain_id ) == upright_equipment_ids.end() && t.movecost == 0;
+}
 
 
-uint8_t ccb::domains::maps::get_known_connections( const map &map_self,  const tripoint_bub_ms &p,
+uint8_t ccb::domains::maps::get_known_connections( const map &map_self, const tripoint_bub_ms &p,
                                     const std::bitset<NUM_TERCONN> &connect_group,
-                                    const std::map<tripoint_bub_ms, ter_id> &override )
+                                    const std::map<tripoint_bub_ms, ter_id> &override,
+                                    const bool include_wall_surfaces )
 {
     if( connect_group.none() ) {
         return 0;
@@ -52,6 +123,9 @@ uint8_t ccb::domains::maps::get_known_connections( const map &map_self,  const t
         const bool may_connect = neighbour_overridden ||
                                  ccb::domains::maps::get_visibility( map_self,  ch.visibility_cache[neighbour.x()][neighbour.y()],
                                      map_self.get_visibility_variables_cache() ) == visibility_type::CLEAR ||
+                                 ( include_wall_surfaces &&
+                                   ch.floor_blocked_seen_cache[neighbour.x()][neighbour.y()] > 0.0f &&
+                                   map_self.has_wall_surface( neighbour ) ) ||
                                  // or if an actual center tile is transparent or next to a memorized tile
                                  ( !overridden && ( is_transparent || is_memorized( neighbour ) ) );
         if( may_connect ) {
@@ -408,9 +482,11 @@ void ccb::domains::maps::get_connect_values( const map &here, const tripoint_bub
         int &rotation,
         const std::bitset<NUM_TERCONN> &connect_group,
         const std::bitset<NUM_TERCONN> &rotate_to_group,
-        const std::map<tripoint_bub_ms, ter_id> &ter_override )
+        const std::map<tripoint_bub_ms, ter_id> &ter_override,
+        const bool include_wall_surfaces )
 {
-    uint8_t connections = ccb::domains::maps::get_known_connections( here,  p, connect_group, ter_override );
+    uint8_t connections = ccb::domains::maps::get_known_connections(
+                              here, p, connect_group, ter_override, include_wall_surfaces );
     uint8_t rotation_targets = ccb::domains::maps::get_known_rotates_to( here,  p, rotate_to_group, ter_override );
     ccb::domains::maps::get_rotation_and_subtile( connections, rotation_targets, rotation, subtile );
 }

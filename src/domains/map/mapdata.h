@@ -17,6 +17,7 @@
 #include "domains/systems/calendar.h"
 #include "domains/systems/clone_ptr.h"
 #include "domains/systems/color.h"
+#include "domains/systems/color_grading_mask.h"
 #include "domains/map/coords_fwd.h"
 #include "domains/systems/enum_bitset.h"
 #include "domains/systems/game_constants.h"
@@ -254,6 +255,7 @@ struct map_data_common_t {
 
         // The color the sym will draw in on the GUI.
         std::array<nc_color, NUM_SEASONS> color_;
+        std::optional<color_grading_mask> color_grading;
         /**
         * If "copy-from" doesn't exist, loads ASCII symbol and color
         * NOTE: completely independent of "looks_like"

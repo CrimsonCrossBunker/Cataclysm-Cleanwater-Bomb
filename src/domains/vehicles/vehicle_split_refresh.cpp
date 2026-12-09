@@ -685,5 +685,8 @@ void vehicle::refresh( const bool remove_fakes )
     coeff_air_dirty = true;
     ccb::domains::vehicles::kinematics::invalidate_mass( *this );
     occupied_cache_pos = tripoint_abs_ms::invalid;
+    if( map_cache_revision < UINT64_MAX ) {
+        ++map_cache_revision;
+    }
     refresh_active_item_cache();
 }

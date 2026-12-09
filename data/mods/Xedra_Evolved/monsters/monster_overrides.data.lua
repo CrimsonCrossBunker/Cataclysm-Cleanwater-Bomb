@@ -13,12 +13,6 @@ ccb.content.define_monster {
 }
 
 ccb.content.define_monster {
-    id = "mon_lieutenant_shadow",
-    copy_from = "mon_lieutenant_shadow",
-    inheritance = { add = { flags = { "STABILIZED_TIMELINE", "WITHERINGPROOF", "SHADOW_MONSTER_IMMUNE" } } },
-}
-
-ccb.content.define_monster {
     id = "mon_bear_cub",
     copy_from = "mon_bear_cub",
     species = { "MAMMAL", "NIGHT_CREATURE" },

@@ -51,7 +51,7 @@ void set_map_damage( map &map_self, const tripoint_bub_ms &p, int dmg );
 const terrain_growth_state *get_terrain_growth( const map &map_self, const tripoint_bub_ms &p );
 void set_terrain_growth( map &map_self, const tripoint_bub_ms &p, const terrain_growth_state &state );
 void clear_terrain_growth( map &map_self, const tripoint_bub_ms &p );
-uint8_t get_known_connections( const map &map_self, const tripoint_bub_ms &p, const std::bitset<NUM_TERCONN> &connect_group, const std::map<tripoint_bub_ms, ter_id> &override = {} );
+uint8_t get_known_connections( const map &map_self, const tripoint_bub_ms &p, const std::bitset<NUM_TERCONN> &connect_group, const std::map<tripoint_bub_ms, ter_id> &override = {}, bool include_wall_surfaces = false );
 uint8_t get_known_connections_f( const map &map_self, const tripoint_bub_ms &p, const std::bitset<NUM_TERCONN> &connect_group, const std::map<tripoint_bub_ms, furn_id> &override = {} );
 uint8_t get_known_rotates_to( const map &map_self, const tripoint_bub_ms &p, const std::bitset<NUM_TERCONN> &rotate_to_group, const std::map<tripoint_bub_ms, ter_id> &override = {} );
 uint8_t get_known_rotates_to_f( const map &map_self, const tripoint_bub_ms &p, const std::bitset<NUM_TERCONN> &rotate_to_group, const std::map<tripoint_bub_ms, ter_id> &override = {}, const std::map<tripoint_bub_ms, furn_id> &override_f = {} );
@@ -59,7 +59,7 @@ void get_rotation_and_subtile( char val, char rot_to, int &rotation, int &subtil
 int get_rotation_unconnected( char rot_to );
 int get_rotation_edge_ns( char rot_to );
 int get_rotation_edge_ew( char rot_to );
-void get_connect_values( const map &here, const tripoint_bub_ms &p, int &subtile, int &rotation, const std::bitset<NUM_TERCONN> &connect_group, const std::bitset<NUM_TERCONN> &rotate_to_group, const std::map<tripoint_bub_ms, ter_id> &ter_override = {} );
+void get_connect_values( const map &here, const tripoint_bub_ms &p, int &subtile, int &rotation, const std::bitset<NUM_TERCONN> &connect_group, const std::bitset<NUM_TERCONN> &rotate_to_group, const std::map<tripoint_bub_ms, ter_id> &ter_override = {}, bool include_wall_surfaces = false );
 void get_furn_connect_values( const map &here, const tripoint_bub_ms &p, int &subtile, int &rotation, const std::bitset<NUM_TERCONN> &connect_group, const std::bitset<NUM_TERCONN> &rotate_to_group, const std::map<tripoint_bub_ms, furn_id> &furn_override = {} );
 void get_terrain_orientation( const map &here, const tripoint_bub_ms &p, int &rota, int &subtile, const std::map<tripoint_bub_ms, ter_id> &ter_override, const std::array<bool, 5> &invisible, const std::bitset<NUM_TERCONN> &rotate_group );
 void get_tile_values_with_ter( const map &here, const tripoint_bub_ms &p, int t, const std::array<int, 4> &tn, int &subtile, int &rotation, const std::bitset<NUM_TERCONN> &rotate_to_group );

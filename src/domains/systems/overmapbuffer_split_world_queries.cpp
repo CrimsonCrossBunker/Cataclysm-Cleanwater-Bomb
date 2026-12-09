@@ -445,6 +445,10 @@ std::string overmapbuffer::get_description_at( const tripoint_abs_sm &where, boo
         ter_name = colorize( info.name, info.color );
     }
 
+    if( vision >= om_vision_level::details && has_riot_damage( project_to<coords::omt>( where ) ) ) {
+        ter_name = string_format( _( "%s (riot damaged)" ), ter_name );
+    }
+
     const mod_manager *const mman =
         ( world() != nullptr && world()->worlds() != nullptr ) ?
         &world()->worlds()->get_mod_manager() : nullptr;

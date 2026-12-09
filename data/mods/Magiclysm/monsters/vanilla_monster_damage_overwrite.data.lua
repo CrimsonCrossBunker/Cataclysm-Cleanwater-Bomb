@@ -1648,12 +1648,6 @@ ccb.content.define_monster {
 }
 
 ccb.content.define_monster {
-    id = "mon_lieutenant_shadow",
-    copy_from = "mon_lieutenant_shadow",
-    inheritance = { add = { armor = { light = -40, nether = 14 } } },
-}
-
-ccb.content.define_monster {
     id = "mon_frog_mother",
     copy_from = "mon_frog_mother",
     inheritance = { add = { armor = { nether = 14, necrotic = -20, poison = 14 } } },

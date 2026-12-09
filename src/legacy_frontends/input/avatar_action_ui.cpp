@@ -58,7 +58,6 @@ namespace
 {
 
 const json_character_flag json_flag_WATERWALKING( "WATERWALKING" );
-const matec_id tec_mounted_charge( "tec_mounted_charge" );
 
 } // namespace
 
@@ -169,100 +168,30 @@ std::optional<walk_move_choices> query_walk( avatar &you, map &m, const tripoint
     return unchanged() ? std::optional<walk_move_choices>( choices ) : std::nullopt;
 }
 
-void active_technique( avatar &you, map &m )
+namespace
 {
-    if( you.is_mounted() && you.body_state().mounted_creature &&
-        you.body_state().mounted_creature->has_flag( mon_flag_RIDEABLE_MECH ) ) {
-        add_msg( m_info, _( "You cannot use an active technique while piloting a mech." ) );
-        return;
-    }
-    const std::vector<matec_id> available = ccb::domains::character::active_techniques( you, true );
-    if( available.empty() ) {
-        add_msg( m_info,
-                 _( "You have no active techniques available with your current style and weapon." ) );
-        return;
-    }
 
-    uilist menu;
-    menu.title = _( "Use which active technique?" );
-    menu.desc_enabled = true;
-    menu.hilight_disabled = true;
-    for( size_t i = 0; i < available.size(); ++i ) {
-        const matec_id technique = available[i];
-        const ret_val<void> status = you.active_technique_availability( technique );
-        bool enabled = status.success() && ( technique != tec_mounted_charge ||
-                                             ( !cata_mp::is_client_mode() &&
-                                               avatar_action::mounted_charge_available( you ) ) );
-        const std::string state = status.success() ? _( "Ready" ) : status.str();
-        std::string description = technique->get_description() + "\n" + state;
-        if( !technique->grapple_action.empty() ) {
-            enabled = enabled && technique->activation_allowed( you, "start" );
-            if( you.has_effect( technique->grapple_cooldown_effect() ) ) {
-                const effect &cooldown = you.get_effect( technique->grapple_cooldown_effect() );
-                description += string_format( _( "\nRecovering: %s remaining.\n" ),
-                                              to_string( cooldown.get_duration() ) );
-            }
-        }
-        menu.addentry_desc( static_cast<int>( i ), enabled, MENU_AUTOASSIGN,
-                            technique->name.translated() + "  [" + state + "]", description );
-    }
-    menu.query();
-    if( menu.ret < 0 || static_cast<size_t>( menu.ret ) >= available.size() ) {
-        return;
-    }
-    const matec_id technique = available[menu.ret];
-    if( technique == tec_mounted_charge ) {
-        menus::run_with_interactive_choices( g->runtime(), [&]() {
-            avatar_action::mounted_charge( you );
-        } );
-        return;
-    }
-
-    if( technique->targets_position() ) {
-        if( cata_mp::is_client_mode() ) {
-            add_msg( m_info, _( "Position techniques are not available to remote players yet." ) );
-            return;
-        }
-        const auto eligible_position = [&you, &technique]( const tripoint_bub_ms & position ) {
-            return ccb::domains::character::can_use_active_technique_at( you, position, technique );
-        };
-        const std::optional<tripoint_bub_ms> position = ::choose_adjacent_highlight(
-            m, _( "Use the technique where?" ), _( "No eligible position is adjacent." ),
-            eligible_position, false, false );
-        if( position && eligible_position( *position ) &&
-            ccb::domains::character::try_break_relax_gas(
-                you, _( "Your willpower asserts itself, and so do you!" ),
-                _( "You're too pacified to strike anything." ) ) &&
-            !ccb::domains::character::use_active_technique( you, *position, technique ) ) {
-            add_msg( m_info, _( "You cannot use that technique at this position right now." ) );
-        }
-        return;
-    }
-
+void execute_targeted_active_technique( avatar &you, map &m, const matec_id &technique )
+{
     const auto eligible_target = [&you, &m, &technique]( const tripoint_bub_ms & p ) {
         Creature *const target = get_creature_tracker().creature_at( p, true );
-        if( !target || target == &you || target->is_dead_state() || !you.sees( m, *target ) ) {
-            return false;
-        }
-        return technique->activation_allowed( you, "target", target );
+        return target && target != &you && !target->is_dead_state() && you.sees( m, *target ) &&
+               technique->activation_allowed( you, "target", target );
     };
-    bool has_target = false;
-    for( const tripoint_bub_ms &p : m.points_in_radius( you.pos_bub( m ), 1 ) ) {
-        if( eligible_target( p ) ) {
-            has_target = true;
-            break;
+    const int range = ccb::domains::character::active_technique_range( you, technique );
+    if( range <= 1 ) {
+        const auto pts = m.points_in_radius( you.pos_bub( m ), 1 );
+        const bool has_target = std::any_of( pts.begin(), pts.end(), eligible_target );
+        if( !has_target ) {
+            add_msg( m_info, _( "No eligible creature is adjacent." ) );
+            return;
         }
-    }
-    if( !has_target && ccb::domains::character::active_technique_range( you, technique ) <= 1 ) {
-        add_msg( m_info, _( "No eligible creature is adjacent." ) );
-        return;
     }
     std::optional<tripoint_bub_ms> target_pos;
-    if( ccb::domains::character::active_technique_range( you, technique ) > 1 ) {
+    if( range > 1 ) {
         const target_handler::trajectory trajectory = menus::run_with_interactive_choices(
         g->runtime(), [&]() {
-            return target_handler::mode_select_only(
-                       you, ccb::domains::character::active_technique_range( you, technique ) );
+            return target_handler::mode_select_only( you, range );
         } );
         if( !trajectory.empty() ) {
             target_pos = trajectory.back();
@@ -275,7 +204,6 @@ void active_technique( avatar &you, map &m )
     if( !target_pos || !eligible_target( *target_pos ) ) {
         return;
     }
-
     Creature *const target = get_creature_tracker().creature_at( *target_pos, true );
     if( !target ) {
         return;
@@ -310,6 +238,82 @@ void active_technique( avatar &you, map &m )
     if( !ccb::domains::character::use_active_technique( you, *target, technique ) ) {
         add_msg( m_info, _( "You cannot use that technique on this target right now." ) );
     }
+}
+
+} // namespace
+
+void active_technique( avatar &you, map &m )
+{
+    if( you.is_mounted() && you.body_state().mounted_creature &&
+        you.body_state().mounted_creature->has_flag( mon_flag_RIDEABLE_MECH ) ) {
+        add_msg( m_info, _( "You cannot use an active technique while piloting a mech." ) );
+        return;
+    }
+    const std::vector<matec_id> available = ccb::domains::character::active_techniques( you, true );
+    if( available.empty() ) {
+        add_msg( m_info,
+                 _( "You have no active techniques available with your current style and weapon." ) );
+        return;
+    }
+
+    uilist menu;
+    menu.title = _( "Use which active technique?" );
+    menu.desc_enabled = true;
+    menu.hilight_disabled = true;
+    for( size_t i = 0; i < available.size(); ++i ) {
+        const matec_id technique = available[i];
+        const ret_val<void> status = you.active_technique_availability( technique );
+        const bool is_charge = technique == tec_mounted_charge || technique == tec_wild_charge;
+        bool enabled = status.success() && ( !is_charge ||
+                                             ( !cata_mp::is_client_mode() &&
+                                               avatar_action::mounted_charge_available(
+                                                   you, technique == tec_wild_charge ) ) );
+        const std::string state = status.success() ? _( "Ready" ) : status.str();
+        std::string description = technique->get_description() + "\n" + state;
+        if( !technique->grapple_action.empty() ) {
+            enabled = enabled && technique->activation_allowed( you, "start" );
+            if( you.has_effect( technique->grapple_cooldown_effect() ) ) {
+                const effect &cooldown = you.get_effect( technique->grapple_cooldown_effect() );
+                description += string_format( _( "\nRecovering: %s remaining.\n" ),
+                                              to_string( cooldown.get_duration() ) );
+            }
+        }
+        menu.addentry_desc( static_cast<int>( i ), enabled, MENU_AUTOASSIGN,
+                            technique->name.translated() + "  [" + state + "]", description );
+    }
+    menu.query();
+    if( menu.ret < 0 || static_cast<size_t>( menu.ret ) >= available.size() ) {
+        return;
+    }
+    const matec_id technique = available[menu.ret];
+    if( technique == tec_mounted_charge || technique == tec_wild_charge ) {
+        const bool body_charge = technique == tec_wild_charge;
+        menus::run_with_interactive_choices( g->runtime(), [&]() {
+            avatar_action::mounted_charge( you, body_charge );
+        } );
+        return;
+    }
+    if( technique->targets_position() ) {
+        if( cata_mp::is_client_mode() ) {
+            add_msg( m_info, _( "Position techniques are not available to remote players yet." ) );
+            return;
+        }
+        const auto eligible_position = [&you, &technique]( const tripoint_bub_ms & position ) {
+            return ccb::domains::character::can_use_active_technique_at( you, position, technique );
+        };
+        const std::optional<tripoint_bub_ms> position = ::choose_adjacent_highlight(
+            m, _( "Use the technique where?" ), _( "No eligible position is adjacent." ),
+            eligible_position, false, false );
+        if( position && eligible_position( *position ) &&
+            ccb::domains::character::try_break_relax_gas(
+                you, _( "Your willpower asserts itself, and so do you!" ),
+                _( "You're too pacified to strike anything." ) ) &&
+            !ccb::domains::character::use_active_technique( you, *position, technique ) ) {
+            add_msg( m_info, _( "You cannot use that technique at this position right now." ) );
+        }
+        return;
+    }
+    execute_targeted_active_technique( you, m, technique );
 }
 
 void unload( avatar &you )

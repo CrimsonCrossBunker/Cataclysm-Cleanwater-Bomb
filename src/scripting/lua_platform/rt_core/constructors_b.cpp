@@ -5,6 +5,23 @@
 namespace cata::lua_platform::rt_core_detail
 {
 
+namespace
+{
+
+std::optional<color_grading_mask> read_map_color_grading_mask(
+    const sol::table &options, const char *context )
+{
+    std::optional<color_grading_mask> mask = color_grading_mask_from_lua(
+                options["color_grading_mask"], std::string( context ) + " color_grading_mask" );
+    if( mask && mask->opacity != 1.0f ) {
+        throw std::invalid_argument(
+            std::string( context ) + " color_grading_mask does not support transparency" );
+    }
+    return mask;
+}
+
+} // namespace
+
 std::shared_ptr<addiction_type_definition_data> build_addiction_type(
     const sol::table &options )
 {
@@ -215,6 +232,7 @@ std::shared_ptr<furniture_definition_data> build_furniture(
     definition->description = detail::read_singular_text( options["description"], {},
         "Furniture.description" );
     definition->color = options.get_or( "color", std::string() );
+    definition->color_grading = read_map_color_grading_mask( options, "Furniture" );
     definition->symbol = options.get_or( "symbol", std::string() );
     definition->looks_like = options.get_or( "looks_like", std::string() );
     definition->coverage = options.get_or<std::int64_t>( "coverage", 0 );
@@ -265,6 +283,7 @@ std::shared_ptr<terrain_definition_data> build_terrain(
         definition->description = detail::read_singular_text( description, {}, "Terrain.description" );
     }
     definition->color = options.get_or( "color", std::string() );
+    definition->color_grading = read_map_color_grading_mask( options, "Terrain" );
     definition->symbol = options.get_or( "symbol", std::string() );
     definition->looks_like = options.get<std::optional<std::string>>( "looks_like" );
     definition->coverage = options.get<std::optional<std::int64_t>>( "coverage" );

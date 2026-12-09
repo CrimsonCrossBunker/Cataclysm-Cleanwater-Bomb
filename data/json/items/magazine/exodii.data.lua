@@ -237,6 +237,32 @@ ccb.content.define_item {
 }
 
 ccb.content.define_item {
+    id = "exodii_khuunaofaai_mag_fungicidal",
+    copy_from = "exodii_khuunaofaai_mag_firework",
+    name = ccb.content.text("ordnance cannon fungicidal canister"),
+    description = ccb.content.text("A pressurized tank containing one of the special payloads the Exodii made for their ordnance cannon, a concentrated fungicide that bursts into a wide, lingering cloud on impact.  Fungal growths wither and fungal creatures choke in the haze.  Anyone who breathes it without gas-proof gear is poisoned too."),
+    variant_kind = "gun",
+    variants = {
+        {
+            id = "exodii_khuunaofaai_mag_fungicidal",
+            name = ccb.content.text("Khuunäöfaai fungicidal canister"),
+            description = ccb.content.text("A pressurized tank containing one of the special payloads the Exodii made for the Khuunäöfaai, a concentrated fungicide that bursts into a wide, lingering cloud on impact.  Fungal growths wither and fungal creatures choke in the haze.  Anyone who breathes it without gas-proof gear is poisoned too."),
+            weight = 1,
+        },
+    },
+    pockets = {
+        {
+            kind = "MAGAZINE",
+            rigid = true,
+            airtight = true,
+            ammunition = { khuunaofaai_payload_fungicide = 4 },
+            watertight = true,
+        },
+    },
+    magazine = { ammunition = { "khuunaofaai_payload_fungicide" }, capacity = 4, count = 4 },
+}
+
+ccb.content.define_item {
     id = "ree_33_4_mag",
     looks_like = "stanag30",
     name = ccb.content.text("3.3 naval 4-round magazine"),

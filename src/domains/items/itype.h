@@ -20,6 +20,7 @@
 #include "domains/character/bodypart.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/color.h" // nc_color
+#include "domains/systems/color_grading_mask.h"
 #include "domains/map/coords_fwd.h"
 #include "domains/combat/damage.h"
 #include "domains/systems/enums.h" // point
@@ -356,6 +357,7 @@ struct itype {
         unsigned light_emission = 0;   // Exactly the same as item_tags LIGHT_*, this is for lightmap.
 
         nc_color color = c_white; // Color on the map (color.h)
+        std::optional<color_grading_mask> color_grading;
 
         /**
         * How much insulation this item provides, as a vehicle base part.

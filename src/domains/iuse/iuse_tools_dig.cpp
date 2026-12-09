@@ -215,28 +215,29 @@ std::optional<int> iuse::crowbar( Character *p, item *it, const tripoint_bub_ms 
         return std::nullopt;
     }
 
-    if( prying->prying_nails ) {
-        p->assign_activity( prying_activity_actor( pnt, item_location{*p, it} ) );
-        return std::nullopt;
+    if( !prying->prying_nails ) {
+        // Doors need PRY 2 which is on a crowbar, crates need PRY 1 which is on a crowbar
+        // & a claw hammer.
+        // The iexamine function for crate supplies a hammer object.
+        // So this stops the player (A)ctivating a Hammer with a Crowbar in their backpack
+        // then managing to open a door.
+        const int pry_level = ccb::domains::items::get_quality( *(it),  qual_PRY );
+
+        if( pry_level < prying->prying_level ) {
+            // This doesn't really make it clear to the player
+            // why their attempt is failing.
+            p->add_msg_if_player( _( "You can't get sufficient leverage to open that with your %1$s." ),
+                                  it->tname() );
+            p->mod_moves( -50 ); // spend a few moves trying it.
+            return std::nullopt;
+        }
     }
 
-    // Doors need PRY 2 which is on a crowbar, crates need PRY 1 which is on a crowbar
-    // & a claw hammer.
-    // The iexamine function for crate supplies a hammer object.
-    // So this stops the player (A)ctivating a Hammer with a Crowbar in their backpack
-    // then managing to open a door.
-    const int pry_level = ccb::domains::items::get_quality( *(it),  qual_PRY );
-
-    if( pry_level < prying->prying_level ) {
-        // This doesn't really make it clear to the player
-        // why their attempt is failing.
-        p->add_msg_if_player( _( "You can't get sufficient leverage to open that with your %1$s." ),
-                              it->tname() );
-        p->mod_moves( -50 ); // spend a few moves trying it.
+    const item_location tool_loc = locate_cutting_tool( *p, *it );
+    if( !tool_loc ) {
         return std::nullopt;
     }
-
-    p->assign_activity( prying_activity_actor( pnt, item_location{*p, it} ) );
+    p->assign_activity( prying_activity_actor( pnt, tool_loc ) );
 
     return std::nullopt;
 }
@@ -554,7 +555,10 @@ static std::optional<int> dig_tool( Character *p, item *it, const tripoint_bub_m
         digging_time /= 2;
     }
 
-    const item_location mining_tool( *p, it );
+    const item_location mining_tool = locate_cutting_tool( *p, *it );
+    if( !mining_tool ) {
+        return std::nullopt;
+    }
     const tripoint_abs_ms pnt_abs = here.get_abs( pnt );
     if( activity == ACT_JACKHAMMER ) {
         p->assign_activity( jackhammer_activity_actor( mining_tool, pnt_abs, digging_time ) );
@@ -596,7 +600,11 @@ std::optional<int> iuse::pick_lock( Character *p, item *it, const tripoint_bub_m
             *it, here.get_abs( *target ) ) ) {
         return std::nullopt;
     }
-    p->assign_activity( lockpick_activity_actor::use_item( item_location( *p, it ),
+    const item_location lockpick_loc = locate_cutting_tool( *p, *it );
+    if( !lockpick_loc ) {
+        return std::nullopt;
+    }
+    p->assign_activity( lockpick_activity_actor::use_item( lockpick_loc,
             here.get_abs( *target ), *p ) );
     return 1;
 }

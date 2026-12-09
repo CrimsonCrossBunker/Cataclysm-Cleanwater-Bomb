@@ -1,5 +1,6 @@
 local ccb = require("ccb")
 local content = ccb.content
+local duration = ccb.services.time.duration
 
 content.add(content.MonsterGroup { id = "GROUP_LAB_MAINTENANCE", load_mode = "append" }
     :monster("mon_fcl_eyebot", 5, 1, 1, 1))
@@ -47,3 +48,46 @@ content.add(content.MonsterGroup {
 content.add(content.MonsterGroup { id = "FCL_GROUP_UTILIBOT_SITE", load_mode = "append" }
     :monster("mon_utilibot_hostile", 50, 0, 1, 1)
     :monster("mon_utilibot_const", 50, 0, 1, 1))
+
+content.add(content.MonsterGroup { id = "GROUP_LAB", load_mode = "append" }
+    :monster("mon_zombie_bio_op", 50, 5, 1, 1)
+    :monster("mon_zombie_bio_op2", 25, 5, 1, 1, { starts = duration(60, "day") }))
+
+content.add(content.MonsterGroup { id = "GROUP_LAB_SURFACE", load_mode = "append" }
+    :monster("mon_zombie_bio_op", 50, 5, 1, 1)
+    :monster("mon_zombie_bio_op2", 25, 5, 1, 1, { starts = duration(60, "day") }))
+
+content.add(content.MonsterGroup { id = "GROUP_LAB_SECURITY", load_mode = "append" }
+    :monster("mon_zombie_bio_op", 50, 5, 1, 1)
+    :monster("mon_zombie_bio_op2", 25, 5, 1, 1, { starts = duration(60, "day") }))
+
+content.add(content.MonsterGroup { id = "GROUP_LAB_MILITARY", load_mode = "append" }
+    :monster("mon_zombie_bio_op", 50, 5, 1, 1)
+    :monster("mon_zombie_bio_op2", 25, 5, 1, 1, { starts = duration(60, "day") }))
+
+content.add(content.MonsterGroup { id = "GROUP_MICROLAB", load_mode = "append" }
+    :monster("mon_zombie_bio_op", 10, 3, 1, 1)
+    :monster("mon_zombie_bio_op2", 25, 5, 1, 1, { starts = duration(60, "day") }))
+
+content.add(content.MonsterGroup { id = "GROUP_MIL_BASE", load_mode = "append" }
+    :monster("mon_zombie_bio_op", 30, 5, 1, 1))
+
+content.add(content.MonsterGroup { id = "GROUP_MIL_STRONG", load_mode = "append" }
+    :monster("mon_zombie_bio_op", 50, 5, 1, 1)
+    :monster("mon_zombie_bio_op2", 25, 5, 1, 1, { starts = duration(60, "day") }))
+
+content.add(content.MonsterGroup { id = "GROUP_MIL_HELIPAD", load_mode = "append" }
+    :monster("mon_zombie_bio_op", 50, 5, 1, 1)
+    :monster("mon_zombie_bio_op2", 25, 5, 1, 1, { starts = duration(60, "day") }))
+
+content.add(content.MonsterGroup { id = "GROUP_MIL_EXTRA", load_mode = "append" }
+    :monster("mon_zombie_bio_op", 4, 1, 1, 1)
+    :monster("mon_zombie_bio_op2", 2, 1, 1, 1, { starts = duration(60, "day") }))
+
+content.add(content.MonsterGroup { id = "FCL_GROUP_ZOMBIE_BIO_OP", load_mode = "append" }
+    :monster("mon_zombie_bio_op", 100, 1, 1, 1)
+    :monster("mon_zombie_bio_op2", 50, 1, 1, 1))
+
+content.add(content.MonsterGroup { id = "GROUP_BUNKER", load_mode = "append" }
+    :monster("mon_zombie_bio_op", 150, 10, 1, 1)
+    :monster("mon_zombie_bio_op2", 25, 10, 1, 1, { starts = duration(60, "day") }))

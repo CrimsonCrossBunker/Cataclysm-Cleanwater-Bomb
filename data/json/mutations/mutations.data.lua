@@ -4763,7 +4763,7 @@ ccb.content.define_mutation {
     ugliness = 4,
     destroys_gear = true,
     restricts_gear = { "mouth" },
-    wet_protection = { { part = "mouth", ignored = 1 } },
+    wet_protection = { { part = "mouth", ignored = 1 }, { part = "beak_bird", ignored = 1 } },
     enchantments = { "INLINE_ENCH_BEAK_0" },
 }
 
@@ -4783,7 +4783,7 @@ ccb.content.define_mutation {
     ugliness = 5,
     destroys_gear = true,
     restricts_gear = { "mouth" },
-    wet_protection = { { part = "mouth", ignored = 2 } },
+    wet_protection = { { part = "mouth", ignored = 2 }, { part = "beak_woodpecker", ignored = 2 } },
     enchantments = { "INLINE_ENCH_BEAK_PECK_0" },
     armor = { { parts = { "head", "beak" }, resistances = { bash = 3 } } },
 }
@@ -4807,7 +4807,7 @@ ccb.content.define_mutation {
     destroys_gear = true,
     restricts_gear = { "mouth" },
     enchantments = { "INLINE_ENCH_BEAK_HUM_0" },
-    wet_protection = { { part = "mouth", ignored = 2 } },
+    wet_protection = { { part = "mouth", ignored = 2 }, { part = "beak_hummingbird", ignored = 2 } },
 }
 
 ccb.content.define_mutation {
@@ -5108,7 +5108,7 @@ ccb.content.define_mutation {
     visibility = 8,
     ugliness = 4,
     armor = { { parts = { "eyes" }, resistances = { cut = 3, bash = 1 } } },
-    wet_protection = { { part = "eyes", neutral = 1 } },
+    wet_protection = { { part = "eyes", neutral = 1 }, { part = "eyes_frog", neutral = 1 } },
     enchantments = { "INLINE_ENCH_FROG_EYES_0" },
 }
 

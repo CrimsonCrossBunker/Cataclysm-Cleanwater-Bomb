@@ -1044,3 +1044,51 @@ ccb.content.define_construction {
     completion_actions = "done_appliance",
     activity_level = "BRISK_EXERCISE",
 }
+
+ccb.content.define_construction {
+    id = "app_atlas_hydronic_boiler",
+    group = "place_atlas_hydronic_boiler",
+    category = "APPLIANCE",
+    required_skills = { { "fabrication", 0 } },
+    duration = "5 m",
+    components = { { { "atlas_hydronic_boiler", 1 } } },
+    pre_checks = "check_empty",
+    completion_actions = "done_appliance",
+    activity_level = "BRISK_EXERCISE",
+}
+
+ccb.content.define_construction {
+    id = "app_atlas_wood_hydronic_boiler",
+    group = "place_atlas_wood_hydronic_boiler",
+    category = "APPLIANCE",
+    required_skills = { { "fabrication", 0 } },
+    duration = "5 m",
+    components = { { { "atlas_wood_hydronic_boiler", 1 } } },
+    pre_checks = "check_empty",
+    completion_actions = "done_appliance",
+    activity_level = "BRISK_EXERCISE",
+}
+
+ccb.content.define_construction {
+    id = "app_household_water_heater",
+    group = "place_household_water_heater",
+    category = "APPLIANCE",
+    required_skills = { { "fabrication", 0 } },
+    duration = "8 m",
+    components = { { { "household_water_heater", 1 } } },
+    pre_checks = "check_empty",
+    completion_actions = "done_appliance",
+    activity_level = "BRISK_EXERCISE",
+}
+
+ccb.content.define_construction {
+    id = "app_household_water_heater_family",
+    group = "place_household_water_heater_family",
+    category = "APPLIANCE",
+    required_skills = { { "fabrication", 0 } },
+    duration = "10 m",
+    components = { { { "household_water_heater_family", 1 } } },
+    pre_checks = "check_empty",
+    completion_actions = "done_appliance",
+    activity_level = "BRISK_EXERCISE",
+}

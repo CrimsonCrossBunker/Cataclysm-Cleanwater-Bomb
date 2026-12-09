@@ -53,6 +53,10 @@ void hash_item_core_fields( std::uint64_t &state, const item_registration &entry
     hash_part( state, std::to_string( v.price_cents ) );
     hash_part( state, std::to_string( v.price_postapoc_cents ) );
     hash_part( state, v.color );
+    if( v.color_grading ) {
+        hash_part( state, "color_grading_mask" );
+        hash_part( state, color_grading_mask_fingerprint( *v.color_grading ) );
+    }
     hash_part( state, v.category );
     hash_part( state, v.looks_like );
     hash_part( state, v.ascii_picture.value_or( "inherit_picture" ) );

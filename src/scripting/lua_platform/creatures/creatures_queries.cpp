@@ -154,6 +154,8 @@ sol::table snapshot_creature(
     result["kind"] = kind;
     result["name"] = creature.get_name();
     result["display_name"] = creature.disp_name();
+    result["color_grading_mask"] = color_grading_mask_to_lua(
+                                       lua, creature.get_color_grading_mask() );
     result["position"] = script_tripoint_coord::from_native(
                              coords::origin::abs, coords::scale::map_square,
                              position.raw() );

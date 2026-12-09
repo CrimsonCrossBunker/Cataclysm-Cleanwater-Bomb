@@ -147,7 +147,7 @@ ccb.content.define_dialogue_topic {
 
 ccb.content.define_dialogue_topic {
     id = "TALK_GODCO_Greenwood_Where",
-    line = ccb.content.text("This is the New England Community Church, the congregation of it.  Praise the Lord that we made it through!"),
+    line = ccb.content.text("This is the Church Community, the congregation of it.  Praise the Lord that we made it through!"),
     replies = {
         {
             text = ccb.content.text("What are you doing out here?"),
@@ -183,7 +183,7 @@ ccb.content.define_dialogue_topic {
 
 ccb.content.define_dialogue_topic {
     id = "TALK_GODCO_Greenwood_NECC",
-    line = ccb.content.text("The full name is the New England Community Church.  Helena's father started it about twenty years ago.  The flock may be small, but we've always helped each other when times were tough; we're like a family now."),
+    line = ccb.content.text("The full name is the Church Community.  Helena's father started it about twenty years ago.  The flock may be small, but we've always helped each other when times were tough; we're like a family now."),
     replies = {
         {
             text = ccb.content.text("Could I ask you a few more questions?"),

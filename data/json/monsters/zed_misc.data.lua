@@ -46,7 +46,7 @@ ccb.content.define_monster {
         { id = "grab", cooldown = 4 },
         { id = "scratch_humanoid", damage = { { type = "cut", amount = 12 } } },
     },
-    upgrade = false,
+    upgrade = { half_life = 112, monster = "mon_zombie_biter_splitjaw" },
     armor = { bash = 5, cut = 2, bullet = 2, electric = 1 },
     inheritance = { add = { flags = { "SMELLS", "KEENNOSE" } } },
 }
@@ -1282,4 +1282,65 @@ ccb.content.define_monster {
         { id = "grab", cooldown = 2 },
         { id = "scratch_humanoid" },
     },
+}
+
+ccb.content.define_monster {
+    id = "mon_zombie_biter_splitjaw",
+    copy_from = "mon_zombie_biter",
+    looks_like = "mon_zombie_biter",
+    name = ccb.content.plural_text("splitjaw biter", "splitjaw biters"),
+    description = ccb.content.text("This zombie's long lower jaw is split down the middle.  The two halves splay as it opens its mouth and clamp inward as it bites."),
+    hp = 130,
+    speed = 105,
+    dodge = 2,
+    attacks = {
+        {
+            id = "bite_grab",
+            move_cost = 140,
+            accuracy = 5,
+            damage = {
+                { type = "stab", amount = 6 },
+                { type = "bash", amount = 4 },
+            },
+        },
+        {
+            id = "bite_humanoid",
+            cooldown = 4,
+            accuracy = 5,
+            damage = {
+                { type = "stab", amount = 10, armor_multiplier = 0.3 },
+                { type = "bash", amount = 10, armor_multiplier = 0.3 },
+            },
+        },
+        { id = "scratch_humanoid", damage = { { type = "cut", amount = 12 } } },
+    },
+    upgrade = { half_life = 168, monster = "mon_zombie_biter_bonecrusher" },
+}
+
+ccb.content.define_monster {
+    id = "mon_zombie_biter_bonecrusher",
+    copy_from = "mon_zombie_biter_splitjaw",
+    name = ccb.content.plural_text("bonecrushing biter", "bonecrushing biters"),
+    description = ccb.content.text("A thick ridge of muscle bulges from this zombie's neck, and its short, broad jaws hang low against its chest.  Once it clamps onto something, it braces to bite down harder."),
+    hp = 180,
+    speed = 85,
+    dodge = 1,
+    melee_dice = 3,
+    melee_damage = { { type = "cut", amount = 6 } },
+    grab_strength = 36,
+    attacks = {
+        {
+            id = "bite_grab",
+            grab_sequence = true,
+            move_cost = 140,
+            accuracy = 5,
+            damage = {
+                { type = "stab", amount = 6 },
+                { type = "bash", amount = 4 },
+            },
+        },
+        { id = "bite_bonecrusher_followup" },
+        { id = "scratch_humanoid", damage = { { type = "cut", amount = 12 } } },
+    },
+    upgrade = false,
 }

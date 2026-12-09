@@ -1019,3 +1019,19 @@ ccb.content.define_monster_attack {
     npc_no_damage = ccb.content.text("%1$s touches <npcname>'s %2$s and unleashes a massive burst of electricity, but they are unaffected."),
     when = "allow_mon_shocker_chargeup_attack_grab",
 }
+
+ccb.content.define_monster_attack {
+    kind = "bite",
+    id = "bite_bonecrusher_followup",
+    grab_sequence = true,
+    cooldown = 8,
+    move_cost = 180,
+    accuracy = 5,
+    damage = {
+        { type = "stab", amount = 16, armor_multiplier = 0.6 },
+        { type = "bash", amount = 20, armor_multiplier = 0.6 },
+    },
+    avatar_hit = ccb.content.text("%1$s bears down on your %2$s with its jaws!"),
+    npc_hit = ccb.content.text("%1$s bears down on <npcname>'s %2$s with its jaws!"),
+    when = "monster_attack_intact_mandibles",
+}

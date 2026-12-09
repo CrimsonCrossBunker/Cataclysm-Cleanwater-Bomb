@@ -217,6 +217,7 @@ class vehicle
         bool insides_dirty = true; // NOLINT(cata-serialize)
         bool is_falling = false;
         bool zones_dirty = true; // NOLINT(cata-serialize)
+        std::uint64_t map_cache_revision = 0; // NOLINT(cata-serialize)
         unsigned char vehicle_noise = 0;
 
         void set_value( const std::string &key, diag_value value );

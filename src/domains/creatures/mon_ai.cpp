@@ -21,7 +21,9 @@ map &target_map( const Creature &who )
 } // namespace
 
 static const efftype_id effect_docile( "docile" );
+static const efftype_id effect_hibernating( "hibernating" );
 static const efftype_id effect_pet( "pet" );
+static const efftype_id effect_weather_torpor( "weather_torpor" );
 static const flag_id json_flag_CANNOT_MOVE( "CANNOT_MOVE" );
 static const json_character_flag json_flag_ANIMALDISCORD( "ANIMALDISCORD" );
 static const json_character_flag json_flag_ANIMALDISCORD2( "ANIMALDISCORD2" );
@@ -487,6 +489,9 @@ void monster::make_pet()
 void monster::make_pet( Character &actor )
 {
     make_pet();
+    if( world() != nullptr && world()->overmaps() != nullptr ) {
+        world()->overmaps()->update_tracked_pet( *this, actor, true );
+    }
     const ccb::sim::scripting::DomainCallbackArgs payload = {
         { "character", static_cast<const Character *>( &actor ) },
         { "monster", static_cast<const Creature *>( this ) }
@@ -520,12 +525,25 @@ void monster::add_msg_player_or_npc( const game_message_params &params,
 void monster::hear_sound( const tripoint_bub_ms &source, const int vol, const int dist,
                           bool provocative )
 {
-    if( !can_hear() ) {
+    if( is_weather_frozen() || !can_hear() || get_effect_int( effect_weather_torpor ) >= 2 ) {
         return;
     }
 
+    map &here = target_map( *this );
+    const ccb::sim::WorldRuntime *const rt = world();
     const bool goodhearing = has_flag( mon_flag_GOODHEARING );
-    const int volume = goodhearing ? 2 * vol - dist : vol - dist;
+    int volume = goodhearing ? 2 * vol - dist : vol - dist;
+    if( rt != nullptr && rt->weather() != nullptr && !is_likely_underwater( here ) &&
+        here.is_outside( pos_bub() ) &&
+        ( in_species( species_ZOMBIE ) || has_flag( mon_flag_ANIMAL ) ) ) {
+        volume -= std::max( 0, rt->weather()->windspeed - 15 ) / 5;
+    }
+    if( has_effect( effect_hibernating ) ) {
+        if( volume < 30 ) {
+            return;
+        }
+        disturb_hibernation();
+    }
     // Error is based on volume, louder sound = less error
     if( volume <= 0 ) {
         return;
@@ -549,7 +567,6 @@ void monster::hear_sound( const tripoint_bub_ms &source, const int vol, const in
         max_error = 1;
     }
 
-    map &here = target_map( *this );
     tripoint_abs_ms target = here.get_abs( source ) + point( ccb::sim::random::range( here.world(),
                              -max_error, max_error ),
                              ccb::sim::random::range( here.world(),  -max_error, max_error ) );
@@ -561,7 +578,6 @@ void monster::hear_sound( const tripoint_bub_ms &source, const int vol, const in
         return;
     }
     // only trigger this if the monster is not friendly or the source isn't the player
-    const ccb::sim::WorldRuntime *const rt = world();
     if( friendly == 0 ||
         ( rt != nullptr && rt->primary_character() != nullptr &&
           source != rt->player().pos_bub() ) ) {

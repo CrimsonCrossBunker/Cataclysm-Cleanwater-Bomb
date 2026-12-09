@@ -94,6 +94,8 @@ struct bash_params {
      * have a roof either.
     */
     bool bashing_from_above = false;
+    // Did the bash change terrain, furniture, items, fields or vehicle parts?
+    bool did_damage = false;
 };
 
 /** Draw parameters used by map::drawsq() and similar methods. */
@@ -338,6 +340,8 @@ struct MapCacheState {
 
     // The observer belongs to this map's seen cache, not to the process.
     std::optional<std::pair<tripoint_abs_ms, int>> previous_visibility_observer;
+    std::vector<std::pair<const vehicle *, std::uint64_t>>
+        vehicle_overlay_versions_; // NOLINT(cata-serialize)
     std::optional<map_viewpoint> viewpoint_;
 
     struct char_light_state {

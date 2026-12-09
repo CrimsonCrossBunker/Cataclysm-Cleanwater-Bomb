@@ -18,6 +18,7 @@
 #include "domains/iexamine/iexamine.h"
 #include "domains/items/item_location.h"
 #include "domains/items/itype.h"
+#include "domains/iuse/iuse_actor_transform_tools.h"
 #include "domains/systems/json.h"
 #include "domains/systems/magic.h"
 #include "domains/map/mapdata.h"
@@ -300,7 +301,7 @@ void atm_activity_actor::do_turn( player_activity &act, Character &who )
         if( cash_item->charges > 1 ) {
             cash_item->charges--;
         } else {
-            item_location( who, cash_item ).remove_item();
+            form_loc_recursive<Character>( who, *cash_item ).remove_item();
         }
         destination_cash_card->ammo_set( destination_cash_card->ammo_default(),
                                          destination_cash_card->ammo_remaining() + value );

@@ -57,6 +57,94 @@ static const zone_type_id zone_type_CAMP_FOOD( "CAMP_FOOD" );
 
 using namespace ccb::internal::camp_split;
 
+namespace
+{
+
+int feed_worker_portions( basecamp &camp, const std::string &camp_name,
+                          const std::vector<std::reference_wrapper<Character>> &workers,
+                          nutrients food, bool query_player_flag )
+{
+    const int num_workers = workers.size();
+    food /= num_workers;
+    int refused = 0;
+    for( const auto &worker_reference : workers ) {
+        Character &worker = worker_reference.get();
+        if( !camp.allowed_access_by( worker ) ) {
+            debugmsg( "Character %s improperly tried to access food stores at camp %s, please report this error.",
+                      worker.disp_name(), camp_name );
+        }
+        item food_item = camp.make_fake_food( food );
+        const bool query_player = query_player_flag && worker.world() != nullptr &&
+                                  &worker == worker.world()->primary_avatar();
+        const ret_val<edible_rating> rating = ccb::domains::character::will_eat( worker, food_item,
+                                              query_player );
+        bool refund_food = false;
+        switch( rating.value() ) {
+            case EDIBLE:
+                ccb::domains::character::consume( worker, food_item );
+                ccb::domains::character::update_stomach( worker, calendar::now( camp.world() ),
+                        calendar::now( camp.world() ) );
+                break;
+            case TOO_FULL:
+                worker.add_msg_player_or_npc( m_neutral,
+                                              _( "You are too full to eat right now, and put the meal back into storage." ),
+                                              _( "<npcname> is too full to eat right now, and puts the meal back into storage." ) );
+                refund_food = true;
+                break;
+            case INEDIBLE:
+                debugmsg( "Always-edible food somehow inedible, please report this error." );
+                refund_food = true;
+                break;
+            case INEDIBLE_MUTATION:
+                worker.add_msg_if_npc( m_bad,
+                                       _( "%s cannot eat the meal due to their mutations." ),
+                                       worker.get_name() );
+                refund_food = true;
+                break;
+            case ALLERGY:
+                worker.add_msg_if_npc( m_bad,
+                                       _( "%s takes one look at the food and declines, explaining they're allergic." ),
+                                       worker.get_name() );
+                refund_food = true;
+                break;
+            case ALLERGY_WEAK:
+                worker.add_msg_if_npc( m_bad,
+                                       _( "%s takes a bite but spits it out.  It seems something in the food disagrees with them." ),
+                                       worker.get_name() );
+                refund_food = true;
+                break;
+            case CANNIBALISM:
+                worker.add_msg_if_npc( m_bad,
+                                       _( "%s thanks you for the meal, but when they see what's in the meal their attitude suddenly changes!" ),
+                                       worker.get_name() );
+                worker.on_camp_mutiny();
+                break;
+            case PARASITES:
+            case ROTTEN:
+            case NAUSEA:
+            case NO_TOOL:
+                debugmsg( "Unexpected food condition encountered in camp larder" );
+                break;
+        }
+        if( refund_food ) {
+            ++refused;
+        }
+    }
+    return refused;
+}
+
+nutrients consume_left_behind( nutrients &consumer, const nutrients &source )
+{
+    nutrients left;
+    consumer -= source;
+    left = -consumer;
+    left.ensure_positive();
+    consumer.ensure_positive();
+    return left;
+}
+
+} // namespace
+
 std::string basecamp::craft_description( const recipe_id &itm )
 {
     const recipe &making = itm.obj();
@@ -201,16 +289,16 @@ int basecamp::camp_food_supply_days( float exertion_level ) const
     return fac()->food_supply().kcal() / time_to_food( 24_hours, exertion_level );
 }
 
-nutrients basecamp::camp_food_supply( nutrients change )
+nutrients basecamp::camp_food_supply( nutrients change, std::map<time_point, nutrients> *withdrawn )
 {
     if( !fac()->consumes_food ) {
-        return change;
+        return -change;
     }
     if( change.calories >= 0 ) {
         debugmsg( "camp_food_supply cannot add to stockpile" );
         return change;
     }
-    if( change.vitamins().empty() ) {
+    if( change.vitamins().empty() && fac()->food_supply().calories > 0 ) {
         // We've been passed a raw kcal value, we should also consume a proportional amount of vitamins
         // Kcals are used as a proxy to consume vitamins.
         // e.g. if you have a larder with 10k kcal, 100 vitamin A, 200 vitamin B then consuming 1000 kcal will
@@ -223,8 +311,8 @@ nutrients basecamp::camp_food_supply( nutrients change )
     }
 
     // change is negative, so flip the sign
-    nutrients left = fac()->consume_food_supply( -change );
-    if( left.calories >= 0 ) {
+    nutrients left = fac()->consume_food_supply( -change, withdrawn );
+    if( left.calories > 0 ) {
         //Whoops, we don't have enough food. Empty the larder! No crumb shall go un-eaten!
         faction *yours = ( world() != nullptr && world()->primary_character() != nullptr ) ?
                          world()->player().get_faction() : nullptr;
@@ -236,21 +324,62 @@ nutrients basecamp::camp_food_supply( nutrients change )
         }
     }
     // food consumed
-    return change - left;
+    return ( -change ) - left;
 }
 
-nutrients basecamp::camp_food_supply( int change )
+nutrients basecamp::camp_food_supply( int change, std::map<time_point, nutrients> *withdrawn )
 {
     nutrients added;
     // Kcal to calories
     added.calories = ( change * 1000 );
-    return camp_food_supply( added );
+    return camp_food_supply( added, withdrawn );
 }
 
 nutrients basecamp::camp_food_supply( const time_duration &total_time, float exertion_level,
                                       const time_duration &travel_time )
 {
     return camp_food_supply( -time_to_food( total_time, exertion_level, travel_time ) );
+}
+
+void basecamp::feed_workers( const std::vector<std::reference_wrapper <Character>> &workers,
+                             int kcal, bool is_player_meal )
+{
+    const int num_workers = workers.size();
+    if( num_workers == 0 ) {
+        debugmsg( "feed_workers called without any workers to feed!" );
+        return;
+    }
+    if( kcal <= 0 ) {
+        return;
+    }
+    std::map<time_point, nutrients> withdrawn;
+    nutrients food = camp_food_supply( -kcal, &withdrawn );
+    if( !is_player_meal &&
+        options_manager::get_option<bool>( world() != nullptr ? world()->options() : nullptr,
+                                           "NO_NPC_FOOD" ) ) {
+        return;
+    }
+    if( food.calories == 0 && food.vitamins().empty() ) {
+        return;
+    }
+
+    const int refused = feed_worker_portions( *this, name, workers, std::move( food ), true );
+    if( refused > 0 && !withdrawn.empty() ) {
+        if( refused < num_workers ) {
+            const double fraction = static_cast<double>( refused ) / num_workers;
+            for( auto &entry : withdrawn ) {
+                entry.second *= fraction;
+            }
+        }
+        fac()->add_to_food_supply( withdrawn );
+    }
+}
+
+void basecamp::feed_workers( Character &worker, int kcal, bool is_player_meal )
+{
+    std::vector<std::reference_wrapper <Character>> work_party;
+    work_party.emplace_back( worker );
+    feed_workers( work_party, kcal, is_player_meal );
 }
 
 void basecamp::feed_workers( const std::vector<std::reference_wrapper <Character>> &workers,
@@ -266,66 +395,11 @@ void basecamp::feed_workers( const std::vector<std::reference_wrapper <Character
                                            "NO_NPC_FOOD" ) ) {
         return;
     }
-
-    // Split the food into equal sized portions.
-    food /= num_workers;
-    for( const auto &worker_reference : workers ) {
-        Character &worker = worker_reference.get();
-        if( !allowed_access_by( worker ) ) {
-            debugmsg( "Character %s improperly tried to access food stores at camp %s, please report this error.",
-                      worker.disp_name(), name );
-        }
-        item food_item = make_fake_food( food );
-        // Handle allergies and other stuff
-        bool query_player = worker.world() != nullptr &&
-                            &worker == worker.world()->primary_avatar();
-        const ret_val<edible_rating> rating = ccb::domains::character::will_eat( worker,  food_item,
-                                              query_player );
-        switch( rating.value() ) {
-            case EDIBLE:
-                // I'd like to use consume_activity_actor here, but our little trick with make_fake_food() requires that the
-                // item be consumed immediately.
-                ccb::domains::character::consume( worker,  food_item );
-                ccb::domains::character::update_stomach( worker,  calendar::now( world() ),
-                        calendar::now( world() ) ); //Handles setting hunger appropriately
-                break;
-            case TOO_FULL:
-                worker.add_msg_player_or_npc( m_neutral,
-                                              _( "You are too full to eat right now, and put the meal back into storage." ),
-                                              _( "<npcname> is too full to eat right now, and puts the meal back into storage." ) );
-                camp_food_supply( food );
-                break;
-            case INEDIBLE:
-            case INEDIBLE_MUTATION:
-                debugmsg( "Always-edible food somehow inedible, please report this error." );
-                camp_food_supply( food );
-                break;
-            case ALLERGY:
-                worker.add_msg_if_npc( m_bad,
-                                       _( "%s takes one look at the food and declines, explaining they're allergic." ),
-                                       worker.get_name() );
-                camp_food_supply( food );
-                break;
-            case ALLERGY_WEAK:
-                worker.add_msg_if_npc( m_bad,
-                                       _( "%s takes a bite but spits it out.  It seems something in the food disagrees with them." ),
-                                       worker.get_name() );
-                camp_food_supply( food );
-                break;
-            case CANNIBALISM:
-                worker.add_msg_if_npc( m_bad,
-                                       _( "%s thanks you for the meal, but when they see what's in the meal their attitude suddenly changes!" ),
-                                       worker.get_name() );
-                worker.on_camp_mutiny();
-                // Food specifically does not go back in the larder.
-                break;
-            case PARASITES:
-            // None of these should ever happen.
-            case ROTTEN:
-            case NAUSEA:
-            case NO_TOOL:
-                debugmsg( "Unexpected food condition encountered in camp larder" );
-                break;
+    const nutrients split_food = food / num_workers;
+    const int refused = feed_worker_portions( *this, name, workers, food, true );
+    if( refused > 0 && fac()->consumes_food ) {
+        for( int i = 0; i < refused; ++i ) {
+            fac()->add_to_food_supply( { { calendar::turn_zero, split_food } } );
         }
     }
 }
@@ -625,80 +699,51 @@ nutrients faction_template::add_to_food_supply( const std::map<time_point, nutri
     // iteration over a map is lowest key -> highest key, the same direction of the list
     auto list_iter = _food_supply.begin();
     for( const std::pair<const time_point, nutrients> &entry : added ) {
-        // on the exact right entry
-        if( entry.first == list_iter->first ) {
-            list_iter->second += entry.second;
-        }
-        // behind the entry we're looking for
-        while( entry.first > list_iter->first ) {
+        while( list_iter != _food_supply.end() && list_iter->first < entry.first ) {
             ++list_iter;
-            // end of list
-            if( list_iter == _food_supply.end() ) {
-                list_iter = _food_supply.emplace( list_iter, entry.first, entry.second );
-                continue;
-            }
-            // entry we're on is still behind this
-            if( entry.first > list_iter->first ) {
-                continue;
-            }
-            // we found an entry for this existing
-            if( entry.first == list_iter->first ) {
-                list_iter->second += entry.second;
-            }
-            // we've gone far enough that we found an entry further in the future, add behind it
-            if( list_iter->first > entry.first ) {
-                list_iter = _food_supply.emplace( list_iter, entry.first, entry.second );
-            }
-            break;
         }
-        // the next entry is further in the future, add behind it
-        if( entry.first < list_iter->first ) {
-            list_iter = _food_supply.emplace( list_iter, entry.first, entry.second );
+        if( list_iter != _food_supply.end() && list_iter->first == entry.first ) {
+            list_iter->second += entry.second;
+            ++list_iter;
+        } else {
+            _food_supply.emplace( list_iter, entry.first, entry.second );
         }
-        // next list entry, we've inserted into this one
-        ++list_iter;
         accumulator += entry.second;
     }
     return accumulator;
 }
 
-static nutrients consume_left_behind( nutrients &consumer, const nutrients &source )
-{
-    nutrients left;
-    // consume nutrients
-    consumer -= source;
-    // anything driven negative has been over-consumed, and is left behind
-    // so flip the sign, and remove all negative elements
-    left = -consumer;
-    left.ensure_positive();
-    // And remove everything that was left behind from the consumer
-    consumer.ensure_positive();
-    return left;
-}
-
-nutrients faction_template::consume_food_supply( const nutrients &consumed )
+nutrients faction_template::consume_food_supply( const nutrients &consumed,
+        std::map<time_point, nutrients> *withdrawn )
 {
     prune_food_supply();
-    // the nutrients we need to supply
-    nutrients to_supply = consumed;
-
-    // only non-perishable food
-    if( _food_supply.size() < 2 ) {
-        if( _food_supply.empty() ) {
-            debugmsg( "Consuming food but no food in store??" );
-            return nutrients();
-        }
-        _food_supply.front().second = consume_left_behind( to_supply, _food_supply.front().second );
-        // whatever remains was not consumed
-        return to_supply;
+    if( _food_supply.empty() ) {
+        return consumed;
     }
-    for( auto it = _food_supply.begin(); it != _food_supply.end(); ) {
-        // start by skipping the non-perishable food
-        if( it == _food_supply.begin() ) {
-            ++it;
-            continue;
+    nutrients to_supply = consumed;
+    const auto consume_batch = [&]( std::pair<time_point, nutrients> &batch ) {
+        nutrients remaining = consume_left_behind( to_supply, batch.second );
+        if( withdrawn ) {
+            nutrients taken = batch.second - remaining;
+            taken.ensure_positive();
+            if( taken.calories > 0 || !taken.vitamins().empty() ) {
+                ( *withdrawn )[batch.first] += taken;
+            }
         }
-        it->second = consume_left_behind( to_supply, it->second );
+        batch.second = std::move( remaining );
+    };
+
+    auto it = _food_supply.begin();
+    const bool has_nonperishable = it->first == calendar::turn_zero;
+    if( has_nonperishable ) {
+        ++it;
+        if( it == _food_supply.end() ) {
+            consume_batch( _food_supply.front() );
+            return to_supply;
+        }
+    }
+    for( ; it != _food_supply.end(); ) {
+        consume_batch( *it );
         // remove consumed entries
         if( it->second.calories == 0 && it->second.vitamins().empty() ) {
             it = _food_supply.erase( it );
@@ -709,10 +754,9 @@ nutrients faction_template::consume_food_supply( const nutrients &consumed )
             break;
         }
     }
-    // we consumed everything perishable, consume non-perishable
-    if( to_supply.calories > 0 ) {
-        // eat everything here
-        _food_supply.front().second = consume_left_behind( to_supply, _food_supply.front().second );
+    // Fall back to non-perishable food only after drawing from dated stock.
+    if( has_nonperishable && to_supply.calories > 0 ) {
+        consume_batch( _food_supply.front() );
     }
     return to_supply;
 }

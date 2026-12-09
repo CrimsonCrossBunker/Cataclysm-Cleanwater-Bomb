@@ -132,19 +132,6 @@ inline JsonValue::operator int64_t() const
     throw_error( "Expected an int64_t, got " + flexbuffer_type_to_string( json_.GetType() ) );
 }
 
-inline JsonValue::operator uint64_t() const
-{
-    if( json_.IsIntOrUint() ) {
-        // These are always stored as signed ints.
-        int64_t signed_value = json_.AsInt64();
-        if( signed_value >= 0 ) {
-            return static_cast<uint64_t>( signed_value );
-        }
-        throw_error( "uint64_t value out of range" );
-    }
-    throw_error( "Expected a uint64_t, got " + flexbuffer_type_to_string( json_.GetType() ) );
-}
-
 inline JsonValue::operator unsigned() const
 {
     if( json_.IsIntOrUint() ) {
@@ -490,128 +477,8 @@ bool JsonValue::read( enum_bitset<T> &v, bool throw_on_error ) const
     return true;
 }
 
-// special case for colony<item> as it supports RLE
-// see corresponding `write` for details
-template <typename T, std::enable_if_t<std::is_same_v<T, item>>* >
-bool JsonValue::read( cata::colony<T> &v, bool throw_on_error ) const
-{
-    if( !test_array() ) {
-        return error_or_false( throw_on_error, "Expected json array" );
-    }
-    try {
-        v.clear();
-        for( JsonValue jv : get_array() ) {
-            T element;
-            if( jv.test_array() ) {
-                JsonArray rle_element = jv;
-                if( rle_element.size() != 2 ) {
-                    rle_element.error_or_false( throw_on_error, "Not enough values for RLE" );
-                    continue;
-                }
-                int run_l;
-                if( rle_element[ 0 ].read( element, throw_on_error ) &&
-                    rle_element[ 1 ].read( run_l, throw_on_error )
-                  ) { // all is good
-                    const auto insert_loaded_item = [&v]( T && loaded ) {
-                        if( stackable_container_contents_need_split( loaded ) ) {
-                            T empty_stack;
-                            split_stackable_container_contents_from_stack( loaded, empty_stack );
-                            v.insert( std::move( loaded ) );
-                            v.insert( std::move( empty_stack ) );
-                        } else {
-                            v.insert( std::move( loaded ) );
-                        }
-                    };
-                    // first insert (run_l-1) elements
-                    for( int i = 0; i < run_l - 1; i++ ) {
-                        T copy = element;
-                        insert_loaded_item( std::move( copy ) );
-                    }
-                    // micro-optimization, move last element
-                    insert_loaded_item( std::move( element ) );
-                } else { // array is malformed, skipping it entirely
-                    error_or_false( throw_on_error, "Expected end of array" );
-                }
-            } else {
-                if( jv.read( element, throw_on_error ) ) {
-                    if( stackable_container_contents_need_split( element ) ) {
-                        T empty_stack;
-                        split_stackable_container_contents_from_stack( element, empty_stack );
-                        v.insert( std::move( element ) );
-                        v.insert( std::move( empty_stack ) );
-                    } else {
-                        v.insert( std::move( element ) );
-                    }
-                }
-            }
-        }
-    } catch( const JsonError & ) {
-        if( throw_on_error ) {
-            throw;
-        }
-        return false;
-    }
-
-    return true;
-}
-
-// special case for colony as it uses `insert()` instead of `push_back()`
-// and therefore doesn't fit with vector/deque/list
-// for colony of items there is another specialization with RLE
-template < typename T, std::enable_if_t < !std::is_same_v<T, item> > * >
-bool JsonValue::read( cata::colony<T> &v, bool throw_on_error ) const
-{
-    if( !test_array() ) {
-        return error_or_false( throw_on_error, "Expected json array" );
-    }
-    try {
-        v.clear();
-        for( JsonValue jv : get_array() ) {
-            typename cata::colony<T>::value_type element;
-            if( jv.read( element, throw_on_error ) ) {
-                v.insert( std::move( element ) );
-            }
-        }
-    } catch( const JsonError & ) {
-        if( throw_on_error ) {
-            throw;
-        }
-        return false;
-    }
-
-    return true;
-}
-
-// object ~> containers with unmatching key_type and value_type
-// map, unordered_map ~> object
-template < typename T, std::enable_if_t <
-               !std::is_same_v<typename T::key_type, typename T::value_type> > * >
-bool JsonValue::read( T &m, bool throw_on_error ) const
-{
-    if( !test_object() ) {
-        return error_or_false( throw_on_error, "Expected json object" );
-    }
-    try {
-        m.clear();
-        for( JsonMember jm : get_object() ) {
-            using key_type = typename T::key_type;
-            key_type key = key_from_json_string<key_type>()( jm.name() );
-            typename T::mapped_type element;
-            if( jm.read( element, throw_on_error ) ) {
-                m[ std::move( key ) ] = std::move( element );
-            }
-        }
-    } catch( const JsonError & ) {
-        if( throw_on_error ) {
-            throw;
-        }
-        return false;
-    }
-
-    return true;
-}
-
 #include "domains/systems/flexbuffer_json_inl_array.h"
+#include "domains/systems/flexbuffer_json_inl_containers.h"
 #include "domains/systems/flexbuffer_json_inl_object.h"
 
 #endif // CATA_SRC_FLEXBUFFER_JSON_INL_H

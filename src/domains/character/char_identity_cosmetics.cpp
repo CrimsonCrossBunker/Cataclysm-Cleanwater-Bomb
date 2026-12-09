@@ -197,7 +197,7 @@ void ccb::domains::character::randomize_cosmetics( Character &char_self )
     ccb::domains::character::randomize_cosmetic_trait( char_self,  type_skin_tone );
     ccb::domains::character::randomize_cosmetic_trait( char_self,  type_eye_color );
     //arbitrary 50% chance to add beard to male characters
-    if( char_self.identity().male && ccb::sim::random::chance( char_self.world(),  2 ) ) {
+    if( char_self.get_gender() && ccb::sim::random::chance( char_self.world(), 2 ) ) {
         ccb::domains::character::randomize_cosmetic_trait( char_self,  type_facial_hair );
     } else {
         char_self.set_mutation( trait_FACIAL_HAIR_NONE );
@@ -298,7 +298,7 @@ std::string ccb::domains::character::disp_profession( const Character &char_self
         }
     }
     if( char_self.identity().prof != nullptr && char_self.identity().prof != profession::generic() ) {
-        return char_self.identity().prof->gender_appropriate_name( char_self.identity().male );
+        return char_self.identity().prof->gender_appropriate_name( char_self.get_gender() );
     }
     return "";
 }
@@ -360,7 +360,7 @@ std::string Character::get_name() const
 
 std::vector<std::string> Character::get_grammatical_genders() const
 {
-    if( identity_.male ) {
+    if( get_gender() ) {
         return { "m" };
     } else {
         return { "f" };

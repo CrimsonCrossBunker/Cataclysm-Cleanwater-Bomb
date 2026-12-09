@@ -793,7 +793,12 @@ ccb.content.define_mutation {
         "ench_quadruped_movement_full", "INLINE_ENCH_RABBIT_FEET_1", "INLINE_ENCH_RABBIT_FEET_2",
         "INLINE_ENCH_RABBIT_FEET_3",
     },
-    wet_protection = { { part = "foot_l", neutral = 10 }, { part = "foot_r", neutral = 10 } },
+    wet_protection = {
+        { part = "foot_l", neutral = 10 },
+        { part = "foot_r", neutral = 10 },
+        { part = "animal_paw_rabbit_l", neutral = 10 },
+        { part = "animal_paw_rabbit_r", neutral = 10 },
+    },
 }
 
 ccb.content.define_mutation {
@@ -855,7 +860,12 @@ ccb.content.define_mutation {
     destroys_gear = true,
     restricts_gear = { "foot_sole_l", "foot_sole_r" },
     enchantments = { "INLINE_ENCH_HOOVES_0", "INLINE_ENCH_HOOVES_1" },
-    wet_protection = { { part = "foot_l", neutral = 10 }, { part = "foot_r", neutral = 10 } },
+    wet_protection = {
+        { part = "foot_l", neutral = 10 },
+        { part = "foot_r", neutral = 10 },
+        { part = "hoof_l", neutral = 10 },
+        { part = "hoof_r", neutral = 10 },
+    },
 }
 
 ccb.content.define_mutation {
@@ -1098,6 +1108,12 @@ ccb.content.define_mutation {
         { part = "leg_r", neutral = 21 },
         { part = "foot_l", neutral = 6 },
         { part = "foot_r", neutral = 6 },
+        { part = "tentacle_lower_front_l", neutral = 9 },
+        { part = "tentacle_lower_middle_l", neutral = 9 },
+        { part = "tentacle_lower_rear_l", neutral = 9 },
+        { part = "tentacle_lower_front_r", neutral = 9 },
+        { part = "tentacle_lower_middle_r", neutral = 9 },
+        { part = "tentacle_lower_rear_r", neutral = 9 },
     },
 }
 

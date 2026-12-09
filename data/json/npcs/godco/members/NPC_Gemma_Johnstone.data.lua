@@ -106,7 +106,7 @@ ccb.content.define_dialogue_topic {
 
 ccb.content.define_dialogue_topic {
     id = "TALK_GODCO_Gemma_Firstmeet",
-    line = ccb.content.gendered_line("It's nice to meet you too, survivor.  It's a tragedy what's become of the New England Church Community, perhaps it'll flourish again someday.", { "speaker" }),
+    line = ccb.content.gendered_line("It's nice to meet you too, survivor.  It's a tragedy what's become of the Church Community, perhaps it'll flourish again someday.", { "speaker" }),
     replies = {
         {
             text = ccb.content.text("<end_talking_leave>  Nice meeting you."),

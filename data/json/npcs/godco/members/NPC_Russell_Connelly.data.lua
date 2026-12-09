@@ -84,7 +84,7 @@ ccb.content.define_dialogue_topic {
 
 ccb.content.define_dialogue_topic {
     id = "TALK_GODCO_Russell_Firstmeet",
-    line = ccb.content.text("It's not often that we see new folks around the remnants of the New England Community Church.  So, got any tales to share from the outside world?"),
+    line = ccb.content.text("It's not often that we see new folks around the remnants of the Church Community.  So, got any tales to share from the outside world?"),
     replies = {
         {
             text = ccb.content.text("I'm just a curious traveler.  What's up with you?"),

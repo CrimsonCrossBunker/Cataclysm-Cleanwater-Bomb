@@ -36,6 +36,7 @@ do
         },
         probability = 25,
     }
+    group:entry { item = "exodii_khuunaofaai_mag_fungicidal", count = { 1, 2 }, probability = 30 }
     content.add(group)
 end
 

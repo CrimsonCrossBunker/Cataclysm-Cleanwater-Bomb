@@ -356,7 +356,7 @@ ccb.content.define_mapgen {
             { id = "cattlefodder", x = { 19, 19 }, y = { 10, 15 }, amount = { 2, 7 } },
         },
         monster_placements = { { group = "GROUP_DOMESTIC", x = { 10, 12 }, y = { 15, 17 }, repetitions = { 1, 10 } } },
-        sealed_item_glyphs = { D = { item = { id = "seed_corn" }, furniture = "f_plant_seedling", chance = 70 } },
+        sealed_item_glyphs = { D = { item = { id = "seed_corn" }, furniture = "f_plant_seedling", chance = 70, regional_crop = true } },
     },
 }
 
@@ -399,7 +399,7 @@ ccb.content.define_mapgen {
             _ = { { id = "straw_pile", chance = 3 }, { id = "cattlefodder", chance = 2 } },
             f = { id = "cattlefodder", chance = 40, repetitions = 10 },
         },
-        sealed_item_glyphs = { D = { item = { id = "seed_oats" }, furniture = "f_plant_seedling", chance = 70 } },
+        sealed_item_glyphs = { D = { item = { id = "seed_oats" }, furniture = "f_plant_seedling", chance = 70, regional_crop = true } },
     },
 }
 
@@ -437,7 +437,7 @@ ccb.content.define_mapgen {
         palettes = { "farm" },
         fill_terrain = "t_dirtfloor",
         monster_glyphs = { ["7"] = { id = "mon_chicken" }, ["8"] = { id = "mon_chicken_chick" } },
-        sealed_item_glyphs = { D = { item = { id = "seed_corn" }, furniture = "f_plant_seedling", chance = 70 } },
+        sealed_item_glyphs = { D = { item = { id = "seed_corn" }, furniture = "f_plant_seedling", chance = 70, regional_crop = true } },
         item_placements = {
             { id = "straw_pile", x = 12, y = 3, chance = 75 },
             { id = "straw_pile", x = 14, y = 3, chance = 75 },
@@ -500,15 +500,15 @@ ccb.content.define_mapgen {
         fill_terrain = "t_dirt",
         item_groups = { r = { group = "tools_earthworking", chance = 20 } },
         sealed_item_glyphs = {
-            D = { item = { id = "seed_corn" }, furniture = "f_plant_seedling", chance = 70 },
-            ["♥"] = { item = { id = "seed_tomato" }, furniture = "f_planter_harvest", chance = 100 },
-            ["♠"] = { item = { id = "seed_lettuce" }, furniture = "f_planter_harvest", chance = 100 },
-            ["♦"] = { item = { id = "seed_cucumber" }, furniture = "f_planter_harvest", chance = 100 },
-            ["♣"] = { item = { id = "seed_carrot" }, furniture = "f_planter_harvest", chance = 100 },
-            ["Ʌ"] = { item = { id = "seed_zucchini" }, furniture = "f_planter_harvest", chance = 100 },
-            ["Δ"] = { item = { id = "seed_celery" }, furniture = "f_planter_harvest", chance = 100 },
-            ["‡"] = { item = { id = "seed_pumpkin" }, furniture = "f_planter_harvest", chance = 100 },
-            ["%"] = { item = { id = "seed_oats" }, furniture = "f_planter_harvest", chance = 100 },
+            D = { item = { id = "seed_corn" }, furniture = "f_plant_seedling", chance = 70, regional_crop = true },
+            ["♥"] = { item = { id = "seed_tomato" }, furniture = "f_planter_harvest", chance = 100, regional_crop = true },
+            ["♠"] = { item = { id = "seed_lettuce" }, furniture = "f_planter_harvest", chance = 100, regional_crop = true },
+            ["♦"] = { item = { id = "seed_cucumber" }, furniture = "f_planter_harvest", chance = 100, regional_crop = true },
+            ["♣"] = { item = { id = "seed_carrot" }, furniture = "f_planter_harvest", chance = 100, regional_crop = true },
+            ["Ʌ"] = { item = { id = "seed_zucchini" }, furniture = "f_planter_harvest", chance = 100, regional_crop = true },
+            ["Δ"] = { item = { id = "seed_celery" }, furniture = "f_planter_harvest", chance = 100, regional_crop = true },
+            ["‡"] = { item = { id = "seed_pumpkin" }, furniture = "f_planter_harvest", chance = 100, regional_crop = true },
+            ["%"] = { item = { id = "seed_oats" }, furniture = "f_planter_harvest", chance = 100, regional_crop = true },
         },
     },
 }
@@ -556,7 +556,7 @@ ccb.content.define_mapgen {
             },
             r = { group = "honey_market_stall", repetitions = { 4, 12 } },
         },
-        sealed_item_glyphs = { D = { item = { id = "seed_corn" }, furniture = "f_plant_seedling", chance = 70 } },
+        sealed_item_glyphs = { D = { item = { id = "seed_corn" }, furniture = "f_plant_seedling", chance = 70, regional_crop = true } },
         monster_placements = {
             { group = "GROUP_BEEKEEPER", x = { 6, 21 }, y = { 3, 10 }, pack_size = 1, chance = 10 },
             { group = "GROUP_BEE", x = { 6, 21 }, y = { 3, 10 }, pack_size = { 2, 4 }, chance = 20 },

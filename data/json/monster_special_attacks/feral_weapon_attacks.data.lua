@@ -530,3 +530,19 @@ ccb.content.define_monster_attack {
     npc_no_damage = ccb.content.text("%1$s hits <npcname>'s %2$s without penetrating their armor."),
     when = "allow_armed_strike",
 }
+
+ccb.content.define_monster_attack {
+    kind = "melee",
+    id = "feral_weapon_crossbow_melee",
+    cooldown = 1,
+    move_cost = 165,
+    accuracy = 1,
+    damage = { { type = "bash", amount = 13 } },
+    avatar_hit = ccb.content.text("%1$s hits your %2$s with a crossbow!"),
+    npc_hit = ccb.content.text("%1$s hits <npcname>'s %2$s with a crossbow!"),
+    avatar_miss = ccb.content.text("%1$s tries to hit you, but you dodge!"),
+    npc_miss = ccb.content.text("%1$s tries to hit <npcname>, but they dodge!"),
+    avatar_no_damage = ccb.content.text("%1$s hits your %2$s without penetrating your armor."),
+    npc_no_damage = ccb.content.text("%1$s hits <npcname>'s %2$s without penetrating their armor."),
+    when = "allow_armed_strike",
+}

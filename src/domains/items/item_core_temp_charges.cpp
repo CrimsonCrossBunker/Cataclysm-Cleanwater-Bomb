@@ -557,9 +557,13 @@ void ccb::domains::items::set_snippet( item &item_self,  const snippet_id &id )
     item_self.snip_id = id;
 }
 
+namespace
+{
+const item_category null_category;
+} // namespace
+
 const item_category &ccb::domains::items::get_category_shallow( const item &item_self )
 {
-    static item_category null_category;
     return item_self.type->category_force.is_valid() ? item_self.type->category_force.obj() :
            null_category;
 }
@@ -670,6 +674,14 @@ uint64_t ccb::domains::items::make_component_hash( const item &item_self )
 bool ccb::domains::items::needs_processing( const item &item_self )
 {
     return ccb::domains::items::processing_speed( item_self ) != item::NO_PROCESSING;
+}
+
+bool ccb::domains::items::has_processing_work( const item &item_self )
+{
+    return item_self.active || item_self.ethereal || item_self.wetness > 0 ||
+           ccb::domains::items::has_link_data( item_self ) || item_self.relic_data ||
+           item_self.tags_state().has_item_vars_ || !item_self.faults.empty() ||
+           !item_self.get_contents().empty_with_no_mods();
 }
 
 int ccb::domains::items::processing_speed( const item &item_self )

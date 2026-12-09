@@ -80,6 +80,58 @@ cache_pool_state &cache_pool()
     static cache_pool_state *const instance = new cache_pool_state();
     return *instance;
 }
+
+template<typename WalkFn>
+void reconcile_grid_submap_items( map &m, const int mapsize, const bool zlevels,
+                                  const int z_cur, WalkFn &&walk_recursive )
+{
+    const int zmin = zlevels ? -OVERMAP_DEPTH : z_cur;
+    const int zmax = zlevels ? OVERMAP_HEIGHT : z_cur;
+    for( int gridx = 0; gridx < mapsize; gridx++ ) {
+        for( int gridy = 0; gridy < mapsize; gridy++ ) {
+            for( int gridz = zmin; gridz <= zmax; gridz++ ) {
+                submap *const sm = m.get_submap_at_grid( { gridx, gridy, gridz } );
+                if( sm == nullptr || sm->is_uniform() ) {
+                    continue;
+                }
+                for( int sx = 0; sx < SEEX; ++sx ) {
+                    for( int sy = 0; sy < SEEY; ++sy ) {
+                        for( item &it : sm->get_items( { sx, sy } ) ) {
+                            const tripoint_bub_ms p( sx + gridx * SEEX,
+                                                     sy + gridy * SEEY, gridz );
+                            item_location loc( map_cursor( m, m.get_abs( p ) ), &it );
+                            walk_recursive( walk_recursive, loc );
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+void cleanup_loaded_submap_vehicles(
+    map &m, submap &sm, const tripoint_abs_sm &abs_sub, const point_bub_sm &grid,
+    const int z, const bool main_inbounds, bool &main_requires_cleanup )
+{
+    auto &veh_vec = sm.vehicles;
+    for( auto iter = veh_vec.begin(); iter != veh_vec.end(); ) {
+        vehicle *veh = iter->get();
+        if( veh->part_count() > 0 ) {
+            veh->sm_pos = abs_sub.xy() + tripoint_rel_sm{ m.rebase_rel( grid ), z };
+            veh->bind_world( m.world() );
+            ++iter;
+            if( main_inbounds ) {
+                main_requires_cleanup = true;
+            }
+        } else {
+            if( veh->tracking_on ) {
+                m.overmaps().remove_vehicle( veh );
+            }
+            m.dirty_vehicle_list.erase( veh );
+            iter = veh_vec.erase( iter );
+        }
+    }
+}
 } // namespace
 
 namespace ccb::domains::maps
@@ -356,29 +408,8 @@ void map::reconcile_loaded_items( const reconcile_scope scope )
     // Submaps rather than tiles, and the z range guarded by zlevels: get_nonant drops the z
     // index on a map that does not support z levels, so every level would alias the one the
     // map holds and the walk would repeat itself once per level.
-    for( int gridx = 0; gridx < grid_view_.mapsize(); gridx++ ) {
-        for( int gridy = 0; gridy < grid_view_.mapsize(); gridy++ ) {
-            const int zmin = grid_view_.zlevels() ? -OVERMAP_DEPTH : abs_sub.z();
-            const int zmax = grid_view_.zlevels() ? OVERMAP_HEIGHT : abs_sub.z();
-            for( int gridz = zmin; gridz <= zmax; gridz++ ) {
-                const tripoint_rel_sm grid( gridx, gridy, gridz );
-                submap *const sm = get_submap_at_grid( grid );
-                if( sm == nullptr || sm->is_uniform() ) {
-                    continue;
-                }
-                for( int sx = 0; sx < SEEX; ++sx ) {
-                    for( int sy = 0; sy < SEEY; ++sy ) {
-                        for( item &it : sm->get_items( { sx, sy } ) ) {
-                            const tripoint_bub_ms p( sx + gridx * SEEX,
-                                                     sy + gridy * SEEY, gridz );
-                            item_location loc( map_cursor( *this, get_abs( p ) ), &it );
-                            walk_recursive( walk_recursive, loc );
-                        }
-                    }
-                }
-            }
-        }
-    }
+    reconcile_grid_submap_items( *this, grid_view_.mapsize(), grid_view_.zlevels(),
+                                 abs_sub.z(), walk_recursive );
 
     // Every part that holds items, not only the cargo part a tile resolves to, or a second
     // cargo part at the same mount is never walked.
@@ -525,25 +556,9 @@ void map::loadn( const point_bub_sm &grid, bool update_vehicles,
         }
         const bool already_active = regions && regions->loaded_elsewhere( *this, pos );
 
-        // Destroy bugged no-part vehicles
-        auto &veh_vec = tmpsub->vehicles;
-        for( auto iter = veh_vec.begin(); !already_active && iter != veh_vec.end(); ) {
-            vehicle *veh = iter->get();
-            if( veh->part_count() > 0 ) {
-                // Always fix submap coordinates for easier Z-level-related operations
-                veh->sm_pos = abs_sub.xy() + tripoint_rel_sm{ rebase_rel( grid ), z};
-                veh->bind_world( world() );
-                iter++;
-                if( main_inbounds ) {
-                    cache_state_._main_requires_cleanup = true;
-                }
-            } else {
-                if( veh->tracking_on ) {
-                    overmaps().remove_vehicle( veh );
-                }
-                dirty_vehicle_list.erase( veh );
-                iter = veh_vec.erase( iter );
-            }
+        if( !already_active ) {
+            cleanup_loaded_submap_vehicles( *this, *tmpsub, abs_sub, grid, z, main_inbounds,
+                                            cache_state_._main_requires_cleanup );
         }
 
         // Update vehicle data

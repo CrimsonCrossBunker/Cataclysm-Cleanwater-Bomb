@@ -182,6 +182,105 @@ void eff_fun_fake_flu( Character &u, effect & )
         }
     }
 }
+namespace
+{
+void apply_fungus_stage3_symptoms( Character &u, const int bonus )
+{
+    if( ccb::sim::random::chance( u.world(), 6000 + bonus * 48 ) ) {
+        u.add_msg_player_or_npc( m_bad, _( "You vomit thousands of live spores!" ),
+                                 _( "<npcname> vomits thousands of live spores!" ) );
+        u.set_moves( -to_moves<int>( 5_seconds ) );
+        if( u.world() != nullptr && u.world()->active_map_context() != nullptr ) {
+            map &here = u.active_map();
+            fungal_effects fe;
+            const tripoint_bub_ms u_pos = u.pos_bub( here );
+            for( const tripoint_bub_ms &sporep : here.points_in_radius( u_pos, 1 ) ) {
+                if( sporep != u_pos ) {
+                    fe.fungalize( here, sporep, &u, 0.25 );
+                }
+            }
+        }
+        return;
+    }
+    if( !ccb::sim::random::chance( u.world(), 36000 + bonus * 240 ) ) {
+        return;
+    }
+    bool has_arms_outlet = true;
+    for( const bodypart_id &part : u.get_all_body_parts_of_type( bp_type::arm ) ) {
+        if( part->has_flag( json_flag_BIONIC_LIMB ) ) {
+            has_arms_outlet = false;
+        }
+    }
+    if( !has_arms_outlet ) {
+        u.add_msg_player_or_npc( m_bad,
+                                 _( "Your chest bulges, and fungal stalks burst out of your skin!" ),
+                                 _( "<npcname>'s chest bulges.  Fungus stalks burst out of their skin!" ) );
+        u.apply_damage( nullptr, bodypart_id( "torso" ), 40 );
+        u.add_effect( effect_bleed, 30_minutes, bodypart_id( "torso" ) );
+        return;
+    }
+    const bool left_broken = u.is_limb_broken( bodypart_id( "arm_l" ) );
+    const bool right_broken = u.is_limb_broken( bodypart_id( "arm_r" ) );
+    if( left_broken && right_broken ) {
+        u.add_msg_player_or_npc( m_bad,
+                                 _( "The flesh on your broken arms bulges.  Fungus stalks burst through!" ),
+                                 _( "<npcname>'s broken arms bulge.  Fungus stalks burst out of the bulges!" ) );
+    } else if( left_broken || right_broken ) {
+        u.add_msg_player_or_npc( m_bad,
+                                 _( "The flesh on your broken and unbroken arms bulge.  Fungus stalks burst through!" ),
+                                 _( "<npcname>'s arms bulge.  Fungus stalks burst out of the bulges!" ) );
+    } else {
+        u.add_msg_player_or_npc( m_bad, _( "Your hands bulge.  Fungus stalks burst through the bulge!" ),
+                                 _( "<npcname>'s hands bulge.  Fungus stalks burst through the bulge!" ) );
+    }
+    u.apply_damage( nullptr, bodypart_id( "arm_l" ), 999 );
+    u.apply_damage( nullptr, bodypart_id( "arm_r" ), 999 );
+}
+
+void trigger_bleed_message( Character &u, const effect &it, const int intense )
+{
+    const translation blood_str = !u.has_trait( trait_ACIDBLOOD ) ?
+                                  to_translation( "bleed_message", "Blood" ) :
+                                  to_translation( "bleed_message", "Acid" );
+    static const std::map<int, translation> intensity_strings = {
+        { 0, to_translation( "%1s drips from your %2s." ) },
+        { 6, to_translation( "%1s leaks from your %2s." ) },
+        { 11, to_translation( "%1s flows from your %2s." ) },
+        { 21, to_translation( "%1s pours from your %2s!" ) },
+        { 31, to_translation( "%1s gushes from your %2s!" ) }
+    };
+    translation suffer_string = intensity_strings.at( 0 );
+    for( auto iter = next( intensity_strings.begin() ); iter != intensity_strings.end(); ++iter ) {
+        if( intense < iter->first ) {
+            break;
+        }
+        suffer_string = iter->second;
+    }
+    if( u.world() != nullptr && u.world()->active_map_context() != nullptr ) {
+        u.bleed( u.active_map() );
+    }
+    const bodypart_id bp = it.get_bp();
+    const std::string final_message = bp != bodypart_str_id::NULL_ID() ?
+                                      string_format( suffer_string.translated(), blood_str,
+                                              body_part_name( bp ) ) :
+                                      _( "You lose some blood." );
+    u.add_msg_player_or_npc( m_bad, final_message, _( "<npcname> loses some blood." ) );
+    const bool is_controlled = u.world() != nullptr &&
+                               ( ( u.world()->controls() != nullptr ) ?
+                                 u.world()->controls()->controlled( u ) :
+                                 ( u.world()->primary_avatar() != nullptr && &u == &u.world()->u() ) );
+    if( !is_controlled || !ccb::sim::random::chance( u.world(), 10 ) ||
+        it.get_duration() <= 1_turns ||
+        ccb::domains::character::most_staunchable_bp( u ) != bp ) {
+        return;
+    }
+    u.add_msg_if_player( m_warning,
+                         ( u.body_state().controlling_vehicle || u.is_armed() )
+                         ? _( "You could reduce the bleeding by emptying your hands and pausing to apply pressure." )
+                         : _( "You could reduce the bleeding by pausing to apply pressure." ) );
+}
+} // namespace
+
 void eff_fun_fungus( Character &u, effect &it )
 {
     const int intense = it.get_intensity();
@@ -234,57 +333,7 @@ void eff_fun_fungus( Character &u, effect &it )
             break;
         case 3:
             // Permanent symptoms, 12+ hours
-            if( ccb::sim::random::chance( u.world(),  6000 + bonus * 48 ) ) {
-                u.add_msg_player_or_npc( m_bad,  _( "You vomit thousands of live spores!" ),
-                                         _( "<npcname> vomits thousands of live spores!" ) );
-
-                u.set_moves( -to_moves<int>( 5_seconds ) );
-                if( u.world() != nullptr && u.world()->active_map_context() != nullptr ) {
-                    map &here = u.active_map();
-                    fungal_effects fe;
-                    const tripoint_bub_ms u_pos = u.pos_bub( here );
-                    for( const tripoint_bub_ms &sporep : here.points_in_radius( u_pos, 1 ) ) {
-                        if( sporep == u_pos ) {
-                            continue;
-                        }
-                        fe.fungalize( here, sporep, &u, 0.25 );
-                    }
-                }
-                // We're fucked
-            } else if( ccb::sim::random::chance( u.world(),  36000 + bonus * 240 ) ) {
-                // determine if we have arms to channel the fungal stalks out of
-                bool has_arms_outlet = true;
-                for( const bodypart_id &part : u.get_all_body_parts_of_type( bp_type::arm ) ) {
-                    if( part->has_flag( json_flag_BIONIC_LIMB ) ) {
-                        has_arms_outlet = false;
-                    }
-                }
-                if( has_arms_outlet ) {
-                    if( u.is_limb_broken( bodypart_id( "arm_l" ) ) || u.is_limb_broken( bodypart_id( "arm_r" ) ) ) {
-                        if( u.is_limb_broken( bodypart_id( "arm_l" ) ) && u.is_limb_broken( bodypart_id( "arm_r" ) ) ) {
-                            u.add_msg_player_or_npc( m_bad,
-                                                     _( "The flesh on your broken arms bulges.  Fungus stalks burst through!" ),
-                                                     _( "<npcname>'s broken arms bulge.  Fungus stalks burst out of the bulges!" ) );
-                        } else {
-                            u.add_msg_player_or_npc( m_bad,
-                                                     _( "The flesh on your broken and unbroken arms bulge.  Fungus stalks burst through!" ),
-                                                     _( "<npcname>'s arms bulge.  Fungus stalks burst out of the bulges!" ) );
-                        }
-                    } else {
-                        u.add_msg_player_or_npc( m_bad, _( "Your hands bulge.  Fungus stalks burst through the bulge!" ),
-                                                 _( "<npcname>'s hands bulge.  Fungus stalks burst through the bulge!" ) );
-                    }
-                    u.apply_damage( nullptr, bodypart_id( "arm_l" ), 999 );
-                    u.apply_damage( nullptr, bodypart_id( "arm_r" ), 999 );
-                } else {
-                    // we don't have viable arms, so the fungus does a little chestbursting
-                    u.add_msg_player_or_npc( m_bad,
-                                             _( "Your chest bulges, and fungal stalks burst out of your skin!" ),
-                                             _( "<npcname>'s chest bulges.  Fungus stalks burst out of their skin!" ) );
-                    u.apply_damage( nullptr, bodypart_id( "torso" ), 40 );
-                    u.add_effect( effect_bleed, 30_minutes, bodypart_id( "torso" ) );
-                }
-            }
+            apply_fungus_stage3_symptoms( u, bonus );
             break;
     }
 }
@@ -338,57 +387,7 @@ void eff_fun_bleed( Character &u, effect &it )
             u.mod_pain( 1 );
         }
         if( ccb::sim::random::chance( u.world(),  120 / intense ) ) {
-            const translation blood_str = !u.has_trait( trait_ACIDBLOOD ) ?
-                                          to_translation( "bleed_message", "Blood" ) : to_translation( "bleed_message", "Acid" );
-            // the numerical values here coincide with the intensity thresholds at which the name of the effect changes
-            // i.e. 0-5 intensity is displayed as "Minor Bleeding", 11-20 intensity is displayed as "Bad Bleeding", etc
-            static const std::map<int, translation> intensity_strings = {
-                { 0, to_translation( "%1s drips from your %2s." ) },
-                { 6, to_translation( "%1s leaks from your %2s." ) },
-                { 11, to_translation( "%1s flows from your %2s." ) },
-                { 21, to_translation( "%1s pours from your %2s!" ) },
-                { 31, to_translation( "%1s gushes from your %2s!" ) }
-            };
-            translation suffer_string = intensity_strings.at( 0 );
-            // iterate through intensity levels after the first, stopping before we reach one higher than the actual intensity
-            for( auto iter = next( intensity_strings.begin() ); iter != intensity_strings.end(); ++iter ) {
-                if( intense < iter->first ) {
-                    break;
-                }
-                suffer_string = iter->second;
-            }
-            if( u.world() != nullptr && u.world()->active_map_context() != nullptr ) {
-                u.bleed( u.active_map() );
-            }
-            bodypart_id bp = it.get_bp();
-            // piece together the final displayed message here instead of inline, for readability's sake
-            // format the chosen string with the relevant variables to make it human-readable, then translate everything we have so far
-            // we maintain a generic part-less fallback just in case the effect is added without a target body part, in order to avoid crashes
-            const std::string final_message = bp != bodypart_str_id::NULL_ID() ? string_format(
-                                                  suffer_string.translated(),
-                                                  blood_str, body_part_name( bp ) ) : _( "You lose some blood." );
-            // display the final message
-            u.add_msg_player_or_npc( m_bad,
-                                     final_message,
-                                     _( "<npcname> loses some blood." ) );
-            const bool is_controlled = u.world() != nullptr &&
-                                       ( ( u.world()->controls() != nullptr ) ?
-                                         u.world()->controls()->controlled( u ) :
-                                         ( u.world()->primary_avatar() != nullptr && &u == &u.world()->u() ) );
-            if( is_controlled &&
-                ccb::sim::random::chance( u.world(),  10 ) && it.get_duration() > 1_turns ) {
-                bodypart_id bp_id = ccb::domains::character::most_staunchable_bp( u );
-                if( bp_id == bp ) {
-                    if( u.body_state().controlling_vehicle || u.is_armed() ) {
-                        u.add_msg_if_player( m_warning,
-                                             _( "You could reduce the bleeding by emptying your hands and pausing to apply pressure." ) );
-                    } else {
-                        u.add_msg_if_player( m_warning,
-                                             _( "You could reduce the bleeding by pausing to apply pressure." ) );
-                    }
-
-                }
-            }
+            trigger_bleed_message( u, it, intense );
         }
     }
 }
@@ -446,7 +445,7 @@ void eff_fun_hallu( Character &u, effect &it )
                 sounds::sound( u.world(), u.pos_bub(), loudness, sounds::sound_t::speech,
                                _( random_entry_ref( u.world(), npc_hallu ) ),
                                false, "speech",
-                               loudness < 15 ? ( u.identity().male ? "NPC_m" : "NPC_f" ) : ( u.identity().male ? "NPC_m_loud" : "NPC_f_loud" ) );
+                               loudness < 15 ? ( u.get_gender() ? "NPC_m" : "NPC_f" ) : ( u.get_gender() ? "NPC_m_loud" : "NPC_f_loud" ) );
             }
         }
     } else if( dur == peakTime ) {

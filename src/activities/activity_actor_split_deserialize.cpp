@@ -1,5 +1,7 @@
 #include "activities/activity_actor.h"
 #include "activities/activity_actor_definitions.h"
+#include "activities/p2_pet_transfer.h"
+#include "activities/p2_shatter_frozen.h"
 
 #include <memory>
 #include <unordered_map>
@@ -77,6 +79,7 @@ static const activity_id ACT_MIGRATION_CANCEL( "ACT_MIGRATION_CANCEL" );
 static const activity_id ACT_MILK( "ACT_MILK" );
 static const activity_id ACT_MOP( "ACT_MOP" );
 static const activity_id ACT_MOUNTED_CHARGE( "ACT_MOUNTED_CHARGE" );
+static const activity_id ACT_PET_TRANSFER( "ACT_PET_TRANSFER" );
 static const activity_id ACT_MOVE_ITEMS( "ACT_MOVE_ITEMS" );
 static const activity_id ACT_MOVE_LOOT( "ACT_MOVE_LOOT" );
 static const activity_id ACT_MULTIPLE_BUTCHER( "ACT_MULTIPLE_BUTCHER" );
@@ -102,6 +105,7 @@ static const activity_id ACT_PLAY_WITH_PET( "ACT_PLAY_WITH_PET" );
 static const activity_id ACT_PRYING( "ACT_PRYING" );
 static const activity_id ACT_PULL_CREATURE( "ACT_PULL_CREATURE" );
 static const activity_id ACT_PULP( "ACT_PULP" );
+static const activity_id ACT_SHATTER_FROZEN( "ACT_SHATTER_FROZEN" );
 static const activity_id ACT_QUARTER( "ACT_QUARTER" );
 static const activity_id ACT_READ( "ACT_READ" );
 static const activity_id ACT_REEL_CABLE( "ACT_REEL_CABLE" );
@@ -221,6 +225,7 @@ deserialize_functions = {
     { ACT_MILK, &milk_activity_actor::deserialize },
     { ACT_MOP, &mop_activity_actor::deserialize },
     { ACT_MOUNTED_CHARGE, &mounted_charge_activity_actor::deserialize },
+    { ACT_PET_TRANSFER, &pet_inventory_ui::transfer_activity_actor::deserialize },
     { ACT_MOVE_ITEMS, &move_items_activity_actor::deserialize },
     { ACT_MOVE_LOOT, &zone_sort_activity_actor::deserialize },
     { ACT_MULTIPLE_BUTCHER, &multi_butchery_activity_actor::deserialize },
@@ -246,6 +251,7 @@ deserialize_functions = {
     { ACT_PRYING, &prying_activity_actor::deserialize },
     { ACT_PULL_CREATURE, &pull_creature_activity_actor::deserialize },
     { ACT_PULP, &pulp_activity_actor::deserialize },
+    { ACT_SHATTER_FROZEN, &shatter_frozen_activity_actor::deserialize },
     { ACT_QUARTER, &butchery_activity_actor::deserialize },
     { ACT_READ, &read_activity_actor::deserialize },
     { ACT_REEL_CABLE, &reel_cable_activity_actor::deserialize },

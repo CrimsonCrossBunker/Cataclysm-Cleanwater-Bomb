@@ -191,6 +191,15 @@ bool dispatch_native_hook(
     return true;
 }
 
+bool dispatch_befor_installs_cbm( const Character &, const Character &, std::string_view, bool )
+{
+    return true;
+}
+
+void dispatch_character_gender_changed( Character &, bool, bool )
+{
+}
+
 bool dispatch_avatar_fatal( Character &, const Creature * )
 {
     return true;

@@ -83,9 +83,10 @@ sol::table event_to_lua( runtime &owner, const cata::event &event,
                          const std::map<std::string, Character *> &characters,
                          const item *event_item, const talker *speaker_actor,
                          const talker *interlocutor_actor );
-void dispatch_event_handler( runtime &owner, const std::string &name,
+bool dispatch_event_handler( runtime &owner, const std::string &name,
                              const std::string &handler_id,
-                             const sol::object &payload );
+                             const sol::object &payload,
+                             bool cancellable = false );
 
 sol::table enchantment_handler_payload( runtime &owner,
                                         const const_dialogue &dialogue,

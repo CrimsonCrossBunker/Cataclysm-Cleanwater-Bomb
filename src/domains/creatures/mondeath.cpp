@@ -207,6 +207,10 @@ item_location mdeath::splatter( map *here, monster &z )
         }
         // Set corpse to damage that aligns with being pulped
         corpse.set_damage( 4000 );
+        if( z.is_weather_frozen() ) {
+            ccb::domains::items::set_item_temperature(
+                corpse, units::from_celsius( z.frozen_temperature_c() ) );
+        }
         corpse.set_flag( json_flag_GIBBED );
         if( z.has_effect( effect_no_ammo ) ) {
             corpse.set_var( "no_ammo", "no_ammo" );
@@ -224,6 +228,46 @@ void mdeath::disappear( monster &z )
         add_msg_if_player_sees( z.world(), z.pos_bub(), m_good, _( "The %s disappears." ), z.name() );
     }
 }
+
+namespace
+{
+bool spawn_ammo_magazines_for_entry( map *here, monster &z,
+                                     const std::pair<const itype_id, int> &ammo_entry )
+{
+    const ammotype at = item( ammo_entry.first ).ammo_type();
+    for( const auto &attack : z.type->special_attacks ) {
+        if( attack.second->id != "gun" ) {
+            continue;
+        }
+        const std::optional<itype_id> gun_id = attack.second->dropped_gun_type();
+        if( !gun_id ) {
+            continue;
+        }
+        item gun( *gun_id );
+        itype_id mag_id;
+        for( const itype_id &well_default : ccb::domains::items::magazines_default( gun ) ) {
+            if( !well_default.is_null() && well_default->magazine->type.count( at ) > 0 ) {
+                mag_id = well_default;
+                break;
+            }
+        }
+        if( mag_id.is_null() || !ccb::domains::items::uses_magazine( gun ) ) {
+            continue;
+        }
+        std::vector<item> mags;
+        int ammo_count = ammo_entry.second;
+        while( ammo_count > 0 ) {
+            item mag( mag_id );
+            mag.ammo_set( ammo_entry.first, std::min( ammo_count, mag.type->magazine->capacity ) );
+            mags.push_back( mag );
+            ammo_count -= mag.type->magazine->capacity;
+        }
+        here->spawn_items( z.pos_bub( *here ), mags );
+        return true;
+    }
+    return false;
+}
+} // namespace
 
 void mdeath::broken( map *here, monster &z )
 {
@@ -254,50 +298,9 @@ void mdeath::broken( map *here, monster &z )
 
     if( z.type->has_flag( mon_flag_DROPS_AMMO ) ) {
         for( const std::pair<const itype_id, int> &ammo_entry : z.ammo ) {
-            if( ammo_entry.second > 0 ) {
-                bool spawned = false;
-                for( const std::pair<const std::string, mtype_special_attack> &attack : z.type->special_attacks ) {
-                    if( attack.second->id == "gun" ) {
-                        const std::optional<itype_id> gun_id = attack.second->dropped_gun_type();
-                        if( !gun_id ) {
-                            continue;
-                        }
-                        item gun = item( *gun_id );
-                        const ammotype at = item( ammo_entry.first ).ammo_type();
-                        // TODO(multimag): picks the first well-default whose mag accepts this
-                        // ammo type. Sibling wells with the same ammotype but different default
-                        // magazines collapse to the first match.
-                        itype_id mag_id;
-                        for( const itype_id &well_default : ccb::domains::items::magazines_default( gun ) ) {
-                            if( well_default.is_null() ) {
-                                continue;
-                            }
-                            const std::set<ammotype> &mag_types = well_default->magazine->type;
-                            if( mag_types.find( at ) != mag_types.end() ) {
-                                mag_id = well_default;
-                                break;
-                            }
-                        }
-                        if( !mag_id.is_null() && ccb::domains::items::uses_magazine( gun ) ) {
-                            std::vector<item> mags;
-                            int ammo_count = ammo_entry.second;
-                            while( ammo_count > 0 ) {
-                                item mag = item( mag_id );
-                                mag.ammo_set( ammo_entry.first,
-                                              std::min( ammo_count, mag.type->magazine->capacity ) );
-                                mags.insert( mags.end(), mag );
-                                ammo_count -= mag.type->magazine->capacity;
-                            }
-                            here->spawn_items( z.pos_bub( *here ), mags );
-                            spawned = true;
-                            break;
-                        }
-                    }
-                }
-                if( !spawned ) {
-                    here->spawn_item( z.pos_bub( *here ), ammo_entry.first, ammo_entry.second, 1,
-                                      calendar::now( z.world() ) );
-                }
+            if( ammo_entry.second > 0 && !spawn_ammo_magazines_for_entry( here, z, ammo_entry ) ) {
+                here->spawn_item( z.pos_bub( *here ), ammo_entry.first, ammo_entry.second, 1,
+                                  calendar::now( z.world() ) );
             }
         }
     }
@@ -316,12 +319,13 @@ item_location make_mon_corpse( map *here, monster &z, int damageLvl )
 {
     item corpse = item::make_corpse( z.type->id, calendar::now( z.world() ), z.unique_name,
                                      z.get_upgrade_time() );
-    // All corpses are at 37 C at time of death
-    // This may not be true but anything better would be way too complicated
-    if( z.is_warm() ) {
+    if( z.is_weather_frozen() ) {
+        ccb::domains::items::set_item_temperature(
+            corpse, units::from_celsius( z.frozen_temperature_c() ) );
+    } else if( z.is_warm() ) {
         ccb::domains::items::set_item_temperature( corpse,  units::from_celsius( 37 ) );
     }
-    corpse.set_damage( damageLvl );
+    corpse.set_damage( z.get_value( "frozen_shattered" ).str() == "yes" ? corpse.max_damage() : damageLvl );
     if( z.has_effect( effect_no_ammo ) ) {
         corpse.set_var( "no_ammo", "no_ammo" );
     }

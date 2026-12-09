@@ -170,13 +170,9 @@ void workout_activity_actor::start( player_activity &act, Character &who )
     }
     act.moves_total = to_moves<int>( duration );
     act.moves_left = act.moves_total;
-    if( who.identity().male ) {
-        sfx::play_activity_sound( who.world(), "plmove", "sleepiness_m_med",
-                                  sfx::get_heard_volume( who.world(), location ) );
-    } else {
-        sfx::play_activity_sound( who.world(), "plmove", "sleepiness_f_med",
-                                  sfx::get_heard_volume( who.world(), location ) );
-    }
+    const char *const sound_variant = who.get_gender() ? "sleepiness_m_med" : "sleepiness_f_med";
+    sfx::play_activity_sound( who.world(), "plmove", sound_variant,
+                              sfx::get_heard_volume( who.world(), location ) );
     who.add_msg_if_player( _( "You start your workout session." ) );
 }
 

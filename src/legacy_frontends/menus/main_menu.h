@@ -15,6 +15,9 @@
 #include "domains/map/point.h"
 #include "domains/game/worldfactory.h"
 
+class input_context;
+struct main_menu_detail;
+
 class main_menu
 {
     public:
@@ -25,6 +28,7 @@ class main_menu
         static std::string queued_world_to_load;
         static std::string queued_save_id_to_load;
     private:
+        friend struct main_menu_detail;
         // Clipboard for personal zones copy/paste across worlds
         static std::string clipboard_personal_zones;
 

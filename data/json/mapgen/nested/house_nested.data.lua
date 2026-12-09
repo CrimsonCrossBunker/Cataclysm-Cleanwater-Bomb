@@ -338,7 +338,7 @@ ccb.content.define_mapgen {
         },
         palettes = { "standard_domestic_palette", "parametrized_carpets_nest_palette" },
         rotation = { 0, 3 },
-        flags = { "ALLOW_TERRAIN_UNDER_FURNITURE" },
+        flags = { "ALLOW_TERRAIN_UNDER_FURNITURE", "ALLOW_TERRAIN_UNDER_ITEMS" },
     },
 }
 
@@ -553,7 +553,7 @@ ccb.content.define_mapgen {
         },
         palettes = { "standard_domestic_palette", "parametrized_carpets_nest_palette" },
         rotation = { 0, 3 },
-        flags = { "ALLOW_TERRAIN_UNDER_FURNITURE" },
+        flags = { "ALLOW_TERRAIN_UNDER_FURNITURE", "ALLOW_TERRAIN_UNDER_ITEMS" },
     },
 }
 

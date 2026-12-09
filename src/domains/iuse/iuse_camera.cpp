@@ -177,7 +177,7 @@ static void collect_camera_figures_and_env(
             const std::vector<std::string> vec = ccb::domains::character::short_description_parts( *( guy ) );
             figure_appearance = string_join( vec, "\n\n" );
             figure_name = guy->get_name();
-            pronoun_gender = guy->identity().male ? _( "He" ) : _( "She" );
+            pronoun_gender = guy->get_gender() ? _( "He" ) : _( "She" );
             creature = guy;
             character_vec.push_back( guy );
         } else {

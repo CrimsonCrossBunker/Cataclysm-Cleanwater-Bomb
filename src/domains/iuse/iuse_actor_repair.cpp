@@ -13,6 +13,7 @@
 #include <array>
 #include <cmath>
 #include <functional>
+#include <limits>
 #include <list>
 #include <memory>
 #include <utility>
@@ -256,7 +257,7 @@ bool repair_item_actor::handle_components( Character &pl, const item &fix,
     std::vector<item_comp> comps;
     for( const itype_id &component_id : valid_entries ) {
         if( item::count_by_charges( component_id ) ) {
-            if( crafting_inv.has_charges( component_id, items_needed ) ) {
+            if( crafting_inv.has_charges( component_id, items_needed, filter ) ) {
                 comps.emplace_back( component_id, items_needed );
             }
         } else if( crafting_inv.has_amount( component_id, items_needed, false, filter ) ) {
@@ -272,8 +273,8 @@ bool repair_item_actor::handle_components( Character &pl, const item &fix,
                                       _( "You don't have enough clean \"%1$s\" to do that.  Have: %2$d, need: %3$d" ),
                                       item::nname( mat_comp, 2 ),
                                       item::find_type( mat_comp )->count_by_charges() ?
-                                      crafting_inv.charges_of( mat_comp, items_needed ) :
-                                      crafting_inv.amount_of( mat_comp, false ),
+                                      crafting_inv.charges_of( mat_comp, items_needed, filter ) :
+                                      crafting_inv.amount_of( mat_comp, false, std::numeric_limits<int>::max(), filter ),
                                       items_needed );
             }
         }
@@ -551,6 +552,68 @@ static bool damage_item( Character &pl, item_location &fix )
     return false;
 }
 
+namespace
+{
+repair_item_actor::attempt_hint apply_repair_outcome( Character &pl, item_location &fix,
+        repair_item_actor::repair_type action, bool roll_success )
+{
+    if( action == repair_item_actor::RT_REPAIR ) {
+        if( !roll_success ) {
+            return repair_item_actor::AS_RETRY;
+        }
+        const std::string startdurability = ccb::domains::items::durability_indicator( *fix, true );
+        ccb::domains::items::mod_damage( *fix, -itype::damage_scale );
+        const std::string resultdurability = ccb::domains::items::durability_indicator( *fix, true );
+        if( ccb::domains::items::repairable_levels( *fix ) ) {
+            pl.add_msg_if_player( m_good, _( "You repair your %s!  ( %s-> %s)" ),
+                                  fix->tname( 1, false ), startdurability, resultdurability );
+        } else {
+            pl.add_msg_if_player( m_good, _( "You repair your %s completely!  ( %s-> %s)" ),
+                                  fix->tname( 1, false ), startdurability, resultdurability );
+        }
+        return repair_item_actor::AS_SUCCESS;
+    }
+
+    if( action == repair_item_actor::RT_REFIT ) {
+        if( !roll_success ) {
+            return repair_item_actor::AS_RETRY;
+        }
+        if( !fix->has_flag( flag_FIT ) ) {
+            pl.add_msg_if_player( m_good, _( "You take your %s in, improving the fit." ),
+                                  fix->tname() );
+            fix->set_flag( flag_FIT );
+            pl.calc_encumbrance();
+        }
+        return repair_item_actor::AS_SUCCESS;
+    }
+
+    if( action == repair_item_actor::RT_DOWNSIZING ) {
+        if( !roll_success ) {
+            return repair_item_actor::AS_RETRY;
+        }
+        pl.add_msg_if_player( m_good, _( "You resize the %s to accommodate your tiny build." ),
+                              fix->tname().c_str() );
+        fix->set_flag( flag_UNDERSIZE );
+        pl.calc_encumbrance();
+        return repair_item_actor::AS_SUCCESS;
+    }
+
+    if( action == repair_item_actor::RT_UPSIZING ) {
+        if( !roll_success ) {
+            return repair_item_actor::AS_RETRY;
+        }
+        pl.add_msg_if_player( m_good, _( "You adjust the %s back to its normal size." ),
+                              fix->tname().c_str() );
+        fix->unset_flag( flag_UNDERSIZE );
+        pl.calc_encumbrance();
+        return repair_item_actor::AS_SUCCESS;
+    }
+
+    pl.add_msg_if_player( m_info, _( "You can't improve your %s any more this way." ), fix->tname() );
+    return repair_item_actor::AS_CANT;
+}
+} // namespace
+
 repair_item_actor::attempt_hint repair_item_actor::repair( Character &pl, item &tool,
         item_location &fix, bool refit_only, const comp_selection<item_comp> *material ) const
 {
@@ -568,48 +631,34 @@ repair_item_actor::attempt_hint repair_item_actor::repair( Character &pl, item &
         if( fix->has_flag( flag_FIT ) ) {
             pl.add_msg_if_player( m_warning, _( "The %s already fits!" ), fix->tname() );
             return AS_CANT;
-        } else if( !fix->has_flag( flag_VARSIZE ) ) {
+        }
+        if( !fix->has_flag( flag_VARSIZE ) ) {
             pl.add_msg_if_player( m_bad, _( "This %s cannot be refitted!" ), fix->tname() );
             return AS_CANT;
-        } else {
-            action = RT_REFIT;
         }
+        action = RT_REFIT;
     } else {
         action = default_action( pl, *fix, current_skill_level );
     }
-    const auto chance = repair_chance( pl, *fix, action );
-    int practice_amount = repair_recipe_difficulty( *fix ) / 2 + 1;
-    float roll_value = rng_float( pl.world(),  0.0, 1.0 );
-    enum roll_result {
-        SUCCESS,
-        FAILURE,
-        NEUTRAL
-    } roll;
-
-    if( roll_value > 1.0f - chance.second ) {
-        roll = FAILURE;
-    } else if( roll_value < chance.first ) {
-        roll = SUCCESS;
-    } else {
-        roll = NEUTRAL;
-    }
-
     if( action == RT_NOTHING ) {
         pl.add_msg_if_player( m_bad, _( "You won't learn anything more by doing that." ) );
         return AS_CANT;
     }
 
+    const auto chance = repair_chance( pl, *fix, action );
+    const float roll_value = rng_float( pl.world(), 0.0, 1.0 );
+    const bool roll_failure = roll_value > 1.0f - chance.second;
+    const bool roll_success = !roll_failure && roll_value < chance.first;
     // If not for this if, it would spam a lot
-    if( current_skill_level > trains_skill_to ) {
-        practice_amount = 0;
-    }
+    const int practice_amount = current_skill_level > trains_skill_to ? 0 :
+                                repair_recipe_difficulty( *fix ) / 2 + 1;
     const character_action_guard lifetime( pl );
     pl.practice( used_skill, practice_amount, trains_skill_to );
     if( !lifetime || !fix ) {
         return AS_CANT;
     }
 
-    if( roll == FAILURE ) {
+    if( roll_failure ) {
         if( chance.first <= 0.0f ) {
             pl.add_msg_if_player( m_bad,
                                   _( "It seems working on your %s is just beyond your current level of expertise." ),
@@ -622,74 +671,14 @@ repair_item_actor::attempt_hint repair_item_actor::repair( Character &pl, item &
         return AS_RETRY;
     }
 
-    if( roll == SUCCESS && ( action == RT_REPAIR || action == RT_REFIT ||
-                             action == RT_DOWNSIZING || action == RT_UPSIZING ) ) {
+    if( roll_success && ( action == RT_REPAIR || action == RT_REFIT ||
+                          action == RT_DOWNSIZING || action == RT_UPSIZING ) ) {
         if( !handle_components( pl, *fix, false, false, true, material ) || !lifetime || !fix ) {
             return AS_CANT;
         }
     }
 
-    if( action == RT_REPAIR ) {
-        if( roll == SUCCESS ) {
-            const std::string startdurability = ccb::domains::items::durability_indicator( *(fix),  true );
-
-            ccb::domains::items::mod_damage( *(fix),  -itype::damage_scale );
-
-            const std::string resultdurability = ccb::domains::items::durability_indicator( *(fix),  true );
-            if( ccb::domains::items::repairable_levels( *(fix) ) ) {
-                pl.add_msg_if_player( m_good, _( "You repair your %s!  ( %s-> %s)" ),
-                                      fix->tname( 1, false ), startdurability, resultdurability );
-            } else {
-                pl.add_msg_if_player( m_good, _( "You repair your %s completely!  ( %s-> %s)" ),
-                                      fix->tname( 1, false ), startdurability, resultdurability );
-            }
-            return AS_SUCCESS;
-        }
-
-        return AS_RETRY;
-    }
-
-    if( action == RT_REFIT ) {
-        if( roll == SUCCESS ) {
-            if( !fix->has_flag( flag_FIT ) ) {
-                pl.add_msg_if_player( m_good, _( "You take your %s in, improving the fit." ),
-                                      fix->tname() );
-                fix->set_flag( flag_FIT );
-
-                pl.calc_encumbrance();
-            }
-            return AS_SUCCESS;
-        }
-
-        return AS_RETRY;
-    }
-
-    if( action == RT_DOWNSIZING ) {
-        //We don't need to check for smallness or undersize because DOWNSIZING already guarantees that
-        if( roll == SUCCESS ) {
-            pl.add_msg_if_player( m_good, _( "You resize the %s to accommodate your tiny build." ),
-                                  fix->tname().c_str() );
-            fix->set_flag( flag_UNDERSIZE );
-            pl.calc_encumbrance();
-            return AS_SUCCESS;
-        }
-        return AS_RETRY;
-    }
-
-    if( action == RT_UPSIZING ) {
-        //We don't need to check for smallness or undersize because UPSIZING already guarantees that
-        if( roll == SUCCESS ) {
-            pl.add_msg_if_player( m_good, _( "You adjust the %s back to its normal size." ),
-                                  fix->tname().c_str() );
-            fix->unset_flag( flag_UNDERSIZE );
-            pl.calc_encumbrance();
-            return AS_SUCCESS;
-        }
-        return AS_RETRY;
-    }
-
-    pl.add_msg_if_player( m_info, _( "You can't improve your %s any more this way." ), fix->tname() );
-    return AS_CANT;
+    return apply_repair_outcome( pl, fix, action, roll_success );
 }
 
 std::string repair_item_actor::action_description( repair_item_actor::repair_type rt )

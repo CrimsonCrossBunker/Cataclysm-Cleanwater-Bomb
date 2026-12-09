@@ -1,5 +1,59 @@
 [
   {
+    "id": "vehicle_shift_down",
+    "category": "DEFAULTMODE",
+    "name": "Vehicle: shift down (manual transmission)",
+    "bindings": [ { "input_method": "keyboard_any", "key": "-" }, { "input_method": "keyboard_code", "key": "KEYPAD_MINUS" } ]
+  },
+  {
+    "id": "vehicle_shift_up",
+    "category": "DEFAULTMODE",
+    "name": "Vehicle: shift up (manual transmission)",
+    "bindings": [ { "input_method": "keyboard_any", "key": "=" } ]
+  },
+  {
+    "type": "keybinding",
+    "id": "SELECT_ITEM",
+    "category": "PET_ITEM_TRANSFER",
+    "name": "Select or unselect item",
+    "bindings": [ { "input_method": "keyboard_any", "key": "SPACE" } ]
+  },
+  {
+    "type": "keybinding",
+    "id": "SELECT_QUANTITY",
+    "category": "PET_ITEM_TRANSFER",
+    "name": "Select quantity",
+    "bindings": [ { "input_method": "keyboard_any", "key": "n" } ]
+  },
+  {
+    "type": "keybinding",
+    "id": "FILTER",
+    "category": "PET_ITEM_TRANSFER",
+    "name": "Filter items",
+    "bindings": [ { "input_method": "keyboard_any", "key": "/" } ]
+  },
+  {
+    "type": "keybinding",
+    "id": "MOVE_ALL_ITEMS",
+    "category": "PET_ITEM_TRANSFER",
+    "name": "Select all visible items",
+    "bindings": [ { "input_method": "keyboard_any", "key": "a" } ]
+  },
+  {
+    "type": "keybinding",
+    "id": "EXAMINE",
+    "category": "PET_ITEM_TRANSFER",
+    "name": "Examine item",
+    "bindings": [ { "input_method": "keyboard_any", "key": "e" } ]
+  },
+  {
+    "type": "keybinding",
+    "id": "EXAMINE",
+    "category": "PET_EQUIPMENT",
+    "name": "Examine equipment",
+    "bindings": [ { "input_method": "keyboard_any", "key": "e" } ]
+  },
+  {
     "type": "keybinding",
     "id": "SLOT_UP",
     "name": "Scroll slot preview up",
@@ -2084,6 +2138,12 @@
   },
   {
     "type": "keybinding",
+    "id": "TOGGLE_START_OUTSKIRTS",
+    "name": "Toggle far-outskirts start",
+    "bindings": [ { "input_method": "keyboard_any", "key": "O" }, { "input_method": "keyboard_code", "key": "o", "mod": [ "shift" ] } ]
+  },
+  {
+    "type": "keybinding",
     "id": "QUIT",
     "category": "NEW_CHAR_DESCRIPTION",
     "name": "Exit new character screen",
@@ -2467,6 +2527,13 @@
       { "input_method": "keyboard_code", "key": ".", "mod": [ "shift" ] },
       { "input_method": "gamepad", "key": "ALT_UP" }
     ]
+  },
+  {
+    "type": "keybinding",
+    "id": "LIST_QUALITY_ITEMS",
+    "category": "CONSTRUCTION",
+    "name": "List items for tool qualities",
+    "bindings": [ { "input_method": "keyboard_any", "key": "t" } ]
   },
   {
     "type": "keybinding",

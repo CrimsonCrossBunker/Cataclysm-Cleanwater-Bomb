@@ -62,6 +62,11 @@ monster::monster( const monster &other )
       anger( other.anger ),
       morale( other.morale ),
       uid_( generate_next_monster_uid( other.world() ) ),
+      weather_body_temperature_c( other.weather_body_temperature_c ),
+      weather_exposure_initialized( other.weather_exposure_initialized ),
+      last_weather_update( other.last_weather_update ),
+      last_shelter_search( other.last_shelter_search ),
+      weather_shelter( other.weather_shelter ),
       amount_eaten( other.amount_eaten ),
       faction( other.faction ),
       mission_ids( other.mission_ids ),
@@ -131,6 +136,11 @@ monster &monster::operator=( const monster &other )
     anger = other.anger;
     morale = other.morale;
     uid_.deserialize( generate_next_monster_uid( world() ) );
+    weather_body_temperature_c = other.weather_body_temperature_c;
+    weather_exposure_initialized = other.weather_exposure_initialized;
+    last_weather_update = other.last_weather_update;
+    last_shelter_search = other.last_shelter_search;
+    weather_shelter = other.weather_shelter;
     amount_eaten = other.amount_eaten;
     faction = other.faction;
     mission_ids = other.mission_ids;

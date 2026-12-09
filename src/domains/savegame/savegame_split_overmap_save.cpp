@@ -414,6 +414,8 @@ void overmap::serialize( std::ostream &fout ) const
     serialize_overmap_mapgen_metadata( json, fout, mapgen_arg_storage, mapgen_args_index,
                                        omt_stack_arguments_map, pp_decision_storage,
                                        pp_decisions_index, joins_used, predecessors_ );
+    json.member( "riot_damage", riot_damage );
+    fout << std::endl;
 
     json.end_object();
     fout << std::endl;

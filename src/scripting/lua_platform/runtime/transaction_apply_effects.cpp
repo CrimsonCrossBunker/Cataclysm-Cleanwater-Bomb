@@ -491,6 +491,7 @@ void content_transaction::impl::apply_furniture()
         native.name_ = source.name.native();
         native.description = source.description.native();
         native.color_.fill( color_from_string( source.color, report_color_error::no ) );
+        native.color_grading = source.color_grading;
         native.symbol_.fill( static_cast<int>( source.symbol[0] ) );
         native.looks_like = source.looks_like;
         native.coverage = static_cast<int>( source.coverage );

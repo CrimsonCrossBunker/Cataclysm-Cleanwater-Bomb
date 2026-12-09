@@ -2,6 +2,7 @@
 
 #include "domains/systems/cata_path.h"
 #include "domains/map/map_scale_constants.h"
+#include "domains/systems/math_parser_diag_value.h"
 #include "domains/creatures/monster_uid.h"
 #include "domains/systems/type_id.h"
 #include <algorithm>
@@ -16,6 +17,7 @@
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_assert.h"
 #include "domains/systems/cata_utility.h"
+#include "domains/character/character.h"
 #include "domains/worldgen/city.h"
 #include "domains/systems/color.h"
 #include "domains/systems/coordinates.h"
@@ -30,6 +32,8 @@
 #include "domains/missions/mission.h"
 #include "domains/systems/mod_manager.h"
 #include "domains/creatures/mongroup.h"
+#include "domains/creatures/monster.h"
+#include "domains/creatures/mtype.h"
 #include "domains/npc/npc_lifetime.h"
 #include "domains/worldgen/omdata.h"
 #include "domains/worldgen/overmap.h"
@@ -274,8 +278,72 @@ void overmap_global_state::clear()
     unique_special_decks.clear();
     highway_intersections.clear();
     placed_regions.clear();
+    tracked_pets.clear();
     overmap_count = 0;
     major_river_count = 0;
+}
+
+void overmapbuffer::update_tracked_pet( monster &pet, const Character &observer,
+                                        bool claim_ownership )
+{
+    pet.ensure_uid();
+    const int64_t uid = pet.uid().get_value();
+    if( pet.friendly != -1 || pet.is_dead() || !pet.has_flag( mon_flag_PET_MOUNTABLE ) ||
+        pet.get_value( "hide_overmap_marker" ).str() == "yes" ) {
+        remove_tracked_pet( uid );
+        return;
+    }
+    std::vector<overmap_tracked_pet> &pets = global_state.tracked_pets;
+    const auto found = std::find_if( pets.begin(), pets.end(),
+    [uid]( const overmap_tracked_pet & entry ) {
+        return entry.uid == uid;
+    } );
+    if( found == pets.end() ) {
+        pets.push_back( { uid, observer.getID(), pet.pos_abs_omt(), pet.get_name() } );
+    } else {
+        if( claim_ownership ) {
+            found->owner = observer.getID();
+        }
+        found->position = pet.pos_abs_omt();
+        found->name = pet.get_name();
+    }
+}
+
+void overmapbuffer::remove_tracked_pet( int64_t uid )
+{
+    std::vector<overmap_tracked_pet> &pets = global_state.tracked_pets;
+    pets.erase( std::remove_if( pets.begin(), pets.end(), [uid]( const overmap_tracked_pet & entry ) {
+        return entry.uid == uid;
+    } ), pets.end() );
+}
+
+bool overmapbuffer::has_tracked_pet( const tripoint_abs_omt &p ) const
+{
+    const ccb::sim::WorldRuntime *const rt = world();
+    if( rt == nullptr || rt->primary_character() == nullptr ) {
+        return false;
+    }
+    const character_id owner = rt->primary_character()->getID();
+    return std::any_of( global_state.tracked_pets.begin(), global_state.tracked_pets.end(),
+    [&p, owner]( const overmap_tracked_pet & entry ) {
+        return entry.owner == owner && entry.position == p;
+    } );
+}
+
+std::vector<overmap_tracked_pet> overmapbuffer::get_tracked_pets( const tripoint_abs_omt &p ) const
+{
+    std::vector<overmap_tracked_pet> result;
+    const ccb::sim::WorldRuntime *const rt = world();
+    if( rt == nullptr || rt->primary_character() == nullptr ) {
+        return result;
+    }
+    const character_id owner = rt->primary_character()->getID();
+    for( const overmap_tracked_pet &entry : global_state.tracked_pets ) {
+        if( entry.owner == owner && entry.position == p ) {
+            result.push_back( entry );
+        }
+    }
+    return result;
 }
 
 const region_settings &overmapbuffer::get_settings( const tripoint_abs_omt &p )

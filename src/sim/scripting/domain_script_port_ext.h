@@ -249,6 +249,11 @@ class IDomainScriptPortExt
         virtual std::string invoke_ordered_dialogue_line(
             std::string_view mod_id, std::string_view handler_id,
             ::dialogue &dialogue );
+        virtual bool dispatch_befor_installs_cbm(
+            const Character &character, const Character &installer,
+            std::string_view bionic, bool autodoc );
+        virtual void dispatch_character_gender_changed(
+            Character &character, bool old_male, bool new_male );
 };
 
 } // namespace ccb::sim::scripting

@@ -30,6 +30,7 @@
 #include "domains/systems/messages.h"
 #include "domains/creatures/monster.h"
 #include "domains/creatures/mtype.h"
+#include "domains/npc/npc.h"
 #include "domains/systems/options.h"
 #include "domains/systems/rng.h"
 #include "domains/systems/safe_reference.h"
@@ -170,53 +171,72 @@ int Creature::deal_melee_attack( Creature *source, int hitroll )
 
 void Creature::deal_melee_hit( Creature *source, int hit_spread, bool critical_hit,
                                damage_instance dam, dealt_damage_instance &dealt_dam,
-                               const weakpoint_attack &attack, const bodypart_id *bp )
+                               const weakpoint_attack &attack, const bodypart_id *bp,
+                               Creature *damage_source, safe_reference<Creature> *hit_target )
 {
     map *const here =
         ( world() != nullptr && world()->active_map_context() != nullptr ) ? &world()->current_map() :
         ( ( source != nullptr && source->world() != nullptr &&
             source->world()->active_map_context() != nullptr ) ?
           &source->world()->current_map() : nullptr );
+    const bool has_map = here != nullptr;
+    const safe_reference<map> context = has_map ? here->get_context_reference() : safe_reference<map>();
+    const safe_reference<Creature> target_reference = get_safe_reference();
+    if( hit_target != nullptr ) {
+        *hit_target = target_reference;
+    }
 
     if( source == nullptr || source->is_hallucination() ) {
         dealt_dam.bp_hit = anatomy_human_anatomy->random_body_part();
         return;
     }
 
+    const safe_reference<Creature> source_reference = source->get_safe_reference();
+    const safe_reference<Creature> damage_reference = damage_source != nullptr ?
+            damage_source->get_safe_reference() : source_reference;
+    const auto participants_exist = [&]() {
+        return ( !has_map || context ) && target_reference && source_reference && damage_reference;
+    };
+
     dam = source->modify_damage_dealt_with_enchantments( dam );
 
     // If carrying a rider, there is a chance the hits may hit rider instead.
     // melee attack will start off as targeted at mount
     if( Character *rider = ccb::internal::creature_split::mounted_rider_hit_redirect( *this ) ) {
-        rider->deal_melee_hit( source, hit_spread, critical_hit, dam, dealt_dam, attack );
+        if( npc *person = rider->as_npc(); person != nullptr && damage_source != nullptr &&
+            damage_source != source ) {
+            const safe_reference<Creature> rider_reference = rider->get_safe_reference();
+            person->on_attacked( *damage_source );
+            if( !participants_exist() || !rider_reference || rider->is_dead_state() ) {
+                return;
+            }
+        }
+        rider->deal_melee_hit( source, hit_spread, critical_hit, dam, dealt_dam,
+                               attack, nullptr, damage_source, hit_target );
         return;
     }
     damage_instance d = dam; // copy, since we will mutate in block_hit
     bodypart_id bp_hit = bp == nullptr ? select_body_part( -1, -1, source->can_attack_high(),
         hit_spread ) : *bp;
     block_hit( source, bp_hit, d );
+    if( !participants_exist() ) {
+        return;
+    }
 
     weakpoint_attack attack_copy = attack;
     attack_copy.is_crit = critical_hit;
     attack_copy.type = weakpoint_attack::type_of_melee_attack( d );
 
-    const safe_reference<Creature> self_ref = get_safe_reference();
-    safe_reference<Creature> src_ref;
-    if( source != nullptr ) {
-        src_ref = source->get_safe_reference();
-    }
     on_hit( here, source, bp_hit ); // trigger on-gethit events
-    if( !self_ref || is_dead_state() ) {
+    if( !participants_exist() || is_dead_state() ) {
         return;
     }
-    Creature *safe_source = ( source != nullptr && src_ref ) ? source : nullptr;
-    dam.onhit_effects( safe_source, this ); // on-hit effects for inflicted damage types
-    if( !self_ref || is_dead_state() ) {
+    dam.onhit_effects( source, this ); // on-hit effects for inflicted damage types
+    if( !participants_exist() || is_dead_state() ) {
         return;
     }
-    safe_source = ( source != nullptr && src_ref ) ? source : nullptr;
-    dealt_dam = deal_damage( safe_source, bp_hit, d, attack_copy );
-    if( !self_ref ) {
+    dealt_dam = deal_damage( damage_reference.get(), bp_hit, d, attack_copy );
+    if( !participants_exist() ) {
         return;
     }
     dealt_dam.bp_hit = bp_hit;

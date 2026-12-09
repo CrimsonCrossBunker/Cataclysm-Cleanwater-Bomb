@@ -68,6 +68,7 @@ ccb.content.define_monster {
         "GROUP_BASH",
         "NOHEAD",
         "PARALYZEVENOM",
+        "NO_FUNG_DMG",
     },
     armor = { bash = 10, cut = 4, bullet = 3, electric = 2 },
     death = {
@@ -151,6 +152,7 @@ ccb.content.define_monster {
         "GROUP_BASH",
         "NOHEAD",
         "PARALYZEVENOM",
+        "NO_FUNG_DMG",
     },
     armor = { bash = 10, cut = 4, bullet = 3, electric = 2 },
     death = {

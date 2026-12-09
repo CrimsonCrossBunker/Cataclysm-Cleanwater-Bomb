@@ -305,6 +305,18 @@ bool npc::wear_item_at( item_location loc )
     return wear( loc, false ).has_value();
 }
 
+bool ccb::internal::npc_split::leaves_moving_vehicle( const map &here,
+        const tripoint_bub_ms &from, const tripoint_bub_ms &to )
+{
+    const optional_vpart_position vp = here.veh_at( from );
+    if( !vp || !vp->vehicle().is_moving() ) {
+        return false;
+    }
+    const optional_vpart_position dest_vp = here.veh_at( to );
+    return veh_pointer_or_null( dest_vp ) != veh_pointer_or_null( vp ) ||
+           !dest_vp.part_with_feature( VPFLAG_BOARDABLE, true );
+}
+
 bool npc::move_to_and_verify( const tripoint_bub_ms &target, bool no_bashing )
 {
     const ccb::sim::WorldRuntime *const rt = world();
@@ -312,7 +324,7 @@ bool npc::move_to_and_verify( const tripoint_bub_ms &target, bool no_bashing )
     const map &here = rt->current_map();
     const std::optional<tripoint_bub_ms> dest = ccb::internal::npc_split::nearest_passable(
                 here, target, pos_bub() );
-    if( !dest ) {
+    if( !dest || ccb::internal::npc_split::leaves_moving_vehicle( here, pos_bub(), *dest ) ) {
         return false;
     }
     update_path( *dest, no_bashing );

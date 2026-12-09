@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "domains/movement/climbing.h"
+#include "domains/systems/color_grading_mask.h"
 #include "domains/systems/enums.h"
 #include "domains/combat/explosion_light.h"
 #include "scripting/lua_platform/lua_platform_content.h"
@@ -61,6 +62,7 @@ struct terrain_definition_data {
     detail::authored_text name;
     std::optional<detail::authored_text> description;
     std::string color;
+    std::optional<color_grading_mask> color_grading;
     std::string symbol;
     std::optional<std::string> looks_like;
     std::optional<std::int64_t> coverage;

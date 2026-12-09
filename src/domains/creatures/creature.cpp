@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "domains/systems/cata_assert.h"
+#include "domains/systems/color_grading_mask.h"
 #include "domains/systems/coordinates.h"
 #include "domains/map/current_map.h"
 #include "domains/systems/debug.h"
@@ -82,6 +83,20 @@ Creature &Creature::operator=( const Creature & ) = default;
 Creature &Creature::operator=( Creature && ) noexcept = default;
 
 Creature::~Creature() = default;
+
+std::optional<color_grading_mask> Creature::get_color_grading_mask() const
+{
+    if( color_grading_override ) {
+        return color_grading_override;
+    }
+    const monster *mon = as_monster();
+    return mon ? mon->type->color_grading : std::nullopt;
+}
+
+void Creature::set_color_grading_mask( const std::optional<color_grading_mask> &mask )
+{
+    color_grading_override = mask;
+}
 
 safe_reference<Creature> Creature::get_safe_reference()
 {
@@ -362,7 +377,9 @@ void Creature::knock_back_from( const tripoint_bub_ms &p )
     knock_back_to( to );
 }
 
-std::vector <int> Creature::dispersion_for_even_chance_of_good_hit = { {
+namespace
+{
+std::vector<int> dispersion_for_even_chance_of_good_hit_storage = { {
         1731, 859, 573, 421, 341, 286, 245, 214, 191, 175,
         151, 143, 129, 118, 114, 107, 101, 94, 90, 78,
         78, 78, 74, 71, 68, 66, 62, 61, 59, 57,
@@ -371,11 +388,17 @@ std::vector <int> Creature::dispersion_for_even_chance_of_good_hit = { {
         33, 33, 32, 30, 30, 30, 30, 29, 28
     }
 };
+} // namespace
+
+std::vector<int> &Creature::even_good_hit_dispersion()
+{
+    return dispersion_for_even_chance_of_good_hit_storage;
+}
 
 void Creature::load_hit_range( const JsonObject &jo )
 {
     if( jo.has_array( "even_good" ) ) {
-        jo.read( "even_good", dispersion_for_even_chance_of_good_hit );
+        jo.read( "even_good", even_good_hit_dispersion() );
     }
 }
 

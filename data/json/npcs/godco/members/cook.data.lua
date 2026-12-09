@@ -116,7 +116,7 @@ ccb.content.define_dialogue_topic {
 
 ccb.content.define_dialogue_topic {
     id = "TALK_GODCO_chef_intro",
-    line = ccb.content.text("This is the New England Community Church, I should say it's one of their old retreats.  I'm Simon, the head chef around here."),
+    line = ccb.content.text("This is the Church Community, I should say it's one of their old retreats.  I'm Simon, the head chef around here."),
     replies = {
         { text = ccb.content.text("What's your story?"), next_topic = "TALK_GODCO_chef_past" },
         { text = ccb.content.text("Thanks for the info."), next_topic = "TALK_DONE" },

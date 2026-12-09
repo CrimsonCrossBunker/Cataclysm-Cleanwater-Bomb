@@ -157,6 +157,16 @@ class item_location::impl
             return !!what;
         }
 
+    protected:
+        bool get_unresolved_reference( int &saved_index, int64_t &saved_uid ) const {
+            if( !needs_unpacking ) {
+                return false;
+            }
+            saved_index = idx;
+            saved_uid = ref_.item_uid;
+            return true;
+        }
+
     private:
         void ensure_unpacked() const {
             if( needs_unpacking ) {

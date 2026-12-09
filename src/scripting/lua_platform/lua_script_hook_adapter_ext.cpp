@@ -721,4 +721,19 @@ std::string LuaDomainScriptPortAdapter::invoke_ordered_dialogue_line(
 #endif
 }
 
+bool LuaDomainScriptPortAdapter::dispatch_befor_installs_cbm(
+    const Character &character, const Character &installer,
+    const std::string_view bionic, const bool autodoc )
+{
+    return cata::lua_platform::dispatch_befor_installs_cbm(
+               character, installer, bionic, autodoc );
+}
+
+void LuaDomainScriptPortAdapter::dispatch_character_gender_changed(
+    Character &character, const bool old_male, const bool new_male )
+{
+    cata::lua_platform::dispatch_character_gender_changed(
+        character, old_male, new_male );
+}
+
 } // namespace cata::lua_platform

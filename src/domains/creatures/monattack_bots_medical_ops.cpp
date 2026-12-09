@@ -114,7 +114,7 @@ bool mattack::nurse_assist( monster *z )
         if( target->is_wearing( itype_badge_doctor ) ||
             z->attitude_to( *target ) == Creature::Attitude::FRIENDLY ) {
             sounds::sound( here.world(), z->pos_bub(), 8, sounds::sound_t::electronic_speech,
-                           SNIPPET.expand( target->identity().male
+                           SNIPPET.expand( target->get_gender()
                                            ? _( "a soft robotic voice say, \"Welcome doctor <male_full_name>.  I'll be your assistant today.\"" )
                                            : _( "a soft robotic voice say, \"Welcome doctor <female_full_name>.  I'll be your assistant today.\"" ),
                                            ( target != nullptr ? target->world() : nullptr ) ) );
@@ -124,6 +124,72 @@ bool mattack::nurse_assist( monster *z )
     }
     return false;
 }
+namespace
+{
+Character *find_bionic_nurse_target( const map &here, const monster &z )
+{
+    Character *target = nullptr;
+    tripoint_bub_ms tmp_pos( z.pos_bub() + point( 12, 12 ) );
+    for( Creature *critter : ccb::domains::maps::get_creatures_in_radius( here, z.pos_bub(), 6 ) ) {
+        Character *tmp_player = dynamic_cast<Character *>( critter );
+        if( tmp_player == nullptr || !z.sees( here, *tmp_player ) ||
+            !here.clear_path( z.pos_bub(), tmp_player->pos_bub(), 10, 0, 100 ) ) {
+            continue;
+        }
+        if( ccb::domains::character::has_any_bionic( *tmp_player ) &&
+            rl_dist( z.pos_abs(), tmp_player->pos_abs() ) < rl_dist( z.pos_bub(), tmp_pos ) ) {
+            tmp_pos = tmp_player->pos_bub();
+            target = tmp_player;
+        }
+    }
+    return target;
+}
+
+bool handle_grabbed_nurse_patient( const map &here, monster *z, Character *target )
+{
+    for( Creature *critter : ccb::domains::maps::get_creatures_in_radius( here, target->pos_bub(), 1 ) ) {
+        const std::optional<mtype_id> mon_id = critter->monster_type_id();
+        if( !mon_id || critter == z ) {
+            continue;
+        }
+        if( *mon_id != mon_nursebot_defective ) {
+            sounds::sound( here.world(), z->pos_bub(), 8, sounds::sound_t::electronic_speech,
+                           string_format(
+                               _( "a soft robotic voice say, \"Unhand this patient immediately!  If you keep interfering with the procedure I'll be forced to call law enforcement.\"" ) ) );
+            z->push_to( critter->pos_bub(), 6, 0 );
+        } else {
+            sounds::sound( here.world(), z->pos_bub(), 8, sounds::sound_t::electronic_speech,
+                           string_format(
+                               _( "a soft robotic voice say, \"Greetings kinbot.  Please take good care of this patient.\"" ) ) );
+            z->anger = 0;
+            return false;
+        }
+    }
+    return false;
+}
+
+void end_grocery_bot_paid_friendship( monster *z )
+{
+    z->friendly = 0;
+    if( !z->inv.empty() ) {
+        for( const item &it : z->inv ) {
+            if( !it.has_var( "DESTROY_ITEM_ON_MON_DEATH" ) ) {
+                target_map( z ).add_item_or_charges( z->pos_bub(), it );
+            }
+        }
+        z->inv.clear();
+        z->remove_effect( effect_has_bag );
+        ccb::sim::messages::push( z->world(), m_info,
+                                  _( "The %s dumps the contents of its bag on the ground and drops the bag on top of it." ),
+                                  z->get_name() );
+    }
+    const SpeechBubble &speech_no_time = get_speech( "mon_grocerybot_friendship_done", z->world() );
+    sounds::sound( z->world(), z->pos_bub(), speech_no_time.volume,
+                   sounds::sound_t::electronic_speech, speech_no_time.text );
+    z->remove_effect( effect_paid );
+}
+} // namespace
+
 bool mattack::nurse_operate( monster *z )
 {
     const map &here = target_map( z );
@@ -144,7 +210,6 @@ bool mattack::nurse_operate( monster *z )
     if( ( ( player_character.is_wearing( itype_badge_doctor ) ||
             z->attitude_to( player_character ) == Creature::Attitude::FRIENDLY ) && u_see ) &&
         ccb::sim::random::chance( player_character.world(),  100 ) ) {
-
         ccb::sim::messages::push( player_character.world(),  m_info,
                                   _( "The %s doesn't seem to register you as a doctor." ), z->name() );
     }
@@ -157,133 +222,62 @@ bool mattack::nurse_operate( monster *z )
         return false;
     }
 
-    bool found_target = false;
-    Character *target = nullptr;
-    tripoint_bub_ms tmp_pos( z->pos_bub() + point( 12, 12 ) );
-    for( Creature *critter : ccb::domains::maps::get_creatures_in_radius( here,  z->pos_bub(), 6 ) ) {
-        Character *tmp_player = dynamic_cast< Character *>( critter );
-        // No need to scan players we can't reach
-        if( tmp_player != nullptr && z->sees( here, *tmp_player ) &&
-            here.clear_path( z->pos_bub(), tmp_player->pos_bub(), 10, 0, 100 ) ) {
-            if( ccb::domains::character::has_any_bionic( *(tmp_player) ) ) {
-                if( rl_dist( z->pos_abs(), tmp_player->pos_abs() ) < rl_dist( z->pos_bub(), tmp_pos ) ) {
-                    tmp_pos = tmp_player->pos_bub();
-                    target = tmp_player;
-                    found_target = true;
-                }
-            }
-        }
+    Character *target = find_bionic_nurse_target( here, *z );
+    if( target == nullptr ) {
+        z->anger = 0;
+        return false;
     }
-    if( found_target && z->attitude_to( player_character ) == Creature::Attitude::FRIENDLY ) {
-        // 50% chance to not turn hostile again
-        if( ccb::sim::random::chance( player_character.world(),  2 ) ) {
-            return false;
-        }
+    if( z->attitude_to( player_character ) == Creature::Attitude::FRIENDLY &&
+        ccb::sim::random::chance( player_character.world(), 2 ) ) {
+        return false;
     }
-    if( found_target && u_see ) {
-        ccb::sim::messages::push( player_character.world(),  m_info,
+    if( u_see ) {
+        ccb::sim::messages::push( player_character.world(), m_info,
                                   _( "The %1$s scans %2$s and seems to detect something." ), z->name(),
                                   target->disp_name() );
     }
-
-    if( found_target ) {
-
-        z->friendly = 0;
-        z->anger = 100;
-        std::list<tripoint_bub_ms> couch_pos = ccb::domains::maps::find_furnitures_with_flag_in_radius( here,  z->pos_bub(), 10,
-            ter_furn_flag::TFLAG_AUTODOC_COUCH );
-
-        if( couch_pos.empty() ) {
-            ccb::sim::messages::push( player_character.world(),  m_info,
-                                      _( "The %s looks for something but doesn't seem to find it." ), z->name() );
-            z->anger = 0;
-            return false;
-        }
-        // Should designate target as the attack_target
-        z->set_dest( target->pos_abs() );
-
-        // Check if target is already grabbed by something else
-        if( target->has_effect( effect_grabbed ) ) {
-            for( Creature *critter : ccb::domains::maps::get_creatures_in_radius( here,  target->pos_bub(), 1 ) ) {
-                const std::optional<mtype_id> mon_id = critter->monster_type_id();
-                if( mon_id && critter != z ) {
-                    if( *mon_id != mon_nursebot_defective ) {
-                        sounds::sound( here.world(), z->pos_bub(), 8, sounds::sound_t::electronic_speech,
-                                       string_format(
-                                           _( "a soft robotic voice say, \"Unhand this patient immediately!  If you keep interfering with the procedure I'll be forced to call law enforcement.\"" ) ) );
-                        // Try to push the perpetrator away
-                        z->push_to( critter->pos_bub(), 6, 0 );
-                    } else {
-                        sounds::sound( here.world(), z->pos_bub(), 8, sounds::sound_t::electronic_speech,
-                                       string_format(
-                                           _( "a soft robotic voice say, \"Greetings kinbot.  Please take good care of this patient.\"" ) ) );
-                        z->anger = 0;
-                        // Situation is under control no need to intervene;
-                        return false;
-                    }
-                }
-            }
-        } else {
-            z->type->special_attacks.at( "grab" )->call( *z );
-            // Check if we successfully grabbed the target
-            if( target->has_effect( effect_grabbed ) ) {
-                z->dragged_foe_id = target->getID();
-                z->add_effect( effect_dragging, 1_turns, true );
-                return true;
-            }
-        }
+    z->friendly = 0;
+    z->anger = 100;
+    std::list<tripoint_bub_ms> couch_pos = ccb::domains::maps::find_furnitures_with_flag_in_radius(
+            here, z->pos_bub(), 10, ter_furn_flag::TFLAG_AUTODOC_COUCH );
+    if( couch_pos.empty() ) {
+        ccb::sim::messages::push( player_character.world(), m_info,
+                                  _( "The %s looks for something but doesn't seem to find it." ), z->name() );
+        z->anger = 0;
         return false;
     }
-    z->anger = 0;
+    z->set_dest( target->pos_abs() );
+    if( target->has_effect( effect_grabbed ) ) {
+        return handle_grabbed_nurse_patient( here, z, target );
+    }
+    z->type->special_attacks.at( "grab" )->call( *z );
+    if( target->has_effect( effect_grabbed ) ) {
+        z->dragged_foe_id = target->getID();
+        z->add_effect( effect_dragging, 1_turns, true );
+        return true;
+    }
     return false;
 }
 bool mattack::check_money_left( monster *z )
 {
     if( !z->has_effect( effect_pet ) ) {
-        if( z->friendly == -1 &&
-            z->has_effect( effect_paid ) ) { // if the pet effect runs out we're no longer friends
-            z->friendly = 0;
-
-            if( !z->inv.empty() ) {
-                for( const item &it : z->inv ) {
-                    if( it.has_var( "DESTROY_ITEM_ON_MON_DEATH" ) ) {
-                        continue;
-                    }
-                    target_map( z ).add_item_or_charges( z->pos_bub(), it );
-                }
-                z->inv.clear();
-                z->remove_effect( effect_has_bag );
-                ccb::sim::messages::push( ( z != nullptr ? z->world() : nullptr ),  m_info,
-                         _( "The %s dumps the contents of its bag on the ground and drops the bag on top of it." ),
-                         z->get_name() );
-            }
-
-            const SpeechBubble &speech_no_time = get_speech( "mon_grocerybot_friendship_done",
-                                                 ( z != nullptr ? z->world() : nullptr ) );
-            sounds::sound( z != nullptr ? z->world() : nullptr, z->pos_bub(),
-                           speech_no_time.volume, sounds::sound_t::electronic_speech,
-                           speech_no_time.text );
-            z->remove_effect( effect_paid );
+        if( z->friendly == -1 && z->has_effect( effect_paid ) ) {
+            end_grocery_bot_paid_friendship( z );
             return true;
         }
-    } else {
-        const time_duration time_left = z->get_effect_dur( effect_pet );
-        if( time_left < 1_minutes ) {
-            if( calendar::once_every( z->world(), 20_seconds ) ) {
-                const SpeechBubble &speech_time_low = get_speech( "mon_grocerybot_running_out_of_friendship",
-                                                      ( z != nullptr ? z->world() : nullptr ) );
-                sounds::sound( z->world(), z->pos_bub(), speech_time_low.volume,
-                               sounds::sound_t::electronic_speech, speech_time_low.text );
-            }
-        }
+    } else if( z->get_effect_dur( effect_pet ) < 1_minutes &&
+               calendar::once_every( z->world(), 20_seconds ) ) {
+        const SpeechBubble &speech_time_low = get_speech( "mon_grocerybot_running_out_of_friendship",
+                                              z != nullptr ? z->world() : nullptr );
+        sounds::sound( z->world(), z->pos_bub(), speech_time_low.volume,
+                       sounds::sound_t::electronic_speech, speech_time_low.text );
     }
-    if( z->friendly == -1 && !z->has_effect( effect_paid ) ) {
-        if( calendar::once_every( z->world(), 3_hours ) ) {
-            const SpeechBubble &speech_override_start = get_speech( "mon_grocerybot_hacked",
-                    ( z != nullptr ? z->world() : nullptr ) );
-            sounds::sound( z->world(), z->pos_bub(), speech_override_start.volume,
-                           sounds::sound_t::electronic_speech, speech_override_start.text );
-        }
+    if( z->friendly == -1 && !z->has_effect( effect_paid ) &&
+        calendar::once_every( z->world(), 3_hours ) ) {
+        const SpeechBubble &speech_override_start = get_speech( "mon_grocerybot_hacked",
+                z != nullptr ? z->world() : nullptr );
+        sounds::sound( z->world(), z->pos_bub(), speech_override_start.volume,
+                       sounds::sound_t::electronic_speech, speech_override_start.text );
     }
     return false;
 }

@@ -182,6 +182,30 @@ void item_location::deserialize( const JsonObject &obj )
     deserialize( obj, obj.world() );
 }
 
+namespace
+{
+
+int resolve_vehicle_part_index( const vehicle *veh, const JsonObject &obj, const int64_t part_id,
+                                const bool identified )
+{
+    int part = obj.get_int( "part" );
+    if( !identified ) {
+        return part;
+    }
+    if( !veh || part_id <= 0 ) {
+        return -1;
+    }
+    for( int candidate = 0; candidate < veh->part_count(); ++candidate ) {
+        if( !veh->part( candidate ).removed &&
+            veh->part( candidate ).get_base().uid().get_value() == part_id ) {
+            return candidate;
+        }
+    }
+    return -1;
+}
+
+} // namespace
+
 void item_location::deserialize( const JsonObject &obj, ccb::sim::WorldRuntime *world )
 {
     ccb::sim::WorldRuntime *const resolved_world =
@@ -235,19 +259,7 @@ void item_location::deserialize( const JsonObject &obj, ccb::sim::WorldRuntime *
         if( here != nullptr ) {
             vehicle *const veh = identified ? vehicle::find_vehicle_by_uid( *here, vehicle_id ) :
                                  veh_pointer_or_null( here->veh_at( position ) );
-            int part = obj.get_int( "part" );
-            if( identified ) {
-                part = -1;
-                if( veh && part_id > 0 ) {
-                    for( int candidate = 0; candidate < veh->part_count(); ++candidate ) {
-                        if( !veh->part( candidate ).removed &&
-                            veh->part( candidate ).get_base().uid().get_value() == part_id ) {
-                            part = candidate;
-                            break;
-                        }
-                    }
-                }
-            }
+            const int part = resolve_vehicle_part_index( veh, obj, part_id, identified );
             if( veh && part >= 0 && part < veh->part_count() && !veh->part( part ).removed ) {
                 impl::assign_on_vehicle( *this, vehicle_cursor( *veh, part ), idx, uid );
             }

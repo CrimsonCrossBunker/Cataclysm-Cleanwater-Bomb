@@ -73,6 +73,7 @@ static const proficiency_id proficiency_prof_dissect_humans( "prof_dissect_human
 static const proficiency_id proficiency_prof_skinning_basic( "prof_skinning_basic" );
 static const quality_id qual_BUTCHER( "BUTCHER" );
 static const quality_id qual_CUT_FINE( "CUT_FINE" );
+static const quality_id qual_SAW_M( "SAW_M" );
 static const species_id species_ZOMBIE( "ZOMBIE" );
 
 namespace io
@@ -553,6 +554,9 @@ int butcher_time_to_cut( Character &you, const item &corpse_item, const butcher_
 
     // At factor 0, base 100 time_to_cut remains 100. At factor 50, it's 50 , at factor 75 it's 25
     time_to_cut *= std::max( 25, 100 - factor );
+    if( corpse_item.has_flag( flag_FROZEN ) ) {
+        time_to_cut *= 3;
+    }
 
     switch( action ) {
         case butcher_type::QUICK:

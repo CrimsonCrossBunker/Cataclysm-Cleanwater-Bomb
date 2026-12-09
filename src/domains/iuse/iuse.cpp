@@ -172,6 +172,66 @@ std::optional<int> apply_ground_graffiti( Character &p, item *it, map *here,
     p.mod_moves( -move_cost );
     return it != nullptr ? 1 : 0;
 }
+std::optional<int> handle_exosuit_existing_mod( ccb::sim::WorldRuntime *wr, Character *p,
+        map &here, item_pocket *pkt, const std::string &pkt_name, bool &out_replaced )
+{
+    out_replaced = false;
+    item *const mod_it = pkt->all_items_top().front();
+    const std::string mod_name = mod_it->tname();
+    const bool can_activate = ( ccb::domains::items::has_relic_activation( *mod_it ) &&
+                                ccb::domains::items::can_use_relic( *mod_it, *p ) ) ||
+                              mod_it->type->has_use();
+    const bool can_reload_mod = ccb::domains::items::is_reloadable( *mod_it ) &&
+                                ccb::domains::character::can_reload( *p, *mod_it );
+    const bool can_unload_mod = !ccb::domains::items::is_container_empty( *mod_it );
+    const std::vector<ccb::protocol::ChoiceOption> options = {
+        { "unload_all", string_format( _( "Unload everything from this %s" ), pkt_name ), true },
+        { "replace", string_format( _( "Replace the %s" ), mod_name ), true },
+        { "toggle_activate", string_format( mod_it->active ? _( "Deactivate the %s" ) : _( "Activate the %s" ), mod_name ), can_activate },
+        { "reload", string_format( _( "Reload the %s" ), mod_name ), can_reload_mod },
+        { "unload_mod", string_format( _( "Unload the %s" ), mod_name ), can_unload_mod },
+    };
+    const ccb::protocol::ChoiceAnswer *const mod_ans = ccb::sim::ChoiceSession::query_active(
+                wr,
+                ccb::protocol::ChoiceSpec::select_one(
+                    "iuse::exosuit_existing_mod",
+                    _( "What to do with the existing module?" ), options ) );
+    if( !mod_ans || mod_ans->cancelled || !mod_ans->selected_index ||
+        *mod_ans->selected_index < 0 ||
+        static_cast<size_t>( *mod_ans->selected_index ) >= options.size() ||
+        !options[*mod_ans->selected_index].enabled ) {
+        return std::nullopt;
+    }
+    const int action_idx = *mod_ans->selected_index;
+    item_location loc_it = resolve_exosuit_mod_loc( *p, mod_it );
+    if( action_idx == 0 ) {
+        pkt->remove_items_if( [&p, &here]( const item & i ) {
+            here.add_item_or_charges( p->pos_bub(), i );
+            return true;
+        } );
+        p->mod_moves( -to_moves<int>( 5_seconds ) );
+        return 0;
+    } else if( action_idx == 1 ) {
+        out_replaced = true;
+        return 0;
+    } else if( action_idx == 2 ) {
+        if( !!loc_it ) {
+            avatar_action::use_item( *p, loc_it );
+        }
+        return 0;
+    } else if( action_idx == 3 ) {
+        if( !!loc_it ) {
+            ccb::domains::game::reload( *wr, loc_it );
+        }
+        return 0;
+    } else if( action_idx == 4 ) {
+        if( !!loc_it ) {
+            ccb::domains::character::unload( *p, loc_it );
+        }
+        return 0;
+    }
+    return 0;
+}
 } // namespace
 
 static const flag_id json_flag_NO_MANUAL_ACTIVATION( "NO_MANUAL_ACTIVATION" );
@@ -221,56 +281,11 @@ std::optional<int> iuse::manage_exosuit( Character *p, item *it, const tripoint_
     map &here = target_map( p );
     const bool not_empty = !pkt->empty();
     if( not_empty ) {
-        item *const mod_it = pkt->all_items_top().front();
-        const std::string mod_name = mod_it->tname();
-        const bool can_activate = ( ccb::domains::items::has_relic_activation( *mod_it ) &&
-                                    ccb::domains::items::can_use_relic( *mod_it, *p ) ) ||
-                                  mod_it->type->has_use();
-        const bool can_reload_mod = ccb::domains::items::is_reloadable( *mod_it ) &&
-                                    ccb::domains::character::can_reload( *p, *mod_it );
-        const bool can_unload_mod = !ccb::domains::items::is_container_empty( *mod_it );
-        const std::vector<ccb::protocol::ChoiceOption> options = {
-            { "unload_all", string_format( _( "Unload everything from this %s" ), pkt_name ), true },
-            { "replace", string_format( _( "Replace the %s" ), mod_name ), true },
-            { "toggle_activate", string_format( mod_it->active ? _( "Deactivate the %s" ) : _( "Activate the %s" ), mod_name ), can_activate },
-            { "reload", string_format( _( "Reload the %s" ), mod_name ), can_reload_mod },
-            { "unload_mod", string_format( _( "Unload the %s" ), mod_name ), can_unload_mod },
-        };
-        const ccb::protocol::ChoiceAnswer *const mod_ans = ccb::sim::ChoiceSession::query_active(
-                    wr,
-                    ccb::protocol::ChoiceSpec::select_one(
-                        "iuse::exosuit_existing_mod",
-                        _( "What to do with the existing module?" ), options ) );
-        if( !mod_ans || mod_ans->cancelled || !mod_ans->selected_index ||
-            *mod_ans->selected_index < 0 ||
-            static_cast<size_t>( *mod_ans->selected_index ) >= options.size() ||
-            !options[*mod_ans->selected_index].enabled ) {
-            return std::nullopt;
-        }
-        const int action_idx = *mod_ans->selected_index;
-        item_location loc_it = resolve_exosuit_mod_loc( *p, mod_it );
-        if( action_idx == 0 ) {
-            pkt->remove_items_if( [&p, &here]( const item & i ) {
-                here.add_item_or_charges( p->pos_bub(), i );
-                return true;
-            } );
-            p->mod_moves( -to_moves<int>( 5_seconds ) );
-            return 0;
-        } else if( action_idx == 2 ) {
-            if( !!loc_it ) {
-                avatar_action::use_item( *p, loc_it );
-            }
-            return 0;
-        } else if( action_idx == 3 ) {
-            if( !!loc_it ) {
-                ccb::domains::game::reload( *wr, loc_it );
-            }
-            return 0;
-        } else if( action_idx == 4 ) {
-            if( !!loc_it ) {
-                ccb::domains::character::unload( *p, loc_it );
-            }
-            return 0;
+        bool do_replace = false;
+        const std::optional<int> handled = handle_exosuit_existing_mod(
+                                               wr, p, here, pkt, pkt_name, do_replace );
+        if( !do_replace ) {
+            return handled;
         }
     }
 
@@ -417,17 +432,34 @@ std::optional<int> use_function::call( Character *p, item &it,
     return use_function::call( p, it, &target_map( p ), pos );
 }
 
+namespace
+{
+bool is_owned_activation_iuse_type( const std::string &type )
+{
+    return type == "INHALER" || type == "OXYGEN_BOTTLE" ||
+           type == "ADRENALINE_INJECTOR" || type == "JET_INJECTOR" ||
+           type == "STIMPACK" || type == "RADGLOVE" || type == "DOLLCHAT" ||
+           type == "BELL" || type == "SEXTANT" || type == "LUX_METER" ||
+           type == "DBG_LUX_METER" || type == "COIN_FLIP" ||
+           type == "HAND_CRANK" || type == "SCBA_MASK_ACTIVATE" ||
+           type == "SCBA_TANK_ACTIVATE" || type == "SOLARPACK" ||
+           type == "SOLARPACK_OFF" || type == "GASMASK_ACTIVATE" ||
+           type == "PAPR_MASK_ACTIVATE" || type == "BREAK_STICK";
+}
+} // namespace
+
 bool iuse_actor::query_activation_choices( ccb::sim::WorldRuntime *,
         item_activation_choices &choices ) const
 {
     choices = {};
-    return supports_owned_activation();
+    return supports_owned_activation() || is_owned_activation_iuse_type( type );
 }
 
 bool iuse_actor::valid_activation_choices( const item_activation_choices &choices,
         const time_point & ) const
 {
-    return supports_owned_activation() && choices.empty();
+    return ( supports_owned_activation() || is_owned_activation_iuse_type( type ) ) &&
+           choices.empty();
 }
 
 std::optional<int> iuse_actor::use_with_choices( Character *p, item &it, map *here,

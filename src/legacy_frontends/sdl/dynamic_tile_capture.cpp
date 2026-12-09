@@ -1,8 +1,12 @@
 #include "legacy_frontends/sdl/dynamic_tile_capture.h"
 
 #include <array>
+#include <cstddef>
+#include <optional>
+#include <string>
 #include <utility>
 
+#include "domains/systems/color_grading_mask.h"
 #include "domains/systems/coordinates.h"
 #include "domains/map/field.h"
 #include "domains/map/field_type.h"
@@ -17,7 +21,7 @@
 
 dynamic_tile_context capture_dynamic_tile_context( const map &here, const tripoint_bub_ms &pos )
 {
-    const auto tile = here.maptile_at( pos );
+    const const_maptile tile = here.maptile_at( pos );
     const furn_t &furniture = tile.get_furn_t();
     const ter_t &terrain = tile.get_ter_t();
     return { furniture.id.str(), terrain.id.str(),
@@ -35,7 +39,7 @@ std::vector<field_render_view> capture_field_render_views( map &here, const trip
     const std::array<point, 4> offsets = { point::south, point::east, point::west, point::north };
     const auto capture = [&]( const field_type_id id, const int intensity ) {
         std::array<int, 4> neighborhood;
-        for( size_t i = 0; i < offsets.size(); ++i ) {
+        for( std::size_t i = 0; i < offsets.size(); ++i ) {
             const tripoint_bub_ms neighbor = pos + offsets[i];
             const auto preview = overrides.find( neighbor );
             field_type_id adjacent;
@@ -76,17 +80,20 @@ std::vector<field_render_view> capture_field_render_views( map &here, const trip
 
 std::vector<item_layer_view> capture_item_layer_views( const map &here, const tripoint_bub_ms &pos )
 {
-    const auto tile = here.maptile_at( pos );
+    const const_maptile tile = here.maptile_at( pos );
     std::vector<item_layer_view> result;
     const auto &items = tile.get_items();
     if( items.empty() ) {
         return result;
     }
     const itype_id uppermost = tile.get_uppermost_item().typeId();
+    const std::optional<color_grading_mask> uppermost_mask =
+        tile.get_uppermost_item().get_color_grading_mask();
     for( const item &entry : items ) {
+        const std::optional<color_grading_mask> mask = entry.get_color_grading_mask();
         result.push_back( { entry.typeId().str(), entry.typeId()->get_item_type_string(),
                             ccb::domains::items::has_itype_variant( entry ) ? ccb::domains::items::itype_variant( entry ).id : std::string{},
-                            entry.seed, entry.typeId() == uppermost } );
+                            entry.seed, entry.typeId() == uppermost && mask == uppermost_mask, mask } );
     }
     return result;
 }

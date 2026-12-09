@@ -58,8 +58,11 @@
 #include "domains/items/item_contents.h"
 #include "domains/items/item_location.h"
 #include "domains/items/item_pocket.h"
+#include "domains/items/item_pockets_ops.h"
+#include "domains/items/item_reload.h"
 #include "domains/items/item_transformation.h"
 #include "domains/items/itype.h"
+#include "domains/iuse/iuse_actor_transform_tools.h"
 #include "domains/systems/json.h"
 #include "domains/systems/magic_enchantment.h"
 #include "domains/map/map_selector.h"
@@ -92,6 +95,7 @@
 #include "domains/systems/type_id.h"
 #include "domains/systems/value_ptr.h"
 #include "domains/vehicles/vehicle_control.h"
+#include "domains/vehicles/vehicle_selector.h"
 #include "domains/game/viewer.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/worldgen/weather.h"
@@ -307,10 +311,13 @@ std::optional<int> iuse::hacksaw( Character *p, item *it, const tripoint_bub_ms 
     }
     map &here = target_map( p );
     const bool authority = p->mind().activity.execution() == activity_execution::authoritative;
+    if( !authority && !p->is_avatar() ) {
+        return std::nullopt;
+    }
     const auto target = authority ? std::make_optional( here.get_abs( position ) ) :
                         query_adjacent_tool_target( adjacent_tool_action::saw, *p, here, *it );
     if( target && ( authority || query_hacksaw_work( *p, *it, *target ) ) ) {
-        start_hacksaw_work( *p, item_location( *p, it ), *target );
+        start_hacksaw_work( *p, locate_cutting_tool( *p, *it ), *target );
     }
     return std::nullopt; // Charges are consumed by the activity, once per turn.
 }
@@ -478,92 +485,6 @@ std::optional<int> iuse::gunmod_attach( Character *p, item *it, const tripoint_b
     return 0;
 }
 
-std::optional<int> iuse::toolmod_attach( Character *p, item *it, const tripoint_bub_ms & )
-{
-    if( !it || !ccb::domains::items::is_toolmod( *(it) ) ) {
-        debugmsg( "tried to attach non-toolmod" );
-        return std::nullopt;
-    }
-
-    if( !p ) {
-        return std::nullopt;
-    }
-
-    auto filter = [&it]( const item & e ) {
-        // don't allow ups or bionic battery mods on a UPS or UPS-powered/bionic-powered tools
-        if( ( it->has_flag( flag_USE_UPS ) || it->has_flag( flag_USES_BIONIC_POWER ) ) &&
-            ( e.has_flag( flag_IS_UPS ) || e.has_flag( flag_USE_UPS ) ||
-              e.has_flag( flag_USES_BIONIC_POWER ) ) ) {
-            return false;
-        }
-
-        // can't mod non-tool, or a tool with existing mods, or a battery currently installed
-        if( !e.is_tool() || !ccb::domains::items::toolmods( e ).empty() || ccb::domains::items::magazine_current( e ) ) {
-            return false;
-        }
-
-        // can't mod integrated tools
-        if( e.has_flag( flag_INTEGRATED ) ) {
-            return false;
-        }
-
-        // can only attach to unmodified tools that use compatible ammo
-        return std::any_of( it->type->mod->acceptable_ammo.begin(),
-        it->type->mod->acceptable_ammo.end(), [&]( const ammotype & at ) {
-            return e.type->tool->ammo_id.count( at );
-        } );
-    };
-
-    item_location loc;
-    {
-        map &here = target_map( p );
-        std::vector<item_location> candidates;
-        std::vector<ccb::protocol::ChoiceOption> opts;
-        for( const item_location &cand : p->all_items_loc() ) {
-            if( cand && filter( *cand ) ) {
-                opts.push_back( { std::to_string( candidates.size() ), cand->tname(), true } );
-                candidates.push_back( cand );
-            }
-        }
-        for( const tripoint_bub_ms &pos : here.points_in_radius( p->pos_bub( here ), 1 ) ) {
-            for( item &map_it : here.i_at( pos ) ) {
-                if( filter( map_it ) ) {
-                    opts.push_back( { std::to_string( candidates.size() ), map_it.tname(), true } );
-                    candidates.emplace_back( map_cursor( here, pos ), &map_it );
-                }
-            }
-        }
-        if( candidates.empty() ) {
-            ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_info,
-                                      _( "You don't have compatible tools." ) );
-            return std::nullopt;
-        }
-        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-                here.world(),
-            ccb::protocol::ChoiceSpec::select_one(
-                "iuse::toolmod_attach", _( "Select tool to modify:" ), std::move( opts ) ) );
-        if( ans && !ans->cancelled && ans->selected_index && *ans->selected_index >= 0 &&
-            static_cast<std::size_t>( *ans->selected_index ) < candidates.size() ) {
-            loc = candidates[*ans->selected_index];
-        }
-    }
-
-    if( !loc ) {
-        ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_info, _( "Never mind." ) );
-        return std::nullopt;
-    }
-
-    if( loc->ammo_remaining( ) ) {
-        if( !ccb::domains::character::unload( *(p),  loc ) ) {
-            p->add_msg_if_player( m_info, _( "You cancel unloading the tool." ) );
-            return std::nullopt;
-        }
-    }
-
-    ccb::domains::character::toolmod_add( *(p),  std::move( loc ), item_location( *p, it ) );
-    return 0;
-}
-
 std::optional<int> iuse::break_stick( Character *p, item *it, const tripoint_bub_ms & )
 {
     p->mod_moves( -to_moves<int>( 2_seconds ) );
@@ -708,9 +629,13 @@ std::optional<int> iuse::disassemble( Character *p, item *it, const tripoint_bub
     if( ccb::domains::character::cant_do_mounted( *(p) ) || !p->has_item( *it ) ) {
         return std::nullopt;
     }
+    const item_location target_loc = locate_cutting_tool( *p, *it );
+    if( !target_loc ) {
+        return std::nullopt;
+    }
     // Disassembly owns placement and any wielded-item disposition. Its frontend
     // must select first, before a client or another player's inventory is mutated.
-    ccb::domains::character::disassemble( *(p),  item_location( *p, it ), false );
+    ccb::domains::character::disassemble( *(p),  target_loc, false );
 
     return 0;
 }
@@ -744,7 +669,10 @@ std::optional<int> iuse::post_up( Character *p, item *it, const tripoint_bub_ms 
     }
 
     //copy and place used item and remove the used item from inventory
-    item_location original_item( *p, it );
+    item_location original_item = locate_cutting_tool( *p, *it );
+    if( !original_item ) {
+        return std::nullopt;
+    }
     item copy_item( *original_item );
     const tripoint_bub_ms post_pos = here.get_bub( tripoint_abs_ms(
         wall_ans->target_coord->x, wall_ans->target_coord->y, wall_ans->target_coord->z ) );

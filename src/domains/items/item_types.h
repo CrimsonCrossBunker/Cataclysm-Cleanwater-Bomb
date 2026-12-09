@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "domains/systems/calendar.h"
+#include "domains/systems/color_grading_mask.h"
 #include "domains/character/character_id.h"
 #include "domains/systems/coordinates.h"
 #include "domains/crafting/craft_command.h"
@@ -322,6 +323,7 @@ struct ItemTagsState {
 
 struct ItemRuntimeState {
     const itype_variant_data *_itype_variant = nullptr;
+    std::optional<color_grading_mask> color_grading_override;
     cata::value_ptr<ItemCraftData> craft_data_;
     cata::value_ptr<ItemCorpseData> corpse_data_;
     mutable cata::value_ptr<ItemLinkData> link_;
@@ -344,6 +346,7 @@ struct ItemRuntimeState {
     ItemRuntimeState() = default;
     ItemRuntimeState( const ItemRuntimeState &other )
         : _itype_variant( other._itype_variant ),
+          color_grading_override( other.color_grading_override ),
           craft_data_( other.craft_data_ ),
           corpse_data_( other.corpse_data_ ),
           link_( other.link_ ),
@@ -368,6 +371,7 @@ struct ItemRuntimeState {
             return *this;
         }
         _itype_variant = other._itype_variant;
+        color_grading_override = other.color_grading_override;
         craft_data_ = other.craft_data_;
         corpse_data_ = other.corpse_data_;
         link_ = other.link_;
@@ -397,6 +401,7 @@ struct ItemRuntimeState {
             return *this;
         }
         _itype_variant = other._itype_variant;
+        color_grading_override = std::move( other.color_grading_override );
         craft_data_ = std::move( other.craft_data_ );
         corpse_data_ = std::move( other.corpse_data_ );
         link_ = std::move( other.link_ );

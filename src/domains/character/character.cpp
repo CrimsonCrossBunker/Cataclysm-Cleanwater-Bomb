@@ -78,6 +78,7 @@
 #include "domains/systems/messages.h"
 #include "domains/creatures/monster.h"
 #include "domains/character/morale.h"
+#include "sim/scripting/domain_script_port.h"
 #include "sim/world/world_runtime.h"
 #include "domains/creatures/mtype.h"
 #include "domains/character/mutation.h"
@@ -205,7 +206,7 @@ Character::Character( no_player_session_tag )
     set_power_level( 0_kJ );
     identity_.cash = 0;
     body_state_.scent = 500;
-    identity_.male = true;
+    set_gender( true, false );
     identity_.prof = profession::has_initialized() ? profession::generic() :
            nullptr; //workaround for a potential structural limitation, see player::create
     identity_.start_location = start_location_sloc_shelter_safe;
@@ -243,6 +244,35 @@ Character::Character( no_player_session_tag )
 Character::~Character() = default;
 Character::Character( Character && ) noexcept( map_is_noexcept ) = default;
 Character &Character::operator=( Character && ) noexcept( list_is_noexcept ) = default;
+
+bool Character::get_gender() const
+{
+    return identity_.male;
+}
+
+void Character::set_gender( const bool is_male, const bool notify )
+{
+    const bool previous_gender = get_gender();
+    identity_.male = is_male;
+    if( notify ) {
+        notify_gender_change( previous_gender );
+    }
+}
+
+void Character::notify_gender_change( const bool previous_gender )
+{
+    const ccb::sim::WorldRuntime *const rt = world();
+    if( previous_gender == get_gender() || rt == nullptr ) {
+        return;
+    }
+    const bool in_world = ( !is_npc() && rt->primary_character() == this ) ||
+                          ( rt->creatures() != nullptr && rt->creatures()->shared_from( *this ) );
+    if( !in_world ) {
+        return;
+    }
+    ccb::sim::scripting::domain_script_port( rt ).dispatch_character_gender_changed(
+        *this, previous_gender, get_gender() );
+}
 
 void Character::bind_world( ccb::sim::WorldRuntime *const w ) noexcept
 {

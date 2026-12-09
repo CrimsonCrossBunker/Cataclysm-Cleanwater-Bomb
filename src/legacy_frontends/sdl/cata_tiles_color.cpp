@@ -6,39 +6,83 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <string>
 #include <utility>
 
+#include "domains/systems/color_grading_mask.h"
 #include "domains/systems/hsv_color.h"
 #include "domains/systems/options.h"
+#include "legacy_frontends/sdl/sdl_renderer_recovery.h"
 #include "legacy_frontends/sdl/sdl_utils.h"
 #include "legacy_frontends/sdl/sdl_wrappers.h"
+#include "legacy_frontends/sdl/sdltiles.h"
 #include "domains/vehicles/vehicle.h"
 
-// Self-contained rendering helpers for vehicle part coloring, kept out of
-// tileset_loader.cpp / cata_tiles.cpp so those files stay almost untouched:
-//  - tileset::get_tinted_tile bakes (and caches) an HSV-recolored sprite.
-//  - cata_tiles::get_vpart_tint resolves the paint color of a displayed part.
+namespace
+{
+// Quarantine slot for offscreen tint targets left potentially bound after a
+// failed scoped_render_target switch or restore.
+gpu_handle_graveyard &tint_target_quarantine()
+{
+    static gpu_handle_graveyard q;
+    return q;
+}
+
+bool read_source_into_surface( const SDL_Renderer_Ptr &renderer, SDL_Texture_Ptr &target,
+                               const texture *source, int w, int h, const SDL_Surface_Ptr &surf )
+{
+    scoped_render_target swap_target( renderer, target.get(), get_shared_variant_pass() );
+    if( !swap_target.is_valid() ) {
+        if( !swap_target.boundary_intact() ) {
+            tint_target_quarantine().add( target.release() );
+            display_buffer_scope_signal_recovery_required();
+        }
+        return false;
+    }
+    SetRenderDrawColor( renderer, 0, 0, 0, 0 );
+    RenderClear( renderer );
+    const SDL_Rect dst{ 0, 0, w, h };
+    SDL_BlendMode source_blend = SDL_BLENDMODE_BLEND;
+    SDL_GetTextureBlendMode( source->get_texture_ptr().get(), &source_blend );
+    SetTextureBlendMode( source->get_texture_ptr(), SDL_BLENDMODE_NONE );
+    source->render_copy_ex( renderer, &dst, 0.0, nullptr, SDL_FLIP_NONE );
+    SetTextureBlendMode( source->get_texture_ptr(), source_blend );
+    const SDL_Rect read_rect{ 0, 0, w, h };
+    const bool read_ok = RenderReadPixels( renderer, &read_rect, GetSurfacePixelFormat( surf ),
+                                           surf->pixels, surf->pitch );
+    if( !swap_target.restore() ) {
+        if( !swap_target.boundary_intact() ) {
+            tint_target_quarantine().add( target.release() );
+            display_buffer_scope_signal_recovery_required();
+        }
+        return false;
+    }
+    return read_ok;
+}
+} // namespace
 
 const texture *tileset::get_tinted_tile( const SDL_Renderer_Ptr &renderer, const size_t index,
         const RGBColor &color, const texture *source ) const
 {
+    return get_color_graded_tile( renderer, index, color_grading_mask{ color, 1.0f, 1.0f }, source );
+}
+
+const texture *tileset::get_color_graded_tile( const SDL_Renderer_Ptr &renderer, const size_t index,
+        const color_grading_mask &mask, const texture *source, const std::string &filter ) const
+{
     if( source == nullptr ) {
         source = get_tile( index );
     }
-    if( source == nullptr ) {
+    if( source == nullptr || renderer_boundary_recovery_pending() ) {
         return nullptr;
     }
 
-    // Key on the source texture identity (which encodes the sprite AND its light
-    // variant; pointers are stable until the next upload, when this cache is
-    // cleared) mixed with the exact RGBA, so a part tinted in shadow does not
-    // get reused at full light.
-    const uint64_t color_key = ( static_cast<uint64_t>( color.r ) << 24 ) |
-                               ( static_cast<uint64_t>( color.g ) << 16 ) |
-                               ( static_cast<uint64_t>( color.b ) << 8 ) |
-                               static_cast<uint64_t>( color.a );
-    const uint64_t key = reinterpret_cast<uintptr_t>( source ) ^
-                         ( color_key * 0x9E3779B97F4A7C15ULL );
+    const std::optional<uint32_t> color_key = mask.color ?
+            std::optional<uint32_t>( ( static_cast<uint32_t>( mask.color->r ) << 24 ) |
+                                     ( static_cast<uint32_t>( mask.color->g ) << 16 ) |
+                                     ( static_cast<uint32_t>( mask.color->b ) << 8 ) | mask.color->a ) :
+            std::nullopt;
+    const tint_key key{ reinterpret_cast<uintptr_t>( source ), color_key, mask.intensity, mask.opacity, filter };
     const auto cached = tinted_tile_values.find( key );
     if( cached != tinted_tile_values.end() ) {
         return &cached->second;
@@ -51,8 +95,6 @@ const texture *tileset::get_tinted_tile( const SDL_Renderer_Ptr &renderer, const
         return nullptr;
     }
 
-    // Render the (already light-adjusted) source sprite to an offscreen target
-    // and read it back so its pixels can be recolored in HSV space.
     SDL_Texture_Ptr target = CreateTexture( renderer, SDL_PIXELFORMAT_RGBA8888,
                                             SDL_TEXTUREACCESS_TARGET, w, h );
     if( !target ) {
@@ -61,25 +103,12 @@ const texture *tileset::get_tinted_tile( const SDL_Renderer_Ptr &renderer, const
     SetTextureBlendMode( target, SDL_BLENDMODE_BLEND );
 
     SDL_Surface_Ptr surf = create_surface_32( w, h );
-    if( !surf ) {
+    if( !surf || !read_source_into_surface( renderer, target, source, w, h, surf ) ) {
         return nullptr;
     }
-    {
-        scoped_render_target swap_target( renderer, target.get() );
-        if( !swap_target.is_valid() ) {
-            return nullptr;
-        }
-        SetRenderDrawColor( renderer, 0, 0, 0, 0 );
-        RenderClear( renderer );
-        const SDL_Rect dst{ 0, 0, w, h };
-        source->render_copy_ex( renderer, &dst, 0.0, nullptr, SDL_FLIP_NONE );
-        const SDL_Rect read_rect{ 0, 0, w, h };
-        if( !RenderReadPixels( renderer, &read_rect, GetSurfacePixelFormat( surf ),
-                               surf->pixels, surf->pitch ) ) {
-            return nullptr;
-        }
-    }
 
+    const color_pixel_function_pointer pixel_filter = filter.empty() ? nullptr :
+            get_color_pixel_function( filter );
     // Recolor non-transparent pixels. create_surface_32 is tightly packed
     // (pitch == w*4), matching the linear walk used by apply_color_filter.
     SDL_Color *pix = static_cast<SDL_Color *>( surf->pixels );
@@ -88,8 +117,11 @@ const texture *tileset::get_tinted_tile( const SDL_Renderer_Ptr &renderer, const
             if( pix->a == 0x00 ) {
                 continue;
             }
-            const RGBColor tinted = tint_blend( RGBColor( pix->r, pix->g, pix->b, pix->a ), color );
-            *pix = SDL_Color{ tinted.r, tinted.g, tinted.b, tinted.a };
+            const RGBColor graded = mask.apply( RGBColor{ pix->r, pix->g, pix->b, pix->a } );
+            *pix = SDL_Color{ graded.r, graded.g, graded.b, graded.a };
+            if( pixel_filter ) {
+                *pix = pixel_filter( *pix );
+            }
         }
     }
 
@@ -98,7 +130,8 @@ const texture *tileset::get_tinted_tile( const SDL_Renderer_Ptr &renderer, const
         return nullptr;
     }
     SetTextureBlendMode( tex_ptr, SDL_BLENDMODE_BLEND );
-    texture baked( tex_ptr, SDL_Rect{ 0, 0, w, h }, source->get_opaque_rect() );
+    texture baked( tex_ptr, SDL_Rect{ 0, 0, w, h }, source->get_opaque_rect(),
+                   source->get_alpha_profile_3d() );
     const auto inserted = tinted_tile_values.emplace( key, std::move( baked ) );
     return &inserted.first->second;
 }

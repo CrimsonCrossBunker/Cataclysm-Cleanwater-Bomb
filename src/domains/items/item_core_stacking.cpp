@@ -423,6 +423,56 @@ bool _stacks_components( item const &lhs, item const &rhs, bool check_components
            ( ccb::domains::items::get_uncraft_components( lhs ) == ccb::domains::items::get_uncraft_components( rhs ) );
 }
 
+void _stacks_apply_tail_segments( const item &lhs, const item &rhs, bool same_type,
+                                  bool combine_liquid, bool check_cat, bool check_components,
+                                  tname::segment_bitset &bits )
+{
+    const bool this_goes_bad = ccb::domains::items::goes_bad( lhs );
+    const bool that_goes_bad = ccb::domains::items::goes_bad( rhs );
+    if( this_goes_bad && that_goes_bad ) {
+        if( same_type ) {
+            bits.set( tname::segments::FOOD_STATUS,
+                      _stacks_rot( lhs, rhs, combine_liquid ) && _stacks_mushy_dirty( lhs, rhs ) );
+        } else {
+            bits.set( tname::segments::FOOD_STATUS, _stacks_food_status( lhs, rhs ) );
+        }
+        bits.set( tname::segments::FOOD_IRRADIATED, _stacks_food_irradiated( lhs, rhs ) );
+    } else if( !this_goes_bad && !that_goes_bad ) {
+        bits.set( tname::segments::FOOD_STATUS );
+        bits.set( tname::segments::FOOD_IRRADIATED );
+    }
+
+    bits.set( tname::segments::FOOD_TRAITS, _stacks_food_traits( lhs, rhs ) );
+    bits.set( tname::segments::CORPSE,
+              ( lhs.runtime_state().corpse_ptr() == nullptr && rhs.runtime_state().corpse_ptr() == nullptr ) ||
+              ( lhs.runtime_state().corpse_ptr() != nullptr && rhs.runtime_state().corpse_ptr() != nullptr &&
+                lhs.runtime_state().corpse_ptr()->id == rhs.runtime_state().corpse_ptr()->id &&
+                lhs.runtime_state().corpse_name_ref() == rhs.runtime_state().corpse_name_ref() ) );
+    bits.set( tname::segments::FOOD_PERISHABLE, _stacks_food_perishable( lhs, rhs, check_cat ) );
+    bits.set( tname::segments::CLOTHING_SIZE, _stacks_clothing_size( lhs, rhs ) );
+    bits.set( tname::segments::BROKEN, lhs.is_broken() == rhs.is_broken() );
+    // In-progress crafts are always distinct items. Easier to handle for the player,
+    // and there shouldn't be that many items of this type around anyway.
+    bits.set( tname::segments::CRAFT, !lhs.runtime_state().craft_data_ && !rhs.runtime_state().craft_data_ );
+    bits.set( tname::segments::COMPONENTS, same_type &&
+              _stacks_components( lhs, rhs, check_components ) );
+    bits.set( tname::segments::LINK,
+              ccb::domains::items::link_length( lhs ) == ccb::domains::items::link_length( rhs ) &&
+              ccb::domains::items::max_link_length( lhs ) == ccb::domains::items::max_link_length( rhs ) );
+    bits.set( tname::segments::MODS, _stacks_mods( lhs, rhs ) );
+    // checking browsed status is not necessary, equal vars are checked earlier
+    const bool lhs_estorage = ccb::domains::items::is_estorage( lhs );
+    const bool rhs_estorage = ccb::domains::items::is_estorage( rhs );
+    // Non-estorage pairs short-circuit true (printer skips segment); mixed pairs
+    // stay false so aggregated headers drop free-mem when grouped with non-estorage.
+    bits.set( tname::segments::EMEMORY,
+              lhs_estorage == rhs_estorage &&
+              ( !lhs_estorage ||
+                ( ccb::domains::items::occupied_ememory( lhs ) == ccb::domains::items::occupied_ememory( rhs ) &&
+                  ccb::domains::items::total_ememory( lhs ) == ccb::domains::items::total_ememory( rhs ) ) ) );
+    bits.set( tname::segments::last_segment );
+}
+
 } // namespace
 
 stacking_info item::stacks_with( const item &rhs, bool check_components, bool combine_liquid,
@@ -439,6 +489,10 @@ stacking_info item::stacks_with( const item &rhs, bool check_components, bool co
     }
     if( count_by_charges() && ( !ccb::domains::items::container_type_pockets_empty( *this ) ||
                                 !ccb::domains::items::container_type_pockets_empty( rhs ) ) ) {
+        return {};
+    }
+
+    if( runtime_state_.color_grading_override != rhs.runtime_state().color_grading_override ) {
         return {};
     }
 
@@ -523,49 +577,7 @@ stacking_info item::stacks_with( const item &rhs, bool check_components, bool co
     bits.set( tname::segments::LOCATION_PRECISE_CLOSEST_CITY,
               _stacks_location_precise_closest_city( *this, rhs ) );
 
-    bool const this_goes_bad = ccb::domains::items::goes_bad( *this );
-    bool const that_goes_bad = ccb::domains::items::goes_bad( rhs );
-    if( this_goes_bad && that_goes_bad ) {
-        if( same_type ) {
-            bits.set( tname::segments::FOOD_STATUS,
-                      _stacks_rot( *this, rhs, combine_liquid ) && _stacks_mushy_dirty( *this, rhs ) );
-
-        } else {
-            bits.set( tname::segments::FOOD_STATUS, _stacks_food_status( *this, rhs ) );
-        }
-        bits.set( tname::segments::FOOD_IRRADIATED, _stacks_food_irradiated( *this, rhs ) );
-    } else if( !this_goes_bad && !that_goes_bad ) {
-        bits.set( tname::segments::FOOD_STATUS );
-        bits.set( tname::segments::FOOD_IRRADIATED );
-    }
-
-    bits.set( tname::segments::FOOD_TRAITS, _stacks_food_traits( *this, rhs ) );
-    bits.set( tname::segments::CORPSE,
-              ( runtime_state_.corpse_ptr() == nullptr && rhs.runtime_state().corpse_ptr() == nullptr ) ||
-              ( runtime_state_.corpse_ptr() != nullptr && rhs.runtime_state().corpse_ptr() != nullptr && runtime_state_.corpse_ptr()->id == rhs.runtime_state().corpse_ptr()->id &&
-                runtime_state_.corpse_name_ref() == rhs.runtime_state().corpse_name_ref() ) );
-    bits.set( tname::segments::FOOD_PERISHABLE, _stacks_food_perishable( *this, rhs, check_cat ) );
-    bits.set( tname::segments::CLOTHING_SIZE, _stacks_clothing_size( *this, rhs ) );
-    bits.set( tname::segments::BROKEN, is_broken() == rhs.is_broken() );
-    // In-progress crafts are always distinct items. Easier to handle for the player,
-    // and there shouldn't be that many items of this type around anyway.
-    bits.set( tname::segments::CRAFT, !runtime_state_.craft_data_ && !rhs.runtime_state().craft_data_ );
-    bits.set( tname::segments::COMPONENTS, same_type &&
-              _stacks_components( *this, rhs, check_components ) );
-    bits.set( tname::segments::LINK,
-              ccb::domains::items::link_length( *this ) == ccb::domains::items::link_length( rhs ) && ccb::domains::items::max_link_length( *this ) == ccb::domains::items::max_link_length( rhs ) );
-    bits.set( tname::segments::MODS, _stacks_mods( *this, rhs ) );
-    //checking browsed status is not necessary, equal vars are checked earlier
-    const bool lhs_estorage = ccb::domains::items::is_estorage( *this );
-    const bool rhs_estorage = ccb::domains::items::is_estorage( rhs );
-    // Non-estorage pairs short-circuit true (printer skips segment); mixed pairs
-    // stay false so aggregated headers drop free-mem when grouped with non-estorage.
-    bits.set( tname::segments::EMEMORY,
-              lhs_estorage == rhs_estorage &&
-              ( !lhs_estorage ||
-                ( ccb::domains::items::occupied_ememory( *this ) == ccb::domains::items::occupied_ememory( rhs ) &&
-                  ccb::domains::items::total_ememory( *this ) == ccb::domains::items::total_ememory( rhs ) ) ) );
-    bits.set( tname::segments::last_segment );
+    _stacks_apply_tail_segments( *this, rhs, same_type, combine_liquid, check_cat, check_components, bits );
 
     // only check contents if everything else matches
     bool const b_contents =

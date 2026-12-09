@@ -19,6 +19,7 @@ local definition = content.Species {
     description = ccb.content.text("an amphibian"),
     bleeds = "fd_blood",
 }
+definition:flag("COLD_BLOODED")
 definition:fear("HURT")
 definition:fear("FIRE")
 content.add(definition)
@@ -49,6 +50,7 @@ local definition = content.Species {
     description = ccb.content.text("a reptile"),
     bleeds = "fd_blood",
 }
+definition:flag("COLD_BLOODED")
 definition:fear("HURT")
 definition:fear("FIRE")
 content.add(definition)
@@ -59,6 +61,7 @@ local definition = content.Species {
     description = ccb.content.text("a fish"),
     bleeds = "fd_blood",
 }
+definition:flag("COLD_BLOODED")
 definition:fear("HURT")
 definition:fear("FRIEND_ATTACKED")
 content.add(definition)
@@ -167,6 +170,7 @@ local definition = content.Species {
     description = ccb.content.text("an insect"),
     bleeds = "fd_blood_insect",
 }
+definition:flag("COLD_BLOODED")
 definition:flag("DRACULIN_IMMUNE")
 definition:anger("FRIEND_DIED")
 definition:fear("HURT")
@@ -180,6 +184,7 @@ local definition = content.Species {
     footsteps = ccb.content.text("skittering."),
     bleeds = "fd_blood_insect",
 }
+definition:flag("COLD_BLOODED")
 definition:flag("DRACULIN_IMMUNE")
 definition:fear("FIRE")
 content.add(definition)
@@ -191,6 +196,7 @@ local definition = content.Species {
     footsteps = ccb.content.text("BZZZZZZZZZZZZZZZZZ"),
     bleeds = "fd_blood_insect",
 }
+definition:flag("COLD_BLOODED")
 definition:flag("LOUDMOVES")
 definition:flag("DRACULIN_IMMUNE")
 definition:anger("FRIEND_DIED")
@@ -202,6 +208,7 @@ local definition = content.Species {
     description = ccb.content.text("a spider"),
     bleeds = "fd_blood_insect",
 }
+definition:flag("COLD_BLOODED")
 definition:flag("DRACULIN_IMMUNE")
 definition:anger("FRIEND_DIED")
 definition:fear("HURT")
@@ -225,6 +232,7 @@ local definition = content.Species {
     description = ccb.content.text("a mollusk"),
     bleeds = "fd_blood_invertebrate",
 }
+definition:flag("COLD_BLOODED")
 definition:fear("HURT")
 definition:fear("FIRE")
 content.add(definition)

@@ -20,9 +20,12 @@ static const efftype_id effect_ridden( "ridden" );
 static const efftype_id effect_riding( "riding" );
 static const trait_id trait_HALLUCINATION( "HALLUCINATION" );
 
-static std::atomic<std::uint64_t> next_platform_npc_identity_generation { 1 };
+namespace
+{
 
-static std::uint64_t allocate_platform_npc_identity_generation()
+std::atomic<std::uint64_t> next_platform_npc_identity_generation { 1 };
+
+std::uint64_t allocate_platform_npc_identity_generation()
 {
     const std::uint64_t result = next_platform_npc_identity_generation.fetch_add(
                                      1, std::memory_order_relaxed );
@@ -31,6 +34,8 @@ static std::uint64_t allocate_platform_npc_identity_generation()
     }
     return result;
 }
+
+} // namespace
 
 void reserve_platform_npc_identity_generation( const std::uint64_t id )
 {
@@ -571,8 +576,10 @@ static void reconcile_npc_load_position_and_camp( npc &who, map *here )
     }
     ccb::domains::character::init_existing_character( who );
 
-    const bool migrate_current = who.mission == NPC_MISSION_GUARD_ALLY && who.assigned_camp;
-    const bool migrate_previous = who.previous_mission == NPC_MISSION_GUARD_ALLY && who.assigned_camp;
+    const bool legacy_camp_guard = who.assigned_camp &&
+                                   who.chatbin.first_topic != "TALK_FRIEND_GUARD_CAMP";
+    const bool migrate_current = legacy_camp_guard && who.mission == NPC_MISSION_GUARD_ALLY;
+    const bool migrate_previous = legacy_camp_guard && who.previous_mission == NPC_MISSION_GUARD_ALLY;
     if( migrate_current || migrate_previous ) {
         if( migrate_current ) {
             who.mission = NPC_MISSION_CAMP_RESIDENT;

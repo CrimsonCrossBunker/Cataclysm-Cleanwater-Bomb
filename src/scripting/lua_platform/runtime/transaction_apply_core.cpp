@@ -274,12 +274,13 @@ void content_transaction::impl::apply_visual_and_combat_metadata()
     }
 
     if( !hit_ranges.empty() ) {
-        hit_range_undo = Creature::dispersion_for_even_chance_of_good_hit;
-        Creature::dispersion_for_even_chance_of_good_hit.clear();
-        Creature::dispersion_for_even_chance_of_good_hit.reserve(
+        auto &dispersion = Creature::even_good_hit_dispersion();
+        hit_range_undo = dispersion;
+        dispersion.clear();
+        dispersion.reserve(
             hit_ranges.front().definition->even_good.size() );
         for( const std::int64_t value : hit_ranges.front().definition->even_good ) {
-            Creature::dispersion_for_even_chance_of_good_hit.push_back(
+            dispersion.push_back(
                 static_cast<int>( value ) );
         }
     }

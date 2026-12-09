@@ -300,6 +300,8 @@ monster_definition_handle build_monster( const sol::table &options,
         "monster description" );
     definition->symbol = options.get_or( "symbol", std::string( "?" ) );
     definition->color = options.get_or( "color", std::string( "white" ) );
+    definition->color_grading = color_grading_mask_from_lua(
+                                    options["color_grading_mask"], "Monster color_grading_mask" );
     definition->looks_like = options.get_or( "looks_like", std::string() );
     definition->body_type = options.get_or( "body_type", std::string() );
     definition->default_faction = options.get_or( "default_faction", std::string() );

@@ -478,6 +478,9 @@ static void commit_monster_plan_goal( monster &mon, map &here, Character &player
 
 void monster::plan()
 {
+    if( is_weather_frozen() || is_weather_dormant() ) {
+        return;
+    }
     CATA_PROFILE_SCOPE();
     monster_plan mon_plan( *this );
 

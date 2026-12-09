@@ -113,6 +113,7 @@ void content_transaction::impl::apply_terrain_entries()
         if( !source.color.empty() ) {
             native.color_.fill( color_from_string( source.color, report_color_error::no ) );
         }
+        native.color_grading = source.color_grading;
         if( !source.symbol.empty() ) {
             native.symbol_.fill( static_cast<int>( source.symbol[0] ) );
         }

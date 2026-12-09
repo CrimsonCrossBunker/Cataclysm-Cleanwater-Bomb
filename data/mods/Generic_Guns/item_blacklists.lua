@@ -75,6 +75,7 @@ do
         "exodii_khuunaofaai_mag_incendiary",
         "exodii_khuunaofaai_mag_corrosive",
         "exodii_khuunaofaai_mag_adhesive",
+        "exodii_khuunaofaai_mag_fungicidal",
     } do
         blacklist:entry(id)
     end

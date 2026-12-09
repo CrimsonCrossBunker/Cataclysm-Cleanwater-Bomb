@@ -18,6 +18,117 @@ map &target_map( const Creature &who )
     cata_assert( who.world() != nullptr && who.world()->active_map_context() != nullptr );
     return who.world()->current_map();
 }
+
+void process_monster_emit_fields( const monster &mon, map &here )
+{
+    if( mon.is_hallucination() ) {
+        return;
+    }
+    const ccb::sim::WorldRuntime *const emit_world = mon.world() != nullptr ? mon.world() : here.world();
+    for( const std::pair<const emit_id, time_duration> &e : mon.type->emit_fields ) {
+        if( !calendar::once_every( emit_world, e.second ) ) {
+            continue;
+        }
+        const emit_id emid = e.first;
+        if( emid == emit_emit_shock_cloud ) {
+            if( mon.has_effect( effect_emp ) ) {
+                continue; // don't emit electricity while EMPed
+            }
+            if( mon.has_effect( effect_supercharged ) ) {
+                here.emit_field( mon.pos_bub(), emit_emit_shock_cloud_big );
+                continue;
+            }
+        }
+        here.emit_field( mon.pos_bub(), emid );
+    }
+}
+
+void persist_monster_grabs( monster &mon, map &here, creature_tracker &creatures )
+{
+    if( !mon.has_effect_with_flag( json_flag_GRAB_FILTER ) ) {
+        return;
+    }
+    bool remove = true;
+    for( const tripoint_bub_ms &dest : here.points_in_radius( mon.pos_bub(), 1, 0 ) ) {
+        const Creature *const you = creatures.creature_at<Creature>( dest );
+        if( you && you->has_effect_with_flag( json_flag_GRAB ) ) {
+            add_msg_debug( debugmode::DF_MATTACK, "Grabbed creature %s found, persisting grab.",
+                           you->get_name() );
+            remove = false;
+        }
+    }
+    if( remove ) {
+        for( const effect &eff : mon.get_effects_with_flag( json_flag_GRAB_FILTER ) ) {
+            const efftype_id effid = eff.get_id();
+            mon.remove_effect( effid );
+            add_msg_debug( debugmode::DF_MATTACK, "Grab filter effect %s removed.", effid.c_str() );
+        }
+    }
+}
+
+void process_monster_electric_field( monster &mon, map &here, ccb::sim::WorldRuntime *const rt )
+{
+    if( !mon.has_flag( mon_flag_ELECTRIC_FIELD ) || mon.is_hallucination() ) {
+        return;
+    }
+    if( mon.has_effect( effect_emp ) ) {
+        if( calendar::once_every( mon.world() != nullptr ? mon.world() : here.world(), 10_turns ) ) {
+            sounds::sound( here.world(), mon.pos_bub(), 5, sounds::sound_t::combat, _( "hummmmm." ),
+                           false, "humming", "electric" );
+        }
+        return;
+    }
+    cata_assert( rt->weather() != nullptr );
+    weather_manager &weather = *rt->weather();
+    for( const tripoint_bub_ms &zap : here.points_in_radius( mon.pos_bub(), 1 ) ) {
+        for( const item &it : here.i_at( zap ) ) {
+            if( it.made_of( phase_id::LIQUID ) && ccb::domains::items::flammable( it ) ) {
+                here.add_field( zap, fd_fire, 2, 1_minutes );
+                sounds::sound( here.world(), mon.pos_bub(), 30, sounds::sound_t::combat, _( "fwoosh!" ),
+                               false, "fire", "ignition" );
+                break;
+            }
+        }
+        if( zap != mon.pos_bub() ) {
+            explosion_handler::emp_blast( *rt, zap ); // Fries electronics due to the intensity of the field
+        }
+        const ter_id &t = here.ter( zap );
+        if( t == ter_t_gas_pump || t == ter_t_gas_pump_a ) {
+            if( ccb::sim::random::chance( here.world(), 4 ) ) {
+                explosion_handler::explosion( &mon, &here, mon.pos_bub(), 40, 0.8, true );
+                add_msg_if_player_sees( here.world(), zap, m_warning,
+                                        _( "The %s explodes in a fiery inferno!" ), here.tername( zap ) );
+            } else {
+                add_msg_if_player_sees( here.world(), zap, m_warning,
+                                        _( "Lightning from %1$s engulfs the %2$s!" ), mon.name(),
+                                        here.tername( zap ) );
+                here.add_field( zap, fd_fire, 1, 2_turns );
+            }
+        }
+    }
+    if( weather.lightning_active && !mon.has_effect( effect_supercharged ) &&
+        here.is_outside( mon.pos_bub() ) ) {
+        weather.lightning_active = false; // only one supercharge per strike
+        sounds::sound( rt, mon.pos_bub(), 300, sounds::sound_t::combat, _( "BOOOOOOOM!!!" ),
+                       false, "environment", "thunder_near" );
+        sounds::sound( rt, mon.pos_bub(), 20, sounds::sound_t::combat, _( "vrrrRRRUUMMMMMMMM!" ),
+                       false, "explosion", "default" );
+        cata_assert( rt->primary_character() != nullptr );
+        Character &player_character = rt->player();
+        if( player_character.sees( here, mon.pos_bub( here ) ) ) {
+            ccb::sim::messages::push( player_character.world(), m_bad, _( "Lightning strikes the %s!" ),
+                                      mon.name() );
+            ccb::sim::messages::push( player_character.world(), m_bad, _( "Your vision goes white!" ) );
+            player_character.add_effect( effect_blind, ccb::sim::random::range( player_character.world(),
+                                         1_minutes, 2_minutes ) );
+        }
+        mon.add_effect( effect_supercharged, 12_hours );
+    } else if( mon.has_effect( effect_supercharged ) &&
+               calendar::once_every( mon.world() != nullptr ? mon.world() : here.world(), 5_turns ) ) {
+        sounds::sound( here.world(), mon.pos_bub(), 20, sounds::sound_t::combat, _( "VMMMMMMMMM!" ),
+                       false, "humming", "electric" );
+    }
+}
 } // namespace
 
 static const efftype_id effect_beartrap( "beartrap" );
@@ -108,26 +219,11 @@ void monster::explode()
 
 void monster::process_turn()
 {
+    update_weather_exposure();
     blocks_left = type->block.count;
 
     map &here = target_map( *this );
-    if( !is_hallucination() ) {
-        for( const std::pair<const emit_id, time_duration> &e : type->emit_fields ) {
-            if( !calendar::once_every( world() != nullptr ? world() : here.world(), e.second ) ) {
-                continue;
-            }
-            const emit_id emid = e.first;
-            if( emid == emit_emit_shock_cloud ) {
-                if( has_effect( effect_emp ) ) {
-                    continue; // don't emit electricity while EMPed
-                } else if( has_effect( effect_supercharged ) ) {
-                    here.emit_field( pos_bub(), emit_emit_shock_cloud_big );
-                    continue;
-                }
-            }
-            here.emit_field( pos_bub(), emid );
-        }
-    }
+    process_monster_emit_fields( *this, here );
 
     // Special attack cooldowns are updated here.
     // Loop through the monster's special attacks, same as monster::move.
@@ -148,87 +244,8 @@ void monster::process_turn()
     }
     ccb::sim::WorldRuntime *const rt = world() != nullptr ? world() : here.world();
     cata_assert( rt != nullptr && rt->creatures() != nullptr );
-    creature_tracker &creatures = *rt->creatures();
-    // Persist grabs as long as there's an adjacent target.
-    if( has_effect_with_flag( json_flag_GRAB_FILTER ) ) {
-        bool remove = true;
-        for( const tripoint_bub_ms &dest : here.points_in_radius( pos_bub(), 1, 0 ) ) {
-            const Creature *const you = creatures.creature_at<Creature>( dest );
-            if( you && you->has_effect_with_flag( json_flag_GRAB ) ) {
-                add_msg_debug( debugmode::DF_MATTACK, "Grabbed creature %s found, persisting grab.",
-                               you->get_name() );
-                remove = false;
-            }
-        }
-        if( remove ) {
-            for( const effect &eff : get_effects_with_flag( json_flag_GRAB_FILTER ) ) {
-                const efftype_id effid = eff.get_id();
-                remove_effect( effid );
-                add_msg_debug( debugmode::DF_MATTACK, "Grab filter effect %s removed.", effid.c_str() );
-            }
-        }
-    }
-    // We update electrical fields here since they act every turn.
-    if( has_flag( mon_flag_ELECTRIC_FIELD ) && !is_hallucination() ) {
-        if( has_effect( effect_emp ) ) {
-            if( calendar::once_every( world() != nullptr ? world() : here.world(), 10_turns ) ) {
-                sounds::sound( here.world(), pos_bub(), 5, sounds::sound_t::combat, _( "hummmmm." ),
-                               false, "humming", "electric" );
-            }
-        } else {
-            cata_assert( rt->weather() != nullptr );
-            weather_manager &weather = *rt->weather();
-            for( const tripoint_bub_ms &zap : here.points_in_radius( pos_bub(), 1 ) ) {
-                const map_stack items = here.i_at( zap );
-                for( const item &item : items ) {
-                    if( item.made_of( phase_id::LIQUID ) && ccb::domains::items::flammable( item ) ) { // start a fire!
-                        here.add_field( zap, fd_fire, 2, 1_minutes );
-                        sounds::sound( here.world(), pos_bub(), 30, sounds::sound_t::combat, _( "fwoosh!" ),
-                                       false, "fire", "ignition" );
-                        break;
-                    }
-                }
-                if( zap != pos_bub() ) {
-                    explosion_handler::emp_blast( *rt, zap ); // Fries electronics due to the intensity of the field
-                }
-                const ter_id &t = here.ter( zap );
-                if( t == ter_t_gas_pump || t == ter_t_gas_pump_a ) {
-                    if( ccb::sim::random::chance( here.world(),  4 ) ) {
-                        explosion_handler::explosion( this, &here, pos_bub(), 40, 0.8, true );
-                        add_msg_if_player_sees( here.world(), zap, m_warning,
-                                                _( "The %s explodes in a fiery inferno!" ), here.tername( zap ) );
-                    } else {
-                        add_msg_if_player_sees( here.world(), zap, m_warning,
-                                                _( "Lightning from %1$s engulfs the %2$s!" ), name(),
-                                                here.tername( zap ) );
-                        here.add_field( zap, fd_fire, 1, 2_turns );
-                    }
-                }
-            }
-            if( weather.lightning_active && !has_effect( effect_supercharged ) &&
-                here.is_outside( pos_bub() ) ) {
-                weather.lightning_active = false; // only one supercharge per strike
-                sounds::sound( rt, pos_bub(), 300, sounds::sound_t::combat, _( "BOOOOOOOM!!!" ),
-                               false, "environment", "thunder_near" );
-                sounds::sound( rt, pos_bub(), 20, sounds::sound_t::combat, _( "vrrrRRRUUMMMMMMMM!" ),
-                               false, "explosion", "default" );
-                cata_assert( rt->primary_character() != nullptr );
-                Character &player_character = rt->player();
-                if( player_character.sees( here, pos_bub( here ) ) ) {
-                    ccb::sim::messages::push( player_character.world(),  m_bad, _( "Lightning strikes the %s!" ),
-                                              name() );
-                    ccb::sim::messages::push( player_character.world(),  m_bad, _( "Your vision goes white!" ) );
-                    player_character.add_effect( effect_blind, ccb::sim::random::range( player_character.world(),
-                                                 1_minutes, 2_minutes ) );
-                }
-                add_effect( effect_supercharged, 12_hours );
-            } else if( has_effect( effect_supercharged ) &&
-                       calendar::once_every( world() != nullptr ? world() : here.world(), 5_turns ) ) {
-                sounds::sound( here.world(), pos_bub(), 20, sounds::sound_t::combat, _( "VMMMMMMMMM!" ),
-                               false, "humming", "electric" );
-            }
-        }
-    }
+    persist_monster_grabs( *this, here, *rt->creatures() );
+    process_monster_electric_field( *this, here, rt );
 
     Creature::process_turn();
 }
@@ -373,6 +390,9 @@ void monster::die( map *here, Creature *nkiller )
                                        ( here != nullptr ? here->world() : nullptr );
     if( rt != nullptr ) {
         ccb::domains::game::set_critter_died( *rt );
+        if( rt->overmaps() != nullptr ) {
+            rt->overmaps()->remove_tracked_pet( uid().get_value() );
+        }
     }
     dead = true;
     set_killer( nkiller );

@@ -473,12 +473,6 @@ ccb.content.define_monster {
     },
 }
 
-ccb.content.define_monster {
-    id = "mon_lieutenant_shadow",
-    copy_from = "mon_lieutenant_shadow",
-    inheritance = { add = { armor = { psi_photokinetic_damage = -80 } } },
-}
-
 ccb.content.define_monster { id = "mon_thing", copy_from = "mon_thing", inheritance = { add = { flags = { "TEEP_IMMUNE" } } } }
 
 ccb.content.define_monster { id = "mon_yugg", copy_from = "mon_yugg", inheritance = { add = { flags = { "TEEP_IMMUNE" } } } }

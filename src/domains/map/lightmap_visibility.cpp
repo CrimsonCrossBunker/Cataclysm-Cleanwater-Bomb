@@ -9,6 +9,7 @@
 #include <optional>
 #include <vector>
 
+#include "domains/systems/cached_options.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_utility.h"
 #include "domains/creatures/creature_tracker.h"
@@ -63,11 +64,14 @@ struct light_observer {
 };
 
 ccb::domains::maps::apparent_light_info apparent_light_helper( const level_cache &map_cache,
-        const tripoint_bub_ms &p, const light_observer &observer, const int dist )
+        const tripoint_bub_ms &p, const light_observer &observer, const int dist,
+        const bool include_wall_surfaces = false )
 {
     const Character &u = observer.character;
-    const float abs_vis =
-        std::max( map_cache.seen_cache[p.x()][p.y()], map_cache.camera_cache[p.x()][p.y()] );
+    const float wall_vis = include_wall_surfaces ?
+                           map_cache.floor_blocked_seen_cache[p.x()][p.y()] : 0.0f;
+    const float abs_vis = std::max( { map_cache.seen_cache[p.x()][p.y()],
+                                      map_cache.camera_cache[p.x()][p.y()], wall_vis } );
     const float vis = dist > observer.unimpaired_range ? map_cache.camera_cache[p.x()][p.y()] : abs_vis;
     const bool obstructed = vis <= LIGHT_TRANSPARENCY_SOLID + 0.1;
     const bool abs_obstructed = abs_vis <= LIGHT_TRANSPARENCY_SOLID + 0.1;
@@ -157,10 +161,12 @@ bool clairvoyance_applies( const map &here, const tripoint_bub_ms &p,
 
 lit_level apparent_light_at( const level_cache &map_cache, const tripoint_bub_ms &p,
                              const visibility_variables &cache, const light_observer &observer,
-                             const int dist )
+                             const int dist, const bool include_wall_surfaces = false )
 {
+    const bool wall_visible = include_wall_surfaces &&
+                              map_cache.floor_blocked_seen_cache[p.x()][p.y()] > 0.0f;
     if( map_cache.seen_cache[p.x()][p.y()] == 0.0f &&
-        map_cache.camera_cache[p.x()][p.y()] == 0.0f ) {
+        map_cache.camera_cache[p.x()][p.y()] == 0.0f && !wall_visible ) {
         // With neither visibility path, both obstruction flags are true and
         // lighting cannot make this cell visible. Clairvoyance was handled by
         // the caller. Preserve the helper's lazy aiming-cache side effect.
@@ -169,7 +175,8 @@ lit_level apparent_light_at( const level_cache &map_cache, const tripoint_bub_ms
         }
         return lit_level::BLANK;
     }
-    const ccb::domains::maps::apparent_light_info a = apparent_light_helper( map_cache, p, observer, dist );
+    const ccb::domains::maps::apparent_light_info a = apparent_light_helper( map_cache, p, observer, dist,
+                                       include_wall_surfaces );
 
     // Unimpaired range is an override to strictly limit vision range based on various conditions,
     // but the player can still see light sources
@@ -207,12 +214,13 @@ lit_level apparent_light_at( const level_cache &map_cache, const tripoint_bub_ms
 } // namespace
 
 ccb::domains::maps::apparent_light_info ccb::domains::maps::apparent_light_helper( const map &here,
-        const level_cache &map_cache, const tripoint_bub_ms &p )
+        const level_cache &map_cache, const tripoint_bub_ms &p, const bool include_wall_surfaces )
 {
     const Character *const observer_char = here.world() != nullptr ? here.world()->primary_character() : nullptr;
     if( observer_char == nullptr ) { return { true, true, 0.0f }; }
     const light_observer observer( here, *observer_char );
-    return ::apparent_light_helper( map_cache, p, observer, rl_dist( observer.position, p ) );
+    return ::apparent_light_helper( map_cache, p, observer, rl_dist( observer.position, p ),
+                                    include_wall_surfaces );
 }
 
 
@@ -230,6 +238,26 @@ lit_level ccb::domains::maps::apparent_light_at( const map &map_self,  const tri
         return lit_level::BRIGHT;
     }
     return ::apparent_light_at( map_self.get_cache_ref( p.z() ), p, cache, observer, dist );
+}
+
+lit_level ccb::domains::maps::apparent_light_on_wall_at( const map &map_self, const tripoint_bub_ms &p,
+        const visibility_variables &cache )
+{
+    if( map_self.world() == nullptr ) {
+        return lit_level::DARK;
+    }
+    const light_observer observer( map_self, map_self.world()->player() );
+    const int dist = rl_dist( observer.position, p );
+    if( clairvoyance_applies( map_self, p, cache, dist ) ) {
+        return lit_level::BRIGHT;
+    }
+    return ::apparent_light_at( map_self.get_cache_ref( p.z() ), p, cache, observer, dist, true );
+}
+
+lit_level map::apparent_light_on_wall_at( const tripoint_bub_ms &p,
+        const visibility_variables &cache ) const
+{
+    return ccb::domains::maps::apparent_light_on_wall_at( *this, p, cache );
 }
 
 void rebuild_visibility_cache_grid( const map &here, level_cache &map_cache, const int zlev,
@@ -358,7 +386,8 @@ void cast_vision_to_seen_caches( map &map_self, array_of_grids_of<float> &seen_c
                                  const array_of_grids_of<const float> &transparency_caches,
                                  const array_of_grids_of<const bool> &floor_caches,
                                  const tripoint_bub_ms &origin, int penalty,
-                                 vertical_direction directions_to_cast )
+                                 vertical_direction directions_to_cast,
+                                 const array_of_grids_of<float> *floor_blocked_caches )
 {
     CATA_PROFILE_SCOPE_NAMED( "vision.total" );
     bool prepared = false;
@@ -376,11 +405,13 @@ void cast_vision_to_seen_caches( map &map_self, array_of_grids_of<float> &seen_c
             if( !map_self.cache_state().vision_preparation_ ) {
                 map_self.cache_state().vision_preparation_ = std::make_unique<vision_preparation::frame>( workers );
             }
-            auto request = map_self.cache_state().vision_preparation_->try_acquire( MAX_VIEW_DISTANCE - penalty );
+            vision_preparation::frame::lease request =
+                map_self.cache_state().vision_preparation_->try_acquire( MAX_VIEW_DISTANCE - penalty );
             if( request ) {
                 {
                     CATA_PROFILE_SCOPE_NAMED( "vision.capture" );
-                    auto &values = map_self.cache_state().vision_preparation_->capture();
+                    vision_preparation::snapshot &values =
+                        map_self.cache_state().vision_preparation_->capture();
                     values.origin = origin;
                     values.offset_distance = penalty;
                     values.numerator = 1.0f;
@@ -391,8 +422,10 @@ void cast_vision_to_seen_caches( map &map_self, array_of_grids_of<float> &seen_c
                         values.floors[z] = *floor_caches[z];
                     }
                 }
-                if( map_self.cache_state().vision_preparation_->prepare() &&
-                    map_self.cache_state().vision_preparation_->apply( seen_caches, request ) ) {
+                const bool capture_walls = floor_blocked_caches != nullptr;
+                if( map_self.cache_state().vision_preparation_->prepare( capture_walls ) &&
+                    map_self.cache_state().vision_preparation_->apply( seen_caches, request,
+                            floor_blocked_caches ) ) {
                     prepared = true;
                     map_self.cache_state().vision_horizontal_cost_ms_ =
                         map_self.cache_state().vision_preparation_->horizontal_cost_ms();
@@ -406,11 +439,13 @@ void cast_vision_to_seen_caches( map &map_self, array_of_grids_of<float> &seen_c
         // Vertical casting remains on the owner; its original exception
         // semantics are not hidden by the parallel allocation fallback.
         vision_preparation::cast_vertical( seen_caches, transparency_caches, floor_caches,
-                                           origin, penalty, 1.0f, directions_to_cast, trigdist );
+                                           origin, penalty, 1.0f, directions_to_cast, trigdist,
+                                           floor_blocked_caches );
     } else {
         cast_zlight<float, sight_calc, sight_check, accumulate_transparency>(
             seen_caches, transparency_caches, floor_caches, origin, penalty, 1.0,
-            directions_to_cast, workers > 0 ? &map_self.cache_state().vision_horizontal_cost_ms_ : nullptr );
+            directions_to_cast, workers > 0 ? &map_self.cache_state().vision_horizontal_cost_ms_ : nullptr,
+            floor_blocked_caches );
     }
 }
 
@@ -487,6 +522,8 @@ void ccb::domains::maps::build_seen_cache( map &map_self, const tripoint_bub_ms 
     mdarray &seen_cache = map_cache.seen_cache;
     mdarray &camera_cache = map_cache.camera_cache;
     mdarray &out_cache = camera ? camera_cache : seen_cache;
+    const bool capture_floor_blocked = !camera && map_self.supports_zlevels() && is_draw_tiles_mode();
+    array_of_grids_of<float> floor_blocked_caches;
 
     constexpr float light_transparency_solid = LIGHT_TRANSPARENCY_SOLID;
     constexpr int map_dimensions = MAPSIZE_X * MAPSIZE_Y;
@@ -505,6 +542,14 @@ void ccb::domains::maps::build_seen_cache( map &map_self, const tripoint_bub_ms 
         transparency_caches[z + OVERMAP_DEPTH] = &cur_cache.vision_transparency_cache;
         seen_caches[z + OVERMAP_DEPTH] = camera ? &cur_cache.camera_cache : &cur_cache.seen_cache;
         floor_caches[z + OVERMAP_DEPTH] = &cur_cache.floor_cache;
+        if( capture_floor_blocked ) {
+            floor_blocked_caches[z + OVERMAP_DEPTH] = &cur_cache.floor_blocked_seen_cache;
+            if( !cumulative ) {
+                std::uninitialized_fill_n(
+                    &cur_cache.floor_blocked_seen_cache[0][0], map_dimensions,
+                    light_transparency_solid );
+            }
+        }
         if( !cumulative ) {
             std::uninitialized_fill_n(
                 &( *seen_caches[z + OVERMAP_DEPTH] )[0][0], map_dimensions, light_transparency_solid );
@@ -519,7 +564,8 @@ void ccb::domains::maps::build_seen_cache( map &map_self, const tripoint_bub_ms 
     }
 
     cast_vision_to_seen_caches( map_self, seen_caches, transparency_caches, floor_caches,
-                                origin, penalty, directions_to_cast );
+                                origin, penalty, directions_to_cast,
+                                capture_floor_blocked ? &floor_blocked_caches : nullptr );
     ccb::domains::maps::seen_cache_process_ledges( map_self, seen_caches, floor_caches, std::nullopt );
     // set here too: the early return inside mirror pass skips the final set
     map_self.cache_state().seen_cache_generation = next_cache_generation();

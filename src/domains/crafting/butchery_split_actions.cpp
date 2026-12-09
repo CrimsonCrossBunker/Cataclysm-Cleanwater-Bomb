@@ -56,6 +56,7 @@ static const harvest_drop_type_id harvest_drop_blood( "blood" );
 static const harvest_drop_type_id harvest_drop_offal( "offal" );
 static const harvest_drop_type_id harvest_drop_skin( "skin" );
 static const quality_id qual_BUTCHER( "BUTCHER" );
+static const quality_id qual_SAW_M( "SAW_M" );
 static const quality_id qual_CUT_FINE( "CUT_FINE" );
 static const skill_id skill_survival( "survival" );
 static const species_id species_HUMAN( "HUMAN" );
@@ -175,48 +176,16 @@ static bool transfer_placed_butchery_products(
     return true;
 }
 
-std::vector<item_location> destroy_the_carcass( const butchery_data &bd, Character &you )
+static std::vector<item_location> collect_carcass_products_and_commit(
+    const butchery_data &bd, Character &you, map &here, const item_source &source,
+    item_location target, const item &original, const std::string &original_state,
+    const butcher_type action, const character_id &owner,
+    const std::function<bool()> &continuing, const std::function<void()> &on_abort,
+    std::vector<placed_butchery_product> &placed, std::vector<item_location> &claimed,
+    std::optional<bool> &result, bool &field_dress_success )
 {
-    ccb::sim::WorldRuntime *const wr = you.world();
-    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
-    map &here = wr->current_map();
-    const character_action_guard lifetime( you );
-    const auto context = here.get_context_reference();
-    const auto generation = you.mind().activity.identity_generation();
-    const auto origin = you.pos_abs();
-    item_location target = bd.corpse;
-    if( !lifetime || !accessible_butchery_corpse( you, target ) ||
-        !butcher_action_applicable( you, *target, bd.b_type ) ) {
-        return {};
-    }
-    const item original( *target );
-    const std::string original_state = serialize( *target );
-    const item_source source = capture_item_source( you, target );
-    const auto corpse_pos = target.pos_bub( here );
-    const butcher_type action = bd.b_type;
-    const mtype *corpse = ccb::domains::items::get_mtype( original );
-    const auto continuing = [&]() {
-        return lifetime && context && you.mind().activity.identity_generation() == generation &&
-               you.pos_abs() == origin;
-    };
-
     std::vector<butchery_product> products;
-    std::optional<bool> result = true;
-    bool field_dress_success = false;
-    std::vector<item_location> claimed;
-    const character_id owner = you.getID();
-    const on_out_of_scope retire_claims( [&]() {
-        if( !lifetime ) {
-            for( item_location &location : claimed ) {
-                if( location && activity_helpers::activity_item_owned_by( *location, owner ) ) {
-                    activity_helpers::clear_activity_item( *location );
-                }
-            }
-        }
-    } );
-    std::vector<placed_butchery_product> placed;
     std::vector<item_location> blood;
-
     ccb::sim::items::InventoryTransaction tx;
     tx.add_reservation(
     { "carcass_harvest", target->uid().get_value(), 1 },
@@ -292,6 +261,58 @@ std::vector<item_location> destroy_the_carcass( const butchery_data &bd, Charact
     }, nullptr );
 
     if( !tx.commit().ok ) {
+        on_abort();
+        return {};
+    }
+    return blood;
+}
+
+std::vector<item_location> destroy_the_carcass( const butchery_data &bd, Character &you )
+{
+    ccb::sim::WorldRuntime *const wr = you.world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    map &here = wr->current_map();
+    const character_action_guard lifetime( you );
+    const auto context = here.get_context_reference();
+    const auto generation = you.mind().activity.identity_generation();
+    const auto origin = you.pos_abs();
+    item_location target = bd.corpse;
+    if( !lifetime || !accessible_butchery_corpse( you, target ) ||
+        !butcher_action_applicable( you, *target, bd.b_type ) ) {
+        return {};
+    }
+    const item original( *target );
+    const std::string original_state = serialize( *target );
+    const item_source source = capture_item_source( you, target );
+    const auto corpse_pos = target.pos_bub( here );
+    const butcher_type action = bd.b_type;
+    const mtype *corpse = ccb::domains::items::get_mtype( original );
+    const auto continuing = [&]() {
+        return lifetime && context && you.mind().activity.identity_generation() == generation &&
+               you.pos_abs() == origin;
+    };
+
+    std::optional<bool> result = true;
+    bool field_dress_success = false;
+    std::vector<item_location> claimed;
+    const character_id owner = you.getID();
+    const on_out_of_scope retire_claims( [&]() {
+        if( !lifetime ) {
+            for( item_location &location : claimed ) {
+                if( location && activity_helpers::activity_item_owned_by( *location, owner ) ) {
+                    activity_helpers::clear_activity_item( *location );
+                }
+            }
+        }
+    } );
+    std::vector<placed_butchery_product> placed;
+    bool commit_failed = false;
+    std::vector<item_location> blood = collect_carcass_products_and_commit(
+                                           bd, you, here, source, target, original, original_state,
+                                           action, owner, continuing, [&]() {
+        commit_failed = true;
+    }, placed, claimed, result, field_dress_success );
+    if( commit_failed ) {
         return {};
     }
     if( !continuing() ||
@@ -309,6 +330,13 @@ bool butcher_action_applicable( Character &you, const item &corpse_item,
     const mtype *corpse = ccb::domains::items::get_mtype( corpse_item );
     if( !corpse || action < butcher_type::BLEED || action >= butcher_type::NUM_TYPES ) {
         return false;
+    }
+    if( corpse_item.has_flag( flag_FROZEN ) ) {
+        if( action == butcher_type::BLEED || action == butcher_type::DISSECT ||
+            action == butcher_type::FIELD_DRESS || action == butcher_type::SKIN ||
+            you.max_quality( qual_SAW_M, pickup_range ) < 1 ) {
+            return false;
+        }
     }
     const bool field_dressed = corpse_item.has_flag( flag_FIELD_DRESS ) ||
                                corpse_item.has_flag( flag_FIELD_DRESS_FAILED );

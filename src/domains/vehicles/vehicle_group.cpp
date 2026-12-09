@@ -25,8 +25,11 @@ using vplacement_id = string_id<VehiclePlacement>;
 static const vgroup_id VehicleGroup_parkinglot( "parkinglot" );
 
 std::unordered_map<vgroup_id, VehicleGroup> vgroups;
-static std::unordered_map<vplacement_id, VehiclePlacement> vplacements;
-static std::unordered_map<vspawn_id, VehicleSpawn> vspawns;
+namespace
+{
+std::unordered_map<vplacement_id, VehiclePlacement> vplacements;
+std::unordered_map<vspawn_id, VehicleSpawn> vspawns;
+} // namespace
 
 const VehicleGroup *ccb::domains::registries::vehicle_group_registry_find(
     const std::string &id )
@@ -330,12 +333,13 @@ static void builtin_no_vehicles( map &, std::string_view )
 
 static void builtin_parkinglot( map &m, std::string_view )
 {
-    for( int v = 0; v < ccb::sim::random::range( m.world(),  1, 4 ); v++ ) {
+    // Match realistic 3m-pitch parking bays on east/west edges (x=1..4, 19..22; y%3 != 2).
+    for( int v = 0; v < ccb::sim::random::range( m.world(), 1, 5 ); v++ ) {
         tripoint_bub_ms pos_p;
-        pos_p.x() = ccb::sim::random::range( m.world(),  0, 1 ) * 15 + ccb::sim::random::range( m.world(),
-                    4, 5 );
-        pos_p.y() = ccb::sim::random::range( m.world(),  0, 4 ) * 4 + ccb::sim::random::range( m.world(),
-                    2, 4 );
+        pos_p.x() = ccb::sim::random::range( m.world(), 0, 1 ) * 18 + ccb::sim::random::range( m.world(),
+                    2, 3 );
+        pos_p.y() = ccb::sim::random::range( m.world(), 0, 6 ) * 3 + ccb::sim::random::range( m.world(),
+                    0, 1 );
         pos_p.z() = m.get_abs_sub().z();
 
         if( !m.veh_at( pos_p ) ) {

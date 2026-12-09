@@ -46,6 +46,7 @@ bool process( item &item_self, map &here, Character *carrier, const tripoint_bub
 std::vector<desired_wakeup> enumerate_scheduled_wakeups( const item &item_self, const item_location &loc );
 void actualize_scheduled( item &item_self, item_wakeup_kind kind, time_point now, const item_location &loc );
 bool needs_processing( const item &item_self );
+bool has_processing_work( const item &item_self );
 int processing_speed( const item &item_self );
 void process_relic( item &item_self, Character *carrier, const tripoint_bub_ms &pos );
 void overwrite_relic( item &item_self, const relic &nrelic );

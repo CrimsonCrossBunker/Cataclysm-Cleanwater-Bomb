@@ -23,7 +23,7 @@ ccb.content.define_monster {
     harvest = "triffid_queen",
     attacks = { { reference = "SPIT_SAP", cooldown = 5 } },
     reproduction = { offspring = { egg = "triffid_pod" }, count = 6, interval = 3 },
-    flags = { "HEARS", "SMELLS", "NOHEAD", "PARALYZEVENOM", "QUEEN" },
+    flags = { "HEARS", "SMELLS", "NOHEAD", "PARALYZEVENOM", "QUEEN", "NO_FUNG_DMG" },
     armor = { bash = 12, cut = 16, bullet = 13, electric = 7 },
 }
 
@@ -46,7 +46,7 @@ ccb.content.define_monster {
     harvest = "triffid_queen",
     attacks = { { reference = "SPIT_SAP", cooldown = 5 } },
     reproduction = { offspring = { monster = "mon_triffid_podling" }, count = 1, interval = 1 },
-    flags = { "HEARS", "SMELLS", "NOHEAD", "PARALYZEVENOM", "QUEEN" },
+    flags = { "HEARS", "SMELLS", "NOHEAD", "PARALYZEVENOM", "QUEEN", "NO_FUNG_DMG" },
     armor = { bash = 12, cut = 16, bullet = 13, electric = 7 },
 }
 
@@ -71,7 +71,7 @@ ccb.content.define_monster {
     melee_damage = { { type = "cut", amount = 1 } },
     harvest = "triffid_small",
     upgrade = { grow_at_age = 14, monster = "mon_triffid_gardenling" },
-    flags = { "HEARS", "SMELLS", "NOHEAD", "STUMBLES" },
+    flags = { "HEARS", "SMELLS", "NOHEAD", "STUMBLES", "NO_FUNG_DMG" },
     armor = { electric = 1 },
 }
 
@@ -98,7 +98,7 @@ ccb.content.define_monster {
     upgrade = { grow_at_age = 14, monster_group = "GROUP_TRIFFID_GARDENLING" },
     attacks = { { reference = "TRIFFID_GROWTH", cooldown = 28800 } },
     fungalize_into = "mon_fungaloid",
-    flags = { "HEARS", "SMELLS", "NOHEAD", "PARALYZEVENOM" },
+    flags = { "HEARS", "SMELLS", "NOHEAD", "PARALYZEVENOM", "NO_FUNG_DMG" },
     armor = { electric = 2 },
 }
 
@@ -136,7 +136,7 @@ ccb.content.define_monster {
             infection_chance = 50,
         },
     },
-    flags = { "SEES", "SMELLS", "GRABS", "BASHES", "GROUP_BASH", "NOHEAD", "PARALYZEVENOM" },
+    flags = { "SEES", "SMELLS", "GRABS", "BASHES", "GROUP_BASH", "NOHEAD", "PARALYZEVENOM", "NO_FUNG_DMG" },
     armor = { bash = 10, cut = 4, bullet = 3, electric = 2 },
 }
 
@@ -171,6 +171,7 @@ ccb.content.define_monster {
         "ACIDPROOF",
         "ACID_BLOOD",
         "PARALYZEVENOM",
+        "NO_FUNG_DMG",
     },
     armor = { bash = 10, cut = 4, bullet = 3, electric = 2 },
 }
@@ -206,7 +207,7 @@ ccb.content.define_monster {
             kind = "spell",
         },
     },
-    flags = { "SEES", "SMELLS", "BASHES", "GROUP_BASH", "NOHEAD", "PARALYZEVENOM" },
+    flags = { "SEES", "SMELLS", "BASHES", "GROUP_BASH", "NOHEAD", "PARALYZEVENOM", "NO_FUNG_DMG" },
     armor = { bash = 10, cut = 4, bullet = 3, electric = 2 },
     death = { drops = { kind = "collection", groups = { { id = "biollante", weight = 8 } } } },
 }
@@ -235,7 +236,7 @@ ccb.content.define_monster {
     bleed_rate = 60,
     harvest = "biollante",
     attacks = { { id = "impale" } },
-    flags = { "SEES", "SMELLS", "BASHES", "GROUP_BASH", "NOHEAD", "PARALYZEVENOM" },
+    flags = { "SEES", "SMELLS", "BASHES", "GROUP_BASH", "NOHEAD", "PARALYZEVENOM", "NO_FUNG_DMG" },
     armor = { bash = 10, cut = 4, bullet = 3, electric = 2 },
     death = { drops = { kind = "collection", groups = { { id = "biollante", weight = 8 } } } },
 }

@@ -895,7 +895,7 @@ content.add(content.EffectType {
     :limb_score("balance", { multiplier = 0.75 })
     :limb_score("footing", { multiplier = 0.4 }))
 
--- Copy of blind effect, used to temporarily remove vision as a utility function. Only use outside of EOC_LIEUTENANT_SHADOW_WITHDRAWS_FOR_NOW with extreme caution.
+-- Copy of blind effect, used to temporarily remove vision as a utility function. Use with extreme caution.
 content.add(content.EffectType {
     id = "blind_no_msg",
     name = ccb.content.text("Blind"),
@@ -5711,3 +5711,38 @@ content.add(content.EffectType {
 }
     :resist_trait("BLEED_IMMUNE")
     :death_chance({ numerator = 1, denominator = 20 }))
+
+content.add(content.EffectType {
+    id = "weather_cold",
+    name = ccb.content.text("Cold-stiffened"),
+    description = ccb.content.text("Cold has stiffened this undead creature's flesh, slowing its movement."),
+    rating = "bad",
+    maximum_intensity = 3,
+    show_in_info = true,
+}
+    :name(ccb.content.text("Frozen solid"))
+    :name(ccb.content.text("Deep-frozen"))
+    :description(ccb.content.text("Frozen flesh prevents movement and attacks.  Cutting and piercing are less effective; heavy impacts can break it apart."))
+    :description(ccb.content.text("Deep freezing has made the flesh brittle.  Blunt impacts are especially effective, while cutting remains difficult.")))
+
+content.add(content.EffectType {
+    id = "weather_torpor",
+    name = ccb.content.text("Cold-slowed"),
+    description = ccb.content.text("This cold-blooded animal's metabolism and senses have slowed in the cold."),
+    rating = "bad",
+    maximum_intensity = 2,
+    show_in_info = true,
+}
+    :name(ccb.content.text("Cold torpor"))
+    :description(ccb.content.text("This cold-blooded animal is dormant.  It will become active again when its body warms up.")))
+
+content.add(content.EffectType {
+    id = "hibernating",
+    name = ccb.content.text("Hibernating"),
+    description = ccb.content.text("This animal is resting in a winter shelter.  Injury, loud noise, warm weather or spring can wake it."),
+    show_in_info = true,
+})
+
+content.add(content.EffectType {
+    id = "hibernation_disturbed",
+})

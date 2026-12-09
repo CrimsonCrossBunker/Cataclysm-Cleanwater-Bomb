@@ -123,7 +123,7 @@ static sol::table snapshot_character(
     result["name"] = character.get_name();
     result["avatar"] = character.script_actor_kind() == "avatar";
     result["npc"] = character.trade_party_kind() == "npc";
-    result["male"] = character.identity().male;
+    result["male"] = character.get_gender();
     result["cash"] = character.identity().cash;
     result["faction_id"] = character.get_faction_id().str();
 

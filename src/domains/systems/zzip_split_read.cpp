@@ -230,6 +230,36 @@ std::optional<zzip> zzip::create_from_folder( std::filesystem::path const &path,
                                           dictionary );
 }
 
+namespace
+{
+bool write_entry_to_zzip_with_resize( zzip &zip, const std::string &file_relative_path,
+                                      const mmap_file &file, size_t content_end,
+                                      uint64_t total_file_size, size_t input_consumed,
+                                      size_t bytes_written, size_t kFixedSizeOverhead,
+                                      size_t &compressed_size )
+{
+    size_t needed = 0;
+    do {
+        compressed_size = zip.write_file_at(
+                              file_relative_path,
+                              std::string_view{ static_cast<const char *>( file.base() ), file.len() },
+                              content_end
+                          );
+        if( !ZSTD_isError( compressed_size ) ) {
+            return true;
+        }
+        if( ZSTD_getErrorCode( compressed_size ) != ZSTD_error_dstSize_tooSmall ) {
+            return false;
+        }
+        needed += total_file_size * ( input_consumed > 0 ? ( static_cast<double>
+                                      ( bytes_written ) / input_consumed ) : 1 );
+        if( !zip.ensure_capacity_for( content_end + needed + kFixedSizeOverhead ) ) {
+            return false;
+        }
+    } while( true );
+}
+} // namespace
+
 std::optional<zzip> zzip::create_from_folder_with_files( std::filesystem::path const &path,
         std::filesystem::path const &folder,
         const std::vector<std::filesystem::path> &files,
@@ -241,6 +271,7 @@ std::optional<zzip> zzip::create_from_folder_with_files( std::filesystem::path c
         return std::nullopt;
     }
     JsonObject original_footer = zip->copy_footer();
+    original_footer.allow_omitted_members();
     zzip_footer footer{ original_footer };
     std::optional<zzip_meta> meta_opt = footer.get_meta();
     size_t content_end = 0;
@@ -262,38 +293,22 @@ std::optional<zzip> zzip::create_from_folder_with_files( std::filesystem::path c
     // Conservatively estimate 10x compression ratio
     size_t input_consumed = 0;
     size_t bytes_written = 0;
-    zip->ensure_capacity_for( ( total_file_size / 10 ) + kFixedSizeOverhead );
+    if( !zip->ensure_capacity_for( ( total_file_size / 10 ) + kFixedSizeOverhead ) ) {
+        return std::nullopt;
+    }
 
     for( std::filesystem::path const &file_path : files ) {
         std::shared_ptr<const mmap_file> file = mmap_file::map_file( file_path );
         if( !file ) {
-            // This is really a higher level error but we should just continue if we can.
-            continue;
+            return std::nullopt;
         }
         std::string file_relative_path = file_path.lexically_relative( folder ).generic_u8string();
         size_t compressed_size = 0;
-        size_t needed = 0;
-        do {
-            compressed_size = zip->write_file_at(
-                                  file_relative_path,
-                                  std::string_view{ static_cast<const char *>( file->base() ), file->len() },
-                                  content_end
-                              );
-            if( ZSTD_isError( compressed_size ) ) {
-                if( ZSTD_getErrorCode( compressed_size ) == ZSTD_error_dstSize_tooSmall ) {
-                    // Possibly ran out of file space. Figure out how much is left to insert.
-                    // Estimate based on compression ratio of data so far.
-                    // If we hit this again we need to add even more space.
-                    needed += total_file_size * ( input_consumed > 0 ? ( static_cast<double>
-                                                  ( bytes_written ) / input_consumed ) : 1 );
-                    if( !zip->ensure_capacity_for( content_end + needed + kFixedSizeOverhead ) ) {
-                        return std::nullopt;
-                    }
-                } else {
-                    return std::nullopt;
-                }
-            }
-        } while( ZSTD_isError( compressed_size ) );
+        if( !write_entry_to_zzip_with_resize( *zip, file_relative_path, *file, content_end,
+                                              total_file_size, input_consumed, bytes_written,
+                                              kFixedSizeOverhead, compressed_size ) ) {
+            return std::nullopt;
+        }
 
         new_entries.emplace_back( compressed_entry{ std::move( file_relative_path ), content_end, compressed_size } );
         bytes_written += compressed_size;
@@ -301,7 +316,9 @@ std::optional<zzip> zzip::create_from_folder_with_files( std::filesystem::path c
         content_end += compressed_size;
         total_file_size -= file->len();
     }
-    zip->update_footer( original_footer, content_end, new_entries, /* shrink_to_fit = */ true );
+    if( !zip->update_footer( original_footer, content_end, new_entries, /* shrink_to_fit = */ true ) ) {
+        return std::nullopt;
+    }
     return zip;
 }
 

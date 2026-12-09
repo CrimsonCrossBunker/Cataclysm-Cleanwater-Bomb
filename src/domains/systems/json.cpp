@@ -93,6 +93,108 @@ void TextJsonValue::throw_error_after( const std::string &err ) const
 
 namespace json_detail
 {
+namespace
+{
+bool read_unicode_escape( std::istream &stream, std::string &s, std::string &err )
+{
+    char ch = 0;
+    uint32_t u = 0;
+    for( int i = 0; i < 4; ++i ) {
+        stream.get( ch );
+        if( !stream.good() ) {
+            err = "read operation failed";
+            return false;
+        }
+        if( ch >= '0' && ch <= '9' ) {
+            u = ( u << 4 ) | ( ch - '0' );
+        } else if( ch >= 'a' && ch <= 'f' ) {
+            u = ( u << 4 ) | ( ch - 'a' + 10 );
+        } else if( ch >= 'A' && ch <= 'F' ) {
+            u = ( u << 4 ) | ( ch - 'A' + 10 );
+        } else {
+            err = "expected hex digit";
+            return false;
+        }
+    }
+    s += utf32_to_utf8( u );
+    return true;
+}
+
+bool read_escaped_char( std::istream &stream, std::string &s, std::string &err )
+{
+    char ch = 0;
+    stream.get( ch );
+    if( !stream.good() ) {
+        err = "read operation failed";
+        return false;
+    }
+    switch( ch ) {
+        case '\\': s += '\\'; return true;
+        case '"': s += '"'; return true;
+        case '/': s += '/'; return true;
+        case 'b': s += '\b'; return true;
+        case 'f': s += '\f'; return true;
+        case 'n': s += '\n'; return true;
+        case 'r': s += '\r'; return true;
+        case 't': s += '\t'; return true;
+        case 'u': return read_unicode_escape( stream, s, err );
+        default:
+            err = "invalid escape sequence";
+            return false;
+    }
+}
+
+bool read_utf8_char( std::istream &stream, char first_ch, std::string &s, std::string &err )
+{
+    unsigned char uc = static_cast<unsigned char>( first_ch );
+    uint32_t unicode = 0;
+    int n = 0;
+    if( uc >= 0xFC ) {
+        unicode = uc & 0x01;
+        n = 5;
+    } else if( uc >= 0xF8 ) {
+        unicode = uc & 0x03;
+        n = 4;
+    } else if( uc >= 0xF0 ) {
+        unicode = uc & 0x07;
+        n = 3;
+    } else if( uc >= 0xE0 ) {
+        unicode = uc & 0x0f;
+        n = 2;
+    } else if( uc >= 0xC0 ) {
+        unicode = uc & 0x1f;
+        n = 1;
+    } else if( uc >= 0x80 ) {
+        err = "invalid utf8 sequence";
+        return false;
+    } else {
+        s += first_ch;
+        return true;
+    }
+    s += first_ch;
+    char ch = 0;
+    for( ; n > 0; --n ) {
+        stream.get( ch );
+        if( !stream.good() ) {
+            err = "read operation failed";
+            return false;
+        }
+        uc = static_cast<unsigned char>( ch );
+        if( uc < 0x80 || uc >= 0xC0 ) {
+            err = "invalid utf8 sequence";
+            return false;
+        }
+        unicode = ( unicode << 6 ) | ( uc & 0x3f );
+        s += ch;
+    }
+    if( unicode > 0x10FFFF ) {
+        err = "invalid unicode codepoint";
+        return false;
+    }
+    return true;
+}
+} // namespace
+
 bool get_escaped_or_unicode( std::istream &stream, std::string &s, std::string &err )
 {
     if( !stream.good() ) {
@@ -106,120 +208,22 @@ bool get_escaped_or_unicode( std::istream &stream, std::string &s, std::string &
         return false;
     }
     if( ch == '\\' ) {
-        // converting \", \\, \/, \b, \f, \n, \r, \t and \uxxxx according to JSON spec.
-        stream.get( ch );
-        if( !stream.good() ) {
-            err = "read operation failed";
-            return false;
-        }
-        switch( ch ) {
-            case '\\':
-                s += '\\';
-                break;
-            case '"':
-                s += '"';
-                break;
-            case '/':
-                s += '/';
-                break;
-            case 'b':
-                s += '\b';
-                break;
-            case 'f':
-                s += '\f';
-                break;
-            case 'n':
-                s += '\n';
-                break;
-            case 'r':
-                s += '\r';
-                break;
-            case 't':
-                s += '\t';
-                break;
-            case 'u': {
-                    uint32_t u = 0;
-                    for( int i = 0; i < 4; ++i ) {
-                        stream.get( ch );
-                        if( !stream.good() ) {
-                            err = "read operation failed";
-                            return false;
-                        }
-                        if( ch >= '0' && ch <= '9' ) {
-                            u = ( u << 4 ) | ( ch - '0' );
-                        } else if( ch >= 'a' && ch <= 'f' ) {
-                            u = ( u << 4 ) | ( ch - 'a' + 10 );
-                        } else if( ch >= 'A' && ch <= 'F' ) {
-                            u = ( u << 4 ) | ( ch - 'A' + 10 );
-                        } else {
-                            err = "expected hex digit";
-                            return false;
-                        }
-                    }
-                    s += utf32_to_utf8( u );
-                }
-                break;
-            default:
-                err = "invalid escape sequence";
-                return false;
-        }
-    } else if( ch == '\r' || ch == '\n' ) {
+        return read_escaped_char( stream, s, err );
+    }
+    if( ch == '\r' || ch == '\n' ) {
         err = "reached end of line without closing string";
         return false;
-    } else if( ch == '"' ) {
+    }
+    if( ch == '"' ) {
         // the caller is supposed to handle the ending quote
         err = "unexpected ending quote";
         return false;
-    } else if( static_cast<unsigned char>( ch ) < 0x20 ) {
+    }
+    if( static_cast<unsigned char>( ch ) < 0x20 ) {
         err = "invalid character inside string";
         return false;
-    } else {
-        unsigned char uc = static_cast<unsigned char>( ch );
-        uint32_t unicode = 0;
-        int n = 0;
-        if( uc >= 0xFC ) {
-            unicode = uc & 0x01;
-            n = 5;
-        } else if( uc >= 0xF8 ) {
-            unicode = uc & 0x03;
-            n = 4;
-        } else if( uc >= 0xF0 ) {
-            unicode = uc & 0x07;
-            n = 3;
-        } else if( uc >= 0xE0 ) {
-            unicode = uc & 0x0f;
-            n = 2;
-        } else if( uc >= 0xC0 ) {
-            unicode = uc & 0x1f;
-            n = 1;
-        } else if( uc >= 0x80 ) {
-            err = "invalid utf8 sequence";
-            return false;
-        } else {
-            unicode = uc;
-            n = 0;
-        }
-        s += ch;
-        for( ; n > 0; --n ) {
-            stream.get( ch );
-            if( !stream.good() ) {
-                err = "read operation failed";
-                return false;
-            }
-            uc = static_cast<unsigned char>( ch );
-            if( uc < 0x80 || uc >= 0xC0 ) {
-                err = "invalid utf8 sequence";
-                return false;
-            }
-            unicode = ( unicode << 6 ) | ( uc & 0x3f );
-            s += ch;
-        }
-        if( unicode > 0x10FFFF ) {
-            err = "invalid unicode codepoint";
-            return false;
-        }
     }
-    return true;
+    return read_utf8_char( stream, ch, s, err );
 }
 } // namespace json_detail
 

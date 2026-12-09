@@ -214,29 +214,37 @@ std::optional<vehicle_control_selection> query_vehicle_tool_use( Character &who,
     return select_tool( who, here, target, position, options[selected] );
 }
 
+namespace
+{
+int mounted_tool_hotkey( const vehicle &target, const vehicle_tool_option &tool )
+{
+    for( const vpart_reference &part : target.get_all_parts() ) {
+        if( part.part().get_base().uid().get_value() != tool.part ) {
+            continue;
+        }
+        if( tool.installed_tool ) {
+            for( const item &installed : target.get_tools( part.part() ) ) {
+                if( installed.uid().get_value() == tool.installed_tool ) {
+                    return installed.invlet;
+                }
+            }
+            continue;
+        }
+        for( const auto &builtin : part.part().info().get_pseudo_tools() ) {
+            if( builtin.first.str() == tool.tool ) {
+                return builtin.second;
+            }
+        }
+    }
+    return 0;
+}
+} // namespace
+
 void add_vehicle_tool_use_menu( veh_menu &menu, map &here, vehicle &target,
                                 const tripoint_abs_ms &position )
 {
     for( const auto &tool : vehicle_tool_use_options( target, position ) ) {
-        int hotkey = 0;
-        for( const vpart_reference &part : target.get_all_parts() ) {
-            if( part.part().get_base().uid().get_value() != tool.part ) {
-                continue;
-            }
-            if( tool.installed_tool ) {
-                for( const item &installed : target.get_tools( part.part() ) ) {
-                    if( installed.uid().get_value() == tool.installed_tool ) {
-                        hotkey = installed.invlet;
-                    }
-                }
-            } else {
-                for( const auto &builtin : part.part().info().get_pseudo_tools() ) {
-                    if( builtin.first.str() == tool.tool ) {
-                        hotkey = builtin.second;
-                    }
-                }
-            }
-        }
+        const int hotkey = mounted_tool_hotkey( target, tool );
         ccb::sim::WorldRuntime *wr = target.world() != nullptr ? target.world() : here.world();
         veh_menu_item &entry = menu.add( tool_label( tool ) )
                                .enable( tool.method == "HACKSAW" ||
@@ -334,7 +342,7 @@ std::optional<mounted_tool_plan> prepare_mounted_turn( Character &who, map &here
         }
     } else {
         result.fuel = ccb::domains::vehicles::interaction::tool_ammo_available( *(target),  here, result.tool.typeId() ).first;
-        if( target->is_locked && !result.fuel.is_null() &&
+        if( target->is_locked && !result.fuel.is_null() && result.fuel->ammo &&
             result.fuel->ammo->type == ammotype( "battery" ) ) {
             return std::nullopt;
         }
@@ -370,7 +378,7 @@ bool consume_mounted_tool_turn( Character &who, map &here, const mounted_tool_so
     } else {
         const int delta = prepared->initial_ammo - ccb::domains::items::ammo_remaining_linked( prepared->tool,  here, nullptr );
         if( delta > 0 && !prepared->fuel.is_null() ) {
-            if( prepared->fuel->ammo->type == ammotype( "battery" ) ) {
+            if( prepared->fuel->ammo && prepared->fuel->ammo->type == ammotype( "battery" ) ) {
                 ccb::domains::vehicles::power_grid::discharge_battery( *(target),  here, delta );
             } else {
                 ccb::domains::vehicles::fuel::drain( *(target),  &here, prepared->fuel, delta );

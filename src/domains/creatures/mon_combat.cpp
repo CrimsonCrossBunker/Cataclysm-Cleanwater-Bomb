@@ -14,6 +14,71 @@ map &target_map( const Creature &who )
     cata_assert( who.world() != nullptr && who.world()->active_map_context() != nullptr );
     return who.world()->current_map();
 }
+
+void apply_monster_melee_post_effects( monster &self, Creature &target, const dealt_damage_instance &dealt_dam,
+                                        const ccb::sim::WorldRuntime *const rt )
+{
+    if( dealt_dam.total_damage() <= 0 ) {
+        return;
+    }
+    for( const mon_effect_data &eff : self.type->atk_effs ) {
+        if( ccb::sim::random::ratio( rt, eff.chance, 100 ) ) {
+            const bodypart_id affected_bp = eff.affect_hit_bp ? dealt_dam.bp_hit : eff.bp.id();
+            target.add_effect( eff.id, time_duration::from_turns( ccb::sim::random::range(
+                                   rt, eff.duration.first, eff.duration.second ) ),
+                               affected_bp, eff.permanent,
+                               ccb::sim::random::range( rt, eff.intensity.first, eff.intensity.second ) );
+            target.add_msg_if_player( m_mixed, eff.message, self.name() );
+        }
+    }
+    const int stab_cut = dealt_dam.type_damage( damage_id( "cut" ) ) +
+                         dealt_dam.type_damage( damage_id( "stab" ) );
+    if( stab_cut <= 0 ) {
+        return;
+    }
+    if( self.has_flag( mon_flag_VENOM ) ) {
+        target.add_msg_if_player( m_bad, _( "You're envenomed!" ) );
+        target.add_effect( efftype_id( "poison" ), 3_minutes );
+    }
+    if( self.has_flag( mon_flag_BADVENOM ) ) {
+        target.add_msg_if_player( m_bad, _( "You feel venom flood your body, wracking you with pain…" ) );
+        target.add_effect( efftype_id( "badpoison" ), 4_minutes );
+    }
+    if( self.has_flag( mon_flag_PARALYZEVENOM ) ) {
+        target.add_msg_if_player( m_bad, _( "You feel venom enter your body!" ) );
+        target.add_effect( efftype_id( "paralyzepoison" ), 10_minutes );
+    }
+}
+
+void notify_friend_attacked( monster &self, map &here, Creature *const source,
+                             const ccb::sim::WorldRuntime *const rt )
+{
+    const bool trigger = self.type->has_anger_trigger( mon_trigger::FRIEND_ATTACKED ) ||
+                         self.type->has_fear_trigger( mon_trigger::FRIEND_ATTACKED ) ||
+                         self.type->has_placate_trigger( mon_trigger::FRIEND_ATTACKED );
+    if( !trigger || rt == nullptr || rt->creatures() == nullptr ) {
+        return;
+    }
+    const int light = ccb::domains::game::light_level( *rt, self.posz() );
+    for( monster &critter : rt->creatures()->all_monsters() ) {
+        if( critter.faction->attitude( self.faction ) != MFA_FRIENDLY ||
+            !here.sees( critter.pos_bub( here ), self.pos_bub( here ), light ) ) {
+            continue;
+        }
+        if( critter.type->has_anger_trigger( mon_trigger::FRIEND_ATTACKED ) ) {
+            critter.anger += 15;
+            if( source != nullptr && source->triggers_monster_character_aggro() ) {
+                add_msg_debug( debugmode::DF_MONSTER, "%s's character aggro triggered by attacking a friendly %s",
+                               critter.name(), self.name() );
+                critter.aggro_character = true;
+            }
+        } else if( critter.type->has_fear_trigger( mon_trigger::FRIEND_ATTACKED ) ) {
+            critter.morale -= 15;
+        } else if( critter.type->has_placate_trigger( mon_trigger::FRIEND_ATTACKED ) ) {
+            critter.anger -= 15;
+        }
+    }
+}
 } // namespace
 
 static const ammo_effect_str_id ammo_effect_WHIP( "WHIP" );
@@ -153,16 +218,12 @@ bool monster::melee_attack( Creature &target, float accuracy )
     // Note: currently this method must consume move even if attack hasn't actually happen
     // otherwise infinite loop will happen
     mod_moves( -type->attack_cost );
-    if( /*This happens sometimes*/ this == &target || !is_adjacent( &target, true ) ) {
+    if( is_weather_frozen() || is_weather_dormant() || this == &target || !is_adjacent( &target, true ) ) {
         return false;
     }
     if( !sees( here, target ) && !target.is_hallucination() ) {
-        // Adjacency does not guarantee visibility: stairs can connect tiles
-        // without line of sight, and a target can be invisible. A rejected
-        // attack is an ordinary AI outcome, with its move cost paid above.
         return false;
     }
-    // Prevent monsters from attacking THROUGH terrain if they are submerged under it & target isn't.
     if( is_underwater() && !target.is_underwater() &&
         ( here.has_flag( ter_furn_flag::TFLAG_SWIM_UNDER, pos_bub() ) ||
           here.has_flag( ter_furn_flag::TFLAG_SWIM_UNDER, target.pos_bub() ) ) ) {
@@ -171,10 +232,8 @@ bool monster::melee_attack( Creature &target, float accuracy )
 
     const int monster_hit_roll = melee::melee_hit_range( accuracy );
     int hitspread = target.deal_melee_attack( this, monster_hit_roll );
-    // Optional visual lunge of the attacker toward the target (tiles build only).
     ccb::sim::session::draw_creature_attack( *this, target );
     if( type->melee_dice == 0 ) {
-        // We don't hit, so just return
         return true;
     }
 
@@ -182,10 +241,8 @@ bool monster::melee_attack( Creature &target, float accuracy )
     cata_assert( rt != nullptr && rt->primary_character() != nullptr );
     Character &player_character = rt->player();
     if( target.marks_monster_hit_by_player( player_character ) ) {
-        // Make us a valid target for a few turns
         add_effect( effect_hit_by_player, 3_turns );
     }
-
     if( has_flag( mon_flag_HIT_AND_RUN ) ) {
         add_effect( effect_run, 4_turns );
     }
@@ -199,11 +256,9 @@ bool monster::melee_attack( Creature &target, float accuracy )
         damage.add_damage( damage_bash, dice( player_character.world(),  type->melee_dice,
                                               type->melee_sides ), type->melee_dice_ap );
     }
-
     modify_damage_dealt_with_enchantments( damage );
 
     dealt_damage_instance dealt_dam;
-
     if( hitspread >= 0 ) {
         target.deal_melee_hit( this, hitspread, false, damage, dealt_dam );
     }
@@ -224,7 +279,6 @@ bool monster::melee_attack( Creature &target, float accuracy )
     target.on_monster_melee_outcome( *this, player_character, u_see_me, u_see_my_spot, u_see_target,
                                      missed, monster_missed, is_hallucination() || total_dealt > 0,
                                      total_dealt, dealt_dam.bp_hit );
-
     target.check_dead_state( &here );
 
     if( is_hallucination() ) {
@@ -233,45 +287,10 @@ bool monster::melee_attack( Creature &target, float accuracy )
         }
         return true;
     }
-
-    if( hitspread >= 0 && !is_hallucination() ) {
+    if( hitspread >= 0 ) {
         enchantment_cache->cast_hit_you( *this, target );
     }
-
-    if( total_dealt <= 0 ) {
-        return true;
-    }
-
-    // Add any on damage effects
-    for( const mon_effect_data &eff : type->atk_effs ) {
-        if( ccb::sim::random::ratio( player_character.world(),  eff.chance, 100 ) ) {
-            const bodypart_id affected_bp = eff.affect_hit_bp ? dealt_dam.bp_hit :  eff.bp.id();
-            target.add_effect( eff.id, time_duration::from_turns( ccb::sim::random::range(
-                                   player_character.world(),  eff.duration.first,
-                                   eff.duration.second ) ), affected_bp, eff.permanent,
-                               ccb::sim::random::range( player_character.world(),  eff.intensity.first,
-                                       eff.intensity.second ) );
-            target.add_msg_if_player( m_mixed, eff.message, name() );
-        }
-    }
-
-    const int stab_cut = dealt_dam.type_damage( damage_cut ) + dealt_dam.type_damage( damage_stab );
-
-    if( stab_cut > 0 && has_flag( mon_flag_VENOM ) ) {
-        target.add_msg_if_player( m_bad, _( "You're envenomed!" ) );
-        target.add_effect( effect_poison, 3_minutes );
-    }
-
-    if( stab_cut > 0 && has_flag( mon_flag_BADVENOM ) ) {
-        target.add_msg_if_player( m_bad,
-                                  _( "You feel venom flood your body, wracking you with pain…" ) );
-        target.add_effect( effect_badpoison, 4_minutes );
-    }
-
-    if( stab_cut > 0 && has_flag( mon_flag_PARALYZEVENOM ) ) {
-        target.add_msg_if_player( m_bad, _( "You feel venom enter your body!" ) );
-        target.add_effect( effect_paralyzepoison, 10_minutes );
-    }
+    apply_monster_melee_post_effects( *this, target, dealt_dam, player_character.world() );
     return true;
 }
 
@@ -317,7 +336,7 @@ void monster::deal_damage_handle_type( const effect_source &source, const damage
             return;
         }
     }
-    if( du.type == damage_bullet || du.type->edged ) {
+    if( !is_weather_frozen() && ( du.type == damage_bullet || du.type->edged ) ) {
         time_duration bleed_dur = 1_minutes * ccb::sim::random::range( world(),  0, adjusted_damage );
         if( du.type == damage_cut ) {
             if( const Creature *src_creature = source.resolve_creature( world() ) ) {
@@ -330,7 +349,21 @@ void monster::deal_damage_handle_type( const effect_source &source, const damage
         make_bleed( source, bleed_dur );
     }
 
-    Creature::deal_damage_handle_type( source, du,  bp, damage, pain );
+    damage_unit frozen_damage = du;
+    if( is_weather_frozen() ) {
+        const bool brittle = is_deep_frozen();
+        if( du.type == damage_bash ) {
+            frozen_damage.damage_multiplier *= brittle ? 1.5f : 1.2f;
+        } else if( du.type == damage_cut ) {
+            frozen_damage.damage_multiplier *= brittle ? 0.5f : 0.65f;
+        } else if( du.type->edged ) {
+            frozen_damage.damage_multiplier *= brittle ? 0.65f : 0.8f;
+        }
+        if( du.type == damage_id( "heat" ) ) {
+            warm_frozen_body( adjusted_damage );
+        }
+    }
+    Creature::deal_damage_handle_type( source, frozen_damage, bp, damage, pain );
 }
 
 int monster::heal( const int delta_hp, bool overheal )
@@ -358,6 +391,9 @@ void monster::apply_damage( Creature *source, bodypart_id /*bp*/, int dam,
 {
     if( is_dead_state() || has_flag( json_flag_CANNOT_TAKE_DAMAGE ) ) {
         return;
+    }
+    if( dam > 0 ) {
+        disturb_hibernation();
     }
     // Ensure we can try to get at what hit us.
     reset_pathfinding_cd();
@@ -459,7 +495,8 @@ float monster::stability_roll() const
 
 float monster::get_dodge() const
 {
-    if( has_effect( effect_downed ) || has_flag( json_flag_CANNOT_MOVE ) ) {
+    if( is_weather_frozen() || is_weather_dormant() || has_effect( effect_downed ) ||
+        has_flag( json_flag_CANNOT_MOVE ) ) {
         return 0.0f;
     }
 
@@ -533,38 +570,8 @@ void monster::on_hit( map *here, Creature *source, bodypart_id,
         type->sp_defense( *this, source, proj );
     }
 
-    // Adjust anger/morale of nearby monsters, if they have the appropriate trigger and are friendly
-    // Keep filtering on the hit monsters' triggers to preserve current functionality
-    bool trigger = type->has_anger_trigger( mon_trigger::FRIEND_ATTACKED ) ||
-                   type->has_fear_trigger( mon_trigger::FRIEND_ATTACKED ) ||
-                   type->has_placate_trigger( mon_trigger::FRIEND_ATTACKED );
-
-    const ccb::sim::WorldRuntime *const rt = world();
-    if( trigger && here != nullptr && rt != nullptr && rt->creatures() != nullptr ) {
-        int light = ccb::domains::game::light_level( *rt, posz() );
-        for( monster &critter : rt->creatures()->all_monsters() ) {
-            // Do we actually care about this faction?
-            if( critter.faction->attitude( faction ) != MFA_FRIENDLY ) {
-                continue;
-            }
-
-            if( here->sees( critter.pos_bub( *here ), pos_bub( *here ), light ) ) {
-                // Anger trumps fear trumps ennui
-                if( critter.type->has_anger_trigger( mon_trigger::FRIEND_ATTACKED ) ) {
-                    critter.anger += 15;
-                    if( source != nullptr && source->triggers_monster_character_aggro() ) {
-                        // A character attacked our friend
-                        add_msg_debug( debugmode::DF_MONSTER, "%s's character aggro triggered by attacking a friendly %s",
-                                       critter.name(), name() );
-                        critter.aggro_character = true;
-                    }
-                } else if( critter.type->has_fear_trigger( mon_trigger::FRIEND_ATTACKED ) ) {
-                    critter.morale -= 15;
-                } else if( critter.type->has_placate_trigger( mon_trigger::FRIEND_ATTACKED ) ) {
-                    critter.anger -= 15;
-                }
-            }
-        }
+    if( here != nullptr ) {
+        notify_friend_attacked( *this, *here, source, world() );
     }
     if( source != nullptr ) {
         source->practice_hit_proficiencies( type->families );

@@ -127,6 +127,31 @@ void avatar_action::swim( map &m, Character &you, const tripoint_bub_ms &p )
     swim( m, you, p, nullptr );
 }
 
+namespace
+{
+void wash_swim_effects( Character &you )
+{
+    if( you.has_effect( effect_onfire ) ) {
+        you.add_msg_if_player( _( "The water puts out the flames!" ) );
+        you.remove_effect( effect_onfire );
+        if( you.is_mounted() ) {
+            monster *mon = you.body_state().mounted_creature.get();
+            if( mon->has_effect( effect_onfire ) ) {
+                mon->remove_effect( effect_onfire );
+            }
+        }
+    }
+    if( you.has_effect( effect_glowing ) ) {
+        you.add_msg_if_player( _( "The water washes off the glowing goo!" ) );
+        you.remove_effect( effect_glowing );
+    }
+    if( you.has_effect( effect_bile_irritant ) ) {
+        you.add_msg_if_player( _( "The water washes off the acidic bile!" ) );
+        you.remove_effect( effect_bile_irritant );
+    }
+}
+} // namespace
+
 void avatar_action::swim( map &m, Character &you, const tripoint_bub_ms &p,
                           const walk_move_choices *choices )
 {
@@ -151,24 +176,7 @@ void avatar_action::swim( map &m, Character &you, const tripoint_bub_ms &p,
         debugmsg( "Tried to swim in %s!", m.tername( p ) );
         return;
     }
-    if( you.has_effect( effect_onfire ) ) {
-        you.add_msg_if_player( _( "The water puts out the flames!" ) );
-        you.remove_effect( effect_onfire );
-        if( you.is_mounted() ) {
-            monster *mon = you.body_state().mounted_creature.get();
-            if( mon->has_effect( effect_onfire ) ) {
-                mon->remove_effect( effect_onfire );
-            }
-        }
-    }
-    if( you.has_effect( effect_glowing ) ) {
-        you.add_msg_if_player( _( "The water washes off the glowing goo!" ) );
-        you.remove_effect( effect_glowing );
-    }
-    if( you.has_effect( effect_bile_irritant ) ) {
-        you.add_msg_if_player( _( "The water washes off the acidic bile!" ) );
-        you.remove_effect( effect_bile_irritant );
-    }
+    wash_swim_effects( you );
 
     if( !at_origin() ) {
         return;
@@ -382,28 +390,38 @@ void avatar_action::autoattack( Character &you, map &m )
     }
 }
 
-bool avatar_action::mounted_charge_available( const Character &you )
+bool avatar_action::mounted_charge_available( const Character &you, bool body_charge )
 {
+    const matec_id technique = body_charge ? tec_wild_charge : tec_mounted_charge;
+    if( !you.body_state().mounted_creature ||
+        you.body_state().mounted_creature->get_load_weight() >
+        you.body_state().mounted_creature->weight_capacity() ||
+        !you.active_technique_availability( technique ).success() ) {
+        return false;
+    }
+    if( body_charge ) {
+        return you.is_running() && technique->activation_allowed( you, "start" );
+    }
     const item_location weapon = you.get_wielded_item();
-    if( !weapon || !ccb::domains::items::has_technique( *(weapon),  tec_mounted_charge ) ||
-        !weapon->type->mounted_charge || !weapon->type->mounted_charge->valid() ||
-        !you.body_state().mounted_creature ||
-        !you.active_technique_availability( tec_mounted_charge ).success() ) {
+    if( !weapon || !ccb::domains::items::has_technique( *( weapon ), tec_mounted_charge ) ||
+        !weapon->type->mounted_charge || !weapon->type->mounted_charge->valid() ) {
         return false;
     }
     return tec_mounted_charge->activation_allowed( you, "start" );
 }
 
-void avatar_action::mounted_charge( Character &you )
+void avatar_action::mounted_charge( Character &you, bool body_charge )
 {
-    if( !mounted_charge_available( you ) ) {
+    if( !mounted_charge_available( you, body_charge ) ) {
         ccb::sim::messages::push( you.world(),  m_info,
                                   _( "You cannot begin a mounted charge right now." ) );
         return;
     }
     const item_location weapon = you.get_wielded_item();
+    const mounted_charge_profile &profile = body_charge ? mounted_body_charge_profile() :
+                                            *weapon->type->mounted_charge;
     const target_handler::trajectory trajectory =
-        target_handler::mode_select_only( you, weapon->type->mounted_charge->max_steps );
+        target_handler::mode_select_only( you, profile.max_steps );
     if( trajectory.empty() ) {
         return;
     }
@@ -415,8 +433,9 @@ void avatar_action::mounted_charge( Character &you )
     }
 
     you.assign_activity( mounted_charge_activity_actor( here.get_abs( destination ),
-            you.body_state().mounted_creature->uid().get_value(), weapon->uid().get_value(), you.pos_abs(),
-            weapon->typeId() ) );
+            you.body_state().mounted_creature->uid().get_value(),
+            body_charge ? 0 : weapon->uid().get_value(), you.pos_abs(),
+            body_charge ? itype_id() : weapon->typeId(), body_charge ) );
 }
 
 // TODO: Move data/functions related to targeting out of game class

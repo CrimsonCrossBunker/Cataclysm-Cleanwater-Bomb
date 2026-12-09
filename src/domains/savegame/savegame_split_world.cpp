@@ -61,6 +61,17 @@ static void unserialize_weather( weather_manager &weather, const JsonObject &w )
 static void serialize_timed_events( const timed_event_manager &events_mgr, JsonOut &jsout );
 static void unserialize_timed_events( timed_event_manager &events_mgr, const JsonArray &ja );
 
+namespace
+{
+void require_world_save_array( const JsonObject &data, std::string_view name )
+{
+    const JsonValue value = data.get_member( name );
+    if( !value.test_array() ) {
+        value.throw_error( "Expected an array" );
+    }
+}
+} // namespace
+
 namespace ccb::domains::game
 {
 
@@ -68,24 +79,43 @@ void unserialize_master( ccb::sim::WorldRuntime &wr, const cata_path &file_name,
                          std::istream &fin )
 {
     savegame_loading_version = 0;
-    size_t json_offset = savegame_detail::chkversion( fin );
     try {
+        const size_t json_offset = savegame_detail::chkversion( fin );
         JsonValue jv = json_loader::from_path_at_offset( file_name, json_offset );
         unserialize_master( wr, jv );
-    } catch( const JsonError &e ) {
-        debugmsg( "error loading %s: %s", SAVE_MASTER, e.c_str() );
+    } catch( const std::exception & ) {
+        wr.transient_state().save_loading_failed = true;
+        throw;
     }
 }
 
 void unserialize_master( ccb::sim::WorldRuntime &wr, const JsonValue &jv )
 {
     jv.bind_world( &wr );
+    JsonObject game_json = jv;
+    game_json.get_int( "next_mission_id" );
+    game_json.get_int( "next_npc_id" );
+    game_json.get_member( "seed" ).get_uint();
+    for( const std::string_view name : {
+             "active_missions", "factions"
+         } ) {
+        require_world_save_array( game_json, name );
+    }
+    if( game_json.has_member( "timed_events" ) ) {
+        require_world_save_array( game_json, "timed_events" );
+    }
+    for( const std::string_view name : {
+             "next_item_uid", "next_monster_uid", "next_vehicle_uid"
+         } ) {
+        if( game_json.has_member( name ) ) {
+            game_json.get_member( name ).get_int64();
+        }
+    }
     // Reset state that has no clear-on-load hook of its own; otherwise a
     // save without the field inherits the previous game's queue.
     ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
     wr.item_wakeups()->clear();
     sw.north_america_world = false;
-    JsonObject game_json = jv;
     for( JsonMember jsin : game_json ) {
         std::string name = jsin.name();
         if( name == "next_mission_id" ) {
@@ -132,24 +162,64 @@ void unserialize_master( ccb::sim::WorldRuntime &wr, const JsonValue &jv )
     }
 }
 
+bool unserialize_legacy_dimension_data( ccb::sim::WorldRuntime &wr, const cata_path &path,
+                                        std::istream &fin )
+{
+    restore_on_out_of_scope restore_version( savegame_loading_version );
+    savegame_loading_version = 0;
+    const size_t json_offset = savegame_detail::chkversion( fin );
+    const JsonValue data = json_loader::from_path_at_offset( path, json_offset );
+    data.bind_world( &wr );
+    const JsonObject master = data.get_object();
+    master.allow_omitted_members();
+    if( !master.has_member( "weather" ) ||
+        ( !master.has_member( "overmapbuffer" ) && !master.has_member( "placed_unique_specials" ) ) ) {
+        return false;
+    }
+    if( master.has_member( "overmapbuffer" ) ) {
+        unserialize_dimension_data( wr, data );
+    } else {
+        unserialize_weather( *wr.weather(), master.get_object( "weather" ) );
+        wr.overmaps()->global_state.clear();
+        wr.overmaps()->deserialize_placed_unique_specials( master.get_member( "placed_unique_specials" ) );
+        wr.power_networks()->clear();
+    }
+    return true;
+}
+
 void unserialize_dimension_data( ccb::sim::WorldRuntime &wr, const cata_path &file_name,
                                  std::istream &fin )
 {
+    restore_on_out_of_scope restore_version( savegame_loading_version );
     savegame_loading_version = 0;
-    size_t json_offset = savegame_detail::chkversion( fin );
     try {
+        const size_t json_offset = savegame_detail::chkversion( fin );
         JsonValue jv = json_loader::from_path_at_offset( file_name, json_offset );
         unserialize_dimension_data( wr, jv );
-    } catch( const JsonError &e ) {
-        debugmsg( "error loading %s: %s", SAVE_DIMENSION_DATA, e.c_str() );
+    } catch( const std::exception & ) {
+        wr.transient_state().save_loading_failed = true;
+        throw;
     }
 }
 
 void unserialize_dimension_data( ccb::sim::WorldRuntime &wr, const JsonValue &jv )
 {
     jv.bind_world( &wr );
-    wr.power_networks()->clear();
     JsonObject game_json = jv;
+    const JsonObject weather = game_json.get_member( "weather" ).get_object();
+    weather.allow_omitted_members();
+    weather.get_float( "temperature" );
+    const JsonObject overmap = game_json.get_member( "overmapbuffer" ).get_object();
+    overmap.allow_omitted_members();
+    require_world_save_array( overmap, "placed_unique_specials" );
+    overmap.get_int( "overmap_count" );
+    if( game_json.has_member( "power_networks" ) ) {
+        const JsonObject networks = game_json.get_member( "power_networks" ).get_object();
+        networks.allow_omitted_members();
+        networks.get_int( "next_id" );
+        require_world_save_array( networks, "networks" );
+    }
+    wr.power_networks()->clear();
     for( JsonMember jsin : game_json ) {
         std::string name = jsin.name();
         if( name == "weather" ) {
@@ -269,6 +339,34 @@ void global_variables::unserialize( const JsonObject &jo )
     ccb::domains::game::legacy_migrate_npctalk_var_prefix( global_values );
 }
 
+static void load_timed_event_tile( const JsonObject &jp, submap &revert, point_sm_ms &pt )
+{
+    if( jp.has_member( "point" ) ) {
+        jp.get_member( "point" ).read( pt, false );
+    }
+    revert.set_furn( pt, furn_id( jp.get_string( "furn" ) ) );
+    revert.set_ter( pt, ter_id( jp.get_string( "ter" ) ) );
+    revert.set_trap( pt, trap_id( jp.get_string( "trap" ) ) );
+    if( jp.has_member( "items" ) ) {
+        cata::colony<item> itm;
+        jp.get_member( "items" ).read( itm, false );
+        revert.get_items( pt ) = std::move( itm );
+    }
+    if( jp.has_member( "fertilized_at" ) ) {
+        terrain_growth_state state;
+        jp.read( "fertilized_at", state.fertilized_at );
+        revert.set_terrain_growth( pt, state );
+    }
+    if( jp.has_member( "finite_liquid" ) ) {
+        revert.set_finite_liquid( pt, jp.get_int( "finite_liquid" ) );
+    }
+    // We didn't always save the point, this is the original logic, it doesn't work right but for older saves at least they won't crash
+    if( !jp.has_member( "point" ) && pt.x()++ < SEEX ) {
+        pt.x() = 0;
+        pt.y()++;
+    }
+}
+
 static void unserialize_timed_events( timed_event_manager &events_mgr, const JsonArray &ja )
 {
     for( JsonObject jo : ja ) {
@@ -294,32 +392,7 @@ static void unserialize_timed_events( timed_event_manager &events_mgr, const Jso
             revert.set_all_ter( ter_id( jo.get_string( "revert" ) ), true );
         } else {
             for( JsonObject jp : jo.get_array( "revert" ) ) {
-                if( jp.has_member( "point" ) ) {
-                    jp.get_member( "point" ).read( pt, false );
-                }
-                revert.set_furn( pt, furn_id( jp.get_string( "furn" ) ) );
-                revert.set_ter( pt, ter_id( jp.get_string( "ter" ) ) );
-                revert.set_trap( pt, trap_id( jp.get_string( "trap" ) ) );
-                if( jp.has_member( "items" ) ) {
-                    cata::colony < item > itm;
-                    jp.get_member( "items" ).read( itm, false );
-                    revert.get_items( pt ) = std::move( itm );
-                }
-                if( jp.has_member( "fertilized_at" ) ) {
-                    terrain_growth_state state;
-                    jp.read( "fertilized_at", state.fertilized_at );
-                    revert.set_terrain_growth( pt, state );
-                }
-                if( jp.has_member( "finite_liquid" ) ) {
-                    revert.set_finite_liquid( pt, jp.get_int( "finite_liquid" ) );
-                }
-                // We didn't always save the point, this is the original logic, it doesn't work right but for older saves at least they won't crash
-                if( !jp.has_member( "point" ) ) {
-                    if( pt.x()++ < SEEX ) {
-                        pt.x() = 0;
-                        pt.y()++;
-                    }
-                }
+                load_timed_event_tile( jp, revert, pt );
             }
         }
         if( jo.has_member( "revert_cosmetics" ) ) {
@@ -343,62 +416,54 @@ namespace ccb::domains::game
 void serialize_master( ccb::sim::WorldRuntime &wr, std::ostream &fout )
 {
     fout << "# version " << savegame_version << std::endl;
-    try {
-        ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
-        JsonOut json( fout, true ); // pretty-print
-        json.start_object();
+    ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
+    JsonOut json( fout, true ); // pretty-print
+    json.start_object();
 
-        json.member( "next_mission_id", sw.next_mission_id );
-        json.member( "next_npc_id", sw.next_npc_id );
-        json.member( "next_item_uid", wr.next_item_uid() );
-        json.member( "next_monster_uid", wr.next_monster_uid() );
-        json.member( "next_vehicle_uid", wr.next_vehicle_uid() );
-        json.member( "next_construction_uid", wr.next_construction_uid() );
+    json.member( "next_mission_id", sw.next_mission_id );
+    json.member( "next_npc_id", sw.next_npc_id );
+    json.member( "next_item_uid", wr.next_item_uid() );
+    json.member( "next_monster_uid", wr.next_monster_uid() );
+    json.member( "next_vehicle_uid", wr.next_vehicle_uid() );
+    json.member( "next_construction_uid", wr.next_construction_uid() );
 
-        json.member( "active_missions" );
-        wr.missions()->serialize_all( json );
+    json.member( "active_missions" );
+    wr.missions()->serialize_all( json );
 
-        json.member( "timed_events" );
-        serialize_timed_events( *wr.timed_events(), json );
+    json.member( "timed_events" );
+    serialize_timed_events( *wr.timed_events(), json );
 
-        json.member( "item_wakeups" );
-        wr.item_wakeups()->serialize( json );
+    json.member( "item_wakeups" );
+    wr.item_wakeups()->serialize( json );
 
-        json.member( "factions", *sw.faction_manager_ptr );
-        json.member( "seed", sw.seed );
-        if( sw.north_america_world ) {
-            json.member( "north_america_world", sw.north_america_world );
-        }
-        if( sw.weather.climate_origin ) {
-            json.member( "climate_origin", *sw.weather.climate_origin );
-        }
-
-        json.end_object();
-    } catch( const JsonError &e ) {
-        debugmsg( "error saving to %s: %s", SAVE_MASTER, e.c_str() );
+    json.member( "factions", *sw.faction_manager_ptr );
+    json.member( "seed", sw.seed );
+    if( sw.north_america_world ) {
+        json.member( "north_america_world", sw.north_america_world );
     }
+    if( sw.weather.climate_origin ) {
+        json.member( "climate_origin", *sw.weather.climate_origin );
+    }
+
+    json.end_object();
 }
 
 void serialize_dimension_data( ccb::sim::WorldRuntime &wr, std::ostream &fout )
 {
     fout << "# version " << savegame_version << std::endl;
-    try {
-        JsonOut json( fout, true ); // pretty-print
-        json.start_object();
+    JsonOut json( fout, true ); // pretty-print
+    json.start_object();
 
-        json.member( "overmapbuffer" );
-        wr.overmaps()->global_state.serialize( json );
+    json.member( "overmapbuffer" );
+    wr.overmaps()->global_state.serialize( json );
 
-        json.member( "weather" );
-        serialize_weather( *wr.weather(), json );
+    json.member( "weather" );
+    serialize_weather( *wr.weather(), json );
 
-        json.member( "power_networks" );
-        wr.power_networks()->serialize( json );
+    json.member( "power_networks" );
+    wr.power_networks()->serialize( json );
 
-        json.end_object();
-    } catch( const JsonError &e ) {
-        debugmsg( "error saving to %s: %s", SAVE_DIMENSION_DATA, e.c_str() );
-    }
+    json.end_object();
 }
 
 } // namespace ccb::domains::game
@@ -588,6 +653,24 @@ void unique_special_deck_state::deserialize( const JsonObject &json )
     json.read( "to_place", to_place );
 }
 
+void overmap_tracked_pet::serialize( JsonOut &json ) const
+{
+    json.start_object();
+    json.member( "uid", uid );
+    json.member( "owner", owner );
+    json.member( "position", position );
+    json.member( "name", name );
+    json.end_object();
+}
+
+void overmap_tracked_pet::deserialize( const JsonObject &json )
+{
+    json.read( "uid", uid );
+    json.read( "owner", owner );
+    json.read( "position", position );
+    json.read( "name", name );
+}
+
 void overmap_global_state::serialize( JsonOut &json ) const
 {
     json.start_object();
@@ -599,12 +682,15 @@ void overmap_global_state::serialize( JsonOut &json ) const
     json.member( "major_river_count", major_river_count );
     json.member( "unique_special_decks", unique_special_decks );
     json.member( "placed_regions", placed_regions );
+    json.member( "tracked_pets", tracked_pets );
 
     json.end_object();
 }
 
 void overmap_global_state::deserialize( const JsonObject &json )
 {
+    tracked_pets.clear();
+    json.read( "tracked_pets", tracked_pets );
     placed_unique_specials.clear();
     JsonArray ja = json.get_array( "placed_unique_specials" );
     for( const JsonValue &special : ja ) {

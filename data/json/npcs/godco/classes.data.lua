@@ -3,7 +3,7 @@ local ccb = require("ccb")
 ccb.content.define_npc_class {
     id = "NC_godco_helena",
     name = ccb.content.text("Leader"),
-    job_description = ccb.content.text("I am the leader of the New England Church Community."),
+    job_description = ccb.content.text("I am the leader of the Church Community."),
     common = false,
     strength = 1,
     dexterity = { rng = { -1, 0 } },
@@ -62,7 +62,7 @@ ccb.content.define_npc_class {
 ccb.content.define_npc_class {
     id = "NC_godco_chloe_taylor",
     name = ccb.content.text("Member"),
-    job_description = ccb.content.text("I am a member of the New England Church Community."),
+    job_description = ccb.content.text("I am a member of the Church Community."),
     common = false,
     strength = { rng = { -3, -2 } },
     dexterity = { rng = { 0, 2 } },
@@ -154,7 +154,7 @@ ccb.content.define_npc_class {
 ccb.content.define_npc_class {
     id = "NC_godco_darryl",
     name = ccb.content.text("Member"),
-    job_description = ccb.content.text("I am a member of the New England Church Community."),
+    job_description = ccb.content.text("I am a member of the Church Community."),
     common = false,
     strength = { rng = { 0, 2 } },
     dexterity = { rng = { 0, 1 } },
@@ -188,7 +188,7 @@ ccb.content.define_npc_class {
 ccb.content.define_npc_class {
     id = "NC_godco_katherine",
     name = ccb.content.text("Member"),
-    job_description = ccb.content.text("I am a member of the New England Church Community."),
+    job_description = ccb.content.text("I am a member of the Church Community."),
     common = false,
     strength = { rng = { -2, 0 } },
     dexterity = { rng = { -1, 0 } },
@@ -219,7 +219,7 @@ ccb.content.define_npc_class {
 ccb.content.define_npc_class {
     id = "NC_godco_julian",
     name = ccb.content.text("Dorm leader"),
-    job_description = ccb.content.text("I am a member of the New England Church Community."),
+    job_description = ccb.content.text("I am a member of the Church Community."),
     common = false,
     strength = { rng = { 0, 1 } },
     dexterity = { rng = { -1, 1 } },
@@ -249,7 +249,7 @@ ccb.content.define_npc_class {
 ccb.content.define_npc_class {
     id = "NC_godco_gemma",
     name = ccb.content.text("Dorm leader"),
-    job_description = ccb.content.text("I am a member of the New England Church Community."),
+    job_description = ccb.content.text("I am a member of the Church Community."),
     common = false,
     strength = { rng = { 0, 1 } },
     dexterity = { rng = { 0, 1 } },
@@ -278,7 +278,7 @@ ccb.content.define_npc_class {
 ccb.content.define_npc_class {
     id = "NC_godco_russell",
     name = ccb.content.text("Hunter"),
-    job_description = ccb.content.text("I am a member of the New England Church Community."),
+    job_description = ccb.content.text("I am a member of the Church Community."),
     common = false,
     strength = { rng = { 0, 1 } },
     dexterity = { rng = { -1, 2 } },
@@ -323,7 +323,7 @@ ccb.content.define_npc_class {
 ccb.content.define_npc_class {
     id = "NC_godco_tom",
     name = ccb.content.text("Member"),
-    job_description = ccb.content.text("I am a member of the New England Church Community."),
+    job_description = ccb.content.text("I am a member of the Church Community."),
     common = false,
     strength = { rng = { -1, 0 } },
     dexterity = { rng = { -1, 1 } },
@@ -353,7 +353,7 @@ ccb.content.define_npc_class {
 ccb.content.define_npc_class {
     id = "NC_godco_kostas",
     name = ccb.content.text("Member"),
-    job_description = ccb.content.text("I am a member of the New England Church Community."),
+    job_description = ccb.content.text("I am a member of the Church Community."),
     common = false,
     strength = { rng = { 0, 1 } },
     dexterity = { rng = { 0, 2 } },
@@ -388,7 +388,7 @@ ccb.content.define_npc_class {
 ccb.content.define_npc_class {
     id = "NC_godco_greenwood",
     name = ccb.content.text("Clergyman"),
-    job_description = ccb.content.text("I am a member of the New England Church Community."),
+    job_description = ccb.content.text("I am a member of the Church Community."),
     common = false,
     strength = { rng = { -1, 1 } },
     dexterity = { rng = { -2, 0 } },
@@ -473,7 +473,7 @@ ccb.content.define_npc_class {
 ccb.content.define_npc_class {
     id = "NC_godco_felicity",
     name = ccb.content.text("Member"),
-    job_description = ccb.content.text("I am a member of the New England Church Community."),
+    job_description = ccb.content.text("I am a member of the Church Community."),
     common = false,
     strength = { rng = { -1, 0 } },
     dexterity = { rng = { 0, 1 } },
@@ -501,7 +501,7 @@ ccb.content.define_npc_class {
 ccb.content.define_npc_class {
     id = "NC_godco_theresa",
     name = ccb.content.text("Member"),
-    job_description = ccb.content.text("I am a member of the New England Church Community."),
+    job_description = ccb.content.text("I am a member of the Church Community."),
     common = false,
     strength = { rng = { -3, -2 } },
     dexterity = { rng = { -3, -2 } },
@@ -566,7 +566,7 @@ ccb.content.define_npc_class {
 ccb.content.define_npc_class {
     id = "NC_godco_olwen",
     name = ccb.content.text("Member"),
-    job_description = ccb.content.text("I am a member of the New England Church Community."),
+    job_description = ccb.content.text("I am a member of the Church Community."),
     common = false,
     strength = { rng = { -1, 0 } },
     dexterity = { rng = { -1, 1 } },
@@ -595,7 +595,7 @@ ccb.content.define_npc_class {
 ccb.content.define_npc_class {
     id = "NC_godco_maria",
     name = ccb.content.text("Member"),
-    job_description = ccb.content.text("I am a member of the New England Church Community."),
+    job_description = ccb.content.text("I am a member of the Church Community."),
     common = false,
     strength = { rng = { -1, 0 } },
     dexterity = { rng = { -1, 1 } },
@@ -623,7 +623,7 @@ ccb.content.define_npc_class {
 ccb.content.define_npc_class {
     id = "NC_godco_arturo",
     name = ccb.content.text("Member"),
-    job_description = ccb.content.text("I am a member of the New England Church Community."),
+    job_description = ccb.content.text("I am a member of the Church Community."),
     common = false,
     strength = { rng = { -1, 0 } },
     dexterity = { rng = { -1, 0 } },

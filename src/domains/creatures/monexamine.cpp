@@ -8,6 +8,7 @@
 #include <utility>
 #include <vector>
 
+#include "activities/p2_pet_transfer.h"
 #include "domains/character/bodypart.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_assert.h"
@@ -26,6 +27,7 @@
 #include "domains/systems/messages.h"
 #include "domains/creatures/monster.h"
 #include "domains/creatures/mtype.h"
+#include "domains/systems/overmapbuffer.h"
 #include "domains/map/pathfinding.h"
 #include "sim/prompts/inventory_prompt_port.h"
 #include "domains/creatures/pet_slot.h"
@@ -72,7 +74,7 @@ bool Character::can_mount( const monster &critter ) const
     return critter.has_flag( mon_flag_PET_MOUNTABLE ) && critter.friendly == -1 &&
            !critter.has_effect( effect_controlled ) && !critter.has_effect( effect_ridden ) &&
            critter.get_size() >= ( get_size() + 1 ) &&
-           get_weight() <= critter.get_weight() * critter.get_mountable_weight_ratio();
+           critter.get_load_weight( this ) <= critter.weight_capacity();
 }
 
 namespace
@@ -86,6 +88,7 @@ enum class pet_menu_choice : int {
     rename,
     manage_equipment,
     transfer_items,
+    toggle_tracking,
     attach_bag,
     remove_bag,
     drop_all,
@@ -135,6 +138,11 @@ void append_pet_core_and_care_entries( monster &z, Character &player_character,
         }
     }
     add_entry( pet_menu_choice::rename, true, 'e', _( "Rename" ) );
+    if( z.has_flag( mon_flag_PET_MOUNTABLE ) ) {
+        add_entry( pet_menu_choice::toggle_tracking, true, 'M',
+                   z.get_value( "hide_overmap_marker" ).str() == "yes" ?
+                   _( "Show on the overmap" ) : _( "Hide from the overmap" ) );
+    }
     if( !z.has_flag( mon_flag_RIDEABLE_MECH ) ) {
         add_entry( pet_menu_choice::manage_equipment, true, 'E', _( "Manage animal equipment" ) );
         add_entry( pet_menu_choice::transfer_items, z.get_pet_storage() != nullptr, 'I',
@@ -230,9 +238,10 @@ void append_pet_mount_and_mech_entries( monster &z, Character &player_character,
         } else if( z.get_size() <= player_character.get_size() ) {
             add_entry( pet_menu_choice::mount, false, 'r',
                        string_format( _( "The %s is too small to carry your weight" ), pet_name ) );
-        } else if( player_character.get_weight() >= z.get_weight() * z.get_mountable_weight_ratio() ) {
+        } else if( z.get_load_weight( &player_character ) > z.weight_capacity() ) {
             add_entry( pet_menu_choice::mount, false, 'r',
-                       string_format( _( "You are too heavy to mount the %s" ), pet_name ) );
+                       string_format( _( "You and the equipment are too heavy for the %s" ),
+                                      pet_name ) );
         }
         return;
     }
@@ -302,6 +311,19 @@ bool try_handle_pet_equipment_or_movement_choice(
         case pet_menu_choice::rename:
             selected_entry = "rename";
             rename_pet( z );
+            if( z.world() != nullptr && z.world()->overmaps() != nullptr &&
+                z.world()->primary_character() != nullptr ) {
+                z.world()->overmaps()->update_tracked_pet( z, z.world()->player() );
+            }
+            return true;
+        case pet_menu_choice::toggle_tracking:
+            selected_entry = "toggle_tracking";
+            z.set_value( "hide_overmap_marker",
+                         z.get_value( "hide_overmap_marker" ).str() == "yes" ? "no" : "yes" );
+            if( z.world() != nullptr && z.world()->overmaps() != nullptr &&
+                z.world()->primary_character() != nullptr ) {
+                z.world()->overmaps()->update_tracked_pet( z, z.world()->player() );
+            }
             return true;
         case pet_menu_choice::manage_equipment:
             selected_entry = "manage_equipment";
@@ -484,6 +506,9 @@ bool monexamine::pet_menu( monster &z )
     ccb::sim::WorldRuntime *const rt = z.world();
     cata_assert( rt != nullptr && rt->primary_character() != nullptr );
     Character &player_character = rt->player();
+    if( z.has_flag( mon_flag_PET_MOUNTABLE ) ) {
+        menu_text += "\n" + pet_inventory_ui::load_summary( z, player_character );
+    }
     append_pet_core_and_care_entries( z, player_character, pet_name, entries );
     append_pet_mount_and_mech_entries( z, player_character, pet_name, entries );
 

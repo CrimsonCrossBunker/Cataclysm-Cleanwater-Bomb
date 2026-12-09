@@ -18,6 +18,7 @@
 #include "domains/systems/calendar.h"
 #include "domains/map/mapdata_split_internal.h"
 #include "domains/systems/color.h"
+#include "domains/systems/color_grading_mask.h"
 #include "domains/systems/debug.h"
 #include "domains/systems/enum_conversions.h"
 #include "domains/items/flag.h"
@@ -339,16 +340,20 @@ std::vector<item_comp> map_data_common_t::get_uncraft_components() const
     return ccb::domains::items::get_uncraft_components( item( base_item ) );
 }
 
-static std::map<std::string, cata::clone_ptr<iexamine_actor>> examine_actors;
-
-static void add_actor( std::unique_ptr<iexamine_actor> ptr )
-{
-    std::string type = ptr->type;
-    examine_actors[type] = cata::clone_ptr<iexamine_actor>( std::move( ptr ) );
-}
-
 static cata::clone_ptr<iexamine_actor> iexamine_actor_from_jsobj( const JsonObject &jo )
 {
+    static const std::map<std::string, cata::clone_ptr<iexamine_actor>> examine_actors = []() {
+        std::map<std::string, cata::clone_ptr<iexamine_actor>> actors;
+        auto add = [&]( std::unique_ptr<iexamine_actor> ptr ) {
+            std::string actor_type = ptr->type;
+            actors[actor_type] = cata::clone_ptr<iexamine_actor>( std::move( ptr ) );
+        };
+        add( std::make_unique<appliance_convert_examine_actor>() );
+        add( std::make_unique<cardreader_examine_actor>() );
+        add( std::make_unique<eoc_examine_actor>() );
+        add( std::make_unique<mortar_examine_actor>() );
+        return actors;
+    }();
     std::string type = jo.get_string( "type" );
     try {
         return examine_actors.at( type );
@@ -359,10 +364,6 @@ static cata::clone_ptr<iexamine_actor> iexamine_actor_from_jsobj( const JsonObje
 
 void init_mapdata()
 {
-    add_actor( std::make_unique<appliance_convert_examine_actor>() );
-    add_actor( std::make_unique<cardreader_examine_actor>() );
-    add_actor( std::make_unique<eoc_examine_actor>() );
-    add_actor( std::make_unique<mortar_examine_actor>() );
 }
 
 namespace
@@ -469,6 +470,11 @@ void map_data_common_t::load( const JsonObject &jo, const std::string &src )
         looks_like = jo.get_string( "copy-from" );
     }
     optional( jo, was_loaded, "looks_like", looks_like );
+    load_color_grading_mask( jo, color_grading );
+    if( color_grading && color_grading->opacity != 1.0f ) {
+        jo.get_object( "color_grading_mask" ).throw_error_at( "opacity",
+                "terrain and furniture color grading does not support transparency" );
+    }
     optional( jo, was_loaded, "comfort", comfort, 0 );
 
     if( jo.has_member( "connect_groups" ) ) {

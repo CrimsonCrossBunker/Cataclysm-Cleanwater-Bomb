@@ -47,6 +47,7 @@ void tag_reserved_groups( const std::array<sfx::group,
 void stop_reserved( sfx::channel slot, int fade_out_ms );
 bool is_reserved_playing( sfx::channel slot );
 bool is_reserved_fading( sfx::channel slot );
+bool is_reserved_fading_out( sfx::channel slot );
 int  set_reserved_volume( sfx::channel slot, int vol );
 int  get_reserved_volume( sfx::channel slot );
 void set_reserved_position( sfx::channel slot, int angle_deg, int distance );

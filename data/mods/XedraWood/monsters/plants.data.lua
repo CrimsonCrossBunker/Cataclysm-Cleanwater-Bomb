@@ -61,6 +61,7 @@ ccb.content.define_monster {
         "GRABS",
         "PLASTIC",
         "BULLETPROOF",
+        "NO_FUNG_DMG",
     },
     armor = { bash = 18, stab = 10, electric = 3 },
     death = {

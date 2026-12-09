@@ -3,6 +3,7 @@
 #include "domains/character/body_part_set.h"
 #include "domains/character/bodypart.h"
 #include "domains/systems/color.h"
+#include "domains/systems/color_grading_mask.h"
 #include <item.h>
 #include "domains/items/item_location.h"
 #include "domains/systems/ret_val.h"
@@ -269,7 +270,8 @@ bool outfit::can_pickVolume( const item &it, const bool ignore_pkt_settings,
 }
 
 static void add_overlay_id_or_override( const item &item,
-                                        std::vector<std::pair<std::string, std::string>> &overlay_ids )
+                                        std::vector<std::pair<std::string, std::string>> &overlay_ids,
+                                        std::vector<std::optional<color_grading_mask>> *masks )
 {
     if( item.has_var( "sprite_override" ) ) {
         overlay_ids.emplace_back( "worn_" + item.get_var( "sprite_override" ),
@@ -278,18 +280,22 @@ static void add_overlay_id_or_override( const item &item,
         const std::string variant = ccb::domains::items::has_itype_variant( item ) ? ccb::domains::items::itype_variant( item ).id : "";
         overlay_ids.emplace_back( "worn_" + item.typeId().str(), variant );
     }
+    if( masks ) {
+        masks->push_back( item.get_color_grading_mask() );
+    }
 }
 
-void outfit::get_overlay_ids( std::vector<std::pair<std::string, std::string>> &overlay_ids ) const
+void outfit::get_overlay_ids( std::vector<std::pair<std::string, std::string>> &overlay_ids,
+                              std::vector<std::optional<color_grading_mask>> *masks ) const
 {
     // TODO: worry about correct order of clothing overlays
     for( const item &worn_item : worn ) {
         if( worn_item.has_flag( json_flag_HIDDEN ) ) {
             continue;
         }
-        add_overlay_id_or_override( worn_item, overlay_ids );
+        add_overlay_id_or_override( worn_item, overlay_ids, masks );
         for( const item *ablative : ccb::domains::items::all_ablative_armor( worn_item ) ) {
-            add_overlay_id_or_override( *ablative, overlay_ids );
+            add_overlay_id_or_override( *ablative, overlay_ids, masks );
         }
     }
 }
@@ -514,20 +520,19 @@ std::unordered_set<bodypart_id> outfit::where_discomfort( const Character &guy )
             if( ccb::domains::items::is_bp_comfortable( i,  sbp ) ) {
                 covered_sbps.insert( sbp );
             }
-            // if the bp is uncomfortable and has yet to display as covered with something comfortable then it should cause discomfort
-            // note anything selectively rigid reasonably can be assumed to support itself so we don't need to worry about this
-            // items must also be somewhat heavy in order to cause discomfort
-            if( !ccb::domains::items::is_bp_rigid_selective( i,  sbp ) && !ccb::domains::items::is_bp_comfortable( i,  sbp ) &&
-                i.weight() > units::from_gram( 250 ) ) {
-
-                // need to go through each locations under location to check if it's covered, since secondary locations can cover multiple underlying locations
-                for( const sub_bodypart_str_id &under_sbp : sbp->locations_under ) {
-                    if( covered_sbps.count( under_sbp ) != 1 && ccb::domains::character::has_sub_bodypart( guy,  sbp ) ) {
-                        guy.add_msg_if_player(
-                            string_format( _( "<color_c_red>The %s rubs uncomfortably against your unpadded %s.</color>" ),
-                                           i.display_name(), under_sbp->name ) );
-                        uncomfortable_bps.insert( sbp->parent );
-                    }
+            if( ccb::domains::items::is_bp_rigid_selective( i,  sbp ) ||
+                ccb::domains::items::is_bp_comfortable( i,  sbp ) ||
+                i.weight() <= units::from_gram( 250 ) ||
+                !ccb::domains::character::has_sub_bodypart( guy,  sbp ) ) {
+                continue;
+            }
+            // need to go through each locations under location to check if it's covered, since secondary locations can cover multiple underlying locations
+            for( const sub_bodypart_str_id &under_sbp : sbp->locations_under ) {
+                if( covered_sbps.count( under_sbp ) != 1 ) {
+                    guy.add_msg_if_player(
+                        string_format( _( "<color_c_red>The %s rubs uncomfortably against your unpadded %s.</color>" ),
+                                       i.display_name(), under_sbp->name ) );
+                    uncomfortable_bps.insert( sbp->parent );
                 }
             }
         }

@@ -450,3 +450,7 @@ content.add(content.ConstructionGroup { id = "install_glass_onto_window_bars", n
 content.add(content.ConstructionGroup { id = "build_flagpole_indoor_wooden", name = ccb.content.text("Build a wooden indoor flagpole") })
 content.add(content.ConstructionGroup { id = "place_nl_safehouse_boiler", name = ccb.content.text("Place Otherworldly Boiler") })
 content.add(content.ConstructionGroup { id = "place_bulk_liquid_tank", name = ccb.content.text("Place a bulk liquid tank") })
+content.add(content.ConstructionGroup { id = "place_atlas_hydronic_boiler", name = ccb.content.text("Place Electric Hot-Water Boiler") })
+content.add(content.ConstructionGroup { id = "place_atlas_wood_hydronic_boiler", name = ccb.content.text("Place Wood Stove with Water Boiler") })
+content.add(content.ConstructionGroup { id = "place_household_water_heater", name = ccb.content.text("Place Household Water Heater") })
+content.add(content.ConstructionGroup { id = "place_household_water_heater_family", name = ccb.content.text("Place Family–Sized Water Heater") })

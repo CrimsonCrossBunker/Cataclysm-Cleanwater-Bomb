@@ -13,6 +13,7 @@
 #include "domains/items/visitable.h"
 
 #include "domains/character/character_action_guard.h"
+#include "domains/systems/color_grading_mask.h"
 #include "domains/game/world_ops.h"
 #include "domains/items/item_activation.h"
 #include "domains/items/item_consumption.h"
@@ -113,7 +114,8 @@
 #include "domains/game/sim_world.h"
 
 
-std::vector<std::pair<std::string, std::string>> Character::get_overlay_ids() const
+std::vector<std::pair<std::string, std::string>> Character::get_overlay_ids(
+            std::vector<std::optional<color_grading_mask>> *masks ) const
 {
     std::vector<std::pair<std::string, std::string>> rval;
     std::multimap<int, std::pair<std::string, std::string>> mutation_sorting;
@@ -154,18 +156,28 @@ std::vector<std::pair<std::string, std::string>> Character::get_overlay_ids() co
         rval.emplace_back( "mutation_" + mutorder.second.first, mutorder.second.second );
     }
 
+    if( masks ) {
+        masks->assign( rval.size(), std::nullopt );
+    }
+
     // next clothing
-    inventory_.worn.get_overlay_ids( rval );
+    inventory_.worn.get_overlay_ids( rval, masks );
 
     // last weapon
     // TODO: might there be clothing that covers the weapon?
     if( is_armed() ) {
         const std::string variant = ccb::domains::items::has_itype_variant( inventory_.weapon ) ? ccb::domains::items::itype_variant( inventory_.weapon ).id : "";
         rval.emplace_back( "wielded_" + inventory_.weapon.typeId().str(), variant );
+        if( masks ) {
+            masks->push_back( inventory_.weapon.get_color_grading_mask() );
+        }
     }
 
     if( !ccb::domains::character::is_walking( *this ) && show_creature_overlay_icons ) {
         rval.emplace_back( body_state_.move_mode.str(), "" );
+    }
+    if( masks ) {
+        masks->resize( rval.size() );
     }
 
     return rval;

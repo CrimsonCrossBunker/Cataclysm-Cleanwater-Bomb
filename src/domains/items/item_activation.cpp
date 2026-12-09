@@ -67,7 +67,10 @@ bool supports_owned_item_activation( const item &source, const std::string &meth
     }
     const item *used = ccb::domains::items::get_usable_item( source,  method );
     const use_function *use = used ? used->type->get_use( method ) : nullptr;
-    return use && use->get_actor_ptr() && use->get_actor_ptr()->supports_owned_activation();
+    const iuse_actor *actor = use ? use->get_actor_ptr() : nullptr;
+    item_activation_choices empty_choices;
+    return actor && ( actor->supports_owned_activation() ||
+                      actor->valid_activation_choices( empty_choices, calendar::now( nullptr ) ) );
 }
 
 bool query_item_activation_choices( const item_location &location, const std::string &method,
@@ -145,18 +148,17 @@ bool valid_item_activation_choices( const item &source, const std::string &metho
            use->get_actor_ptr()->valid_activation_choices( choices, now );
 }
 
-static bool activate_owned_item( Character &who, item_location source,
-                                 const std::string &method, const tripoint_abs_ms &target,
-                                 bool allow_theft, bool allow_wet,
-                                 const item_activation_choices &choices, bool examine_pry )
+namespace
 {
-    ccb::sim::WorldRuntime *const wr = who.world();
-    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
-    map &here = wr->current_map();
-    const character_action_guard lifetime( who );
-    if( !lifetime || who.mind().activity || who.get_moves() <= 0 || !source ||
+bool validate_owned_activation_target( Character &who, map &here, ccb::sim::WorldRuntime *wr,
+                                       const item_location &source, const std::string &method,
+                                       const tripoint_abs_ms &target, bool allow_theft,
+                                       bool allow_wet, const item_activation_choices &choices,
+                                       bool examine_pry )
+{
+    if( who.mind().activity || who.get_moves() <= 0 || !source ||
         resolve_item_source( who, here, capture_item_source( who, source ) ) != source ||
-        ( examine_pry ? ccb::domains::items::get_quality( *( source ),  quality_id( "PRY" ) ) < 1 :
+        ( examine_pry ? ccb::domains::items::get_quality( *source, quality_id( "PRY" ) ) < 1 :
           !valid_item_activation_choices( *source, method, choices, calendar::now( who.world() ) ) ) ||
         source->is_broken() ||
         who.has_effect( efftype_id( "incorporeal" ) ) || !ccb::domains::maps::inbounds( here, target ) ||
@@ -166,7 +168,8 @@ static bool activate_owned_item( Character &who, item_location source,
     }
     const adjacent_tool_action action = adjacent_tool_method( method );
     if( action != adjacent_tool_action::none ) {
-        const item *tool = examine_pry ? source.get_item() : ccb::domains::items::get_usable_item( *(source),  method );
+        const item *tool = examine_pry ? source.get_item() :
+                           ccb::domains::items::get_usable_item( *source, method );
         if( !tool || !valid_adjacent_tool_target( action, who, here, *tool, target ) ) {
             return false;
         }
@@ -175,8 +178,7 @@ static bool activate_owned_item( Character &who, item_location source,
         !ccb::domains::game::local_faction_action_warning( *wr, who ).empty() ) {
         return false;
     }
-    const bool wet = source->wetness && source->has_flag( flag_WATER_BREAK_ACTIVE );
-    if( wet && !allow_wet ) {
+    if( source->wetness && source->has_flag( flag_WATER_BREAK_ACTIVE ) && !allow_wet ) {
         return false;
     }
     // Opening a spilling pocket requires a separate owner destination choice.
@@ -189,22 +191,43 @@ static bool activate_owned_item( Character &who, item_location source,
             return false;
         }
     }
+    if( examine_pry || method.empty() ) {
+        return true;
+    }
     const tripoint_bub_ms position = ccb::domains::maps::get_bub( here, target );
-    if( !examine_pry && !method.empty() ) {
-        const item *used = ccb::domains::items::get_usable_item( *(source),  method );
-        const use_function *use = used ? used->type->get_use( method ) : nullptr;
-        if( !use || !ccb::domains::items::ammo_sufficient( *(source),  &who, method ) ||
-            !use->can_call( who, *used, &here, position ).success() ) {
+    const item *used = ccb::domains::items::get_usable_item( *source, method );
+    const use_function *use = used ? used->type->get_use( method ) : nullptr;
+    if( !use || !ccb::domains::items::ammo_sufficient( *used, &who, method ) ||
+        !use->can_call( who, *used, &here, position ).success() ) {
+        return false;
+    }
+    if( choices.cable_link ) {
+        const iuse_actor *link = use->get_actor_ptr();
+        if( !link || used != source.get_item() ||
+            !link->valid_cable_link_choice( who, here, *used, *choices.cable_link ) ) {
             return false;
         }
-        if( choices.cable_link ) {
-            const iuse_actor *link = use->get_actor_ptr();
-            if( !link || used != source.get_item() ||
-                !link->valid_cable_link_choice( who, here, *used, *choices.cable_link ) ) {
-                return false;
-            }
-        }
     }
+    return true;
+}
+} // namespace
+
+static bool activate_owned_item( Character &who, item_location source,
+                                 const std::string &method, const tripoint_abs_ms &target,
+                                 bool allow_theft, bool allow_wet,
+                                 const item_activation_choices &choices, bool examine_pry )
+{
+    ccb::sim::WorldRuntime *const wr = who.world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    map &here = wr->current_map();
+    const character_action_guard lifetime( who );
+    if( !lifetime || !validate_owned_activation_target(
+            who, here, wr, source, method, target, allow_theft, allow_wet, choices, examine_pry ) ) {
+        return false;
+    }
+    const adjacent_tool_action action = adjacent_tool_method( method );
+    const bool wet = source->wetness && source->has_flag( flag_WATER_BREAK_ACTIVE );
+    const tripoint_bub_ms position = ccb::domains::maps::get_bub( here, target );
 
     const activity_execution previous_execution = who.mind().activity.execution();
     who.mind().activity.set_execution( activity_execution::authoritative );
