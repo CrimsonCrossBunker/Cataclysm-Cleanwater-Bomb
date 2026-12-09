@@ -125,10 +125,10 @@ return function(E, H)
     return true
     end
     COND["EOC_HEDGE_WALK_ON_WATER"] = function(ctx)
-        return (((function() local s = H.char_snap(H.u(ctx)); local fg = H.safe_id('json_flag', "SWIMMABLE"); if not s or not s.creature or not fg then return false end; return services.gameplay.environment.terrain_has_flag(s.creature.position, fg) end)())) == true
+        return (((function() local s = H.char_snap(H.u(ctx)); local fg = H.safe_id('json_flag', "SWIMMABLE"); if not s or not s.creature or not fg then return false end; return services.gameplay.environment.terrain_has_flag(s.creature.position, "SWIMMABLE") end)())) == true
     end
     EOC["EOC_HEDGE_WALK_ON_WATER"] = function(ctx)
-    if (((function() local s = H.char_snap(H.u(ctx)); local fg = H.safe_id('json_flag', "SWIMMABLE"); if not s or not s.creature or not fg then return false end; return services.gameplay.environment.terrain_has_flag(s.creature.position, fg) end)())) then
+    if (((function() local s = H.char_snap(H.u(ctx)); local fg = H.safe_id('json_flag', "SWIMMABLE"); if not s or not s.creature or not fg then return false end; return services.gameplay.environment.terrain_has_flag(s.creature.position, "SWIMMABLE") end)())) then
         services.messages.add(ctx:expand_text(services.translate("You drop the bark on the water and recite the words of the charm, and as you take your first step, the water feels firm under your feet.")), "good")
         H.eoc_add_effect(H.u(ctx), "effect_hedge_walk_on_water", 1, nil, nil, nil)
         return true
@@ -138,10 +138,10 @@ return function(E, H)
     end
     end
     COND["EOC_HEDGE_WALK_ON_WATER_CONTINUANCE_2"] = function(ctx)
-        return (((function() local s = H.char_snap(H.u(ctx)); local fg = H.safe_id('json_flag', "SWIMMABLE"); if not s or not s.creature or not fg then return false end; return services.gameplay.environment.terrain_has_flag(s.creature.position, fg) end)())) == true
+        return (((function() local s = H.char_snap(H.u(ctx)); local fg = H.safe_id('json_flag', "SWIMMABLE"); if not s or not s.creature or not fg then return false end; return services.gameplay.environment.terrain_has_flag(s.creature.position, "SWIMMABLE") end)())) == true
     end
     EOC["EOC_HEDGE_WALK_ON_WATER_CONTINUANCE_2"] = function(ctx)
-    if (((function() local s = H.char_snap(H.u(ctx)); local fg = H.safe_id('json_flag', "SWIMMABLE"); if not s or not s.creature or not fg then return false end; return services.gameplay.environment.terrain_has_flag(s.creature.position, fg) end)())) then
+    if (((function() local s = H.char_snap(H.u(ctx)); local fg = H.safe_id('json_flag', "SWIMMABLE"); if not s or not s.creature or not fg then return false end; return services.gameplay.environment.terrain_has_flag(s.creature.position, "SWIMMABLE") end)())) then
         if (H.char_effect_dur(H.u(ctx), "effect_hedge_walk_on_water", "") <= 2) then
             H.eoc_add_effect(H.u(ctx), "effect_hedge_walk_on_water", 2, nil, nil, nil)
         else

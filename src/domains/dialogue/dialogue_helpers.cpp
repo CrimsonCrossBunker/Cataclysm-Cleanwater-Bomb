@@ -9,13 +9,39 @@
 
 static const std::string EOC_CABLE_RELOCATION_TURN_VAR( "eoc_cable_relocation_turn" );
 
+namespace
+{
+
+struct talk_topics_registry {
+    std::map<std::string, json_talk_topic> topics;
+};
+
+talk_topics_registry g_talk_topics;
+
+template<typename IdType, typename Pred>
+bool evaluate_id_list_match( const std::vector<str_or_var> &list, const_dialogue const &d,
+                             const Pred &pred, const bool want_match )
+{
+    if( list.empty() ) {
+        return true;
+    }
+    bool match = false;
+    for( const str_or_var &entry : list ) {
+        if( pred( IdType( entry.evaluate( d ) ) ) ) {
+            match = true;
+        }
+    }
+    return match == want_match;
+}
+
+} // namespace
+
 namespace ccb::internal::dialogue_split
 {
 
 std::map<std::string, json_talk_topic> &talk_topics_map()
 {
-    static std::map<std::string, json_talk_topic> topics;
-    return topics;
+    return g_talk_topics.topics;
 }
 
 item_search_data::item_search_data( const JsonObject &jo )
@@ -94,109 +120,35 @@ item_search_data::item_search_data( const JsonObject &jo )
 bool item_search_data::check( const Character *guy, const item_location &loc,
                               const_dialogue const &d )
 {
-
-    bool match;
-
-    if( !id.empty() ) {
-        std::vector < itype_id > id_evaluated;
-        id_evaluated.reserve( id.size() );
-        for( const str_or_var &id_eval : id ) {
-            id_evaluated.emplace_back( id_eval.evaluate( d ) );
-        }
-        match = false;
-        for( itype_id id : id_evaluated ) {
-            if( id == loc->typeId() ) {
-                match = true;
-            }
-        }
-        if( !id_evaluated.empty() && !match ) {
-            return false;
-        }
+    if( !evaluate_id_list_match<itype_id>( id, d, [&]( const itype_id & tid ) {
+    return tid == loc->typeId();
+    }, true ) ) {
+        return false;
     }
-
-    if( !id_blacklist.empty() ) {
-        std::vector < itype_id > id_blacklist_evaluated;
-        id_blacklist_evaluated.reserve( id_blacklist.size() );
-        for( const str_or_var &id_blacklist_eval : id_blacklist ) {
-            id_blacklist_evaluated.emplace_back( id_blacklist_eval.evaluate( d ) );
-        }
-        match = false;
-        for( itype_id id : id_blacklist_evaluated ) {
-            if( id == loc->typeId() ) {
-                match = true;
-            }
-        }
-        if( !id_blacklist_evaluated.empty() && match ) {
-            return false;
-        }
+    if( !evaluate_id_list_match<itype_id>( id_blacklist, d, [&]( const itype_id & tid ) {
+    return tid == loc->typeId();
+    }, false ) ) {
+        return false;
     }
-
-    if( !category.empty() ) {
-        std::vector < item_category_id > category_evaluated;
-        category_evaluated.reserve( category.size() );
-        for( const str_or_var &category_eval : category ) {
-            category_evaluated.emplace_back( category_eval.evaluate( d ) );
-        }
-        match = false;
-        for( item_category_id category : category_evaluated ) {
-            if( category == ccb::domains::items::get_category_shallow( *(loc) ).id ) {
-                match = true;
-            }
-        }
-        if( !category_evaluated.empty() && !match ) {
-            return false;
-        }
+    if( !evaluate_id_list_match<item_category_id>( category, d, [&]( const item_category_id & cid ) {
+    return cid == ccb::domains::items::get_category_shallow( *loc ).id;
+    }, true ) ) {
+        return false;
     }
-
-    if( !material.empty() ) {
-        std::vector < material_id > material_evaluated;
-        material_evaluated.reserve( material.size() );
-        for( const str_or_var &material_eval : material ) {
-            material_evaluated.emplace_back( material_eval.evaluate( d ) );
-        }
-        match = false;
-        for( material_id id : material_evaluated ) {
-            if( loc->made_of( id ) > 0 ) {
-                match = true;
-            }
-        }
-        if( !material_evaluated.empty() && !match ) {
-            return false;
-        }
+    if( !evaluate_id_list_match<material_id>( material, d, [&]( const material_id & mid ) {
+    return loc->made_of( mid ) > 0;
+    }, true ) ) {
+        return false;
     }
-
-    if( !flags.empty() ) {
-        std::vector < flag_id > flags_evaluated;
-        flags_evaluated.reserve( flags.size() );
-        for( const str_or_var &flags_eval : flags ) {
-            flags_evaluated.emplace_back( flags_eval.evaluate( d ) );
-        }
-        match = false;
-        for( flag_id flag : flags_evaluated ) {
-            if( loc->has_flag( flag ) ) {
-                match = true;
-            }
-        }
-        if( !flags_evaluated.empty() && !match ) {
-            return false;
-        }
+    if( !evaluate_id_list_match<flag_id>( flags, d, [&]( const flag_id & fid ) {
+    return loc->has_flag( fid );
+    }, true ) ) {
+        return false;
     }
-
-    if( !excluded_flags.empty() ) {
-        std::vector < flag_id > excluded_flags_evaluated;
-        excluded_flags_evaluated.reserve( excluded_flags.size() );
-        for( const str_or_var &excluded_flags_eval : excluded_flags ) {
-            excluded_flags_evaluated.emplace_back( excluded_flags_eval.evaluate( d ) );
-        }
-        match = false;
-        for( flag_id flag : excluded_flags_evaluated ) {
-            if( loc->has_flag( flag ) ) {
-                match = true;
-            }
-        }
-        if( !excluded_flags_evaluated.empty() && match ) {
-            return false;
-        }
+    if( !evaluate_id_list_match<flag_id>( excluded_flags, d, [&]( const flag_id & fid ) {
+    return loc->has_flag( fid );
+    }, false ) ) {
+        return false;
     }
 
     if( uses_energy.has_value() && ccb::domains::items::uses_energy( *(loc) ) != uses_energy.value() ) {
@@ -236,7 +188,7 @@ std::vector < effect_on_condition_id > load_eoc_vector( const JsonObject &jo,
         std::string_view member, std::string_view )
 {
     if( jo.has_member( member ) ) {
-        static_cast<void>( jo.get_member( member ) );
+        jo.throw_error_at( member, "Dialogue EOC vectors are retired; migrate to Lua Platform" );
     }
     return {};
 }
@@ -246,7 +198,7 @@ load_eoc_vector_id_and_var(
     const JsonObject &jo, std::string_view member, std::string_view )
 {
     if( jo.has_member( member ) ) {
-        static_cast<void>( jo.get_member( member ) );
+        jo.throw_error_at( member, "Dialogue EOC vectors are retired; migrate to Lua Platform" );
     }
     return {};
 }
@@ -373,7 +325,8 @@ void run_item_eocs( const dialogue &d, bool is_npc,
     } else if( option == "random" ) {
         if( !true_items.empty() ) {
             std::shuffle( true_items.begin(), true_items.end(),
-                          ccb::sim::random::engine( ( guy != nullptr ? guy->world() : nullptr ) ) );
+                          ccb::sim::random::engine(
+                              ( guy != nullptr && guy->world() != nullptr ) ? guy->world() : d.world() ) );
             run_eoc( true_items.back(), true_eocs );
             true_items.pop_back();
         } else {

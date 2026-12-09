@@ -491,8 +491,8 @@ return function(E, H)
     end
     EOC["EOC_PYROKIN_INTENSIFY_FLAMES"] = function(ctx)
     services.messages.add(ctx:expand_text(services.translate("Choose target.")), "neutral")
-    if ((function() local p = H.get_tripoint_var("context", nil, ctx, "pyrokin_intensify_flames_target"); local fg = H.safe_id('field', "fd_fire"); return p ~= nil and fg ~= nil and services.gameplay.environment.field_exists(p, fg, true) end)()) then
-        do local _p, _g = H.get_tripoint_var("context", nil, ctx, "pyrokin_intensify_flames_target"), H.safe_id('field', "fd_fire"); if _p and _g then services.gameplay.environment.add_field_area(_p, _g, { radius = math.floor(0), intensity = math.floor(1) }) end end
+    if ((function() local p = H.get_tripoint_var("context", nil, ctx, "pyrokin_intensify_flames_target"); local fg = H.safe_id('field', "fd_fire"); return p ~= nil and fg ~= nil and services.gameplay.environment.field_exists(p, "fd_fire", true) end)()) then
+        do local _p, _g = H.get_tripoint_var("context", nil, ctx, "pyrokin_intensify_flames_target"), H.safe_id('field', "fd_fire"); if _p and _g then services.gameplay.environment.add_field_area(_p, "fd_fire", { radius = math.floor(0), intensity = math.floor(1) }) end end
     end
     H.eoc_cast_spell(H.u(ctx), "pyrokinetic_intensify_flames_target_creature", false, { target = H.get_tripoint_var("context", nil, ctx, "pyrokin_intensify_flames_target") })
     return true

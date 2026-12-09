@@ -268,7 +268,7 @@ return function(E, H)
             services.messages.add(ctx:expand_text(services.translate("<global_val:NUM_LARVA> dermatik larvae bursts out of the bulge of flesh on your <global_val:IMPREGNATED_BODYPART>!")), "bad")
             do local _cs = H.creature_snap(H.u(ctx)); local _mg = H.safe_id('monster', "mon_dermatik_larva") or H.safe_id('monster_group', "mon_dermatik_larva"); if _cs and _mg then local _sr = services.spawns.population(_mg, _cs.position, { count = math.floor(H.global_var_num("NUM_LARVA")), min_radius = math.floor(1), max_radius = math.floor(4) }); 
             end end
-            do local _p, _g = (H.creature_snap(H.u(ctx)) or {}).position, H.safe_id('field', "fd_blood"); if _p and _g then services.gameplay.environment.add_field_area(_p, _g, { radius = math.floor(1), intensity = math.floor(3) }) end end
+            do local _p, _g = (H.creature_snap(H.u(ctx)) or {}).position, H.safe_id('field', "fd_blood"); if _p and _g then services.gameplay.environment.add_field_area(_p, "fd_blood", { radius = math.floor(1), intensity = math.floor(3) }) end end
             local _u5 = H.u(ctx)
             if _u5 then services.characters.adjust(_u5, { moves = -math.floor((6) * 100) }) end
             H.set_var("global", nil, ctx, "HOW_MUCH_WILL_THIS_SUCK", services.random.native_float(21, 30))
@@ -477,45 +477,45 @@ return function(E, H)
         services.messages.add(ctx:expand_text(services.translate("Outside city")), "neutral")
     end
     H.eoc_loc_var(H.u(ctx), ctx, "context", "loc", nil, nil, nil, nil, { dy = math.floor(-1) }, false, true, {  }, {  })
-    if ((function() local p = H.get_tripoint_var("context", nil, ctx, "loc"); local fg = H.safe_id('json_flag', "TRANSPARENT"); return p ~= nil and fg ~= nil and services.gameplay.environment.terrain_has_flag(p, fg) end)()) then
+    if ((function() local p = H.get_tripoint_var("context", nil, ctx, "loc"); local fg = H.safe_id('json_flag', "TRANSPARENT"); return p ~= nil and fg ~= nil and services.gameplay.environment.terrain_has_flag(p, "TRANSPARENT") end)()) then
         services.messages.add(ctx:expand_text(services.translate("North terrain: TRANSPARENT")), "neutral")
     else
         services.messages.add(ctx:expand_text(services.translate("North terrain: Not TRANSPARENT")), "neutral")
     end
-    if ((function() local p = H.get_tripoint_var("context", nil, ctx, "loc"); local fg = H.safe_id('json_flag', "TRANSPARENT"); return p ~= nil and fg ~= nil and services.gameplay.environment.furniture_has_flag(p, fg) end)()) then
+    if ((function() local p = H.get_tripoint_var("context", nil, ctx, "loc"); local fg = H.safe_id('json_flag', "TRANSPARENT"); return p ~= nil and fg ~= nil and services.gameplay.environment.furniture_has_flag(p, "TRANSPARENT") end)()) then
         services.messages.add(ctx:expand_text(services.translate("North furniture: TRANSPARENT")), "neutral")
     else
         services.messages.add(ctx:expand_text(services.translate("North furniture: Not TRANSPARENT")), "neutral")
     end
     H.eoc_loc_var(H.u(ctx), ctx, "context", "loc", nil, nil, nil, nil, { dx = math.floor(1) }, false, true, {  }, {  })
-    if ((function() local p = H.get_tripoint_var("context", nil, ctx, "loc"); local fg = H.safe_id('json_flag', "TRANSPARENT"); return p ~= nil and fg ~= nil and services.gameplay.environment.terrain_has_flag(p, fg) end)()) then
+    if ((function() local p = H.get_tripoint_var("context", nil, ctx, "loc"); local fg = H.safe_id('json_flag', "TRANSPARENT"); return p ~= nil and fg ~= nil and services.gameplay.environment.terrain_has_flag(p, "TRANSPARENT") end)()) then
         services.messages.add(ctx:expand_text(services.translate("East terrain: TRANSPARENT")), "neutral")
     else
         services.messages.add(ctx:expand_text(services.translate("East terrain: Not TRANSPARENT")), "neutral")
     end
-    if ((function() local p = H.get_tripoint_var("context", nil, ctx, "loc"); local fg = H.safe_id('json_flag', "TRANSPARENT"); return p ~= nil and fg ~= nil and services.gameplay.environment.furniture_has_flag(p, fg) end)()) then
+    if ((function() local p = H.get_tripoint_var("context", nil, ctx, "loc"); local fg = H.safe_id('json_flag', "TRANSPARENT"); return p ~= nil and fg ~= nil and services.gameplay.environment.furniture_has_flag(p, "TRANSPARENT") end)()) then
         services.messages.add(ctx:expand_text(services.translate("East furniture: TRANSPARENT")), "neutral")
     else
         services.messages.add(ctx:expand_text(services.translate("East furniture: Not TRANSPARENT")), "neutral")
     end
     H.eoc_loc_var(H.u(ctx), ctx, "context", "loc", nil, nil, nil, nil, { dy = math.floor(1) }, false, true, {  }, {  })
-    if ((function() local p = H.get_tripoint_var("context", nil, ctx, "loc"); local fg = H.safe_id('json_flag', "TRANSPARENT"); return p ~= nil and fg ~= nil and services.gameplay.environment.terrain_has_flag(p, fg) end)()) then
+    if ((function() local p = H.get_tripoint_var("context", nil, ctx, "loc"); local fg = H.safe_id('json_flag', "TRANSPARENT"); return p ~= nil and fg ~= nil and services.gameplay.environment.terrain_has_flag(p, "TRANSPARENT") end)()) then
         services.messages.add(ctx:expand_text(services.translate("South terrain: TRANSPARENT")), "neutral")
     else
         services.messages.add(ctx:expand_text(services.translate("South terrain: Not TRANSPARENT")), "neutral")
     end
-    if ((function() local p = H.get_tripoint_var("context", nil, ctx, "loc"); local fg = H.safe_id('json_flag', "TRANSPARENT"); return p ~= nil and fg ~= nil and services.gameplay.environment.furniture_has_flag(p, fg) end)()) then
+    if ((function() local p = H.get_tripoint_var("context", nil, ctx, "loc"); local fg = H.safe_id('json_flag', "TRANSPARENT"); return p ~= nil and fg ~= nil and services.gameplay.environment.furniture_has_flag(p, "TRANSPARENT") end)()) then
         services.messages.add(ctx:expand_text(services.translate("South furniture: TRANSPARENT")), "neutral")
     else
         services.messages.add(ctx:expand_text(services.translate("South furniture: Not TRANSPARENT")), "neutral")
     end
     H.eoc_loc_var(H.u(ctx), ctx, "context", "loc", nil, nil, nil, nil, { dx = math.floor(-1) }, false, true, {  }, {  })
-    if ((function() local p = H.get_tripoint_var("context", nil, ctx, "loc"); local fg = H.safe_id('json_flag', "TRANSPARENT"); return p ~= nil and fg ~= nil and services.gameplay.environment.terrain_has_flag(p, fg) end)()) then
+    if ((function() local p = H.get_tripoint_var("context", nil, ctx, "loc"); local fg = H.safe_id('json_flag', "TRANSPARENT"); return p ~= nil and fg ~= nil and services.gameplay.environment.terrain_has_flag(p, "TRANSPARENT") end)()) then
         services.messages.add(ctx:expand_text(services.translate("West terrain: TRANSPARENT")), "neutral")
     else
         services.messages.add(ctx:expand_text(services.translate("West terrain: Not TRANSPARENT")), "neutral")
     end
-    if ((function() local p = H.get_tripoint_var("context", nil, ctx, "loc"); local fg = H.safe_id('json_flag', "TRANSPARENT"); return p ~= nil and fg ~= nil and services.gameplay.environment.furniture_has_flag(p, fg) end)()) then
+    if ((function() local p = H.get_tripoint_var("context", nil, ctx, "loc"); local fg = H.safe_id('json_flag', "TRANSPARENT"); return p ~= nil and fg ~= nil and services.gameplay.environment.furniture_has_flag(p, "TRANSPARENT") end)()) then
         services.messages.add(ctx:expand_text(services.translate("West furniture: TRANSPARENT")), "neutral")
     else
         services.messages.add(ctx:expand_text(services.translate("West furniture: Not TRANSPARENT")), "neutral")

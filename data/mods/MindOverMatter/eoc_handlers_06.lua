@@ -25,11 +25,11 @@ return function(E, H)
     return true
     end
     EOC["EOC_MoM_AEA_INTENSIFY_NEARBY_FLAMES_ACTION"] = function(ctx)
-    do local _p, _g = H.get_tripoint_var("context", nil, ctx, "MoM_AEA_val"), H.safe_id('field', "fd_fire"); if _p and _g then services.gameplay.environment.add_field_area(_p, _g, { radius = math.floor(0), intensity = math.floor(1) }) end end
+    do local _p, _g = H.get_tripoint_var("context", nil, ctx, "MoM_AEA_val"), H.safe_id('field', "fd_fire"); if _p and _g then services.gameplay.environment.add_field_area(_p, "fd_fire", { radius = math.floor(0), intensity = math.floor(1) }) end end
     return true
     end
     EOC["EOC_MoM_AEA_INTENSIFY_NEARBY_FLAMES"] = function(ctx)
-    do local _o = (H.char_snap(H.u(ctx)) or {}).creature.position; if _o then local _pg = services.world.points_nearby(_o, { max_radius = math.floor((5 + services.random.native_int(0, H.round_half_away(10)))) }); for _, _pt in ipairs((_pg and _pg.items) or {}) do local _p = _pt.position; H.set_var("context", nil, ctx, "MoM_AEA_val", _p); if (((function() local p = H.get_tripoint_var("context", nil, ctx, "MoM_AEA_val"); local fg = H.safe_id('field', "fd_fire"); return p ~= nil and fg ~= nil and services.gameplay.environment.field_exists(p, fg, true) end)())) then for _, _eid in ipairs({ "EOC_MoM_AEA_INTENSIFY_NEARBY_FLAMES_ACTION" }) do H.run_eoc(_eid, ctx) end; if false then break end end end end end
+    do local _o = (H.char_snap(H.u(ctx)) or {}).creature.position; if _o then local _pg = services.world.points_nearby(_o, { max_radius = math.floor((5 + services.random.native_int(0, H.round_half_away(10)))) }); for _, _pt in ipairs((_pg and _pg.items) or {}) do local _p = _pt.position; H.set_var("context", nil, ctx, "MoM_AEA_val", _p); if (((function() local p = H.get_tripoint_var("context", nil, ctx, "MoM_AEA_val"); local fg = H.safe_id('field', "fd_fire"); return p ~= nil and fg ~= nil and services.gameplay.environment.field_exists(p, "fd_fire", true) end)())) then for _, _eid in ipairs({ "EOC_MoM_AEA_INTENSIFY_NEARBY_FLAMES_ACTION" }) do H.run_eoc(_eid, ctx) end; if false then break end end end end end
     return true
     end
     COND["EOC_AEA_TELEKIN_WAVE_TARGETS"] = function(ctx)
@@ -640,10 +640,10 @@ return function(E, H)
     end
     end
     COND["EOC_PERFECTED_MOTION_WATER_RUN_CONTINUANCE"] = function(ctx)
-        return ((((function() local s = H.char_snap(H.u(ctx)); local fg = H.safe_id('json_flag', "SWIMMABLE"); if not s or not s.creature or not fg then return false end; return services.gameplay.environment.terrain_has_flag(s.creature.position, fg) end)()) and (((("walk") == (H.var_str("context", nil, ctx, "movement_mode", "")))) or ((("crouch") == (H.var_str("context", nil, ctx, "movement_mode", "")))) or ((("prone") == (H.var_str("context", nil, ctx, "movement_mode", ""))))))) == true
+        return ((((function() local s = H.char_snap(H.u(ctx)); local fg = H.safe_id('json_flag', "SWIMMABLE"); if not s or not s.creature or not fg then return false end; return services.gameplay.environment.terrain_has_flag(s.creature.position, "SWIMMABLE") end)()) and (((("walk") == (H.var_str("context", nil, ctx, "movement_mode", "")))) or ((("crouch") == (H.var_str("context", nil, ctx, "movement_mode", "")))) or ((("prone") == (H.var_str("context", nil, ctx, "movement_mode", ""))))))) == true
     end
     EOC["EOC_PERFECTED_MOTION_WATER_RUN_CONTINUANCE"] = function(ctx)
-    if ((((function() local s = H.char_snap(H.u(ctx)); local fg = H.safe_id('json_flag', "SWIMMABLE"); if not s or not s.creature or not fg then return false end; return services.gameplay.environment.terrain_has_flag(s.creature.position, fg) end)()) and (((("walk") == (H.var_str("context", nil, ctx, "movement_mode", "")))) or ((("crouch") == (H.var_str("context", nil, ctx, "movement_mode", "")))) or ((("prone") == (H.var_str("context", nil, ctx, "movement_mode", ""))))))) then
+    if ((((function() local s = H.char_snap(H.u(ctx)); local fg = H.safe_id('json_flag', "SWIMMABLE"); if not s or not s.creature or not fg then return false end; return services.gameplay.environment.terrain_has_flag(s.creature.position, "SWIMMABLE") end)()) and (((("walk") == (H.var_str("context", nil, ctx, "movement_mode", "")))) or ((("crouch") == (H.var_str("context", nil, ctx, "movement_mode", "")))) or ((("prone") == (H.var_str("context", nil, ctx, "movement_mode", ""))))))) then
         services.messages.add(ctx:expand_text(services.translate("You are moving too slowly and fall into the water.")), "bad")
         H.run_eoc("EOC_BIOKIN_REMOVE_PERFECTED_MOTION", ctx, nil, nil, nil)
         return true

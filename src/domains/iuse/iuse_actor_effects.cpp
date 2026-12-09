@@ -370,15 +370,11 @@ std::unique_ptr<iuse_actor> effect_on_conditions_actor::clone() const
     return std::make_unique<effect_on_conditions_actor>( *this );
 }
 
-void effect_on_conditions_actor::load( const JsonObject &obj, const std::string & )
+void effect_on_conditions_actor::load( const JsonObject &obj, const std::string &src )
 {
-    optional( obj, false, "consume", consume, false );
-    optional( obj, false, "description", description );
-    optional( obj, false, "menu_text", menu_text );
-    optional( obj, false, "need_worn", need_worn, false );
-    optional( obj, false, "need_wielding", need_wielding, false );
-    if( obj.has_member( "effect_on_conditions" ) ) {
-        static_cast<void>( obj.get_member( "effect_on_conditions" ) );
+    if( !src.empty() || obj.size() != std::string::npos ) {
+        obj.throw_error(
+            "iuse \"effect_on_conditions\" is retired; migrate to Lua Platform use_action" );
     }
 }
 
@@ -395,28 +391,9 @@ void effect_on_conditions_actor::info( const item &, std::vector<iteminfo> &dump
     dump.emplace_back( "DESCRIPTION", description.translated() );
 }
 
-std::optional<int> effect_on_conditions_actor::use( Character *p, item &it,
+std::optional<int> effect_on_conditions_actor::use( Character *, item &,
         map *, const tripoint_bub_ms & ) const
 {
-    if( it.type->comestible ) {
-        debugmsg( "Comestibles are not properly consumed via effect_on_conditions and effect_on_conditions should not be used on items of type comestible until/unless this is resolved.  Rather than a use_action, use the consumption_effect_on_conditions JSON parameter on the comestible" );
-        return 0;
-    }
-
-    if( need_worn && !p->is_worn( it ) ) {
-        p->add_msg_if_player( m_info, _( "You need to wear the %1$s before activating it." ), it.tname() );
-        return std::nullopt;
-    }
-    if( need_wielding && !p->is_wielding( it ) ) {
-        p->add_msg_if_player( m_info, _( "You need to wield the %1$s before activating it." ), it.tname() );
-        return std::nullopt;
-    }
-    if( consume ) {
-        if( p && !p->has_item( it ) ) {
-            return 0;
-        }
-        return 1;
-    }
-    return 0;
+    return std::nullopt;
 }
 

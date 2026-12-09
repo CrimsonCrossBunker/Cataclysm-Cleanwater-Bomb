@@ -209,7 +209,7 @@ end)
 
 ccb.runtime.handler("allow_triffid_pyrokinetic_psi_triffid_flamebreaker_quell", function(attack)
     return not flag(attack.attacker, "NO_PSIONICS")
-        and services.environment.field_exists(snapshot(attack.attacker).position, "fd_fire", false)
+        and services.gameplay.environment.field_exists(snapshot(attack.attacker).position, "fd_fire", false)
 end)
 
 ccb.runtime.handler("allow_zombie_nemesis_leap", function(attack)

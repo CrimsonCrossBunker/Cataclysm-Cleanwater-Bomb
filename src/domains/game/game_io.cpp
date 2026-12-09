@@ -233,7 +233,16 @@ bool verify_single_mod_entry( ccb::sim::WorldRuntime &mutable_wr, const mod_mana
 
     bool mod_valid = true;
     try {
+        auto &script_port = ccb::sim::scripting::domain_script_port( &mutable_wr );
+        script_port.shutdown();
         ccb::domains::game::load_core_data( mutable_wr );
+        on_out_of_scope teardown_checked_data( [&mutable_wr, &script_port]() {
+            script_port.shutdown();
+            DynamicDataLoader::get_instance().unload_data();
+            if( global_variables *const gvars = mutable_wr.global_vars() ) {
+                gvars->migrations.clear();
+            }
+        } );
         on_out_of_scope restore_options( [&mutable_wr]() {
             if( options_manager *const opts = mutable_wr.options() ) {
                 opts->restore_mod_world_options();
@@ -248,21 +257,12 @@ bool verify_single_mod_entry( ccb::sim::WorldRuntime &mutable_wr, const mod_mana
         test_world.active_mod_order = platform_order;
         ccb::domains::game::load_packs( mutable_wr, _( "Checking files" ), platform_order );
         std::string platform_error;
-        auto &script_port = ccb::sim::scripting::domain_script_port( &mutable_wr );
         if( !prepare_lua_platform_mods( mutable_wr, &mman, platform_order, platform_error ) ) {
             throw std::runtime_error( "Error loading Lua-first Platform Mods: " +
                                       platform_error );
         }
-        on_out_of_scope discard_platform_candidate( [&script_port]() {
-            script_port.discard_prepared_mods();
-        } );
-        // Unload finalized JSON prototypes before rolling back prepared Lua
-        // content so rollback skips rebuilding vehicle blueprints against
-        // half-unloaded mod definitions.
-        on_out_of_scope unload_checked_json( []() {
-            DynamicDataLoader::get_instance().unload_data();
-        } );
         if( !script_port.apply_prepared_content( platform_error, &mutable_wr ) ) {
+            script_port.discard_prepared_mods();
             throw std::runtime_error( "Error applying Lua-first native content: " +
                                       platform_error );
         }
@@ -271,6 +271,7 @@ bool verify_single_mod_entry( ccb::sim::WorldRuntime &mutable_wr, const mod_mana
             throw std::runtime_error( "Error finalizing Lua-first native content: " +
                                       platform_error );
         }
+        script_port.commit_prepared_mods( &mutable_wr );
     } catch( const std::exception &err ) {
         std::cerr << "Error loading data: " << err.what() << std::endl;
         mod_valid = false;

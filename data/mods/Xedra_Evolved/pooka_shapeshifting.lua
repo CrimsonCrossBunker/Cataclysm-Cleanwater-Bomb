@@ -97,7 +97,7 @@ ccb.runtime.handler("pooka_maintain_partial_form", function(context)
         if character.subtype == "avatar" then
             services.messages.add(ccb.services.translate("You do not have enough mana to maintain all of your shapeshifts!"), "bad")
         end
-        services.tasks.after_character_turn(character, 0, "pooka_clear_partial_forms")
+        ccb.tasks.after_character_turn(character, 0, "pooka_clear_partial_forms")
         return
     end
 

@@ -297,95 +297,20 @@ talk_effect_fun_t::func f_math( const JsonObject &jo, std::string_view member,
 }
 
 talk_effect_fun_t::func f_run_eocs( const JsonObject &jo, std::string_view member,
-                                    std::string_view src )
+                                    std::string_view )
 {
-    std::vector < eoc_entry > eocs = load_eoc_vector_id_and_var( jo, member, src );
-    if( !jo.has_member( member ) ) {
-        jo.throw_error( "Invalid input for run_eocs" );
+    if( !member.empty() || jo.size() != std::string_view::npos ) {
+        jo.throw_error_at( member, "Dialogue 'run_eocs' is retired; migrate to Lua Platform" );
     }
-
-    std::optional < dbl_or_var > iterations;
-    optional( jo, false, "iterations", iterations );
-    std::optional < std::function < bool( const_dialogue const & )>> cond;
-    if( jo.has_object( "condition" ) ) {
-        std::function < bool( const_dialogue const & ) > cond_;
-        read_condition( jo, "condition", cond_, false );
-        cond = { std::move( cond_ ) };
-    }
-
-    std::optional < duration_or_var > dov_time;
-    bool random_time = false;
-    if( jo.has_member( "time_in_future" ) ) {
-        if( iterations || cond ) {
-            jo.throw_error_at(
-                "time_in_future",
-                R"("time_in_future" cannot be used with loops ("condition" or "iterations"). Use nested EOCs instead.)" );
-        }
-        mandatory( jo, false, "time_in_future", dov_time );
-        random_time = jo.get_bool( "randomize_time_in_future", false );
-    }
-
-    std::unordered_map < std::string, diag_value_or_var > context;
-    if( jo.has_object( "variables" ) ) {
-        const JsonObject &variables = jo.get_object( "variables" );
-        for( const JsonMember &jv : variables ) {
-            diag_value_or_var vov;
-            mandatory( variables, false, jv.name(), vov );
-            context[jv.name()] = vov;
-        }
-    }
-
-    std::optional < str_or_var > alpha_var;
-    std::optional < var_info > alpha_loc;
-    std::optional < str_or_var > beta_var;
-    std::optional < var_info > beta_loc;
-
-    if( jo.has_member( "beta_loc" ) ) {
-        beta_loc = read_var_info( jo.get_object( "beta_loc" ) );
-    } else if( jo.has_member( "beta_talker" ) ) {
-        beta_var = get_str_or_var( jo.get_member( "beta_talker" ), "beta_talker" );
-    }
-
-    if( jo.has_member( "alpha_loc" ) ) {
-        alpha_loc = read_var_info( jo.get_object( "alpha_loc" ) );
-    } else if( jo.has_member( "alpha_talker" ) ) {
-        alpha_var = get_str_or_var( jo.get_member( "alpha_talker" ), "alpha_talker" );
-    }
-
-    std::vector < effect_on_condition_id > false_eocs = load_eoc_vector( jo, "false_eocs", src );
-
-    return [eocs, cond, iterations, dov_time, random_time, alpha_var, beta_var, alpha_loc,
-    beta_loc, false_eocs, context]( dialogue & d ) {
-
-        std::unique_ptr < talker > alpha = get_talker( d, alpha_var, alpha_loc, false );
-        std::unique_ptr < talker > beta = get_talker( d, beta_var, beta_loc, true );
-        if( !alpha && !beta ) {
-            run_eoc_vector( false_eocs, d );
-            return;
-        }
-
-        dialogue newDialog{ std::move( alpha ), std::move( beta ), d.get_conditionals(),
-                            d.get_context() };
-
-        for( const auto &val : context ) {
-            newDialog.set_value( val.first, val.second.evaluate( d ) );
-        }
-
-        if( dov_time ) {
-            queue_eocs( eocs, d, newDialog, *dov_time, random_time );
-        } else {
-            run_eocs( eocs, d, newDialog, iterations, cond );
-        }
+    return []( dialogue & ) {
     };
 }
 
 talk_effect_fun_t::func f_weighted_list_eocs( const JsonObject &jo,
         std::string_view member, std::string_view )
 {
-    for( JsonArray ja : jo.get_array( member ) ) {
-        static_cast<void>( ja.next_value() );
-        dbl_or_var eoc_weight;
-        eoc_weight.deserialize( ja.next_value() );
+    if( !member.empty() || jo.size() != std::string_view::npos ) {
+        jo.throw_error_at( member, "Dialogue 'weighted_list_eocs' is retired; migrate to Lua Platform" );
     }
     return []( dialogue & ) {
     };

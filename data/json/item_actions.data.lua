@@ -926,11 +926,6 @@ ccb.content.define_item_action {
 }
 
 ccb.content.define_item_action {
-    id = "effect_on_conditions",
-    name = ccb.content.text("Activate"),
-}
-
-ccb.content.define_item_action {
     id = "SEXTANT",
     name = ccb.content.text("Measure Sun altitude"),
 }

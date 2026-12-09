@@ -442,7 +442,7 @@ return function(E, H)
     EOC["EOC_TELEPORT_ITEM_APPORT_ITEM_QUALIFIES"] = function(ctx)
     services.messages.add(ctx:expand_text(services.translate("Select apport location.")), "neutral")
     if H.truthy((H.var_exists("context", nil, ctx, "teleporter_item_apport_location") and 1 or 0)) then
-        if (((function() local p = H.get_tripoint_var("context", nil, ctx, "teleporter_item_apport_location"); local fg = H.safe_id('json_flag', "WALL"); return p ~= nil and fg ~= nil and services.gameplay.environment.terrain_has_flag(p, fg) end)()) or ((function() local p = H.get_tripoint_var("context", nil, ctx, "teleporter_item_apport_location"); local fg = H.safe_id('json_flag', "DOOR"); return p ~= nil and fg ~= nil and services.gameplay.environment.terrain_has_flag(p, fg) end)())) then
+        if (((function() local p = H.get_tripoint_var("context", nil, ctx, "teleporter_item_apport_location"); local fg = H.safe_id('json_flag', "WALL"); return p ~= nil and fg ~= nil and services.gameplay.environment.terrain_has_flag(p, "WALL") end)()) or ((function() local p = H.get_tripoint_var("context", nil, ctx, "teleporter_item_apport_location"); local fg = H.safe_id('json_flag', "DOOR"); return p ~= nil and fg ~= nil and services.gameplay.environment.terrain_has_flag(p, "DOOR") end)())) then
             services.messages.add(ctx:expand_text(services.translate("You cannot apport an item inside a solid object.")), "bad")
         else
             do local _t, _p = H.npc(ctx), H.get_tripoint_var("context", nil, ctx, "teleporter_item_apport_location"); if _t and _p then local cs = H.creature_snap(_t); if cs then services.relocation.teleport_creature(_t, _p, nil) else services.relocation.teleport_item(_t, _p) end end end

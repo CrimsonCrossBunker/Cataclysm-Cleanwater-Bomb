@@ -154,7 +154,12 @@ void trap::load( const JsonObject &jo, std::string_view source )
     optional( jo, was_loaded, "trap_radius", trap_radius, 0 );
     // TODO: Is there a generic_factory version of this?
     if( jo.has_string( "action" ) ) {
-        act = trap_function_from_string( jo.get_string( "action" ) );
+        const std::string action_name = jo.get_string( "action" );
+        if( action_name == "eocs" ) {
+            jo.throw_error_at( "action",
+                               "Trap action \"eocs\" is retired; migrate to Lua Platform trap handler" );
+        }
+        act = trap_function_from_string( action_name );
     } else if( !was_loaded ) {
         jo.throw_error( "Missing mandatory member \"action\"" );
     }
@@ -192,10 +197,8 @@ void trap::load( const JsonObject &jo, std::string_view source )
         optional( jo, was_loaded, "spell_data", spell_data );
     }
     if( jo.has_member( "eocs" ) ) {
-        if( act.target_type() != trap_function_from_string( "eocs" ).target_type() ) {
-            jo.throw_error_at( "eocs", R"(Can't use "eocs" without specifying "action": "eocs")" );
-        }
-        static_cast<void>( jo.get_member( "eocs" ) );
+        jo.throw_error_at( "eocs",
+                           "Trap \"eocs\" is retired; migrate to Lua Platform trap handler" );
     }
     optional( jo, was_loaded, "trigger_weight", trigger_weight );
     optional( jo, was_loaded, "sound_threshold", sound_threshold );

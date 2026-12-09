@@ -7,7 +7,7 @@ local EOC = E.run
 local COND = E.cond
 EOC["EOC_MA_DEBUG_GETHIT"] = function(ctx)
     services.messages.add(ctx:expand_text(services.translate("The wound triggers your rare disease, Bleedalotitis - fortunately you have a lot of blood.")), "mixed")
-    do local _p, _g = (H.creature_snap(H.u(ctx)) or {}).position, H.safe_id('field', "fd_blood"); if _p and _g then services.gameplay.environment.add_field_area(_p, _g, { radius = math.floor(10), intensity = math.floor(1) }) end end
+    do local _p, _g = (H.creature_snap(H.u(ctx)) or {}).position, H.safe_id('field', "fd_blood"); if _p and _g then services.gameplay.environment.add_field_area(_p, "fd_blood", { radius = math.floor(10), intensity = math.floor(1) }) end end
     return true
 end
 ccb.runtime.handler("eoc:" .. "EOC_MA_DEBUG_GETHIT", function(payload)

@@ -74,17 +74,17 @@ end)
 ccb.runtime.handler("allow_march_lord_spring_xe_march_lord_create_grasses", function(attack)
     return snapshot(attack.attacker).outside
         and snapshot(attack.target).outside
-        and services.environment.terrain_has_flag(snapshot(attack.target).position, "DIGGABLE")
+        and services.gameplay.environment.terrain_has_flag(snapshot(attack.target).position, "DIGGABLE")
 end)
 
 ccb.runtime.handler("allow_march_lord_spring_xe_march_lord_summon_plants", function(attack)
     return snapshot(attack.target).outside
-        and services.environment.terrain_has_flag(snapshot(attack.target).position, "GRAZABLE")
+        and services.gameplay.environment.terrain_has_flag(snapshot(attack.target).position, "GRAZABLE")
 end)
 
 ccb.runtime.handler("allow_march_lord_spring_xe_spring_march_lord_viridian_cuirass", function(attack)
     return snapshot(attack.attacker).outside
-        and services.environment.terrain_has_flag(snapshot(attack.attacker).position, "GRAZABLE")
+        and services.gameplay.environment.terrain_has_flag(snapshot(attack.attacker).position, "GRAZABLE")
         and intensity(attack.attacker, "effect_monster_viridian_cuirass") == nil
 end)
 
@@ -94,7 +94,7 @@ end)
 
 ccb.runtime.handler("allow_triffid_greenseer_xe_greenseer_destroy_summon", function(attack)
     return snapshot(attack.target).outside
-        and services.environment.terrain_has_flag(snapshot(attack.target).position, "DIGGABLE")
+        and services.gameplay.environment.terrain_has_flag(snapshot(attack.target).position, "DIGGABLE")
         and species(attack.target, "SUMMONED_CREATURE")
 end)
 

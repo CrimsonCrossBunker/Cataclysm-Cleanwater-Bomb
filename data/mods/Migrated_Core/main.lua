@@ -11510,13 +11510,6 @@ content.replace(definition)
 end
 do
 local definition = content.ItemAction {
-    id = "effect_on_conditions",
-    name = "Activate",
-}
-content.replace(definition)
-end
-do
-local definition = content.ItemAction {
     id = "SEXTANT",
     name = "Measure Sun altitude",
 }

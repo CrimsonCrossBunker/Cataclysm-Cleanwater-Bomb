@@ -74,7 +74,7 @@ ccb.runtime.handler("w16b_mon_die_dda_1291fa508cc1", function(payload)
 end)
 ccb.runtime.handler("w16b_rev_dda_8cdff51a3b28", function(payload)
     local ctx = E.H.ctx_new(nil, nil, { pos = payload and payload.position or nil, corpse_damage = payload and payload.corpse_damage or 0 })
-    return (((function() local p = H.get_tripoint_var("context", nil, ctx, "loc"); local fg = H.safe_id('json_flag', "FUNGUS"); return p ~= nil and fg ~= nil and services.gameplay.environment.terrain_has_flag(p, fg) end)())) == true
+    return (((function() local p = H.get_tripoint_var("context", nil, ctx, "loc"); local fg = H.safe_id('json_flag', "FUNGUS"); return p ~= nil and fg ~= nil and services.gameplay.environment.terrain_has_flag(p, "FUNGUS") end)())) == true
 end)
 ccb.runtime.handler("w16b_mon_when_dda_64dd62fe7d65", function(payload)
     local ctx = E.H.ctx_new(payload and payload.attacker or nil, payload and payload.target or nil, {})

@@ -16,7 +16,7 @@ ccb.runtime.handler("w16b_comp_elevator_controls", function(payload)
             local p = E.H.get_tripoint_var("context", nil, ctx, "elevator_controls_start")
             if p then
                 local t = services.gameplay.environment.terrain_id(p)
-                if t and t.value == "t_central_elevator" then
+                if t == "t_central_elevator" then
                     E.H.run_eoc("EOC_elevator_state_check", ctx)
                     break
                 end

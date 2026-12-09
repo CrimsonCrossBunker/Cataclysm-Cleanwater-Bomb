@@ -84,7 +84,7 @@ ccb.runtime.handler("allow_lieutenant_shadow_ltnt_illuminate_you", function(atta
 end)
 
 ccb.runtime.handler("allow_lieutenant_shadow_ltnt_life_drain", function(attack)
-    return services.environment.terrain_has_flag(snapshot(attack.target).position, "PLOWABLE")
+    return services.gameplay.environment.terrain_has_flag(snapshot(attack.target).position, "PLOWABLE")
         and (attack.target.subtype == "avatar" or attack.target.subtype == "npc")
 end)
 

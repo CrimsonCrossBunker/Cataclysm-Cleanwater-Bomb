@@ -706,7 +706,7 @@ ccb.runtime.handler("dlg_p_dda_43c2f4328d3c", function(ctx)
 end)
 
 ccb.runtime.handler("dlg_p_dda_378775caa047", function(ctx)
-    return false
+    return (((H.char_snap(H.npc(ctx)) or {}).travel or {}).has_path == true)
 end)
 
 ccb.runtime.handler("dlg_p_dda_9dc70a1dd705", function(ctx)

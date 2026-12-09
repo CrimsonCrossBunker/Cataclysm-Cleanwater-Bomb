@@ -436,7 +436,7 @@ ccb.runtime.handler("w16b_sp_stat_xedra_evolved_efe4d63a8049", function(payload)
 end)
 ccb.runtime.handler("w16b_sp_cast_xedra_evolved_9406ffb9ec84", function(payload)
     local ctx = E.H.ctx_new(payload and payload.has_speaker and payload.speaker or nil, payload and payload.has_interlocutor and payload.interlocutor or nil, {})
-    return (((function() local s = H.char_snap(H.u(ctx)); local fg = H.safe_id('field', "fd_fire"); if not s or not s.creature or not fg then return false end; return services.gameplay.environment.field_exists(s.creature.position, fg, true) end)())) == true
+    return (((function() local s = H.char_snap(H.u(ctx)); local fg = H.safe_id('field', "fd_fire"); if not s or not s.creature or not fg then return false end; return services.gameplay.environment.field_exists(s.creature.position, "fd_fire", true) end)())) == true
 end)
 ccb.runtime.handler("w16b_sp_imp_xedra_evolved_e286a436a44b", function(payload)
     local ctx = E.H.ctx_new(payload and payload.caster or nil, payload and payload.target_creature or nil, { spell_level = payload and payload.level or 0 })
@@ -560,7 +560,7 @@ ccb.runtime.handler("w16b_sp_stat_xedra_evolved_6a1442c28c6a", function(payload)
 end)
 ccb.runtime.handler("w16b_sp_cast_xedra_evolved_f1848b59f389", function(payload)
     local ctx = E.H.ctx_new(payload and payload.has_speaker and payload.speaker or nil, payload and payload.has_interlocutor and payload.interlocutor or nil, {})
-    return ((((function() local s = H.creature_snap(H.u(ctx)); local fg = H.safe_id('json_flag', "PLOWABLE"); if not s or not s.position or not fg then return false end; return services.gameplay.environment.terrain_has_flag(s.position, fg) end)()) or ((function() local s = H.creature_snap(H.u(ctx)); local fg = H.safe_id('json_flag', "SHRUB"); if not s or not s.position or not fg then return false end; return services.gameplay.environment.terrain_has_flag(s.position, fg) end)()) or ((function() local s = H.creature_snap(H.u(ctx)); local fg = H.safe_id('json_flag', "YOUNG"); if not s or not s.position or not fg then return false end; return services.gameplay.environment.terrain_has_flag(s.position, fg) end)()))) == true
+    return ((((function() local s = H.creature_snap(H.u(ctx)); local fg = H.safe_id('json_flag', "PLOWABLE"); if not s or not s.position or not fg then return false end; return services.gameplay.environment.terrain_has_flag(s.position, "PLOWABLE") end)()) or ((function() local s = H.creature_snap(H.u(ctx)); local fg = H.safe_id('json_flag', "SHRUB"); if not s or not s.position or not fg then return false end; return services.gameplay.environment.terrain_has_flag(s.position, "SHRUB") end)()) or ((function() local s = H.creature_snap(H.u(ctx)); local fg = H.safe_id('json_flag', "YOUNG"); if not s or not s.position or not fg then return false end; return services.gameplay.environment.terrain_has_flag(s.position, "YOUNG") end)()))) == true
 end)
 ccb.runtime.handler("w16b_sp_imp_xedra_evolved_7c99ee4319a9", function(payload)
     local ctx = E.H.ctx_new(payload and payload.caster or nil, payload and payload.target_creature or nil, { spell_level = payload and payload.level or 0 })
@@ -568,7 +568,7 @@ ccb.runtime.handler("w16b_sp_imp_xedra_evolved_7c99ee4319a9", function(payload)
 end)
 ccb.runtime.handler("w16b_sp_targ_xedra_evolved_74e2b320b559", function(payload)
     local ctx = E.H.ctx_new(payload and payload.has_speaker and payload.speaker or nil, payload and payload.has_interlocutor and payload.interlocutor or nil, {})
-    return ((((function() local s = H.creature_snap(H.npc(ctx)); local fg = H.safe_id('json_flag', "DIGGABLE"); if not s or not s.position or not fg then return false end; return services.gameplay.environment.terrain_has_flag(s.position, fg) end)()) or ((function() local s = H.creature_snap(H.npc(ctx)); local fg = H.safe_id('json_flag', "YOUNG"); if not s or not s.position or not fg then return false end; return services.gameplay.environment.terrain_has_flag(s.position, fg) end)()) or ((function() local s = H.creature_snap(H.npc(ctx)); local fg = H.safe_id('json_flag', "SHRUB"); if not s or not s.position or not fg then return false end; return services.gameplay.environment.terrain_has_flag(s.position, fg) end)()))) == true
+    return ((((function() local s = H.creature_snap(H.npc(ctx)); local fg = H.safe_id('json_flag', "DIGGABLE"); if not s or not s.position or not fg then return false end; return services.gameplay.environment.terrain_has_flag(s.position, "DIGGABLE") end)()) or ((function() local s = H.creature_snap(H.npc(ctx)); local fg = H.safe_id('json_flag', "YOUNG"); if not s or not s.position or not fg then return false end; return services.gameplay.environment.terrain_has_flag(s.position, "YOUNG") end)()) or ((function() local s = H.creature_snap(H.npc(ctx)); local fg = H.safe_id('json_flag', "SHRUB"); if not s or not s.position or not fg then return false end; return services.gameplay.environment.terrain_has_flag(s.position, "SHRUB") end)()))) == true
 end)
 ccb.runtime.handler("w16b_sp_imp_xedra_evolved_94077641edaf", function(payload)
     local ctx = E.H.ctx_new(payload and payload.caster or nil, payload and payload.target_creature or nil, { spell_level = payload and payload.level or 0 })
@@ -1308,7 +1308,7 @@ ccb.runtime.handler("w16b_sp_imp_xedra_evolved_92227d901c7f", function(payload)
 end)
 ccb.runtime.handler("w16b_sp_cast_xedra_evolved_b33d767f4330", function(payload)
     local ctx = E.H.ctx_new(payload and payload.has_speaker and payload.speaker or nil, payload and payload.has_interlocutor and payload.interlocutor or nil, {})
-    return ((((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t and t.value == "t_dirt" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t and t.value == "t_dirtmound" end)()))) == true
+    return ((((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_dirt" end)()) or ((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_dirtmound" end)()))) == true
 end)
 ccb.runtime.handler("w16b_sp_imp_xedra_evolved_c561fffe8052", function(payload)
     local ctx = E.H.ctx_new(payload and payload.caster or nil, payload and payload.target_creature or nil, { spell_level = payload and payload.level or 0 })

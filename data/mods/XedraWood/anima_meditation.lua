@@ -51,7 +51,7 @@ content.add(content.ActivityType {
 ccb.runtime.handler("can_meditate_on_mountain", function(context)
     local creature = checked(services.creatures.snapshot(context.speaker))
     if creature.position.z <= -1 and not creature.outside then return true end
-    return rock[services.environment.terrain_id(creature.position)] == true
+    return rock[services.gameplay.environment.terrain_id(creature.position)] == true
 end)
 
 ccb.runtime.handler("start_mountain_meditation", function(impact)

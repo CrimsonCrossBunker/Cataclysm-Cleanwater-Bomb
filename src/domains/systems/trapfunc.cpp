@@ -330,13 +330,9 @@ bool caltrops_glass( map &here, const tripoint_bub_ms &p, Creature *c, item * )
     return true;
 }
 
-bool eocs( map &here, const tripoint_bub_ms &p, Creature *critter, item * )
+bool eocs( map &, const tripoint_bub_ms &, Creature *, item * )
 {
-    if( !critter ) {
-        return false;
-    }
-    here.remove_trap( p );
-    return true;
+    return false;
 }
 
 bool tripwire( map &here, const tripoint_bub_ms &p, Creature *c, item * )

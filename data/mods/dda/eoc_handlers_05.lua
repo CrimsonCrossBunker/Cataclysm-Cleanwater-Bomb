@@ -447,7 +447,7 @@ return function(E, H)
     end
     EOC["EOC_LS_earth_jaunt_extraction"] = function(ctx)
     if ((H.test_eoc("EOC_PORTAL_STORM_CONDITION_FLAG_DIMENSIONAL_ANCHOR", ctx))) then
-        if ((services.gameplay.environment.dimension() == "default") and (not (((function() local eg = H.safe_id('effect', "VITRIFYING"); local bpg = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if not H.u(ctx) or not eg then return false end; return services.effects.has(H.u(ctx), eg, bpg, nil).value == true end)()))) and (not (((function() local eg = H.safe_id('effect', "LIXA_unfolded_eff"); local bpg = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if not H.u(ctx) or not eg then return false end; return services.effects.has(H.u(ctx), eg, bpg, nil).value == true end)()))) and (not (((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t and t.value == "t_floor_warped" end)()))) and (not (H.char_at_om_location(H.u(ctx), "nether_glass"))) and (not (H.char_at_om_location(H.u(ctx), "nether_glass_deep"))) and (not (H.char_at_om_location(H.u(ctx), "microlab_portal_elevator_nether_glass")))) then
+        if ((services.gameplay.environment.dimension() == "default") and (not (((function() local eg = H.safe_id('effect', "VITRIFYING"); local bpg = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if not H.u(ctx) or not eg then return false end; return services.effects.has(H.u(ctx), eg, bpg, nil).value == true end)()))) and (not (((function() local eg = H.safe_id('effect', "LIXA_unfolded_eff"); local bpg = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if not H.u(ctx) or not eg then return false end; return services.effects.has(H.u(ctx), eg, bpg, nil).value == true end)()))) and (not (((function() local s = H.char_snap(H.u(ctx)); if not s or not s.creature then return false end; local t = services.gameplay.environment.terrain_id(s.creature.position); return t == "t_floor_warped" end)()))) and (not (H.char_at_om_location(H.u(ctx), "nether_glass"))) and (not (H.char_at_om_location(H.u(ctx), "nether_glass_deep"))) and (not (H.char_at_om_location(H.u(ctx), "microlab_portal_elevator_nether_glass")))) then
             ccb.presentation.notice(ctx:expand_text(services.translate("There is a tightening in your throat as the world folds in around you.")))
             do local _dr = services.relocation.travel_to_dimension("netherum_labyrinth_safehouse", { npc_travel_radius = math.floor(0), npc_travel_filter = "none" })
             end
@@ -557,9 +557,6 @@ return function(E, H)
         return true
     end
     return false
-    end
-    EOC["EOC_MOM_FIFTH_SUN_ON_SEEING_YRAX_APEIROHEDRON"] = function(ctx)
-    return true
     end
     EOC["EOC_YUGG_DEATH"] = function(ctx)
     H.eoc_loc_var(H.npc(ctx), ctx, "context", "death_loc", nil, nil, nil, nil, nil, false, true, {  }, {  })

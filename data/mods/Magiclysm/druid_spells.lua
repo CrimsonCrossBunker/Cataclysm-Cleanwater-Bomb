@@ -99,9 +99,9 @@ ccb.runtime.handler("can_commune_with_nature", function(context)
     local caster = checked(services.creatures.snapshot(context.speaker))
     if not caster.outside then return false end
     local position = caster.position
-    local natural = services.environment.terrain_has_flag(position, "SHRUB")
-        or services.environment.terrain_has_flag(position, "DIGGABLE")
-        or services.environment.terrain_has_flag(position, "YOUNG")
+    local natural = services.gameplay.environment.terrain_has_flag(position, "SHRUB")
+        or services.gameplay.environment.terrain_has_flag(position, "DIGGABLE")
+        or services.gameplay.environment.terrain_has_flag(position, "YOUNG")
     return natural and not services.overmap.matches_location_near(position:project_to("omt"), "road", 1)
 end)
 
@@ -312,7 +312,7 @@ end
 local function choose_terrain(center, flag, message, failure_message)
     local candidates = {}
     for _, tile in ipairs(nearby_tiles(center)) do
-        if services.environment.terrain_has_flag(tile.position, flag) then
+        if services.gameplay.environment.terrain_has_flag(tile.position, flag) then
             candidates[#candidates + 1] = tile.position
         end
     end
@@ -386,7 +386,7 @@ ccb.runtime.handler("druid_awaken_tree_impact", function(impact)
     local center = checked(services.creatures.snapshot(actor)).position
     for _, tile in ipairs(nearby_tiles(center)) do
         local position = tile.position
-        if services.environment.terrain_has_flag(position, "TREE") then
+        if services.gameplay.environment.terrain_has_flag(position, "TREE") then
             checked(services.world.transform_radius(position, 0, awaken_tree))
             local turns = (spell_level(actor, awaken_id) * 70 + 150) * proficiency.transformation_modifier(actor)
             checked(services.spawns.population(treant_type, position, {

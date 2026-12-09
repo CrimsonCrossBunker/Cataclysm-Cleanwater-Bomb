@@ -138,7 +138,7 @@ return function(E, H)
     EOC["EOC_DUST_SMOKE"] = function(ctx)
     if (((services.weather.current().weather and services.weather.current().weather.value) == "dust_storm")) then
         services.messages.add(ctx:expand_text(services.translate("Dust")), "bad")
-        do local _p, _g = (H.creature_snap(H.u(ctx)) or {}).position, H.safe_id('field', "fd_dust_storm"); if _p and _g then services.gameplay.environment.add_field_area(_p, _g, { radius = math.floor(150), intensity = math.floor(3) }) end end
+        do local _p, _g = (H.creature_snap(H.u(ctx)) or {}).position, H.safe_id('field', "fd_dust_storm"); if _p and _g then services.gameplay.environment.add_field_area(_p, "fd_dust_storm", { radius = math.floor(150), intensity = math.floor(3) }) end end
         return true
     end
     return false

@@ -726,7 +726,7 @@ return function(E, H)
     if (((H.char_vitamin(H.u(ctx), "vitamin_psionic_drain") >= 175) or (H.char_has_trait(H.u(ctx), "PSI_TORRENTIAL_CHANNELING_active") == 1))) then
         if services.random.native_probability((((((H.clamp_num(((H.char_vitamin(H.u(ctx), "vitamin_psionic_drain") - 200) * 1), 0, 25) + H.clamp_num(((H.char_vitamin(H.u(ctx), "vitamin_psionic_drain") - 225) * 2), 0, 375)) + H._jm_nether_attune_difficulty_scaler(ctx, H.var_num(H.u(ctx), "latest_channeled_power_difficulty"))) + 20) + H._jm_nether_attune_torrential_channeling_influence(ctx))), (1000)) then
             H.eoc_loc_var(H.u(ctx), ctx, "context", "loc", nil, nil, nil, { min_radius = math.floor(1), max_radius = math.floor(3) }, nil, false, true, {  }, {  })
-            do local _p, _g = H.get_tripoint_var("context", nil, ctx, "loc"), H.safe_id('field', "fd_tear_in_reality_temporary"); if _p and _g then services.gameplay.environment.add_field_area(_p, _g, { radius = math.floor(0), intensity = math.floor(3) }) end end
+            do local _p, _g = H.get_tripoint_var("context", nil, ctx, "loc"), H.safe_id('field', "fd_tear_in_reality_temporary"); if _p and _g then services.gameplay.environment.add_field_area(_p, "fd_tear_in_reality_temporary", { radius = math.floor(0), intensity = math.floor(3) }) end end
             services.messages.add(ctx:expand_text(services.translate("The nearby air cracks.")), "bad")
         end
         return true
@@ -773,7 +773,7 @@ return function(E, H)
     EOC["EOC_NETHER_EFFECT_CHECK_RIFT"] = function(ctx)
     if (((((function() local eg = H.safe_id('effect', "psi_nether_attention"); local bpg = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if not H.u(ctx) or not eg then return false end; return services.effects.has(H.u(ctx), eg, bpg, nil).value == true end)()) or ((function() local eg = H.safe_id('effect', "effect_nether_attunement_raiser"); local bpg = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if not H.u(ctx) or not eg then return false end; return services.effects.has(H.u(ctx), eg, bpg, nil).value == true end)())) and (H.char_vitamin(H.u(ctx), "vitamin_psionic_drain") >= 235))) then
         if services.random.native_probability(((((H.clamp_num((H.char_vitamin(H.u(ctx), "vitamin_psionic_drain") - 235), 0, 15) + H._jm_nether_attune_difficulty_scaler(ctx, H.var_num(H.u(ctx), "latest_channeled_power_difficulty"))) + 20) + H._jm_nether_attune_torrential_channeling_influence(ctx))), (1000)) then
-            do local _p, _g = (H.creature_snap(H.u(ctx)) or {}).position, H.safe_id('field', "fd_fatigue"); if _p and _g then services.gameplay.environment.add_field_area(_p, _g, { radius = math.floor(0), intensity = math.floor(3) }) end end
+            do local _p, _g = (H.creature_snap(H.u(ctx)) or {}).position, H.safe_id('field', "fd_fatigue"); if _p and _g then services.gameplay.environment.add_field_area(_p, "fd_fatigue", { radius = math.floor(0), intensity = math.floor(3) }) end end
             services.messages.add(ctx:expand_text(services.translate("The air around you twists and warps in on itself.")), "bad")
         end
         return true
