@@ -67,6 +67,9 @@ using namespace map_field_processing;
 void ccb::domains::maps::process_fields_in_submap( map &map_self,  submap *const current_submap,
                                     const tripoint_bub_sm &submap, scent_map &scents )
 {
+    if( current_submap == nullptr || current_submap->is_uniform() ) {
+        return;
+    }
     ccb::sim::WorldRuntime *const wr = map_self.world();
     cata_assert( wr != nullptr && wr->overmaps() != nullptr );
     overmapbuffer &omb = *wr->overmaps();

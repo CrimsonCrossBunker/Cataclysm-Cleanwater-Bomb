@@ -169,6 +169,11 @@ std::int64_t WorldRuntime::assign_item_uid() const noexcept
     return next_atomic_uid( next_item_uid_ );
 }
 
+void WorldRuntime::observe_item_uid( const std::int64_t uid ) const noexcept
+{
+    observe_atomic_uid( next_item_uid_, uid );
+}
+
 std::int64_t WorldRuntime::assign_monster_uid() const noexcept
 {
     return next_atomic_uid( next_monster_uid_ );

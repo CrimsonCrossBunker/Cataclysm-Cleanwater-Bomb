@@ -17,18 +17,32 @@
 #include "domains/systems/debug.h"
 #include "domains/systems/rng.h"
 #include "sim/session/viewport_presentation_port.h"
+#include "sim/world/opaque_sync.h"
 #include "domains/systems/string_formatter.h"
 #include "domains/systems/translations.h"
 
-static std::unordered_map<RGBColor, std::string> named_colors = {};
-static std::unordered_map<RGBColor, std::string> similar_name_cache = {};
+namespace
+{
+struct named_color_registry {
+    ccb::sim::OpaqueMutex mutex;
+    std::unordered_map<RGBColor, std::string> named_colors;
+    std::unordered_map<RGBColor, std::string> similar_name_cache;
+};
+
+named_color_registry &color_registry()
+{
+    static named_color_registry *const instance = new named_color_registry();
+    return *instance;
+}
+} // namespace
 
 std::vector<ccb::domains::registries::NamedColorNativeDefinition>
 ccb::domains::registries::named_color_registry_snapshot()
 {
+    ccb::sim::OpaqueLock lock( color_registry().mutex );
     std::vector<NamedColorNativeDefinition> result;
-    result.reserve( named_colors.size() );
-    for( const auto &[color, name] : named_colors ) {
+    result.reserve( color_registry().named_colors.size() );
+    for( const auto &[color, name] : color_registry().named_colors ) {
         result.push_back( { name, color.r, color.g, color.b, color.a } );
     }
     return result;
@@ -36,7 +50,8 @@ ccb::domains::registries::named_color_registry_snapshot()
 
 bool ccb::domains::registries::named_color_registry_contains( const std::string &name )
 {
-    return std::any_of( named_colors.begin(), named_colors.end(),
+    ccb::sim::OpaqueLock lock( color_registry().mutex );
+    return std::any_of( color_registry().named_colors.begin(), color_registry().named_colors.end(),
     [&name]( const auto & entry ) {
         return entry.second == name;
     } );
@@ -45,36 +60,40 @@ bool ccb::domains::registries::named_color_registry_contains( const std::string 
 bool ccb::domains::registries::named_color_registry_color_in_use(
     const NamedColorNativeDefinition &value, const std::string &except_name )
 {
-    const auto found = named_colors.find( RGBColor{
+    ccb::sim::OpaqueLock lock( color_registry().mutex );
+    const auto found = color_registry().named_colors.find( RGBColor{
         value.red, value.green, value.blue, value.alpha
     } );
-    return found != named_colors.end() && found->second != except_name;
+    return found != color_registry().named_colors.end() && found->second != except_name;
 }
 
 void ccb::domains::registries::named_color_registry_set(
     const NamedColorNativeDefinition &value )
 {
-    for( auto it = named_colors.begin(); it != named_colors.end(); ) {
+    ccb::sim::OpaqueLock lock( color_registry().mutex );
+    for( auto it = color_registry().named_colors.begin();
+         it != color_registry().named_colors.end(); ) {
         if( it->second == value.name ) {
-            it = named_colors.erase( it );
+            it = color_registry().named_colors.erase( it );
         } else {
             ++it;
         }
     }
-    named_colors.insert_or_assign(
+    color_registry().named_colors.insert_or_assign(
         RGBColor{ value.red, value.green, value.blue, value.alpha }, value.name );
-    similar_name_cache.clear();
+    color_registry().similar_name_cache.clear();
 }
 
 void ccb::domains::registries::named_color_registry_restore(
     const std::vector<NamedColorNativeDefinition> &snapshot )
 {
-    named_colors.clear();
+    ccb::sim::OpaqueLock lock( color_registry().mutex );
+    color_registry().named_colors.clear();
     for( const NamedColorNativeDefinition &value : snapshot ) {
-        named_colors.emplace(
+        color_registry().named_colors.emplace(
             RGBColor{ value.red, value.green, value.blue, value.alpha }, value.name );
     }
-    similar_name_cache.clear();
+    color_registry().similar_name_cache.clear();
 }
 
 void RGBColor::load_named_color( const JsonObject &jo, std::string_view )
@@ -83,14 +102,16 @@ void RGBColor::load_named_color( const JsonObject &jo, std::string_view )
     if( jo.has_member( "value" ) ) {
         RGBColor color;
         color.deserialize( jo.get_member( "value" ) );
-        named_colors.insert_or_assign( color, name );
+        ccb::sim::OpaqueLock lock( color_registry().mutex );
+        color_registry().named_colors.insert_or_assign( color, name );
     }
 }
 
 void RGBColor::unload_names()
 {
-    named_colors.clear();
-    similar_name_cache.clear();
+    ccb::sim::OpaqueLock lock( color_registry().mutex );
+    color_registry().named_colors.clear();
+    color_registry().similar_name_cache.clear();
 }
 
 static bool char_cmp_ignore_case( const char a, const char b )
@@ -102,64 +123,72 @@ static bool char_cmp_ignore_case( const char a, const char b )
 std::pair<RGBColor, std::string> RGBColor::random_named( std::string fuzzy_match,
         const ccb::sim::WorldRuntime *world )
 {
+    ccb::sim::OpaqueLock lock( color_registry().mutex );
     if( fuzzy_match.empty() ) {
-        return random_entry( world,  named_colors );
+        return random_entry( world, color_registry().named_colors );
     }
 
-    std::vector<decltype( named_colors )::value_type> candidates;
-    std::copy_if( named_colors.begin(), named_colors.end(), std::back_inserter( candidates ),
+    std::vector<decltype( color_registry().named_colors )::value_type> candidates;
+    std::copy_if( color_registry().named_colors.begin(), color_registry().named_colors.end(),
+                  std::back_inserter( candidates ),
     [&]( const std::pair<const RGBColor, std::string> &c ) {
         const std::string::const_iterator it = std::search( c.second.begin(), c.second.end(),
             fuzzy_match.begin(), fuzzy_match.end(), char_cmp_ignore_case );
         return it != c.second.end();
     } );
-    return random_entry( world,  candidates );
+    return random_entry( world, candidates );
 }
 
 std::unordered_map<RGBColor, std::string> RGBColor::get_all_named_colors()
 {
-    return named_colors;
+    ccb::sim::OpaqueLock lock( color_registry().mutex );
+    return color_registry().named_colors;
 }
 
 std::string RGBColor::friendly_name() const
 {
-    const std::unordered_map<RGBColor, std::string>::iterator it = named_colors.find( *this );
-    if( it != named_colors.end() ) {
-        return pgettext( "named_color", it->second.c_str() );
+    std::string exact_name;
+    std::string nearest_name;
+    {
+        ccb::sim::OpaqueLock lock( color_registry().mutex );
+        const auto it = color_registry().named_colors.find( *this );
+        if( it != color_registry().named_colors.end() ) {
+            exact_name = it->second;
+        } else {
+            const auto nearest = color_registry().similar_name_cache.find( *this );
+            if( nearest != color_registry().similar_name_cache.end() ) {
+                nearest_name = nearest->second;
+            } else if( !color_registry().named_colors.empty() ) {
+                // https://www.compuphase.com/cmetric.htm
+                const auto distFunc = []( const RGBColor & e1, const RGBColor & e2 ) {
+                    const uint32_t r_mean = ( static_cast<uint32_t>( e1.r ) + static_cast<uint32_t>( e2.r ) ) / 2;
+                    const uint32_t r = static_cast<uint32_t>( e1.r ) - static_cast<uint32_t>( e2.r );
+                    const uint32_t g = static_cast<uint32_t>( e1.g ) - static_cast<uint32_t>( e2.g );
+                    const uint32_t b = static_cast<uint32_t>( e1.b ) - static_cast<uint32_t>( e2.b );
+                    return std::sqrt( ( ( ( 512 + r_mean ) * r * r ) >> 8 )
+                                      + 4 * g * g
+                                      + ( ( ( 767 - r_mean ) * b * b ) >> 8 ) );
+                };
+                const auto min = std::min_element(
+                    color_registry().named_colors.begin(), color_registry().named_colors.end(),
+                [&]( const std::pair<const RGBColor, std::string> &a,
+                const std::pair<const RGBColor, std::string> &b ) {
+                    return distFunc( a.first, *this ) < distFunc( b.first, *this );
+                } );
+                // Cache the canonical name so changing language also updates cached matches.
+                nearest_name = min->second;
+                color_registry().similar_name_cache.emplace( *this, nearest_name );
+            }
+        }
     }
-
-    // https://www.compuphase.com/cmetric.htm
-    const auto distFunc = []( const RGBColor & e1, const RGBColor & e2 ) {
-        const uint32_t r_mean = ( static_cast<uint32_t>( e1.r ) + static_cast<uint32_t>( e2.r ) ) / 2;
-        const uint32_t r = static_cast<uint32_t>( e1.r ) - static_cast<uint32_t>( e2.r );
-        const uint32_t g = static_cast<uint32_t>( e1.g ) - static_cast<uint32_t>( e2.g );
-        const uint32_t b = static_cast<uint32_t>( e1.b ) - static_cast<uint32_t>( e2.b );
-        return std::sqrt( ( ( ( 512 + r_mean ) * r * r ) >> 8 )
-                          + 4 * g * g
-                          + ( ( ( 767 - r_mean ) * b * b ) >> 8 ) );
-    };
-
-    const std::unordered_map<RGBColor, std::string>::iterator nearest = similar_name_cache.find(
-            *this );
-    if( nearest != similar_name_cache.end() ) {
-        return string_format( _( "%s (Off-Brand)" ),
-                              pgettext( "named_color", nearest->second.c_str() ) );
+    if( !exact_name.empty() ) {
+        return pgettext( "named_color", exact_name.c_str() );
     }
-
-    if( named_colors.empty() ) {
+    if( nearest_name.empty() ) {
         return _( "Unknown color" );
     }
-
-    const std::unordered_map<RGBColor, std::string>::iterator min = std::min_element(
-            named_colors.begin(), named_colors.end(),
-            [&]( const std::pair<const RGBColor, std::string> &a,
-    const std::pair<const RGBColor, std::string> &b ) {
-        return distFunc( a.first, *this ) < distFunc( b.first, *this );
-    } );
-    // Cache the canonical name so changing language also updates cached matches.
-    similar_name_cache.emplace( *this, min->second );
     return string_format( _( "%s (Off-Brand)" ),
-                          pgettext( "named_color", min->second.c_str() ) );
+                          pgettext( "named_color", nearest_name.c_str() ) );
 }
 
 auto curses_color_to_RGB( const nc_color &color ) -> RGBColor
@@ -334,7 +363,7 @@ void RGBColor::deserialize( const JsonValue &jv )
 {
     if( jv.test_string() ) {
         const std::string str = jv.get_string();
-        const std::optional<RGBColor> col = try_parse( str );
+        const std::optional<RGBColor> col = try_parse( str, jv.world() );
         if( col.has_value() ) {
             *this = col.value();
         } else {
@@ -425,19 +454,20 @@ std::string RGBColor::to_hex() const
     return string_format( "#%02x%02x%02x%02x", r, g, b, a );
 }
 
-RGBColor RGBColor::from_hex( const std::string &str )
+RGBColor RGBColor::from_hex( const std::string &str, const ccb::sim::WorldRuntime *const world )
 {
-    return try_parse( str ).value_or( RGBColor{} );
+    return try_parse( str, world ).value_or( RGBColor{} );
 }
 
-std::optional<RGBColor> RGBColor::try_parse( const std::string &str )
+std::optional<RGBColor> RGBColor::try_parse( const std::string &str,
+        const ccb::sim::WorldRuntime *const world )
 {
     if( !str.empty() && str.front() == '#' ) {
         return rgb_from_hex_string( str );
     }
 
     if( !str.empty() && str.front() == '!' ) {
-        return random_named( str.substr( 1 ) ).first;
+        return random_named( str.substr( 1 ), world ).first;
     }
 
     const color_manager &cm = get_all_colors();
@@ -446,7 +476,8 @@ std::optional<RGBColor> RGBColor::try_parse( const std::string &str )
         return curses_color_to_RGB( cm.get( nc_id ) );
     }
 
-    for( const std::pair<const RGBColor, std::string> &entry : named_colors ) {
+    ccb::sim::OpaqueLock lock( color_registry().mutex );
+    for( const std::pair<const RGBColor, std::string> &entry : color_registry().named_colors ) {
         if( str.size() == entry.second.size() &&
             std::equal( str.begin(), str.end(), entry.second.begin(), char_cmp_ignore_case ) ) {
             return entry.first;

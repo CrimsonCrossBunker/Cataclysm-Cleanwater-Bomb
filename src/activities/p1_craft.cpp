@@ -169,6 +169,7 @@ void craft_activity_actor::deliver_owned_results( Character &who,
         if( !lifetime || who.mind().activity.identity_generation() != identity ) {
             return;
         }
+        craft_item = workpiece;
         if( !workpiece ) {
             who.cancel_activity();
         } else if( ready ) {
@@ -218,23 +219,18 @@ void craft_activity_actor::deliver_owned_results( Character &who,
 bool craft_activity_actor::check_if_craft_okay( item_location &craft_item, Character &crafter )
 {
     item *craft = craft_item.get_item();
-
-    // item_location::get_item() will return nullptr if the item is lost
     if( !craft || square_dist( craft_item.pos_abs(), crafter.pos_abs() ) > 1 ) {
         crafter.add_msg_player_or_npc(
             _( "You no longer have the in progress craft in your possession.  "
-               "You stop crafting.  "
-               "Reactivate the in progress craft to continue crafting." ),
+               "You stop crafting.  Reactivate the in progress craft to continue crafting." ),
             _( "<npcname> no longer has the in progress craft in their possession.  "
                "<npcname> stops crafting." ) );
         return false;
     }
-
     if( !craft->is_craft() ) {
         debugmsg( "ACT_CRAFT target '%s' is not a craft.  Aborting ACT_CRAFT.", craft->tname() );
         return false;
     }
-
     if( server_owned ) {
         return prepare_owned_turn( crafter );
     }
@@ -244,7 +240,7 @@ bool craft_activity_actor::check_if_craft_okay( item_location &craft_item, Chara
     if( !cached_continuation_requirements ) {
         cached_continuation_requirements = ccb::domains::items::get_continue_reqs( *(craft) );
     }
-    return ccb::domains::character::can_continue_craft( crafter,  *craft, *cached_continuation_requirements );
+    return ccb::domains::character::can_continue_craft( crafter, *craft, *cached_continuation_requirements );
 }
 
 void craft_activity_actor::start( player_activity &act, Character &crafter )
@@ -279,19 +275,13 @@ void migrate_legacy_craft_step_progress( item &craft, const recipe &rec, Charact
         return;
     }
     const crafting_cost_context migration_ctx{
-        ccb::domains::character::book_bonuses_nearby( crafter ),
-        compute_tool_speeds( rec, crafter )
-    };
-    const double migration_base = std::max(
-                                      1.0,
-                                      static_cast<double>( rec.batch_time(
-                                              crafter, ccb::domains::items::get_making_batch_size( craft ),
-                                              1.0f, 0, migration_ctx ) ) );
+        ccb::domains::character::book_bonuses_nearby( crafter ), compute_tool_speeds( rec, crafter ) };
+    const double migration_base = std::max( 1.0, static_cast<double>( rec.batch_time(
+        crafter, ccb::domains::items::get_making_batch_size( craft ), 1.0f, 0, migration_ctx ) ) );
     double accumulated = craft.item_counter * migration_base / 10000000.0;
     for( size_t i = 0; i < rec.steps().size(); ++i ) {
         const double budget = rec.step_budget_moves(
-                                  crafter, i, ccb::domains::items::get_making_batch_size( craft ),
-                                  migration_ctx );
+            crafter, i, ccb::domains::items::get_making_batch_size( craft ), migration_ctx );
         if( accumulated < budget || i == rec.steps().size() - 1 ) {
             ccb::domains::items::set_current_step( craft, static_cast<int>( i ) );
             ccb::domains::items::set_step_progress( craft, accumulated );
@@ -438,7 +428,7 @@ bool commit_craft_turn_transaction(
         if( craft.item_counter >= 10000000 ) {
             const int closing_step = rec.has_steps() ? static_cast<int>( rec.steps().size() ) - 1 : 0;
             if( !ccb::domains::character::verify_step_tools(
-                    crafter, craft, closing_step, crafter.pos_bub(), pickup_range, /*pin_to_map=*/false ) ) {
+                    crafter, craft, closing_step, crafter.pos_bub(), pickup_range, false ) ) {
                 return false;
             }
         }
@@ -451,19 +441,14 @@ bool commit_craft_turn_transaction(
     } );
 
     tx.add_commit_step( "precheck_character_resources", [&]() {
-        return ccb::domains::character::craft_consume_character_resources(
-                   crafter, craft, craft.item_counter, false );
+        return ccb::domains::character::craft_consume_character_resources( crafter, craft, craft.item_counter, false );
     }, nullptr );
-
     tx.add_commit_step( "consume_step_tools", [&]() {
         return ccb::domains::character::craft_consume_step_tools( crafter, craft, &cost_ctx );
     }, nullptr );
-
     tx.add_commit_step( "debit_character_resources", [&]() {
-        return ccb::domains::character::craft_consume_character_resources(
-                   crafter, craft, craft.item_counter );
+        return ccb::domains::character::craft_consume_character_resources( crafter, craft, craft.item_counter );
     }, nullptr );
-
     return tx.commit().ok;
 }
 
@@ -475,10 +460,10 @@ bool handle_practice_stop_choice( Character &crafter, bool &pending_flag )
         crafter.cancel_activity();
         return true;
     }
-    const ccb::protocol::ChoiceSpec spec = ccb::protocol::ChoiceSpec::confirm(
-        "activity::stop_practicing", _( "Your proficiency has increased.  Stop practicing?" ) );
     const std::optional<ccb::protocol::ChoiceAnswer> ans =
-        ccb::sim::ChoiceSession::consume_active( crafter.world(), spec );
+        ccb::sim::ChoiceSession::consume_active( crafter.world(),
+            ccb::protocol::ChoiceSpec::confirm(
+                "activity::stop_practicing", _( "Your proficiency has increased.  Stop practicing?" ) ) );
     ccb::sim::ChoiceSession *const session = ccb::sim::active_choice_session( crafter.world() );
     if( !ans && session != nullptr && session->has_pending_choice() ) {
         pending_flag = true;
@@ -494,7 +479,8 @@ bool handle_practice_stop_choice( Character &crafter, bool &pending_flag )
 
 void complete_local_craft_turn(
     Character &crafter, item_location &craft_item, item &craft, const recipe &rec,
-    const std::optional<tripoint_bub_ms> &location, bool &is_long )
+    const std::optional<tripoint_bub_ms> &location, bool &is_long,
+    bool &pending_keep_practicing_query )
 {
     if( rec.is_practice() && !is_long && ccb::domains::items::get_making_batch_size( craft ) == 1 &&
         crafter.world() != nullptr && &crafter == crafter.world()->primary_character() ) {
@@ -503,27 +489,71 @@ void complete_local_craft_turn(
                 "activity::keep_practicing", _( "Keep practicing until proficiency increases?" ) ) );
         ccb::sim::ChoiceSession *const session = ccb::sim::active_choice_session( crafter.world() );
         if( !ans && session != nullptr && session->has_pending_choice() ) {
+            pending_keep_practicing_query = true;
             return;
         }
+        pending_keep_practicing_query = false;
         if( ans && ans->confirmed && !ans->cancelled ) {
             is_long = true;
             *( crafter.inventory_state().last_craft ) = craft_command(
                 &ccb::domains::items::get_making( craft ), 1, is_long, &crafter, location );
         }
     }
+    pending_keep_practicing_query = false;
     item craft_copy = craft;
     craft_item.remove_item();
     const bool will_continue = is_long;
     crafter.cancel_activity();
     ccb::domains::character::complete_craft( crafter, craft_copy, location );
-    if( will_continue &&
-        ccb::domains::character::making_would_work(
+    if( will_continue && ccb::domains::character::making_would_work(
             crafter, crafter.inventory_state().lastrecipe,
             ccb::domains::items::get_making_batch_size( craft_copy ) ) ) {
         crafter.inventory_state().last_craft->execute( location );
     }
 }
 
+std::optional<tripoint_bub_ms> resolve_craft_location( const item_location &craft_item, const map &here )
+{
+    return craft_item.where() == item_location::type::character
+           ? std::optional<tripoint_bub_ms>() : std::optional<tripoint_bub_ms>( craft_item.pos_bub( here ) );
+}
+
+float update_craft_timing_cache(
+    Character &crafter, const item &craft, const recipe &rec,
+    const std::optional<tripoint_bub_ms> &location,
+    bool &use_cached_workbench_multiplier, float &cached_workbench_multiplier,
+    bool &cost_ctx_ready, crafting_cost_context &cached_cost_ctx,
+    float &cached_crafting_speed, int &cached_assistants,
+    double &cached_base_total_moves, double &cached_cur_total_moves )
+{
+    if( !use_cached_workbench_multiplier ) {
+        cached_workbench_multiplier = ccb::domains::character::workbench_crafting_speed_multiplier(
+                                          crafter, craft, location );
+        use_cached_workbench_multiplier = true;
+    }
+    const float crafting_speed = ccb::domains::character::crafting_speed_multiplier(
+                                     crafter, craft, location,
+                                     use_cached_workbench_multiplier, cached_workbench_multiplier );
+    if( crafting_speed <= 0.0f ) {
+        return crafting_speed;
+    }
+    const int assistants = ccb::domains::character::available_assistant_count( crafter, rec );
+    if( !cost_ctx_ready ) {
+        cached_cost_ctx = { ccb::domains::character::book_bonuses_nearby( crafter ),
+                            compute_tool_speeds( rec, crafter ) };
+        cost_ctx_ready = true;
+    }
+    if( cached_crafting_speed != crafting_speed || cached_assistants != assistants ) {
+        cached_crafting_speed = crafting_speed;
+        cached_assistants = assistants;
+        const int batch_sz = ccb::domains::items::get_making_batch_size( craft );
+        cached_base_total_moves = std::max<int64_t>(
+            1, rec.batch_time( crafter, batch_sz, 1.0f, 0, cached_cost_ctx ) );
+        cached_cur_total_moves = std::max<int64_t>(
+            1, rec.batch_time( crafter, batch_sz, crafting_speed, assistants, cached_cost_ctx ) );
+    }
+    return crafting_speed;
+}
 } // namespace
 
 void craft_activity_actor::do_turn( player_activity &act, Character &crafter )
@@ -561,9 +591,13 @@ void craft_activity_actor::do_turn( player_activity &act, Character &crafter )
     }
 
     item &craft = *craft_item.get_item();
-    const std::optional<tripoint_bub_ms> location = craft_item.where() == item_location::type::character
-        ? std::optional<tripoint_bub_ms>() : std::optional<tripoint_bub_ms>( craft_item.pos_bub( here ) );
+    const std::optional<tripoint_bub_ms> location = resolve_craft_location( craft_item, here );
     const recipe &rec = ccb::domains::items::get_making( craft );
+    if( pending_keep_practicing_query_ ) {
+        complete_local_craft_turn( crafter, craft_item, craft, rec, location, is_long,
+                                   pending_keep_practicing_query_ );
+        return;
+    }
 
     migrate_legacy_craft_step_progress( craft, rec, crafter );
     mode_ = derive_craft_mode( craft, rec );
@@ -571,34 +605,15 @@ void craft_activity_actor::do_turn( player_activity &act, Character &crafter )
         return;
     }
 
-    if( !use_cached_workbench_multiplier ) {
-        cached_workbench_multiplier = ccb::domains::character::workbench_crafting_speed_multiplier(
-                                          crafter, craft, location );
-        use_cached_workbench_multiplier = true;
-    }
-    const float crafting_speed = ccb::domains::character::crafting_speed_multiplier(
-                                     crafter, craft, location,
-                                     use_cached_workbench_multiplier, cached_workbench_multiplier );
-    const int assistants = ccb::domains::character::available_assistant_count( crafter, rec );
+    const float crafting_speed = update_craft_timing_cache(
+        crafter, craft, rec, location, use_cached_workbench_multiplier,
+        cached_workbench_multiplier, cost_ctx_ready, cached_cost_ctx,
+        cached_crafting_speed, cached_assistants, cached_base_total_moves,
+        cached_cur_total_moves );
     if( crafting_speed <= 0.0f ) {
         craft.erase_var( "crafter" );
         crafter.cancel_activity();
         return;
-    }
-
-    if( !cost_ctx_ready ) {
-        cached_cost_ctx = { ccb::domains::character::book_bonuses_nearby( crafter ),
-                            compute_tool_speeds( rec, crafter ) };
-        cost_ctx_ready = true;
-    }
-    if( cached_crafting_speed != crafting_speed || cached_assistants != assistants ) {
-        cached_crafting_speed = crafting_speed;
-        cached_assistants = assistants;
-        const int batch_sz = ccb::domains::items::get_making_batch_size( craft );
-        cached_base_total_moves = std::max<int64_t>(
-            1, rec.batch_time( crafter, batch_sz, 1.0f, 0, cached_cost_ctx ) );
-        cached_cur_total_moves = std::max<int64_t>(
-            1, rec.batch_time( crafter, batch_sz, crafting_speed, assistants, cached_cost_ctx ) );
     }
 
     const int spent_moves = crafter.get_moves() *
@@ -630,7 +645,8 @@ void craft_activity_actor::do_turn( player_activity &act, Character &crafter )
             deliver_owned_results( crafter );
             return;
         }
-        complete_local_craft_turn( crafter, craft_item, craft, rec, location, is_long );
+        complete_local_craft_turn( crafter, craft_item, craft, rec, location, is_long,
+                                   pending_keep_practicing_query_ );
         return;
     }
 
@@ -655,7 +671,7 @@ void craft_activity_actor::check_failure( Character &crafter )
     cached_continuation_requirements.reset();
     const safe_reference<Creature> lifetime = crafter.get_safe_reference();
     // The local continuation prompt may cancel and destroy this actor.
-    const bool destroy = ccb::domains::items::handle_craft_failure( *(target),  crafter, !server_owned );
+    const bool destroy = ccb::domains::items::handle_craft_failure( *(target), crafter, !server_owned );
     if( lifetime && destroy && target ) {
         crafter.add_msg_player_or_npc( _( "There is nothing left of the %s to craft from." ),
                                        _( "There is nothing left of the %s <npcname> was crafting." ), target->tname() );
@@ -666,13 +682,12 @@ void craft_activity_actor::check_failure( Character &crafter )
 
 void craft_activity_actor::finish( player_activity &act, Character & )
 {
-    if( view_only || server_owned ) {
-        return;
+    if( !view_only && !server_owned ) {
+        act.set_to_null();
     }
-    act.set_to_null();
 }
 
-void craft_activity_actor::canceled( player_activity &/*act*/, Character &who )
+void craft_activity_actor::canceled( player_activity &, Character &who )
 {
     if( view_only ) {
         if( who.world() != nullptr && who.world()->mp_hooks() != nullptr ) {
@@ -681,12 +696,10 @@ void craft_activity_actor::canceled( player_activity &/*act*/, Character &who )
         return;
     }
     item *craft = craft_item.get_item();
-    // item_location::get_item() will return nullptr if the item is lost
     if( !craft ) {
         return;
     }
     const recipe item_recipe = ccb::domains::items::get_making( *(craft) );
-    // recipe items with no components and results/result_eocs can be safely removed
     if( ccb::domains::items::get_craft_results( *(craft) ).stage == craft_completion_stage::not_started &&
         item_recipe.result() == itype_id::NULL_ID() && item_recipe.result_eocs.empty() &&
         craft->components.empty() ) {
@@ -701,17 +714,14 @@ std::string craft_activity_actor::get_progress_message( const player_activity &,
         return view_progress;
     }
     if( !craft_item ) {
-        //We have somehow lost the craft item.  This will be handled in do_turn in the check_if_craft_is_ok call.
         return "";
     }
     const item *it = craft_item.get_item();
     const recipe &making = ccb::domains::items::get_making( *(it) );
     if( making.has_steps() ) {
-        int step_idx = ccb::domains::items::get_current_step( *(it) );
-        step_idx = std::clamp( step_idx, 0,
-                               static_cast<int>( making.steps().size() ) - 1 );
-        const recipe_step &step = making.steps()[step_idx];
-        return string_format( "%s - %s", it->tname(), step.name.translated() );
+        const int step_idx = std::clamp( ccb::domains::items::get_current_step( *(it) ), 0,
+                                         static_cast<int>( making.steps().size() ) - 1 );
+        return string_format( "%s - %s", it->tname(), making.steps()[step_idx].name.translated() );
     }
     return it->tname();
 }
@@ -719,13 +729,11 @@ std::string craft_activity_actor::get_progress_message( const player_activity &,
 float craft_activity_actor::exertion_level() const
 {
     if( craft_item ) {
-        const item *it = craft_item.get_item();
-        if( it ) {
+        if( const item *it = craft_item.get_item() ) {
             const recipe &rec = ccb::domains::items::get_making( *(it) );
             if( rec.has_steps() ) {
-                int step = ccb::domains::items::get_current_step( *(it) );
-                step = std::clamp( step, 0,
-                                   static_cast<int>( rec.steps().size() ) - 1 );
+                const int step = std::clamp( ccb::domains::items::get_current_step( *(it) ), 0,
+                                             static_cast<int>( rec.steps().size() ) - 1 );
                 return rec.steps()[step].exertion;
             }
         }
@@ -736,7 +744,6 @@ float craft_activity_actor::exertion_level() const
 void craft_activity_actor::serialize( JsonOut &jsout ) const
 {
     jsout.start_object();
-
     jsout.member( "craft_loc", craft_item );
     jsout.member( "long", is_long );
     jsout.member( "activity_override", activity_override );
@@ -754,16 +761,13 @@ void craft_activity_actor::serialize( JsonOut &jsout ) const
     if( mode_ == mode::waiting ) {
         jsout.member( "mode", "waiting" );
     }
-
     jsout.end_object();
 }
 
 std::unique_ptr<activity_actor> craft_activity_actor::deserialize( JsonValue &jsin )
 {
     JsonObject data = jsin.get_object();
-
     craft_activity_actor actor = craft_activity_actor();
-
     data.read( "craft_loc", actor.craft_item );
     data.read( "long", actor.is_long );
     data.read( "activity_override", actor.activity_override );
@@ -782,7 +786,6 @@ std::unique_ptr<activity_actor> craft_activity_actor::deserialize( JsonValue &js
     if( data.read( "mode", mode_str ) && mode_str == "waiting" ) {
         actor.mode_ = mode::waiting;
     }
-
     return actor.clone();
 }
 

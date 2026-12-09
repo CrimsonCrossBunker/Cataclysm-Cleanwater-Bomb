@@ -205,7 +205,8 @@ class runtime : public std::enable_shared_from_this<runtime>
         std::optional<game_handle> callback_character;
         script_persistent_state world_state;
         std::vector<persistent_task> tasks;
-        std::uint64_t next_task_id = 1;
+        std::uint64_t next_world_task_id = 1;
+        std::uint64_t next_character_task_id = 1;
         bool task_migration_active = false;
         std::mt19937_64 random_engine;
         int callback_depth = 0;
@@ -491,7 +492,7 @@ std::string invoke_ordered_dialogue_line(
     ::dialogue &dialogue );
 
 void start_runtime_event_bridge( ccb::sim::WorldRuntime *world );
-void stop_runtime_event_bridge();
+void stop_runtime_event_bridge( ccb::sim::WorldRuntime *world = nullptr );
 void clear_orphan_runtime_records();
 
 void install_runtime_callback_api( const std::shared_ptr<runtime> &value,

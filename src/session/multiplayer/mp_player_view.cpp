@@ -202,6 +202,7 @@ void apply_player_view( ccb::sim::WorldRuntime &rt, const JsonObject &message, p
         hp.allow_omitted_members();
         const bodypart_str_id part( hp.get_string( "part" ) );
         if( part.is_valid() && actor->has_part( part.id() ) ) {
+            actor->set_part_hp_max( part.id(), hp.get_int( "maximum" ) );
             actor->set_part_hp_cur( part.id(), hp.get_int( "current" ) );
         }
         observation.partner_hp_cur += hp.get_int( "current" );
@@ -304,6 +305,89 @@ void remove_npc_view( ccb::sim::WorldRuntime &rt, npc_view &view )
     view.host_id = character_id();
 }
 
+namespace
+{
+
+npc *ensure_npc_view_actor(
+    ccb::sim::WorldRuntime &rt, map &here, npc_view &view, const character_id &host_id,
+    const tripoint_abs_ms &position, const bool in_vehicle, bool &created )
+{
+    npc *actor = view.actor.retained( *rt.npc_lifetimes() );
+    if( !actor ) {
+        auto fresh = make_shared_fast<npc>();
+        fresh->bind_world( &rt );
+        fresh->normalize();
+        character_id local_id = host_id;
+        if( !local_id.is_valid() ||
+            ( rt.primary_avatar() != nullptr && local_id == rt.u().getID() ) ||
+            ( rt.creatures() != nullptr && rt.creatures()->find_npc( local_id ) != nullptr ) ||
+            ( rt.overmaps() != nullptr && rt.overmaps()->find_npc( local_id ) != nullptr ) ) {
+            local_id = ccb::domains::game::assign_npc_id( rt );
+        } else {
+            ccb::domains::game::observe_npc_id( rt, local_id );
+        }
+        ccb::domains::character::setID( *fresh, local_id );
+        fresh->set_value( "mp_npc_replica", std::string( "1" ) );
+        fresh->set_value( "mp_host_npc_id", std::to_string( host_id.get_value() ) );
+        fresh->spawn_at_precise( position );
+        view.actor.bind_view( *fresh, *rt.npc_lifetimes() );
+        view.host_id = host_id;
+        created = true;
+        rt.overmaps()->insert_npc( fresh );
+        ccb::domains::game::load_npcs( rt );
+        actor = fresh.get();
+    } else if( here.inbounds( position ) &&
+               ( rt.creatures() == nullptr || !rt.creatures()->shared_from( *actor ) ) ) {
+        actor->spawn_at_precise( position );
+        ccb::domains::game::load_npcs( rt );
+    }
+    if( rt.creatures() != nullptr && rt.creatures()->shared_from( *actor ) &&
+        here.inbounds( position ) ) {
+        if( actor->body_state().in_vehicle &&
+            here.veh_at( actor->pos_bub() ).part_with_feature( "BOARDABLE", true ) ) {
+            ccb::domains::maps::unboard_vehicle( here, actor->pos_bub() );
+        }
+        actor->setpos( here, here.get_bub( position ) );
+        if( in_vehicle &&
+            here.veh_at( actor->pos_bub() ).part_with_feature( "BOARDABLE", true ) ) {
+            ccb::domains::maps::board_vehicle( here, actor->pos_bub(), actor );
+        }
+    } else {
+        actor->spawn_at_precise( position );
+    }
+    return actor;
+}
+
+void apply_npc_view_appearance( npc &actor, const JsonObject &appearance )
+{
+    appearance.allow_omitted_members();
+    actor.identity().male = appearance.get_bool( "male" );
+    const std::vector<trait_id> previous = actor.get_mutations();
+    for( const trait_id &trait : previous ) {
+        actor.unset_mutation( trait );
+    }
+    for( const JsonObject mutation : appearance.get_array( "mutations" ) ) {
+        mutation.allow_omitted_members();
+        const trait_id id( mutation.get_string( "id" ) );
+        const std::string variant = mutation.get_string( "variant" );
+        if( id.is_valid() ) {
+            actor.set_mutation( id, variant.empty() ? nullptr : id.obj().variant( variant ) );
+        }
+    }
+    ccb::domains::character::load_carried_items( actor, appearance.get_object( "carried" ) );
+    if( appearance.has_object( "personality" ) ) {
+        actor.personality.deserialize( appearance.get_object( "personality" ) );
+    }
+    if( appearance.has_object( "rules" ) ) {
+        actor.rules.deserialize( appearance.get_object( "rules" ) );
+    }
+    if( appearance.has_object( "chatbin" ) ) {
+        actor.chatbin.deserialize( appearance.get_object( "chatbin" ) );
+    }
+}
+
+} // namespace
+
 void apply_npc_view( ccb::sim::WorldRuntime &rt, const JsonObject &message, npc_view &view )
 {
     message.bind_world( &rt );
@@ -327,53 +411,12 @@ void apply_npc_view( ccb::sim::WorldRuntime &rt, const JsonObject &message, npc_
             remove_npc_view( rt, view );
         }
     } );
-    npc *actor = view.actor.retained( *rt.npc_lifetimes() );
-    if( !actor ) {
-        auto fresh = make_shared_fast<npc>();
-        fresh->bind_world( &rt );
-        fresh->normalize();
-        character_id local_id = host_id;
-        if( !local_id.is_valid() ||
-            ( rt.primary_avatar() != nullptr && local_id == rt.u().getID() ) ||
-            ( rt.creatures() != nullptr && rt.creatures()->find_npc( local_id ) != nullptr ) ||
-            ( rt.overmaps() != nullptr && rt.overmaps()->find_npc( local_id ) != nullptr ) ) {
-            local_id = ccb::domains::game::assign_npc_id( rt );
-        } else {
-            ccb::domains::game::observe_npc_id( rt, local_id );
-        }
-        ccb::domains::character::setID( *( fresh ), local_id );
-        fresh->set_value( "mp_npc_replica", std::string( "1" ) );
-        fresh->set_value( "mp_host_npc_id", std::to_string( host_id.get_value() ) );
-        fresh->spawn_at_precise( position );
-        view.actor.bind_view( *fresh, *rt.npc_lifetimes() );
-        view.host_id = host_id;
-        created = true;
-        rt.overmaps()->insert_npc( fresh );
-        ccb::domains::game::load_npcs( rt );
-        actor = fresh.get();
-    }
+    npc *const actor = ensure_npc_view_actor(
+                           rt, here, view, host_id, position, message.get_bool( "in_vehicle" ), created );
     actor->set_value( "mp_npc_replica", std::string( "1" ) );
     actor->set_value( "mp_host_npc_id", std::to_string( host_id.get_value() ) );
     view.host_id = host_id;
     actor->identity().name = message.get_string( "name" );
-    if( here.inbounds( position ) &&
-        ( rt.creatures() == nullptr || !rt.creatures()->shared_from( *actor ) ) ) {
-        actor->spawn_at_precise( position );
-        ccb::domains::game::load_npcs( rt );
-    }
-    if( rt.creatures() != nullptr && rt.creatures()->shared_from( *actor ) &&
-        here.inbounds( position ) ) {
-        if( actor->body_state().in_vehicle && here.veh_at( actor->pos_bub() ).part_with_feature( "BOARDABLE", true ) ) {
-            ccb::domains::maps::unboard_vehicle( here,  actor->pos_bub() );
-        }
-        actor->setpos( here, here.get_bub( position ) );
-        if( message.get_bool( "in_vehicle" ) &&
-            here.veh_at( actor->pos_bub() ).part_with_feature( "BOARDABLE", true ) ) {
-            ccb::domains::maps::board_vehicle( here,  actor->pos_bub(), actor );
-        }
-    } else {
-        actor->spawn_at_precise( position );
-    }
     actor->body_state().controlling_vehicle = message.get_bool( "controlling_vehicle" );
     actor->facing = message.get_bool( "facing_left" ) ? FacingDirection::LEFT : FacingDirection::RIGHT;
     const move_mode_id mode( message.get_string( "move_mode" ) );
@@ -397,38 +440,13 @@ void apply_npc_view( ccb::sim::WorldRuntime &rt, const JsonObject &message, npc_
         actor->set_fac( fac_id );
     }
     if( message.has_object( "op_of_u" ) ) {
-        const JsonObject op = message.get_object( "op_of_u" );
-        actor->op_of_u.deserialize( op );
+        actor->op_of_u.deserialize( message.get_object( "op_of_u" ) );
         if( rt.primary_avatar() != nullptr ) {
             actor->opinion_of( rt.u().getID() ) = actor->op_of_u;
         }
     }
     if( message.has_object( "appearance" ) ) {
-        const JsonObject appearance = message.get_object( "appearance" );
-        appearance.allow_omitted_members();
-        actor->identity().male = appearance.get_bool( "male" );
-        const std::vector<trait_id> previous = actor->get_mutations();
-        for( const trait_id &trait : previous ) {
-            actor->unset_mutation( trait );
-        }
-        for( const JsonObject mutation : appearance.get_array( "mutations" ) ) {
-            mutation.allow_omitted_members();
-            const trait_id id( mutation.get_string( "id" ) );
-            const std::string variant = mutation.get_string( "variant" );
-            if( id.is_valid() ) {
-                actor->set_mutation( id, variant.empty() ? nullptr : id.obj().variant( variant ) );
-            }
-        }
-        ccb::domains::character::load_carried_items( *(actor),  appearance.get_object( "carried" ) );
-        if( appearance.has_object( "personality" ) ) {
-            actor->personality.deserialize( appearance.get_object( "personality" ) );
-        }
-        if( appearance.has_object( "rules" ) ) {
-            actor->rules.deserialize( appearance.get_object( "rules" ) );
-        }
-        if( appearance.has_object( "chatbin" ) ) {
-            actor->chatbin.deserialize( appearance.get_object( "chatbin" ) );
-        }
+        apply_npc_view_appearance( *actor, message.get_object( "appearance" ) );
     }
     if( actor->is_following() || actor->get_attitude() == NPCATT_FOLLOW ||
         actor->get_attitude() == NPCATT_LEAD || actor->get_attitude() == NPCATT_WAIT ||
@@ -441,6 +459,7 @@ void apply_npc_view( ccb::sim::WorldRuntime &rt, const JsonObject &message, npc_
         hp.allow_omitted_members();
         const bodypart_str_id part( hp.get_string( "part" ) );
         if( part.is_valid() && actor->has_part( part.id() ) ) {
+            actor->set_part_hp_max( part.id(), hp.get_int( "maximum" ) );
             actor->set_part_hp_cur( part.id(), hp.get_int( "current" ) );
         }
     }

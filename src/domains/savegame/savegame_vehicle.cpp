@@ -262,6 +262,56 @@ void smart_controller_config::serialize( JsonOut &json ) const
     json.end_object();
 }
 
+namespace
+{
+
+void deserialize_vehicle_navigation_and_zones( vehicle &veh, const JsonObject &data,
+        const units::angle fdir_angle )
+{
+    data.read( "pivot", veh.pivot_anchor[0] );
+    veh.pivot_anchor[1] = veh.pivot_anchor[0];
+    veh.pivot_rotation[1] = veh.pivot_rotation[0] = fdir_angle;
+    data.read( "is_on_ramp", veh.is_on_ramp );
+    data.read( "is_autodriving", veh.is_autodriving );
+    data.read( "is_following", veh.is_following );
+    data.read( "is_patrolling", veh.is_patrolling );
+    veh.following_character.reset();
+    veh.patrol_faction = your_fac;
+    data.read( "following_character", veh.following_character );
+    data.read( "patrol_faction", veh.patrol_faction );
+    data.read( "autodrive_local_target", veh.autodrive_local_target );
+    data.read( "airworthy", veh.flyable );
+    data.read( "requested_z_change", veh.requested_z_change );
+    data.read( "summon_time_limit", veh.summon_time_limit );
+    data.read( "magic", veh.magic );
+
+    veh.smart_controller_cfg = std::nullopt;
+    data.read( "smart_controller", veh.smart_controller_cfg );
+    data.read( "vehicle_noise", veh.vehicle_noise );
+    data.read( "tags", veh.tags );
+    data.read( "labels", veh.labels );
+    data.read( "fuel_remainder", veh.fuel_remainder );
+    data.read( "fuel_used_last_turn", veh.fuel_used_last_turn );
+    data.read( "effects", veh.effects );
+
+    veh.refresh();
+
+    veh.loot_zones.clear();
+    for( JsonObject sdata : data.get_array( "zones" ) ) {
+        sdata.allow_omitted_members();
+        point_rel_ms p;
+        zone_data zd;
+        sdata.read( "point", p );
+        const int mount_level = sdata.get_int( "mount_level", 0 );
+        sdata.read( "zone", zd );
+        zd.set_vehicle_owner( veh );
+        veh.loot_zones.emplace( tripoint_rel_ms( p, mount_level ), zd );
+    }
+    data.read( "other_tow_point", veh.tow_data.other_towing_point );
+}
+
+} // namespace
+
 void vehicle::deserialize( const JsonObject &data )
 {
     data.allow_omitted_members();
@@ -330,64 +380,8 @@ void vehicle::deserialize( const JsonObject &data )
     data.read( "theft_time", theft_time );
 
     deserialize_parts( data.get_array( "parts" ) );
-
-    // we persist the pivot anchor so that if the rules for finding
-    // the pivot change, existing vehicles do not shift around.
-    // Loading vehicles that predate the pivot logic is a special
-    // case of this, they will load with an anchor of (0,0) which
-    // is what they're expecting.
-    data.read( "pivot", pivot_anchor[0] );
-    pivot_anchor[1] = pivot_anchor[0];
-    pivot_rotation[1] = pivot_rotation[0] = fdir_angle;
-    data.read( "is_on_ramp", is_on_ramp );
-    data.read( "is_autodriving", is_autodriving );
-    data.read( "is_following", is_following );
-    data.read( "is_patrolling", is_patrolling );
-    following_character.reset();
-    patrol_faction = your_fac;
-    data.read( "following_character", following_character );
-    data.read( "patrol_faction", patrol_faction );
-    data.read( "autodrive_local_target", autodrive_local_target );
-    data.read( "airworthy", flyable );
-    data.read( "requested_z_change", requested_z_change );
-    data.read( "summon_time_limit", summon_time_limit );
-    data.read( "magic", magic );
-
-    smart_controller_cfg = std::nullopt;
-    data.read( "smart_controller", smart_controller_cfg );
-    data.read( "vehicle_noise", vehicle_noise );
-    data.read( "tags", tags );
-    data.read( "labels", labels );
-    data.read( "fuel_remainder", fuel_remainder );
-    data.read( "fuel_used_last_turn", fuel_used_last_turn );
-    data.read( "effects", effects );
-
-    refresh( );
-
-    for( JsonObject sdata : data.get_array( "zones" ) ) {
-        sdata.allow_omitted_members();
-        point_rel_ms p;
-        zone_data zd;
-        sdata.read( "point", p );
-        const int mount_level = sdata.get_int( "mount_level", 0 );
-        sdata.read( "zone", zd );
-        zd.set_vehicle_owner( *this );
-        loot_zones.emplace( tripoint_rel_ms( p, mount_level ), zd );
-    }
-    data.read( "other_tow_point", tow_data.other_towing_point );
-    // Note that it's possible for a vehicle to be loaded midway
-    // through a turn if the player is driving REALLY fast and their
-    // own vehicle motion takes them in range. An undefined value for
-    // on_turn caused occasional weirdness if the undefined value
-    // happened to be positive.
-    //
-    // Setting it to zero means it won't get to move until the start
-    // of the next turn, which is what happens anyway if it gets
-    // loaded anywhere but midway through a driving cycle.
-    //
-    // Something similar to vehicle::gain_moves() would be ideal, but
-    // that can't be used as it currently stands because it would also
-    // make it instantly fire all its turrets upon load.
+    deserialize_vehicle_navigation_and_zones( *this, data, fdir_angle );
+    // Setting of_turn to zero ensures the vehicle won't move until the start of the next turn.
     of_turn = 0;
     recalculate_enchantment_cache();
     if( world() != nullptr ) {

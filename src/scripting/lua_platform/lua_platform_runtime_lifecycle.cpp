@@ -352,8 +352,9 @@ std::int64_t schedule_persistent_task_impl(
     if( owner_scope != "world" && owner_scope != "character" ) {
         throw std::runtime_error( "task owner must be 'world' or 'character'" );
     }
-    if( owner->next_task_id > static_cast<std::uint64_t>(
-            std::numeric_limits<std::int64_t>::max() ) ) {
+    const std::uint64_t next_id =
+        std::max( owner->next_world_task_id, owner->next_character_task_id );
+    if( next_id > static_cast<std::uint64_t>( std::numeric_limits<std::int64_t>::max() ) ) {
         throw std::runtime_error( "persistent task id space exhausted" );
     }
     const std::int64_t now = to_turn<std::int64_t>( calendar::now( owner->world_runtime ) );
@@ -388,7 +389,10 @@ std::int64_t schedule_persistent_task_impl(
     }
     task.payload_version = static_cast<int>( requested_version );
     task.payload = persistent_table_from_lua( payload, api_name );
-    task.id = owner->next_task_id++;
+    task.id = next_id;
+    std::uint64_t &scope_next_id = owner_scope == "character" ?
+                                   owner->next_character_task_id : owner->next_world_task_id;
+    scope_next_id = next_id + 1;
     owner->tasks.push_back( task );
     return static_cast<std::int64_t>( task.id );
 }

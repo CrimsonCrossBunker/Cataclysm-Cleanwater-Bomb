@@ -186,6 +186,52 @@ std::size_t game_handle::identity_generation() const noexcept
     return 0;
 }
 
+std::optional<game_handle_error> game_handle::validate_creature_handle(
+    const game_handle_runtime &current_runtime ) const
+{
+    if( !creature_ || creature_.get() == nullptr ) {
+        return destroyed_error( kind_ );
+    }
+    if( creature_->is_dead_state() ) {
+        return dead_error( kind_ );
+    }
+    if( const monster *mon = creature_->as_monster(); mon != nullptr && mon->is_dead() ) {
+        return dead_error( kind_ );
+    }
+    if( avatar_stable_id_ ) {
+        if( creature_->script_actor_kind() != "avatar" ||
+            creature_->character_stable_id().value_or( -1 ) != *avatar_stable_id_ ) {
+            return game_handle_error{
+                "stale_avatar_identity",
+                "GameHandle avatar identity changed after control transfer"
+            };
+        }
+    }
+    if( npc_stable_id_ ) {
+        const auto *owner = ( creature_->world() != nullptr &&
+                              creature_->world()->npc_lifetimes() != nullptr )
+                            ? creature_->world()->npc_lifetimes()
+                            : ( current_runtime.world_runtime() != nullptr &&
+                                current_runtime.world_runtime()->npc_lifetimes() != nullptr )
+                            ? current_runtime.world_runtime()->npc_lifetimes()
+                            : nullptr;
+        if( !owner || npc_identity_.resolve( *owner ) != creature_.get() ) {
+            return stale_npc_identity_error();
+        }
+    }
+    if( monster_uid_ ) {
+        const monster *mon = creature_->as_monster();
+        if( mon == nullptr || !mon->uid().is_valid() ||
+            static_cast<std::int64_t>( mon->uid().get_value() ) != *monster_uid_ ) {
+            return game_handle_error{
+                "stale_monster_identity",
+                "GameHandle monster identity changed"
+            };
+        }
+    }
+    return std::nullopt;
+}
+
 std::optional<game_handle_error> game_handle::validation_error(
     const game_handle_runtime &current_runtime,
     const std::size_t current_world_generation ) const
@@ -220,34 +266,7 @@ std::optional<game_handle_error> game_handle::validation_error(
     }
     switch( kind_ ) {
         case game_handle_kind::creature:
-            if( !creature_ || creature_.get() == nullptr ) {
-                return destroyed_error( kind_ );
-            }
-            if( creature_->is_dead_state() ) {
-                return dead_error( kind_ );
-            }
-            if( avatar_stable_id_ ) {
-                if( creature_->script_actor_kind() != "avatar" ||
-                    creature_->character_stable_id().value_or( -1 ) != *avatar_stable_id_ ) {
-                    return game_handle_error{
-                        "stale_avatar_identity",
-                        "GameHandle avatar identity changed after control transfer"
-                    };
-                }
-            }
-            if( npc_stable_id_ ) {
-                const auto *owner = ( creature_->world() != nullptr &&
-                                      creature_->world()->npc_lifetimes() != nullptr )
-                                    ? creature_->world()->npc_lifetimes()
-                                    : ( current_runtime.world_runtime() != nullptr &&
-                                        current_runtime.world_runtime()->npc_lifetimes() != nullptr )
-                                    ? current_runtime.world_runtime()->npc_lifetimes()
-                                    : nullptr;
-                if( !owner || npc_identity_.resolve( *owner ) != creature_.get() ) {
-                    return stale_npc_identity_error();
-                }
-            }
-            break;
+            return validate_creature_handle( current_runtime );
         case game_handle_kind::item:
             if( !item_ || item_.get() == nullptr ) {
                 return destroyed_error( kind_ );

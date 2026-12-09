@@ -15,37 +15,51 @@
 #include "domains/systems/hsv_color.h"
 #include "domains/systems/type_id.h"
 #include "domains/systems/rng.h"
+#include "sim/world/opaque_sync.h"
 
-// Only ever accessed from this translation unit (all lookups route through the
-// vpalette_id string_id indirection below), so keep it file-local rather than a
-// header static like CBN does.
-static std::unordered_map<vpalette_id, VehiclePalette> vehicle_color_palettes;
+namespace
+{
+struct vehicle_palette_registry {
+    ccb::sim::OpaqueMutex mutex;
+    std::unordered_map<vpalette_id, VehiclePalette> entries;
+};
+
+vehicle_palette_registry &vehicle_color_palettes()
+{
+    static vehicle_palette_registry *const instance = new vehicle_palette_registry();
+    return *instance;
+}
+} // namespace
 
 const VehiclePalette *ccb::domains::registries::vehicle_color_palette_registry_find(
     const vpalette_id &id )
 {
-    const auto iter = vehicle_color_palettes.find( id );
-    return iter == vehicle_color_palettes.end() ? nullptr : &iter->second;
+    ccb::sim::OpaqueLock lock( vehicle_color_palettes().mutex );
+    const auto iter = vehicle_color_palettes().entries.find( id );
+    return iter == vehicle_color_palettes().entries.end() ? nullptr : &iter->second;
 }
 
 void ccb::domains::registries::vehicle_color_palette_registry_set(
     const VehiclePalette &value )
 {
-    vehicle_color_palettes[value.id] = value;
+    ccb::sim::OpaqueLock lock( vehicle_color_palettes().mutex );
+    vehicle_color_palettes().entries[value.id] = value;
 }
 
 void ccb::domains::registries::vehicle_color_palette_registry_erase(
     const vpalette_id &id )
 {
-    vehicle_color_palettes.erase( id );
+    ccb::sim::OpaqueLock lock( vehicle_color_palettes().mutex );
+    vehicle_color_palettes().entries.erase( id );
 }
 
 /** @relates string_id */
 template<>
 const VehiclePalette &string_id<VehiclePalette>::obj() const
 {
-    const auto iter = vehicle_color_palettes.find( *this );
-    if( iter == vehicle_color_palettes.end() ) {
+    ccb::sim::OpaqueLock lock( vehicle_color_palettes().mutex );
+    const auto iter = vehicle_color_palettes().entries.find( *this );
+    if( iter == vehicle_color_palettes().entries.end() ) {
         debugmsg( "invalid vehicle color palette id %s", c_str() );
         static const VehiclePalette dummy{};
         return dummy;
@@ -57,12 +71,14 @@ const VehiclePalette &string_id<VehiclePalette>::obj() const
 template<>
 bool string_id<VehiclePalette>::is_valid() const
 {
-    return vehicle_color_palettes.find( *this ) != vehicle_color_palettes.end();
+    ccb::sim::OpaqueLock lock( vehicle_color_palettes().mutex );
+    return vehicle_color_palettes().entries.find( *this ) != vehicle_color_palettes().entries.end();
 }
 
 void VehiclePalette::load( const JsonObject &jo )
 {
-    VehiclePalette &palette = vehicle_color_palettes[vpalette_id( jo.get_string( "id" ) )];
+    ccb::sim::OpaqueLock lock( vehicle_color_palettes().mutex );
+    VehiclePalette &palette = vehicle_color_palettes().entries[vpalette_id( jo.get_string( "id" ) )];
 
     if( jo.has_bool( "clear" ) && jo.get_bool( "clear" ) ) {
         palette.fuzzy_color_match.clear();
@@ -83,7 +99,8 @@ void VehiclePalette::load( const JsonObject &jo )
 
 void VehiclePalette::check()
 {
-    for( const auto &palette : vehicle_color_palettes ) {
+    ccb::sim::OpaqueLock lock( vehicle_color_palettes().mutex );
+    for( const auto &palette : vehicle_color_palettes().entries ) {
         for( const auto &colorlist : palette.second.colors ) {
             for( const auto &entry : colorlist ) {
                 const std::optional<RGBColor> color = RGBColor::try_parse( entry.first );
@@ -120,7 +137,7 @@ std::vector<std::optional<RGBColor>> VehiclePalette::pick_colors(
             result.emplace_back();
             continue;
         }
-        const std::optional<RGBColor> color = RGBColor::try_parse( *colorstr );
+        const std::optional<RGBColor> color = RGBColor::try_parse( *colorstr, world );
         if( !color ) {
             debugmsg( "Invalid Color %s in Vehicle Palette %s", *colorstr, id.str() );
         }
@@ -131,5 +148,6 @@ std::vector<std::optional<RGBColor>> VehiclePalette::pick_colors(
 
 void VehiclePalette::reset()
 {
-    vehicle_color_palettes.clear();
+    ccb::sim::OpaqueLock lock( vehicle_color_palettes().mutex );
+    vehicle_color_palettes().entries.clear();
 }

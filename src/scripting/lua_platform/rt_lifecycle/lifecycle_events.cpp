@@ -210,17 +210,29 @@ void runtime_world_ready( bool new_game, ccb::sim::WorldRuntime *world,
     }
     cata::lua_platform::dialogue::retire_sessions_for_world(
         previous_world_generation );
+    for( const std::shared_ptr<runtime> &owner : detail::active_runtime_values() ) {
+        if( owner && world != nullptr ) {
+            owner->world_runtime = world;
+            if( owner->game_handle_owner ) {
+                owner->game_handle_owner->set_world_runtime( world );
+            }
+        }
+    }
     std::string character_error;
-    load_scope( character_state_path( world ), "character", character_error );
+    const cata_path character_path = character_state_path( world );
+    if( world != nullptr && !character_path.empty() ) {
+        load_scope( character_path, "character", world, character_error );
+    } else {
+        clear_scope( "character" );
+    }
     std::string world_error;
     if( const std::optional<cata_path> path = world_state_path( world ) ) {
-        load_scope( *path, "world", world_error );
+        load_scope( *path, "world", world, world_error );
+    } else {
+        clear_scope( "world" );
     }
     for( const std::shared_ptr<runtime> &owner : detail::active_runtime_values() ) {
         if( owner ) {
-            if( world != nullptr ) {
-                owner->world_runtime = world;
-            }
             if( owner->world_runtime != nullptr && owner->world_runtime->primary_avatar() != nullptr ) {
                 owner->world_runtime->u().identity().lua_character_state.migrate_legacy(
                     owner->mod_id, std::move( owner->character_state ) );
@@ -284,9 +296,12 @@ bool runtime_save( ccb::sim::WorldRuntime *world, std::string &error )
         return true;
     }
     try {
-        write_scope( character_state_path( world ), "character" );
+        const cata_path character_path = character_state_path( world );
+        if( world != nullptr && !character_path.empty() ) {
+            write_scope( character_path, "character", world );
+        }
         if( const std::optional<cata_path> path = world_state_path( world ) ) {
-            write_scope( *path, "world" );
+            write_scope( *path, "world", world );
         }
         error.clear();
         return true;

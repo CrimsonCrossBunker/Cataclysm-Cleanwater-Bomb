@@ -347,6 +347,7 @@ void store_character_traits_and_progression( const Character &ch, JsonOut &json 
 
     json.member( "traits", body.my_traits );
     json.member( "mutations", body.my_mutations );
+    json.member( "intrinsic_mutations", body.my_intrinsic_mutations );
     json.member( "cached_mutations", body.cached_mutations );
     json.member( "moncams", body.moncams );
     json.member( "magic", prog.magic );
@@ -410,10 +411,16 @@ void store_character_traits_and_progression( const Character &ch, JsonOut &json 
     json.member( "scent", static_cast<int>( body.scent ) );
     json.member( "male", ident.male );
 
+    json.member( "char_blocks_left", body.blocks_left );
+    json.member( "char_dodges_left", body.dodges_left );
     json.member( "free_dodges_left", body.free_dodges_left );
     json.member( "cash", ident.cash );
+    json.member( "death_drops", ident.death_drops );
+    json.member( "time_died", ident.time_died );
+    json.member( "old_weary_level", met.old_weary_level );
     json.member( "recoil", body.recoil );
     json.member( "book_chapters", prog.book_chapters );
+    json.member( "map_revealed_omts", prog.map_revealed_omts );
     ccb::domains::character::store_grab_state( ch, json );
     ccb::domains::character::store_mission_state( ch, json );
     const bool controlled = ch.world() != nullptr &&
@@ -437,6 +444,15 @@ void store_character_inventory_and_tasks( const Character &ch, JsonOut &json )
     const auto &inv = ch.inventory_state();
 
     json.member( "addictions", met.addictions );
+    json.member( "last_addiction_dream" );
+    json.start_array();
+    for( const auto &[kind, when] : met.last_addiction_dream ) {
+        json.start_array();
+        json.write( kind );
+        json.write( when );
+        json.end_array();
+    }
+    json.end_array();
     json.member( "death_eocs", ident.death_eocs );
     json.member( "lua_character_state", ident.lua_character_state );
     json.member( "lua_platform_death_mod", ident.lua_platform_death_mod );

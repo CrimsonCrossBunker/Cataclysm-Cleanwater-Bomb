@@ -22,14 +22,13 @@
 
 safemode &get_safemode()
 {
-    static safemode single_instance;
-    return single_instance;
+    static safemode *const single_instance = new safemode();
+    return *single_instance;
 }
 
 std::string safemode::npc_type_name()
 {
-    static std::string name = "human";
-    return name;
+    return "human";
 }
 
 void safemode::add_rule( const std::string &rule_in, const Creature::Attitude attitude_in,
@@ -113,7 +112,9 @@ void safemode::add_rules( const std::vector<rules_class> &rules_in )
 
 void safemode::set_rule( const rules_class &rule_in, const std::string &name_in, rule_state rs_in )
 {
-    static std::vector<Creature::Attitude> attitude_any = { {Creature::Attitude::HOSTILE, Creature::Attitude::NEUTRAL, Creature::Attitude::FRIENDLY} };
+    static constexpr std::array<Creature::Attitude, 3> attitude_any = {
+        Creature::Attitude::HOSTILE, Creature::Attitude::NEUTRAL, Creature::Attitude::FRIENDLY
+    };
     std::vector<MovementModes> movement_modes;
     if( rule_in.movement_mode == MovementModes::BOTH ) {
         movement_modes = { MovementModes::WALKING, MovementModes::DRIVING };
@@ -125,7 +126,7 @@ void safemode::set_rule( const rules_class &rule_in, const std::string &name_in,
             if( !rule_in.rule.empty() && rule_in.active && wildcard_match( name_in, rule_in.rule ) ) {
                 for( MovementModes mode : movement_modes ) {
                     if( rule_in.attitude == Creature::Attitude::ANY ) {
-                        for( Creature::Attitude &att : attitude_any ) {
+                        for( const Creature::Attitude att : attitude_any ) {
                             safemode_rules_hostile[name_in][static_cast<int>( mode )][static_cast<int>
                                     ( att )] = rule_state_class( rs_in,
                                                                  rule_in.proximity, Categories::HOSTILE_SPOTTED );
@@ -217,7 +218,7 @@ bool safemode::save( const bool is_character_in, const ccb::sim::WorldRuntime *c
         }
         const cata_path base = PATH_INFO::player_base_save_path( world );
         file = base + ".sfm.json";
-        if( !file_exist( base + ".sav" ) ||
+        if( !file_exist( base + ".sav" ) &&
             !file_exist( base + ".sav" + zzip_suffix ) ) {
             return true; //Character not saved yet.
         }

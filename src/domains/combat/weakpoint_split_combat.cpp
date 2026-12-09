@@ -29,6 +29,7 @@
 #include "domains/character/pimpl.h"
 #include "domains/character/proficiency.h"
 #include "domains/systems/rng.h"
+#include "domains/systems/safe_reference.h"
 #include "sim/world/world_runtime.h"
 #include "domains/dialogue/talker.h"
 #include "domains/systems/translations.h"
@@ -288,22 +289,31 @@ void weakpoint_effect::apply_to( Creature &target, int total_damage,
                                    duration.second ) ),
                            permanent, ccb::sim::random::range( target.world(),  intensity.first, intensity.second ) );
     }
+    const safe_reference<Creature> target_ref = target.get_safe_reference();
+    safe_reference<Creature> source_ref;
+    if( attack.source != nullptr ) {
+        source_ref = attack.source->get_safe_reference();
+    }
     ccb::sim::scripting::active_domain_script_port( target.world() ).invoke_weakpoint_effect_handler(
         lua_platform_set_id, lua_platform_weakpoint_id,
         lua_platform_mod, lua_platform_handler,
         target, total_damage, attack );
+    if( !target_ref || target.is_dead_state() ) {
+        return;
+    }
+    Creature *const safe_source = ( attack.source != nullptr && source_ref ) ? attack.source : nullptr;
 
     if( ccb::sim::random::ratio( target.world(),  ccb::sim::random::range( target.world(),
                                  instant_death_chance.first, instant_death_chance.second ), 100 ) ) {
         ccb::sim::WorldRuntime *const wr = target.world();
         cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
         map &here = wr->current_map();
-        target.die( &here, attack.source == nullptr ? nullptr : attack.source );
+        target.die( &here, safe_source );
     }
 
-    ccb::sim::WorldRuntime *const wr = attack.source != nullptr ? attack.source->world() : nullptr;
-    if( !get_message().empty() && attack.source != nullptr && wr != nullptr &&
-        wr->primary_avatar() != nullptr && attack.source == &wr->u() ) {
+    ccb::sim::WorldRuntime *const wr = safe_source != nullptr ? safe_source->world() : nullptr;
+    if( !get_message().empty() && safe_source != nullptr && wr != nullptr &&
+        wr->primary_avatar() != nullptr && safe_source == &wr->u() ) {
         add_msg_if_player_sees( target, m_good, get_message(), target.get_name() );
     }
     add_msg_debug( debugmode::DF_WEAKPOINTS, "applying effect: %s", effect.str() );
@@ -516,8 +526,21 @@ void weakpoint::apply_to( damage_instance &damage, bool is_crit ) const
 void weakpoint::apply_effects( Creature &target, int total_damage,
                                const weakpoint_attack &attack ) const
 {
+    const safe_reference<Creature> target_ref = target.get_safe_reference();
+    safe_reference<Creature> source_ref;
+    if( attack.source != nullptr ) {
+        source_ref = attack.source->get_safe_reference();
+    }
+    weakpoint_attack safe_attack = attack;
     for( const weakpoint_effect &effect : effects ) {
-        effect.apply_to( target, total_damage, attack );
+        if( !target_ref || target.is_dead_state() ) {
+            break;
+        }
+        if( safe_attack.source != nullptr &&
+            ( !source_ref || safe_attack.source->is_dead_state() ) ) {
+            safe_attack.source = nullptr;
+        }
+        effect.apply_to( target, total_damage, safe_attack );
     }
 }
 

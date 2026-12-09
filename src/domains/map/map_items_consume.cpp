@@ -61,7 +61,7 @@ bool map::has_items( const tripoint_bub_ms &p ) const
         return false;
     }
 
-    return !current_submap->get_items( l ).empty();
+    return !std::as_const( *current_submap ).get_items( l ).empty();
 }
 
 
@@ -144,6 +144,28 @@ std::list<item_location> map::items_with( const tripoint_bub_ms &p,
 }
 
 
+namespace
+{
+int parse_use_amount_choice( const ccb::protocol::ChoiceAnswer &ans, const size_t option_count )
+{
+    if( ans.cancelled ) {
+        return -1;
+    }
+    if( ans.selected_index && *ans.selected_index >= 0 &&
+        static_cast<size_t>( *ans.selected_index ) < option_count ) {
+        return *ans.selected_index;
+    }
+    if( !ans.selected_id.empty() ) {
+        for( size_t i = 0; i < option_count; ++i ) {
+            if( std::to_string( i ) == ans.selected_id ) {
+                return static_cast<int>( i );
+            }
+        }
+    }
+    return -1;
+}
+} // namespace
+
 std::list<item> map::use_amount( const std::vector<tripoint_bub_ms> &reachable_pts,
                                  const itype_id &type,
                                  int &quantity, const std::function<bool( const item & )> &filter, bool select_ind )
@@ -184,20 +206,7 @@ std::list<item> map::use_amount( const std::vector<tripoint_bub_ms> &reachable_p
                 }
                 break;
             }
-            int choice = -1;
-            if( !ans->cancelled ) {
-                if( ans->selected_index && *ans->selected_index >= 0 &&
-                    static_cast<size_t>( *ans->selected_index ) < locs.size() ) {
-                    choice = *ans->selected_index;
-                } else if( !ans->selected_id.empty() ) {
-                    for( size_t i = 0; i < locs.size(); ++i ) {
-                        if( std::to_string( i ) == ans->selected_id ) {
-                            choice = static_cast<int>( i );
-                            break;
-                        }
-                    }
-                }
-            }
+            const int choice = parse_use_amount_choice( *ans, locs.size() );
             if( choice < 0 || static_cast<size_t>( choice ) >= locs.size() ) {
                 break;
             }
@@ -411,16 +420,17 @@ units::energy ccb::domains::maps::consume_ups( map &map_self,  const std::vector
     // populate a grid of spots that can be reached
 
     for( const tripoint_bub_ms &p : reachable_pts ) {
-        if( ccb::domains::maps::accessible_items( map_self,  p ) ) {
-
-            map_stack items = map_self.i_at( p );
-            for( item &elem : items ) {
-                if( elem.has_flag( flag_IS_UPS ) ) {
-                    qty -= ccb::domains::items::energy_consume( elem, qty, &map_self, p, nullptr );
-                    if( qty <= 0_J ) {
-                        break;
-                    }
-                }
+        if( !ccb::domains::maps::accessible_items( map_self, p ) ) {
+            continue;
+        }
+        map_stack items = map_self.i_at( p );
+        for( item &elem : items ) {
+            if( !elem.has_flag( flag_IS_UPS ) ) {
+                continue;
+            }
+            qty -= ccb::domains::items::energy_consume( elem, qty, &map_self, p, nullptr );
+            if( qty <= 0_J ) {
+                break;
             }
         }
     }

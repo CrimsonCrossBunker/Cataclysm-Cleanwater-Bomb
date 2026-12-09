@@ -479,9 +479,12 @@ void item::io( Archive &archive, item_load_context context )
 
     archive.io( "uid", runtime_state_.uid_, item_uid() );
     if constexpr( Archive::is_input::value ) {
-        if( context == item_load_context::saved_game && !runtime_state_.uid_.is_valid() &&
-            runtime_state_.world != nullptr ) {
-            runtime_state_.uid_ = item_uid( generate_next_item_uid( runtime_state_.world ) );
+        if( runtime_state_.world != nullptr ) {
+            if( runtime_state_.uid_.is_valid() ) {
+                runtime_state_.world->observe_item_uid( runtime_state_.uid_.get_value() );
+            } else if( context == item_load_context::saved_game ) {
+                runtime_state_.uid_ = item_uid( generate_next_item_uid( runtime_state_.world ) );
+            }
         }
     }
 
@@ -528,6 +531,36 @@ void ccb::domains::items::migrate_content_item( item &item_self,  const item &co
     }
 }
 
+namespace
+{
+
+void migrate_legacy_software_pockets( item &target )
+{
+    auto pockets_e_legacy = []( item_pocket const & pocket ) {
+        return pocket.is_type( pocket_type::SOFTWARE );
+    };
+    auto pockets_new_efile = []( item_pocket const & pocket ) {
+        return pocket.is_type( pocket_type::E_FILE_STORAGE );
+    };
+    std::vector<item_pocket *> pockets = target.get_contents().get_pockets( pockets_new_efile );
+    item_pocket *const new_efile_storage = !pockets.empty() ? pockets.front() : nullptr;
+
+    for( item_pocket *const pocket : target.get_contents().get_pockets( pockets_e_legacy ) ) {
+        for( const item *const it : pocket->all_items_top() ) {
+            if( new_efile_storage == nullptr ) {
+                debugmsg( "efile storage pocket needed for item: %s", target.tname() );
+                continue;
+            }
+            std::optional<item> removed_item = pocket->remove_item( *it );
+            if( removed_item ) {
+                new_efile_storage->add( *removed_item );
+            }
+        }
+    }
+}
+
+} // namespace
+
 void item::deserialize( const JsonObject &data, item_load_context context )
 {
     data.allow_omitted_members();
@@ -550,28 +583,7 @@ void item::deserialize( const JsonObject &data, item_load_context context )
         contents.combine( std::move( read_contents ), false, true, false, true );
 
         if( context == item_load_context::saved_game ) {
-            //migrate SOFTWARE pocket
-            auto pockets_e_legacy = []( item_pocket const & pocket ) {
-                return pocket.is_type( pocket_type::SOFTWARE );
-            };
-            auto pockets_new_efile = []( item_pocket const & pocket ) {
-                return pocket.is_type( pocket_type::E_FILE_STORAGE );
-            };
-            std::vector<item_pocket *> pockets = contents.get_pockets( pockets_new_efile );
-            item_pocket *new_efile_storage = !pockets.empty() ? pockets.front() : nullptr;
-
-            for( item_pocket *pocket : contents.get_pockets( pockets_e_legacy ) ) {
-                for( const item *it : pocket->all_items_top() ) {
-                    if( new_efile_storage == nullptr ) {
-                        debugmsg( "efile storage pocket needed for item: %s", tname() );
-                    } else {
-                        std::optional<item> removed_item = pocket->remove_item( *it );
-                        if( removed_item ) {
-                            new_efile_storage->add( *removed_item );
-                        }
-                    }
-                }
-            }
+            migrate_legacy_software_pockets( *this );
         }
         // contents may not be empty if other migration happened in item::io
     } else if( contents.empty() ) { // empty contents was not serialized, recreate pockets from the type
@@ -593,7 +605,7 @@ void item::deserialize( const JsonObject &data, item_load_context context )
 
 item item::from_current_state( const JsonObject &data )
 {
-    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( nullptr ) );
+    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( data.world() ) );
     const itype_id id( data.get_string( "typeid" ) );
     if( !id.is_valid() ) {
         data.throw_error_at( "typeid", "Unknown current item type" );

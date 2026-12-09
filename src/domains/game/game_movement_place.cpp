@@ -244,6 +244,56 @@ void autopulp_or_butcher( Character &u )
     }
 }
 
+namespace
+{
+bool apply_sharp_terrain_hazard( map &here, Character &who, const tripoint_bub_ms &dest_loc,
+                                 const character_action_guard &lifetime,
+                                 const tripoint_abs_ms &original_position )
+{
+    const auto still_at_origin = [&]() {
+        return lifetime && who.pos_abs() == original_position;
+    };
+    if( !here.has_flag( ter_furn_flag::TFLAG_SHARP, dest_loc ) ||
+        ccb::sim::random::chance( who.world(), 3 ) ||
+        who.has_flag( json_flag_ALL_TERRAIN_NAVIGATION ) ||
+        ccb::sim::random::ratio( who.world(), 1 + who.get_dex() / 2.0, 40 ) ||
+        who.body_state().in_vehicle || here.veh_at( dest_loc ) ||
+        ( who.has_proficiency( proficiency_prof_parkour ) && !ccb::sim::random::chance( who.world(), 4 ) ) ||
+        ( who.has_trait( trait_THICKSKIN ) && ccb::sim::random::chance( who.world(), 8 ) ) ) {
+        return still_at_origin();
+    }
+    const int sharp_damage = ccb::sim::random::range( who.world(), 1, 10 );
+    if( who.is_mounted() ) {
+        if( who.body_state().mounted_creature->get_armor_type( damage_cut, bodypart_id( "torso" ) ) < sharp_damage &&
+            who.body_state().mounted_creature->get_hp() > sharp_damage ) {
+            who.add_msg_if_player( _( "Your %s gets cut!" ), who.body_state().mounted_creature->get_name() );
+            who.body_state().mounted_creature->apply_damage( nullptr, bodypart_id( "torso" ), sharp_damage );
+        }
+        return still_at_origin();
+    }
+    if( who.get_hp() > sharp_damage ) {
+        const bodypart_id bp = who.get_random_body_part();
+        if( who.deal_damage( nullptr, bp, damage_instance( damage_cut, sharp_damage ) ).total_damage() > 0 ) {
+            if( !still_at_origin() ) {
+                return false;
+            }
+            //~ 1$s - bodypart name in accusative, 2$s is terrain name.
+            who.add_msg_if_player( m_bad, _( "You cut your %1$s on the %2$s!" ),
+                                   body_part_name_accusative( bp ),
+                                   here.has_flag_ter( ter_furn_flag::TFLAG_SHARP, dest_loc ) ?
+                                   here.tername( dest_loc ) : here.furnname( dest_loc ) );
+            if( !who.has_flag( json_flag_INFECTION_IMMUNE ) ) {
+                const int chance_in = who.has_trait( trait_INFRESIST ) ? 1024 : 256;
+                if( ccb::sim::random::chance( who.world(), chance_in ) ) {
+                    who.add_effect( effect_tetanus, 1_turns, true );
+                }
+            }
+        }
+    }
+    return still_at_origin();
+}
+} // namespace
+
 bool apply_destination_markings_and_hazards( map &here, Character &who,
         const tripoint_bub_ms &dest_loc, const optional_vpart_position &vp1,
         const character_action_guard &lifetime, const tripoint_abs_ms &original_position )
@@ -297,43 +347,7 @@ bool apply_destination_markings_and_hazards( map &here, Character &who,
     if( !still_at_origin() ) {
         return false;
     }
-    ///\EFFECT_DEX increases chance of avoiding cuts on sharp terrain
-    if( here.has_flag( ter_furn_flag::TFLAG_SHARP, dest_loc ) &&
-        !ccb::sim::random::chance( who.world(),  3 ) &&
-        !who.has_flag( json_flag_ALL_TERRAIN_NAVIGATION ) &&
-        !ccb::sim::random::ratio( who.world(),  1 + who.get_dex() / 2.0, 40 ) &&
-        ( !who.body_state().in_vehicle && !here.veh_at( dest_loc ) ) &&
-        ( !who.has_proficiency( proficiency_prof_parkour ) ||
-          ccb::sim::random::chance( who.world(),  4 ) ) &&
-        ( who.has_trait( trait_THICKSKIN ) ? !ccb::sim::random::chance( who.world(),  8 ) : true ) ) {
-        const int sharp_damage = ccb::sim::random::range( who.world(),  1, 10 );
-        if( who.is_mounted() ) {
-            if( who.body_state().mounted_creature->get_armor_type( damage_cut, bodypart_id( "torso" ) ) < sharp_damage &&
-                who.body_state().mounted_creature->get_hp() > sharp_damage ) {
-                who.add_msg_if_player( _( "Your %s gets cut!" ), who.body_state().mounted_creature->get_name() );
-                who.body_state().mounted_creature->apply_damage( nullptr, bodypart_id( "torso" ), sharp_damage );
-            }
-        } else if( who.get_hp() > sharp_damage ) {
-            const bodypart_id bp = who.get_random_body_part();
-            if( who.deal_damage( nullptr, bp, damage_instance( damage_cut, sharp_damage ) ).total_damage() > 0 ) {
-                if( !still_at_origin() ) {
-                    return false;
-                }
-                //~ 1$s - bodypart name in accusative, 2$s is terrain name.
-                who.add_msg_if_player( m_bad, _( "You cut your %1$s on the %2$s!" ),
-                                       body_part_name_accusative( bp ),
-                                       here.has_flag_ter( ter_furn_flag::TFLAG_SHARP, dest_loc ) ?
-                                       here.tername( dest_loc ) : here.furnname( dest_loc ) );
-                if( !who.has_flag( json_flag_INFECTION_IMMUNE ) ) {
-                    const int chance_in = who.has_trait( trait_INFRESIST ) ? 1024 : 256;
-                    if( ccb::sim::random::chance( who.world(),  chance_in ) ) {
-                        who.add_effect( effect_tetanus, 1_turns, true );
-                    }
-                }
-            }
-        }
-    }
-    if( !still_at_origin() ) {
+    if( !apply_sharp_terrain_hazard( here, who, dest_loc, lifetime, original_position ) ) {
         return false;
     }
     if( here.has_flag( ter_furn_flag::TFLAG_UNSTABLE, dest_loc ) &&
@@ -599,15 +613,12 @@ point_rel_sm place_character( ccb::sim::WorldRuntime &wr, Character &who,
     const optional_vpart_position vp1 = here.veh_at( dest_loc );
     if( &who == &sw.u && who.has_destination() && who.is_hauling() &&
         ( !here.can_put_items( dest_loc ) ||
-          here.has_flag( ter_furn_flag::TFLAG_DEEP_WATER, dest_loc ) || vp1 ) &&
-        ccb::sim::active_choice_session( &wr ) != nullptr ) {
-        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-                &wr,
-                ccb::protocol::ChoiceSpec::confirm(
-                    "game::cancel_auto_move",
-                    string_format( _( "%s Cancel auto move?" ), _( "You're about to stop hauling!" ) ),
-                    false ) );
-        if( ans == nullptr ) {
+          here.has_flag( ter_furn_flag::TFLAG_DEEP_WATER, dest_loc ) || vp1 ) ) {
+        if( ccb::internal::game_split::cancel_auto_move( who, _( "You're about to stop hauling!" ) ) ) {
+            return point_rel_sm::zero;
+        }
+        const ccb::sim::ChoiceSession *const session = ccb::sim::active_choice_session( &wr );
+        if( session != nullptr && session->has_pending_choice() ) {
             return point_rel_sm::zero;
         }
     }
@@ -635,15 +646,6 @@ point_rel_sm place_character( ccb::sim::WorldRuntime &wr, Character &who,
     }
     if( who.is_hauling() && ( !here.can_put_items( dest_loc ) ||
                               here.has_flag( ter_furn_flag::TFLAG_DEEP_WATER, dest_loc ) || vp1 ) ) {
-        if( &who == &sw.u ) {
-            if( ccb::internal::game_split::cancel_auto_move( who, _( "You're about to stop hauling!" ) ) ) {
-                return point_rel_sm::zero;
-            }
-            const ccb::sim::ChoiceSession *const session = ccb::sim::active_choice_session( &wr );
-            if( session != nullptr && session->has_pending_choice() ) {
-                return point_rel_sm::zero;
-            }
-        }
         ccb::domains::character::stop_hauling( who );
     }
     who.setpos( here, dest_loc );

@@ -201,6 +201,10 @@ bool dispatch_npc_fatal( Character &, const Creature * )
     return true;
 }
 
+void retire_item_handle_identity( item & )
+{
+}
+
 void register_npc_handle_identity( npc &value )
 {
     activate_npc_lifetime( value );
@@ -216,6 +220,10 @@ void register_camp_handle_identity( basecamp & )
 }
 
 void retire_camp_handle_identity( const basecamp & )
+{
+}
+
+void retire_vehicle_handle_identity( vehicle & )
 {
 }
 

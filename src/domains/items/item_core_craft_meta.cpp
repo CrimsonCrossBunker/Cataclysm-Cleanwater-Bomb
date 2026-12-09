@@ -422,6 +422,8 @@ void ccb::domains::items::bind_item_world( item &item_self,
     rs.world = world;
     if( !rs.uid_.is_valid() ) {
         rs.uid_.deserialize( generate_next_item_uid( world ) );
+    } else {
+        world->observe_item_uid( rs.uid_.get_value() );
     }
     for( item *const child : item_self.get_contents().all_items_top(
              []( const item_pocket & ) { return true; } ) ) {

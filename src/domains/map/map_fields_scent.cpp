@@ -245,7 +245,7 @@ void ccb::domains::maps::decay_fields_and_scent( map &map_self,  const time_dura
                 for( int sy = 0; sy < SEEY; ++sy ) {
                     const point p( sx + smx * SEEX, sy + smy * SEEY );
 
-                    const field &fields = cur_submap->get_field( { sx, sy} );
+                    const field &fields = std::as_const( *cur_submap ).get_field( { sx, sy} );
                     if( !outside_cache[p.x][p.y] ) {
                         to_proc -= fields.field_count();
                         continue;

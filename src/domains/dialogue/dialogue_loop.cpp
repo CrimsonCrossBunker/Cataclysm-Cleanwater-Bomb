@@ -265,7 +265,11 @@ std::vector < std::string > dialogue::build_debug_info( const dialogue_debug_fla
         const talk_topic &topic, int do_response )
 {
     std::vector < std::string > debug_output;
-    json_talk_topic json_topic = talk_topics_map()[topic.id];
+    const auto topic_it = talk_topics_map().find( topic.id );
+    if( topic_it == talk_topics_map().end() ) {
+        return debug_output;
+    }
+    json_talk_topic json_topic = topic_it->second;
     if( do_response > -1 ) {
         std::string write_str;
         std::vector < json_talk_response > json_responses = json_topic.get_responses();

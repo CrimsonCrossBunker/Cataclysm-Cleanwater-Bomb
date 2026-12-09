@@ -110,6 +110,7 @@ class character_script_state
 {
     public:
         script_persistent_state &for_mod( const std::string &mod_id );
+        const script_persistent_state *find_for_mod( const std::string &mod_id ) const noexcept;
         void migrate_legacy( const std::string &mod_id, script_persistent_state values );
         void serialize( JsonOut &json ) const;
         void deserialize( const JsonObject &json );

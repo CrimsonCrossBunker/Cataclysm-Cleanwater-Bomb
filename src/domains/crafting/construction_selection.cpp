@@ -367,6 +367,60 @@ bool build_construction_activity_actor::apply_owned_choice( Character &who, cons
     return true;
 }
 
+namespace
+{
+bool confirm_dig_lava_before_completion(
+    map &here, const tripoint_bub_ms &terp, const ::construction &built,
+    const bool owned, Character &you, std::optional<bool> &dig_lava_choice )
+{
+    if( owned || here.ter( terp + tripoint::below ) != ter_t_lava ) {
+        return true;
+    }
+    const bool digs_down = std::any_of( built.post_specials.begin(), built.post_specials.end(),
+    []( const auto & special ) {
+        return special == &construct::done_dig_stair ||
+               special == &construct::done_mine_downstair;
+    } );
+    if( !digs_down ) {
+        return true;
+    }
+    if( ccb::sim::active_choice_session( you.world() ) == nullptr ) {
+        dig_lava_choice = false;
+        return true;
+    }
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+            you.world(),
+            ccb::protocol::ChoiceSpec::confirm(
+                "construction::dig_lava",
+                _( "The rock feels much warmer than normal.  Proceed?" ) ) );
+    if( ans == nullptr ) {
+        return false;
+    }
+    dig_lava_choice = ans->confirmed && !ans->cancelled;
+    return true;
+}
+
+void displace_construction_site_items( map &here, Character &you, const tripoint_bub_ms &terp )
+{
+    std::vector<tripoint_bub_ms> dump_spots;
+    for( const tripoint_bub_ms &pt : here.points_in_radius( terp, 1 ) ) {
+        if( here.can_put_items( pt ) && pt != terp ) {
+            dump_spots.push_back( pt );
+        }
+    }
+    if( dump_spots.empty() ) {
+        debugmsg( "No space to displace items from construction finishing" );
+        return;
+    }
+    const tripoint_bub_ms dump_spot = random_entry( you.world(), dump_spots );
+    map_stack items = here.i_at( terp );
+    for( map_stack::iterator it = items.begin(); it != items.end(); ) {
+        here.add_item_or_charges( dump_spot, *it );
+        it = items.erase( it );
+    }
+}
+} // namespace
+
 void build_construction_activity_actor::complete_construction( player_activity &act,
         Character &you )
 {
@@ -390,6 +444,10 @@ void build_construction_activity_actor::complete_construction( player_activity &
     const ::construction &built = pc->id.obj();
     const bool owned = server_owned;
     const auto choices = answers;
+    std::optional<bool> dig_lava_choice;
+    if( !confirm_dig_lava_before_completion( here, terp, built, owned, you, dig_lava_choice ) ) {
+        return;
+    }
     const auto award_xp = [&]( Character & practicer ) {
         for( const auto &pr : built.required_skills ) {
             practicer.practice( pr.first, static_cast<int>( ( 10 + 15 * pr.second ) *
@@ -424,23 +482,7 @@ void build_construction_activity_actor::complete_construction( player_activity &
 
     // Some constructions are allowed to have items left on the tile.
     if( built.post_flags.count( "keep_items" ) == 0 ) {
-        // Move any items that have found their way onto the construction site.
-        std::vector<tripoint_bub_ms> dump_spots;
-        for( const tripoint_bub_ms &pt : here.points_in_radius( terp, 1 ) ) {
-            if( here.can_put_items( pt ) && pt != terp ) {
-                dump_spots.push_back( pt );
-            }
-        }
-        if( !dump_spots.empty() ) {
-            tripoint_bub_ms dump_spot = random_entry( you.world(),  dump_spots );
-            map_stack items = here.i_at( terp );
-            for( map_stack::iterator it = items.begin(); it != items.end(); ) {
-                here.add_item_or_charges( dump_spot, *it );
-                it = items.erase( it );
-            }
-        } else {
-            debugmsg( "No space to displace items from construction finishing" );
-        }
+        displace_construction_site_items( here, you, terp );
     }
     // Make the terrain change
     if( !built.post_terrain.empty() ) {
@@ -477,10 +519,10 @@ void build_construction_activity_actor::complete_construction( player_activity &
             construct::complete_vehicle( here, terp, name == choices.end() ? std::string() : name->second );
         } else if( owned && special == &construct::done_wiring ) {
             construct::complete_wiring( terp, you, answer( "reveal_wiring" ) );
-        } else if( owned && ( special == &construct::done_dig_stair ||
-                              special == &construct::done_mine_downstair ) ) {
+        } else if( special == &construct::done_dig_stair ||
+                   special == &construct::done_mine_downstair ) {
             construct::complete_digormine_stair( terp, special == &construct::done_dig_stair,
-                                                 you, answer( "dig_lava" ) );
+                                                 you, owned ? answer( "dig_lava" ) : dig_lava_choice );
         } else {
             special( terp, you );
         }

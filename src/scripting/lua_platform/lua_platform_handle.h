@@ -200,6 +200,8 @@ class game_handle
             std::size_t current_world_generation ) const;
 
     private:
+        std::optional<game_handle_error> validate_creature_handle(
+            const game_handle_runtime &current_runtime ) const;
         game_handle_kind kind_ = game_handle_kind::none;
         game_handle_locator locator_;
         std::weak_ptr<const game_handle_runtime_owner> runtime_owner_;
@@ -213,6 +215,7 @@ class game_handle
         npc_lifetime npc_identity_;
         std::optional<std::int64_t> npc_stable_id_;
         std::optional<std::int64_t> avatar_stable_id_;
+        std::optional<std::int64_t> monster_uid_;
         safe_reference<basecamp> camp_;
         std::shared_ptr<camp_handle_identity_state> camp_identity_;
         std::size_t camp_identity_generation_ = 0;

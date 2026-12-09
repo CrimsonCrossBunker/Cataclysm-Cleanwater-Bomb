@@ -162,6 +162,8 @@ void Character::store_turn_state( JsonOut &out ) const
     out.member( "speed_bonus", speed_bonus );
     out.member( "num_blocks", num_blocks );
     out.member( "num_dodges", num_dodges );
+    out.member( "char_blocks_left", body_state_.blocks_left );
+    out.member( "char_dodges_left", body_state_.dodges_left );
     out.member( "num_blocks_bonus", num_blocks_bonus );
     out.member( "num_dodges_bonus", num_dodges_bonus );
     out.member( "free_dodges_left", body_state_.free_dodges_left );
@@ -179,6 +181,7 @@ void Character::store_turn_state( JsonOut &out ) const
     out.member( "underwater", underwater );
     out.member( "traits", body_state_.my_traits );
     out.member( "mutations", body_state_.my_mutations );
+    out.member( "intrinsic_mutations", body_state_.my_intrinsic_mutations );
     out.member( "cached_mutations", body_state_.cached_mutations );
     out.member( "bionics", *body_state_.my_bionics );
     out.member( "weapon_bionic_uid", body_state_.weapon_bionic_uid );
@@ -250,6 +253,8 @@ void load_turn_hauling_traits_and_styles( Character &ch, const JsonObject &data 
         }
     }
     read_required_turn_field( data, "traits", body_state.my_traits );
+    body_state.my_intrinsic_mutations.clear();
+    data.read( "intrinsic_mutations", body_state.my_intrinsic_mutations );
     read_required_turn_field( data, "mutations", body_state.my_mutations );
     read_required_turn_field( data, "cached_mutations", body_state.cached_mutations );
     read_required_turn_field( data, "bionics", *body_state.my_bionics );
@@ -358,6 +363,12 @@ void Character::load_turn_state( const JsonObject &snapshot )
         read( "speed_bonus", speed_bonus );
         read( "num_blocks", num_blocks );
         read( "num_dodges", num_dodges );
+        if( !data.read( "char_blocks_left", body_state_.blocks_left ) ) {
+            body_state_.blocks_left = num_blocks;
+        }
+        if( !data.read( "char_dodges_left", body_state_.dodges_left ) ) {
+            body_state_.dodges_left = num_dodges;
+        }
         read( "num_blocks_bonus", num_blocks_bonus );
         read( "num_dodges_bonus", num_dodges_bonus );
         read( "free_dodges_left", body_state_.free_dodges_left );
@@ -411,6 +422,43 @@ void read_required_player_field( const JsonObject &data, const char *member, T &
     }
 }
 
+void load_player_extra_fields( Character &ch, const JsonObject &data )
+{
+    auto &body_state = ch.body_state();
+    auto &identity = ch.identity();
+    auto &metabolism = ch.metabolism();
+    auto &progression = ch.progression();
+
+    body_state.my_intrinsic_mutations.clear();
+    data.read( "intrinsic_mutations", body_state.my_intrinsic_mutations );
+    if( !data.read( "char_blocks_left", body_state.blocks_left ) ) {
+        body_state.blocks_left = ch.get_num_blocks();
+    }
+    if( !data.read( "char_dodges_left", body_state.dodges_left ) ) {
+        body_state.dodges_left = ch.get_num_dodges();
+    }
+    if( !data.read( "death_drops", identity.death_drops ) ) {
+        identity.death_drops = true;
+    }
+    if( !data.read( "time_died", identity.time_died ) ) {
+        identity.time_died = calendar::before_time_starts;
+    }
+    if( !data.read( "old_weary_level", metabolism.old_weary_level ) ) {
+        metabolism.old_weary_level = 0;
+    }
+    metabolism.last_addiction_dream.clear();
+    if( data.has_array( "last_addiction_dream" ) ) {
+        for( JsonArray entry : data.get_array( "last_addiction_dream" ) ) {
+            const int kind = entry.get_int( 0 );
+            time_point when = calendar::before_time_starts;
+            entry.read( 1, when );
+            metabolism.last_addiction_dream[kind] = when;
+        }
+    }
+    progression.map_revealed_omts.clear();
+    data.read( "map_revealed_omts", progression.map_revealed_omts );
+}
+
 void load_player_core_fields( Character &ch, const JsonObject &data )
 {
     auto &body_state = ch.body_state();
@@ -420,22 +468,26 @@ void load_player_core_fields( Character &ch, const JsonObject &data )
     auto &progression = ch.progression();
     auto &inventory = ch.inventory_state();
 
+    ccb::protocol::schema_version_t codec_ver = 31U;
     if( data.has_member( "ccb_component_schema_version" ) ) {
-        int dummy_ver = 0;
-        data.read( "ccb_component_schema_version", dummy_ver );
+        int explicit_ver = 0;
+        data.read( "ccb_component_schema_version", explicit_ver );
+        codec_ver = explicit_ver > 0
+                    ? static_cast<ccb::protocol::schema_version_t>( explicit_ver )
+                    : ccb::protocol::schema_version_t{ 0 };
     }
     ccb::domains::savegame::read_schema_fields_json(
         ccb::domains::savegame::character_body_scalar_schema(),
         data,
         body_state,
-        ccb::domains::savegame::CHARACTER_COMPONENT_SCHEMA_VERSION,
+        codec_ver,
         true );
     load_stat_bonuses_from_json( data, ch, "Missing player character state field" );
     ccb::domains::savegame::read_schema_fields_json(
         ccb::domains::savegame::character_identity_scalar_schema(),
         data,
         identity,
-        ccb::domains::savegame::CHARACTER_COMPONENT_SCHEMA_VERSION,
+        codec_ver,
         true );
     read_required_player_field( data, "play_name", identity.play_name );
     read_required_player_field( data, "blood_type", body_state.my_blood_type );
@@ -443,7 +495,7 @@ void load_player_core_fields( Character &ch, const JsonObject &data )
         ccb::domains::savegame::character_metabolism_scalar_schema(),
         data,
         metabolism,
-        ccb::domains::savegame::CHARACTER_COMPONENT_SCHEMA_VERSION,
+        codec_ver,
         true );
     read_required_player_field( data, "daily_sleep", metabolism.daily_sleep );
     read_required_player_field( data, "continuous_sleep", metabolism.continuous_sleep );
@@ -490,6 +542,7 @@ void load_player_core_fields( Character &ch, const JsonObject &data )
     read_required_player_field( data, "lua_platform_death_mod", identity.lua_platform_death_mod );
     read_required_player_field( data, "lua_platform_death_handler",
                                 identity.lua_platform_death_handler );
+    load_player_extra_fields( ch, data );
 }
 
 void load_player_progression_and_morale( Character &ch, const JsonObject &data )

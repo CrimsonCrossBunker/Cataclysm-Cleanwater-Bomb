@@ -148,6 +148,7 @@ void load_player_session_fields( Character &who, const player_id &restored_playe
         ident.prof = profession::generic();
     }
 
+    ident.hobbies.clear();
     std::vector<string_id<profession>> hobby_ids;
     data.read( "hobbies", hobby_ids );
     for( const profession_id &hobby : hobby_ids ) {
@@ -155,6 +156,7 @@ void load_player_session_fields( Character &who, const player_id &restored_playe
     }
 
     data.read( "followers", ps.follower_ids );
+    ps.shadow_npc.reset();
     if( data.has_member( "shadow_npc" ) ) {
         ps.shadow_npc = std::make_unique<npc>();
         ps.shadow_npc->bind_world( who.world() );
@@ -191,6 +193,7 @@ void load_player_session_fields( Character &who, const player_id &restored_playe
 
     data.read( "translocators", ps.translocators );
 
+    ps.points_of_interest.clear();
     for( JsonObject object : data.get_array( "points_of_interest" ) ) {
         point_of_interest poi;
         object.read( "pos", poi.pos );
@@ -205,6 +208,7 @@ void load_player_session_fields( Character &who, const player_id &restored_playe
         data.read( "active_point_of_interest_text", ps.active_point_of_interest.text );
     }
 
+    inv.inv->assigned_invlet.clear();
     for( JsonArray pair : data.get_array( "assigned_invlet" ) ) {
         inv.inv->assigned_invlet[static_cast<char>( pair.get_int( 0 ) )] =
             itype_id( pair.get_string( 1 ) );
@@ -218,6 +222,7 @@ void load_player_session_fields( Character &who, const player_id &restored_playe
 
     data.read( "preferred_aiming_mode", ps.preferred_aiming_mode );
 
+    ps.power_prev_turn = 0_kJ;
     if( data.has_member( "power_prev_turn" ) ) {
         data.read( "power_prev_turn", ps.power_prev_turn );
     }

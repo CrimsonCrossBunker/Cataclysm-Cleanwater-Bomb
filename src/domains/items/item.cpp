@@ -88,6 +88,7 @@
 #include "domains/items/item_reload.h"
 
 
+#include "sim/scripting/domain_script_port.h"
 #include "sim/world/world_runtime.h"
 static const itype_id itype_corpse( "corpse" );
 static const itype_id itype_corpse_generic_human( "corpse_generic_human" );
@@ -100,7 +101,7 @@ light_emission nolight = {0, 0, 0};
 // the returned pointer is always valid, it's never cleared by the @ref Item_factory.
 static const itype *nullitem()
 {
-    static itype nullitem_m;
+    static const itype nullitem_m;
     return &nullitem_m;
 }
 
@@ -410,6 +411,9 @@ item item::make_corpse( const mtype_id &mt, time_point turn, const std::string &
 
 item &item::convert( const itype_id &new_type, Character *carrier )
 {
+    ccb::sim::scripting::domain_script_port(
+        ( carrier != nullptr && carrier->world() != nullptr ) ? carrier->world() : runtime_state_.world )
+    .retire_item_handle_identity( *this );
     // Carry over relative rot similar to crafting
     const double rel_rot = ccb::domains::items::get_relative_rot( *this );
     const bool was_counted_by_charges = count_by_charges();

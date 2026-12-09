@@ -58,6 +58,7 @@
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "sim/world/opaque_sync.h"
 #include "sim/world/world_runtime.h"
 
 static const damage_type_id damage_bash( "bash" );
@@ -69,12 +70,61 @@ static const mtype_id mon_zombie_soldier_no_weakpoints( "mon_zombie_soldier_no_w
 static const mtype_id mon_zombie_survivor_no_weakpoints( "mon_zombie_survivor_no_weakpoints" );
 static const mtype_id pseudo_debug_mon( "pseudo_debug_mon" );
 
+namespace
+{
+struct null_item_storage {
+    ccb::sim::OpaqueMutex mutex;
+    item instance;
+};
+
+null_item_storage &null_item_state()
+{
+    static null_item_storage *const instance = new null_item_storage();
+    return *instance;
+}
+
+itype_id select_best_fitting_magazine(
+    const item &weapon, const std::set<itype_id> &mags, const ammotype &ammo_type,
+    const itype_id &ammo, const int qty, const ccb::sim::WorldRuntime *const world )
+{
+    std::vector<item> opts;
+    for( const itype_id &mag_type : mags ) {
+        if( mag_type->magazine->type.count( ammo_type ) ) {
+            opts.emplace_back( mag_type );
+        }
+    }
+    if( opts.empty() ) {
+        const std::string magazines_str = enumerate_as_string( mags, []( const itype_id & mag ) {
+            const std::string ammotype_str = enumerate_as_string( mag->magazine->type,
+            []( const ammotype & a ) {
+                return a.str();
+            } );
+            return string_format( _( "%s (taking %s)" ), mag.str(), ammotype_str );
+        } );
+        debugmsg( "Cannot find magazine fitting %s with any capacity for ammo %s "
+                  "(ammotype %s).  Magazines considered were %s",
+                  weapon.typeId().str(), ammo.str(), ammo_type.str(), magazines_str );
+        return itype_id::NULL_ID();
+    }
+    std::sort( opts.begin(), opts.end(), [world, &ammo_type]( const item & lhs, const item & rhs ) {
+        return ccb::domains::items::ammo_capacity( lhs, ammo_type, false, world ) <
+               ccb::domains::items::ammo_capacity( rhs, ammo_type, false, world );
+    } );
+    const auto iter = std::find_if( opts.begin(), opts.end(),
+    [world, &qty, &ammo_type]( const item & mag ) {
+        return ccb::domains::items::ammo_capacity( mag, ammo_type, false, world ) >= qty;
+    } );
+    return iter != opts.end() ? iter->typeId() : opts.back().typeId();
+}
+} // namespace
+
 item &null_item_reference()
 {
-    static item result{};
-    // reset it, in case a previous caller has changed it
-    result = item();
-    return result;
+    null_item_storage &storage = null_item_state();
+    ccb::sim::OpaqueLock lock( storage.mutex );
+    // Reset in case a caller mutated the returned dummy item.
+    storage.instance = item();
+    return storage.instance;
 }
 
 namespace
@@ -186,46 +236,15 @@ item &item::ammo_set( const itype_id &ammo, int qty )
             }
 
             item mag_item( mag, calendar::turn_zero, -1, runtime_state_.world );
-            // if default magazine too small fetch instead closest available match
             if( ccb::domains::items::ammo_capacity( mag_item, ammo_type, false, runtime_state_.world ) < qty ) {
-                std::vector<item> opts;
-                for( const itype_id &mag_type : mags ) {
-                    if( mag_type->magazine->type.count( ammo_type ) ) {
-                        opts.emplace_back( mag_type );
-                    }
-                }
-                if( opts.empty() ) {
-                    const std::string magazines_str = enumerate_as_string( mags,
-                    []( const itype_id & mag ) {
-                        const std::string ammotype_str = enumerate_as_string( mag->magazine->type,
-                        []( const ammotype & a ) {
-                            return a.str();
-                        } );
-                        return string_format( _( "%s (taking %s)" ), mag.str(), ammotype_str );
-                    } );
-                    debugmsg( "Cannot find magazine fitting %s with any capacity for ammo %s "
-                              "(ammotype %s).  Magazines considered were %s",
-                              typeId().str(), ammo.str(), ammo_type.str(), magazines_str );
+                mag = select_best_fitting_magazine( *this, mags, ammo_type, ammo, qty, runtime_state_.world );
+                if( mag.is_null() ) {
                     return *this;
-                }
-                std::sort( opts.begin(), opts.end(), [this, &ammo_type]( const item & lhs, const item & rhs ) {
-                    return ccb::domains::items::ammo_capacity( lhs, ammo_type, false, runtime_state_.world ) <
-                           ccb::domains::items::ammo_capacity( rhs, ammo_type, false, runtime_state_.world );
-                } );
-                auto iter = std::find_if( opts.begin(), opts.end(),
-                [this, &qty, &ammo_type]( const item & mag ) {
-                    return ccb::domains::items::ammo_capacity( mag, ammo_type, false, runtime_state_.world ) >= qty;
-                } );
-                if( iter != opts.end() ) {
-                    mag = iter->typeId();
-                } else {
-                    mag = opts.back().typeId();
                 }
             }
             put_in( item( mag, calendar::turn_zero, -1, runtime_state_.world ), pocket_type::MAGAZINE_WELL );
         }
-        item *mag_cur = ccb::domains::items::magazine_current( *this );
-        if( mag_cur != nullptr ) {
+        if( item *const mag_cur = ccb::domains::items::magazine_current( *this ) ) {
             mag_cur->ammo_set( ammo, qty );
         }
     }

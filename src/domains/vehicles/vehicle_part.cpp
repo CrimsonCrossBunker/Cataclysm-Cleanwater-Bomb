@@ -116,12 +116,13 @@ RGBColorPair vehicle_part::get_color( const bool ignore_default ) const
     // truth), so it stays correct across save/load and part transfers with no
     // cache to refresh.
     if( base.has_var( TINT_COLOR_VAR_NAME ) ) {
-        const RGBColor primary = RGBColor::from_hex( base.get_var( TINT_COLOR_VAR_NAME ) );
+        const ccb::sim::WorldRuntime *const base_world = base.runtime_state().world;
+        const RGBColor primary = RGBColor::from_hex( base.get_var( TINT_COLOR_VAR_NAME ), base_world );
         const RGBColor bg = base.has_var( TINT_COLOR_BG_VAR_NAME )
-                            ? RGBColor::from_hex( base.get_var( TINT_COLOR_BG_VAR_NAME ) )
+                            ? RGBColor::from_hex( base.get_var( TINT_COLOR_BG_VAR_NAME ), base_world )
                             : primary;
         const RGBColor fg = base.has_var( TINT_COLOR_FG_VAR_NAME )
-                            ? RGBColor::from_hex( base.get_var( TINT_COLOR_FG_VAR_NAME ) )
+                            ? RGBColor::from_hex( base.get_var( TINT_COLOR_FG_VAR_NAME ), base_world )
                             : primary;
         return RGBColorPair{ bg, fg };
     }
@@ -412,17 +413,18 @@ int vehicle_part::ammo_set( const itype_id &ammo, int qty, time_point turn )
 
     if( is_fuel_store() ) {
         const itype *ammo_itype = item::find_type( ammo );
-        if( ammo_itype && ammo_itype->ammo ) {
-            base.ammo_set( ammo, qty >= 0 ? qty : ammo_capacity( ammo_itype->ammo->type ) );
-            if( ammo_itype->ammo->type == ammo_plutonium ) {
-                for( item *fuel : base.all_items_top() ) {
-                    if( fuel->ammo_type() == ammo_plutonium ) {
-                        ccb::domains::items::mark_internal_plutonium_fuel( *(fuel) );
-                    }
+        if( !ammo_itype || !ammo_itype->ammo ) {
+            return -1;
+        }
+        base.ammo_set( ammo, qty >= 0 ? qty : ammo_capacity( ammo_itype->ammo->type ) );
+        if( ammo_itype->ammo->type == ammo_plutonium ) {
+            for( item *fuel : base.all_items_top() ) {
+                if( fuel->ammo_type() == ammo_plutonium ) {
+                    ccb::domains::items::mark_internal_plutonium_fuel( *fuel );
                 }
             }
-            return base.ammo_remaining( );
         }
+        return base.ammo_remaining();
     }
 
     return -1;

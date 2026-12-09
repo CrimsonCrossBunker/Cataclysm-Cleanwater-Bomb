@@ -186,6 +186,51 @@ zone_data *zone_manager::create_vehicle_loot_zone( vehicle &vehicle,
     return find_vehicle_zone( locator );
 }
 
+namespace
+{
+enum class vehicle_bind_outcome { not_vehicle, cancelled, bound };
+
+vehicle_bind_outcome try_bind_vehicle_zone(
+    zone_manager &mgr, map *const here, const faction_id &fac,
+    const zone_type_id &type, const tripoint_abs_ms &start, const tripoint_abs_ms &end,
+    const bool silent, zone_data &new_zone, map *const pmap, zone_data *&out_zone )
+{
+    out_zone = nullptr;
+    if( here == nullptr || start != end ) {
+        return vehicle_bind_outcome::not_vehicle;
+    }
+    const optional_vpart_position vp = here->veh_at( here->get_bub( start ) );
+    if( !vp || vp->vehicle().get_owner() != fac || !vp.cargo() ) {
+        return vehicle_bind_outcome::not_vehicle;
+    }
+    bool bind_vehicle = silent;
+    if( !silent && ccb::sim::active_choice_session( mgr.world() ) != nullptr ) {
+        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                mgr.world(),
+                ccb::protocol::ChoiceSpec::confirm(
+                    "clzones::bind_vehicle_cargo",
+                    _( "Bind this zone to the cargo part here?" ), true ) );
+        if( ans == nullptr || ans->cancelled ) {
+            return vehicle_bind_outcome::cancelled;
+        }
+        bind_vehicle = ans->confirmed;
+    }
+    if( !bind_vehicle ) {
+        return vehicle_bind_outcome::not_vehicle;
+    }
+    // TODO: refactor zone options for proper validation code
+    if( !silent &&
+        ( type == zone_type_FARM_PLOT || type == zone_type_CONSTRUCTION_BLUEPRINT ) ) {
+        ccb::sim::messages::push(
+            mgr.world(), m_info, "%s",
+            _( "You cannot add that type of zone to a vehicle." ) );
+        return vehicle_bind_outcome::cancelled;
+    }
+    out_zone = mgr.create_vehicle_loot_zone( vp->vehicle(), vp->mount_pos3(), new_zone, pmap );
+    return vehicle_bind_outcome::bound;
+}
+} // namespace
+
 zone_data *zone_manager::add( const std::string &name, const zone_type_id &type,
                               const faction_id &fac,
                               const bool invert, const bool enabled, const tripoint_abs_ms &start,
@@ -195,36 +240,12 @@ zone_data *zone_manager::add( const std::string &name, const zone_type_id &type,
     map *const here = pmap == nullptr ? ccb::internal::clzones_split::zone_map( *this ) : pmap;
     zone_data new_zone = zone_data( name, type, fac, invert, enabled, start, end, options );
     // only non personal zones can be vehicle zones
-    if( allow_vehicle_binding && here != nullptr ) {
-        optional_vpart_position const vp = here->veh_at( here->get_bub( start ) );
-        if( vp && vp->vehicle().get_owner() == fac && vp.cargo() ) {
-            // TODO:Allow for loot zones on vehicles to be larger than 1x1
-            if( start == end ) {
-                bool bind_vehicle = silent;
-                if( !silent && ccb::sim::active_choice_session( world() ) != nullptr ) {
-                    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-                            world(),
-                            ccb::protocol::ChoiceSpec::confirm(
-                                "clzones::bind_vehicle_cargo",
-                                _( "Bind this zone to the cargo part here?" ), false ) );
-                    if( ans == nullptr || ans->cancelled ) {
-                        return nullptr;
-                    }
-                    bind_vehicle = ans->confirmed;
-                }
-                if( bind_vehicle ) {
-                    // TODO: refactor zone options for proper validation code
-                    if( !silent &&
-                        ( type == zone_type_FARM_PLOT || type == zone_type_CONSTRUCTION_BLUEPRINT ) ) {
-                        ccb::sim::messages::push(
-                            world(), m_info, "%s",
-                            _( "You cannot add that type of zone to a vehicle." ) );
-                        return nullptr;
-                    }
-
-                    return create_vehicle_loot_zone( vp->vehicle(), vp->mount_pos3(), new_zone, pmap );
-                }
-            }
+    if( allow_vehicle_binding ) {
+        zone_data *bound_zone = nullptr;
+        const vehicle_bind_outcome outcome = try_bind_vehicle_zone(
+                *this, here, fac, type, start, end, silent, new_zone, pmap, bound_zone );
+        if( outcome == vehicle_bind_outcome::cancelled || outcome == vehicle_bind_outcome::bound ) {
+            return bound_zone;
         }
     }
 

@@ -198,7 +198,7 @@ void load_npc_mission_and_attitude( npc &who, const JsonObject &data,
     if( data.read( "previous_mission", misstmp ) ) {
         who.previous_mission = static_cast<npc_mission>( misstmp );
         static const std::set<npc_mission> legacy_missions = { NPC_MISSION_LEGACY_1 };
-        if( legacy_missions.count( who.mission ) > 0 ) {
+        if( legacy_missions.count( who.previous_mission ) > 0 ) {
             who.previous_mission = NPC_MISSION_NULL;
         }
     }
@@ -242,7 +242,7 @@ void load_npc_mission_and_attitude( npc &who, const JsonObject &data,
                 NPCATT_LEGACY_4, NPCATT_LEGACY_5, NPCATT_LEGACY_6
             }
         };
-        if( legacy_attitudes.count( attitude ) > 0 ) {
+        if( legacy_attitudes.count( previous_attitude ) > 0 ) {
             previous_attitude = NPCATT_NULL;
         }
     }
@@ -273,6 +273,7 @@ void load_npc_companion_mission( npc &who, const JsonObject &data,
         who.companion_mission_role_id = companion_mission_role;
     }
 
+    who.companion_mission_points.clear();
     std::vector<tripoint_abs_omt> companion_mission_pts;
     data.read( "companion_mission_points", companion_mission_pts );
     for( auto pt : companion_mission_pts ) {
@@ -295,7 +296,8 @@ void load_npc_companion_mission( npc &who, const JsonObject &data,
         who.companion_mission_exertion = companion_mission_e;
     }
 
-    if( data.read( "comp_mission_travel_time", companion_mission_t_t ) ) {
+    if( data.read( "companion_mission_travel_time", companion_mission_t_t ) ||
+        data.read( "comp_mission_travel_time", companion_mission_t_t ) ) {
         who.companion_mission_travel_time = companion_mission_t_t;
     }
 

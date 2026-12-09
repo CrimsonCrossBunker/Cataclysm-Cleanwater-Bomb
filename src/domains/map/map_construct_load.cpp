@@ -1,5 +1,6 @@
 #include "map_internal.h"
 #include "sim/session/viewport_presentation_port.h"
+#include "sim/world/opaque_sync.h"
 #include "sim/world/world_runtime.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/game/world_ops.h"
@@ -67,7 +68,29 @@ map::map( map && ) = default;
 map &map::operator=( map && ) = default;
 
 
-std::list<std::unique_ptr<level_cache>> ccb::domains::maps::MapCacheState::free_cache_pool;
+namespace
+{
+struct cache_pool_state {
+    ccb::sim::OpaqueMutex mutex;
+    std::list<std::unique_ptr<level_cache>> free_caches;
+};
+
+cache_pool_state &cache_pool()
+{
+    static cache_pool_state *const instance = new cache_pool_state();
+    return *instance;
+}
+} // namespace
+
+namespace ccb::domains::maps
+{
+struct MapOobScratch {
+    cata::colony<item> items;
+    field fld;
+    std::unique_ptr<submap> sm;
+    std::unique_ptr<level_cache> cache;
+};
+} // namespace ccb::domains::maps
 
 ccb::domains::maps::MapCacheState::MapCacheState() = default;
 ccb::domains::maps::MapCacheState::~MapCacheState() = default;
@@ -77,21 +100,69 @@ ccb::domains::maps::MapCacheState &ccb::domains::maps::MapCacheState::operator=(
 
 void ccb::domains::maps::MapCacheState::level_cache_free::operator()( level_cache *cache ) const
 {
-    free_cache_pool.emplace_back( cache );
+    ccb::sim::OpaqueLock lock( cache_pool().mutex );
+    cache_pool().free_caches.emplace_back( cache );
 }
 
 std::unique_ptr<level_cache, ccb::domains::maps::MapCacheState::level_cache_free>
 ccb::domains::maps::MapCacheState::alloc_cache()
 {
     std::unique_ptr<level_cache, level_cache_free> cache;
-    if( !free_cache_pool.empty() ) {
-        cache.reset( free_cache_pool.front().release() );
-        free_cache_pool.pop_front();
+    {
+        ccb::sim::OpaqueLock lock( cache_pool().mutex );
+        if( !cache_pool().free_caches.empty() ) {
+            cache.reset( cache_pool().free_caches.front().release() );
+            cache_pool().free_caches.pop_front();
+        }
+    }
+    if( cache ) {
         cache->clear();
     } else {
         cache.reset( new level_cache{} );
     }
     return cache;
+}
+
+cata::colony<item> &ccb::domains::maps::MapCacheState::oob_items() const
+{
+    if( !oob_scratch_ ) {
+        oob_scratch_ = std::make_unique<MapOobScratch>();
+    }
+    oob_scratch_->items.clear();
+    return oob_scratch_->items;
+}
+
+field &ccb::domains::maps::MapCacheState::oob_field() const
+{
+    if( !oob_scratch_ ) {
+        oob_scratch_ = std::make_unique<MapOobScratch>();
+    }
+    oob_scratch_->fld = field();
+    return oob_scratch_->fld;
+}
+
+submap &ccb::domains::maps::MapCacheState::oob_submap() const
+{
+    if( !oob_scratch_ ) {
+        oob_scratch_ = std::make_unique<MapOobScratch>();
+    }
+    if( !oob_scratch_->sm || !oob_scratch_->sm->is_uniform() ) {
+        oob_scratch_->sm = std::make_unique<submap>();
+    }
+    return *oob_scratch_->sm;
+}
+
+level_cache &ccb::domains::maps::MapCacheState::oob_cache() const
+{
+    if( !oob_scratch_ ) {
+        oob_scratch_ = std::make_unique<MapOobScratch>();
+    }
+    if( !oob_scratch_->cache ) {
+        oob_scratch_->cache = std::make_unique<level_cache>();
+    } else {
+        oob_scratch_->cache->clear();
+    }
+    return *oob_scratch_->cache;
 }
 
 
@@ -181,6 +252,74 @@ void map::load( const tripoint_abs_sm &w, const bool update_vehicle,
 }
 
 
+namespace
+{
+void reconcile_loaded_craft_location( item_location &loc,
+                                      ccb::sim::WorldRuntime *const wr,
+                                      craft_reservation_index *const index,
+                                      std::vector<int64_t> &seen )
+{
+    item *const it = loc.get_item();
+    if( it == nullptr || !it->is_craft() ) {
+        return;
+    }
+    // On the token as well as the live step: the stale branch keeps the token and
+    // clears passive_started_at, and that record still needs cleaning.
+    const bool live = ccb::domains::items::get_passive_started_at( *it ) !=
+                      calendar::before_time_starts;
+    const int64_t token = ccb::domains::items::peek_reservation_owner_token( *it );
+    if( !live && token == 0 ) {
+        return;
+    }
+    // A pre-feature save was stamped before reservations existed, so nothing
+    // would ever call acquisition and the step would run unreserved to
+    // completion.  The wakeup rebuild below picks up the cursor set here.
+    if( live && token == 0 &&
+        ccb::domains::items::get_env_check_at( *it ) == calendar::before_time_starts ) {
+        ccb::domains::items::set_env_check_at( *it, calendar::now( wr ) );
+    }
+    if( index != nullptr ) {
+        index->rebuild_for_craft( loc );
+    }
+    const int64_t updated_token = ccb::domains::items::peek_reservation_owner_token( *it );
+    if( updated_token != 0 ) {
+        seen.push_back( updated_token );
+    }
+}
+
+bool omt_submaps_complete( mapbuffer &mb, const tripoint_abs_sm &grid_sm_base )
+{
+    // It might be possible to just check the (0, 0) submap as we should never have
+    // a case where only one submap is missing from an OMT level.
+    for( int gridx = 0; gridx <= 1; gridx++ ) {
+        for( int gridy = 0; gridy <= 1; gridy++ ) {
+            for( int gridz = -OVERMAP_DEPTH; gridz <= OVERMAP_HEIGHT; gridz++ ) {
+                const tripoint grid_pos( gridx, gridy, gridz );
+                if( !mb.submap_exists( grid_sm_base.xy() + grid_pos ) ) {
+                    return false;
+                }
+            }
+        }
+    }
+    return true;
+}
+
+void apply_loaded_submap_phase_changes( map &here, const tripoint_abs_sm &pos_sm )
+{
+    if( here.world() == nullptr || here.world()->weather() == nullptr ) {
+        return;
+    }
+    const weather_generator &wgen = here.world()->weather()->get_cur_weather_gen();
+    const tripoint_abs_ms sm_abs_ms = project_to<coords::ms>( pos_sm );
+    const tripoint_bub_ms sm_origin = here.get_bub( sm_abs_ms );
+    for( int sx = 0; sx < SEEX; ++sx ) {
+        for( int sy = 0; sy < SEEX; ++sy ) {
+            ccb::domains::maps::temp_based_phase_change_at( here, sm_origin + point( sx, sy ), wgen );
+        }
+    }
+}
+} // namespace
+
 void map::reconcile_loaded_items( const reconcile_scope scope )
 {
     item_wakeup_manager *const wakeups = world() != nullptr ? world()->item_wakeups() : nullptr;
@@ -191,33 +330,12 @@ void map::reconcile_loaded_items( const reconcile_scope scope )
     }
 
     std::vector<int64_t> seen;
-    auto reconcile_one = [this, wakeups, index, &seen]( item_location loc ) {
-        item *it = loc.get_item();
-        if( it == nullptr ) {
+    ccb::sim::WorldRuntime *const wr = world();
+    auto reconcile_one = [wr, wakeups, index, &seen]( item_location loc ) {
+        if( loc.get_item() == nullptr ) {
             return;
         }
-        if( it->is_craft() ) {
-            // On the token as well as the live step: the stale branch keeps the token and
-            // clears passive_started_at, and that record still needs cleaning.
-            const bool live = ccb::domains::items::get_passive_started_at( *( it ) ) !=
-                              calendar::before_time_starts;
-            const int64_t token = ccb::domains::items::peek_reservation_owner_token( *( it ) );
-            if( live || token != 0 ) {
-                // A pre-feature save was stamped before reservations existed, so nothing
-                // would ever call acquisition and the step would run unreserved to
-                // completion.  The wakeup rebuild below picks up the cursor set here.
-                if( live && token == 0 &&
-                    ccb::domains::items::get_env_check_at( *( it ) ) == calendar::before_time_starts ) {
-                    ccb::domains::items::set_env_check_at( *( it ),  calendar::now( world() ) );
-                }
-                if( index != nullptr ) {
-                    index->rebuild_for_craft( loc );
-                }
-                if( ccb::domains::items::peek_reservation_owner_token( *( it ) ) != 0 ) {
-                    seen.push_back( ccb::domains::items::peek_reservation_owner_token( *( it ) ) );
-                }
-            }
-        }
+        reconcile_loaded_craft_location( loc, wr, index, seen );
         if( wakeups != nullptr ) {
             wakeups->rebuild_for_item( loc );
         }
@@ -245,7 +363,7 @@ void map::reconcile_loaded_items( const reconcile_scope scope )
             for( int gridz = zmin; gridz <= zmax; gridz++ ) {
                 const tripoint_rel_sm grid( gridx, gridy, gridz );
                 submap *const sm = get_submap_at_grid( grid );
-                if( sm == nullptr ) {
+                if( sm == nullptr || sm->is_uniform() ) {
                     continue;
                 }
                 for( int sx = 0; sx < SEEX; ++sx ) {
@@ -352,7 +470,6 @@ void map::loadn( const point_bub_sm &grid, bool update_vehicles,
     const tripoint_abs_omt grid_abs_omt = project_to<coords::omt>( grid_abs_sub );
     // Get the base submap "grid" is an offset from.
     const tripoint_abs_sm grid_sm_base = project_to<coords::sm>( grid_abs_omt );
-    bool map_incomplete = false;
     const int start_z = grid_view_.zlevels() ? -OVERMAP_DEPTH : abs_sub.z();
     const int stop_z = grid_view_.zlevels() ? OVERMAP_HEIGHT : abs_sub.z();
 
@@ -370,22 +487,8 @@ void map::loadn( const point_bub_sm &grid, bool update_vehicles,
         primary->inbounds( project_to<coords::ms>( grid_abs_sub ) );
 
     mapbuffer &mb = submaps();
-    // It might be possible to just check the (0, 0) submap as we should never have
-    // a case where only one submap is missing from an OMT level.
-    for( int gridx = 0; !map_incomplete && gridx <= 1; gridx++ ) {
-        for( int gridy = 0; !map_incomplete && gridy <= 1; gridy++ ) {
-            for( int gridz = -OVERMAP_DEPTH; gridz <= OVERMAP_HEIGHT; gridz++ ) {
-                const tripoint grid_pos( gridx, gridy, gridz );
-                if( !mb.submap_exists( grid_sm_base.xy() + grid_pos ) ) {
-                    map_incomplete = true;
-                    break;
-                }
-            }
-        }
-    }
-
     const bool replica = ccb::internal::map_split::is_replica_window( *this );
-    if( map_incomplete ) {
+    if( !omt_submaps_complete( mb, grid_sm_base ) ) {
         smallmap tmp_map( world() );
         swap_map swap( *tmp_map.cast_to_map() );
         tmp_map.main_cleanup_override( false );
@@ -461,17 +564,7 @@ void map::loadn( const point_bub_sm &grid, bool update_vehicles,
         }
         // When a submap is loaded into the reality bubble, apply
         // temperature-based phase changes
-        if( world() != nullptr && world()->weather() != nullptr ) {
-            const weather_generator &wgen = world()->weather()->get_cur_weather_gen();
-            const tripoint_abs_sm pos_sm = { grid_abs_sub.xy(), z };
-            const tripoint_abs_ms sm_abs_ms = project_to<coords::ms>( pos_sm );
-            const tripoint_bub_ms sm_origin = get_bub( sm_abs_ms );
-            for( int sx = 0; sx < SEEX; ++sx ) {
-                for( int sy = 0; sy < SEEX; ++sy ) {
-                    ccb::domains::maps::temp_based_phase_change_at( *this,  sm_origin + point( sx, sy ), wgen );
-                }
-            }
-        }
+        apply_loaded_submap_phase_changes( *this, { grid_abs_sub.xy(), z } );
     }
 }
 

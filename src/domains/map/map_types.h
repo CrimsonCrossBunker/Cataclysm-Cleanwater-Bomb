@@ -13,6 +13,7 @@
 #include <utility>
 #include <vector>
 
+#include "domains/systems/colony.h"
 #include "domains/systems/coordinates.h"
 #include "domains/map/coords_fwd.h"
 #include "domains/systems/game_constants.h"
@@ -23,9 +24,12 @@
 #include "domains/systems/safe_reference.h"
 #include "domains/systems/type_id.h"
 
+class field;
 class map;
+class submap;
 class vehicle;
 struct level_cache;
+struct MapOobScratch;
 struct pathfinding_cache;
 
 namespace vision_preparation
@@ -232,6 +236,8 @@ struct drawsq_params {
 namespace ccb::domains::maps
 {
 
+struct MapOobScratch;
+
 struct apparent_light_info {
     bool obstructed = false;
     bool abs_obstructed = false;
@@ -272,11 +278,17 @@ struct MapCacheState {
     /**
      * Holds free'd caches because we probably don't have to return the memory to the OS.
      */
-    static std::list<std::unique_ptr<level_cache>> free_cache_pool;
     struct level_cache_free {
         void operator()( level_cache *cache ) const;
     };
     static std::unique_ptr<level_cache, level_cache_free> alloc_cache();
+
+    cata::colony<item> &oob_items() const;
+    field &oob_field() const;
+    submap &oob_submap() const;
+    level_cache &oob_cache() const;
+
+    mutable std::unique_ptr<MapOobScratch> oob_scratch_;
 
     /**
      * Holds caches for visibility, light, transparency and vehicles

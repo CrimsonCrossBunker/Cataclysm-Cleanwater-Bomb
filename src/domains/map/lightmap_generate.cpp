@@ -238,7 +238,7 @@ void collect_submap_light_sources( map &map_self, level_cache &map_cache, int zl
                         ccb::domains::maps::add_light_source( map_self, p, furniture->light_emitted,
                                                               furniture->light_color );
                     }
-                    for( const auto &fld : cur_submap->get_field( { sx, sy } ) ) {
+                    for( const auto &fld : std::as_const( *cur_submap ).get_field( { sx, sy } ) ) {
                         const field_entry *cur = &fld.second;
                         const field_intensity_level &fil = cur->get_intensity_level();
                         if( fil.light_emitted > 0 ) {

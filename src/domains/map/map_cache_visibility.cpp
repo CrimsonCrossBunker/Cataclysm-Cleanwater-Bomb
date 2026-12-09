@@ -8,9 +8,6 @@ static const efftype_id effect_haslight( "haslight" );
 static const efftype_id effect_onfire( "onfire" );
 
 
-static submap null_submap;
-
-
 void map::set_transparency_cache_dirty( const int zlev )
 {
     if( inbounds_z( zlev ) ) {
@@ -174,8 +171,9 @@ void map::invalidate_map_cache( const int zlev )
 
 const_maptile map::maptile_at( const tripoint_bub_ms &p ) const
 {
+    static const submap empty_submap;
     if( !inbounds( p ) ) {
-        return const_maptile( &null_submap, point_sm_ms::zero );
+        return const_maptile( &empty_submap, point_sm_ms::zero );
     }
 
     return ccb::domains::maps::maptile_at_internal( *this,  p );
@@ -185,7 +183,7 @@ const_maptile map::maptile_at( const tripoint_bub_ms &p ) const
 maptile map::maptile_at( const tripoint_bub_ms &p )
 {
     if( !inbounds( p ) ) {
-        return maptile( &null_submap, point_sm_ms::zero );
+        return maptile( &cache_state_.oob_submap(), point_sm_ms::zero );
     }
 
     return ccb::domains::maps::maptile_at_internal( *this,  p );

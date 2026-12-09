@@ -34,7 +34,7 @@ npc_action method_of_attack();
 void evaluate_best_attack( const Creature *target );
 float estimate_armour( const Character &candidate ) const;
 
-static std::array < std::pair < std::string, overmap_location_str_id>,
+static const std::array < std::pair < std::string, overmap_location_str_id>,
        npc_need::num_needs > need_data;
 
 static std::string get_need_str_id( const npc_need &need );
@@ -175,7 +175,7 @@ bool do_player_activity();
 bool alt_attack();
 void heal_player( Character &patient );
 void heal_self();
-void pretend_heal( Character &patient, item used ); // healing action of hallucinations
+void pretend_heal( Character &patient, item &used ); // healing action of hallucinations
 void mug_player( Character &mark );
 void look_for_player( const Character &sought );
 // Do we have an idea of where u are?

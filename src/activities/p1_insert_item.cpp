@@ -177,70 +177,109 @@ void insert_item_activity_actor::start( player_activity &act, Character &who )
     act.moves_total = total_moves;
 }
 
-static ret_val<void> try_insert( item_location &holster, drop_location &holstered_item,
-                                 int *charges_added, item_location *filled_container,
-                                 Character *carrier, bool allow_fill_charge_item_nested )
+namespace
+{
+ret_val<void> try_insert_single_item( item_location &holster, item &it,
+                                      item_location *filled_container, Character *carrier )
+{
+    if( ccb::domains::items::is_bucket_nonempty( it ) ) {
+        debugmsg( "ACT_INSERT_ITEM tried to stash a spillable container without spilling its contents first" );
+        return ret_val<void>::make_failure( _( "item would spill" ) );
+    }
+    ret_val<void> ret = ccb::domains::items::can_contain_directly( *holster, it );
+    if( !ret.success() ) {
+        return ret;
+    }
+    ret = holster.parents_can_contain_recursive( &it );
+    if( !ret.success() && carrier != nullptr && carrier->world() != nullptr &&
+        carrier == carrier->world()->primary_character() ) {
+        const std::string prompt_msg = string_format(
+                                           _( "The parent container does not have enough space to fit more items.  Would you like to first wield %s to fit more?" ),
+                                           holster->tname() );
+        const std::optional<ccb::protocol::ChoiceAnswer> ans =
+            ccb::sim::ChoiceSession::consume_active( carrier->world(),
+                ccb::protocol::ChoiceSpec::confirm( "activity::wield_to_fit", prompt_msg ) );
+        if( ans && ans->confirmed && !ans->cancelled && carrier->wield( *holster.get_item() ) ) {
+            holster = carrier->get_wielded_item();
+            ret = holster.parents_can_contain_recursive( &it );
+        }
+    }
+    if( !ret.success() ) {
+        return ret;
+    }
+    item_location target = single_container_from_stack( holster );
+    if( !target ) {
+        return ret_val<void>::make_failure( _( "item can't be stored there" ) );
+    }
+    ret = target->put_in( it, pocket_type::CONTAINER, /*unseal_pockets=*/true, carrier );
+    if( ret.success() && filled_container != nullptr ) {
+        *filled_container = target;
+    }
+    return ret;
+}
+
+ret_val<void> try_insert_charges( item_location &holster, drop_location &holstered_item,
+                                  int *charges_added, item_location *filled_container,
+                                  Character *carrier, bool allow_fill_charge_item_nested )
 {
     item &it = *holstered_item.first;
-    ret_val<void> ret = ret_val<void>::make_failure( _( "item can't be stored there" ) );
+    ret_val<void> ret = ccb::domains::items::can_contain_partial_directly( *holster, it );
+    if( !ret.success() ) {
+        return ret;
+    }
+    ret_val<int> max_parent_charges = holster.max_charges_by_parent_recursive( it );
+    if( !max_parent_charges.success() ) {
+        return ret_val<void>::make_failure( max_parent_charges.str() );
+    }
+    if( carrier != nullptr && carrier->world() != nullptr &&
+        carrier == carrier->world()->primary_character() &&
+        max_parent_charges.value() < holstered_item.second ) {
+        const std::string prompt_msg = string_format(
+                                           _( "The parent container does not have enough space to fit more than %i %s.  Would you like to first wield %s to fit more?" ),
+                                           max_parent_charges.value(), it.tname( max_parent_charges.value() ), holster->tname() );
+        const std::optional<ccb::protocol::ChoiceAnswer> ans =
+            ccb::sim::ChoiceSession::consume_active( carrier->world(),
+                ccb::protocol::ChoiceSpec::confirm( "activity::wield_to_fit_charges", prompt_msg ) );
+        ccb::sim::ChoiceSession *const session = ccb::sim::active_choice_session( carrier->world() );
+        if( !ans && session != nullptr && session->has_pending_choice() ) {
+            return ret_val<void>::make_failure( std::string() );
+        }
+        if( ans && ans->confirmed && !ans->cancelled && carrier->wield( *holster.get_item() ) ) {
+            holster = carrier->get_wielded_item();
+            max_parent_charges = holster.max_charges_by_parent_recursive( it );
+        }
+    }
+    const int charges_to_insert = std::min( holstered_item.second, max_parent_charges.value() );
+    *charges_added = ccb::domains::items::fill_with( *holster, it, charges_to_insert,
+                     /*unseal_pockets=*/true, /*allow_sealed=*/true, /*ignore_settings=*/true,
+                     /*into_bottom=*/true, /*allow_nested=*/allow_fill_charge_item_nested, carrier );
+    if( *charges_added <= 0 ) {
+        return ret_val<void>::make_failure( _( "item can't be stored there" ) );
+    }
+    if( filled_container != nullptr ) {
+        *filled_container = holster;
+    }
+    return ret;
+}
 
+ret_val<void> try_insert( item_location &holster, drop_location &holstered_item,
+                          int *charges_added, item_location *filled_container,
+                          Character *carrier, bool allow_fill_charge_item_nested )
+{
+    item &it = *holstered_item.first;
     if( holster.get_item()->has_flag( json_flag_NO_RELOAD ) ) {
         return ret_val<void>::make_failure( _( "destination can't be reloaded" ) );
     }
-
     if( charges_added == nullptr ) {
-        if( ccb::domains::items::is_bucket_nonempty( it ) ) {
-            debugmsg( "ACT_INSERT_ITEM tried to stash a spillable container without spilling its contents first" );
-            return ret_val<void>::make_failure( _( "item would spill" ) );
-        }
-        ret = ccb::domains::items::can_contain_directly( *(holster),  it );
-        if( !ret.success() ) {
-            return ret;
-        }
-        ret = holster.parents_can_contain_recursive( &it );
-        if( !ret.success() ) {
-            if( carrier != nullptr && carrier->world() != nullptr &&
-                carrier == carrier->world()->primary_character() ) {
-                const std::string prompt_msg = string_format(
-                                                   _( "The parent container does not have enough space to fit more items.  Would you like to first wield %s to fit more?" ),
-                                                   holster->tname() );
-                const std::optional<ccb::protocol::ChoiceAnswer> ans =
-                    ccb::sim::ChoiceSession::consume_active( carrier->world(),
-                        ccb::protocol::ChoiceSpec::confirm(
-                            "activity::wield_to_fit", prompt_msg ) );
-                if( ans && ans->confirmed && !ans->cancelled &&
-                    // wield the container
-                    carrier->wield( *holster.get_item() ) ) {
-                    holster = carrier->get_wielded_item();
-
-                    // and recheck if parent can hold (there should be no parent)
-                    ret = holster.parents_can_contain_recursive( &it );
-                }
-            }
-        }
-        if( !ret.success() ) {
-            return ret;
-        }
-
-        item_location target = single_container_from_stack( holster );
-        if( !target ) {
-            return ret_val<void>::make_failure( _( "item can't be stored there" ) );
-        }
-        ret = target->put_in( it, pocket_type::CONTAINER, /*unseal_pockets=*/true, carrier );
-        if( ret.success() && filled_container != nullptr ) {
-            *filled_container = target;
-        }
-        return ret;
+        return try_insert_single_item( holster, it, filled_container, carrier );
     }
-
     if( is_empty_stackable_container( holster ) ) {
         item_location stack = holster;
         item_location first_filled = item_location::nowhere;
         int total_added = 0;
         ret_val<void> last_ret = ret_val<void>::make_failure( _( "item can't be stored there" ) );
-        while( is_empty_stackable_container( stack ) &&
-               holstered_item.second > total_added ) {
-            last_ret = ccb::domains::items::can_contain_partial_directly( *(stack),  it );
+        while( is_empty_stackable_container( stack ) && holstered_item.second > total_added ) {
+            last_ret = ccb::domains::items::can_contain_partial_directly( *stack, it );
             if( !last_ret.success() ) {
                 break;
             }
@@ -258,9 +297,9 @@ static ret_val<void> try_insert( item_location &holster, drop_location &holstere
             if( !target ) {
                 break;
             }
-            const int added = ccb::domains::items::fill_with( *(target),  it, charges_to_insert, /*unseal_pockets=*/true,
-                                                 /*allow_sealed=*/true, /*ignore_settings*/true, /*into_bottom*/true,
-                                                 /*allow_nested*/allow_fill_charge_item_nested, carrier );
+            const int added = ccb::domains::items::fill_with( *target, it, charges_to_insert,
+                              /*unseal_pockets=*/true, /*allow_sealed=*/true, /*ignore_settings=*/true,
+                              /*into_bottom=*/true, /*allow_nested=*/allow_fill_charge_item_nested, carrier );
             if( added <= 0 ) {
                 last_ret = ret_val<void>::make_failure( _( "item can't be stored there" ) );
                 break;
@@ -280,47 +319,10 @@ static ret_val<void> try_insert( item_location &holster, drop_location &holstere
         }
         return last_ret;
     }
-
-    ret = ccb::domains::items::can_contain_partial_directly( *(holster),  it );
-    if( !ret.success() ) {
-        return ret;
-    }
-    ret_val<int> max_parent_charges = holster.max_charges_by_parent_recursive( it );
-    if( !max_parent_charges.success() ) {
-        return ret_val<void>::make_failure( max_parent_charges.str() );
-    } else if( carrier != nullptr &&
-               carrier->world() != nullptr && carrier == carrier->world()->primary_character() &&
-               max_parent_charges.value() < holstered_item.second ) {
-        // if you cannot fit all items because parent container is too small
-        const std::string prompt_msg = string_format(
-                                           _( "The parent container does not have enough space to fit more than %i %s.  Would you like to first wield %s to fit more?" ),
-                                           max_parent_charges.value(), it.tname( max_parent_charges.value() ), holster->tname() );
-        const std::optional<ccb::protocol::ChoiceAnswer> ans =
-            ccb::sim::ChoiceSession::consume_active( carrier->world(),
-                ccb::protocol::ChoiceSpec::confirm(
-                    "activity::wield_to_fit_charges", prompt_msg ) );
-        if( ans && ans->confirmed && !ans->cancelled &&
-            // wield the container
-            carrier->wield( *holster.get_item() ) ) {
-            holster = carrier->get_wielded_item();
-
-            // and recalc max_parent_charges
-            max_parent_charges = holster.max_charges_by_parent_recursive( it );
-        }
-    }
-    int charges_to_insert = std::min( holstered_item.second, max_parent_charges.value() );
-    *charges_added = ccb::domains::items::fill_with( *(holster),  it, charges_to_insert, /*unseal_pockets=*/true,
-                                         /*allow_sealed=*/true, /*ignore_settings*/true, /*into_bottom*/true, /*allow_nested*/allow_fill_charge_item_nested,
-                                         carrier );
-    if( *charges_added <= 0 ) {
-        return ret_val<void>::make_failure( _( "item can't be stored there" ) );
-    }
-    if( filled_container != nullptr ) {
-        *filled_container = holster;
-    }
-
-    return ret;
+    return try_insert_charges( holster, holstered_item, charges_added, filled_container,
+                               carrier, allow_fill_charge_item_nested );
 }
+} // namespace
 
 void insert_item_activity_actor::finish( player_activity &act, Character &who )
 {

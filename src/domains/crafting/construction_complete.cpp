@@ -137,54 +137,59 @@ void construct::done_trunk_plank( const tripoint_bub_ms &/*p*/, Character &playe
     }
 }
 
+namespace
+{
+void grave_corpse_rites( map &here, Character &player_character, const item &it )
+{
+    const std::string corpse_name = ccb::domains::items::get_corpse_name( it );
+    if( corpse_name.empty() ) {
+        if( ccb::domains::items::get_mtype( it )->has_flag( mon_flag_HUMAN ) ) {
+            if( player_character.has_trait( trait_SPIRITUAL ) ) {
+                player_character.add_morale( morale_funeral, 50, 75, 1_days, 1_hours );
+                ccb::sim::messages::push( player_character.world(), m_good,
+                    _( "You feel relieved after providing last rites for this human being, whose name is lost in the Cataclysm." ) );
+            } else {
+                ccb::sim::messages::push( player_character.world(), m_neutral,
+                    _( "You bury remains of a human, whose name is lost in the Cataclysm." ) );
+            }
+        }
+    } else if( player_character.has_trait( trait_SPIRITUAL ) ) {
+        player_character.add_morale( morale_funeral, 50, 75, 1_days, 1_hours );
+        ccb::sim::messages::push( player_character.world(), m_good,
+            _( "You feel sadness, but also relief after providing last rites for %s, whose name you will keep in your memory." ),
+            corpse_name );
+    } else {
+        ccb::sim::messages::push( player_character.world(), m_neutral,
+            _( "You bury remains of %s, who joined uncounted masses perished in the Cataclysm." ),
+            corpse_name );
+    }
+    if( here.world() != nullptr && here.world()->events() != nullptr ) {
+        here.world()->events()->send<event_type::buries_corpse>(
+            player_character.getID(), ccb::domains::items::get_mtype( it )->id, corpse_name );
+    }
+}
+} // namespace
+
 void construct::done_grave( const tripoint_bub_ms &p, Character &player_character )
 {
     if( player_character.world() == nullptr || !player_character.world()->active_map_context() ) {
         return;
     }
     map &here = player_character.world()->current_map();
-    map_stack its = here.i_at( p );
-    for( const item &it : its ) {
+    for( const item &it : here.i_at( p ) ) {
         if( it.is_corpse() ) {
-            if( ccb::domains::items::get_corpse_name( it ).empty() ) {
-                if( ccb::domains::items::get_mtype( it )->has_flag( mon_flag_HUMAN ) ) {
-                    if( player_character.has_trait( trait_SPIRITUAL ) ) {
-                        player_character.add_morale( morale_funeral, 50, 75, 1_days, 1_hours );
-                        ccb::sim::messages::push( player_character.world(),  m_good,
-                                 _( "You feel relieved after providing last rites for this human being, whose name is lost in the Cataclysm." ) );
-                    } else {
-                        ccb::sim::messages::push( player_character.world(),  m_neutral,
-                                                  _( "You bury remains of a human, whose name is lost in the Cataclysm." ) );
-                    }
-                }
-            } else {
-                if( player_character.has_trait( trait_SPIRITUAL ) ) {
-                    player_character.add_morale( morale_funeral, 50, 75, 1_days, 1_hours );
-                    ccb::sim::messages::push( player_character.world(),  m_good,
-                             _( "You feel sadness, but also relief after providing last rites for %s, whose name you will keep in your memory." ),
-                             ccb::domains::items::get_corpse_name( it ) );
-                } else {
-                    ccb::sim::messages::push( player_character.world(),  m_neutral,
-                             _( "You bury remains of %s, who joined uncounted masses perished in the Cataclysm." ),
-                             ccb::domains::items::get_corpse_name( it ) );
-                }
-            }
-            if( here.world() != nullptr && here.world()->events() != nullptr ) {
-                here.world()->events()->send<event_type::buries_corpse>(
-                    player_character.getID(), ccb::domains::items::get_mtype( it )->id,
-                    ccb::domains::items::get_corpse_name( it ) );
-            }
+            grave_corpse_rites( here, player_character, it );
         }
     }
     if( player_character.has_quality( qual_CUT ) ) {
         iuse::handle_ground_graffiti( player_character, nullptr, _( "Inscribe something on the grave?" ),
                                       &here, p );
     } else {
-        ccb::sim::messages::push( player_character.world(),  m_neutral,
-                 _( "Unfortunately you don't have anything sharp to place an inscription on the grave." ) );
+        ccb::sim::messages::push( player_character.world(), m_neutral,
+            _( "Unfortunately you don't have anything sharp to place an inscription on the grave." ) );
     }
 
-    ccb::domains::maps::destroy_furn( here,  p, true );
+    ccb::domains::maps::destroy_furn( here, p, true );
 }
 
 static vpart_id vpart_from_item( const itype_id &item_id )
@@ -441,6 +446,24 @@ void construct::complete_digormine_stair( const tripoint_bub_ms &p, bool dig,
     map &here = player_character.world()->current_map();
     const tripoint_bub_ms p_below = p + tripoint::below;
 
+    const bool has_lava_below = here.ter( p_below ) == ter_t_lava;
+    bool lava_ok = false;
+    if( has_lava_below ) {
+        if( proceed ) {
+            lava_ok = *proceed;
+        } else {
+            const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+                    player_character.world(),
+                    ccb::protocol::ChoiceSpec::confirm(
+                        "construction::dig_lava",
+                        _( "The rock feels much warmer than normal.  Proceed?" ) ) );
+            if( ans == nullptr ) {
+                return;
+            }
+            lava_ok = ans->confirmed && !ans->cancelled;
+        }
+    }
+
     bool dig_muts = player_character.has_trait( trait_PAINRESIST_TROGLO ) ||
                     player_character.has_trait( trait_STOCKY_TROGLO );
 
@@ -450,18 +473,7 @@ void construct::complete_digormine_stair( const tripoint_bub_ms &p, bool dig,
     player_character.mod_thirst( 5 + mine_penalty + no_mut_penalty );
     player_character.mod_sleepiness( 10 + mine_penalty + no_mut_penalty );
 
-    if( here.ter( p_below ) == ter_t_lava ) {
-        bool lava_ok = false;
-        if( proceed ) {
-            lava_ok = *proceed;
-        } else {
-            const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
-                    player_character.world(),
-                    ccb::protocol::ChoiceSpec::confirm(
-                        "construction::dig_lava",
-                        _( "The rock feels much warmer than normal.  Proceed?" ) ) );
-            lava_ok = ans != nullptr && ans->confirmed && !ans->cancelled;
-        }
+    if( has_lava_below ) {
         if( !lava_ok ) {
             here.ter_set( p, ter_t_pit ); // You dug down a bit before detecting the problem
             unroll_digging( here, dig ? 8 : 12, player_character );

@@ -52,7 +52,8 @@ struct RGBColor {
     /** Encode as "#RRGGBB" (or "#RRGGBBAA" when not fully opaque) for item-var storage. */
     std::string to_hex() const;
     /** Decode a string produced by @ref to_hex (also accepts any @ref try_parse form). */
-    static RGBColor from_hex( const std::string &str );
+    static RGBColor from_hex( const std::string &str,
+                              const ccb::sim::WorldRuntime *world = nullptr );
 
     /**
      * Parse a color from a string. Accepts:
@@ -61,7 +62,8 @@ struct RGBColor {
      *  - a curses color name (e.g. "red")
      *  - a named color loaded from named_colors.json (e.g. "Cataclysm Red")
      */
-    static std::optional<RGBColor> try_parse( const std::string &str );
+    static std::optional<RGBColor> try_parse( const std::string &str,
+            const ccb::sim::WorldRuntime *world = nullptr );
     static std::pair<RGBColor, std::string> random_named( std::string fuzzy_match = "",
             const ccb::sim::WorldRuntime *world = nullptr );
     static std::unordered_map<RGBColor, std::string> get_all_named_colors();

@@ -384,6 +384,9 @@ void popup_dialogue_message( ccb::sim::WorldRuntime *const world, const std::str
 
 void translate_submap_linked_items( submap &sm, const tripoint_rel_ms &offset )
 {
+    if( sm.is_uniform() ) {
+        return;
+    }
     for( int x = 0; x < SEEX; x++ ) {
         for( int y = 0; y < SEEY; y++ ) {
             for( item &it : sm.get_items( point_sm_ms( x, y ) ) ) {

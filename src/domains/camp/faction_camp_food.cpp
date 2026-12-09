@@ -496,7 +496,7 @@ bool basecamp::distribute_food( bool player_command )
                     ccb::protocol::ChoiceSpec::confirm(
                         "basecamp::distribute_food",
                         _( "Do you also wish to distribute comestibles without any calorie value (i.e. multivitamins, mutagens)?" ),
-                        false ) );
+                        true ) );
         if( ans == nullptr || ans->cancelled ) {
             return false;
         }

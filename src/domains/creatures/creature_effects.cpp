@@ -399,6 +399,11 @@ void Creature::process_effects()
 {
     map *const here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
                       &world()->current_map() : nullptr;
+    const safe_reference<Creature> self_ref = get_safe_reference();
+    bool pending_kill = false;
+    std::string kill_msg;
+    std::optional<event_type> kill_event;
+    effect_source kill_source = effect_source::empty();
 
     // id's and body_part's of all effects to be removed. If we ever get player or
     // monster specific removals these will need to be moved down to that level and then
@@ -431,23 +436,32 @@ void Creature::process_effects()
             }
 
             const bool reduced = resists_effect( e );
-            if( effect_kill_roll( e, reduced ) ) {
-                add_msg_if_player( m_bad, e.get_death_message() );
-                if( const auto event = e.death_event(); event &&
-                    ( ( rt != nullptr && rt->controls() != nullptr ) ?
-                      rt->controls()->controlled( *this ) :
-                      ( rt != nullptr && this == rt->primary_character() ) ) ) {
-                    send_effect_death_event( *event );
-                }
-                die( here, e.get_source().resolve_creature( here != nullptr ?
-                     ccb::sim::map_world( *here ) : rt ) );
+            if( !pending_kill && effect_kill_roll( e, reduced ) ) {
+                pending_kill = true;
+                kill_msg = e.get_death_message();
+                kill_event = e.death_event();
+                kill_source = e.get_source();
             }
         }
     }
 
-    // Actually remove effects. This should be the last thing done in process_effects().
+    // Actually remove effects before settling any fatal roll so death hooks never
+    // mutate the map while iterating *effects.
     for( size_t i = 0; i < rem_ids.size(); ++i ) {
         remove_effect( rem_ids[i], rem_bps[i] );
+    }
+
+    if( pending_kill && self_ref && !is_dead_state() ) {
+        const ccb::sim::WorldRuntime *const rt = world();
+        add_msg_if_player( m_bad, kill_msg );
+        if( kill_event &&
+            ( ( rt != nullptr && rt->controls() != nullptr ) ?
+              rt->controls()->controlled( *this ) :
+              ( rt != nullptr && this == rt->primary_character() ) ) ) {
+            send_effect_death_event( *kill_event );
+        }
+        die( here, kill_source.resolve_creature( here != nullptr ?
+             ccb::sim::map_world( *here ) : rt ) );
     }
 }
 

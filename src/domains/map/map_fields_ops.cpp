@@ -2,25 +2,21 @@
 #include "sim/world/world_runtime.h"
 #include "domains/systems/rng.h"
 
-static field              nulfield;          // Returned when &field_at() is asked for an OOB value
-
-
 /*
  * Get wrapper for all fields at xyz
  */
 const field &map::field_at( const tripoint_bub_ms &p ) const
 {
+    static const field empty_field;
     if( !inbounds( p ) ) {
-        nulfield = field();
-        return nulfield;
+        return empty_field;
     }
 
     point_sm_ms l;
     const submap *const current_submap = unsafe_get_submap_at( p, l );
     if( current_submap == nullptr ) {
         debugmsg( "Tried to get field at (%d,%d) but the submap is not loaded", l.x(), l.y() );
-        nulfield = field();
-        return nulfield;
+        return empty_field;
     }
 
     return current_submap->get_field( l );
@@ -33,16 +29,14 @@ const field &map::field_at( const tripoint_bub_ms &p ) const
 field &map::field_at( const tripoint_bub_ms &p )
 {
     if( !inbounds( p ) ) {
-        nulfield = field();
-        return nulfield;
+        return cache_state_.oob_field();
     }
 
     point_sm_ms l;
     submap *const current_submap = unsafe_get_submap_at( p, l );
     if( current_submap == nullptr ) {
         debugmsg( "Tried to get field at (%d,%d,%d) but the submap is not loaded", p.x(), p.y(), p.z() );
-        nulfield = field();
-        return nulfield;
+        return cache_state_.oob_field();
     }
 
     return current_submap->get_field( l );

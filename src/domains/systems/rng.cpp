@@ -53,10 +53,12 @@ struct visual_rng_registry {
     std::unordered_map<std::uint64_t, std::mt19937> by_thread;
 };
 
+std::atomic<std::chrono::high_resolution_clock::rep> g_first_rng_seed{ 0 };
+
 visual_rng_registry &visual_rng_map()
 {
-    static visual_rng_registry registry;
-    return registry;
+    static visual_rng_registry *const instance = new visual_rng_registry();
+    return *instance;
 }
 } // namespace
 
@@ -233,7 +235,15 @@ double rng_normal( const ccb::sim::WorldRuntime *const world, double lo, double 
 cata_default_random_engine::result_type rng_get_first_seed()
 {
     using rep = std::chrono::high_resolution_clock::rep;
-    static rep seed = std::chrono::high_resolution_clock::now().time_since_epoch().count();
+    rep seed = g_first_rng_seed.load( std::memory_order_acquire );
+    if( seed == 0 ) {
+        const rep now = std::chrono::high_resolution_clock::now().time_since_epoch().count();
+        if( !g_first_rng_seed.compare_exchange_strong( seed, now, std::memory_order_acq_rel ) ) {
+            seed = g_first_rng_seed.load( std::memory_order_acquire );
+        } else {
+            seed = now;
+        }
+    }
     return static_cast<cata_default_random_engine::result_type>( seed );
 }
 
@@ -245,10 +255,21 @@ struct worker_rng_registry {
     std::unordered_map<std::uint64_t, cata_default_random_engine> by_thread;
 };
 
+struct detached_fallback_registry {
+    ccb::sim::OpaqueMutex mutex;
+    std::unique_ptr<cata_default_random_engine> engine;
+};
+
 worker_rng_registry &worker_rng_map()
 {
-    static worker_rng_registry registry;
-    return registry;
+    static worker_rng_registry *const instance = new worker_rng_registry();
+    return *instance;
+}
+
+detached_fallback_registry &detached_fallback_map()
+{
+    static detached_fallback_registry *const instance = new detached_fallback_registry();
+    return *instance;
 }
 } // namespace
 
@@ -267,6 +288,9 @@ void rng_set_worker_seed( unsigned int seed )
 
 cata_default_random_engine &ccb::sim::random::engine( const WorldRuntime *const world )
 {
+    if( world != nullptr ) {
+        return world->rng_engine();
+    }
     worker_rng_registry &reg = worker_rng_map();
     if( reg.count.load( std::memory_order_acquire ) > 0 ) {
         ccb::sim::OpaqueLock lock( reg.mutex );
@@ -275,12 +299,13 @@ cata_default_random_engine &ccb::sim::random::engine( const WorldRuntime *const 
             return it->second;
         }
     }
-    if( world != nullptr ) {
-        return world->rng_engine();
+    detached_fallback_registry &fallback = detached_fallback_map();
+    ccb::sim::OpaqueLock lock( fallback.mutex );
+    if( !fallback.engine ) {
+        fallback.engine = std::make_unique<cata_default_random_engine>(
+                              rng_get_first_seed() );
     }
-    // NOLINTNEXTLINE(cata-determinism)
-    static cata_default_random_engine detached_fallback_engine( rng_get_first_seed() );
-    return detached_fallback_engine;
+    return *fallback.engine;
 }
 
 void ccb::sim::random::seed( const WorldRuntime *const world, const unsigned int s )

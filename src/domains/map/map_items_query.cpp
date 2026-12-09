@@ -10,8 +10,51 @@ static const item_group_id Item_spawn_data_default_zombie_items( "default_zombie
 static const mtype_id mon_zombie( "mon_zombie" );
 
 
-static cata::colony<item> nulitems;          // Returned when &i_at() is asked for an OOB value
+namespace
+{
+void add_contained_items( std::unordered_set<item_location> &ret,
+                          const std::function<bool( const item & )> &filter,
+                          item_location &it )
+{
+    it->visit_items( [&]( item * content_item, item * parent ) {
+        if( !parent ) {
+            // Skip the root item itself; only inspect nested contents.
+            return VisitResponse::NEXT;
+        }
+        if( filter( *content_item ) ) {
+            ret.emplace( form_loc_recursive( it, *content_item ) );
+        }
+        return VisitResponse::NEXT;
+    } );
+}
 
+void collect_map_tile_items( map &here, const tripoint_bub_ms &pt,
+                             const std::function<bool( const item & )> &filter,
+                             std::unordered_set<item_location> &ret )
+{
+    for( item &it : here.i_at( pt ) ) {
+        // Recurse even when the top-level item fails the filter.
+        item_location there( map_cursor( here, pt ), &it );
+        add_contained_items( ret, filter, there );
+        if( filter( it ) ) {
+            ret.emplace( there );
+        }
+    }
+}
+
+void collect_vehicle_part_items( vehicle &veh, const vpart_reference &vp,
+                                 const std::function<bool( const item & )> &filter,
+                                 std::unordered_set<item_location> &ret )
+{
+    for( item &it : veh.get_items( vp.part() ) ) {
+        item_location there( vehicle_cursor( veh, vp.part_index() ), &it );
+        add_contained_items( ret, filter, there );
+        if( filter( it ) ) {
+            ret.emplace( there );
+        }
+    }
+}
+} // namespace
 
 std::unordered_set<item_location> map::all_items( Character &who, accessor_flags flags )
 {
@@ -25,24 +68,6 @@ std::unordered_set<item_location> map::all_items( const std::function<bool( cons
 {
     std::unordered_set<item_location> ret;
 
-    auto recursive_add_contained_items = [&]( const std::function<bool( const item & )> &filter,
-    item_location & it ) {
-        it->visit_items( [&]( item * content_item, item * parent ) {
-            if( !parent ) {
-                // This is itself the top-level item.
-                // E.g. Calling visit_items() on a backpack > 2 soaps would first visit the backpack, which has no parent (it is not contained in itself)
-                // So just skip to the actual contents, rather than trying to say the backpack is in itself.
-                return VisitResponse::NEXT;
-            }
-            if( filter( *content_item ) ) {
-                item_location content_loc = form_loc_recursive( it, *content_item );
-                ret.emplace( content_loc );
-            }
-            return VisitResponse::NEXT;
-        } );
-    };
-
-
     if( flags & Access_Inventory )  {
         for( item_location &it : who.all_items_loc() ) {
             if( filter( *it ) ) {
@@ -52,58 +77,30 @@ std::unordered_set<item_location> map::all_items( const std::function<bool( cons
         }
     }
 
-
     if( flags & Access_Map_All )  {
         for( int i = -OVERMAP_DEPTH; i <= OVERMAP_HEIGHT; i++ ) {
             for( const tripoint_bub_ms &pt : points_on_zlevel( i ) ) {
-                for( item &it : i_at( pt ) ) {
-                    // We always want to recurse even if the top-level item doesn't pass our filter - the contained items still might!
-                    item_location there( map_cursor( *this, pt ), &it );
-                    recursive_add_contained_items( filter, there );
-                    if( filter( it ) ) {
-                        ret.emplace( there );
-                    }
-                }
+                collect_map_tile_items( *this, pt, filter, ret );
             }
         }
     } else if( flags & Access_Map_Current_Z )  {
         for( const tripoint_bub_ms &pt : points_on_zlevel( who.posz() ) ) {
-            for( item &it : i_at( pt ) ) {
-                // We always want to recurse even if the top-level item doesn't pass our filter - the contained items still might!
-                item_location there( map_cursor( *this, pt ), &it );
-                recursive_add_contained_items( filter, there );
-                if( filter( it ) ) {
-                    ret.emplace( there );
-                }
-            }
+            collect_map_tile_items( *this, pt, filter, ret );
         }
     } else if( flags & Access_Map_Around )  {
         for( const tripoint_bub_ms &pt : points_in_radius( who.pos_bub(), pickup_range ) ) {
-            for( item &it : i_at( pt ) ) {
-                // We always want to recurse even if the top-level item doesn't pass our filter - the contained items still might!
-                item_location there( map_cursor( *this, pt ), &it );
-                recursive_add_contained_items( filter, there );
-                if( filter( it ) ) {
-                    ret.emplace( there );
-                }
-            }
+            collect_map_tile_items( *this, pt, filter, ret );
         }
     }
 
     if( flags & Access_Vehicle )  {
         for( wrapped_vehicle &v : get_vehicles() ) {
             vehicle *veh = v.v;
-            if( veh ) {
-                for( vpart_reference vp : veh->get_all_parts() ) {
-                    for( item &it : veh->get_items( vp.part() ) ) {
-                        // We always want to recurse even if the top-level item doesn't pass our filter - the contained items still might!
-                        item_location there( vehicle_cursor( *veh, vp.part_index() ), &it );
-                        recursive_add_contained_items( filter, there );
-                        if( filter( it ) ) {
-                            ret.emplace( there );
-                        }
-                    }
-                }
+            if( !veh ) {
+                continue;
+            }
+            for( const vpart_reference &vp : veh->get_all_parts() ) {
+                collect_vehicle_part_items( *veh, vp, filter, ret );
             }
         }
     }
@@ -117,19 +114,17 @@ std::unordered_set<item_location> map::all_items( const std::function<bool( cons
 map_stack map::i_at( const tripoint_bub_ms &p )
 {
     if( !inbounds( p ) ) {
-        nulitems.clear();
-        return map_stack{ &nulitems, p, this};
+        return map_stack{ &cache_state_.oob_items(), p, this };
     }
 
     point_sm_ms l;
     submap *const current_submap = unsafe_get_submap_at( p, l );
     if( current_submap == nullptr ) {
         debugmsg( "Tried to get items at (%d,%d) but the submap is not loaded", l.x(), l.y() );
-        nulitems.clear();
-        return map_stack{ &nulitems, p, this};
+        return map_stack{ &cache_state_.oob_items(), p, this };
     }
 
-    return map_stack{ &current_submap->get_items( l ), p, this};
+    return map_stack{ &current_submap->get_items( l ), p, this };
 }
 
 
@@ -139,8 +134,7 @@ map_stack::iterator map::i_rem( const tripoint_bub_ms &p, const map_stack::const
     submap *const current_submap = get_submap_at( p, l );
     if( current_submap == nullptr ) {
         debugmsg( "Tried to remove items at (%d,%d) but the submap is not loaded", l.x(), l.y() );
-        nulitems.clear();
-        return map_stack{ &nulitems, p, this} .begin();
+        return map_stack{ &cache_state_.oob_items(), p, this }.begin();
     }
 
     current_submap->update_lum_rem( l, *it );

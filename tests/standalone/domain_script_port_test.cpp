@@ -47,6 +47,7 @@ class TestDomainScriptPort final : public ccb::sim::scripting::IDomainScriptPort
             return std::nullopt;
         }
         void retire_npc_handle_identity( npc & ) override {}
+        void retire_item_handle_identity( item & ) override {}
         void register_camp_handle_identity( basecamp & ) override {}
         void retire_camp_handle_identity( const basecamp & ) override {}
         void runtime_process_character_recurring( Character & ) override {}

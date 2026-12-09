@@ -26,8 +26,7 @@ static const ter_str_id ter_t_grass( "t_grass" );
 static const ter_str_id ter_t_open_air( "t_open_air" );
 static const ter_str_id ter_t_rock( "t_rock" );
 
-static std::bitset<24 * 24> impassable_omt;
-static std::bitset<24 * 24> passable_omt{ ~impassable_omt };
+static const std::bitset<24 * 24> passable_omt{ ~std::bitset<24 * 24>{} };
 
 namespace
 {
@@ -101,7 +100,7 @@ void clear_fields_impl( map &here, const int zlevel )
             point_sm_ms offset;
 
             submap *sm = here.get_submap_at( p, offset );
-            if( sm ) {
+            if( sm && !sm->is_uniform() ) {
                 sm->field_count = 0;
                 sm->get_field( offset ).clear();
             }

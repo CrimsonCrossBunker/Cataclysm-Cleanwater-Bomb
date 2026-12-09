@@ -211,6 +211,11 @@ std::optional<bool> LuaDomainScriptPortAdapter::invoke_npc_death_handler(
                tripoint_abs_ms( abs_ms.x, abs_ms.y, abs_ms.z ) );
 }
 
+void LuaDomainScriptPortAdapter::retire_item_handle_identity( item &value )
+{
+    cata::lua_platform::retire_item_handle_identity( value );
+}
+
 void LuaDomainScriptPortAdapter::retire_npc_handle_identity( npc &value )
 {
     cata::lua_platform::retire_npc_handle_identity( value );
@@ -596,19 +601,21 @@ std::optional<ccb::sim::scripting::WidgetCustomHandlerResult> LuaDomainScriptPor
 #endif
 }
 
-LuaDomainScriptPortAdapter &shared_lua_domain_script_port() noexcept
-{
-    static LuaDomainScriptPortAdapter adapter;
-    return adapter;
-}
-
 namespace
 {
+LuaDomainScriptPortAdapter g_shared_lua_domain_script_port;
+LuaScriptHookAdapter g_shared_lua_script_hook_adapter;
+
 const bool default_domain_script_port_registered = []() noexcept {
-    ccb::sim::scripting::set_default_domain_script_port( &shared_lua_domain_script_port() );
+    ccb::sim::scripting::set_default_domain_script_port( &g_shared_lua_domain_script_port );
     return true;
 }();
 } // namespace
+
+LuaDomainScriptPortAdapter &shared_lua_domain_script_port() noexcept
+{
+    return g_shared_lua_domain_script_port;
+}
 
 namespace detail
 {
@@ -753,8 +760,7 @@ ccb::sim::HookResult LuaScriptHookAdapter::invoke_event_hook(
 
 LuaScriptHookAdapter &shared_lua_script_hook_adapter() noexcept
 {
-    static LuaScriptHookAdapter adapter;
-    return adapter;
+    return g_shared_lua_script_hook_adapter;
 }
 
 void mount_lua_script_hook_registry( ccb::sim::WorldRuntime *rt ) noexcept
@@ -768,6 +774,9 @@ void mount_lua_script_hook_registry( ccb::sim::WorldRuntime *rt ) noexcept
 void unmount_lua_script_hook_registry( ccb::sim::WorldRuntime *rt ) noexcept
 {
     if( rt != nullptr ) {
+#if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
+        detail::stop_runtime_event_bridge( rt );
+#endif
         if( rt->script_hooks() == &shared_lua_script_hook_adapter() ) {
             rt->set_script_hooks( nullptr );
         }

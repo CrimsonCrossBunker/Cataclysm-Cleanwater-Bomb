@@ -348,6 +348,27 @@ bool ccb::domains::character::can_reach_attack( const Character &char_self,  con
     return true;
 }
 
+namespace
+{
+bool reach_floor_path_blocked( map &here, Character &char_self, const tripoint_bub_ms &source,
+                               const tripoint_bub_ms &p )
+{
+    if( source.z() == p.z() ) {
+        return false;
+    }
+    tripoint_bub_ms previous = source;
+    for( const tripoint_bub_ms &step : line_to( source, p ) ) {
+        if( previous.z() != step.z() &&
+            !ccb::domains::maps::valid_move( here, previous, step, false, true ) ) {
+            char_self.add_msg_if_player( _( "Something blocks your attack." ) );
+            return true;
+        }
+        previous = step;
+    }
+    return false;
+}
+} // namespace
+
 void ccb::domains::character::reach_attack( Character &char_self,  const tripoint_bub_ms &p, int forced_movecost,
                               std::optional<bool> allow_collateral )
 {
@@ -358,17 +379,15 @@ void ccb::domains::character::reach_attack( Character &char_self,  const tripoin
         return;
     }
     map &here = target_map( char_self );
-    if( source.z() != p.z() ) {
-        tripoint_bub_ms previous = source;
-        for( const tripoint_bub_ms &step : line_to( source, p ) ) {
-            if( previous.z() != step.z() &&
-                !ccb::domains::maps::valid_move( here, previous, step, false, true ) ) {
-                char_self.add_msg_if_player( _( "Something blocks your attack." ) );
-                return;
-            }
-            previous = step;
-        }
+    if( reach_floor_path_blocked( here, char_self, source, p ) ) {
+        return;
     }
+
+    cata_default_random_engine *const rng_ptr =
+        char_self.world() != nullptr ? &ccb::sim::random::engine( char_self.world() ) : nullptr;
+    const cata_default_random_engine saved_rng =
+        rng_ptr != nullptr ? *rng_ptr : cata_default_random_engine{};
+
     static const matec_id no_technique_id( "" );
     matec_id force_technique = no_technique_id;
     /** @EFFECT_MELEE >5 allows WHIP_DISARM technique */
@@ -378,17 +397,15 @@ void ccb::domains::character::reach_attack( Character &char_self,  const tripoin
         force_technique = WHIP_DISARM;
     }
 
-    // Fighting is hard work
-    ccb::domains::character::set_activity_level( char_self,  EXTRA_EXERCISE );
-
     Creature *critter = ( char_self.world() != nullptr && char_self.world()->creatures() != nullptr ) ?
                         char_self.world()->creatures()->creature_at( p ) : nullptr;
     // Original target size, used when there are monsters in front of our target
     const int target_size = critter != nullptr ? static_cast<int>( critter->get_size() ) : 2;
-    // Reset last target pos
-    char_self.mind().last_target_pos = std::nullopt;
-    // Max out recoil
-    char_self.body_state().recoil = MAX_RECOIL;
+    const auto commit_reach_posture = [&char_self]() {
+        ccb::domains::character::set_activity_level( char_self, EXTRA_EXERCISE );
+        char_self.mind().last_target_pos = std::nullopt;
+        char_self.body_state().recoil = MAX_RECOIL;
+    };
 
     int move_cost = char_self.attack_speed( char_self.inventory_state().weapon );
     float skill = std::min( 10.0f, char_self.get_skill_level( skill_melee ) );
@@ -422,9 +439,11 @@ void ccb::domains::character::reach_attack( Character &char_self,  const tripoin
                 if( proceed ) {
                     critter = inter;
                     break;
-                } else {
-                    return;
                 }
+                if( rng_ptr != nullptr ) {
+                    *rng_ptr = saved_rng;
+                }
+                return;
             }
             critter = inter;
             break;
@@ -432,6 +451,7 @@ void ccb::domains::character::reach_attack( Character &char_self,  const tripoin
                    // Fences etc. Spears can stab through those
                    !( char_self.inventory_state().weapon.has_flag( flag_SPEAR ) &&
                       here.has_flag( ter_furn_flag::TFLAG_THIN_OBSTACLE, path_point ) ) ) {
+            commit_reach_posture();
             /** @ARM_STR increases bash effects when reach attacking past something */
             ccb::domains::maps::bash( here,  path_point, ccb::domains::character::get_arm_str( char_self ) + ccb::domains::items::damage_melee( char_self.inventory_state().weapon,  damage_bash ) );
             ccb::domains::character::handle_melee_wear( char_self,  char_self.get_wielded_item() );
@@ -439,6 +459,8 @@ void ccb::domains::character::reach_attack( Character &char_self,  const tripoin
             return;
         }
     }
+
+    commit_reach_posture();
 
     if( critter == nullptr ) {
         char_self.add_msg_if_player( _( "You swing at the air." ) );

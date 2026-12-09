@@ -288,9 +288,29 @@ void load_character_traits_and_bionics( Character &who, const JsonObject &data )
         body.my_traits.emplace( add );
     }
 
+    body.my_mutations.clear();
     data.read( "mutations", body.my_mutations );
     migrate_character_mutation_map( who, body.my_mutations, false );
 
+    body.my_intrinsic_mutations.clear();
+    data.read( "intrinsic_mutations", body.my_intrinsic_mutations );
+    std::set<trait_id> intrinsic_to_add;
+    for( auto it = body.my_intrinsic_mutations.begin();
+         it != body.my_intrinsic_mutations.end(); ) {
+        const trait_id &mid = *it;
+        if( mid.is_valid() ) {
+            ++it;
+            continue;
+        }
+        const trait_replacement &rules = mutation_branch::trait_migration( mid );
+        if( rules.trait ) {
+            intrinsic_to_add.emplace( rules.trait->trait );
+        }
+        it = body.my_intrinsic_mutations.erase( it );
+    }
+    body.my_intrinsic_mutations.insert( intrinsic_to_add.begin(), intrinsic_to_add.end() );
+
+    body.cached_mutations.clear();
     data.read( "cached_mutations", body.cached_mutations );
     migrate_character_mutation_map( who, body.cached_mutations, true );
 
@@ -455,10 +475,27 @@ void load_character_world_state( Character &who, const JsonObject &data )
     data.read( "slow_rad", metabolism.slow_rad );
     data.read( "scent", body.scent );
     data.read( "male", identity.male );
+    if( !data.read( "char_blocks_left", body.blocks_left ) ) {
+        body.blocks_left = who.get_num_blocks();
+    }
+    if( !data.read( "char_dodges_left", body.dodges_left ) ) {
+        body.dodges_left = who.get_num_dodges();
+    }
     data.read( "free_dodges_left", body.free_dodges_left );
     data.read( "cash", identity.cash );
+    if( !data.read( "death_drops", identity.death_drops ) ) {
+        identity.death_drops = true;
+    }
+    if( !data.read( "time_died", identity.time_died ) ) {
+        identity.time_died = calendar::before_time_starts;
+    }
+    if( !data.read( "old_weary_level", metabolism.old_weary_level ) ) {
+        metabolism.old_weary_level = 0;
+    }
     data.read( "recoil", body.recoil );
     data.read( "book_chapters", progression.book_chapters );
+    progression.map_revealed_omts.clear();
+    data.read( "map_revealed_omts", progression.map_revealed_omts );
     ccb::domains::character::load_grab_state( who, data );
     inventory.items_identified.clear();
     data.read( "items_identified", inventory.items_identified );
@@ -487,6 +524,42 @@ void load_character_world_state( Character &who, const JsonObject &data )
         requirement_data::save_requirement( fetch_reqs, req_id );
     }
     data.read( "addictions", metabolism.addictions );
+    metabolism.last_addiction_dream.clear();
+    if( data.has_array( "last_addiction_dream" ) ) {
+        for( JsonArray entry : data.get_array( "last_addiction_dream" ) ) {
+            const int kind = entry.get_int( 0 );
+            time_point when = calendar::before_time_starts;
+            entry.read( 1, when );
+            metabolism.last_addiction_dream[kind] = when;
+        }
+    }
+}
+
+void migrate_integrated_pseudo_fuel( Character &who, item &pseudo, const itype_id &b_it )
+{
+    if( b_it == itype_internal_gasoline_tank && !who.get_value( "gasoline" ).is_empty() ) {
+        item gasoline( fuel_type_gasoline );
+        gasoline.charges = who.get_value( "gasoline" ).dbl();
+        who.remove_value( "gasoline" );
+        pseudo.put_in( gasoline, pocket_type::CONTAINER );
+    } else if( b_it == itype_internal_ethanol_tank && !who.get_value( "alcohol" ).is_empty() ) {
+        item ethanol( fuel_type_chem_ethanol );
+        ethanol.charges = who.get_value( "alcohol" ).dbl();
+        who.remove_value( "alcohol" );
+        pseudo.put_in( ethanol, pocket_type::CONTAINER );
+    } else if( b_it == itype_internal_oil_tank && !who.get_value( "motor_oil" ).is_empty() ) {
+        item oil( fuel_type_motor_oil );
+        oil.charges = who.get_value( "motor_oil" ).dbl();
+        who.remove_value( "motor_oil" );
+        pseudo.put_in( oil, pocket_type::CONTAINER );
+    } else if( b_it == itype_internal_battery_compartment && !who.get_value( "battery" ).is_empty() ) {
+        item battery( itype_medium_battery_cell );
+        item battery_charge( fuel_type_battery );
+        battery_charge.charges = std::min( 500., who.get_value( "battery" ).dbl() );
+        battery.put_in( battery_charge, pocket_type::MAGAZINE );
+        who.remove_value( "battery" );
+        pseudo.put_in( battery, pocket_type::MAGAZINE_WELL );
+    }
 }
 
 void migrate_character_bionic_uids( Character &who )
@@ -564,44 +637,18 @@ void migrate_character_bionic_items( Character &who )
     std::vector<item_location> items = ccb::domains::character::top_items_loc( who );
     for( const bionic &bio : *who.body_state().my_bionics ) {
         for( const itype_id &b_it : bio.id->passive_pseudo_items ) {
-            bool pseudo_found = false;
-            for( item_location it : items ) {
-                if( it->typeId() == b_it ) {
-                    pseudo_found = true;
-                    break;
-                }
+            const bool pseudo_found = std::any_of( items.begin(), items.end(),
+            [&b_it]( const item_location & it ) {
+                return it->typeId() == b_it;
+            } );
+            if( pseudo_found ) {
+                continue;
             }
-            if( !pseudo_found ) {
-                // No pseudoitem was found so add it.
-                item pseudo( b_it );
-                if( pseudo.has_flag( flag_INTEGRATED ) ) {
-                    // Migrate old fuels to new system.
-                    // Needed to be compatible with 0.F
-                    if( b_it == itype_internal_gasoline_tank && !who.get_value( "gasoline" ).is_empty() ) {
-                        item gasoline( fuel_type_gasoline );
-                        gasoline.charges = who.get_value( "gasoline" ).dbl();
-                        who.remove_value( "gasoline" );
-                        pseudo.put_in( gasoline, pocket_type::CONTAINER );
-                    } else if( b_it == itype_internal_ethanol_tank && !who.get_value( "alcohol" ).is_empty() ) {
-                        item ethanol( fuel_type_chem_ethanol );
-                        ethanol.charges = who.get_value( "alcohol" ).dbl();
-                        who.remove_value( "alcohol" );
-                        pseudo.put_in( ethanol, pocket_type::CONTAINER );
-                    } else if( b_it == itype_internal_oil_tank && !who.get_value( "motor_oil" ).is_empty() ) {
-                        item oil( fuel_type_motor_oil );
-                        oil.charges = who.get_value( "motor_oil" ).dbl();
-                        who.remove_value( "motor_oil" );
-                        pseudo.put_in( oil, pocket_type::CONTAINER );
-                    } else if( b_it == itype_internal_battery_compartment && !who.get_value( "battery" ).is_empty() ) {
-                        item battery( itype_medium_battery_cell );
-                        item battery_charge( fuel_type_battery );
-                        battery_charge.charges = std::min( 500., who.get_value( "battery" ).dbl() );
-                        battery.put_in( battery_charge, pocket_type::MAGAZINE );
-                        who.remove_value( "battery" );
-                        pseudo.put_in( battery, pocket_type::MAGAZINE_WELL );
-                    }
-                    who.wear_item( pseudo, false );
-                }
+            // No pseudoitem was found so add it.
+            item pseudo( b_it );
+            if( pseudo.has_flag( flag_INTEGRATED ) ) {
+                migrate_integrated_pseudo_fuel( who, pseudo, b_it );
+                who.wear_item( pseudo, false );
             }
         }
     }

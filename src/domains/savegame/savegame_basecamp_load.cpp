@@ -31,6 +31,8 @@ void load_legacy_basecamp_expansions(
     std::map<point_rel_omt, expansion_data> &expansions,
     std::vector<point_rel_omt> &directions )
 {
+    expansions.clear();
+    directions.clear();
     for( JsonObject edata : data.get_array( "expansions" ) ) {
         edata.allow_omitted_members();
         expansion_data e;
@@ -140,6 +142,10 @@ void load_salt_water_pipes(
     const JsonObject &data,
     std::vector<expansion_salt_water_pipe *> &salt_water_pipes )
 {
+    for( expansion_salt_water_pipe *pipe : salt_water_pipes ) {
+        delete pipe;
+    }
+    salt_water_pipes.clear();
     for( JsonObject edata : data.get_array( "salt_water_pipes" ) ) {
         edata.allow_omitted_members();
         expansion_salt_water_pipe *pipe = new expansion_salt_water_pipe;
@@ -472,6 +478,7 @@ void basecamp::deserialize( const JsonObject &data )
     data.read( "bb_pos", bb_pos );
     data.read( "dumping_spot", dumping_spot );
     data.read( "liquid_dumping_spots", liquid_dumping_spots );
+    hidden_missions.clear();
     for( int tab_num = base_camps::TAB_MAIN; tab_num <= base_camps::TAB_NW; tab_num++ ) {
         std::vector<ui_mission_id> temp;
         hidden_missions.push_back( temp );
@@ -479,12 +486,14 @@ void basecamp::deserialize( const JsonObject &data )
     int tab_num = base_camps::TAB_MAIN;
     for( JsonObject list : data.get_array( "hidden_missions" ) ) {
         list.allow_omitted_members();
-        for( JsonObject miss_id_json : list.get_array( "dir" ) ) {
-            miss_id_json.allow_omitted_members();
-            ui_mission_id miss_id;
-            miss_id_json.read( "mission_id", miss_id.id );
-            miss_id.ret = false;
-            hidden_missions[tab_num].push_back( miss_id );
+        if( tab_num < static_cast<int>( hidden_missions.size() ) ) {
+            for( JsonObject miss_id_json : list.get_array( "dir" ) ) {
+                miss_id_json.allow_omitted_members();
+                ui_mission_id miss_id;
+                miss_id_json.read( "mission_id", miss_id.id );
+                miss_id.ret = false;
+                hidden_missions[tab_num].push_back( miss_id );
+            }
         }
         tab_num++;
     }
@@ -497,6 +506,7 @@ void basecamp::deserialize( const JsonObject &data )
             platform_register_expansion_identity( direction, expansion, expansion.type );
         }
     }
+    fortifications.clear();
     for( JsonObject edata : data.get_array( "fortifications" ) ) {
         edata.allow_omitted_members();
         tripoint_abs_omt restore_pos;

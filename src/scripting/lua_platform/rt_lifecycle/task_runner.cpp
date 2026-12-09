@@ -91,7 +91,7 @@ namespace
 
 void retire_invalid_tasks( runtime &owner )
 {
-    std::set<std::uint64_t> retired_task_ids;
+    std::set<std::pair<std::string, std::uint64_t>> retired_task_keys;
     for( persistent_task &task : owner.tasks ) {
         if( task.owner_mod_id.empty() ) {
             task.owner_mod_id = owner.mod_id;
@@ -100,7 +100,7 @@ void retire_invalid_tasks( runtime &owner )
             DebugLog( D_ERROR, D_MAIN ) << "Discarding Lua-first task " << task.id
                                         << " because its owner Mod does not match runtime '"
                                         << owner.mod_id << "'";
-            retired_task_ids.insert( task.id );
+            retired_task_keys.emplace( task.owner, task.id );
             continue;
         }
         const int actor_identity_count =
@@ -111,7 +111,7 @@ void retire_invalid_tasks( runtime &owner )
         if( actor_identity_count > 1 ) {
             DebugLog( D_ERROR, D_MAIN ) << "Discarding Lua-first task " << task.id
                                         << " because it has multiple actor identities";
-            retired_task_ids.insert( task.id );
+            retired_task_keys.emplace( task.owner, task.id );
             continue;
         }
         const auto handler = owner.handlers.find( task.handler_id );
@@ -119,7 +119,7 @@ void retire_invalid_tasks( runtime &owner )
             DebugLog( D_WARNING, D_MAIN ) << "Discarding Lua-first task " << task.id
                                           << " for missing handler '" << owner.mod_id
                                           << ':' << task.handler_id << "'";
-            retired_task_ids.insert( task.id );
+            retired_task_keys.emplace( task.owner, task.id );
             continue;
         }
         if( handler->second.payload_version == task.payload_version ) {
@@ -131,20 +131,20 @@ void retire_invalid_tasks( runtime &owner )
                                           << " with unmigrated payload for '"
                                           << owner.mod_id << ':' << task.handler_id
                                           << "': " << migration_error;
-            retired_task_ids.insert( task.id );
+            retired_task_keys.emplace( task.owner, task.id );
         }
     }
-    if( !retired_task_ids.empty() ) {
+    if( !retired_task_keys.empty() ) {
         owner.tasks.erase( std::remove_if(
                                owner.tasks.begin(), owner.tasks.end(),
-        [&retired_task_ids]( const persistent_task & task ) {
-            return retired_task_ids.count( task.id ) != 0;
+        [&retired_task_keys]( const persistent_task & task ) {
+            return retired_task_keys.count( { task.owner, task.id } ) != 0;
         } ), owner.tasks.end() );
         ccb::sim::messages::push(
             owner.world_runtime, m_warning, n_gettext(
                 "Lua Mod '%s' discarded %zu persistent task.  See debug.log for details.",
                 "Lua Mod '%s' discarded %zu persistent tasks.  See debug.log for details.",
-                retired_task_ids.size() ), owner.mod_id, retired_task_ids.size() );
+                retired_task_keys.size() ), owner.mod_id, retired_task_keys.size() );
     }
 }
 
@@ -390,7 +390,7 @@ void dispatch_due_task( runtime &owner, const persistent_task &task, const std::
 {
     const auto pending = std::find_if( owner.tasks.begin(), owner.tasks.end(),
     [&task]( const persistent_task & candidate ) {
-        return candidate.id == task.id;
+        return candidate.id == task.id && candidate.owner == task.owner;
     } );
     if( pending == owner.tasks.end() ) {
         return; // A preceding callback cancelled this task.
@@ -471,7 +471,7 @@ void dispatch_due_task( runtime &owner, const persistent_task &task, const std::
         owner.tasks.erase( std::remove_if(
                                owner.tasks.begin(), owner.tasks.end(),
         [&task]( const persistent_task & candidate ) {
-            return candidate.id == task.id;
+            return candidate.id == task.id && candidate.owner == task.owner;
         } ), owner.tasks.end() );
     }
 }

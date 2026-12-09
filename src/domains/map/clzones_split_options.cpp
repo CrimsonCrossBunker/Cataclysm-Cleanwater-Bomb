@@ -257,7 +257,7 @@ ignorable_options::query_ignorable_result ignorable_options::query_ignorable(
             world,
             ccb::protocol::ChoiceSpec::confirm(
                 "clzones::query_ignorable",
-                _( "Ignore items in this area when sorting?" ), false ) );
+                _( "Ignore items in this area when sorting?" ), true ) );
     if( ans == nullptr || ans->cancelled ) {
         return canceled;
     }
@@ -287,7 +287,7 @@ unload_options::query_unload_result unload_options::query_unload(
             world,
             ccb::protocol::ChoiceSpec::confirm(
                 "clzones::unload_molle",
-                _( "Detach MOLLE attached pouches?" ), false ) );
+                _( "Detach MOLLE attached pouches?" ), true ) );
     if( molle_ans == nullptr || molle_ans->cancelled ) {
         return canceled;
     }
@@ -298,7 +298,7 @@ unload_options::query_unload_result unload_options::query_unload(
             ccb::protocol::ChoiceSpec::confirm(
                 "clzones::unload_mods",
                 _( "Detach mods from weapons?  (Be careful as you may not have the skills to reattach them)" ),
-                false ) );
+                true ) );
     if( mods_ans == nullptr || mods_ans->cancelled ) {
         return canceled;
     }
@@ -309,7 +309,7 @@ unload_options::query_unload_result unload_options::query_unload(
             ccb::protocol::ChoiceSpec::confirm(
                 "clzones::unload_sparse",
                 _( "Avoid unloading items stacks (not charges) greater than a certain amount?  (Amount defined in next window)" ),
-                false ) );
+                true ) );
     if( sparse_ans == nullptr || sparse_ans->cancelled ) {
         return canceled;
     }
@@ -338,7 +338,7 @@ unload_options::query_unload_result unload_options::query_unload(
             ccb::protocol::ChoiceSpec::confirm(
                 "clzones::unload_always",
                 _( "Always unload?  (Unload even if the container has a valid sorting location)" ),
-                false ) );
+                true ) );
     if( always_ans == nullptr || always_ans->cancelled ) {
         return canceled;
     }

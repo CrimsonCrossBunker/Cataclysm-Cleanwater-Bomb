@@ -294,6 +294,36 @@ static void npc_throw( npc &np, item &it, const tripoint_bub_ms &pos )
     }
 }
 
+namespace
+{
+item *select_alt_attack_item( npc &actor, const int dist, bool &used_dangerous )
+{
+    item *used = nullptr;
+    const auto check_alt_item = [&used, &used_dangerous, dist, &actor]( item * it ) {
+        if( !it ) {
+            return;
+        }
+        const bool dangerous = it->has_flag( flag_NPC_THROW_NOW );
+        if( ( !dangerous && used_dangerous ) ||
+            ( !dangerous && !it->has_flag( flag_NPC_ALT_ATTACK ) ) ||
+            ( !dangerous && ccb::domains::character::throw_range( actor, *it ) < dist ) ||
+            ( !dangerous && used != nullptr ) ) {
+            return;
+        }
+        used = it;
+        used_dangerous = used_dangerous || dangerous;
+    };
+    check_alt_item( &*actor.get_wielded_item() );
+    const auto inv_all = actor.items_with( [&actor]( const item & itm ) {
+        return !craft_reservation::contains_reserved( actor.world(), itm );
+    } );
+    for( item *it : inv_all ) {
+        check_alt_item( it );
+    }
+    return used;
+}
+} // namespace
+
 bool npc::alt_attack()
 {
     if( ( is_player_ally() && !rules.has_flag( ally_rule::use_grenades ) ) || is_hallucination() ) {
@@ -311,48 +341,8 @@ bool npc::alt_attack()
     tripoint_bub_ms tar = critter->pos_bub();
 
     const int dist = rl_dist( pos_bub(), tar );
-    item *used = nullptr;
-    // Remember if we have an item that is dangerous to hold
     bool used_dangerous = false;
-
-    // TODO: The active bomb with shortest fuse should be thrown first
-    const auto check_alt_item = [&used, &used_dangerous, dist, this]( item * it ) {
-        if( !it ) {
-            return;
-        }
-
-        const bool dangerous = it->has_flag( flag_NPC_THROW_NOW );
-        if( !dangerous && used_dangerous ) {
-            return;
-        }
-
-        // Not alt attack
-        if( !dangerous && !it->has_flag( flag_NPC_ALT_ATTACK ) ) {
-            return;
-        }
-
-        // TODO: Non-thrown alt items
-        if( !dangerous && ccb::domains::character::throw_range( *this,  *it ) < dist ) {
-            return;
-        }
-
-        // Low priority items
-        if( !dangerous && used != nullptr ) {
-            return;
-        }
-
-        used = it;
-        used_dangerous = used_dangerous || dangerous;
-    };
-
-    check_alt_item( &*get_wielded_item() );
-    const auto inv_all = items_with( [this]( const item & itm ) {
-        return !craft_reservation::contains_reserved( world(), itm );
-    } );
-    for( item *it : inv_all ) {
-        // TODO: Cached values - an itype slot maybe?
-        check_alt_item( it );
-    }
+    item *used = select_alt_attack_item( *this, dist, used_dangerous );
 
     if( used == nullptr ) {
         return false;
@@ -490,7 +480,7 @@ void npc::heal_player( Character &patient )
 
 }
 
-void npc::pretend_heal( Character &patient, item used )
+void npc::pretend_heal( Character &patient, item &used )
 {
     // you can tell that it's not real by looking at your HP though
     add_msg_if_player_sees( *this, _( "%1$s heals %2$s." ), disp_name(),

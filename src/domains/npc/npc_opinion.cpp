@@ -506,7 +506,7 @@ void npc::add_new_mission( class mission *miss )
     chatbin.add_new_mission( miss );
 }
 
-std::array<std::pair<std::string, overmap_location_str_id>, npc_need::num_needs> npc::need_data = {
+const std::array<std::pair<std::string, overmap_location_str_id>, npc_need::num_needs> npc::need_data = {
     {
         { "need_none", overmap_location_source_of_anything },
         { "need_ammo", overmap_location_source_of_ammo },

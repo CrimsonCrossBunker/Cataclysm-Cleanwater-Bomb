@@ -29,7 +29,7 @@ struct mp_monster_snapshot_record {
     int y = 0;
     int z = 0;
     int hp = -1;
-    int facing = 1;
+    int facing = -1;
     std::string nickname;
 };
 

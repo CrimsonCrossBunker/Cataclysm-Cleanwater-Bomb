@@ -243,16 +243,13 @@ class submap
 
         // TODO: Replace this as it essentially makes itm public
         cata::colony<item> &get_items( const point_sm_ms &p ) {
-            if( is_uniform() ) {
-                cata::colony<item> static noitems;
-                return noitems;
-            }
+            ensure_nonuniform();
             return m->itm[p.x()][p.y()];
         }
 
         const cata::colony<item> &get_items( const point_sm_ms &p ) const {
             if( is_uniform() ) {
-                cata::colony<item> static noitems;
+                static const cata::colony<item> noitems;
                 return noitems;
             }
             return m->itm[p.x()][p.y()];
@@ -260,16 +257,13 @@ class submap
 
         // TODO: Replace this as it essentially makes fld public
         field &get_field( const point_sm_ms &p ) {
-            if( is_uniform() ) {
-                field static nofield;
-                return nofield;
-            }
+            ensure_nonuniform();
             return m->fld[p.x()][p.y()];
         }
 
         const field &get_field( const point_sm_ms &p ) const {
             if( is_uniform() ) {
-                field static nofield;
+                static const field nofield;
                 return nofield;
             }
             return m->fld[p.x()][p.y()];
@@ -482,11 +476,14 @@ class maptile_impl
         }
 
         const field &get_field() const {
-            return sm->get_field( pos() );
+            return std::as_const( *sm ).get_field( pos() );
         }
 
         using FieldEntry = cata::copy_const<Submap, field_entry>;
         FieldEntry *find_field( const field_type_id &field_to_find ) {
+            if( sm->is_uniform() ) {
+                return nullptr;
+            }
             return sm->get_field( pos() ).find_field( field_to_find );
         }
 
@@ -512,17 +509,17 @@ class maptile_impl
 
         // For map::draw_maptile
         size_t get_item_count() const {
-            return sm->get_items( pos() ).size();
+            return std::as_const( *sm ).get_items( pos() ).size();
         }
 
         // Assumes there is at least one item
         const item &get_uppermost_item() const {
-            return *std::prev( sm->get_items( pos() ).cend() );
+            return *std::prev( std::as_const( *sm ).get_items( pos() ).cend() );
         }
 
         // Gets all items
         const cata::colony<item> &get_items() const {
-            return sm->get_items( pos() );
+            return std::as_const( *sm ).get_items( pos() );
         }
 };
 

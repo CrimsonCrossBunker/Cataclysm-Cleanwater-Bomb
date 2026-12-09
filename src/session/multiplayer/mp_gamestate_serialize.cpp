@@ -372,18 +372,7 @@ std::string serialize_vehicles_state( const ccb::sim::WorldRuntime &rt,
         const tripoint_abs_ms vabs = v->pos_abs();
         const int face_deg     = static_cast<int>( std::lround( to_degrees( v->face.dir() ) ) );
         const int turn_dir_deg = static_cast<int>( std::lround( to_degrees( v->turn_dir ) ) );
-        // JSON-escape the vehicle name so special characters don't break the packet.
-        std::string vname_escaped;
-        vname_escaped.reserve( v->name.size() );
-        for( char c : v->name ) {
-            if( c == '\\' ) {
-                vname_escaped += "\\\\";
-            } else if( c == '"' ) {
-                vname_escaped += "\\\"";
-            } else {
-                vname_escaped += c;
-            }
-        }
+        const std::string vname_escaped = json_escape_str( v->name );
         const std::string parts_json = serialize_vehicle_parts(
                                            recipient, *v, nid, rt.session_domain_ops() );
         const std::string cargo_json = serialize_vehicle_cargo( recipient, vmap, *v );
@@ -680,7 +669,7 @@ std::string serialize_remote_player_state( const ccb::sim::WorldRuntime &world_r
            "\"radio_contacts\":" + radio_state.str() + ","
            "\"npcs\":" + build_npc_roster( rt, recipient, *remote ) + ","
            "\"calendar_turn\":" + std::to_string( to_turn<int>( calendar::now( rt ) ) ) + ","
-           "\"host_name\":\"" + host.identity().name + "\","
+           "\"host_name\":" + wire_quote( host.identity().name ) + ","
            "\"pos\":{\"x\":" + std::to_string( pos.x() ) +
            ",\"y\":" + std::to_string( pos.y() ) +
            ",\"z\":" + std::to_string( pos.z() ) + "}," +

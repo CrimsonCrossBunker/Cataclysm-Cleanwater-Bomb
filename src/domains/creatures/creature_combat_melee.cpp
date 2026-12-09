@@ -200,9 +200,25 @@ void Creature::deal_melee_hit( Creature *source, int hit_spread, bool critical_h
     attack_copy.is_crit = critical_hit;
     attack_copy.type = weakpoint_attack::type_of_melee_attack( d );
 
+    const safe_reference<Creature> self_ref = get_safe_reference();
+    safe_reference<Creature> src_ref;
+    if( source != nullptr ) {
+        src_ref = source->get_safe_reference();
+    }
     on_hit( here, source, bp_hit ); // trigger on-gethit events
-    dam.onhit_effects( source, this ); // on-hit effects for inflicted damage types
-    dealt_dam = deal_damage( source, bp_hit, d, attack_copy );
+    if( !self_ref || is_dead_state() ) {
+        return;
+    }
+    Creature *safe_source = ( source != nullptr && src_ref ) ? source : nullptr;
+    dam.onhit_effects( safe_source, this ); // on-hit effects for inflicted damage types
+    if( !self_ref || is_dead_state() ) {
+        return;
+    }
+    safe_source = ( source != nullptr && src_ref ) ? source : nullptr;
+    dealt_dam = deal_damage( safe_source, bp_hit, d, attack_copy );
+    if( !self_ref ) {
+        return;
+    }
     dealt_dam.bp_hit = bp_hit;
     on_melee_hit_balance_check( dealt_dam.total_damage() );
 }

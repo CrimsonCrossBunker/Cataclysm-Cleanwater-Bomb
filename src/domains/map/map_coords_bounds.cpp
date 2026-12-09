@@ -1,7 +1,6 @@
 #include "map_internal.h"
 
 #include "sim/world/world_runtime.h"
-static level_cache        nullcache;         // Dummy cache for z-levels outside bounds
 
 
 bool map::inbounds( const tripoint_abs_ms &p ) const
@@ -309,12 +308,13 @@ level_cache &map::access_cache( int zlev )
     }
 
     debugmsg( "access_cache called with invalid z-level: %d", zlev );
-    return nullcache;
+    return cache_state_.oob_cache();
 }
 
 
 const level_cache &map::access_cache( int zlev ) const
 {
+    static const level_cache empty_cache;
     if( zlev >= -OVERMAP_DEPTH && zlev <= OVERMAP_HEIGHT ) {
         std::unique_ptr<level_cache, ccb::domains::maps::MapCacheState::level_cache_free> &cache = cache_state_.caches[zlev + OVERMAP_DEPTH];
         if( !cache ) {
@@ -324,7 +324,7 @@ const level_cache &map::access_cache( int zlev ) const
     }
 
     debugmsg( "access_cache called with invalid z-level: %d", zlev );
-    return nullcache;
+    return empty_cache;
 }
 
 

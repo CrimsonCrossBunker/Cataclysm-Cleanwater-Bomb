@@ -57,16 +57,17 @@ persistent_state persistent_table_from_lua( const sol::optional<sol::table> &tab
         const std::string &api_name );
 void write_typed_values( JsonOut &json, const persistent_state &values );
 persistent_state read_typed_values( const JsonObject &values );
-cata_path character_state_path( const ccb::sim::WorldRuntime *world = nullptr );
-std::optional<cata_path> world_state_path( const ccb::sim::WorldRuntime *world = nullptr );
+cata_path character_state_path( const ccb::sim::WorldRuntime *world );
+std::optional<cata_path> world_state_path( const ccb::sim::WorldRuntime *world );
 void clear_scope( const std::string &scope );
 void load_scope( const cata_path &path, const std::string &scope,
-                 std::string &error );
+                 const ccb::sim::WorldRuntime *world, std::string &error );
 void write_scope_record( JsonOut &json, const persistent_state &state,
                          const std::vector<persistent_task> &tasks,
                          const std::uint64_t last_task_id,
                          const std::string &scope, const std::string &mod_id );
-void write_scope( const cata_path &path, const std::string &scope );
+void write_scope( const cata_path &path, const std::string &scope,
+                  const ccb::sim::WorldRuntime *world );
 Character &state_character( runtime &owner );
 bool task_belongs_to_callback( runtime &owner, const persistent_task &task );
 persistent_state &state_values( runtime &owner, persistent_state runtime::*member );

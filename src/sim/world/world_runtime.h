@@ -456,116 +456,49 @@ class WorldRuntime
         }
 
         std::int64_t assign_item_uid() const noexcept;
+        void observe_item_uid( std::int64_t uid ) const noexcept;
         std::int64_t assign_monster_uid() const noexcept;
         void observe_monster_uid( std::int64_t uid ) noexcept;
         std::int64_t assign_vehicle_uid() const noexcept;
         void observe_vehicle_uid( std::int64_t uid ) noexcept;
         std::int64_t assign_construction_uid() const noexcept;
         void observe_construction_uid( std::int64_t uid ) noexcept;
-
-        std::int64_t next_item_uid() const noexcept {
-            return next_item_uid_.load( std::memory_order_relaxed );
-        }
+        std::int64_t next_item_uid() const noexcept { return next_item_uid_.load( std::memory_order_relaxed ); }
         void set_next_item_uid( std::int64_t uid ) noexcept;
-        std::int64_t next_monster_uid() const noexcept {
-            return next_monster_uid_.load( std::memory_order_relaxed );
-        }
+        std::int64_t next_monster_uid() const noexcept { return next_monster_uid_.load( std::memory_order_relaxed ); }
         void set_next_monster_uid( std::int64_t uid ) noexcept;
-        std::int64_t next_vehicle_uid() const noexcept {
-            return next_vehicle_uid_.load( std::memory_order_relaxed );
-        }
+        std::int64_t next_vehicle_uid() const noexcept { return next_vehicle_uid_.load( std::memory_order_relaxed ); }
         void set_next_vehicle_uid( std::int64_t uid ) noexcept;
-        std::int64_t next_construction_uid() const noexcept {
-            return next_construction_uid_.load( std::memory_order_relaxed );
-        }
+        std::int64_t next_construction_uid() const noexcept { return next_construction_uid_.load( std::memory_order_relaxed ); }
         void set_next_construction_uid( std::int64_t uid ) noexcept;
         void reset_uids() noexcept;
-        int user_action_counter() const noexcept {
-            return user_action_counter_;
-        }
-        void increment_user_action_counter() noexcept {
-            ++user_action_counter_;
-        }
-        void set_user_action_counter( int v ) noexcept {
-            user_action_counter_ = v;
-        }
-
-        void bind_owner_thread( std::uint64_t token ) noexcept {
-            owner_thread_token_ = token;
-        }
-        std::uint64_t owner_thread_token() const noexcept {
-            return owner_thread_token_;
-        }
-        bool is_on_owner_thread( const std::uint64_t token ) const noexcept {
-            return owner_thread_token_ == 0 || owner_thread_token_ == token;
-        }
-
-        void attach_sim_world( std::shared_ptr<SimWorld> world ) noexcept {
-            sim_world_ = std::move( world );
-        }
-        SimWorld *sim_world() noexcept {
-            return sim_world_.get();
-        }
-        const SimWorld *sim_world() const noexcept {
-            return sim_world_.get();
-        }
-
-        TurnScheduler &turn_scheduler() noexcept {
-            return turn_scheduler_;
-        }
-        const TurnScheduler &turn_scheduler() const noexcept {
-            return turn_scheduler_;
-        }
-
-        CalendarState &calendar_state() const noexcept {
-            return calendar_state_;
-        }
-        DistractionSettings &distractions() const noexcept {
-            return distractions_;
-        }
-        OvermapUiSettings &overmap_ui() const noexcept {
-            return overmap_ui_;
-        }
-        ActivityUiSettings &activity_ui() const noexcept {
-            return activity_ui_;
-        }
-        RuntimeTransientState &transient_state() const noexcept {
-            return transient_state_;
-        }
-
-        std::shared_ptr<void> &craft_reservations_slot() const noexcept {
-            return craft_reservations_slot_;
-        }
-        std::shared_ptr<void> &sounds_slot() const noexcept {
-            return sounds_slot_;
-        }
-        std::shared_ptr<void> &explosions_slot() const noexcept {
-            return explosions_slot_;
-        }
-        std::shared_ptr<void> &recipe_search_cache_slot() const noexcept {
-            return recipe_search_cache_slot_;
-        }
-        std::shared_ptr<void> &can_craft_cache_slot() const noexcept {
-            return can_craft_cache_slot_;
-        }
-        std::shared_ptr<void> &lightmap_cache_slot() const noexcept {
-            return lightmap_cache_slot_;
-        }
-        std::shared_ptr<void> &goes_bad_cache_slot() const noexcept {
-            return goes_bad_cache_slot_;
-        }
-        std::shared_ptr<void> &ui_session_slot() const noexcept {
-            return ui_session_slot_;
-        }
-        std::shared_ptr<void> &display_overmap_cache_slot() const noexcept {
-            return display_overmap_cache_slot_;
-        }
-        std::shared_ptr<void> &display_bodygraph_cache_slot() const noexcept {
-            return display_bodygraph_cache_slot_;
-        }
-        std::shared_ptr<void> &zone_route_cache_slot() const noexcept {
-            return zone_route_cache_slot_;
-        }
+        int user_action_counter() const noexcept { return user_action_counter_; }
+        void increment_user_action_counter() noexcept { ++user_action_counter_; }
+        void set_user_action_counter( int v ) noexcept { user_action_counter_ = v; }
+        void bind_owner_thread( std::uint64_t token ) noexcept { owner_thread_token_ = token; }
+        std::uint64_t owner_thread_token() const noexcept { return owner_thread_token_; }
+        bool is_on_owner_thread( const std::uint64_t token ) const noexcept { return owner_thread_token_ == 0 || owner_thread_token_ == token; }
+        void attach_sim_world( std::shared_ptr<SimWorld> world ) noexcept { sim_world_ = std::move( world ); }
+        SimWorld *sim_world() noexcept { return sim_world_.get(); }
+        const SimWorld *sim_world() const noexcept { return sim_world_.get(); }
+        TurnScheduler &turn_scheduler() noexcept { return turn_scheduler_; }
+        const TurnScheduler &turn_scheduler() const noexcept { return turn_scheduler_; }
+        CalendarState &calendar_state() const noexcept { return calendar_state_; }
+        DistractionSettings &distractions() const noexcept { return distractions_; }
+        OvermapUiSettings &overmap_ui() const noexcept { return overmap_ui_; }
+        ActivityUiSettings &activity_ui() const noexcept { return activity_ui_; }
+        RuntimeTransientState &transient_state() const noexcept { return transient_state_; }
+        std::shared_ptr<void> &craft_reservations_slot() const noexcept { return craft_reservations_slot_; }
+        std::shared_ptr<void> &sounds_slot() const noexcept { return sounds_slot_; }
+        std::shared_ptr<void> &explosions_slot() const noexcept { return explosions_slot_; }
+        std::shared_ptr<void> &recipe_search_cache_slot() const noexcept { return recipe_search_cache_slot_; }
+        std::shared_ptr<void> &can_craft_cache_slot() const noexcept { return can_craft_cache_slot_; }
+        std::shared_ptr<void> &lightmap_cache_slot() const noexcept { return lightmap_cache_slot_; }
+        std::shared_ptr<void> &goes_bad_cache_slot() const noexcept { return goes_bad_cache_slot_; }
+        std::shared_ptr<void> &ui_session_slot() const noexcept { return ui_session_slot_; }
+        std::shared_ptr<void> &display_overmap_cache_slot() const noexcept { return display_overmap_cache_slot_; }
+        std::shared_ptr<void> &display_bodygraph_cache_slot() const noexcept { return display_bodygraph_cache_slot_; }
+        std::shared_ptr<void> &zone_route_cache_slot() const noexcept { return zone_route_cache_slot_; }
 
     private:
         // Declared first so SimWorld outlives services_, regions_, and logs during teardown.

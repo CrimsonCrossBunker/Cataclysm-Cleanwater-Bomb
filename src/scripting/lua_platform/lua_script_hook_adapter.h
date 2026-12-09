@@ -79,6 +79,7 @@ class LuaDomainScriptPortAdapter final : public ccb::sim::scripting::IDomainScri
             std::string_view npc_template_id, std::string_view mod_id,
             std::string_view handler_id, npc &subject, Creature *killer,
             ccb::sim::scripting::DomainPoint3 abs_ms ) override;
+        void retire_item_handle_identity( item &value ) override;
         void retire_npc_handle_identity( npc &value ) override;
         void register_camp_handle_identity( basecamp &value ) override;
         void retire_camp_handle_identity( const basecamp &value ) override;

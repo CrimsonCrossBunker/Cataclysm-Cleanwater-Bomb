@@ -73,32 +73,16 @@
 
 namespace cata::lua_platform::rt_lifecycle_detail
 {
-namespace
-{
-ccb::sim::WorldRuntime *active_world_runtime()
-{
-    for( const std::shared_ptr<runtime> &owner : detail::active_runtime_values() ) {
-        if( owner && owner->world_runtime != nullptr ) {
-            return owner->world_runtime;
-        }
-    }
-    return nullptr;
-}
-} // namespace
-
 cata_path character_state_path( const ccb::sim::WorldRuntime *world )
 {
     if( world == nullptr ) {
-        world = active_world_runtime();
+        return cata_path{};
     }
     return PATH_INFO::player_base_save_path( world ) + ".lua_platform.json";
 }
 
 std::optional<cata_path> world_state_path( const ccb::sim::WorldRuntime *world )
 {
-    if( world == nullptr ) {
-        world = active_world_runtime();
-    }
     WORLD *cur_world = world ? world->current_world() : nullptr;
     if( cur_world == nullptr && world != nullptr && world->worlds() != nullptr ) {
         cur_world = world->worlds()->current_world;
@@ -118,8 +102,10 @@ void clear_scope( const std::string &scope )
         }
         if( scope == "character" ) {
             owner->character_state.clear();
+            owner->next_character_task_id = 1;
         } else {
             owner->world_state.clear();
+            owner->next_world_task_id = 1;
         }
         owner->tasks.erase( std::remove_if( owner->tasks.begin(), owner->tasks.end(),
         [&scope]( const persistent_task & task ) {
@@ -364,7 +350,8 @@ persistent_task load_persistent_task(
 }
 
 void load_scope_mod_record(
-    const JsonMember &member, const std::string &scope, std::string &context )
+    const JsonMember &member, const std::string &scope,
+    const ccb::sim::WorldRuntime *const world, std::string &context )
 {
     const std::string record_context = "scope=" + scope + ", Mod='" + member.name() + "'";
     context = record_context;
@@ -393,7 +380,7 @@ void load_scope_mod_record(
                                         task_json, scope, member.name(), has_last_task_id,
                                         record, stored_task_ids, context,
                                         ( owner && owner->world_runtime != nullptr )
-                                        ? owner->world_runtime : active_world_runtime() ) );
+                                        ? owner->world_runtime : world ) );
         }
     }
     context = record_context;
@@ -403,7 +390,9 @@ void load_scope_mod_record(
         }
         std::set<std::uint64_t> task_ids;
         for( const persistent_task &task : owner->tasks ) {
-            task_ids.insert( task.id );
+            if( task.owner == scope ) {
+                task_ids.insert( task.id );
+            }
         }
         for( const persistent_task &task : record.tasks ) {
             if( !task_ids.insert( task.id ).second ) {
@@ -413,7 +402,9 @@ void load_scope_mod_record(
         persistent_state &state = scope == "character" ?
                                   owner->character_state : owner->world_state;
         state = std::move( record.values );
-        owner->next_task_id = std::max( owner->next_task_id, record.last_task_id + 1 );
+        std::uint64_t &next_task_id = scope == "character" ?
+                                      owner->next_character_task_id : owner->next_world_task_id;
+        next_task_id = std::max( next_task_id, record.last_task_id + 1 );
         for( persistent_task &task : record.tasks ) {
             owner->tasks.push_back( std::move( task ) );
         }
@@ -426,10 +417,10 @@ void load_scope_mod_record(
 } // namespace
 
 void load_scope( const cata_path &path, const std::string &scope,
-                 std::string &error )
+                 const ccb::sim::WorldRuntime *const world, std::string &error )
 {
     clear_scope( scope );
-    if( !file_exist( path ) ) {
+    if( path.empty() || !file_exist( path ) ) {
         error.clear();
         return;
     }
@@ -454,7 +445,7 @@ void load_scope( const cata_path &path, const std::string &scope,
         }
         const JsonObject mods = root.get_object( "mods" );
         for( const JsonMember member : mods ) {
-            load_scope_mod_record( member, scope, context );
+            load_scope_mod_record( member, scope, world, context );
         }
         mods.allow_omitted_members();
         root.allow_omitted_members();
@@ -585,7 +576,8 @@ void write_scope_record( JsonOut &json, const persistent_state &state,
     json.end_object();
 }
 
-void write_scope( const cata_path &path, const std::string &scope )
+void write_scope( const cata_path &path, const std::string &scope,
+                  const ccb::sim::WorldRuntime *const world )
 {
     detail::bounded_state_output_buffer storage( static_cast<std::size_t>
             ( maximum_platform_state_file_bytes ),
@@ -603,7 +595,8 @@ void write_scope( const cata_path &path, const std::string &scope )
     json.start_object();
     std::set<std::string> active_ids;
     for( const std::shared_ptr<runtime> &owner : detail::active_runtime_values() ) {
-        if( owner ) {
+        if( owner && ( world == nullptr || owner->world_runtime == nullptr ||
+                       owner->world_runtime == world ) ) {
             active_ids.insert( owner->mod_id );
         }
     }
@@ -615,13 +608,20 @@ void write_scope( const cata_path &path, const std::string &scope )
         write_scope_record( json, record.values, record.tasks, record.last_task_id, scope, mod_id );
     }
     for( const std::shared_ptr<runtime> &owner : detail::active_runtime_values() ) {
-        if( !owner ) {
+        if( !owner || ( world != nullptr && owner->world_runtime != nullptr &&
+                        owner->world_runtime != world ) ) {
             continue;
         }
-        const persistent_state &state = scope == "character" ?
-                                        owner->character_state : owner->world_state;
+        const persistent_state *character_override = nullptr;
+        if( scope == "character" && world != nullptr && world->primary_avatar() != nullptr ) {
+            character_override = world->u().identity().lua_character_state.find_for_mod( owner->mod_id );
+        }
+        const persistent_state &state = character_override != nullptr ? *character_override :
+                                        ( scope == "character" ? owner->character_state : owner->world_state );
+        const std::uint64_t next_task_id = scope == "character" ?
+                                           owner->next_character_task_id : owner->next_world_task_id;
         json.member( owner->mod_id );
-        write_scope_record( json, state, owner->tasks, owner->next_task_id - 1, scope, owner->mod_id );
+        write_scope_record( json, state, owner->tasks, next_task_id - 1, scope, owner->mod_id );
     }
     json.end_object();
     json.end_object();

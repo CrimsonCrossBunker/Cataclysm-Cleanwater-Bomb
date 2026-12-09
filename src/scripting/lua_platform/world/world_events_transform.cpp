@@ -162,6 +162,9 @@ void translate_world_linked_items(
 void translate_submap_linked_items(
     submap &value, const tripoint_rel_ms &offset )
 {
+    if( value.is_uniform() ) {
+        return;
+    }
     for( int x = 0; x < SEEX; ++x ) {
         for( int y = 0; y < SEEY; ++y ) {
             for( item &entry :
@@ -176,6 +179,9 @@ void require_submap_linked_item_offsets_fit(
     submap &value, const tripoint_rel_ms &offset,
     const std::string_view api_name )
 {
+    if( value.is_uniform() ) {
+        return;
+    }
     for( int x = 0; x < SEEX; ++x ) {
         for( int y = 0; y < SEEY; ++y ) {
             for( item &entry : value.get_items( point_sm_ms( x, y ) ) ) {

@@ -9,16 +9,17 @@ namespace ccb::sim::scripting
 
 namespace
 {
+NullDomainScriptPort g_null_domain_script_port;
+std::atomic<IDomainScriptPort *> g_default_port_slot{ nullptr };
+
 NullDomainScriptPort &null_domain_script_port() noexcept
 {
-    static NullDomainScriptPort instance;
-    return instance;
+    return g_null_domain_script_port;
 }
 
 std::atomic<IDomainScriptPort *> &default_port_slot() noexcept
 {
-    static std::atomic<IDomainScriptPort *> slot{ nullptr };
-    return slot;
+    return g_default_port_slot;
 }
 } // namespace
 
@@ -70,6 +71,8 @@ std::optional<bool> NullDomainScriptPort::invoke_npc_death_handler(
 {
     return std::nullopt;
 }
+
+void NullDomainScriptPort::retire_item_handle_identity( item & ) {}
 
 void NullDomainScriptPort::retire_npc_handle_identity( npc & ) {}
 

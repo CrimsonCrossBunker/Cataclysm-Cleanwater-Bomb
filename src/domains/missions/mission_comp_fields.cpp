@@ -51,6 +51,67 @@ static const trait_id trait_NPC_CONSTRUCTION_LEV_2( "NPC_CONSTRUCTION_LEV_2" );
 static const std::string var_PURCHASED_FIELD_1_FENCE =
     "dialogue_tacoma_ranch_purchased_field_1_fence";
 
+namespace
+{
+int resolve_selected_id_index( const ccb::protocol::ChoiceAnswer &ans,
+                               const std::vector<itype_id> &types )
+{
+    if( ans.cancelled ) {
+        return -1;
+    }
+    if( ans.selected_index && *ans.selected_index >= 0 &&
+        static_cast<size_t>( *ans.selected_index ) < types.size() ) {
+        return *ans.selected_index;
+    }
+    if( !ans.selected_id.empty() ) {
+        for( size_t idx = 0; idx < types.size(); ++idx ) {
+            if( types[idx].str() == ans.selected_id ) {
+                return static_cast<int>( idx );
+            }
+        }
+    }
+    return -1;
+}
+
+std::vector<ccb::protocol::ChoiceOption> build_type_choice_options(
+    const std::vector<itype_id> &types, const std::vector<std::string> &names )
+{
+    std::vector<ccb::protocol::ChoiceOption> opts;
+    opts.reserve( types.size() );
+    for( size_t idx = 0; idx < types.size(); ++idx ) {
+        opts.push_back( { types[idx].str(), names[idx], true } );
+    }
+    return opts;
+}
+
+bool confirm_planting_cost( ccb::sim::WorldRuntime *const rt, Character &player_character,
+                            const std::string &seed_name, const int empty_plots,
+                            const int free_seeds, int &limiting_number )
+{
+    limiting_number = std::min( free_seeds, empty_plots );
+    const int player_merch = player_character.amount_of( itype_FMCNote );
+    if( player_merch == 0 ) {
+        ccb::sim::messages::push( rt, m_info, "%s",
+                                  _( "I'm sorry, you don't have any money to plant those seeds…" ) );
+        return false;
+    }
+    const bool partial = player_merch < limiting_number;
+    if( partial ) {
+        limiting_number = player_merch;
+    }
+    const std::string prompt = partial ? string_format(
+        _( "You only have enough money to plant %d plants.  Do you wish to have %d %s planted here for %d merch?" ),
+        limiting_number, limiting_number, seed_name, limiting_number )
+        : string_format( _( "Do you wish to have %d %s planted here for %d merch?" ),
+                         limiting_number, seed_name, limiting_number );
+    const char *const choice_id = partial ? "talk_function::field_plant::confirm_partial"
+                                          : "talk_function::field_plant::confirm";
+    const ccb::protocol::ChoiceAnswer *const confirm_ans = ccb::sim::ChoiceSession::query_active(
+                rt, ccb::protocol::ChoiceSpec::confirm( choice_id, prompt ) );
+    return confirm_ans != nullptr && !confirm_ans->cancelled && confirm_ans->confirmed;
+}
+} // namespace
+
 void talk_function::field_plant( npc &p, const std::string &place )
 {
     ccb::sim::WorldRuntime *const rt = p.world();
@@ -68,8 +129,6 @@ void talk_function::field_plant( npc &p, const std::string &place )
     }
 
     int empty_plots = 0;
-    int free_seeds = 0;
-
     std::vector<itype_id> seed_types;
     std::vector<std::string> seed_names;
     for( item_location &seed : seed_inv ) {
@@ -78,35 +137,16 @@ void talk_function::field_plant( npc &p, const std::string &place )
             seed_names.push_back( seed->tname() );
         }
     }
-    // Choose seed if applicable
-    std::vector<ccb::protocol::ChoiceOption> seed_opts;
-    seed_opts.reserve( seed_types.size() );
-    for( size_t idx = 0; idx < seed_types.size(); ++idx ) {
-        seed_opts.push_back( { seed_types[idx].str(), seed_names[idx], true } );
-    }
     const ccb::protocol::ChoiceAnswer *const seed_ans = ccb::sim::ChoiceSession::query_active(
                 rt,
                 ccb::protocol::ChoiceSpec::select_one(
                     "talk_function::field_plant::seed",
-                    _( "Which seeds do you wish to have planted?" ), std::move( seed_opts ) ) );
+                    _( "Which seeds do you wish to have planted?" ),
+                    build_type_choice_options( seed_types, seed_names ) ) );
     if( seed_ans == nullptr ) {
         return;
     }
-    int seed_index = -1;
-    if( !seed_ans->cancelled ) {
-        if( seed_ans->selected_index && *seed_ans->selected_index >= 0 &&
-            static_cast<size_t>( *seed_ans->selected_index ) < seed_types.size() ) {
-            seed_index = *seed_ans->selected_index;
-        } else if( !seed_ans->selected_id.empty() ) {
-            for( size_t idx = 0; idx < seed_types.size(); ++idx ) {
-                if( seed_types[idx].str() == seed_ans->selected_id ) {
-                    seed_index = static_cast<int>( idx );
-                    break;
-                }
-            }
-        }
-    }
-    // Did we cancel?
+    const int seed_index = resolve_selected_id_index( *seed_ans, seed_types );
     if( seed_index < 0 || static_cast<size_t>( seed_index ) >= seed_types.size() ) {
         ccb::sim::messages::push( rt, m_info, "%s", _( "You saved your seeds for later." ) );
         return;
@@ -119,67 +159,30 @@ void talk_function::field_plant( npc &p, const std::string &place )
         ccb::sim::messages::push( rt, m_info, "%s", can_plant.str() );
         return;
     }
-    if( item::count_by_charges( seed_id ) ) {
-        free_seeds = player_character.charges_of( seed_id );
-    } else {
-        free_seeds = player_character.amount_of( seed_id );
-    }
+    const int free_seeds = item::count_by_charges( seed_id )
+                           ? player_character.charges_of( seed_id )
+                           : player_character.amount_of( seed_id );
 
-    //Now we need to find how many free plots we have to plant in...
     overmapbuffer &omb = *rt->overmaps();
     const tripoint_abs_omt site = omb.find_closest(
                                       player_character.pos_abs_omt(), place, 20, false );
     tinymap bay( rt );
     bay.load( site, false );
-    // Redundant as long as map operations aren't using get_map() in a transitive call chain. Added for future proofing.
-
     swap_map swap( *bay.cast_to_map() );
     for( const tripoint_omt_ms &plot : bay.points_on_zlevel() ) {
         if( north_america::canonical_soil( bay.ter( plot ) ) == ter_t_dirtmound ) {
             empty_plots++;
         }
     }
-
     if( empty_plots == 0 ) {
         ccb::sim::messages::push( rt, m_info, "%s", _( "You have no room to plant seeds…" ) );
         return;
     }
 
-    int limiting_number = free_seeds;
-    if( free_seeds > empty_plots ) {
-        limiting_number = empty_plots;
-    }
-
-    int player_merch = player_character.amount_of( itype_FMCNote );
-    if( player_merch == 0 ) {
-        ccb::sim::messages::push( rt, m_info, "%s",
-                                  _( "I'm sorry, you don't have any money to plant those seeds…" ) );
+    int limiting_number = 0;
+    if( !confirm_planting_cost( rt, player_character, seed_names[seed_index],
+                                empty_plots, free_seeds, limiting_number ) ) {
         return;
-    }
-
-    if( player_merch < limiting_number ) {
-        limiting_number = player_merch;
-        const ccb::protocol::ChoiceAnswer *const confirm_ans = ccb::sim::ChoiceSession::query_active(
-                    rt,
-                    ccb::protocol::ChoiceSpec::confirm(
-                        "talk_function::field_plant::confirm_partial",
-                        string_format(
-                            _( "You only have enough money to plant %d plants.  Do you wish to have %d %s planted here for %d merch?" ),
-                            limiting_number, limiting_number,
-                            seed_names[seed_index], limiting_number ) ) );
-        if( confirm_ans == nullptr || confirm_ans->cancelled || !confirm_ans->confirmed ) {
-            return;
-        }
-    } else {
-        const ccb::protocol::ChoiceAnswer *const confirm_ans = ccb::sim::ChoiceSession::query_active(
-                    rt,
-                    ccb::protocol::ChoiceSpec::confirm(
-                        "talk_function::field_plant::confirm",
-                        string_format( _( "Do you wish to have %d %s planted here for %d merch?" ),
-                                       limiting_number, seed_names[seed_index], limiting_number ) ) );
-        if( confirm_ans == nullptr || confirm_ans->cancelled || !confirm_ans->confirmed ) {
-            return;
-        }
     }
 
     player_character.use_amount( itype_FMCNote, limiting_number );
@@ -187,12 +190,9 @@ void talk_function::field_plant( npc &p, const std::string &place )
     //Plant the actual seeds
     for( const tripoint_omt_ms &plot : bay.points_on_zlevel() ) {
         if( limiting_number > 0 && north_america::canonical_soil( bay.ter( plot ) ) == ter_t_dirtmound ) {
-            std::list<item> used_seed;
-            if( item::count_by_charges( seed_id ) ) {
-                used_seed = player_character.use_charges( seed_id, 1 );
-            } else {
-                used_seed = player_character.use_amount( seed_id, 1 );
-            }
+            std::list<item> used_seed = item::count_by_charges( seed_id )
+                                        ? player_character.use_charges( seed_id, 1 )
+                                        : player_character.use_amount( seed_id, 1 );
             ccb::domains::items::set_age( used_seed.front(),  0_turns,
                                           calendar::now( player_character.world() ) );
             bay.add_item_or_charges( plot, used_seed.front() );
@@ -219,28 +219,25 @@ void collect_harvestable_plants( tinymap &bay, std::vector<itype_id> &plant_type
         bay.grow_plant( plot );
         map *bay_map = bay.cast_to_map();
         map_stack items = bay.i_at( plot );
-        if( iexamine::is_plant_harvestable( *bay_map, ccb::domains::maps::get_bub( *bay_map, bay.get_abs( plot ) ) ) &&
-            !items.empty() ) {
-            // Can't use item_stack::only_item() since there might be fertilizer
-            map_stack::iterator seed = std::find_if( items.begin(), items.end(), []( const item & it ) {
-                return it.is_seed();
-            } );
-
-            if( seed != items.end() ) {
-                const islot_seed &seed_data = *seed->type->seed;
-                item tmp( seed_data.fruit_id, calendar::now( bay.world() ) );
-                bool check = false;
-                for( const std::string &elem : plant_names ) {
-                    if( elem == tmp.type_name( 3 ) ) {
-                        check = true;
-                    }
-                }
-                if( !check ) {
-                    plant_types.push_back( tmp.typeId() );
-                    plant_names.push_back( tmp.type_name( 3 ) );
-                    seed_types.push_back( seed->typeId() );
-                }
-            }
+        if( !iexamine::is_plant_harvestable( *bay_map, ccb::domains::maps::get_bub( *bay_map, bay.get_abs( plot ) ) ) ||
+            items.empty() ) {
+            continue;
+        }
+        // Can't use item_stack::only_item() since there might be fertilizer
+        map_stack::iterator seed = std::find_if( items.begin(), items.end(), []( const item & it ) {
+            return it.is_seed();
+        } );
+        if( seed == items.end() ) {
+            continue;
+        }
+        const islot_seed &seed_data = *seed->type->seed;
+        item tmp( seed_data.fruit_id, calendar::now( bay.world() ) );
+        const bool check = std::find( plant_names.begin(), plant_names.end(),
+                                      tmp.type_name( 3 ) ) != plant_names.end();
+        if( !check ) {
+            plant_types.push_back( tmp.typeId() );
+            plant_names.push_back( tmp.type_name( 3 ) );
+            seed_types.push_back( seed->typeId() );
         }
     }
 }
@@ -283,62 +280,63 @@ void harvest_selected_crop_plots( npc &p, tinymap &bay, const itype_id &selected
     for( const tripoint_omt_ms &plot : bay.points_on_zlevel() ) {
         bay.grow_plant( plot );
         map *bay_map = bay.cast_to_map();
-        if( iexamine::is_plant_harvestable( *bay_map, ccb::domains::maps::get_bub( *bay_map, bay.get_abs( plot ) ) ) ) {
-            // Can't use item_stack::only_item() since there might be fertilizer
-            map_stack items = bay.i_at( plot );
-            map_stack::iterator seed = std::find_if( items.begin(), items.end(), []( const item & it ) {
-                return it.is_seed();
-            } );
-            if( seed != items.end() ) {
-                const islot_seed &seed_data = *seed->type->seed;
-                const item item_seed = item( seed->type, calendar::now( p.world() ) );
-                item tmp( seed_data.fruit_id, calendar::now( p.world() ) );
-                if( tmp.typeId() == selected_plant ) {
-                    number_plots++;
-
-                    int plant_count = ccb::sim::random::range( p.world(),  skill_level / 2, skill_level );
-                    const ccb::sim::WorldRuntime *const rt = p.world();
-                    plant_count *= bay.furn( plot )->plant->harvest_multiplier *
-                                   options_manager::get_option<float>( rt != nullptr ? rt->options() : nullptr,
-                                       "CROP_HARVEST_MULTIPLIER" );
-                    plant_count = std::max( plant_count, 1 );
-                    const int seed_cnt = std::max( 1, ccb::sim::random::range( p.world(),  plant_count / 4,
-                                                   plant_count / 2 ) );
-
-                    const tripoint_bub_ms bub_plot = ccb::domains::maps::get_bub( *bay_map, bay.get_abs( plot ) );
-
-                    // Send global event before per-seed/per-furniture hooks.
-                    const furn_str_id furn_id = bay.furn( plot ).id();
-                    if( rt != nullptr && rt->events() != nullptr ) {
-                        rt->events()->send<event_type::character_harvests_plant>(
-                            p.getID(), bay.get_abs( plot ).raw(), seed->typeId(), furn_id,
-                            plant_count, seed_cnt );
-                    }
-
-                    const int stage_idx = iexamine::get_plant_current_stage_idx_from_effective( *bay_map,
-                                          bub_plot );
-                    const std::string stage = stage_idx >= 0 ?
-                                              seed_data.get_growth_stages()[stage_idx].first.str() : "";
-                    const std::map<std::string, double> num_ctx = {
-                        { "plant_count", static_cast<double>( plant_count ) },
-                        { "seed_count", static_cast<double>( seed_cnt ) },
-                        { "actor_is_npc", 1.0 }
-                    };
-                    iexamine::run_plant_lifecycle_event(
-                        "harvest", p, *bay_map, bub_plot, *seed,
-                        stage, stage, {}, num_ctx );
-
-                    // Multiply by the plant's and seed's base charges to mimic creating
-                    // items similar to iexamine::harvest_plant
-                    number_plants += plant_count * tmp.charges;
-                    number_seeds += seed_cnt * item_seed.charges;
-
-                    bay.i_clear( plot );
-                    bay.furn_set( plot, furn_str_id::NULL_ID() );
-                    bay.ter_set( plot, north_america::tilled_soil( bay.ter( plot ) ) );
-                }
-            }
+        if( !iexamine::is_plant_harvestable( *bay_map, ccb::domains::maps::get_bub( *bay_map, bay.get_abs( plot ) ) ) ) {
+            continue;
         }
+        // Can't use item_stack::only_item() since there might be fertilizer
+        map_stack items = bay.i_at( plot );
+        map_stack::iterator seed = std::find_if( items.begin(), items.end(), []( const item & it ) {
+            return it.is_seed();
+        } );
+        if( seed == items.end() ) {
+            continue;
+        }
+        const islot_seed &seed_data = *seed->type->seed;
+        const item item_seed = item( seed->type, calendar::now( p.world() ) );
+        item tmp( seed_data.fruit_id, calendar::now( p.world() ) );
+        if( tmp.typeId() != selected_plant ) {
+            continue;
+        }
+        number_plots++;
+
+        int plant_count = ccb::sim::random::range( p.world(), skill_level / 2, skill_level );
+        const ccb::sim::WorldRuntime *const rt = p.world();
+        plant_count *= bay.furn( plot )->plant->harvest_multiplier *
+                       options_manager::get_option<float>( rt != nullptr ? rt->options() : nullptr,
+                           "CROP_HARVEST_MULTIPLIER" );
+        plant_count = std::max( plant_count, 1 );
+        const int seed_cnt = std::max( 1, ccb::sim::random::range( p.world(), plant_count / 4,
+                                       plant_count / 2 ) );
+
+        const tripoint_bub_ms bub_plot = ccb::domains::maps::get_bub( *bay_map, bay.get_abs( plot ) );
+
+        // Send global event before per-seed/per-furniture hooks.
+        const furn_str_id furn_id = bay.furn( plot ).id();
+        if( rt != nullptr && rt->events() != nullptr ) {
+            rt->events()->send<event_type::character_harvests_plant>(
+                p.getID(), bay.get_abs( plot ).raw(), seed->typeId(), furn_id,
+                plant_count, seed_cnt );
+        }
+
+        const int stage_idx = iexamine::get_plant_current_stage_idx_from_effective( *bay_map, bub_plot );
+        const std::string stage = stage_idx >= 0 ?
+                                  seed_data.get_growth_stages()[stage_idx].first.str() : "";
+        const std::map<std::string, double> num_ctx = {
+            { "plant_count", static_cast<double>( plant_count ) },
+            { "seed_count", static_cast<double>( seed_cnt ) },
+            { "actor_is_npc", 1.0 }
+        };
+        iexamine::run_plant_lifecycle_event(
+            "harvest", p, *bay_map, bub_plot, *seed, stage, stage, {}, num_ctx );
+
+        // Multiply by the plant's and seed's base charges to mimic creating
+        // items similar to iexamine::harvest_plant
+        number_plants += plant_count * tmp.charges;
+        number_seeds += seed_cnt * item_seed.charges;
+
+        bay.i_clear( plot );
+        bay.furn_set( plot, furn_str_id::NULL_ID() );
+        bay.ter_set( plot, north_america::tilled_soil( bay.ter( plot ) ) );
     }
 }
 
@@ -367,35 +365,16 @@ void talk_function::field_harvest( npc &p, const std::string &place )
                                   _( "There aren't any plants that are ready to harvest…" ) );
         return;
     }
-    // Choose the crop to harvest
-    std::vector<ccb::protocol::ChoiceOption> plant_opts;
-    plant_opts.reserve( plant_types.size() );
-    for( size_t idx = 0; idx < plant_types.size(); ++idx ) {
-        plant_opts.push_back( { plant_types[idx].str(), plant_names[idx], true } );
-    }
     const ccb::protocol::ChoiceAnswer *const plant_ans = ccb::sim::ChoiceSession::query_active(
                 rt,
                 ccb::protocol::ChoiceSpec::select_one(
                     "talk_function::field_harvest::plant",
-                    _( "Which plants do you want to have harvested?" ), std::move( plant_opts ) ) );
+                    _( "Which plants do you want to have harvested?" ),
+                    build_type_choice_options( plant_types, plant_names ) ) );
     if( plant_ans == nullptr ) {
         return;
     }
-    int plant_index = -1;
-    if( !plant_ans->cancelled ) {
-        if( plant_ans->selected_index && *plant_ans->selected_index >= 0 &&
-            static_cast<size_t>( *plant_ans->selected_index ) < plant_types.size() ) {
-            plant_index = *plant_ans->selected_index;
-        } else if( !plant_ans->selected_id.empty() ) {
-            for( size_t idx = 0; idx < plant_types.size(); ++idx ) {
-                if( plant_types[idx].str() == plant_ans->selected_id ) {
-                    plant_index = static_cast<int>( idx );
-                    break;
-                }
-            }
-        }
-    }
-    // Did we cancel?
+    const int plant_index = resolve_selected_id_index( *plant_ans, plant_types );
     if( plant_index < 0 || static_cast<size_t>( plant_index ) >= plant_types.size() ) {
         ccb::sim::messages::push( rt, m_info, "%s", _( "You decided to hold off for now…" ) );
         return;
@@ -427,7 +406,7 @@ void talk_function::field_harvest( npc &p, const std::string &place )
                         string_format(
                             _( "Do you wish to sell the crop of %1$d %2$s for a profit of %3$d merch?" ),
                             est_plants, plant_names[plant_index], est_merch ),
-                        false ) );
+                        true ) );
         if( sell_ans == nullptr || sell_ans->cancelled ) {
             return;
         }

@@ -332,7 +332,8 @@ void hot_swap_active_runtimes(
         owner->character_state = std::move( old.character_state );
         owner->world_state = std::move( old.world_state );
         owner->tasks = std::move( old.tasks );
-        owner->next_task_id = old.next_task_id;
+        owner->next_world_task_id = old.next_world_task_id;
+        owner->next_character_task_id = old.next_character_task_id;
         owner->random_engine = old.random_engine;
         owner->world_is_ready = previously_ready.count( owner->mod_id ) != 0;
         owner->world_runtime = old.world_runtime ? old.world_runtime : world;

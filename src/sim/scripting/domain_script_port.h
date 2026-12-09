@@ -185,6 +185,7 @@ class IDomainScriptPort : public IDomainScriptPortExt
             std::string_view npc_template_id, std::string_view mod_id,
             std::string_view handler_id, npc &subject, Creature *killer,
             DomainPoint3 abs_ms ) = 0;
+        virtual void retire_item_handle_identity( item &value ) = 0;
         virtual void retire_npc_handle_identity( npc &value ) = 0;
         virtual void register_camp_handle_identity( basecamp &value ) = 0;
         virtual void retire_camp_handle_identity( const basecamp &value ) = 0;
@@ -326,6 +327,7 @@ class NullDomainScriptPort final : public IDomainScriptPort
             std::string_view npc_template_id, std::string_view mod_id,
             std::string_view handler_id, npc &subject, Creature *killer,
             DomainPoint3 abs_ms ) override;
+        void retire_item_handle_identity( item &value ) override;
         void retire_npc_handle_identity( npc &value ) override;
         void register_camp_handle_identity( basecamp &value ) override;
         void retire_camp_handle_identity( const basecamp &value ) override;
@@ -341,95 +343,60 @@ class NullDomainScriptPort final : public IDomainScriptPort
         void begin_dialogue_session( ::dialogue &d ) override;
         void end_dialogue_session( ::dialogue &d ) noexcept override;
         void clear_dialogue_response_callbacks( ::dialogue &d ) override;
-        DomainHookResult dispatch_native_dialogue_hook(
-            std::string_view name, const const_talker &speaker,
-            const const_talker &interlocutor, std::string_view topic,
-            std::optional<std::string_view> option, bool by_radio,
-            std::optional<std::string_view> reason ) override;
-        std::optional<std::string> dialogue_dynamic_line(
-            ::dialogue &d, const talk_topic &topic ) override;
-        void apply_lua_dialogue_speaker_effects(
-            ::dialogue &d, const talk_topic &topic ) override;
-        bool gen_lua_dialogue_responses(
-            ::dialogue &d, const talk_topic &topic ) override;
-        void extend_lua_dialogue_responses(
-            ::dialogue &d, const talk_topic &topic ) override;
-        void apply_lua_dialogue_response(
-            ::dialogue &d, std::uint64_t response_id, const talk_topic &fallback,
-            bool trial_success, talk_topic &out_topic ) override;
-        bool begin_native_npc_interaction(
-            const Character &avatar_actor, const Character &npc_actor ) override;
-        bool allow_native_monster_interaction(
-            const Character &avatar_actor, const Creature &monster ) override;
-        bool allow_native_elevator_use(
-            const Character &character, const DomainCallbackPoint &position,
-            const DomainCallbackPoint &destination ) override;
-        std::optional<bool> invoke_computer_access_handler(
-            computer &terminal, Character &character ) override;
+        DomainHookResult dispatch_native_dialogue_hook( std::string_view name, const const_talker &speaker,
+                const const_talker &interlocutor, std::string_view topic, std::optional<std::string_view> option,
+                bool by_radio, std::optional<std::string_view> reason ) override;
+        std::optional<std::string> dialogue_dynamic_line( ::dialogue &d, const talk_topic &topic ) override;
+        void apply_lua_dialogue_speaker_effects( ::dialogue &d, const talk_topic &topic ) override;
+        bool gen_lua_dialogue_responses( ::dialogue &d, const talk_topic &topic ) override;
+        void extend_lua_dialogue_responses( ::dialogue &d, const talk_topic &topic ) override;
+        void apply_lua_dialogue_response( ::dialogue &d, std::uint64_t response_id, const talk_topic &fallback,
+                                          bool trial_success, talk_topic &out_topic ) override;
+        bool begin_native_npc_interaction( const Character &avatar_actor, const Character &npc_actor ) override;
+        bool allow_native_monster_interaction( const Character &avatar_actor, const Creature &monster ) override;
+        bool allow_native_elevator_use( const Character &character, const DomainCallbackPoint &position,
+                                        const DomainCallbackPoint &destination ) override;
+        std::optional<bool> invoke_computer_access_handler( computer &terminal, Character &character ) override;
         bool has_platform_item_use_handler( std::string_view item_id ) const override;
-        std::optional<int> invoke_platform_item_use_handler(
-            Character *character, item &used_item, map *here,
-            DomainPoint3 bub_ms ) override;
-        void invoke_item_consumption_handler(
-            std::string_view item_id, std::string_view mod_id,
-            std::string_view handler_id, Character &character,
-            item &consumed_item ) override;
-        void invoke_recipe_completion_handler(
-            std::string_view recipe_id, std::string_view mod_id,
-            std::string_view handler_id, Character &character, int batch ) override;
-        void invoke_plant_lifecycle_handlers(
-            std::string_view phase, Character &character, map &here,
-            DomainPoint3 bub_ms, std::string_view seed_id,
-            std::string_view old_stage, std::string_view new_stage,
-            int effective_growth_turns, int water,
-            const std::map<std::string, std::string> &string_context,
-            const std::map<std::string, double> &number_context ) override;
-        std::vector<std::string> collect_native_mapgen_factory_usages(
-            const std::vector<std::string> &candidates ) override;
-        void invoke_overmap_terrain_handler(
-            const oter_t &terrain, std::string_view phase,
-            DomainPoint3 old_abs_omt, DomainPoint3 new_abs_omt,
-            const Character &character ) override;
-        std::optional<bool> invoke_overmap_special_condition_handler(
-            std::string_view special_id, DomainPoint3 abs_omt, int rotation,
-            std::string_view city_name, int city_size, int city_population ) override;
-        void invoke_technique_application_handler(
-            std::string_view technique_id, std::string_view mod_id,
-            std::string_view handler_id, Character &attacker, Creature &target,
-            int repeat_index, int repeat_count, double total_damage,
-            std::string_view weapon_id ) override;
-        std::optional<GrapplePlan> invoke_technique_grapple_handler(
-            std::string_view technique_id, std::string_view mod_id,
-            std::string_view handler_id, const Character &attacker,
-            const Creature &target, int power, int base_stamina ) override;
-        std::optional<TechniquePositionPlan> invoke_technique_position_handler(
-            std::string_view technique_id, std::string_view mod_id,
-            std::string_view handler_id, const Character &attacker,
-            DomainPoint3 bub_ms, std::string_view phase ) override;
-        std::optional<double> invoke_magic_type_number_handler(
-            std::string_view magic_type_id, std::string_view phase,
-            std::string_view spell_id, const Creature *caster, double input ) override;
-        void invoke_magic_type_failure_handler(
-            std::string_view magic_type_id, std::string_view spell_id,
-            Character &caster ) override;
-        void invoke_spell_impact_handler(
-            std::string_view mod_id, std::string_view handler_id,
-            const spell &cast_spell, Creature &caster, DomainPoint3 bub_ms ) override;
-        std::optional<bool> invoke_spell_condition_handler(
-            std::string_view mod_id, std::string_view spell_id_value,
-            std::string_view phase, std::string_view handler_id,
-            const const_dialogue &dlg ) override;
-        std::optional<double> invoke_spell_stat_handler(
-            std::string_view mod_id, std::string_view spell_id_value,
-            std::string_view stat, std::string_view handler_id,
-            const const_dialogue &dlg ) override;
-        std::optional<bool> invoke_widget_condition_handler(
-            std::string_view mod_id, std::string_view widget_id_value,
-            std::string_view clause_id, std::string_view handler_id,
-            std::string_view bodypart ) override;
-        std::optional<WidgetCustomHandlerResult> invoke_widget_custom_handler(
-            std::string_view mod_id, std::string_view widget_id_value,
-            std::string_view handler_id, const Character &subject ) override;
+        std::optional<int> invoke_platform_item_use_handler( Character *character, item &used_item, map *here,
+                DomainPoint3 bub_ms ) override;
+        void invoke_item_consumption_handler( std::string_view item_id, std::string_view mod_id,
+                                              std::string_view handler_id, Character &character, item &consumed_item ) override;
+        void invoke_recipe_completion_handler( std::string_view recipe_id, std::string_view mod_id,
+                                               std::string_view handler_id, Character &character, int batch ) override;
+        void invoke_plant_lifecycle_handlers( std::string_view phase, Character &character, map &here,
+                                              DomainPoint3 bub_ms, std::string_view seed_id, std::string_view old_stage,
+                                              std::string_view new_stage, int effective_growth_turns, int water,
+                                              const std::map<std::string, std::string> &string_context,
+                                              const std::map<std::string, double> &number_context ) override;
+        std::vector<std::string> collect_native_mapgen_factory_usages( const std::vector<std::string> &candidates ) override;
+        void invoke_overmap_terrain_handler( const oter_t &terrain, std::string_view phase, DomainPoint3 old_abs_omt,
+                                             DomainPoint3 new_abs_omt, const Character &character ) override;
+        std::optional<bool> invoke_overmap_special_condition_handler( std::string_view special_id, DomainPoint3 abs_omt,
+                int rotation, std::string_view city_name, int city_size, int city_population ) override;
+        void invoke_technique_application_handler( std::string_view technique_id, std::string_view mod_id,
+                std::string_view handler_id, Character &attacker, Creature &target, int repeat_index,
+                int repeat_count, double total_damage, std::string_view weapon_id ) override;
+        std::optional<GrapplePlan> invoke_technique_grapple_handler( std::string_view technique_id,
+                std::string_view mod_id, std::string_view handler_id, const Character &attacker,
+                const Creature &target, int power, int base_stamina ) override;
+        std::optional<TechniquePositionPlan> invoke_technique_position_handler( std::string_view technique_id,
+                std::string_view mod_id, std::string_view handler_id, const Character &attacker,
+                DomainPoint3 bub_ms, std::string_view phase ) override;
+        std::optional<double> invoke_magic_type_number_handler( std::string_view magic_type_id,
+                std::string_view phase, std::string_view spell_id, const Creature *caster, double input ) override;
+        void invoke_magic_type_failure_handler( std::string_view magic_type_id, std::string_view spell_id,
+                                                Character &caster ) override;
+        void invoke_spell_impact_handler( std::string_view mod_id, std::string_view handler_id,
+                                          const spell &cast_spell, Creature &caster, DomainPoint3 bub_ms ) override;
+        std::optional<bool> invoke_spell_condition_handler( std::string_view mod_id, std::string_view spell_id_value,
+                std::string_view phase, std::string_view handler_id, const const_dialogue &dlg ) override;
+        std::optional<double> invoke_spell_stat_handler( std::string_view mod_id, std::string_view spell_id_value,
+                std::string_view stat, std::string_view handler_id, const const_dialogue &dlg ) override;
+        std::optional<bool> invoke_widget_condition_handler( std::string_view mod_id, std::string_view widget_id_value,
+                std::string_view clause_id, std::string_view handler_id, std::string_view bodypart ) override;
+        std::optional<WidgetCustomHandlerResult> invoke_widget_custom_handler( std::string_view mod_id,
+                std::string_view widget_id_value, std::string_view handler_id, const Character &subject ) override;
 
         int platform_version() const noexcept override;
         void load_core_content( const std::filesystem::path &root ) override;

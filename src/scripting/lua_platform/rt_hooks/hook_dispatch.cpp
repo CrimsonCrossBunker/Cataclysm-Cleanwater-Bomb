@@ -5,7 +5,9 @@
 #include "domains/systems/event_bus.h"
 #include "domains/systems/event_subscriber.h"
 #include "scripting/lua_platform/lua_platform_loader.h"
+#include "sim/world/opaque_sync.h"
 #include "sim/world/world_runtime.h"
+#include <unordered_map>
 
 namespace cata::lua_platform::detail
 {
@@ -41,6 +43,95 @@ static std::optional<std::string> platform_hook_string( const sol::table &table,
     }
     return result;
 }
+
+namespace
+{
+void parse_hook_results_array( const sol::table &table,
+                               cata::lua_platform::native_hook_result &aggregate,
+                               const bool shared_results )
+{
+    const sol::object raw = table.raw_get<sol::object>( "results" );
+    if( !raw.valid() || raw.get_type() == sol::type::nil ) {
+        return;
+    }
+    if( raw.get_type() != sol::type::table ) {
+        throw std::invalid_argument( "Platform hook result 'results' must be a table" );
+    }
+    const sol::table values = raw.as<sol::table>();
+    const std::size_t value_count = checked_dense_array(
+                                        values, "Platform hook result strings", 0,
+                                        shared_results ? 256 : 64 );
+    std::vector<std::string> parsed;
+    parsed.reserve( value_count );
+    for( std::size_t index = 1; index <= value_count; ++index ) {
+        const sol::object entry = values.raw_get<sol::object>( index );
+        if( entry.get_type() != sol::type::string ) {
+            throw std::invalid_argument(
+                "Platform hook result string lists may only contain strings" );
+        }
+        const std::string text = entry.as<std::string>();
+        if( text.empty() || text.size() > 512 ) {
+            throw std::invalid_argument( "Platform hook result string is invalid" );
+        }
+        if( std::find( parsed.begin(), parsed.end(), text ) == parsed.end() ) {
+            parsed.push_back( text );
+        }
+    }
+    if( shared_results ) {
+        aggregate.results = std::move( parsed );
+    } else {
+        for( std::string &text : parsed ) {
+            if( std::find( aggregate.results.begin(), aggregate.results.end(), text ) ==
+                aggregate.results.end() ) {
+                aggregate.results.push_back( std::move( text ) );
+            }
+        }
+    }
+    if( aggregate.results.size() > 256 ) {
+        throw std::invalid_argument( "Platform hook aggregate has too many strings" );
+    }
+}
+
+void parse_hook_menu_entries( const sol::table &table,
+                              cata::lua_platform::native_hook_result &aggregate )
+{
+    const sol::object raw = table.raw_get<sol::object>( "entries" );
+    if( !raw.valid() || raw.get_type() == sol::type::nil ) {
+        return;
+    }
+    if( raw.get_type() != sol::type::table ) {
+        throw std::invalid_argument( "Platform hook result 'entries' must be a table" );
+    }
+    const sol::table entries = raw.as<sol::table>();
+    const std::size_t entry_count = checked_dense_array(
+                                        entries, "Platform hook menu entries", 0, 64 );
+    if( aggregate.menu_entries.size() + entry_count > 128 ) {
+        throw std::invalid_argument( "Platform hook result has too many menu entries" );
+    }
+    std::set<std::string> known_ids;
+    for( const cata::lua_platform::native_menu_entry &entry : aggregate.menu_entries ) {
+        known_ids.insert( entry.id );
+    }
+    for( std::size_t index = 1; index <= entry_count; ++index ) {
+        const sol::object raw_entry = entries.raw_get<sol::object>( index );
+        if( raw_entry.get_type() != sol::type::table ) {
+            throw std::invalid_argument( "Platform hook menu entries must be tables" );
+        }
+        const sol::table entry = raw_entry.as<sol::table>();
+        cata::lua_platform::native_menu_entry native;
+        native.id = entry.get_or( "id", std::string() );
+        native.label = entry.get_or( "label", std::string() );
+        native.enabled = entry.get_or( "enabled", true );
+        if( native.id.empty() || native.label.empty() ||
+            native.id.size() > 96 || native.label.size() > 512 ) {
+            throw std::invalid_argument( "Platform hook menu entry is invalid" );
+        }
+        if( known_ids.insert( native.id ).second ) {
+            aggregate.menu_entries.push_back( std::move( native ) );
+        }
+    }
+}
+} // namespace
 
 void apply_platform_hook_table( const std::string_view name, const sol::table &table,
                                 cata::lua_platform::native_hook_result &aggregate,
@@ -87,82 +178,10 @@ void apply_platform_hook_table( const std::string_view name, const sol::table &t
         }
     }
     if( native_hook_supports_result_field( name, "results" ) ) {
-        const sol::object raw = table.raw_get<sol::object>( "results" );
-        if( raw.valid() && raw.get_type() != sol::type::nil ) {
-            if( raw.get_type() != sol::type::table ) {
-                throw std::invalid_argument( "Platform hook result 'results' must be a table" );
-            }
-            const sol::table values = raw.as<sol::table>();
-            const std::size_t value_count = checked_dense_array(
-                                                values, "Platform hook result strings", 0,
-                                                shared_results ? 256 : 64 );
-            std::vector<std::string> parsed;
-            parsed.reserve( value_count );
-            for( std::size_t index = 1; index <= value_count; ++index ) {
-                const sol::object entry = values.raw_get<sol::object>( index );
-                if( entry.get_type() != sol::type::string ) {
-                    throw std::invalid_argument(
-                        "Platform hook result string lists may only contain strings" );
-                }
-                const std::string text = entry.as<std::string>();
-                if( text.empty() || text.size() > 512 ) {
-                    throw std::invalid_argument( "Platform hook result string is invalid" );
-                }
-                if( std::find( parsed.begin(), parsed.end(), text ) == parsed.end() ) {
-                    parsed.push_back( text );
-                }
-            }
-            if( shared_results ) {
-                aggregate.results = std::move( parsed );
-            } else {
-                for( std::string &text : parsed ) {
-                    if( std::find( aggregate.results.begin(), aggregate.results.end(), text ) ==
-                        aggregate.results.end() ) {
-                        aggregate.results.push_back( std::move( text ) );
-                    }
-                }
-            }
-            if( aggregate.results.size() > 256 ) {
-                throw std::invalid_argument(
-                    "Platform hook aggregate has too many strings" );
-            }
-        }
+        parse_hook_results_array( table, aggregate, shared_results );
     }
     if( native_hook_supports_result_field( name, "entries" ) ) {
-        const sol::object raw = table.raw_get<sol::object>( "entries" );
-        if( raw.valid() && raw.get_type() != sol::type::nil ) {
-            if( raw.get_type() != sol::type::table ) {
-                throw std::invalid_argument( "Platform hook result 'entries' must be a table" );
-            }
-            const sol::table entries = raw.as<sol::table>();
-            const std::size_t entry_count = checked_dense_array(
-                                                entries, "Platform hook menu entries", 0, 64 );
-            if( aggregate.menu_entries.size() + entry_count > 128 ) {
-                throw std::invalid_argument( "Platform hook result has too many menu entries" );
-            }
-            std::set<std::string> known_ids;
-            for( const cata::lua_platform::native_menu_entry &entry : aggregate.menu_entries ) {
-                known_ids.insert( entry.id );
-            }
-            for( std::size_t index = 1; index <= entry_count; ++index ) {
-                const sol::object raw_entry = entries.raw_get<sol::object>( index );
-                if( raw_entry.get_type() != sol::type::table ) {
-                    throw std::invalid_argument( "Platform hook menu entries must be tables" );
-                }
-                const sol::table entry = raw_entry.as<sol::table>();
-                cata::lua_platform::native_menu_entry native;
-                native.id = entry.get_or( "id", std::string() );
-                native.label = entry.get_or( "label", std::string() );
-                native.enabled = entry.get_or( "enabled", true );
-                if( native.id.empty() || native.label.empty() ||
-                    native.id.size() > 96 || native.label.size() > 512 ) {
-                    throw std::invalid_argument( "Platform hook menu entry is invalid" );
-                }
-                if( known_ids.insert( native.id ).second ) {
-                    aggregate.menu_entries.push_back( std::move( native ) );
-                }
-            }
-        }
+        parse_hook_menu_entries( table, aggregate );
     }
     stop = stop || platform_hook_bool( table, "stop" ).value_or( false );
 }
@@ -259,21 +278,55 @@ class platform_event_bridge : public event_subscriber
         ccb::sim::WorldRuntime *world_ = nullptr;
 };
 
-std::unique_ptr<platform_event_bridge> event_bridge;
+struct event_bridge_registry {
+    ccb::sim::OpaqueMutex mutex;
+    std::unordered_map<ccb::sim::WorldRuntime *, std::unique_ptr<platform_event_bridge>> by_world;
+};
+
+event_bridge_registry &event_bridges()
+{
+    static event_bridge_registry *const instance = new event_bridge_registry();
+    return *instance;
+}
 } // namespace
 
 void start_runtime_event_bridge( ccb::sim::WorldRuntime *world )
 {
-    if( !event_bridge && world != nullptr && world->events() != nullptr ) {
-        event_bridge = std::make_unique<platform_event_bridge>( world );
-        world->events()->subscribe( event_bridge.get() );
+    if( world == nullptr || world->events() == nullptr ) {
+        return;
     }
+    ccb::sim::OpaqueLock lock( event_bridges().mutex );
+    if( event_bridges().by_world.find( world ) != event_bridges().by_world.end() ) {
+        return;
+    }
+    std::unique_ptr<platform_event_bridge> created =
+        std::make_unique<platform_event_bridge>( world );
+    world->events()->subscribe( created.get() );
+    event_bridges().by_world.emplace( world, std::move( created ) );
 }
 
-void stop_runtime_event_bridge()
+void stop_runtime_event_bridge( ccb::sim::WorldRuntime *const world )
 {
-    // event_subscriber releases its own bus subscription while shutting down Lua.
-    event_bridge.reset();
+    // Destroy event_subscriber handles outside the registry mutex so bus
+    // unsubscription cannot trigger lock inversion.
+    std::vector<std::unique_ptr<platform_event_bridge>> retired;
+    {
+        ccb::sim::OpaqueLock lock( event_bridges().mutex );
+        if( world != nullptr ) {
+            const auto found = event_bridges().by_world.find( world );
+            if( found != event_bridges().by_world.end() ) {
+                retired.push_back( std::move( found->second ) );
+                event_bridges().by_world.erase( found );
+            }
+        } else {
+            retired.reserve( event_bridges().by_world.size() );
+            for( auto &[rt, bridge] : event_bridges().by_world ) {
+                static_cast<void>( rt );
+                retired.push_back( std::move( bridge ) );
+            }
+            event_bridges().by_world.clear();
+        }
+    }
 }
 
 } // namespace cata::lua_platform::detail
@@ -306,22 +359,17 @@ bool has_runtime_hook( const std::string_view name )
     } );
 }
 
-cata::lua_platform::native_hook_result dispatch_runtime_hook(
-    const std::string_view name,
-    const cata::lua_platform::native_callback_arguments &arguments,
-    const cata::lua_platform::native_hook_result &initial )
+namespace
 {
-    cata::lua_platform::native_hook_result aggregate = initial;
-    if( cata::lua_platform::native_hook_supports_result_field( name, "allow" ) &&
-        !aggregate.allowed ) {
-        return aggregate;
-    }
-    struct hook_callback {
-        std::shared_ptr<runtime> owner;
-        std::string handler_id;
-        int priority;
-    };
-    std::vector<hook_callback> callbacks;
+struct hook_callback_entry {
+    std::shared_ptr<runtime> owner;
+    std::string handler_id;
+    int priority;
+};
+
+std::vector<hook_callback_entry> collect_hook_callbacks( const std::string_view name )
+{
+    std::vector<hook_callback_entry> callbacks;
     for( const std::shared_ptr<runtime> &owner : detail::active_runtime_values() ) {
         if( !owner || !owner->world_is_ready ) {
             continue;
@@ -334,20 +382,99 @@ cata::lua_platform::native_hook_result dispatch_runtime_hook(
             callbacks.push_back( { owner, entry.handler_id, entry.priority } );
         }
     }
-    std::stable_sort( callbacks.begin(), callbacks.end(), []( const auto & lhs, const auto & rhs ) {
+    std::stable_sort( callbacks.begin(), callbacks.end(),
+    []( const hook_callback_entry & lhs, const hook_callback_entry & rhs ) {
         return lhs.priority > rhs.priority;
     } );
+    return callbacks;
+}
+
+sol::table build_shared_hook_table( runtime &owner,
+                                    const cata::lua_platform::native_hook_result &aggregate )
+{
+    sol::table shared = owner.lua->create_table();
+    shared["allowed"] = aggregate.allowed;
+    shared["handled"] = aggregate.handled;
+    shared["text"] = aggregate.text;
+    if( aggregate.result ) {
+        shared["result"] = *aggregate.result;
+    }
+    sol::table strings = owner.lua->create_table();
+    for( std::size_t index = 0; index < aggregate.results.size(); ++index ) {
+        strings[index + 1] = aggregate.results[index];
+    }
+    shared["results"] = std::move( strings );
+    return shared;
+}
+
+bool apply_hook_returned_object( const std::string_view name, const runtime &owner,
+                               const std::string &handler_id, const sol::object &returned,
+                               cata::lua_platform::native_hook_result &candidate, bool &stop )
+{
+    if( returned.get_type() == sol::type::boolean ) {
+        if( !cata::lua_platform::native_hook_supports_result_field( name, "allow" ) ) {
+            DebugLog( D_ERROR, D_MAIN ) << "Lua-first signal hook '" << name
+                                        << "' ignored a boolean result from '"
+                                        << owner.mod_id << ':' << handler_id << "'";
+        } else {
+            const bool allowed = returned.as<bool>();
+            candidate.allowed = candidate.allowed && allowed;
+            stop = stop || !allowed;
+        }
+        return true;
+    }
+    if( returned.get_type() == sol::type::string &&
+        cata::lua_platform::native_hook_supports_result_field( name, "result" ) ) {
+        const std::string replacement = returned.as<std::string>();
+        if( replacement.size() > 512 ) {
+            DebugLog( D_ERROR, D_MAIN ) << "Lua-first native hook result exceeds 512 bytes";
+            return false;
+        }
+        candidate.result = replacement;
+        return true;
+    }
+    if( returned.get_type() == sol::type::table ) {
+        try {
+            apply_platform_hook_table( name, returned.as<sol::table>(), candidate, stop, false );
+            return true;
+        } catch( const std::exception &exception ) {
+            DebugLog( D_ERROR, D_MAIN ) << "Lua-first native hook '" << owner.mod_id
+                                        << ':' << handler_id << "' returned invalid data: "
+                                        << exception.what();
+            return false;
+        }
+    }
+    if( returned.get_type() != sol::type::nil ) {
+        DebugLog( D_ERROR, D_MAIN ) << "Lua-first native hook '" << owner.mod_id
+                                    << ':' << handler_id
+                                    << "' must return nil, boolean, string, or table";
+        return false;
+    }
+    return true;
+}
+} // namespace
+
+cata::lua_platform::native_hook_result dispatch_runtime_hook(
+    const std::string_view name,
+    const cata::lua_platform::native_callback_arguments &arguments,
+    const cata::lua_platform::native_hook_result &initial )
+{
+    cata::lua_platform::native_hook_result aggregate = initial;
+    if( cata::lua_platform::native_hook_supports_result_field( name, "allow" ) &&
+        !aggregate.allowed ) {
+        return aggregate;
+    }
+    const std::vector<hook_callback_entry> callbacks = collect_hook_callbacks( name );
     std::map<runtime *, sol::object> previous_values;
-    for( const hook_callback &entry : callbacks ) {
+    for( const hook_callback_entry &entry : callbacks ) {
         const std::shared_ptr<runtime> &owner = entry.owner;
         if( !owner->world_is_ready ) {
             continue;
         }
-        const std::string &handler_id = entry.handler_id;
         auto previous_entry = previous_values.try_emplace(
                                   owner.get(), sol::make_object( *owner->lua, sol::lua_nil ) );
         sol::object &previous = previous_entry.first->second;
-        const auto handler = owner->handlers.find( handler_id );
+        const auto handler = owner->handlers.find( entry.handler_id );
         if( handler == owner->handlers.end() ) {
             continue;
         }
@@ -360,90 +487,37 @@ cata::lua_platform::native_hook_result dispatch_runtime_hook(
         payload["hook"] = std::string( name );
         payload["cancellable"] =
             cata::lua_platform::native_hook_supports_result_field( name, "allow" );
-        sol::table shared = owner->lua->create_table();
-        shared["allowed"] = aggregate.allowed;
-        shared["handled"] = aggregate.handled;
-        shared["text"] = aggregate.text;
-        if( aggregate.result ) {
-            shared["result"] = *aggregate.result;
-        }
-        sol::table strings = owner->lua->create_table();
-        for( std::size_t index = 0; index < aggregate.results.size(); ++index ) {
-            strings[index + 1] = aggregate.results[index];
-        }
-        shared["results"] = std::move( strings );
+        sol::table shared = build_shared_hook_table( *owner, aggregate );
         payload["results"] = shared;
         payload["prev"] = previous;
 
         sol::protected_function callback = handler->second.callback;
         callback_scope scope( *owner );
-        // Movement hooks retain their public player/npc field names. Both
-        // forms still bind character state to the actor attempting to move.
         const char *actor_field = name == "on_player_try_move" ? "player" :
                                   name == "on_npc_try_move" ? "npc" : "character";
-        const sol::optional<game_handle> character = payload[actor_field];
-        if( character ) {
+        if( const sol::optional<game_handle> character = payload[actor_field] ) {
             owner->callback_character = *character;
         }
         const sol::protected_function_result result = callback( payload );
         if( !result.valid() ) {
-            report_callback_error( *owner, handler_id, result,
-                                   "hook " + std::string( name ) );
+            report_callback_error( *owner, entry.handler_id, result, "hook " + std::string( name ) );
             continue;
         }
-
         bool stop = false;
         cata::lua_platform::native_hook_result candidate = aggregate;
         try {
             apply_platform_hook_table( name, shared, candidate, stop, true );
         } catch( const std::exception &exception ) {
             DebugLog( D_ERROR, D_MAIN ) << "Lua-first native hook '" << owner->mod_id
-                                        << ':' << handler_id
+                                        << ':' << entry.handler_id
                                         << "' mutated invalid shared results: "
                                         << exception.what();
             continue;
         }
-        sol::object returned = sol::make_object( *owner->lua, sol::lua_nil );
-        bool accept_candidate = true;
-        if( result.return_count() > 0 ) {
-            returned = result.get<sol::object>();
-            if( returned.get_type() == sol::type::boolean ) {
-                if( !cata::lua_platform::native_hook_supports_result_field( name, "allow" ) ) {
-                    DebugLog( D_ERROR, D_MAIN ) << "Lua-first signal hook '" << name
-                                                << "' ignored a boolean result from '"
-                                                << owner->mod_id << ':' << handler_id << "'";
-                } else {
-                    const bool allowed = returned.as<bool>();
-                    candidate.allowed = candidate.allowed && allowed;
-                    stop = stop || !allowed;
-                }
-            } else if( returned.get_type() == sol::type::string &&
-                       cata::lua_platform::native_hook_supports_result_field( name, "result" ) ) {
-                const std::string replacement = returned.as<std::string>();
-                if( replacement.size() > 512 ) {
-                    DebugLog( D_ERROR, D_MAIN ) << "Lua-first native hook result exceeds 512 bytes";
-                    accept_candidate = false;
-                } else {
-                    candidate.result = replacement;
-                }
-            } else if( returned.get_type() == sol::type::table ) {
-                try {
-                    apply_platform_hook_table( name, returned.as<sol::table>(),
-                                               candidate, stop, false );
-                } catch( const std::exception &exception ) {
-                    DebugLog( D_ERROR, D_MAIN ) << "Lua-first native hook '" << owner->mod_id
-                                                << ':' << handler_id << "' returned invalid data: "
-                                                << exception.what();
-                    accept_candidate = false;
-                }
-            } else if( returned.get_type() != sol::type::nil ) {
-                DebugLog( D_ERROR, D_MAIN ) << "Lua-first native hook '" << owner->mod_id
-                                            << ':' << handler_id
-                                            << "' must return nil, boolean, string, or table";
-                accept_candidate = false;
-            }
-        }
-        if( !accept_candidate ) {
+        sol::object returned = result.return_count() > 0
+                               ? result.get<sol::object>()
+                               : sol::make_object( *owner->lua, sol::lua_nil );
+        if( !apply_hook_returned_object( name, *owner, entry.handler_id, returned, candidate, stop ) ) {
             continue;
         }
         aggregate = std::move( candidate );

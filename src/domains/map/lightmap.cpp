@@ -149,7 +149,7 @@ bool ccb::domains::maps::build_transparency_cache( map &map_self,  const int zle
                     value *= sight_penalty;
                 }
                 float value_wo_fields = value;
-                for( const auto &fld : cur_submap->get_field( sp ) ) {
+                for( const auto &fld : std::as_const( *cur_submap ).get_field( sp ) ) {
                     const field_intensity_level &i_level = fld.second.get_intensity_level();
                     if( i_level.transparent ) {
                         continue;
@@ -316,6 +316,79 @@ void ccb::domains::maps::apply_character_light( map &map_self,  Character &p )
     }
 }
 
+namespace
+{
+bool update_sunlight_from_above( map &map_self, level_cache &map_cache, int zlev,
+                                 float inside_light_level )
+{
+    const level_cache &prev_map_cache = map_self.get_cache_ref( zlev + 1 );
+    const auto &prev_lm = prev_map_cache.lm;
+    const auto &prev_transparency_cache = prev_map_cache.transparency_cache;
+    const auto &prev_floor_cache = prev_map_cache.floor_cache;
+    const auto &outside_cache = map_cache.outside_cache;
+    auto &lm = map_cache.lm;
+    const float sight_penalty = ( map_self.world() != nullptr &&
+                                  map_self.world()->weather() != nullptr ) ?
+                                map_self.world()->weather()->weather_id->sight_penalty : 1.0f;
+    // TODO: Replace these with a lookup inside the four_quadrants class.
+    constexpr std::array<point, 5> cardinals = {
+        { point::zero, point::north, point::west, point::east, point::south }
+    };
+    constexpr std::array<std::array<quadrant, 2>, 5> dir_quadrants = {{
+            {{quadrant::NE, quadrant::NW}},
+            {{quadrant::NE, quadrant::NW}},
+            {{quadrant::SW, quadrant::NW}},
+            {{quadrant::SE, quadrant::NE}},
+            {{quadrant::SE, quadrant::SW}},
+        }
+    };
+
+    bool fully_inside = true;
+    // Fall back to minimal light level if we don't find anything.
+    std::fill_n( &lm[0][0], MAPSIZE_X * MAPSIZE_Y, four_quadrants( inside_light_level ) );
+
+    for( int x = 0; x < MAPSIZE_X; ++x ) {
+        for( int y = 0; y < MAPSIZE_Y; ++y ) {
+            // Check center, then four adjacent cardinals.
+            for( int i = 0; i < 5; ++i ) {
+                point prev( cardinals[i] + point( x, y ) );
+                if( prev.x < 0 || prev.x >= MAPSIZE_X ||
+                    prev.y < 0 || prev.y >= MAPSIZE_Y ) {
+                    continue;
+                }
+
+                float prev_transparency = prev_transparency_cache[prev.x][prev.y];
+                // This is pretty gross, this cancels out the per-tile transparency effect
+                // derived from weather.
+                if( outside_cache[x][y] ) {
+                    prev_transparency /= sight_penalty;
+                }
+                if( prev_transparency <= LIGHT_TRANSPARENCY_SOLID ||
+                    prev_floor_cache[prev.x][prev.y] ) {
+                    continue;
+                }
+
+                const float prev_light_max = prev_lm[prev.x][prev.y].max();
+                if( prev_light_max <= 0.0 ) {
+                    continue;
+                }
+                const float light_level = clamp( prev_light_max * LIGHT_TRANSPARENCY_OPEN_AIR / prev_transparency,
+                                                 inside_light_level, prev_light_max );
+
+                fully_inside &= light_level <= inside_light_level;
+                if( i == 0 ) {
+                    lm[x][y].fill( light_level );
+                    break;
+                }
+                lm[x][y][dir_quadrants[i][0]] = light_level;
+                lm[x][y][dir_quadrants[i][1]] = light_level;
+            }
+        }
+    }
+    return fully_inside;
+}
+} // namespace
+
 // This function raytraces starting at the upper limit of the simulated area descending
 // toward the lower limit. Since it's sunlight, the rays are parallel.
 // Each layer consults the next layer up to determine the intensity of the light that reaches it.
@@ -396,71 +469,7 @@ void ccb::domains::maps::build_sunlight_cache( map &map_self,  int pzlev )
         // Replace this with a calculated shift based on time of day and date.
         // At first compress the angle such that it takes no more than one tile of shift per level.
         // To exceed that, we'll have to handle casting light from the side instead of the top.
-        const level_cache &prev_map_cache = map_self.get_cache_ref( zlev + 1 );
-        const auto &prev_lm = prev_map_cache.lm;
-        const auto &prev_transparency_cache = prev_map_cache.transparency_cache;
-        const auto &prev_floor_cache = prev_map_cache.floor_cache;
-        const auto &outside_cache = map_cache.outside_cache;
-        const float sight_penalty = ( map_self.world() != nullptr &&
-                                      map_self.world()->weather() != nullptr ) ?
-                                    map_self.world()->weather()->weather_id->sight_penalty : 1.0f;
-        // TODO: Replace these with a lookup inside the four_quadrants class.
-        constexpr std::array<point, 5> cardinals = {
-            { point::zero, point::north, point::west, point::east, point::south }
-        };
-        constexpr std::array<std::array<quadrant, 2>, 5> dir_quadrants = {{
-                {{quadrant::NE, quadrant::NW}},
-                {{quadrant::NE, quadrant::NW}},
-                {{quadrant::SW, quadrant::NW}},
-                {{quadrant::SE, quadrant::NE}},
-                {{quadrant::SE, quadrant::SW}},
-            }
-        };
-
-        fully_inside = true; // recalculate
-
-        // Fall back to minimal light level if we don't find anything.
-        std::fill_n( &lm[0][0], MAPSIZE_X * MAPSIZE_Y, four_quadrants( inside_light_level ) );
-
-        for( int x = 0; x < MAPSIZE_X; ++x ) {
-            for( int y = 0; y < MAPSIZE_Y; ++y ) {
-                // Check center, then four adjacent cardinals.
-                for( int i = 0; i < 5; ++i ) {
-                    point prev( cardinals[i] + point( x, y ) );
-                    bool inbounds = prev.x >= 0 && prev.x < MAPSIZE_X &&
-                                    prev.y >= 0 && prev.y < MAPSIZE_Y;
-
-                    if( !inbounds ) {
-                        continue;
-                    }
-
-                    float prev_light_max;
-                    float prev_transparency = prev_transparency_cache[prev.x][prev.y];
-                    // This is pretty gross, this cancels out the per-tile transparency effect
-                    // derived from weather.
-                    if( outside_cache[x][y] ) {
-                        prev_transparency /= sight_penalty;
-                    }
-
-                    if( prev_transparency > LIGHT_TRANSPARENCY_SOLID &&
-                        !prev_floor_cache[prev.x][prev.y] &&
-                        ( prev_light_max = prev_lm[prev.x][prev.y].max() ) > 0.0 ) {
-                        const float light_level = clamp( prev_light_max * LIGHT_TRANSPARENCY_OPEN_AIR / prev_transparency,
-                                                         inside_light_level, prev_light_max );
-
-                        if( i == 0 ) {
-                            lm[x][y].fill( light_level );
-                            fully_inside &= light_level <= inside_light_level;
-                            break;
-                        } else {
-                            fully_inside &= light_level <= inside_light_level;
-                            lm[x][y][dir_quadrants[i][0]] = light_level;
-                            lm[x][y][dir_quadrants[i][1]] = light_level;
-                        }
-                    }
-                }
-            }
-        }
+        fully_inside = update_sunlight_from_above( map_self, map_cache, zlev, inside_light_level );
     }
 }
 

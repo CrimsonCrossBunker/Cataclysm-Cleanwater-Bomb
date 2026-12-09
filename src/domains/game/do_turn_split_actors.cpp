@@ -51,6 +51,7 @@
 #include "activities/player_activity.h"
 #include "domains/systems/profiling.h"
 #include "domains/systems/rng.h"
+#include "domains/systems/safe_reference.h"
 #include "domains/creatures/scent_map.h"
 #include "domains/map/simple_pathfinding.h"
 #include "domains/systems/sounds.h"
@@ -237,6 +238,7 @@ void process_single_npc_turn( ccb::sim::WorldRuntime &wr, map &m, npc &guy, bool
         hooks->mp_tick_proxy_activity( guy );
     }
     if( has_creature_do_turn || has_npc_do_turn ) {
+        const safe_reference<Creature> guy_ref = guy.get_safe_reference();
         ccb::sim::scripting::IDomainScriptPort &script_port =
             ccb::sim::scripting::active_domain_script_port( &wr );
         ccb::sim::scripting::DomainCallbackArgs payload = {
@@ -248,11 +250,17 @@ void process_single_npc_turn( ccb::sim::WorldRuntime &wr, map &m, npc &guy, bool
         if( has_creature_do_turn ) {
             script_port.dispatch_native_hook(
                 "on_creature_do_turn", payload );
+            if( !guy_ref || guy.is_dead() ) {
+                return;
+            }
         }
         if( has_npc_do_turn ) {
             payload.front().name = "npc";
             script_port.dispatch_native_hook(
                 "on_npc_do_turn", payload );
+            if( !guy_ref || guy.is_dead() ) {
+                return;
+            }
         }
     }
     const std::chrono::steady_clock::time_point npc_t0 = std::chrono::steady_clock::now();

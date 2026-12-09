@@ -21,6 +21,7 @@
 #include "domains/vehicles/vehicle.h"
 
 #include "scripting/lua_platform/handle/handle_internal.h"
+#include "sim/world/opaque_sync.h"
 
 namespace cata::lua_platform
 {
@@ -31,20 +32,50 @@ namespace
 
 constexpr std::size_t initial_identity_state_prune_threshold = 64;
 
+struct camp_identity_key_hash {
+    std::size_t operator()( const std::pair<const ccb::sim::WorldRuntime *, std::uint64_t> &key ) const noexcept {
+        const std::size_t h1 = std::hash<const ccb::sim::WorldRuntime *>{}( key.first );
+        const std::size_t h2 = std::hash<std::uint64_t>{}( key.second );
+        return h1 ^ ( h2 + 0x9e3779b9U + ( h1 << 6 ) + ( h1 >> 2 ) );
+    }
+};
+
 struct item_identity_registry {
+    ccb::sim::OpaqueMutex mutex;
     std::unordered_map<const item *, std::weak_ptr<item_handle_identity_state>> states;
     std::size_t lookups_until_prune = initial_identity_state_prune_threshold;
 };
 
 struct vehicle_identity_registry {
+    ccb::sim::OpaqueMutex mutex;
     std::unordered_map<const vehicle *, std::weak_ptr<vehicle_handle_identity_state>> states;
     std::size_t lookups_until_prune = initial_identity_state_prune_threshold;
 };
 
 struct camp_identity_registry {
-    std::unordered_map<std::uint64_t, std::weak_ptr<camp_handle_identity_state>> states;
+    ccb::sim::OpaqueMutex mutex;
+    std::unordered_map<std::pair<const ccb::sim::WorldRuntime *, std::uint64_t>,
+                       std::weak_ptr<camp_handle_identity_state>, camp_identity_key_hash> states;
     std::size_t lookups_until_prune = initial_identity_state_prune_threshold;
 };
+
+item_identity_registry &item_identities()
+{
+    static item_identity_registry *const instance = new item_identity_registry();
+    return *instance;
+}
+
+vehicle_identity_registry &vehicle_identities()
+{
+    static vehicle_identity_registry *const instance = new vehicle_identity_registry();
+    return *instance;
+}
+
+camp_identity_registry &camp_identities()
+{
+    static camp_identity_registry *const instance = new camp_identity_registry();
+    return *instance;
+}
 
 template<typename States>
 void prune_expired_identity_states( States &states, std::size_t &lookups_until_prune )
@@ -67,32 +98,14 @@ void prune_expired_identity_states( States &states, std::size_t &lookups_until_p
     lookups_until_prune = states.size() < initial_identity_state_prune_threshold ?
                           initial_identity_state_prune_threshold : states.size();
 }
-
-item_identity_registry &item_identities()
-{
-    static item_identity_registry registry;
-    return registry;
-}
-
-vehicle_identity_registry &vehicle_identities()
-{
-    static vehicle_identity_registry registry;
-    return registry;
-}
-
-camp_identity_registry &camp_identities()
-{
-    static camp_identity_registry registry;
-    return registry;
-}
 } // namespace
 
 std::shared_ptr<item_handle_identity_state> item_identity_for( item &value )
 {
-    item_identity_registry &registry = item_identities();
-    prune_expired_identity_states( registry.states, registry.lookups_until_prune );
+    ccb::sim::OpaqueLock lock( item_identities().mutex );
+    prune_expired_identity_states( item_identities().states, item_identities().lookups_until_prune );
     std::weak_ptr<item_handle_identity_state> &stored =
-        registry.states[&value];
+        item_identities().states[&value];
     if( std::shared_ptr<item_handle_identity_state> identity = stored.lock() ) {
         if( identity->reference.get() == &value ) {
             return identity;
@@ -109,10 +122,13 @@ std::shared_ptr<camp_handle_identity_state> camp_identity_for(
     basecamp &value, const bool activate )
 {
     const std::uint64_t stable_id = value.platform_id();
-    camp_identity_registry &registry = camp_identities();
-    prune_expired_identity_states( registry.states, registry.lookups_until_prune );
+    const std::pair<const ccb::sim::WorldRuntime *, std::uint64_t> key{
+        value.world(), stable_id
+    };
+    ccb::sim::OpaqueLock lock( camp_identities().mutex );
+    prune_expired_identity_states( camp_identities().states, camp_identities().lookups_until_prune );
     std::weak_ptr<camp_handle_identity_state> &stored =
-        registry.states[stable_id];
+        camp_identities().states[key];
     if( std::shared_ptr<camp_handle_identity_state> identity = stored.lock() ) {
         if( identity->reference.get() == &value ) {
             if( activate && !identity->active ) {
@@ -139,10 +155,13 @@ std::shared_ptr<camp_handle_identity_state> camp_identity_for(
 std::shared_ptr<camp_handle_identity_state> camp_identity_for_retirement(
     const basecamp &value )
 {
-    camp_identity_registry &registry = camp_identities();
-    prune_expired_identity_states( registry.states, registry.lookups_until_prune );
-    const auto found = registry.states.find( value.platform_id() );
-    if( found == registry.states.end() ) {
+    const std::pair<const ccb::sim::WorldRuntime *, std::uint64_t> key{
+        value.world(), value.platform_id()
+    };
+    ccb::sim::OpaqueLock lock( camp_identities().mutex );
+    prune_expired_identity_states( camp_identities().states, camp_identities().lookups_until_prune );
+    const auto found = camp_identities().states.find( key );
+    if( found == camp_identities().states.end() ) {
         return nullptr;
     }
     const std::shared_ptr<camp_handle_identity_state> identity =
@@ -171,10 +190,11 @@ game_handle_error stale_camp_identity_error()
 
 std::shared_ptr<vehicle_handle_identity_state> vehicle_identity_for( vehicle &value )
 {
-    vehicle_identity_registry &registry = vehicle_identities();
-    prune_expired_identity_states( registry.states, registry.lookups_until_prune );
+    ccb::sim::OpaqueLock lock( vehicle_identities().mutex );
+    prune_expired_identity_states(
+        vehicle_identities().states, vehicle_identities().lookups_until_prune );
     std::weak_ptr<vehicle_handle_identity_state> &stored =
-        registry.states[&value];
+        vehicle_identities().states[&value];
     if( std::shared_ptr<vehicle_handle_identity_state> identity = stored.lock() ) {
         if( identity->reference.get() == &value ) {
             return identity;
@@ -274,7 +294,8 @@ game_handle game_handle::from_creature(
         result.avatar_stable_id_ = value.character_stable_id().value_or( -1 );
         result.locator_.stable_id = *result.avatar_stable_id_;
     } else if( const std::optional<uint64_t> mon_uid = value.ensure_monster_uid() ) {
-        result.locator_.stable_id = static_cast<std::int64_t>( *mon_uid );
+        result.monster_uid_ = static_cast<std::int64_t>( *mon_uid );
+        result.locator_.stable_id = *result.monster_uid_;
     }
     return result;
 }
