@@ -194,8 +194,8 @@ class DevBridgeManager:
         if not ud_arg.endswith(os.sep):
             ud_arg += os.sep
 
-        repo_has_data = (REPO_ROOT / "data").is_dir()
-        exe_has_data = (exe.parent / "data").is_dir()
+        repo_has_data = (REPO_ROOT / "data" / "fontdata.json").is_file()
+        exe_has_data = (exe.parent / "data" / "fontdata.json").is_file()
         launch_cwd = exe.parent if exe_has_data else (REPO_ROOT if repo_has_data else exe.parent)
         has_basepath = any(
             arg == "--basepath" or arg.startswith("--basepath=")

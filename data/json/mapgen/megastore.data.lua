@@ -763,7 +763,6 @@ ccb.content.define_mapgen {
             "_._                     y                     y                     y                        _._",
             "_._                     y                     y                     y                        _._",
             "_._                     y                     y                     y                        _._",
-            "_._                     y                     y                     y                        _._",
             "_._yyyyyy         yyyyyyyyyyyyy         yyyyyyyyyyyyy         yyyyyyyyyyyyy            yyyyyy_._",
             "_._                     y                     y                     y                        _._",
             "_._yyyyyy         yyyyyyyyyyyyy         yyyyyyyyyyyyy         yyyyyyyyyyyyy            yyyyyy_._",

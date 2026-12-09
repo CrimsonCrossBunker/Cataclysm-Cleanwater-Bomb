@@ -52,6 +52,8 @@ ccb.content.define_item {
             root_zone_water_mm = 120,
         },
     },
+    milling = {},
+    comestible = {},
 }
 
 ccb.content.define_item {
@@ -108,4 +110,6 @@ ccb.content.define_item {
             photoperiod_sensitivity = 0.45,
         },
     },
+    milling = {},
+    comestible = {},
 }
