@@ -36,7 +36,7 @@ static const spell_id spell_AO_CLOSE_TEAR( "AO_CLOSE_TEAR" );
 static const spell_id spell_test_line_spell( "test_line_spell" );
 
 TEST_CASE( "artifact_mutation_spell_uses_world_probability_and_preserves_calorie_cost",
-           "[.][magic][artifacts]" )
+           "[magic][artifacts]" )
 {
     const spell_id spell_to_cast = GENERATE( spell_id( "AEA_MUTATE" ), spell_id( "MoM_AEA_MUTATE" ) );
     const bool psionic_artifact = spell_to_cast == spell_id( "MoM_AEA_MUTATE" );
