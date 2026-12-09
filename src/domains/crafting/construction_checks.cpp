@@ -270,8 +270,8 @@ bool construct::check_up_OK( const ccb::sim::WorldRuntime *const world, const tr
     if( world == nullptr || !world->active_map_context() ) {
         return false;
     }
-    // You're not going above +OVERMAP_HEIGHT.
-    return ( world->current_map().get_abs_sub().z() < OVERMAP_HEIGHT );
+    const map &here = world->current_map();
+    return ( here.get_abs_sub().z() < here.max_z() );
 }
 
 bool construct::check_down_OK( const ccb::sim::WorldRuntime *const world, const tripoint_bub_ms & )
@@ -279,8 +279,8 @@ bool construct::check_down_OK( const ccb::sim::WorldRuntime *const world, const 
     if( world == nullptr || !world->active_map_context() ) {
         return false;
     }
-    // You're not going below -OVERMAP_DEPTH.
-    return ( world->current_map().get_abs_sub().z() > -OVERMAP_DEPTH );
+    const map &here = world->current_map();
+    return ( here.get_abs_sub().z() > here.min_z() );
 }
 
 bool construct::check_dig_pit( const ccb::sim::WorldRuntime *const world, const tripoint_bub_ms &p )

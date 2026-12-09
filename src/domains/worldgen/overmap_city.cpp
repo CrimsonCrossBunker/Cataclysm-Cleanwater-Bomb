@@ -18,9 +18,11 @@
 #include "domains/map/map_scale_constants.h"
 #include "domains/worldgen/north_america.h"
 #include "domains/worldgen/north_america_ecology.h"
+#include "domains/worldgen/north_america_elevation.h"
 #include "domains/worldgen/north_america_transport.h"
 #include "domains/worldgen/omdata.h"
 #include "domains/worldgen/overmap.h"
+#include "domains/worldgen/overmap_city_internal.h"
 #include "domains/worldgen/overmap_connection.h"
 #include "domains/worldgen/overmap_location.h"
 #include "domains/systems/overmapbuffer.h"
@@ -35,50 +37,6 @@ static const oter_str_id oter_road_nesw( "road_nesw" );
 static const oter_type_str_id oter_type_road( "road" );
 
 static const overmap_location_id overmap_location_land( "land" );
-
-static const overmap_special_id overmap_special_abandonedwarehouse_1( "abandonedwarehouse_1" );
-static const overmap_special_id overmap_special_apartments_con_new( "apartments_con_new" );
-static const overmap_special_id overmap_special_apartments_mod_new( "apartments_mod_new" );
-static const overmap_special_id overmap_special_bank( "bank" );
-static const overmap_special_id overmap_special_bank_1( "bank_1" );
-static const overmap_special_id overmap_special_house_01( "house_01" );
-static const overmap_special_id overmap_special_house_02( "house_02" );
-static const overmap_special_id overmap_special_house_03( "house_03" );
-static const overmap_special_id overmap_special_house_gardener( "house_gardener" );
-static const overmap_special_id overmap_special_museum( "museum" );
-static const overmap_special_id overmap_special_office_cubical( "office_cubical" );
-static const overmap_special_id overmap_special_office_doctor( "office_doctor" );
-static const overmap_special_id overmap_special_office_skyscraper( "office_skyscraper" );
-static const overmap_special_id overmap_special_office_tower( "office_tower" );
-static const overmap_special_id overmap_special_office_tower_large( "office_tower_large" );
-static const overmap_special_id overmap_special_park( "park" );
-static const overmap_special_id overmap_special_park_5( "park_5" );
-static const overmap_special_id overmap_special_park_7( "park_7" );
-static const overmap_special_id overmap_special_parking_lot_2x2( "parking_lot_2x2" );
-static const overmap_special_id overmap_special_playground( "playground" );
-static const overmap_special_id overmap_special_public_works( "public_works" );
-static const overmap_special_id overmap_special_recyclecenter( "recyclecenter" );
-static const overmap_special_id overmap_special_s_bookstore( "s_bookstore" );
-static const overmap_special_id overmap_special_s_clothes( "s_clothes" );
-static const overmap_special_id overmap_special_s_garage( "s_garage" );
-static const overmap_special_id overmap_special_s_garage_1( "s_garage_1" );
-static const overmap_special_id overmap_special_s_grocery( "s_grocery" );
-static const overmap_special_id overmap_special_s_hardware( "s_hardware" );
-static const overmap_special_id overmap_special_s_library( "s_library" );
-static const overmap_special_id overmap_special_s_library_2( "s_library_2" );
-static const overmap_special_id overmap_special_s_pharm( "s_pharm" );
-static const overmap_special_id overmap_special_s_restaurant( "s_restaurant" );
-static const overmap_special_id overmap_special_s_restaurant_fast( "s_restaurant_fast" );
-static const overmap_special_id overmap_special_school( "school" );
-static const overmap_special_id overmap_special_shopping_plaza( "shopping_plaza" );
-static const overmap_special_id overmap_special_small_office( "small_office" );
-static const overmap_special_id overmap_special_small_storage_units( "small_storage_units" );
-static const overmap_special_id overmap_special_storage_units_medium( "storage_units_medium" );
-static const overmap_special_id overmap_special_urban_35_hospital( "urban_35_hospital" );
-static const overmap_special_id
-overmap_special_urban_9_house_garage_loft( "urban_9_house_garage_loft" );
-static const overmap_special_id overmap_special_urban_library( "urban_library" );
-static const overmap_special_id overmap_special_warehouse( "warehouse" );
 
 /*: the root is overmap::place_cities()
 20:50 <kevingranade>: which is at overmap.cpp:1355 or so
@@ -348,61 +306,14 @@ namespace
 {
 using north_america::urban_zone;
 
-struct urban_buildings {
-    std::vector<overmap_special_id> large;
-    std::vector<overmap_special_id> small;
-};
-
-const urban_buildings &buildings_for( urban_zone zone )
-{
-    static const std::array<urban_buildings, 5> buildings = { {
-            {   {
-                    overmap_special_apartments_mod_new, overmap_special_apartments_con_new,
-                    overmap_special_urban_9_house_garage_loft
-                },
-                {
-                    overmap_special_house_01, overmap_special_house_02,
-                    overmap_special_house_03, overmap_special_house_gardener
-                }
-            },
-            {   { overmap_special_parking_lot_2x2, overmap_special_shopping_plaza },
-                {
-                    overmap_special_s_grocery, overmap_special_s_restaurant,
-                    overmap_special_s_bookstore, overmap_special_s_clothes,
-                    overmap_special_s_pharm, overmap_special_s_hardware
-                }
-            },
-            {   {
-                    overmap_special_office_tower, overmap_special_office_skyscraper,
-                    overmap_special_office_tower_large, overmap_special_apartments_mod_new
-                },
-                {
-                    overmap_special_small_office, overmap_special_office_cubical,
-                    overmap_special_bank, overmap_special_bank_1,
-                    overmap_special_s_restaurant_fast
-                }
-            },
-            {   { overmap_special_public_works, overmap_special_storage_units_medium },
-                {
-                    overmap_special_warehouse, overmap_special_abandonedwarehouse_1,
-                    overmap_special_s_garage, overmap_special_s_garage_1,
-                    overmap_special_recyclecenter, overmap_special_small_storage_units
-                }
-            },
-            {   {
-                    overmap_special_school, overmap_special_urban_library,
-                    overmap_special_urban_35_hospital
-                },
-                {
-                    overmap_special_s_library, overmap_special_s_library_2,
-                    overmap_special_museum, overmap_special_office_doctor,
-                    overmap_special_playground
-                }
-            },
-        }
-    };
-    return buildings[static_cast<std::size_t>( zone )];
-}
+using ccb::internal::overmap_city::atlas_lot;
+using ccb::internal::overmap_city::atlas_max_infill_depth;
+using ccb::internal::overmap_city::populate_atlas_neighborhood_lots;
+using ccb::internal::overmap_city::region_profile_for;
+using ccb::internal::overmap_city::trim_unbuilt_urban_stubs;
+using ccb::internal::overmap_city::urban_cell;
+using ccb::internal::overmap_city::urban_region_profile;
+using ccb::internal::overmap_city::urban_zone;
 
 struct urban_center {
     point offset;
@@ -467,28 +378,36 @@ urban_zone neighborhood_zone( const north_america::place &place, point_abs_omt l
            urban_zone::commercial : urban_zone::housing;
 }
 
-struct atlas_lot {
-    tripoint_om_omt pos;
-    const city *town;
-    overmap_special_id regional_house;
-    urban_zone zone;
-    std::array<om_direction::type, 4> entrances = {};
-    unsigned frontage = 0;
-    bool dense = false;
-};
-
-int urban_cell( const point_om_omt &p )
+template<typename NearStreetFn>
+int compute_lot_infill_depth( const overmap &om, const tripoint_om_omt &p,
+                              const NearStreetFn &near_street,
+                              om_direction::type &entrance_out )
 {
-    return p.y() * OMAPX + p.x();
+    int depth = atlas_max_infill_depth + 1;
+    for( const om_direction::type dir : om_direction::all ) {
+        const point_rel_omt delta = om_direction::displace( dir );
+        tripoint_om_omt next = p + delta;
+        for( int distance = 2; distance < depth; ++distance ) {
+            next = next + delta;
+            if( !overmap::inbounds( next ) || om.ter( next )->is_water() ) {
+                break;
+            }
+            if( near_street( next ) ) {
+                depth = distance;
+                entrance_out = dir;
+                break;
+            }
+        }
+    }
+    return depth;
 }
-
-constexpr int atlas_max_infill_depth = 4;
 
 void collect_atlas_district_lots(
     const overmap &om, const north_america::urban_district &district, const city &town,
     const point_abs_omt &origin, const point &start, const point &stop,
     const overmap_special_id &regional_house, const overmap_connection &road,
     const std::vector<north_america::road_cell> &streets,
+    const std::vector<unsigned char> &blocked_roads, bool mapped_highways,
     const std::unordered_map<tripoint_om_omt, overmap_special_id> &special_placements,
     std::unordered_set<point_om_omt> &city_tiles,
     std::vector<const north_america::place *> &owners,
@@ -499,14 +418,17 @@ void collect_atlas_district_lots(
     const auto &zoning = north_america::city_zone_centers( district.city_index );
     const auto near_street = [&]( const tripoint_om_omt & p ) {
         return overmap::inbounds( p ) &&
-               ( road.has( om.ter( p ) ) || north_america::is_avenue_flank( om.ter( p ) ) );
+               ( road.has( om.ter( p ) ) || north_america::is_avenue_flank( om.ter( p ) ) ) &&
+               ( !mapped_highways || om.ter( p )->has_flag( oter_flags::bridge ) ||
+                 !north_america::controlled_highway_at( om.world(), origin + p.xy().raw(), true ) );
     };
 
-    for( int y = std::max( start.y, 1 ); y < std::min( stop.y, OMAPY - 1 ); ++y ) {
-        for( int x = std::max( start.x, 1 ); x < std::min( stop.x, OMAPX - 1 ); ++x ) {
+    for( int y = std::max( start.y, 0 ); y < std::min( stop.y, OMAPY ); ++y ) {
+        for( int x = std::max( start.x, 0 ); x < std::min( stop.x, OMAPX ); ++x ) {
             const tripoint_om_omt p( x, y, 0 );
             const oter_id existing = om.ter( p );
-            if( road.has( existing ) || north_america::is_avenue_flank( existing ) ) {
+            if( road.has( existing ) || existing->is_road() || north_america::is_avenue_flank( existing ) ||
+                blocked_roads[y * OMAPX + x] != 0 ) {
                 city_tiles.insert( p.xy() );
                 continue;
             }
@@ -514,14 +436,20 @@ void collect_atlas_district_lots(
                 special_placements.count( p ) ) {
                 continue;
             }
-            owners[urban_cell( p.xy() )] = &owner;
             const point_abs_omt absolute = origin + p.xy().raw();
+            const int development = north_america::urban_density( district, absolute );
+            if( development == 0 ) {
+                continue;
+            }
+            owners[urban_cell( p.xy() )] = &owner;
+            if( development < 100 && ccb::sim::random::range( om.world(), 1, 100 ) > development ) {
+                continue;
+            }
             atlas_lot lot{ p, &town, regional_house, urban_zone::housing };
-            lot.dense = north_america::population_band( absolute ) >= 5;
+            lot.dense = development >= 75 && north_america::population_band( absolute ) >= 5;
             bool near_arterial = false;
             for( om_direction::type dir : om_direction::all ) {
-                const point_rel_omt delta = om_direction::displace( dir );
-                const tripoint_om_omt next = p + delta;
+                const tripoint_om_omt next = p + om_direction::displace( dir );
                 if( near_street( next ) ) {
                     lot.entrances[lot.frontage++] = dir;
                     near_arterial |= streets[urban_cell( next.xy() )].street ==
@@ -534,148 +462,9 @@ void collect_atlas_district_lots(
                 fronts.push_back( lot );
                 continue;
             }
-            int depth = atlas_max_infill_depth + 1;
-            for( const om_direction::type dir : om_direction::all ) {
-                const point_rel_omt delta = om_direction::displace( dir );
-                tripoint_om_omt next = p + delta;
-                for( int distance = 2; distance < depth; ++distance ) {
-                    next = next + delta;
-                    if( !overmap::inbounds( next ) || om.ter( next )->is_water() ) {
-                        break;
-                    }
-                    if( near_street( next ) ) {
-                        depth = distance;
-                        lot.entrances[0] = dir;
-                        break;
-                    }
-                }
-            }
+            const int depth = compute_lot_infill_depth( om, p, near_street, lot.entrances[0] );
             if( depth <= atlas_max_infill_depth ) {
                 interiors[depth - 2].push_back( lot );
-            }
-        }
-    }
-}
-
-bool try_place_atlas_special(
-    overmap &om, const atlas_lot &lot, const overmap_special_id &id,
-    om_direction::type direction,
-    const std::unordered_map<tripoint_om_omt, overmap_special_id> &special_placements,
-    const std::vector<const north_america::place *> &owners,
-    std::unordered_set<point_om_omt> &city_tiles,
-    std::unordered_map<const city *, std::unordered_set<overmap_special_id>> &placed_unique,
-    std::unordered_map<overmap_special_id, std::vector<tripoint_rel_omt>> &footprints )
-{
-    if( id.is_null() || !id.is_valid() || city_tiles.count( lot.pos.xy() ) ) {
-        return false;
-    }
-    const overmap_special &special = *id;
-    const bool city_unique = special.has_flag( "CITY_UNIQUE" );
-    if( ( city_unique && placed_unique[lot.town].count( id ) ) ||
-        !special.get_constraints().city_size.contains( lot.town->size ) ) {
-        return false;
-    }
-    auto [footprint, first_visit] = footprints.try_emplace( id );
-    if( first_visit ) {
-        for( const overmap_special_locations &entry : special.required_locations() ) {
-            footprint->second.push_back( entry.p );
-        }
-    }
-    for( const tripoint_rel_omt &offset : footprint->second ) {
-        const tripoint_om_omt tile = lot.pos + om_direction::rotate( offset, direction );
-        if( !overmap::inbounds( tile, 1 ) || special_placements.count( tile ) ||
-            ( offset.z() == 0 && ( city_tiles.count( tile.xy() ) ||
-                                   owners[urban_cell( tile.xy() )] != owners[urban_cell( lot.pos.xy() )] ) ) ) {
-            return false;
-        }
-    }
-    if( !om.can_place_special( special, lot.pos, direction, false ) ) {
-        return false;
-    }
-    for( const tripoint_om_omt &used : om.place_special( special, lot.pos, direction,
-            *lot.town, false, false ) ) {
-        city_tiles.insert( used.xy() );
-    }
-    if( city_unique ) {
-        placed_unique[lot.town].insert( id );
-    }
-    return true;
-}
-
-void populate_atlas_neighborhood_lots(
-    overmap &om, const region_settings_city &city_spec,
-    const std::unordered_map<tripoint_om_omt, overmap_special_id> &special_placements,
-    const std::vector<const north_america::place *> &owners,
-    std::unordered_set<point_om_omt> &city_tiles,
-    std::vector<atlas_lot> &fronts,
-    const std::array < std::vector<atlas_lot>, atlas_max_infill_depth - 1 > &interiors )
-{
-    std::unordered_map<const city *, std::unordered_set<overmap_special_id>> placed_unique;
-    std::unordered_map<overmap_special_id, std::vector<tripoint_rel_omt>> footprints;
-    const auto try_place = [&]( const atlas_lot & lot, const overmap_special_id & id,
-    om_direction::type direction ) {
-        return try_place_atlas_special( om, lot, id, direction, special_placements, owners,
-                                        city_tiles, placed_unique, footprints );
-    };
-
-    std::shuffle( fronts.begin(), fronts.end(), ccb::sim::random::engine( om.world() ) );
-    for( const atlas_lot &lot : fronts ) {
-        // Buildings with a larger footprint get first choice of contiguous lots.
-        const int frequency = lot.zone == urban_zone::downtown ? 4 : lot.dense ? 8 : 14;
-        if( !ccb::sim::random::chance( om.world(),  frequency ) || city_tiles.count( lot.pos.xy() ) ) {
-            continue;
-        }
-        const auto &large = buildings_for( lot.zone ).large;
-        const overmap_special_id &building = random_entry( om.world(),  large );
-        for( unsigned i = 0; i < lot.frontage; ++i ) {
-            if( try_place( lot, building, lot.entrances[i] ) ) {
-                break;
-            }
-        }
-    }
-
-    for( const atlas_lot &lot : fronts ) {
-        if( city_tiles.count( lot.pos.xy() ) ) {
-            continue;
-        }
-        const om_direction::type dir = lot.entrances[ccb::sim::random::range( om.world(),  0,
-                                                                lot.frontage - 1 )];
-        const bool mixed_housing = ( lot.zone == urban_zone::commercial ||
-                                     lot.zone == urban_zone::institutional ) && ccb::sim::random::chance( om.world(),  5 );
-        const urban_zone use = mixed_housing ? urban_zone::housing : lot.zone;
-        const bool housing = use == urban_zone::housing;
-        if( ccb::sim::random::chance( om.world(),  26 ) &&
-            try_place( lot, city_spec.pick_park( om.world() ), dir ) ) {
-            continue;
-        }
-        if( housing && ccb::sim::random::chance( om.world(),  3 ) &&
-            try_place( lot, lot.regional_house, dir ) ) {
-            continue;
-        }
-        if( ccb::sim::random::chance( om.world(),  3 ) && ( housing || use == urban_zone::commercial ) &&
-            try_place( lot, housing ? city_spec.pick_house( om.world() ) : city_spec.pick_shop( om.world() ),
-                       dir ) ) {
-            continue;
-        }
-        const auto &small = buildings_for( use ).small;
-        const int first = ccb::sim::random::range( om.world(),  0, static_cast<int>( small.size() ) - 1 );
-        for( std::size_t i = 0; i < small.size(); ++i ) {
-            if( try_place( lot, small[( first + i ) % small.size()], dir ) ) {
-                break;
-            }
-        }
-    }
-
-    static const std::array<overmap_special_id, 3> green_space = {
-        overmap_special_park, overmap_special_park_5, overmap_special_park_7
-    };
-    // Work from the front toward the backs of developed blocks. Do not turn
-    // large gaps between streets or unserved shoreline into planned grounds.
-    for( const auto &lots : interiors ) {
-        for( const atlas_lot &lot : lots ) {
-            const auto facing = lot.entrances[0];
-            if( city_tiles.count( ( lot.pos + om_direction::displace( facing ) ).xy() ) ) {
-                try_place( lot, random_entry( om.world(),  green_space ), facing );
             }
         }
     }
@@ -691,7 +480,14 @@ void overmap::build_atlas_neighborhoods( const overmap_connection &road,
         return;
     }
 
+    const bool mapped_highways = settings->place_roads || settings->overmap_highway.has_value();
+    const bool city_streets = settings->city_spec && settings->get_settings_city().city_size > 0;
+    const std::vector<unsigned char> blocked_roads =
+        north_america::building_blocked_road_footprint( world(), origin, OMAPX, OMAPY,
+                mapped_highways, city_streets );
+
     std::vector<const north_america::place *> owners( OMAPX * OMAPY );
+    std::unordered_map<const north_america::place *, urban_region_profile> city_profiles;
     std::vector<atlas_lot> fronts;
     std::array < std::vector<atlas_lot>, atlas_max_infill_depth - 1 > interiors;
     const int step = north_america::urban_district_size();
@@ -706,15 +502,22 @@ void overmap::build_atlas_neighborhoods( const overmap_connection &road,
         if( !town ) {
             continue;
         }
-        const overmap_special_id regional_house = north_america::regional_house_for(
-                    north_america::jurisdiction_at( project_to<coords::ms>( origin + local_center.xy().raw() ) ) );
+        const north_america::place &owner = north_america::cities()[district.city_index];
+        const std::string_view jurisdiction = north_america::jurisdiction_at(
+                project_to<coords::ms>( origin + local_center.xy().raw() ) );
+        city_profiles.try_emplace( &owner, region_profile_for( jurisdiction, owner.name ) );
+        const overmap_special_id regional_house = north_america::regional_house_for( jurisdiction );
         collect_atlas_district_lots( *this, district, town, origin, start, stop, regional_house,
-                                     road, streets, overmap_special_placements, city_tiles,
+                                     road, streets, blocked_roads, mapped_highways,
+                                     overmap_special_placements, city_tiles,
                                      owners, fronts, interiors );
     }
 
-    populate_atlas_neighborhood_lots( *this, settings->get_settings_city(),
+    populate_atlas_neighborhood_lots( *this, settings->get_settings_city(), origin, mapped_highways,
+                                      districts, city_profiles, blocked_roads,
                                       overmap_special_placements, owners, city_tiles,
                                       fronts, interiors );
+    trim_unbuilt_urban_stubs( *this, origin, streets, overmap_special_placements, city_tiles,
+                              settings->default_oter[OVERMAP_DEPTH], mapped_highways, city_streets );
 }
 

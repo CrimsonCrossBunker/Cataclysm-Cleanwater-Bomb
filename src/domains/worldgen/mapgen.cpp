@@ -22,11 +22,13 @@
 #include "domains/map/mapbuffer.h"
 #include "domains/map/mapdata.h"
 #include "domains/worldgen/mapgen_functions.h"
+#include "domains/worldgen/mapgen_atlas_sites.h"
 #include "domains/worldgen/mapgen_post_process.h"
 #include "domains/systems/mapgendata.h"
 #include "domains/creatures/mongroup.h"
 #include "domains/worldgen/north_america.h"
 #include "domains/worldgen/north_america_ecology.h"
+#include "domains/worldgen/north_america_elevation.h"
 #include "domains/worldgen/north_america_soil.h"
 #include "domains/worldgen/north_america_transport.h"
 #include "domains/worldgen/omdata.h"
@@ -100,7 +102,13 @@ void apply_mapgen_extras_and_spawns( map &m, const tripoint_abs_omt &p, const in
     overmapbuffer &omb = *wr->overmaps();
     const region_settings_map_extras &settings_mx =
         omb.get_settings( p ).get_settings_map_extras();
-    auto mx_iter = settings_mx.extras.find( map_extra_collection_id( terrain_type->get_extras() ) );
+    const bool highway = north_america::active( wr ) && gridz == 0 &&
+                         !omb.overmap_special_at( dat.pos() ) &&
+                         north_america::wide_highway_at( wr, dat.pos().xy(),
+                                 dat.region.place_roads || dat.region.overmap_highway.has_value(),
+                                 dat.region.city_spec && dat.region.get_settings_city().city_size > 0 );
+    const map_extra_collection_id extras( highway ? "road" : terrain_type->get_extras() );
+    auto mx_iter = settings_mx.extras.find( extras );
     if( mx_iter != settings_mx.extras.end() ) {
         const map_extra_collection &this_ex = **mx_iter;
         map_extra_collection ex = this_ex.filtered_by( dat );
@@ -115,8 +123,8 @@ void apply_mapgen_extras_and_spawns( map &m, const tripoint_abs_omt &p, const in
                 debugmsg( "failed to pick extra for type %s (ter = %s)", terrain_type->get_extras(),
                           terrain_type->get_type_id().str() );
             } else {
-                MapExtras::apply_function( *ex.values.pick( ccb::sim::random::bits( m.world() ) ), m,
-                                           tripoint_abs_sm( m.abs_sub ) );
+                MapExtras::apply_function( *extra, m, tripoint_abs_sm( m.abs_sub ) );
+                north_america::shape_shoreline( dat );
             }
         }
     }
@@ -213,6 +221,7 @@ void apply_mapgen_post_process( map &m, const tripoint_abs_omt &p, const int gri
     }
     ccb::sim::scripting::domain_script_port( wr ).dispatch_mapgen_postprocess( dat );
     set_queued_points( *wr );
+    north_america::shape_shoreline( dat );
 }
 
 } // namespace
@@ -283,8 +292,10 @@ void map::generate( const tripoint_abs_omt &p, const time_point &when, bool save
         if( any_missing || !save_results ) {
             if( !terrain_type->has_uniform_terrain() ) {
                 ccb::domains::maps::draw_map( *this, dat );
-            } else if( gridz == 0 || gridz == -1 ) {
+            } else if( !north_america::draw_mapped_road( dat ) ) {
+                north_america::shape_shoreline( dat );
                 north_america::place_native_soil( dat );
+                north_america::grade_water_column( dat );
             }
         }
 
@@ -493,19 +504,29 @@ void ccb::domains::maps::draw_map( map &map_self,  mapgendata &dat )
     const std::string function_key = terrain_type->get_mapgen_id();
 
     if( !north_america::draw_mapped_road( dat ) &&
+        !north_america::draw_native_habitat( dat ) &&
         !run_mapgen_func( function_key, dat ) &&
         !ccb::sim::scripting::domain_script_port( map_self.world() ).dispatch_mapgen_generate( dat ) ) {
         debugmsg( "Error: tried to generate map for omtype %s, \"%s\" (id_mapgen %s)",
                   terrain_type.id().c_str(), terrain_type->get_name( om_vision_level::full ), function_key.c_str() );
-        const oter_id &default_oter = dat.region.default_oter[OVERMAP_DEPTH + dat.zlevel()].id();
+        const oter_id &default_oter = dat.region.default_oter[OVERMAP_DEPTH +
+                                                    std::clamp( dat.zlevel(), -OVERMAP_DEPTH, OVERMAP_HEIGHT )].id();
         if( terrain_type == default_oter || !run_mapgen_func( default_oter->get_mapgen_id(), dat ) ) {
             fill_background( (&map_self), ccb::internal::mapgen_split::ter_t_grass );
         }
     }
 
     resolve_regional_terrain_and_furniture( dat );
+    north_america::place_wide_highway_surface( dat );
+    ccb::internal::mapgen_split::dress_atlas_site( dat, function_key );
     north_america::place_native_vegetation( dat );
+    north_america::shape_shoreline( dat );
     north_america::place_native_soil( dat );
+    north_america::grade_generated_surface( dat );
+    north_america::grade_water_column( dat );
+    north_america::grade_water_crossing( dat );
+    north_america::connect_wide_road_driveways( dat );
+    ccb::internal::mapgen_split::place_atlas_hvac( dat, function_key );
     map_self.try_place_keys_for_house_area( dat.pos() );
 }
 

@@ -344,6 +344,7 @@ content.add(content.Recipe {
     :component_any({
             { id = "molasses", count = 5 },
             { id = "wheat", count = 1 },
+            { id = "winter_wheat", count = 1 },
             { id = "barley", count = 1 },
             { id = "buckwheat", count = 1 },
             { id = "sugar", count = 50 },
@@ -776,7 +777,8 @@ content.add(content.Recipe {
             { id = "barley", count = 1 },
             { id = "buckwheat", count = 1 },
             { id = "oats", count = 1 },
-            { id = "wheat", count = 1 }
+            { id = "wheat", count = 1 },
+            { id = "winter_wheat", count = 1 }
         })
     :quality("CONTAIN", 1, 1)
     :book("brewing_cookbook", 4)

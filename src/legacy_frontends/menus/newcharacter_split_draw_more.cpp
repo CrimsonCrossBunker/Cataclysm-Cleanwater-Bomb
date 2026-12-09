@@ -480,7 +480,12 @@ void draw_location( avatar &you )
 
     char_creation::draw_action_button( _( "Starting location:" ), "CHOOSE_LOCATION" );
     ImGui::SameLine();
-    ImGui::Checkbox( _( "Start on the far outskirts" ), &you.identity().start_outskirts );
+    const start_location &location = you.identity().random_start_location ?
+                                     get_scenario()->start_location().obj() : you.identity().start_location.obj();
+    if( !location.requires_campus() ) {
+        ImGui::Checkbox( _( "Start on the far outskirts" ), &you.identity().start_outskirts );
+        char_creation::draw_action_button( _( "Toggle far-outskirts start" ), "TOGGLE_START_OUTSKIRTS" );
+    }
 
     if( you.identity().random_start_location ) {
         cataimgui::draw_colored_text( random_start_location_text, c_red );

@@ -28,6 +28,7 @@
 #include "domains/worldgen/mapgen.h"
 #include "domains/worldgen/mapgen_functions.h"
 #include "domains/worldgen/north_america.h"
+#include "domains/worldgen/north_america_transport.h"
 #include "domains/worldgen/overmap.h"
 #include "domains/worldgen/overmap_debug.h"
 #include "domains/worldgen/overmap_noise.h"
@@ -63,6 +64,14 @@ std::string display::colorized_compass_legend_text( const int width, const int m
         int &height )
 {
     return display::colorized_compass_legend_text( g->runtime(), width, max_height, height );
+}
+
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
+std::string display::overmap_position_text( const tripoint_abs_omt &loc,
+        std::optional<double> actual_altitude )
+{
+    return display::overmap_position_text( g != nullptr ? &g->runtime() : nullptr, loc,
+                                           actual_altitude );
 }
 
 namespace turn_handler
@@ -499,3 +508,20 @@ int sfx::get_heard_volume( const tripoint_bub_ms &source )
 {
     return get_heard_volume( g != nullptr ? &g->runtime() : nullptr, source );
 }
+
+namespace north_america
+{
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
+std::vector<road_cell> road_network( point_abs_omt origin, int width, int height,
+                                     bool include_local_streets )
+{
+    return road_network( g != nullptr ? &g->runtime() : nullptr, origin, width, height,
+                         include_local_streets );
+}
+
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
+std::vector<unsigned> chart_roads( point_abs_omt origin, int width, int height, int stride )
+{
+    return chart_roads( g != nullptr ? &g->runtime() : nullptr, origin, width, height, stride );
+}
+} // namespace north_america

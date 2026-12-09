@@ -1,6 +1,8 @@
 #include "map_internal.h"
 
+#include "domains/worldgen/north_america_elevation.h"
 #include "sim/world/world_runtime.h"
+#include "sim/world/world_session_hooks.h"
 
 
 bool map::inbounds( const tripoint_abs_ms &p ) const
@@ -13,7 +15,7 @@ bool map::inbounds( const tripoint_bub_ms &p ) const
 {
     return p.x() >= 0 && p.x() < grid_view_.mapsize() * SEEX &&
            p.y() >= 0 && p.y() < grid_view_.mapsize() * SEEY &&
-           p.z() >= -OVERMAP_DEPTH && p.z() <= OVERMAP_HEIGHT;
+           p.z() >= min_z() && p.z() <= max_z();
     // && ( zlevels || p.z == get_abs_sub().z() );
     // Cannot actually let inbounds check the bounds for maps not supporting Z levels, as
     // tests explicitly expect other Z level coordinates to return t_null when read
@@ -24,7 +26,7 @@ bool map::inbounds( const tripoint_bub_ms &p ) const
 bool map::inbounds( const tripoint_abs_omt &p ) const
 {
     const tripoint_abs_omt map_origin = project_to<coords::omt>( abs_sub );
-    return  p.z() >= -OVERMAP_DEPTH && p.z() <= OVERMAP_HEIGHT &&
+    return  p.z() >= min_z() && p.z() <= max_z() &&
             ( grid_view_.zlevels() || p.z() == get_abs_sub().z() ) &&
             p.x() >= map_origin.x() &&
             p.y() >= map_origin.y() &&
@@ -186,9 +188,9 @@ tripoint_range<tripoint_bub_ms> map::points_in_rectangle( const tripoint_bub_ms 
 {
     const tripoint_bub_ms min( std::max( 0, std::min( from.x(), to.x() ) ), std::max( 0,
             std::min( from.y(),
-                      to.y() ) ), std::max( -OVERMAP_DEPTH, std::min( from.z(), to.z() ) ) );
+                      to.y() ) ), std::max( min_z(), std::min( from.z(), to.z() ) ) );
     const tripoint_bub_ms max( std::min( SEEX * grid_view_.mapsize() - 1, std::max( from.x(), to.x() ) ),
-                               std::min( SEEX * grid_view_.mapsize() - 1, std::max( from.y(), to.y() ) ), std::min( OVERMAP_HEIGHT,
+                               std::min( SEEX * grid_view_.mapsize() - 1, std::max( from.y(), to.y() ) ), std::min( max_z(),
                                        std::max( from.z(), to.z() ) ) );
     return tripoint_range<tripoint_bub_ms>( min, max );
 }
@@ -199,18 +201,18 @@ tripoint_range<tripoint_bub_ms> map::points_in_radius(
 {
     const tripoint_bub_ms min(
         std::max<int>( 0, center.x() - radius ), std::max<int>( 0, center.y() - radius ),
-        clamp<int>( center.z() - radiusz, -OVERMAP_DEPTH, OVERMAP_HEIGHT ) );
+        clamp<int>( center.z() - radiusz, min_z(), max_z() ) );
     const tripoint_bub_ms max(
         std::min<int>( SEEX * grid_view_.mapsize() - 1, center.x() + radius ),
         std::min<int>( SEEX * grid_view_.mapsize() - 1, center.y() + radius ),
-        clamp<int>( center.z() + radiusz, -OVERMAP_DEPTH, OVERMAP_HEIGHT ) );
+        clamp<int>( center.z() + radiusz, min_z(), max_z() ) );
     return tripoint_range<tripoint_bub_ms>( min, max );
 }
 
 
 tripoint_range<tripoint_bub_ms> map::points_on_zlevel( const int z ) const
 {
-    if( z < -OVERMAP_DEPTH || z > OVERMAP_HEIGHT ) {
+    if( z < min_z() || z > max_z() ) {
         // TODO: need a default constructor that creates an empty range.
         return tripoint_range<tripoint_bub_ms>( tripoint_bub_ms::zero,
                                                 tripoint_bub_ms::zero - tripoint_rel_ms::above );
@@ -299,8 +301,9 @@ std::list<Creature *> ccb::domains::maps::get_creatures_in_radius_circ( const ma
 
 level_cache &map::access_cache( int zlev )
 {
-    if( zlev >= -OVERMAP_DEPTH && zlev <= OVERMAP_HEIGHT ) {
-        std::unique_ptr<level_cache, ccb::domains::maps::MapCacheState::level_cache_free> &cache = cache_state_.caches[zlev + OVERMAP_DEPTH];
+    if( zlev >= min_z() && zlev <= max_z() ) {
+        std::unique_ptr<level_cache, ccb::domains::maps::MapCacheState::level_cache_free> &cache =
+            cache_state_.caches[layer_for_z( zlev )];
         if( !cache ) {
             cache = ccb::domains::maps::MapCacheState::alloc_cache();
         }
@@ -314,9 +317,9 @@ level_cache &map::access_cache( int zlev )
 
 const level_cache &map::access_cache( int zlev ) const
 {
-    static const level_cache empty_cache;
-    if( zlev >= -OVERMAP_DEPTH && zlev <= OVERMAP_HEIGHT ) {
-        std::unique_ptr<level_cache, ccb::domains::maps::MapCacheState::level_cache_free> &cache = cache_state_.caches[zlev + OVERMAP_DEPTH];
+    if( zlev >= min_z() && zlev <= max_z() ) {
+        std::unique_ptr<level_cache, ccb::domains::maps::MapCacheState::level_cache_free> &cache =
+            cache_state_.caches[layer_for_z( zlev )];
         if( !cache ) {
             cache = ccb::domains::maps::MapCacheState::alloc_cache();
         }
@@ -324,7 +327,7 @@ const level_cache &map::access_cache( int zlev ) const
     }
 
     debugmsg( "access_cache called with invalid z-level: %d", zlev );
-    return empty_cache;
+    return cache_state_.oob_cache();
 }
 
 
@@ -353,10 +356,10 @@ void ccb::domains::maps::clip_to_bounds( const map &map_self,  int &x, int &y )
 void ccb::domains::maps::clip_to_bounds( const map &map_self,  int &x, int &y, int &z )
 {
     ccb::domains::maps::clip_to_bounds( map_self,  x, y );
-    if( z < -OVERMAP_DEPTH ) {
-        z = -OVERMAP_DEPTH;
-    } else if( z > OVERMAP_HEIGHT ) {
-        z = OVERMAP_HEIGHT;
+    if( z < map_self.min_z() ) {
+        z = map_self.min_z();
+    } else if( z > map_self.max_z() ) {
+        z = map_self.max_z();
     }
 }
 
@@ -368,10 +371,10 @@ int ccb::domains::maps::calc_max_populated_zlev( map &map_self )
         return map_self.cache_state().max_populated_zlev->second;
     }
 
-    // We'll assume ground level is populated
-    int max_z = 0;
+    // Ground is always populated when it belongs to the resident window.
+    int max_z = std::clamp( 0, map_self.min_z(), map_self.max_z() );
 
-    for( int sz = 1; sz <= OVERMAP_HEIGHT; sz++ ) {
+    for( int sz = max_z + 1; sz <= map_self.max_z(); sz++ ) {
         bool level_done = false;
         for( int sx = 0; sx < map_self.getmapsize(); sx++ ) {
             for( int sy = 0; sy < map_self.getmapsize(); sy++ ) {
@@ -403,4 +406,77 @@ void ccb::domains::maps::invalidate_max_populated_zlev( map &map_self,  int zlev
     if( map_self.cache_state().max_populated_zlev && map_self.cache_state().max_populated_zlev->second < zlev ) {
         map_self.cache_state().max_populated_zlev->second = zlev;
     }
+}
+
+namespace
+{
+bool mp_session_active( const ccb::sim::WorldRuntime *const world )
+{
+    return world != nullptr && world->mp_hooks() != nullptr &&
+           world->mp_hooks()->is_session_active( *world );
+}
+} // namespace
+
+int ccb::domains::maps::altitude_window::resolve_next_origin(
+    const ccb::sim::WorldRuntime *const world, const tripoint_abs_sm &w,
+    const std::optional<int> z_origin_override )
+{
+    if( z_origin_override.has_value() ) {
+        return *z_origin_override;
+    }
+    return north_america::elevation_active( world ) &&
+           ( w.z() < -OVERMAP_DEPTH || w.z() > OVERMAP_HEIGHT ) ? w.z() : 0;
+}
+
+int ccb::domains::maps::altitude_window::compute_scrolled_origin(
+    const tripoint_abs_sm &previous, const int dest_z, const int current_origin )
+{
+    return dest_z > max_z_for_origin( current_origin ) ?
+           std::min( dest_z - OVERMAP_HEIGHT + window_prefetch_levels, previous.z() + OVERMAP_DEPTH ) :
+           std::max( dest_z + OVERMAP_DEPTH - window_prefetch_levels, previous.z() - OVERMAP_HEIGHT );
+}
+
+int map::z_range() const
+{
+    const ccb::sim::WorldRuntime *const rt = world();
+    return grid_view_.zlevels() && north_america::elevation_active( rt ) &&
+           !mp_session_active( rt ) ? OVERMAP_LAYERS - 1 : fov_3d_z_range;
+}
+
+bool map::ensure_z_in_window( const tripoint_bub_ms &destination )
+{
+    if( inbounds_z( destination.z() ) ) {
+        return true;
+    }
+    const ccb::sim::WorldRuntime *const rt = world();
+    if( !grid_view_.zlevels() || !north_america::elevation_active( rt ) ||
+        mp_session_active( rt ) ||
+        !north_america::within_altitude_limits( north_america::altitude_at( *this, destination ) ) ) {
+        return false;
+    }
+    const tripoint_abs_sm previous = abs_sub;
+    if( std::abs( previous.z() - destination.z() ) > z_range() ) {
+        return false;
+    }
+    const int origin = ccb::domains::maps::altitude_window::compute_scrolled_origin(
+                           previous, destination.z(), cache_state_.vertical_origin );
+    const auto previous_viewpoint = cache_state_.viewpoint_;
+    save();
+    load( previous, true, false, nullptr, origin );
+    if( previous_viewpoint && inbounds( previous_viewpoint->position ) ) {
+        cache_state_.viewpoint_ = previous_viewpoint;
+    }
+    return true;
+}
+
+bool map::ensure_z_in_window( const tripoint_abs_ms &destination )
+{
+    return ensure_z_in_window( get_bub( destination ) );
+}
+
+void map::ensure_z_in_window( const int z )
+{
+    const int cx = ( grid_view_.mapsize() * SEEX ) / 2;
+    const int cy = ( grid_view_.mapsize() * SEEY ) / 2;
+    ensure_z_in_window( tripoint_bub_ms( cx, cy, z ) );
 }

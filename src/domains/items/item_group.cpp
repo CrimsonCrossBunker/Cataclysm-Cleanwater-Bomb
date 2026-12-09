@@ -1,7 +1,7 @@
 #include "domains/items/item_group.h"
 
 #include <algorithm>
-#include <atomic>
+#include <cstddef>
 #include <functional>
 #include <iterator>
 #include <set>
@@ -49,9 +49,9 @@ static const flag_id json_flag_MISSION_ITEM( "MISSION_ITEM" );
 
 static Item_spawn_data *get_local_spawn_group( const item_group_id &id )
 {
-    const item_group_id &local = north_america::regional_item_group( id );
-    if( local != id ) {
-        if( Item_spawn_data *group = item_controller->get_group( local ) ) {
+    const item_group_id *const local = north_america::regional_item_group( id );
+    if( local && *local != id ) {
+        if( Item_spawn_data *group = item_controller->get_group( *local ) ) {
             return group;
         }
     }
@@ -622,16 +622,12 @@ void item_group::load_item_group( const JsonObject &jsobj, const item_group_id &
 
 static item_group_id get_unique_group_id()
 {
-    // This is just a hint what id to use next. Overflow of it is defined and if the group
-    // name is already used, we simply go the next id.
-    static std::atomic<unsigned int> next_id{ 0 };
     // Prefixing with a character outside the ASCII range, so it is hopefully unique and
     // (if actually printed somewhere) stands out. Theoretically those auto-generated group
     // names should not be seen anywhere.
     static const std::string unique_prefix = "\u01F7 ";
-    while( true ) {
-        item_group_id new_group(
-            unique_prefix + std::to_string( next_id.fetch_add( 1, std::memory_order_relaxed ) ) );
+    for( std::size_t idx = item_controller->get_all_group_names().size(); ; ++idx ) {
+        item_group_id new_group( unique_prefix + std::to_string( idx ) );
         if( !item_group::group_is_defined( new_group ) ) {
             return new_group;
         }

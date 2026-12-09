@@ -109,25 +109,111 @@ directed_path<point> greedy_path( const point &source, const point &dest, const 
             }
             const int priority = score.node_cost + score.estimated_dest_cost;
             // record direction to shortest path
-            if( open[n] == 0 || open[n] > priority ) {
-                dirs[n] = ( static_cast<int>( dir ) + 2 ) % 4;
-                if( open[n] != 0 ) {
-                    while( nodes[i].top().pos != p ) {
-                        nodes[1 - i].push( nodes[i].top() );
-                        nodes[i].pop();
-                    }
+            if( open[n] != 0 && open[n] <= priority ) {
+                continue;
+            }
+            dirs[n] = ( static_cast<int>( dir ) + 2 ) % 4;
+            if( open[n] != 0 ) {
+                while( nodes[i].top().pos != p ) {
+                    nodes[1 - i].push( nodes[i].top() );
                     nodes[i].pop();
-                    if( nodes[i].size() > nodes[1 - i].size() ) {
-                        i = 1 - i;
-                    }
-                    while( !nodes[i].empty() ) {
-                        nodes[1 - i].push( nodes[i].top() );
-                        nodes[i].pop();
-                    }
+                }
+                nodes[i].pop();
+                if( nodes[i].size() > nodes[1 - i].size() ) {
                     i = 1 - i;
                 }
-                open[n] = priority;
-                nodes[i].emplace( p, dir, priority );
+                while( !nodes[i].empty() ) {
+                    nodes[1 - i].push( nodes[i].top() );
+                    nodes[i].pop();
+                }
+                i = 1 - i;
+            }
+            open[n] = priority;
+            nodes[i].emplace( p, dir, priority );
+        }
+    }
+    return res;
+}
+
+directed_path<point> astar_path( const point &source, const point &dest, const point &max,
+                                 const two_node_scoring_fn<point> &scorer )
+{
+    struct astar_node {
+        point pos;
+        om_direction::type dir;
+        int f;
+        int g;
+
+        bool operator<( const astar_node &rhs ) const {
+            return f != rhs.f ? f > rhs.f : g > rhs.g;
+        }
+    };
+    const auto inbounds = [max]( const point & p ) {
+        return p.x >= 0 && p.x < max.x && p.y >= 0 && p.y < max.y;
+    };
+    const auto map_index = [max]( const point & p ) {
+        return p.y * max.x + p.x;
+    };
+
+    directed_path<point> res;
+    if( source == dest || !inbounds( source ) || !inbounds( dest ) ) {
+        return res;
+    }
+    if( scorer( directed_node<point>( source, om_direction::type::invalid ),
+                std::nullopt ).node_cost < 0 ) {
+        return res;
+    }
+
+    const size_t map_size = static_cast<size_t>( max.x ) * max.y;
+    constexpr int inf = std::numeric_limits<int>::max();
+    std::vector<int> best_g( map_size, inf );
+    std::vector<bool> closed( map_size, false );
+    std::vector<short> dirs( map_size, 0 );
+    std::priority_queue<astar_node> open;
+
+    best_g[map_index( source )] = 0;
+    open.push( { source, om_direction::type::invalid, 0, 0 } );
+
+    while( !open.empty() ) {
+        const astar_node mn = open.top();
+        open.pop();
+        const int mn_idx = map_index( mn.pos );
+        if( closed[mn_idx] ) {
+            continue;
+        }
+        closed[mn_idx] = true;
+        if( mn.pos == dest ) {
+            point p = mn.pos;
+            while( p != source ) {
+                const int n = map_index( p );
+                const om_direction::type dir = static_cast<om_direction::type>( dirs[n] );
+                res.nodes.emplace_back( p, dir );
+                p += om_direction::displace( dir ).raw();
+            }
+            res.nodes.emplace_back( p );
+            return res;
+        }
+        for( om_direction::type dir : om_direction::all ) {
+            const point p = mn.pos + om_direction::displace( dir ).raw();
+            if( !inbounds( p ) ) {
+                continue;
+            }
+            const int n = map_index( p );
+            if( closed[n] ) {
+                continue;
+            }
+            const node_score score = scorer( directed_node<point>( p, dir ),
+                                             directed_node<point>( mn.pos, mn.dir ) );
+            if( score.node_cost < 0 || mn.g > inf - score.node_cost ) {
+                continue;
+            }
+            const int next_g = mn.g + score.node_cost;
+            if( next_g < best_g[n] ) {
+                best_g[n] = next_g;
+                dirs[n] = ( static_cast<int>( dir ) + 2 ) % 4;
+                const int h = std::max( 0, score.estimated_dest_cost );
+                const int next_f = next_g <= inf - h ? next_g + h : inf;
+                open.push( { p, dir, next_f, next_g } );
             }
         }
     }

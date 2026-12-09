@@ -46,17 +46,18 @@ zone_edit_definition zone_edit_definition::capture( const zone_data &zone )
     zone.options().serialize( out );
     out.end_object();
     result.options = stream.str();
-    if( zone.get_is_vehicle() ) {
-        if( const ::vehicle *owner = zone.get_vehicle_owner().get() ) {
-            for( const auto &entry : owner->loot_zones ) {
-                if( &entry.second == &zone ) {
-                    const int cargo = owner->part_with_feature( entry.first, "CARGO", false );
-                    if( cargo >= 0 ) {
-                        result.vehicle = owner->uid().get_value();
-                        result.part = owner->part( cargo ).get_base().uid().get_value();
-                    }
-                    break;
+    if( !zone.get_is_vehicle() ) {
+        return result;
+    }
+    if( const ::vehicle *owner = zone.get_vehicle_owner().get() ) {
+        for( const auto &entry : owner->loot_zones ) {
+            if( &entry.second == &zone ) {
+                const int cargo = owner->part_with_feature( entry.first, "CARGO", false );
+                if( cargo >= 0 ) {
+                    result.vehicle = owner->uid().get_value();
+                    result.part = owner->part( cargo ).get_base().uid().get_value();
                 }
+                break;
             }
         }
     }
@@ -325,16 +326,20 @@ shared_ptr_fast<zone_options> read_edit_options( const zone_edit_definition &def
     }
     try {
         const JsonObject object = json_loader::from_string( definition.options ).get_object();
+        const auto reject = [&object]() -> shared_ptr_fast<zone_options> {
+            object.allow_omitted_members();
+            return nullptr;
+        };
         auto options = zone_options::create( definition.type );
         std::set<std::string> strings;
         std::set<std::string> booleans;
         std::set<std::string> extra;
         if( !options->validate_edit_json( definition.type, object, strings, booleans, extra ) ) {
-            return nullptr;
+            return reject();
         }
         for( const std::string &key : strings ) {
             if( object.get_string( key ).size() > 4096 ) {
-                return nullptr;
+                return reject();
             }
         }
         for( const std::string &key : booleans ) {
@@ -343,7 +348,7 @@ shared_ptr_fast<zone_options> read_edit_options( const zone_edit_definition &def
         for( const JsonMember &member : object ) {
             const std::string key = member.name();
             if( strings.count( key ) == 0 && booleans.count( key ) == 0 && extra.count( key ) == 0 ) {
-                return nullptr;
+                return reject();
             }
         }
         options->deserialize( object );
@@ -355,6 +360,9 @@ shared_ptr_fast<zone_options> read_edit_options( const zone_edit_definition &def
 
 bool bounded_edit_geometry( const Character &who, const zone_edit_definition &definition )
 {
+    const map *const primary = who.world() != nullptr ? who.world()->primary_map() : nullptr;
+    const int min_z = primary != nullptr ? primary->min_z() : -OVERMAP_DEPTH;
+    const int max_z = primary != nullptr ? primary->max_z() : OVERMAP_HEIGHT;
     const tripoint origin = definition.personal ? tripoint::zero : who.pos_abs().raw();
     const auto within_bounds = [&]( const tripoint & point ) {
         // Coordinate differences can exceed the int components of point.
@@ -365,7 +373,7 @@ bool bounded_edit_geometry( const Character &who, const zone_edit_definition &de
                           point.z;
         return dx >= -MAX_VIEW_DISTANCE && dx <= MAX_VIEW_DISTANCE &&
                dy >= -MAX_VIEW_DISTANCE && dy <= MAX_VIEW_DISTANCE &&
-               z >= -OVERMAP_DEPTH && z <= OVERMAP_HEIGHT;
+               z >= min_z && z <= max_z;
     };
     // Native zone overlays and menus describe a single floor.
     return definition.start.x <= definition.end.x && definition.start.y <= definition.end.y &&
@@ -410,7 +418,7 @@ bool collect_live_zones( std::vector<zone_data> &zones, map &here, const faction
     for( zone_data &zone : zones ) {
         all.push_back( &zone );
     }
-    for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT; ++z ) {
+    for( int z = here.min_z(); z <= here.max_z(); ++z ) {
         for( zone_data *zone : ccb::domains::maps::get_vehicle_zones( here, z ) ) {
             all.push_back( zone );
         }

@@ -31,6 +31,7 @@ ccb.content.define_furniture {
         transform = "f_fcl_hydroponics_seed",
         max_water_storage = 200,
         water_consumption_multiplier = 0.5,
+        soil_source = "substrate",
     },
     builtin_examine = "dirtmound",
 }

@@ -37,6 +37,8 @@ content.add(content.Recipe {
             { id = "seed_pumpkin", count = 20 },
             { id = "seed_sunflower", count = 20 },
             { id = "seed_canola", count = 5 },
+            { id = "seed_canola_hardy", count = 5 },
+            { id = "seed_canola_winter", count = 5 },
             { id = "seed_grapes", count = 20 },
             { id = "seed_poppy_bud", count = 20 },
             { id = "seed_weed", count = 20 }
@@ -79,6 +81,8 @@ content.add(content.Recipe {
             { id = "seed_pumpkin", count = 20 },
             { id = "seed_sunflower", count = 20 },
             { id = "seed_canola", count = 5 },
+            { id = "seed_canola_hardy", count = 5 },
+            { id = "seed_canola_winter", count = 5 },
             { id = "seed_grapes", count = 20 },
             { id = "seed_poppy_bud", count = 20 },
             { id = "seed_weed", count = 20 }

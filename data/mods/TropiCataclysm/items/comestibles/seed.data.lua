@@ -14,6 +14,17 @@ ccb.content.define_item {
         plant_name = ccb.content.text("melon"),
         fruit = "melon",
         byproducts = { "withered" },
+        climate = {
+            base_c = 10,
+            optimum_c = 28,
+            min_c = 1,
+            max_c = 41,
+            degree_days = 760,
+            water_mm = 440,
+            growing_days = 83,
+            water_peak = 0.68,
+            root_zone_water_mm = 140,
+        },
         growth_stages = {
             { stage = "GROWTH_SEED", duration = "23 days" },
             { stage = "GROWTH_SEEDLING", duration = "23 days" },
@@ -39,6 +50,17 @@ ccb.content.define_item {
     seed = {
         plant_name = ccb.content.text("banana"),
         fruit = "banana",
+        climate = {
+            base_c = 13,
+            optimum_c = 27,
+            min_c = 4,
+            max_c = 41,
+            degree_days = 950,
+            water_mm = 620,
+            growing_days = 91,
+            water_peak = 0.6,
+            root_zone_water_mm = 160,
+        },
         growth_stages = {
             { stage = "GROWTH_SEED", duration = "23 days" },
             { stage = "GROWTH_SEEDLING", duration = "23 days" },
@@ -65,6 +87,17 @@ ccb.content.define_item {
         plant_name = ccb.content.text("kiwi"),
         fruit = "kiwi",
         byproducts = { "withered" },
+        climate = {
+            base_c = 7,
+            optimum_c = 24,
+            min_c = -2,
+            max_c = 39,
+            degree_days = 880,
+            water_mm = 500,
+            growing_days = 91,
+            water_peak = 0.65,
+            root_zone_water_mm = 150,
+        },
         growth_stages = {
             { stage = "GROWTH_SEED", duration = "23 days" },
             { stage = "GROWTH_SEEDLING", duration = "23 days" },

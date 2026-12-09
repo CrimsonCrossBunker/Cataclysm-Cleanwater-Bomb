@@ -36,7 +36,7 @@ bool ccb::domains::maps::is_roofed( const map &map_self,  const tripoint_bub_ms 
 
     // Walk upward through z-levels looking for any surface that blocks
     // precipitation. The first blocking surface found means this tile is roofed.
-    for( int z = p.z() + 1; z <= OVERMAP_HEIGHT; ++z ) {
+    for( int z = p.z() + 1; z <= map_self.max_z(); ++z ) {
         const tripoint_bub_ms check_pos( p.x(), p.y(), z );
         const level_cache *cache = map_self.get_cache_lazy( z );
 
@@ -480,11 +480,11 @@ static void function_over( const map &here, const tripoint_bub_ms &start,
     // Also clip the area to map area
     const tripoint_bub_ms min( std::max( std::min( start.x(), end.x() ), 0 ),
                                std::max( std::min( start.y(), end.y() ),
-                                         0 ), std::max( std::min( start.z(), end.z() ), -OVERMAP_DEPTH ) );
+                                         0 ), std::max( std::min( start.z(), end.z() ), here.min_z() ) );
     const tripoint_bub_ms max( std::min( std::max( start.x(), end.x() ), SEEX * here.getmapsize() - 1 ),
                                std::min( std::max( start.y(), end.y() ), SEEY * here.getmapsize() - 1 ), std::min( std::max( start.z(),
                                        end.z() ),
-                                       OVERMAP_HEIGHT ) );
+                                       here.max_z() ) );
 
     // Submaps that contain the bounding points
     const point_bub_sm min_sm( min.x() / SEEX, min.y() / SEEY );

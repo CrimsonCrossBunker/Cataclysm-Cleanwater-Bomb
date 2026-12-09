@@ -341,6 +341,7 @@ adaptive_character_creator_snapshot make_adaptive_character_creator_snapshot(
     result.age = you.base_age();
     result.height = you.base_height();
     result.blood = io::enum_to_string( you.my_blood_type ) + ( you.blood_rh_factor ? "+" : "-" );
+    result.start_outskirts = you.identity().start_outskirts;
 #if defined(TILES)
     result.preview_available = character_preview_active();
 #endif

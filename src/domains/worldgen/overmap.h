@@ -109,8 +109,11 @@ class overmap
          * Returns @ref tripoint_om_omt::invalid if no suitable place has been found.
          */
         tripoint_om_omt find_random_omt( const std::pair<std::string, ot_match_type> &target,
-                                         std::optional<city> target_city = std::nullopt,
-                                         bool outskirts = false ) const;
+                                         std::optional<city> target_city = std::nullopt ) const;
+        bool is_far_from_city( const tripoint_om_omt &p ) const;
+        tripoint_om_omt place_outskirts_shelter();
+        std::vector<tripoint_om_omt> place_atlas_start_special( const overmap_special &special,
+                const tripoint_om_omt &site, om_direction::type rotation );
         tripoint_om_omt find_random_omt( const std::string &omt_base_type,
                                          ot_match_type match_type = ot_match_type::type,
                                          std::optional<city> target_city = std::nullopt ) const {
@@ -139,6 +142,7 @@ class overmap
         std::string *join_used_at( const om_pos_dir & );
         std::vector<oter_id> predecessors( const tripoint_om_omt & );
         void set_seen( const tripoint_om_omt &p, om_vision_level val, bool force = false );
+        void reveal_all( om_vision_level val, bool force = false );
         om_vision_level seen( const tripoint_om_omt &p ) const;
         bool seen_more_than( const tripoint_om_omt &p, om_vision_level test ) const;
         bool &explored( const tripoint_om_omt &p );
@@ -460,11 +464,11 @@ class overmap
                                           const cata::flat_set<string_id<overmap_location>> &locations );
 
         bool can_place_special( const overmap_special &special, const tripoint_om_omt &p,
-                                om_direction::type dir, bool must_be_unexplored ) const;
+                                om_direction::type dir, bool must_be_unexplored, int margin = 1 ) const;
 
         std::vector<tripoint_om_omt> place_special(
             const overmap_special &special, const tripoint_om_omt &p, om_direction::type dir,
-            const city &cit, bool must_be_unexplored, bool force );
+            const city &cit, bool must_be_unexplored, bool force, int margin = 1 );
 
         bool has_riot_damage( const tripoint_om_omt &p ) const {
             return riot_damage.count( p ) > 0;
@@ -486,8 +490,7 @@ class overmap
          * @param enabled_specials specifies what specials to place, and tracks how many have been placed.
          **/
         void place_specials( overmap_special_batch &enabled_specials );
-        void place_atlas_roads( const std::vector<north_america::road_cell> &network,
-                                const std::vector<north_america::terrain> &coast );
+#include "domains/worldgen/overmap_atlas_ops.h"
         /**
          * Walk over the overmap and attempt to place specials.
          * @param enabled_specials vector of objects that track specials being placed.
@@ -509,6 +512,8 @@ class overmap
 
         void place_mongroups();
         void place_radios();
+        void load_pregenerated_overmap_if_configured();
+        void finalize_generated_layers_and_spawns( bool atlas );
 
         void add_mon_group( const mongroup &group );
         void add_mon_group( const mongroup &group, int radius );

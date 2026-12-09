@@ -106,6 +106,41 @@ static const zone_type_id zone_type_LOOT_IGNORE( "LOOT_IGNORE" );
 namespace multi_activity_actor
 {
 
+static void add_map_items_to_temp_inv(
+    map &here, const tripoint_bub_ms &elem, const bool in_loot_zones, const bool check_weight,
+    const units::volume &volume_allowed, const units::mass &weight_allowed,
+    temp_crafting_inventory &temp_inv )
+{
+    for( item &elem2 : here.i_at( elem ) ) {
+        if( in_loot_zones && elem2.made_of_from_type( phase_id::LIQUID ) ) {
+            continue;
+        }
+        if( in_loot_zones && check_weight &&
+            ( elem2.volume() > volume_allowed || elem2.weight() > weight_allowed ) ) {
+            continue;
+        }
+        if( craft_reservation::contains_reserved( here.world(), elem2 ) ) {
+            continue;
+        }
+        temp_inv.add_item_ref( elem2 );
+    }
+}
+
+static void add_vehicle_cargo_to_temp_inv(
+    map &here, const tripoint_bub_ms &elem, temp_crafting_inventory &temp_inv )
+{
+    const std::optional<vpart_reference> ovp = here.veh_at( elem ).cargo();
+    if( !ovp ) {
+        return;
+    }
+    for( item &it : ovp->items() ) {
+        if( craft_reservation::contains_reserved( here.world(), it ) ) {
+            continue;
+        }
+        temp_inv.add_item_ref( it );
+    }
+}
+
 bool are_requirements_nearby(
     const std::vector<tripoint_bub_ms> &loot_spots, const requirement_id &needed_things,
     Character &you, const activity_id &activity_to_restore, const bool in_loot_zones,
@@ -168,35 +203,10 @@ bool are_requirements_nearby(
                 continue;
             }
         }
-        for( item &elem2 : here.i_at( elem ) ) {
-            if( in_loot_zones ) {
-                if( elem2.made_of_from_type( phase_id::LIQUID ) ) {
-                    continue;
-                }
-
-                if( check_weight ) {
-                    // this fetch task will need to pick up an item. so check for its weight/volume before setting off.
-                    if( elem2.volume() > volume_allowed ||
-                        elem2.weight() > weight_allowed ) {
-                        continue;
-                    }
-                }
-            }
-            if( craft_reservation::contains_reserved( here.world(), elem2 ) ) {
-                continue;
-            }
-            temp_inv.add_item_ref( elem2 );
-        }
-
+        add_map_items_to_temp_inv( here, elem, in_loot_zones, check_weight, volume_allowed,
+                                   weight_allowed, temp_inv );
         if( !in_loot_zones ) {
-            if( const std::optional<vpart_reference> ovp = here.veh_at( elem ).cargo() ) {
-                for( item &it : ovp->items() ) {
-                    if( craft_reservation::contains_reserved( here.world(), it ) ) {
-                        continue;
-                    }
-                    temp_inv.add_item_ref( it );
-                }
-            }
+            add_vehicle_cargo_to_temp_inv( here, elem, temp_inv );
         }
     }
     // use nearby welding rig without needing to drag it or position yourself on the right side of the vehicle.
@@ -478,8 +488,9 @@ std::optional<requirement_id> multi_mine_activity_actor::multi_activity_requirem
     return requirement_id::NULL_ID();
 }
 
-std::optional<requirement_id> multi_farm_activity_actor::multi_activity_requirements( Character &,
-        activity_reason_info &act_info, const tripoint_bub_ms &, const zone_data *zone )
+std::optional<requirement_id> multi_farm_activity_actor::multi_activity_requirements(
+    Character &you, activity_reason_info &act_info, const tripoint_bub_ms &src_loc,
+    const zone_data *zone )
 {
 
     const do_activity_reason &reason = act_info.reason;
@@ -490,11 +501,40 @@ std::optional<requirement_id> multi_farm_activity_actor::multi_activity_requirem
                reason == do_activity_reason::NEEDS_FERTILIZING ) {
         // no requirements, water is consumed directly by the action or fertilizer is used directly
     } else if( reason == do_activity_reason::NEEDS_PLANTING ) {
-        // we can't hardcode individual seed types in JSON, so make a custom requirement
-        requirement_data::alter_item_comp_vector requirement_comp_vector = { {
-                item_comp( itype_id( zone->options().get_plot_seed() ), 1 )
+        if( you.world() == nullptr || !you.world()->active_map_context() ||
+            you.world()->zones() == nullptr || you.world()->weather() == nullptr ) {
+            return requirement_id::NULL_ID();
+        }
+        const auto query = query_for( you );
+        map &here = you.world()->current_map();
+        const zone_manager &mgr = *you.world()->zones();
+        const std::vector<zone_data> zones = mgr.get_zones( zone_type_FARM_PLOT, here.get_abs( src_loc ),
+                                             ccb::internal::crafting_split::act_item_fac_id( you ), &query );
+        std::vector<item_comp> seed_comps;
+        const auto add_zone_seed = [&]( const zone_data & farm_zone ) {
+            const itype_id seed = farm_zone.options().get_plot_seed();
+            if( seed.is_empty() || !seed.is_valid() || !seed->seed ||
+                !warm_enough_to_plant( *you.world()->weather(), src_loc, seed ).success() ||
+                !here.has_flag_ter_or_furn( seed->seed->required_terrain_flag, src_loc ) ) {
+                return;
+            }
+            if( std::none_of( seed_comps.begin(), seed_comps.end(), [&seed]( const item_comp & comp ) {
+                return comp.type == seed;
+            } ) ) {
+                seed_comps.emplace_back( seed, 1 );
             }
         };
+        for( const zone_data &farm_zone : zones ) {
+            add_zone_seed( farm_zone );
+        }
+        if( seed_comps.empty() && zone != nullptr ) {
+            add_zone_seed( *zone );
+        }
+        if( seed_comps.empty() ) {
+            return requirement_id::NULL_ID();
+        }
+        // we can't hardcode individual seed types in JSON, so make a custom requirement
+        requirement_data::alter_item_comp_vector requirement_comp_vector = { std::move( seed_comps ) };
         requirement_data::alter_quali_req_vector quality_comp_vector; //no qualities required
         requirement_data::alter_tool_comp_vector tool_comp_vector; //no tools required
         return multi_activity_actor::synthesize_requirements( requirement_comp_vector, quality_comp_vector,

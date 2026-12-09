@@ -899,3 +899,33 @@ ccb.content.define_overmap_terrain {
     symbol = "g",
     color = "light_green",
 }
+
+ccb.content.define_overmap_terrain {
+    id = {
+        "park_central_0_0",
+        "park_central_1_0",
+        "park_central_0_1",
+        "park_central_1_1",
+        "park_greenway_0_0",
+        "park_greenway_1_0",
+        "park_greenway_2_0",
+        "park_corner_L_0_0",
+        "park_corner_L_1_0",
+        "park_corner_L_0_1",
+        "park_regional_0_0",
+        "park_regional_1_0",
+        "park_regional_2_0",
+        "park_regional_0_1",
+        "park_regional_1_1",
+        "park_regional_2_1",
+    },
+    copy_from = "generic_park",
+}
+
+ccb.content.define_overmap_terrain {
+    id = { "park_central_1_0_roof", "park_corner_L_1_0_roof", "park_regional_1_0_roof" },
+    copy_from = "generic_city_building_roof",
+    name = ccb.content.text("park pavilion roof"),
+    symbol = "O",
+    color = "green",
+}

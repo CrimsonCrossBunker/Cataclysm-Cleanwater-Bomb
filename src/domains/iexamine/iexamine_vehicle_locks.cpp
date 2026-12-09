@@ -1,6 +1,7 @@
 #include "domains/iexamine/iexamine.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -10,6 +11,8 @@
 #include "domains/character/bionics.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/character.h"
+#include "domains/character/character_action_guard.h"
+#include "domains/combat/damage.h"
 #include "domains/iexamine/iexamine_internal.h"
 #include "item.h"
 #include "domains/items/item_combat_ops.h"
@@ -24,11 +27,15 @@
 #include "domains/systems/messages.h"
 #include "domains/systems/output_text.h"
 #include "domains/systems/ret_val.h"
+#include "domains/systems/rng.h"
+#include "domains/systems/sounds.h"
 #include "domains/systems/string_formatter.h"
 #include "domains/systems/translations.h"
 #include "domains/systems/type_id.h"
 #include "domains/vehicles/vehicle.h"
+#include "domains/vehicles/vehicle_collision.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
+#include "domains/vehicles/vehicle_uid.h"
 #include "domains/vehicles/vpart_position.h"
 #include "protocol/command.h"
 #include "sim/world/world_runtime.h"
@@ -69,6 +76,90 @@ void pry_locked_object( Character &you, map &here, const tripoint_bub_ms &examp,
     iuse::crowbar( &you, &best_prying, examp );
 }
 
+void pry_locked_vehicle_part( Character &you, map &here, const tripoint_bub_ms &examp,
+                              vehicle &veh, int locked_part, item &best_prying )
+{
+    if( locked_part < 0 || locked_part >= veh.part_count() ) {
+        return;
+    }
+    const vehicle_part &vp = veh.part( locked_part );
+    const std::string part_name = vp.name();
+    const std::string &pid = vp.info().id.str();
+    const int pry_req = ( pid.rfind( "hd", 0 ) == 0 || pid.rfind( "xl", 0 ) == 0 ) ? 3 : 2;
+    const int pry_has = ccb::domains::items::get_quality( best_prying, qual_PRY );
+    if( pry_has < pry_req ) {
+        you.add_msg_if_player( m_info,
+                               _( "You can't get sufficient leverage to pry open the %1$s with your %2$s." ),
+                               part_name, best_prying.tname() );
+        return;
+    }
+    const character_action_guard lifetime( you );
+    const auto context = here.get_context_reference();
+    const tripoint_abs_ms origin = you.pos_abs();
+    const std::int64_t vehicle_id = veh.uid().get_value();
+    const point_rel_ms mount = vp.mount;
+    const vpart_id part_id = vp.info().id;
+    const item_location tool = form_loc_recursive<Character>( you, best_prying );
+    const std::string tool_name = best_prying.tname();
+    const int moves = to_moves<int>( 10_seconds );
+    if( !lifetime || !context || you.pos_abs() != origin ) {
+        return;
+    }
+    if( you.world() != nullptr && you.world()->primary_character() == &you ) {
+        const std::optional<bool> confirmed = ccb::internal::iexamine_split::query_actor_confirm(
+                you, "iexamine::pry_locked_vehicle_part",
+                string_format(
+                    _( "Violently pry open the %1$s with your %2$s?  This costs %3$d action points, damages the vehicle and may trigger its alarm." ),
+                    part_name, tool_name, moves ) );
+        if( !confirmed || !*confirmed ) {
+            return;
+        }
+    }
+    if( !lifetime || !context || you.pos_abs() != origin || !tool ||
+        ccb::domains::items::get_quality( *tool, qual_PRY ) < pry_req ) {
+        return;
+    }
+    const optional_vpart_position refreshed = here.veh_at( examp );
+    if( !refreshed || refreshed->vehicle().uid().get_value() != vehicle_id ||
+        !refreshed->vehicle().handle_potential_theft( you ) ||
+        !lifetime || !context || you.pos_abs() != origin || !tool ) {
+        return;
+    }
+    const optional_vpart_position current = here.veh_at( examp );
+    if( !current || current->vehicle().uid().get_value() != vehicle_id ||
+        locked_part >= current->vehicle().part_count() ) {
+        return;
+    }
+    vehicle &target = current->vehicle();
+    vehicle_part &door = target.part( locked_part );
+    if( door.removed || door.is_broken() || door.open || !door.locked ||
+        door.mount != mount || door.info().id != part_id ) {
+        return;
+    }
+    you.add_msg_if_player( m_bad, _( "You violently pry open the %1$s using your %2$s!" ),
+                           part_name, tool_name );
+    if( ccb::domains::vehicles::interaction::has_security_working( target, here ) ) {
+        target.is_alarm_on = true;
+    }
+    sounds::sound( examp, 20, sounds::sound_t::combat, _( "CRACK-SCRAPE!" ) );
+    const int dmg = ccb::sim::random::range( you.world(), 35, 85 );
+    you.mod_moves( -moves );
+    ccb::domains::vehicles::collision::damage_direct(
+        target, here, door, dmg, damage_type_id( "bash" ) );
+    if( !lifetime || !context ) {
+        return;
+    }
+    const optional_vpart_position remaining = here.veh_at( examp );
+    if( remaining && remaining->vehicle().uid().get_value() == vehicle_id &&
+        locked_part < remaining->vehicle().part_count() ) {
+        vehicle_part &part = remaining->vehicle().part( locked_part );
+        if( !part.removed && !part.is_broken() && part.mount == mount && part.info().id == part_id ) {
+            part.locked = false;
+            ccb::domains::vehicles::interaction::open( remaining->vehicle(), here, locked_part );
+        }
+    }
+}
+
 void examine_locked_vehicle_door( Character &you, map &here, const tripoint_bub_ms &examp,
                                   vehicle &v, const int locked_part, const int pickable_part,
                                   item &best_prying, item &best_lockpick )
@@ -93,7 +184,7 @@ void examine_locked_vehicle_door( Character &you, map &here, const tripoint_bub_
         options.push_back( { "pick", _( "Pick the lock" ), true } );
     }
     if( has_prying ) {
-        options.push_back( { "pry", _( "Pry open" ), true } );
+        options.push_back( { "pry", _( "Pry open (destructive)" ), true } );
     }
     std::string chosen;
     if( options.size() > 1 ) {
@@ -111,7 +202,7 @@ void examine_locked_vehicle_door( Character &you, map &here, const tripoint_bub_
     } else if( chosen == "pick" ) {
         iexamine::locked_object_pickable( you, examp );
     } else if( chosen == "pry" ) {
-        pry_locked_object( you, here, examp, target_name, best_prying );
+        pry_locked_vehicle_part( you, here, examp, v, locked_part, best_prying );
     } else if( is_elock ) {
         ccb::sim::messages::push(
             you.world(), m_info,

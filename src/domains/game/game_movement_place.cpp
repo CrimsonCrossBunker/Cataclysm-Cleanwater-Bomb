@@ -71,6 +71,7 @@
 #include "domains/npc/npctrade.h"
 #include "domains/worldgen/omdata.h"
 #include "domains/systems/options.h"
+#include "domains/worldgen/north_america_elevation.h"
 #include "domains/worldgen/overmap.h"
 #include "domains/systems/overmapbuffer.h"
 #include "domains/systems/path_info.h"
@@ -124,6 +125,8 @@ static const flag_id json_flag_WATERWALKING( "WATERWALKING" );
 static const json_character_flag json_flag_ALL_TERRAIN_NAVIGATION( "ALL_TERRAIN_NAVIGATION" );
 static const json_character_flag json_flag_INFECTION_IMMUNE( "INFECTION_IMMUNE" );
 static const proficiency_id proficiency_prof_parkour( "prof_parkour" );
+static const ter_str_id ter_t_rock( "t_rock" );
+static const ter_str_id ter_t_rock_floor( "t_rock_floor" );
 static const trait_id trait_ILLITERATE( "ILLITERATE" );
 static const trait_id trait_INFRESIST( "INFRESIST" );
 static const trait_id trait_THICKSKIN( "THICKSKIN" );
@@ -692,8 +695,15 @@ point_rel_sm place_character( ccb::sim::WorldRuntime &wr, Character &who,
 }
 
 void place_player_overmap( ccb::sim::WorldRuntime &wr, const tripoint_abs_omt &om_dest,
-                           bool move_player )
+                           bool move_player, bool debug_landing )
 {
+    const bool atlas = north_america::elevation_active( &wr );
+    if( atlas &&
+        !north_america::within_altitude_limits( north_america::altitude_at( &wr, om_dest ) ) ) {
+        ccb::sim::messages::push(
+            &wr, m_bad, _( "The destination is outside the supported elevation range." ) );
+        return;
+    }
     ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
     map &here = wr.current_map();
 
@@ -718,7 +728,7 @@ void place_player_overmap( ccb::sim::WorldRuntime &wr, const tripoint_abs_omt &o
     if( sw.u.body_state().in_vehicle ) {
         ccb::domains::maps::unboard_vehicle( here,  sw.u.pos_bub() );
     }
-    for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT; z++ ) {
+    for( int z = here.min_z(); z <= here.max_z(); z++ ) {
         ccb::domains::maps::clear_vehicle_list( here,  z );
     }
     ccb::domains::maps::rebuild_vehicle_level_caches( here );
@@ -728,8 +738,11 @@ void place_player_overmap( ccb::sim::WorldRuntime &wr, const tripoint_abs_omt &o
     // player will be centered in the middle of the map.
     const tripoint_abs_sm map_sm_pos =
         project_to<coords::sm>( om_dest ) - point( HALF_MAPSIZE, HALF_MAPSIZE );
-    const tripoint_bub_ms player_pos( sw.u.pos_bub().xy(), map_sm_pos.z() );
+    const tripoint_bub_ms previous_local_pos( sw.u.pos_bub().xy(), map_sm_pos.z() );
     load_map( wr, map_sm_pos );
+    const tripoint_bub_ms player_pos = atlas && debug_landing ?
+                                       here.get_bub( project_to<coords::ms>( om_dest ) + point( SEEX, SEEY ) ) :
+                                       previous_local_pos;
     if( hosting ) {
         unload_creatures_outside_resident_maps( wr );
     }
@@ -743,6 +756,10 @@ void place_player_overmap( ccb::sim::WorldRuntime &wr, const tripoint_abs_omt &o
     // update weather now as it could be different on the new location
     sw.weather.set_nextweather( calendar::now( wr ) );
     if( move_player ) {
+        if( debug_landing && atlas && om_dest.z() < -OVERMAP_DEPTH &&
+            here.ter( player_pos ) == ter_t_rock.id() ) {
+            here.ter_set( player_pos, ter_t_rock_floor.id() );
+        }
         place_player( wr, player_pos );
     }
 }

@@ -136,11 +136,13 @@
     "type": "ITEM",
     "subtypes": [ "SEED", "COMESTIBLE" ],
     "id": "test_seed_eoc",
-    "copy-from": "soybean_seed",
+    "copy-from": "seed",
     "name": { "str_sp": "test EOC seeds" },
     "description": "A fast-growing test seed with Lua plant lifecycle hooks.",
     "plant_name": "test EOC plant",
     "fruit": "raw_edamame",
+    "seeds": false,
+    "byproducts": [ "withered" ],
     "growth_stages": [
       { "GROWTH_SEED": "1 hour" },
       { "GROWTH_SEEDLING": "1 hour" },
@@ -153,16 +155,26 @@
     "type": "ITEM",
     "subtypes": [ "SEED", "COMESTIBLE" ],
     "id": "test_seed_simple",
-    "copy-from": "soybean_seed",
+    "copy-from": "seed",
     "name": { "str_sp": "test simple seeds" },
     "description": "A fast-growing test seed without lifecycle hooks, used for pure growth logic tests.",
     "plant_name": "test simple plant",
     "fruit": "raw_edamame",
+    "seeds": false,
+    "byproducts": [ "withered" ],
     "growth_stages": [
       { "GROWTH_SEED": "1 second" },
       { "GROWTH_SEEDLING": "1 second" },
       { "GROWTH_MATURE": "1 second" },
       { "GROWTH_HARVEST": "1 second" }
     ]
+  },
+  {
+    "type": "ITEM",
+    "subtypes": [ "SEED", "COMESTIBLE" ],
+    "id": "test_seed_climate",
+    "copy-from": "seed_corn",
+    "name": { "str_sp": "test climate seeds" },
+    "description": "A test climate seed with a Lua growth callback for watering and fertilizing reach tests."
   }
 ]

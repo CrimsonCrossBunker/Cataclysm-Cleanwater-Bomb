@@ -264,6 +264,10 @@ struct MapIndexState {
      */
     std::vector<tripoint_bub_ms> field_ter_locs;
     /**
+     * Tracked active crop tiles.
+     */
+    std::set<tripoint_bub_ms> crop_locs;
+    /**
      * Set of submaps that contain active items in absolute coordinates.
      */
     std::set<tripoint_abs_sm> submaps_with_active_items;
@@ -277,6 +281,9 @@ struct MapCacheState {
     MapCacheState &operator=( const MapCacheState & ) = delete;
     MapCacheState( MapCacheState && ) noexcept;
     MapCacheState &operator=( MapCacheState && ) noexcept;
+
+    // Active Z window offset for 16+ layer vertical altitude scrolling.
+    int vertical_origin = 0;
 
     /**
      * Holds free'd caches because we probably don't have to return the memory to the OS.
@@ -297,6 +304,7 @@ struct MapCacheState {
      * Holds caches for visibility, light, transparency and vehicles
      */
     mutable std::array<std::unique_ptr<level_cache, level_cache_free>, OVERMAP_LAYERS> caches;
+    mutable std::unique_ptr<level_cache, level_cache_free> null_cache;
     mutable std::array<std::unique_ptr<pathfinding_cache>, OVERMAP_LAYERS> pathfinding_caches;
 
     // Not serialized: loading, shifting or changing the coordinate context

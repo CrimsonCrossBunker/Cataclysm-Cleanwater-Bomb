@@ -5,6 +5,8 @@
 #include "domains/game/world_ops.h"
 #include "domains/systems/messages.h"
 #include "domains/systems/rng.h"
+
+static const oter_type_str_id oter_type_road( "road" );
 void city_buildings::load( const JsonObject &jo, const std::string &src )
 {
     // Just an alias
@@ -49,7 +51,26 @@ om_direction::type overmap::random_special_rotation( const overmap_special &spec
     }
     // Pick first valid rotation at random.
     std::shuffle( first, last, ccb::sim::random::engine( world() ) );
+    const bool check_road_overlap = north_america::active( world() ) &&
+                                    ( settings->place_roads || settings->overmap_highway.has_value() ||
+                                      ( settings->city_spec && settings->get_settings_city().city_size > 0 ) );
+    const bool mapped_roads = settings->place_roads || settings->overmap_highway.has_value();
+    const bool city_streets = settings->city_spec && settings->get_settings_city().city_size > 0;
+    const point_abs_omt base = coords::project_to<coords::omt>( pos() );
+    const std::vector<overmap_special_locations> fixed = special.required_locations();
+    const oter_id sample_road = oter_type_road->get_linear( 5 );
     const auto rotation = std::find_if( first, last, [&]( om_direction::type elem ) {
+        if( check_road_overlap && std::any_of( fixed.begin(), fixed.end(),
+        [&]( const overmap_special_locations & loc ) {
+        if( loc.p.z() != 0 || loc.can_be_placed_on( sample_road ) ) {
+                return false;
+            }
+            const tripoint_om_omt tile = p + om_direction::rotate( loc.p, elem );
+            return north_america::building_blocked_road_at( world(), base + tile.xy().raw(),
+                    mapped_roads, city_streets );
+        } ) ) {
+            return false;
+        }
         return can_place_special( special, p, elem, must_be_unexplored );
     } );
 
@@ -82,7 +103,7 @@ static bool allows_atlas_military_base( const ccb::sim::WorldRuntime *world,
 }
 
 bool overmap::can_place_special( const overmap_special &special, const tripoint_om_omt &p,
-                                 om_direction::type dir, const bool must_be_unexplored ) const
+                                 om_direction::type dir, const bool must_be_unexplored, int margin ) const
 {
     cata_assert( dir != om_direction::type::invalid );
 
@@ -96,12 +117,33 @@ bool overmap::can_place_special( const overmap_special &special, const tripoint_
         return false;
     }
 
+    const point_abs_omt base = coords::project_to<coords::omt>( this->pos() );
     const std::vector<overmap_special_locations> fixed_terrains = special.required_locations();
+    // Explicit waterfront locations opt into shoreline overlap (docks, marinas, etc.).
+    const bool dry_footprint = north_america::active( world() ) &&
+                               std::none_of( fixed_terrains.begin(), fixed_terrains.end(),
+    []( const overmap_special_locations & elem ) {
+        return elem.p.z() == 0 && ( elem.can_be_placed_on( oter_id( "river_center" ) ) ||
+                                    elem.can_be_placed_on( oter_id( "lake_shore" ) ) ||
+                                    elem.can_be_placed_on( oter_id( "lake_surface" ) ) ||
+                                    elem.can_be_placed_on( oter_id( "ocean_shore" ) ) ||
+                                    elem.can_be_placed_on( oter_id( "ocean_surface" ) ) );
+    } );
+    // Keep wilderness/exurban specials (and their outer spawns) clear of North American cities,
+    // since place_specials() runs before build_atlas_neighborhoods() fills urban blocks.
+    const overmap_special_placement_constraints &constraints = special.get_constraints();
+    const bool exclude_urban = dry_footprint &&
+                               ( special.has_flag( "WILDERNESS" ) ||
+                                 ( constraints.city_distance.min >= 5 &&
+                                   constraints.city_distance.max > std::max( OMAPX, OMAPY ) ) );
+    const int urban_clearance = special.has_flag( "WILDERNESS" ) ?
+                                std::clamp( constraints.city_distance.min, 2, 6 ) : 4;
+
     const bool terrain_ok = std::all_of( fixed_terrains.begin(), fixed_terrains.end(),
     [&]( const overmap_special_locations & elem ) {
         const tripoint_om_omt rp = p + om_direction::rotate( elem.p, dir );
 
-        if( !inbounds( rp, 1 ) ) {
+        if( !inbounds( rp, margin ) ) {
             return false;
         }
 
@@ -118,13 +160,26 @@ bool overmap::can_place_special( const overmap_special &special, const tripoint_
 
         const oter_id &tid = ter( rp );
 
-        return elem.can_be_placed_on( tid ) || ( rp.z() != 0 && tid == get_default_terrain( rp.z() ) );
+        if( exclude_urban && rp.z() == 0 &&
+            north_america::in_urban_footprint( base + rp.xy().raw(), urban_clearance ) ) {
+            return false;
+        }
+
+        if( dry_footprint && rp.z() == 0 &&
+            !north_america::dry_building_site( world(), base + rp.xy().raw() ) ) {
+            return false;
+        }
+
+        // Only fall back to default off-surface terrain when a fixed special tile inherited
+        // surface defaults rather than declaring an explicit z-level constraint (e.g. ocean_bed).
+        return elem.can_be_placed_on( tid ) ||
+               ( elem.allow_default_terrain && rp.z() != 0 &&
+                 tid == get_default_terrain( rp.z() ) );
     } );
     if( !terrain_ok ) {
         return false;
     }
 
-    const point_abs_omt base = coords::project_to<coords::omt>( this->pos() );
     const tripoint_abs_omt absolute_position =
         tripoint_abs_omt{ base, p.z() } + point_rel_omt{ p.x(), p.y() };
     const city &nearest_city = get_nearest_city( p );
@@ -173,11 +228,11 @@ bool overmap::can_place_special( const overmap_special &special, const tripoint_
 // checks around the selected point to see if the special can be placed there
 std::vector<tripoint_om_omt> overmap::place_special(
     const overmap_special &special, const tripoint_om_omt &p, om_direction::type dir,
-    const city &cit, const bool must_be_unexplored, const bool force )
+    const city &cit, const bool must_be_unexplored, const bool force, int margin )
 {
     cata_assert( dir != om_direction::type::invalid );
     if( !force ) {
-        cata_assert( can_place_special( special, p, dir, must_be_unexplored ) );
+        cata_assert( can_place_special( special, p, dir, must_be_unexplored, margin ) );
     }
 
     if( special.has_flag( "GLOBALLY_UNIQUE" ) && !allows_atlas_military_base( world(), special ) ) {

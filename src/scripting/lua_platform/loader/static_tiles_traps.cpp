@@ -108,6 +108,12 @@ void write_static_tile_plant( native_flex_writer &json, const sol::table &option
     write_item_fields<std::string>( json, options, {
         { "transform", "transform" }, { "base", "base" }
     } );
+    if( const auto soil = options.get<sol::optional<std::string>>( "soil_source" ) ) {
+        if( *soil != "inherit" && *soil != "terrain" && *soil != "substrate" ) {
+            throw std::invalid_argument( "plant soil_source must be inherit, terrain, or substrate" );
+        }
+        json.member( "soil_source", *soil );
+    }
     write_placement_member<int>( json, options, "max_water_storage", "max_water_storage" );
     write_item_fields<double>( json, options, {
         { "growth_multiplier", "growth_multiplier" },
@@ -127,6 +133,22 @@ void write_static_tile_workbench( native_flex_writer &json, const sol::table &op
     json.end_object();
 }
 
+void write_static_tile_crop_climate( native_flex_writer &json, const sol::table &options )
+{
+    json.start_object();
+    write_item_fields<int>( json, options, {
+        { "growing_days", "growing_days" }, { "vernalization_days", "vernalization_days" }
+    } );
+    write_item_fields<double>( json, options, {
+        { "base_c", "base_c" }, { "optimum_c", "optimum_c" }, { "min_c", "min_c" },
+        { "max_c", "max_c" }, { "degree_days", "degree_days" }, { "water_mm", "water_mm" },
+        { "water_peak", "water_peak" }, { "root_zone_water_mm", "root_zone_water_mm" },
+        { "harvest_yield_g_per_m2", "harvest_yield_g_per_m2" },
+        { "photoperiod_sensitivity", "photoperiod_sensitivity" }
+    } );
+    json.end_object();
+}
+
 namespace
 {
 void write_static_tile_growth( native_flex_writer &json, const sol::table &options )
@@ -137,18 +159,6 @@ void write_static_tile_growth( native_flex_writer &json, const sol::table &optio
     } );
     write_placement_member<double>( json, options, "growth_multiplier", "growth_multiplier" );
     write_static_string_or_ids( json, options, "fertilize_seasons", "fertilize_seasons" );
-    json.end_object();
-}
-
-void write_static_tile_crop_climate( native_flex_writer &json, const sol::table &options )
-{
-    json.start_object();
-    write_placement_member<int>( json, options, "growing_days", "growing_days" );
-    write_item_fields<double>( json, options, {
-        { "base_c", "base_c" }, { "optimum_c", "optimum_c" }, { "min_c", "min_c" },
-        { "max_c", "max_c" }, { "degree_days", "degree_days" }, { "water_mm", "water_mm" },
-        { "water_peak", "water_peak" }
-    } );
     json.end_object();
 }
 

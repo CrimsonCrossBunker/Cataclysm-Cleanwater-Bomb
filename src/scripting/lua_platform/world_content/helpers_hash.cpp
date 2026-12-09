@@ -581,6 +581,10 @@ void hash_vehicle_part_powertrain( std::uint64_t &state, const vpart_powertrain_
     hash_optional_number( state, value.peak_torque_nm );
     hash_optional_number( state, value.peak_torque_rpm );
     hash_optional_number( state, value.altitude_compensation_m );
+    hash_bool( state, value.fuel_model_turbine.has_value() );
+    if( value.fuel_model_turbine ) {
+        hash_bool( state, *value.fuel_model_turbine );
+    }
     hash_bool( state, value.typical_fuel_economy.has_value() );
     if( value.typical_fuel_economy ) {
         hash_number( state, value.typical_fuel_economy->mass_kg );

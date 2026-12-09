@@ -41,9 +41,9 @@ void map::update_visibility_cache( const int zlev )
         pos != cache_state_.visibility_variables_cache.last_pos || perception_changed ) {
         cache_state_.visibility_variables_cache.cached_levels.reset();
     }
-    const bool rebuild_level = !cache_state_.visibility_variables_cache.cached_levels[zlev + OVERMAP_DEPTH];
+    const bool rebuild_level = !cache_state_.visibility_variables_cache.cached_levels[layer_for_z( zlev )];
     if( rebuild_level && pos.z() - zlev < ccb::domains::maps::observer_z_range( *this,  player_character ) &&
-        zlev > -OVERMAP_DEPTH ) {
+        zlev > min_z() ) {
         update_visibility_cache( zlev - 1 );
     }
     // Common variables describe the requested level even when its grid is reused.
@@ -95,7 +95,7 @@ void map::update_visibility_cache( const int zlev )
                 }
             }
         }
-        cache_state_.visibility_variables_cache.cached_levels.set( zlev + OVERMAP_DEPTH );
+        cache_state_.visibility_variables_cache.cached_levels.set( layer_for_z( zlev ) );
     }
 
     set_draw_points_cache_dirty();
@@ -174,8 +174,8 @@ point ccb::domains::maps::sees_cache_key( const map &/*map_self*/, const tripoin
 
     // A little gross, just pack the values into an integer.
     return point(
-               min.x() << 20 | min.y() << 10 | ( min.z() + OVERMAP_DEPTH ),
-               max.x() << 20 | max.y() << 10 | ( max.z() + OVERMAP_DEPTH )
+               min.x() << 20 | min.y() << 10 | map_self.layer_for_z( min.z() ),
+               max.x() << 20 | max.y() << 10 | map_self.layer_for_z( max.z() )
            );
 }
 
@@ -189,7 +189,7 @@ bool map::sees( const tripoint_bub_ms &F, const tripoint_bub_ms &T, const int ra
     bool ( *f_transparent )( const map &, const tripoint_bub_ms & ) =
         with_fields ? &ccb::domains::maps::is_transparent : &ccb::domains::maps::is_transparent_wo_fields;
     ccb::domains::maps::MapCacheState::lru_cache_t &skew_cache = with_fields ? cache_state_.skew_vision_cache : cache_state_.skew_vision_wo_fields_cache;
-    if( std::abs( F.z() - T.z() ) > fov_3d_z_range ||
+    if( std::abs( F.z() - T.z() ) > z_range() ||
         ( range >= 0 && range < rl_dist( F, T ) ) ||
         !inbounds( T ) ) {
         bresenham_slope = 0;

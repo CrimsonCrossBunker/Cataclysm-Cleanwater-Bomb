@@ -959,3 +959,18 @@ ccb.content.define_item_action {
     id = "sound",
     name = ccb.content.text("Make sound"),
 }
+
+ccb.content.define_item_action {
+    id = "HVAC_REMOTE",
+    name = ccb.content.text("Adjust an air conditioner"),
+}
+
+ccb.content.define_item_action {
+    id = "CAR_KEY",
+    name = ccb.content.text("Lock or unlock paired vehicle"),
+}
+
+ccb.content.define_item_action {
+    id = "HACK",
+    name = ccb.content.text("Hack electronic lock or terminal"),
+}

@@ -1556,6 +1556,7 @@ content.add(content.Recipe {
     :tool_charges("surface_heat", 16, true)
     :component_any({
             { id = "wheat", count = 1 },
+            { id = "winter_wheat", count = 1 },
             { id = "barley", count = 1 }
         })
     :component("water_clean", 1)
@@ -2002,6 +2003,7 @@ content.add(content.Recipe {
             { id = "dry_beans", count = 1 },
             { id = "dry_lentils", count = 1 },
             { id = "soybean", count = 1 },
+            { id = "edamame", count = 3 },
             { id = "dry_soybean", count = 1 }
         })
     :component_any({
@@ -2044,6 +2046,7 @@ content.add(content.Recipe {
             { id = "dry_beans", count = 1 },
             { id = "dry_lentils", count = 1 },
             { id = "soybean", count = 1 },
+            { id = "edamame", count = 3 },
             { id = "dry_soybean", count = 1 }
         })
     :component_any({

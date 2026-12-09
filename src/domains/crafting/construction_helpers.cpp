@@ -221,7 +221,7 @@ valid_constructions_near_player( const std::vector<construction_group_str_id> &g
 std::optional<ter_id> excavated_pit_floor( const map &here, const tripoint_bub_ms &p )
 {
     const tripoint_bub_ms below = p + tripoint::below;
-    if( !here.supports_zlevels() || p.z() <= -OVERMAP_DEPTH || !here.inbounds( below ) ) {
+    if( !here.supports_zlevels() || p.z() <= here.min_z() || !here.inbounds( below ) ) {
         return std::nullopt;
     }
 

@@ -38,6 +38,7 @@
 #include "domains/systems/event_bus.h"
 #include "domains/npc/faction.h"
 #include "domains/crafting/farming.h"
+#include "domains/worldgen/plant_climate.h"
 #include "domains/crafting/fermentation_vessel.h"
 #include "domains/map/finite_water.h"
 #include "domains/crafting/fireplace.h"
@@ -154,7 +155,7 @@ item *iexamine::get_seed_at( map &here, const tripoint_bub_ms &p )
 {
     map_stack items = here.i_at( p );
     for( item &it : items ) {
-        if( it.is_seed() ) {
+        if( is_primary_crop_seed( it ) ) {
             return &it;
         }
     }
@@ -185,6 +186,7 @@ int iexamine::get_plant_water( const item &seed )
 void iexamine::set_plant_water( item &seed, int water )
 {
     seed.set_var( "seed_water", std::max( 0, water ) );
+    seed.erase_var( "crop_irrigation_fraction" );
 }
 
 int iexamine::get_seed_water_consumption( const item &seed )
@@ -214,6 +216,7 @@ int iexamine::get_plant_effective_growth_turns( const item &seed )
 void iexamine::set_plant_effective_growth_turns( item &seed, int turns )
 {
     seed.set_var( "seed_effective_growth_turns", std::max( 0, turns ) );
+    seed.erase_var( "crop_growth_fraction" );
 }
 
 void iexamine::set_plant_effective_growth_time( item &seed, time_duration effective,
@@ -230,6 +233,90 @@ void iexamine::set_plant_effective_growth_time( item &seed, time_duration effect
     }
 }
 
+namespace
+{
+
+item *sync_climate_plant_for_water( Character &you, map &here, const tripoint_bub_ms &examp,
+                                    item *seed, const character_action_guard &lifetime,
+                                    const safe_reference<map> &context )
+{
+    if( !seed->type->seed->climate || seed->type->seed->get_harvest_stage_idx() <= 0 ) {
+        return seed;
+    }
+    const int64_t identity = seed->uid().get_value();
+    const itype_id original_type = seed->typeId();
+    const std::uint64_t generation = you.mind().activity.identity_generation();
+    ccb::domains::maps::grow_plant( here, examp, &you, true );
+    if( !lifetime || !context || you.mind().activity.identity_generation() != generation ||
+        !ccb::internal::iexamine_split::reachable_crop( you, here, examp ) ) {
+        return nullptr;
+    }
+    item *refreshed = iexamine::get_seed_at( here, examp );
+    if( !refreshed || refreshed->uid().get_value() != identity ||
+        refreshed->typeId() != original_type || !here.furn( examp )->plant ) {
+        return nullptr;
+    }
+    return refreshed;
+}
+
+std::string climate_water_description( map &here, const tripoint_bub_ms &p, const item &seed )
+{
+    const crop_water_status status = get_crop_water_status( here, p, seed );
+    std::string desc = string_format(
+                           _( "Soil water: <color_cyan>%.1f</color>/<color_cyan>%.1f</color> mm\n"
+                              "Irrigation reserve: <color_cyan>%d</color>/<color_cyan>%d</color>\n"
+                              "Daily water demand: <color_cyan>%.1f</color> mm\n%s" ),
+                           status.soil_moisture_mm, status.soil_capacity_mm,
+                           iexamine::get_plant_water( seed ),
+                           iexamine::get_plant_max_water( here.furn( p ).obj() ),
+                           status.daily_need_mm,
+                           iexamine::plant_age_description(
+                               seed, here.furn( p )->plant->growth_multiplier,
+                               calendar::now( here.world() ) ) );
+    if( seed.has_var( "crop_field_sown" ) ) {
+        const time_point sowing = time_point::from_turn( static_cast<int>(
+                                      seed.get_var( "crop_field_sown", 0.0 ) ) );
+        desc += '\n' + string_format( _( "Sown: %s" ), to_string( here.world(), sowing, true ) );
+    }
+    desc += '\n' + string_format( _( "Growing degree days: %.1f / %.1f" ),
+                                  seed.get_var( "crop_degree_days", 0.0 ),
+                                  seed.type->seed->climate->degree_days );
+    if( seed.get_var( "crop_photoperiod_sensitivity",
+                      seed.type->seed->climate->photoperiod_sensitivity ) > 0 ) {
+        const auto &thresholds = seed.type->seed->get_cumulative_stage_thresholds();
+        const int harvest = seed.type->seed->get_harvest_stage_idx();
+        const double maturity = to_turns<double>( thresholds[harvest - 1] );
+        desc += '\n' + string_format( _( "Crop development: %.1f%%" ),
+                                      std::min( 100.0, 100.0 * iexamine::get_plant_effective_growth_turns( seed ) /
+                                                maturity ) );
+    }
+    if( seed.type->seed->climate->vernalization_days > 0 ) {
+        desc += '\n' + string_format( _( "Cold exposure: %.1f / %d days" ),
+                                      seed.get_var( "crop_vernalization_days", 0.0 ),
+                                      seed.type->seed->climate->vernalization_days );
+    }
+    desc += '\n' + string_format( _( "Recorded rain: %.1f mm" ),
+                                  seed.get_var( "crop_sampled_rain_mm", 0.0 ) );
+    if( relay_crop_at( here, p ) ) {
+        desc += _( "\nCorn has been relay-planted under the wheat." );
+    }
+    if( status.soil_moisture_mm + status.irrigation_mm < status.daily_need_mm ) {
+        desc += _( "\n<color_yellow>Water supply is below one day's demand.</color>" );
+    } else {
+        desc += _( "\n<color_green>Water supply covers one day's demand.</color>" );
+    }
+    if( status.dormant ) {
+        desc += _( "\n<color_yellow>The crop is dormant in the cold.</color>" );
+    } else if( status.temperature_limited ) {
+        desc += _( "\n<color_yellow>Temperature limits growth.</color>" );
+    }
+    desc += iexamine::is_plant_fertilized( seed ) ? _( "\n<color_green>Fertilized.</color>" ) :
+            _( "\n<color_light_gray>Not fertilized.</color>" );
+    return desc;
+}
+
+} // namespace
+
 void iexamine::water_plant( Character &you, const tripoint_bub_ms &examp )
 {
     map &here = target_map( you );
@@ -238,16 +325,20 @@ void iexamine::water_plant( Character &you, const tripoint_bub_ms &examp )
     }
     const character_action_guard lifetime( you );
     const auto context = here.get_context_reference();
+    item *seed = get_seed_at( here, examp );
+    if( !seed ) {
+        you.add_msg_if_player( m_info, _( "There is no plant here to water." ) );
+        return;
+    }
+    seed = sync_climate_plant_for_water( you, here, examp, seed, lifetime, context );
+    if( !seed ) {
+        return;
+    }
     const tool_activity_target plot = tool_activity_target::capture( here, here.get_abs( examp ) );
     const furn_t &furn = here.furn( examp ).obj();
     const int max_water = get_plant_max_water( furn );
     if( max_water <= 0 ) {
         you.add_msg_if_player( m_info, _( "This %s cannot hold water." ), furn.name() );
-        return;
-    }
-    item *seed = get_seed_at( here, examp );
-    if( !seed ) {
-        you.add_msg_if_player( m_info, _( "There is no plant here to water." ) );
         return;
     }
     const item_source original = capture_item_source( you,
@@ -279,8 +370,13 @@ void iexamine::water_plant( Character &you, const tripoint_bub_ms &examp )
     if( !watered->has_var( "seed_last_water_check" ) ) {
         set_plant_last_water_check( *watered, calendar::now( you.world() ) );
     }
-    set_plant_water( *watered, std::min( max_water,
-                                         get_plant_water( *watered ) + irrigation::WATER_PER_POUR ) );
+    const double fraction = watered->get_var( "crop_irrigation_fraction", 0.0 );
+    const int new_water = std::min( max_water,
+                                    get_plant_water( *watered ) + irrigation::WATER_PER_POUR );
+    set_plant_water( *watered, new_water );
+    if( new_water < max_water ) {
+        watered->set_var( "crop_irrigation_fraction", fraction );
+    }
     const itype_id seed_type = watered->typeId();
     const int stage_idx = get_plant_current_stage_idx_from_effective( here,
         here.get_bub( plot.position ) );
@@ -328,6 +424,30 @@ bool iexamine::can_water_plant( Character &you, const tripoint_bub_ms &examp )
            you.has_charges( itype_water, 1, usable_water );
 }
 
+bool iexamine::plant_needs_water( Character &you, const tripoint_bub_ms &examp )
+{
+    map &here = target_map( you );
+    item *seed = get_seed_at( here, examp );
+    if( !seed || !seed->type->seed->climate || seed->type->seed->get_harvest_stage_idx() <= 0 ) {
+        return can_water_plant( you, examp );
+    }
+    const character_action_guard lifetime( you );
+    const auto context = here.get_context_reference();
+    const std::uint64_t generation = you.mind().activity.identity_generation();
+    const int64_t identity = seed->uid().get_value();
+    ccb::domains::maps::grow_plant( here, examp, &you );
+    if( !lifetime || !context || you.mind().activity.identity_generation() != generation ) {
+        return false;
+    }
+    seed = get_seed_at( here, examp );
+    if( !seed || seed->uid().get_value() != identity || !can_water_plant( you, examp ) ||
+        !seed->type->seed->climate || seed->type->seed->get_harvest_stage_idx() <= 0 ) {
+        return false;
+    }
+    const crop_water_status status = get_crop_water_status( here, examp, *seed );
+    return status.soil_moisture_mm + status.irrigation_mm < status.daily_need_mm;
+}
+
 int iexamine::rain_water_for_weather( const weather_type_id &weather )
 {
     if( !weather->rains || weather->precip == precip_class::none ) {
@@ -359,6 +479,13 @@ std::string iexamine::plant_water_description( map &here, const tripoint_bub_ms 
         // Defensive sync: make sure displayed water/age matches the authoritative
         // effective growth time before any UI reads it.
         ccb::domains::maps::grow_plant( here,  p );
+        seed = get_seed_at( here, p );
+        if( !seed || !here.furn( p )->plant ) {
+            return std::string();
+        }
+        if( seed->type->seed->climate && seed->type->seed->get_harvest_stage_idx() > 0 ) {
+            return climate_water_description( here, p, *seed );
+        }
         const int current_water = get_plant_water( *seed );
         const int base_consumption = get_seed_water_consumption( *seed );
         const float consumption_mult = get_plant_water_consumption_multiplier( furn );
@@ -485,6 +612,29 @@ int iexamine::get_plant_current_stage_idx_from_effective( map &here, const tripo
     const time_duration effective_time = get_plant_effective_growth_time( *seed,
                                          furn.plant->growth_multiplier, calendar::now( here.world() ) );
     return get_plant_stage_idx_from_effective_time( *seed->type->seed, effective_time );
+}
+
+bool iexamine::can_harvest_edamame( map &here, const tripoint_bub_ms &p )
+{
+    const item *seed = get_seed_at( here, p );
+    if( !seed || !seed->type->seed || !here.furn( p )->plant ||
+        ( seed->typeId() != itype_id( "soybean_seed" ) && seed->typeId() != itype_id( "soybean" ) &&
+          seed->typeId() != itype_id( "dry_soybean" ) ) ) {
+        return false;
+    }
+    const islot_seed &slot = *seed->type->seed;
+    const int mature = slot.get_mature_stage_idx();
+    const int harvest = slot.get_harvest_stage_idx();
+    if( mature <= 0 || harvest <= mature ) {
+        return false;
+    }
+    const auto &thresholds = slot.get_cumulative_stage_thresholds();
+    const time_duration start = thresholds[mature - 1];
+    const time_duration end = thresholds[harvest - 1];
+    const time_duration effective = get_plant_effective_growth_time( *seed,
+                                    here.furn( p )->plant->growth_multiplier,
+                                    calendar::now( here.world() ) );
+    return effective >= start + ( end - start ) * 0.75 && effective < end;
 }
 
 bool iexamine::is_plant_harvestable( map &here, const tripoint_bub_ms &p )

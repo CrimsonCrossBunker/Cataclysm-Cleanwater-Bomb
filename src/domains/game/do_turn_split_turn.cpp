@@ -58,7 +58,9 @@
 #include "domains/systems/timed_event.h"
 #include "domains/systems/translations.h"
 #include "domains/systems/type_id.h"
+#include "domains/vehicles/vehicle.h"
 #include "domains/vehicles/vpart_position.h"
+#include "domains/worldgen/plant_climate.h"
 #include "domains/worldgen/weather.h"
 #include "domains/game/worldfactory.h"
 #include "domains/character/char_bionics_ops.h"
@@ -115,6 +117,101 @@ void simulate_turn_prefix_clock( ccb::sim::WorldRuntime &wr )
         if( hooks == nullptr || hooks->should_advance_calendar( wr ) ) {
             calendar::advance( wr, 1_turns );
         }
+    }
+}
+
+void autosave_on_schedule_or_pressure( ccb::sim::WorldRuntime &wr,
+        const ccb::sim::session::IMpSessionHooks *hooks, map &m )
+{
+    if( calendar::once_every( wr,
+                              1_turns * options_manager::get_option<int>( wr.options(),
+                                      "AUTOSAVE_TURNS" ) ) ) {
+        ccb::domains::game::autosave( wr );
+        return;
+    }
+    if( !calendar::once_every( wr, 1_minutes ) ) {
+        return;
+    }
+    std::size_t resident_capacity = 0;
+    const auto accumulate_capacity = [&]( const map &terrain ) {
+        const std::size_t width = terrain.getmapsize();
+        const std::size_t levels = terrain.supports_zlevels() ? OVERMAP_LAYERS : 1;
+        resident_capacity += width * width * levels;
+    };
+    if( hooks != nullptr && hooks->has_regions( wr ) ) {
+        hooks->visit_resident_maps( wr, m, accumulate_capacity );
+    } else {
+        accumulate_capacity( m );
+    }
+    if( wr.submaps()->submap_count() > 2 * resident_capacity ) {
+        ccb::domains::game::autosave( wr );
+    }
+}
+
+void process_suffix_regions( ccb::sim::WorldRuntime &wr,
+                             const ccb::sim::session::IMpSessionHooks *hooks, map &m,
+                             scent_map &scent, overmapbuffer &omb )
+{
+    hooks->with_simulation_regions( wr, m, [&]( const map_simulation_regions *const regions ) {
+        if( regions == nullptr ) {
+            return;
+        }
+        const auto views = hooks->active_maps( wr, m );
+        for( map &terrain : views ) {
+            if( &terrain != &m ) {
+                const swap_map context( terrain );
+                ccb::domains::maps::build_floor_caches( terrain );
+            }
+        }
+        ccb::domains::maps::vehmove( m, views, *regions );
+        ccb::domains::maps::process_fields( m, scent, *regions );
+        ccb::domains::maps::process_items( m, regions );
+        player_control_registry &controls = *wr.controls();
+        hooks->for_each_active_region( wr, [&]( const ccb::sim::session::ResidentRegionView &region ) {
+            map &terrain = *region.terrain;
+            const swap_map context( terrain );
+            if( const Character *actor = controls.find( player_id( region.player_id ) ).resolve( controls ) ) {
+                const tripoint_bub_ms position = actor->pos_bub( terrain );
+                if( !actor->has_flag( json_flag_NO_SCENT ) ) {
+                    region.scent->set( position, actor->body_state().scent,
+                                       ccb::domains::character::get_type_of_scent( *actor ) );
+                    omb.set_scent( actor->pos_abs_omt(), actor->body_state().scent );
+                }
+                region.scent->update( position, terrain );
+            }
+            ccb::domains::maps::process_fields( terrain, *region.scent, *regions );
+            ccb::domains::maps::process_items( terrain, regions );
+            ccb::domains::maps::build_map_cache( terrain, terrain.get_abs_sub().z(), true );
+        } );
+    } );
+}
+
+static void update_player_vehicle_theft_and_position(
+    map &m, ccb::sim::SimWorld &sw, const bool is_client )
+{
+    const ccb::sim::WorldRuntime *const wr = m.world();
+    // If controlling a vehicle that is owned by someone else
+    if( wr != nullptr && calendar::once_every( *wr, 1_minutes ) &&
+        sw.u.body_state().in_vehicle && sw.u.body_state().controlling_vehicle ) {
+        vehicle *veh = veh_pointer_or_null( m.veh_at( sw.u.pos_bub() ) );
+        if( veh && !veh->handle_potential_theft( sw.u, true ) ) {
+            veh->handle_potential_theft( sw.u, false, false );
+        }
+    }
+
+    // If you're inside a wall or something and haven't been telefragged, let's get you out.
+    // In client MP mode the server is authoritative for position.
+    // Never eject a rider seated in a valid vehicle part just because a sub-tile closed door
+    // or adjacent obstacle shares the same rounded world tile.
+    const optional_vpart_position vp_u = m.veh_at( sw.u.pos_bub() );
+    const bool safely_seated_in_vehicle = sw.u.body_state().in_vehicle && vp_u &&
+                                          vp_u->vehicle().find_passenger_part( sw.u ) >= 0 &&
+                                          m.passable_ter_furn( sw.u.pos_bub() );
+    if( !is_client && !safely_seated_in_vehicle &&
+        ( m.impassable( sw.u.pos_bub() ) &&
+          !ccb::domains::maps::impassable_field_at( m, sw.u.pos_bub() ) ) &&
+        !m.has_flag( ter_furn_flag::TFLAG_CLIMBABLE, sw.u.pos_bub() ) ) {
+        ccb::domains::character::stagger( sw.u );
     }
 }
 
@@ -180,6 +277,101 @@ void simulate_turn_prefix( ccb::sim::WorldRuntime &wr )
 namespace
 {
 
+void autosave_on_schedule_or_pressure( ccb::sim::WorldRuntime &wr,
+        const ccb::sim::session::IMpSessionHooks *hooks, map &m )
+{
+    if( calendar::once_every( wr,
+                              1_turns * options_manager::get_option<int>( wr.options(),
+                                      "AUTOSAVE_TURNS" ) ) ) {
+        ccb::domains::game::autosave( wr );
+        return;
+    }
+    if( !calendar::once_every( wr, 1_minutes ) ) {
+        return;
+    }
+    std::size_t resident_capacity = 0;
+    const auto accumulate_capacity = [&]( const map &terrain ) {
+        const std::size_t width = terrain.getmapsize();
+        const std::size_t levels = terrain.supports_zlevels() ? OVERMAP_LAYERS : 1;
+        resident_capacity += width * width * levels;
+    };
+    if( hooks != nullptr && hooks->has_regions( wr ) ) {
+        hooks->visit_resident_maps( wr, m, accumulate_capacity );
+    } else {
+        accumulate_capacity( m );
+    }
+    if( wr.submaps()->submap_count() > 2 * resident_capacity ) {
+        ccb::domains::game::autosave( wr );
+    }
+}
+
+void process_suffix_regions( ccb::sim::WorldRuntime &wr,
+                             const ccb::sim::session::IMpSessionHooks *hooks, map &m,
+                             scent_map &scent, overmapbuffer &omb )
+{
+    hooks->with_simulation_regions( wr, m, [&]( const map_simulation_regions *const regions ) {
+        if( regions == nullptr ) {
+            return;
+        }
+        const auto views = hooks->active_maps( wr, m );
+        for( map &terrain : views ) {
+            if( &terrain != &m ) {
+                const swap_map context( terrain );
+                ccb::domains::maps::build_floor_caches( terrain );
+            }
+        }
+        ccb::domains::maps::vehmove( m, views, *regions );
+        ccb::domains::maps::process_fields( m, scent, *regions );
+        ccb::domains::maps::process_items( m, regions );
+        player_control_registry &controls = *wr.controls();
+        hooks->for_each_active_region( wr, [&]( const ccb::sim::session::ResidentRegionView &region ) {
+            map &terrain = *region.terrain;
+            const swap_map context( terrain );
+            if( const Character *actor = controls.find( player_id( region.player_id ) ).resolve( controls ) ) {
+                const tripoint_bub_ms position = actor->pos_bub( terrain );
+                if( !actor->has_flag( json_flag_NO_SCENT ) ) {
+                    region.scent->set( position, actor->body_state().scent,
+                                       ccb::domains::character::get_type_of_scent( *actor ) );
+                    omb.set_scent( actor->pos_abs_omt(), actor->body_state().scent );
+                }
+                region.scent->update( position, terrain );
+            }
+            ccb::domains::maps::process_fields( terrain, *region.scent, *regions );
+            ccb::domains::maps::process_items( terrain, regions );
+            ccb::domains::maps::build_map_cache( terrain, terrain.get_abs_sub().z(), true );
+        } );
+    } );
+}
+
+static void update_player_vehicle_theft_and_position(
+    map &m, ccb::sim::SimWorld &sw, const bool is_client )
+{
+    const ccb::sim::WorldRuntime *const wr = m.world();
+    // If controlling a vehicle that is owned by someone else
+    if( wr != nullptr && calendar::once_every( *wr, 1_minutes ) &&
+        sw.u.body_state().in_vehicle && sw.u.body_state().controlling_vehicle ) {
+        vehicle *veh = veh_pointer_or_null( m.veh_at( sw.u.pos_bub() ) );
+        if( veh && !veh->handle_potential_theft( sw.u, true ) ) {
+            veh->handle_potential_theft( sw.u, false, false );
+        }
+    }
+
+    // If you're inside a wall or something and haven't been telefragged, let's get you out.
+    // In client MP mode the server is authoritative for position.
+    // Never eject a rider seated in a valid vehicle part just because a sub-tile closed door
+    // or adjacent obstacle shares the same rounded world tile.
+    const optional_vpart_position vp_u = m.veh_at( sw.u.pos_bub() );
+    const bool safely_seated_in_vehicle = sw.u.body_state().in_vehicle && vp_u &&
+                                          vp_u->vehicle().find_passenger_part( sw.u ) >= 0 &&
+                                          m.passable_ter_furn( sw.u.pos_bub() );
+    if( !is_client && !safely_seated_in_vehicle &&
+        ( m.impassable( sw.u.pos_bub() ) &&
+          !ccb::domains::maps::impassable_field_at( m, sw.u.pos_bub() ) ) &&
+        !m.has_flag( ter_furn_flag::TFLAG_CLIMBABLE, sw.u.pos_bub() ) ) {
+        ccb::domains::character::stagger( sw.u );
+    }
+}
+
 void simulate_turn_prefix_systems( ccb::sim::WorldRuntime &wr )
 {
     CATA_PROFILE_SCOPE();
@@ -216,23 +408,7 @@ void simulate_turn_prefix_systems( ccb::sim::WorldRuntime &wr )
     if( calendar::once_every( wr, 1_days ) && !sw.u.in_sleep_state() ) {
         ccb::domains::character::maybe_gain_insensitivity( sw.u );
     }
-    // If controlling a vehicle that is owned by someone else
-    if( calendar::once_every( wr, 1_minutes ) ) {
-        if( sw.u.body_state().in_vehicle && sw.u.body_state().controlling_vehicle ) {
-            vehicle *veh = veh_pointer_or_null( m.veh_at( sw.u.pos_bub() ) );
-            if( veh && !veh->handle_potential_theft( sw.u, true ) ) {
-                veh->handle_potential_theft( sw.u, false, false );
-            }
-        }
-    }
-
-    // If you're inside a wall or something and haven't been telefragged, let's get you out.
-    // In client MP mode the server is authoritative for position.
-    if( !is_client &&
-        ( m.impassable( sw.u.pos_bub() ) && !ccb::domains::maps::impassable_field_at( m,  sw.u.pos_bub() ) ) &&
-        !m.has_flag( ter_furn_flag::TFLAG_CLIMBABLE, sw.u.pos_bub() ) ) {
-        ccb::domains::character::stagger( sw.u );
-    }
+    update_player_vehicle_theft_and_position( m, sw, is_client );
 
     // If riding a horse - chance to spook
     if( sw.u.is_mounted() ) {
@@ -259,33 +435,14 @@ void simulate_turn_prefix_systems( ccb::sim::WorldRuntime &wr )
     if( !is_client &&
         options_manager::get_option<bool>( wr.options(),  "AUTOSAVE" ) &&
         !sw.u.is_dead_state() ) {
-        if( calendar::once_every( wr,
-                                  1_turns * options_manager::get_option<int>( wr.options(),
-                                          "AUTOSAVE_TURNS" ) ) ) {
-            autosave( wr );
-        } else if( calendar::once_every( wr, 1_minutes ) ) {
-            std::size_t resident_capacity = 0;
-            const auto accumulate_capacity = [&]( const map &terrain ) {
-                const std::size_t width = terrain.getmapsize();
-                const std::size_t levels = terrain.supports_zlevels() ? OVERMAP_LAYERS : 1;
-                resident_capacity += width * width * levels;
-            };
-            if( hooks != nullptr && hooks->has_regions( wr ) ) {
-                hooks->visit_resident_maps( wr, m, accumulate_capacity );
-            } else {
-                accumulate_capacity( m );
-            }
-            if( wr.submaps()->submap_count() > 2 * resident_capacity ) {
-                autosave( wr );
-            }
-        }
+        autosave_on_schedule_or_pressure( wr, hooks, m );
     }
 
     weather.update_weather();
 
     reset_light_level( wr );
-    for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT; z++ ) {
-        ccb::domains::maps::set_lightmap_cache_dirty( m,  z );
+    for( int z = m.min_z(); z <= m.max_z(); z++ ) {
+        ccb::domains::maps::set_lightmap_cache_dirty( m, z );
     }
 
     perhaps_add_random_npc( wr, /* ignore_spawn_timers_and_rates = */ false );
@@ -352,37 +509,7 @@ void simulate_turn_suffix_body( ccb::sim::WorldRuntime &wr )
     ccb::domains::maps::process_falling( m );
     const bool has_regions = hooks != nullptr && hooks->has_regions( wr );
     if( has_regions ) {
-        hooks->with_simulation_regions( wr, m, [&]( const map_simulation_regions *const regions ) {
-            if( regions == nullptr ) {
-                return;
-            }
-            const auto views = hooks->active_maps( wr, m );
-            for( map &terrain : views ) {
-                if( &terrain != &m ) {
-                    const swap_map context( terrain );
-                    ccb::domains::maps::build_floor_caches( terrain );
-                }
-            }
-            ccb::domains::maps::vehmove( m, views, *regions );
-            ccb::domains::maps::process_fields( m, scent, *regions );
-            ccb::domains::maps::process_items( m, regions );
-            player_control_registry &controls = *wr.controls();
-            hooks->for_each_active_region( wr, [&]( const ccb::sim::session::ResidentRegionView &region ) {
-                map &terrain = *region.terrain;
-                const swap_map context( terrain );
-                if( const Character *actor = controls.find( player_id( region.player_id ) ).resolve( controls ) ) {
-                    const tripoint_bub_ms position = actor->pos_bub( terrain );
-                    if( !actor->has_flag( json_flag_NO_SCENT ) ) {
-                        region.scent->set( position, actor->body_state().scent, ccb::domains::character::get_type_of_scent( *(actor) ) );
-                        omb.set_scent( actor->pos_abs_omt(), actor->body_state().scent );
-                    }
-                    region.scent->update( position, terrain );
-                }
-                ccb::domains::maps::process_fields( terrain, *region.scent, *regions );
-                ccb::domains::maps::process_items( terrain, regions );
-                ccb::domains::maps::build_map_cache( terrain, terrain.get_abs_sub().z(), true );
-            } );
-        } );
+        process_suffix_regions( wr, hooks, m, scent, omb );
     } else {
         ccb::domains::maps::vehmove( m );
         ccb::domains::maps::process_fields( m );
@@ -396,7 +523,8 @@ void simulate_turn_suffix_body( ccb::sim::WorldRuntime &wr )
     const int levz = m.get_abs_sub().z();
     // Update vision caches for monsters. If this turns out to be expensive,
     // consider a stripped down cache just for monsters.
-    ccb::domains::maps::build_map_cache( m,  levz, true );
+    ccb::domains::maps::build_map_cache( m, levz, true );
+    wr.weather()->update_room_heat( m, sw.u.pos_bub( m ) );
 
     // Compute zones in original creature order. Optional workers prepare only
     // owned geometry values; no worker reads or mutates a live creature.
@@ -417,10 +545,12 @@ void simulate_turn_suffix_body( ccb::sim::WorldRuntime &wr )
             hooks->visit_resident_maps( wr, m, [&]( map &terrain ) {
                 const swap_map context( terrain );
                 ccb::domains::maps::furniture_terrain_emit_fields( terrain, regions );
+                ccb::domains::maps::process_indoor_crops( terrain, regions );
             } );
         } );
     } else {
         ccb::domains::maps::furniture_terrain_emit_fields( m );
+        ccb::domains::maps::process_indoor_crops( m );
     }
     // required after monsters move and fields emit
     mon_info_update( wr );

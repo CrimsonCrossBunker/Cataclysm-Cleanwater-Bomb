@@ -197,6 +197,7 @@ void write_item_inheritance( native_flex_writer &json, const sol::table &options
         write_item_vitamins( json, *additions, "vitamins" );
         write_item_rot_spawn( json, *additions );
         write_item_variants( json, *additions );
+        write_item_counted_ids( json, *additions, "mod_locations", "valid_mod_locations" );
         if( const auto qualities = additions->get<sol::optional<sol::table>>( "qualities" ) ) {
             write_item_qualities( json, *qualities, "qualities" );
         }
@@ -416,14 +417,7 @@ void write_item_seed( native_flex_writer &json, const sol::table &seed )
     }
     if( const auto climate = seed.get<sol::optional<sol::table>>( "climate" ) ) {
         json.member( "crop_climate" );
-        json.start_object();
-        write_item_fields<double>( json, *climate, {
-            { "base_c", "base_c" }, { "optimum_c", "optimum_c" }, { "min_c", "min_c" },
-            { "max_c", "max_c" }, { "degree_days", "degree_days" },
-            { "water_mm", "water_mm" }, { "water_peak", "water_peak" }
-        } );
-        write_placement_member<int>( json, *climate, "growing_days", "growing_days" );
-        json.end_object();
+        write_static_tile_crop_climate( json, *climate );
     }
 }
 

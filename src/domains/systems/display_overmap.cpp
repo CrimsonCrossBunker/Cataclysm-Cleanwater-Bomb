@@ -24,6 +24,7 @@
 #include "domains/systems/display_split_internal.h"
 #include "domains/movement/move_mode.h"
 #include "domains/creatures/mtype.h"
+#include "domains/worldgen/north_america_elevation.h"
 #include "domains/worldgen/omdata.h"
 #include "domains/worldgen/overmap.h"
 #include "domains/systems/overmapbuffer.h"
@@ -434,8 +435,14 @@ std::string display::colorized_overmap_text( const Character &u, const int width
     return overmap_text;
 }
 
-std::string display::overmap_position_text( const tripoint_abs_omt &loc )
+std::string display::overmap_position_text( const ccb::sim::WorldRuntime *const world,
+        const tripoint_abs_omt &loc, std::optional<double> actual_altitude )
 {
+    if( !loc.is_invalid() && north_america::elevation_active( world ) ) {
+        const double altitude = actual_altitude ? *actual_altitude :
+                                north_america::altitude_at( world, loc );
+        return string_format( _( "(%d, %d, %.1f m)" ), loc.x(), loc.y(), altitude );
+    }
     return loc.to_string();
 }
 

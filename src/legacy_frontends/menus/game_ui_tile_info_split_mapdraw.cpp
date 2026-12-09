@@ -418,6 +418,7 @@ bool map_draw_ui::draw_maptile( const map &here, const catacurses::window &w,
               : curr_ter.symbol( now );
     int memory_sym = sym;
     nc_color tercol = curr_ter.color( now );
+    ccb::internal::game_split::apply_slope_glyph( here, p, sym );
 
     avatar &player_character = get_avatar();
     if( curr_furn->id ) {
@@ -456,8 +457,11 @@ bool map_draw_ui::draw_maptile( const map &here, const catacurses::window &w,
     int veh_part = 0;
     const vehicle *veh = ccb::domains::maps::veh_at_internal( here, p, veh_part );
     if( veh != nullptr ) {
-        const vpart_display vd = ccb::domains::vehicles::interaction::get_display_of_tile(
-                                     *( veh ), veh->part( veh_part ).mount_pos3() );
+        const vpart_display vd = veh->is_subtile()
+                                 ? ccb::domains::vehicles::interaction::get_display_of_world_tile(
+                                     *veh, veh->part( veh_part ).precalc[0] )
+                                 : ccb::domains::vehicles::interaction::get_display_of_tile(
+                                     *veh, veh->part( veh_part ).mount_pos3() );
         sym = vd.symbol_curses;
         tercol = vd.color;
         item_sym.clear();
@@ -481,7 +485,7 @@ bool map_draw_ui::draw_maptile( const map &here, const catacurses::window &w,
 
     tercol = apply_maptile_colors( player_character, param, tercol, hi, curr_maptile.has_graffiti() );
     if( item_sym.empty() && sym == ' ' ) {
-        if( !here.supports_zlevels() || p.z() <= -OVERMAP_DEPTH ||
+        if( !here.supports_zlevels() || p.z() <= here.min_z() ||
             !curr_ter.has_flag( ter_furn_flag::TFLAG_NO_FLOOR ) ) {
             tercol = c_black;
         } else {

@@ -1,4 +1,5 @@
 #include "domains/worldgen/north_america_ecology.h"
+#include "domains/worldgen/north_america_ecology_internal.h"
 
 #include <algorithm>
 #include <array>
@@ -25,28 +26,34 @@
 #include "domains/systems/type_id.h"
 #include "domains/systems/weighted_list.h"
 
+static const ter_str_id ter_t_dirt( "t_dirt" );
+static const ter_str_id ter_t_grass( "t_grass" );
+static const ter_str_id ter_t_grass_long( "t_grass_long" );
+static const ter_str_id ter_t_grass_tall( "t_grass_tall" );
+static const ter_str_id ter_t_tree_blue_oak( "t_tree_blue_oak" );
+static const ter_str_id ter_t_tree_bur_oak( "t_tree_bur_oak" );
+static const ter_str_id ter_t_tree_gumbo_limbo( "t_tree_gumbo_limbo" );
+static const ter_str_id ter_t_tree_montezuma_pine( "t_tree_montezuma_pine" );
+static const ter_str_id ter_t_tree_netleaf_oak( "t_tree_netleaf_oak" );
+static const ter_str_id ter_t_tree_oregon_white_oak( "t_tree_oregon_white_oak" );
+static const ter_str_id ter_t_tree_pacific_madrone( "t_tree_pacific_madrone" );
+static const ter_str_id ter_t_tree_paper_birch( "t_tree_paper_birch" );
+static const ter_str_id ter_t_tree_ponderosa_pine( "t_tree_ponderosa_pine" );
+static const ter_str_id ter_t_tree_shagbark_hickory( "t_tree_shagbark_hickory" );
+static const ter_str_id ter_t_tree_southern_live_oak( "t_tree_southern_live_oak" );
+static const ter_str_id ter_t_tree_spanish_cedar( "t_tree_spanish_cedar" );
+static const ter_str_id ter_t_tree_texas_mesquite( "t_tree_texas_mesquite" );
+static const ter_str_id ter_t_tree_white_spruce( "t_tree_white_spruce" );
+
 namespace north_america
 {
 namespace
 {
 
-struct biome_settings {
-    float forest_adjustment = 0;
-    ter_str_id groundcover;
-    int open_shrub_percent = 0;
-};
-
-struct plant {
-    ter_str_id terrain;
-    int weight = 0;
-    bool shrub = false;
-};
-
-struct ecology_profile {
-    std::string ecoregion;
-    biome_settings biome;
-    std::vector<plant> plants;
-};
+using detail::biome_settings;
+using detail::ecology_profile;
+using detail::habitat_surface;
+using detail::plant;
 
 struct ecology_atlas {
     point origin;
@@ -286,6 +293,20 @@ struct urban_atlas {
             }
             land_use[index] = plan_city( city, centers[index] );
         }
+        static constexpr std::array<point, 8> district_neighbors{{
+                point::north, point::east, point::south, point::west,
+                point::north_east, point::south_east, point::south_west, point::north_west
+            }};
+        for( auto &entry : overmaps ) {
+            for( urban_district &district : entry.second ) {
+                const point grid = divide_xy_round_to_minus_infinity( district.center.raw(), step );
+                for( std::size_t i = 0; i < district_neighbors.size(); ++i ) {
+                    if( !footprints.count( grid + district_neighbors[i] ) ) {
+                        district.open_edges |= 1U << i;
+                    }
+                }
+            }
+        }
     }
 };
 
@@ -360,10 +381,53 @@ const std::array<city_zone_center, 4> &city_zone_centers( std::size_t city_index
     return city_index < zones.size() ? zones[city_index] : empty;
 }
 
-bool in_urban_footprint( point_abs_omt pos )
+bool in_urban_footprint( point_abs_omt pos, int margin )
 {
     const urban_atlas &atlas = get_urban_atlas();
-    return atlas.footprints.count( divide_xy_round_to_minus_infinity( pos.raw(), atlas.step ) ) != 0;
+    const point offset( margin, margin );
+    const point lo = divide_xy_round_to_minus_infinity( pos.raw() - offset, atlas.step );
+    const point hi = divide_xy_round_to_minus_infinity( pos.raw() + offset, atlas.step );
+    for( int y = lo.y; y <= hi.y; ++y ) {
+        for( int x = lo.x; x <= hi.x; ++x ) {
+            if( atlas.footprints.count( point( x, y ) ) ) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+int urban_density( const urban_district &district, point_abs_omt pos )
+{
+    if( !district.open_edges ) {
+        return 100;
+    }
+    const int step = urban_district_size();
+    const point p = pos.raw() - district.center.raw() + point( step / 2, step / 2 );
+    const std::array<int, 4> distance{{ p.y, step - 1 - p.x, step - 1 - p.y, p.x }};
+    constexpr int fringe = 20;
+    int depth = fringe + 5;
+    for( int i = 0; i < 4; ++i ) {
+        const int next = ( i + 1 ) % 4;
+        const bool open = district.open_edges & ( 1U << i );
+        if( open ) {
+            depth = std::min( depth, distance[i] );
+        }
+        if( open && ( district.open_edges & ( 1U << next ) ) ) {
+            // Cut back the square corners where two exposed sides meet.
+            depth = std::min( depth, ( distance[i] + distance[next] - 14 ) * 3 / 4 );
+        }
+        if( district.open_edges & ( 1U << ( i + 4 ) ) ) {
+            depth = std::min( depth, ( distance[i] + distance[next] ) * 3 / 4 );
+        }
+    }
+    // A low-frequency edge varies at neighborhood scale and is continuous at district seams.
+    const auto wave = []( int coordinate, int period ) {
+        const int phase = modulo( coordinate, period );
+        return std::min( phase, period - phase );
+    };
+    const int variation = ( wave( pos.x(), 39 ) + wave( pos.y(), 53 ) ) / 4 - 5;
+    return std::clamp( ( depth + variation - 2 ) * 100 / fringe, 0, 100 );
 }
 
 int population_band( point_abs_omt pos )
@@ -420,10 +484,99 @@ int rural_town_size( point_abs_omt pos )
     return size;
 }
 
+namespace detail
+{
+const ecology_profile *ecology_profile_at( point_abs_omt pos )
+{
+    return profile_at( pos );
+}
+} // namespace detail
+
 std::string ecoregion_code( point_abs_omt pos )
 {
     const ecology_profile *profile = profile_at( pos );
     return profile ? profile->ecoregion : std::string();
+}
+
+ter_id street_tree_at( point_abs_omt pos )
+{
+    const ecology_profile *profile = profile_at( pos );
+    if( !profile ) {
+        return ter_str_id::NULL_ID().id();
+    }
+
+    static const std::unordered_set<ter_str_id> street_species = {
+        ter_t_tree_paper_birch, ter_t_tree_oregon_white_oak,
+        ter_t_tree_blue_oak, ter_t_tree_southern_live_oak,
+        ter_t_tree_bur_oak, ter_t_tree_shagbark_hickory,
+        ter_t_tree_pacific_madrone, ter_t_tree_netleaf_oak,
+        ter_t_tree_texas_mesquite, ter_t_tree_gumbo_limbo,
+        ter_t_tree_spanish_cedar, ter_t_tree_montezuma_pine,
+        ter_t_tree_white_spruce, ter_t_tree_ponderosa_pine
+    };
+    weighted_int_list<ter_id> trees;
+    for( const plant &species : profile->plants ) {
+        if( !species.shrub && species.weight > 0 && street_species.count( species.terrain ) &&
+            species.terrain.is_valid() ) {
+            trees.add( species.terrain.id(), species.weight );
+        }
+    }
+    std::uint32_t hash = static_cast<std::uint32_t>( pos.x() ) * 3619419497U ^
+                         static_cast<std::uint32_t>( pos.y() ) * 19349663U;
+    hash ^= hash >> 16;
+    hash *= 0x7feb352dU;
+    hash ^= hash >> 15;
+    const ter_id *tree = trees.pick( hash );
+    return tree ? *tree : ter_str_id::NULL_ID().id();
+}
+
+void replace_rural_tile_vegetation( map &here, const point_bub_ms &pos,
+                                    const std::string &terrain, bool field,
+                                    bool rural_site, bool keep_eastern_harvests,
+                                    bool sparse_canopy, const ter_id &groundcover,
+                                    const ter_id &null_terrain,
+                                    const weighted_int_list<ter_id> &trees,
+                                    const weighted_int_list<ter_id> &shrubs,
+                                    int open_shrub_percent )
+{
+    static const std::array<ter_id, 4> ground{
+        ter_t_grass.id(), ter_t_grass_long.id(), ter_t_grass_tall.id(), ter_t_dirt.id()
+    };
+    const ter_id original = here.ter( pos );
+    if( original->has_flag( ter_furn_flag::TFLAG_TREE ) ||
+        original->has_flag( ter_furn_flag::TFLAG_YOUNG ) ) {
+        if( ( rural_site && terrain.find( "orchard" ) != std::string::npos ) ||
+            ( keep_eastern_harvests && ccb::sim::random::chance( here.world(), 2 ) ) ) {
+            return;
+        }
+        if( const ter_id *replacement = trees.pick( ccb::sim::random::bits( here.world() ) ) ) {
+            here.ter_set( pos, *replacement );
+        } else if( sparse_canopy && groundcover != null_terrain ) {
+            here.ter_set( pos, groundcover );
+        }
+        return;
+    }
+    if( original->has_flag( ter_furn_flag::TFLAG_SHRUB ) ) {
+        if( keep_eastern_harvests && ccb::sim::random::chance( here.world(), 2 ) ) {
+            return;
+        }
+        if( const ter_id *replacement = shrubs.pick( ccb::sim::random::bits( here.world() ) ) ) {
+            here.ter_set( pos, *replacement );
+        }
+        return;
+    }
+    if( field && !here.has_furn( pos ) &&
+        std::find( ground.begin(), ground.end(), original ) != ground.end() ) {
+        if( ccb::sim::random::ratio( here.world(), open_shrub_percent, 100 ) ) {
+            if( const ter_id *replacement = shrubs.pick( ccb::sim::random::bits( here.world() ) ) ) {
+                here.ter_set( pos, *replacement );
+                return;
+            }
+        }
+        if( groundcover != null_terrain && ccb::sim::random::chance( here.world(), 2 ) ) {
+            here.ter_set( pos, groundcover );
+        }
+    }
 }
 
 void place_native_vegetation( mapgendata &dat )
@@ -431,11 +584,29 @@ void place_native_vegetation( mapgendata &dat )
     if( dat.zlevel() != 0 || !active( dat.m.world() ) ) {
         return;
     }
+    if( detail::draw_habitat_margin_for_tile( dat, habitat_surface::wilderness ) ) {
+        return;
+    }
     const std::string &terrain = dat.terrain_type()->get_type_id().str();
     const bool field = terrain == "field";
     const bool forest = terrain == "forest" || terrain == "forest_thick" ||
                         terrain == "forest_water";
-    if( !field && !forest ) {
+    const bool road = dat.terrain_type()->is_road() && !dat.terrain_type()->is_water() &&
+                      !in_urban_footprint( dat.pos().xy() );
+    const bool natural_feature = terrain == "stream" || terrain == "stream_end" ||
+                                 terrain == "stream_corner" || terrain == "pond_field" ||
+                                 terrain == "cave" || terrain == "cave_rat" ||
+                                 terrain == "c_cave_entrance" || dat.terrain_type()->is_lake_shore();
+    if( road || natural_feature ) {
+        detail::draw_habitat_margin_for_tile( dat,
+                                              road ? habitat_surface::roadside :
+                                              habitat_surface::natural_margin );
+        return;
+    }
+    const bool rural_site = !field && !forest && !dat.terrain_type()->is_water() &&
+                            !dat.terrain_type()->has_flag( oter_flags::bridge ) &&
+                            !in_urban_footprint( dat.pos().xy() );
+    if( !field && !forest && !rural_site ) {
         return;
     }
     const ecology_profile *profile = profile_at( dat.pos().xy() );
@@ -450,49 +621,18 @@ void place_native_vegetation( mapgendata &dat )
             ( p.shrub ? shrubs : trees ).add( p.terrain.id(), p.weight );
         }
     }
-    static const ter_str_id grass( "t_grass" );
-    static const ter_str_id grass_long( "t_grass_long" );
-    static const ter_str_id grass_tall( "t_grass_tall" );
-    static const ter_str_id dirt( "t_dirt" );
-    const std::array<ter_id, 4> ground{ grass.id(), grass_long.id(), grass_tall.id(), dirt.id() };
     const ter_id groundcover = profile->biome.groundcover.id();
     const ter_id null_terrain = ter_str_id::NULL_ID().id();
-    const bool keep_eastern_harvests = profile->ecoregion == "5.3" || profile->ecoregion == "8.1";
+    const bool keep_eastern_harvests = !rural_site &&
+                                       ( profile->ecoregion == "5.3" || profile->ecoregion == "8.1" );
     const bool sparse_canopy = profile->biome.forest_adjustment < -0.30f;
     map &here = dat.m;
     for( int y = 0; y < 2 * SEEY; ++y ) {
         for( int x = 0; x < 2 * SEEX; ++x ) {
-            const point_bub_ms pos( x, y );
-            const ter_id original = here.ter( pos );
-            if( original->has_flag( ter_furn_flag::TFLAG_TREE ) ||
-                original->has_flag( ter_furn_flag::TFLAG_YOUNG ) ) {
-                if( keep_eastern_harvests && ccb::sim::random::chance( here.world(), 2 ) ) {
-                    continue;
-                }
-                if( const ter_id *replacement = trees.pick( ccb::sim::random::bits( here.world() ) ) ) {
-                    here.ter_set( pos, *replacement );
-                } else if( sparse_canopy && groundcover != null_terrain ) {
-                    here.ter_set( pos, groundcover );
-                }
-            } else if( original->has_flag( ter_furn_flag::TFLAG_SHRUB ) ) {
-                if( keep_eastern_harvests && ccb::sim::random::chance( here.world(), 2 ) ) {
-                    continue;
-                }
-                if( const ter_id *replacement = shrubs.pick( ccb::sim::random::bits( here.world() ) ) ) {
-                    here.ter_set( pos, *replacement );
-                }
-            } else if( field && !here.has_furn( pos ) &&
-                       std::find( ground.begin(), ground.end(), original ) != ground.end() ) {
-                if( ccb::sim::random::ratio( here.world(), profile->biome.open_shrub_percent, 100 ) ) {
-                    if( const ter_id *replacement = shrubs.pick( ccb::sim::random::bits( here.world() ) ) ) {
-                        here.ter_set( pos, *replacement );
-                        continue;
-                    }
-                }
-                if( groundcover != null_terrain && ccb::sim::random::chance( here.world(), 2 ) ) {
-                    here.ter_set( pos, groundcover );
-                }
-            }
+            replace_rural_tile_vegetation( here, point_bub_ms( x, y ), terrain, field,
+                                           rural_site, keep_eastern_harvests, sparse_canopy,
+                                           groundcover, null_terrain, trees, shrubs,
+                                           profile->biome.open_shrub_percent );
         }
     }
 }

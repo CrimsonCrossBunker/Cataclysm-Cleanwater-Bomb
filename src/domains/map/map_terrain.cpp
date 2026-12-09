@@ -197,6 +197,29 @@ void ccb::domains::maps::clear_terrain_growth( map &map_self,  const tripoint_bu
 }
 
 
+const graded_surface *map::get_surface_grade( const tripoint_bub_ms &p ) const
+{
+    if( !inbounds( p ) ) {
+        return nullptr;
+    }
+    point_sm_ms offset;
+    const submap *const sm = unsafe_get_submap_at( p, offset );
+    return sm != nullptr ? sm->get_grade( offset ) : nullptr;
+}
+
+
+void map::set_surface_grade( const tripoint_bub_ms &p, graded_surface grade )
+{
+    if( !inbounds( p ) ) {
+        return;
+    }
+    point_sm_ms offset;
+    if( submap *const sm = unsafe_get_submap_at( p, offset ) ) {
+        sm->set_grade( offset, grade );
+    }
+}
+
+
 /*
  * Get the results of harvesting this tile's furniture or terrain
  */
@@ -269,6 +292,73 @@ bool ccb::domains::maps::is_harvestable( const map &map_self,  const tripoint_bu
 }
 
 
+namespace
+{
+template<typename AddWaterFn>
+void update_finite_liquid_on_ter_set( submap *current_submap, const point_sm_ms &l,
+                                       const ter_t &old_t, const ter_t &new_t,
+                                       const ccb::sim::WorldRuntime *world,
+                                       AddWaterFn &&add_water )
+{
+    const bool hidden_finite_source = !new_t.liquid_source_item_id.is_null() &&
+                                      new_t.liquid_source_count != std::make_pair( 0, 0 ) &&
+                                      !new_t.dries_to.is_empty() && !new_t.dries_to.is_null();
+    const bool old_hidden_finite_source = !old_t.liquid_source_item_id.is_null() &&
+                                          old_t.liquid_source_count != std::make_pair( 0, 0 ) &&
+                                          !old_t.dries_to.is_empty() && !old_t.dries_to.is_null();
+    const bool phase_transition = std::find( old_t.phase_targets.begin(), old_t.phase_targets.end(),
+        new_t.id ) != old_t.phase_targets.end();
+    if( old_hidden_finite_source && !hidden_finite_source && !phase_transition ) {
+        // Covering or replacing a finite water surface must not leave hidden
+        // water that can reappear later. Freezing is the exception: ice
+        // keeps the stored amount for the eventual thaw.
+        current_submap->set_finite_liquid( l, 0 );
+    }
+    if( hidden_finite_source ) {
+        // Finite water surfaces keep their amount as hidden map state so the
+        // ground item isn't drawn or picked up independently.
+        cata::colony<item> &items = current_submap->get_items( l );
+        int legacy_charges = 0;
+        for( auto it = items.begin(); it != items.end(); ) {
+            if( it->typeId() == new_t.liquid_source_item_id ) {
+                legacy_charges += std::max( 0, it->charges );
+                it = items.erase( it );
+            } else {
+                ++it;
+            }
+        }
+        if( !current_submap->has_finite_liquid( l ) ) {
+            const int initial = legacy_charges > 0 ?
+                                std::min( legacy_charges, new_t.liquid_source_count.second ) :
+                                ccb::sim::random::range( world, new_t.liquid_source_count.first,
+                                        new_t.liquid_source_count.second );
+            current_submap->set_finite_liquid( l, initial );
+        }
+    } else if( !new_t.liquid_source_item_id.is_null() &&
+               new_t.liquid_source_count != std::make_pair( 0, 0 ) ) {
+        // Only initialize finite liquid when becoming a finite water surface.
+        bool has_liquid = false;
+        cata::colony<item> &items = current_submap->get_items( l );
+        for( auto it = items.begin(); it != items.end(); ) {
+            if( it->typeId() == new_t.liquid_source_item_id && it->charges > 0 ) {
+                has_liquid = true;
+                ++it;
+            } else if( it->typeId() == new_t.liquid_source_item_id ) {
+                it = items.erase( it );
+            } else {
+                ++it;
+            }
+        }
+        if( !has_liquid ) {
+            item water( new_t.liquid_source_item_id, calendar::start_of_cataclysm_for( world ) );
+            water.charges = ccb::sim::random::range( world, new_t.liquid_source_count.first,
+                            new_t.liquid_source_count.second );
+            add_water( std::move( water ) );
+        }
+    }
+}
+} // namespace
+
 /*
  * set terrain via string; this works for -any- terrain id
  */
@@ -328,73 +418,9 @@ bool map::ter_set( const tripoint_bub_ms &p, const ter_id &new_terrain, bool avo
         ccb::domains::maps::support_dirty( *this,  p );
     }
 
-    const bool hidden_finite_source = !new_t.liquid_source_item_id.is_null() &&
-                                      new_t.liquid_source_count != std::make_pair( 0, 0 ) &&
-                                      !new_t.dries_to.is_empty() && !new_t.dries_to.is_null();
-    const bool old_hidden_finite_source = !old_t.liquid_source_item_id.is_null() &&
-                                          old_t.liquid_source_count != std::make_pair( 0, 0 ) &&
-                                          !old_t.dries_to.is_empty() && !old_t.dries_to.is_null();
-    const bool phase_transition = std::find( old_t.phase_targets.begin(), old_t.phase_targets.end(),
-        new_terrain.id() ) != old_t.phase_targets.end();
-    if( old_hidden_finite_source && !hidden_finite_source && !phase_transition ) {
-        // Covering or replacing a finite water surface must not leave hidden
-        // water that can reappear later.  Freezing is the exception: ice
-        // keeps the stored amount for the eventual thaw.
-        current_submap->set_finite_liquid( l, 0 );
-    }
-    if( hidden_finite_source ) {
-        // Finite water surfaces keep their amount as hidden map state.  A
-        // normal ground item would be drawn over the terrain and could be
-        // picked up independently of the connected body of water.
-        cata::colony<item> &items = current_submap->get_items( l );
-        int legacy_charges = 0;
-        for( auto it = items.begin(); it != items.end(); ) {
-            if( it->typeId() == new_t.liquid_source_item_id ) {
-                legacy_charges += std::max( 0, it->charges );
-                it = items.erase( it );
-            } else {
-                ++it;
-            }
-        }
-        if( !current_submap->has_finite_liquid( l ) ) {
-            const int initial = legacy_charges > 0 ?
-                                std::min( legacy_charges, new_t.liquid_source_count.second ) :
-                                ccb::sim::random::range( world(), new_t.liquid_source_count.first,
-                                        new_t.liquid_source_count.second );
-            current_submap->set_finite_liquid( l, initial );
-        }
-    } else if( !new_t.liquid_source_item_id.is_null() &&
-               new_t.liquid_source_count != std::make_pair( 0, 0 ) ) {
-        // Only initialize the finite liquid when this tile actually becomes a
-        // finite water surface.  Re-setting the same terrain (or thawing back
-        // to it) must not refill the tile, otherwise partially drained water
-        // would be topped up.  Leftover empty liquid items (charges == 0, e.g.
-        // from a tile that dried out) are dropped here so that re-flooding
-        // starts from a clean item stack.
-        bool has_liquid = false;
-        cata::colony<item> &items = current_submap->get_items( l );
-        for( auto it = items.begin(); it != items.end(); ) {
-            if( it->typeId() == new_t.liquid_source_item_id ) {
-                if( it->charges > 0 ) {
-                    has_liquid = true;
-                    ++it;
-                } else {
-                    it = items.erase( it );
-                }
-            } else {
-                ++it;
-            }
-        }
-        if( !has_liquid ) {
-            item water( new_t.liquid_source_item_id, calendar::start_of_cataclysm_for( world() ) );
-            water.charges = ccb::sim::random::range( world(), new_t.liquid_source_count.first,
-                            new_t.liquid_source_count.second );
-            // A terrain's own configured finite liquid must actually exist on the tile.
-            // Bypass the generic rule that rejects liquid items on SWIMMABLE tiles,
-            // otherwise finite water on water surfaces could never be generated.
-            add_item_impl( p, std::move( water ), 1, true );
-        }
-    }
+    update_finite_liquid_on_ter_set(
+        current_submap, l, old_t, new_t, world(),
+        [&]( item water ) { add_item_impl( p, std::move( water ), 1, true ); } );
 
     if( Character *const player_character = world() != nullptr ? world()->primary_avatar() : nullptr ) {
         if( player_character->sees( *this, p ) ) {

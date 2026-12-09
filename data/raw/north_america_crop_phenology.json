@@ -1,0 +1,17 @@
+{
+  "sources": [
+    "https://ipad.fas.usda.gov/cropexplorer/Definitions/cssw.htm",
+    "https://www.ars.usda.gov/ARSUserFiles/20200500/Ottman%20et%20al.%20AgonJ2013.pdf",
+    "https://wpcdn.web.wsu.edu/wp-extension/uploads/sites/2056/2023/05/Growign-Wheat-in-Western-Washington.pdf",
+    "https://www.dpi.nsw.gov.au/__data/assets/pdf_file/0004/516181/Procrop-canola-growth-and-development.pdf"
+  ],
+  "notes": [
+    "These are representative local-cultivar model coefficients, not measured station or weather observations.",
+    "Rows are [regional climate station ID, photoperiod sensitivity]. Explicit regional crop settings take precedence.",
+    "Missing regional values use the three closest same-crop reference points in geographic and coldest/warmest monthly temperature space. Spring crops do not borrow winter-crop coefficients."
+  ],
+  "photoperiod_reference_points": {
+    "seed_red_winter_wheat": [ [ "seattle", 0.95 ], [ "wichita", 0.45 ], [ "raleigh", 0.3 ], [ "albany", 0.6 ], [ "sacramento", 0.35 ] ],
+    "seed_canola_winter": [ [ "seattle", 0.8 ], [ "wichita", 0.45 ], [ "raleigh", 0.35 ], [ "albany", 0.6 ] ]
+  }
+}

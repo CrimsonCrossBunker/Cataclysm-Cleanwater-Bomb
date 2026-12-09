@@ -170,6 +170,7 @@ void write_static_tile_drops( native_flex_writer &json, const sol::table &option
 void write_static_tile_bash( native_flex_writer &json, const sol::table &options );
 void write_static_field_type( native_flex_writer &json, const sol::table &options );
 void write_static_tile_workbench( native_flex_writer &json, const sol::table &options );
+void write_static_tile_crop_climate( native_flex_writer &json, const sol::table &options );
 void write_static_tile_terrain( native_flex_writer &json, const sol::table &options );
 void write_static_tile_furniture( native_flex_writer &json, const sol::table &options );
 void write_static_trap( native_flex_writer &json, const sol::table &options );

@@ -404,6 +404,33 @@ void debug_menu_game_state()
     g->disp_NPCs();
 }
 
+static void board_spawned_vehicle( map &here, vehicle &veh, const tripoint_bub_ms &dest,
+                                   Character &who )
+{
+    ccb::domains::vehicles::unlock( veh );
+    if( here.veh_at( dest ).part_with_feature( VPFLAG_BOARDABLE, true ) ) {
+        ccb::domains::maps::board_vehicle( here, dest, &who );
+        return;
+    }
+    int board_part = -1;
+    for( const vpart_reference &vp : veh.get_avail_parts( "CONTROLS" ) ) {
+        const int idx = veh.part_with_feature( vp.mount_pos3(), VPFLAG_BOARDABLE, true );
+        if( idx >= 0 ) {
+            board_part = idx;
+            break;
+        }
+    }
+    if( board_part < 0 ) {
+        for( const vpart_reference &vp : veh.get_avail_parts( "BOARDABLE" ) ) {
+            board_part = vp.part_index();
+            break;
+        }
+    }
+    if( board_part >= 0 ) {
+        ccb::domains::maps::board_vehicle_part( here, veh, board_part, &who );
+    }
+}
+
 void debug_menu_spawn_vehicle()
 {
     avatar &player_character = get_avatar();
@@ -447,7 +474,7 @@ void debug_menu_spawn_vehicle()
                                    selected_opt, dest, -90_degrees, 100, static_cast<veh_spawn_status>( veh_cond_menu.ret - 1 ), true,
                                    true );
                 if( veh != nullptr ) {
-                    ccb::domains::maps::board_vehicle( here,  dest, &player_character );
+                    board_spawned_vehicle( here, *veh, dest, player_character );
                 }
             }
         }

@@ -216,7 +216,7 @@ std::vector<tripoint_bub_ms> ccb::domains::maps::reachable_item_points( const ma
 bool map::clear_path( const tripoint_bub_ms &f, const tripoint_bub_ms &t, const int range,
                       const int cost_min, const int cost_max ) const
 {
-    if( std::abs( f.z() - t.z() ) > fov_3d_z_range ) {
+    if( std::abs( f.z() - t.z() ) > z_range() ) {
         return false;
     }
 
@@ -368,7 +368,7 @@ pathfinding_cache::pathfinding_cache()
 
 pathfinding_cache &map::get_pathfinding_cache( int zlev ) const
 {
-    std::unique_ptr<pathfinding_cache> &slot = cache_state_.pathfinding_caches[zlev + OVERMAP_DEPTH];
+    std::unique_ptr<pathfinding_cache> &slot = cache_state_.pathfinding_caches[layer_for_z( zlev )];
     if( !slot ) {
         slot = std::make_unique<pathfinding_cache>();
     }
@@ -381,7 +381,7 @@ void map::set_pathfinding_cache_dirty( const int zlev )
     if( inbounds_z( zlev ) ) {
         ++cache_state_.pathfinding_cache_revision_;
         if( std::unique_ptr<pathfinding_cache> &slot =
-                cache_state_.pathfinding_caches[zlev + OVERMAP_DEPTH] ) {
+                cache_state_.pathfinding_caches[layer_for_z( zlev )] ) {
             slot->dirty = true;
         }
     }
@@ -393,7 +393,7 @@ void map::set_pathfinding_cache_dirty( const tripoint_bub_ms &p )
     if( inbounds( p ) ) {
         ++cache_state_.pathfinding_cache_revision_;
         if( std::unique_ptr<pathfinding_cache> &slot =
-                cache_state_.pathfinding_caches[p.z() + OVERMAP_DEPTH] ) {
+                cache_state_.pathfinding_caches[layer_for_z( p.z() )] ) {
             slot->dirty_points.insert( p.xy() );
         }
     }

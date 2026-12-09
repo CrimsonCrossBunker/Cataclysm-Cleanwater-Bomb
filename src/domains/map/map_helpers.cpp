@@ -362,9 +362,9 @@ void ccb::domains::maps::update_map_memory( map &map_self, Character &you )
                              ( you_pos.y() % SEEY ) + ( MAPSIZE - 1 ) * SEEY );
     const int lowest_vis_z = cross_level_memory ?
                              std::max( std::min( z, ccb::domains::maps::observer_position( here, you ).z() -
-                                       ccb::domains::maps::observer_z_range( here, you ) ), -OVERMAP_DEPTH ) :
+                                       ccb::domains::maps::observer_z_range( here, you ) ), here.min_z() ) :
                              z;
-    const int highest_mem_z = cross_level_memory ? OVERMAP_HEIGHT : z;
+    const int highest_mem_z = cross_level_memory ? here.max_z() : z;
     const int memory_region_z = cross_level_memory ? 0 : z;
 
     ccb::domains::character::prepare_map_memory_region(

@@ -158,7 +158,7 @@ ccb.content.define_item {
 ccb.content.define_item {
     id = "tsow_humus",
     category = "spare_parts",
-    name = ccb.content.plural_text("Humus", "Humuss"),
+    name = ccb.content.plural_text("Humus", "Humus"),
     description = ccb.content.text("A rich organic humus made by mixing earthworms, soil, and straw piles, ideal for making fertile soil."),
     mass = "250 g",
     volume = "250 ml",

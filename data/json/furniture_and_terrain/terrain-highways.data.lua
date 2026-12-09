@@ -60,3 +60,14 @@ ccb.content.define_terrain {
         drops = { { item = "rock", count = { 4, 20 } }, { item = "rebar", count = { 10, 20 } } },
     },
 }
+
+ccb.content.define_terrain {
+    id = "t_atlas_bridge_white",
+    copy_from = "t_pavement_hw_air",
+    name = ccb.content.text("bridge lane marking"),
+    description = ccb.content.text("White paint marking a lane on a concrete bridge deck."),
+    looks_like = "t_atlas_pavement_white",
+    connect_groups = { "PAVEMENT", "PAVEMENT_ZEBRA" },
+    connects_to = "PAVEMENT_ZEBRA",
+    color = "white",
+}

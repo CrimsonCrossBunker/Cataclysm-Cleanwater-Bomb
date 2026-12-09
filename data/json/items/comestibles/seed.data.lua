@@ -62,6 +62,7 @@ ccb.content.define_item {
             water_mm = 550,
             growing_days = 120,
             water_peak = 0.7,
+            root_zone_water_mm = 120,
         },
         growth_stages = {
             { stage = "GROWTH_SEED", duration = "30 days" },
@@ -95,6 +96,7 @@ ccb.content.define_item {
             water_mm = 330,
             growing_days = 75,
             water_peak = 0.65,
+            root_zone_water_mm = 100,
         },
         growth_stages = {
             { stage = "GROWTH_SEED", duration = "23 days" },
@@ -128,6 +130,7 @@ ccb.content.define_item {
             water_mm = 280,
             growing_days = 68,
             water_peak = 0.65,
+            root_zone_water_mm = 50,
         },
         growth_stages = {
             { stage = "GROWTH_SEED", duration = "23 days" },
@@ -161,6 +164,7 @@ ccb.content.define_item {
             water_mm = 380,
             growing_days = 100,
             water_peak = 0.7,
+            root_zone_water_mm = 20,
         },
         growth_stages = {
             { stage = "GROWTH_SEED", duration = "23 days" },
@@ -293,6 +297,7 @@ ccb.content.define_item {
             water_mm = 290,
             growing_days = 67,
             water_peak = 0.65,
+            root_zone_water_mm = 100,
         },
         growth_stages = {
             { stage = "GROWTH_SEED", duration = "23 days" },
@@ -326,6 +331,7 @@ ccb.content.define_item {
             water_mm = 235,
             growing_days = 51,
             water_peak = 0.65,
+            root_zone_water_mm = 30,
         },
         growth_stages = {
             { stage = "GROWTH_SEED", duration = "23 days" },
@@ -359,6 +365,7 @@ ccb.content.define_item {
             water_mm = 470,
             growing_days = 105,
             water_peak = 0.55,
+            root_zone_water_mm = 180,
         },
         growth_stages = {
             { stage = "GROWTH_SEED", duration = "23 days" },
@@ -424,6 +431,7 @@ ccb.content.define_item {
             water_mm = 490,
             growing_days = 105,
             water_peak = 0.6,
+            root_zone_water_mm = 80,
         },
         growth_stages = {
             { stage = "GROWTH_SEED", duration = "23 days" },
@@ -457,6 +465,7 @@ ccb.content.define_item {
             water_mm = 460,
             growing_days = 90,
             water_peak = 0.65,
+            root_zone_water_mm = 140,
         },
         growth_stages = {
             { stage = "GROWTH_SEED", duration = "18 days" },
@@ -492,6 +501,7 @@ ccb.content.define_item {
             water_mm = 620,
             growing_days = 140,
             water_peak = 0.65,
+            root_zone_water_mm = 120,
         },
         growth_stages = {
             { stage = "GROWTH_SEED", duration = "23 days" },
@@ -525,6 +535,7 @@ ccb.content.define_item {
             water_mm = 150,
             growing_days = 48,
             water_peak = 0.55,
+            root_zone_water_mm = 50,
         },
         growth_stages = {
             { stage = "GROWTH_SEED", duration = "22 days" },
@@ -560,6 +571,7 @@ ccb.content.define_item {
             water_mm = 420,
             growing_days = 95,
             water_peak = 0.65,
+            root_zone_water_mm = 80,
         },
         growth_stages = {
             { stage = "GROWTH_SEED", duration = "22 days" },
@@ -594,6 +606,7 @@ ccb.content.define_item {
             water_mm = 115,
             growing_days = 31,
             water_peak = 0.55,
+            root_zone_water_mm = 50,
         },
         growth_stages = {
             { stage = "GROWTH_SEED", duration = "9 days" },
@@ -629,6 +642,7 @@ ccb.content.define_item {
             water_mm = 510,
             growing_days = 88,
             water_peak = 0.68,
+            root_zone_water_mm = 120,
         },
         growth_stages = {
             { stage = "GROWTH_SEED", duration = "17 days" },
@@ -664,6 +678,7 @@ ccb.content.define_item {
             water_mm = 770,
             growing_days = 160,
             water_peak = 0.65,
+            root_zone_water_mm = 160,
         },
         growth_stages = {
             { stage = "GROWTH_SEED", duration = "33 days" },
@@ -698,6 +713,7 @@ ccb.content.define_item {
             water_mm = 340,
             growing_days = 69,
             water_peak = 0.7,
+            root_zone_water_mm = 60,
         },
         growth_stages = {
             { stage = "GROWTH_SEED", duration = "19 days" },
@@ -732,6 +748,7 @@ ccb.content.define_item {
             water_mm = 300,
             growing_days = 55,
             water_peak = 0.62,
+            root_zone_water_mm = 100,
         },
         growth_stages = {
             { stage = "GROWTH_SEED", duration = "12 days" },
@@ -765,6 +782,7 @@ ccb.content.define_item {
             water_mm = 440,
             growing_days = 108,
             water_peak = 0.7,
+            root_zone_water_mm = 50,
         },
         growth_stages = {
             { stage = "GROWTH_SEED", duration = "17 days" },
@@ -798,6 +816,7 @@ ccb.content.define_item {
             water_mm = 360,
             growing_days = 112,
             water_peak = 0.7,
+            root_zone_water_mm = 50,
         },
         growth_stages = {
             { stage = "GROWTH_SEED", duration = "17 days" },
@@ -1057,6 +1076,16 @@ ccb.content.define_item {
             { stage = "GROWTH_HARVEST", duration = "22 days" },
             { stage = "GROWTH_OVERGROWN", duration = "1 hour" },
         },
+        climate = {
+            base_c = 5,
+            optimum_c = 23,
+            min_c = -5,
+            max_c = 35,
+            degree_days = 720,
+            water_mm = 300,
+            growing_days = 80,
+            water_peak = 0.6,
+        },
     },
     comestible = {},
 }
@@ -1115,6 +1144,7 @@ ccb.content.define_item {
             water_mm = 350,
             growing_days = 82,
             water_peak = 0.7,
+            root_zone_water_mm = 90,
         },
         growth_stages = {
             { stage = "GROWTH_SEED", duration = "17 days" },
@@ -1150,6 +1180,7 @@ ccb.content.define_item {
             water_mm = 520,
             growing_days = 87,
             water_peak = 0.62,
+            root_zone_water_mm = 120,
         },
         growth_stages = {
             { stage = "GROWTH_SEED", duration = "20 days" },
@@ -1186,6 +1217,7 @@ ccb.content.define_item {
             water_mm = 500,
             growing_days = 95,
             water_peak = 0.67,
+            root_zone_water_mm = 90,
         },
         growth_stages = {
             { stage = "GROWTH_SEED", duration = "17 days" },
@@ -1219,6 +1251,7 @@ ccb.content.define_item {
             water_mm = 350,
             growing_days = 64,
             water_peak = 0.65,
+            root_zone_water_mm = 120,
         },
         growth_stages = {
             { stage = "GROWTH_SEED", duration = "15 days" },
@@ -1252,6 +1285,7 @@ ccb.content.define_item {
             water_mm = 300,
             growing_days = 61,
             water_peak = 0.65,
+            root_zone_water_mm = 120,
         },
         growth_stages = {
             { stage = "GROWTH_SEED", duration = "15 days" },
@@ -1290,6 +1324,7 @@ ccb.content.define_item {
             water_mm = 540,
             growing_days = 100,
             water_peak = 0.7,
+            root_zone_water_mm = 60,
         },
         growth_stages = {
             { stage = "GROWTH_SEED", duration = "24 days" },
@@ -1398,6 +1433,16 @@ ccb.content.define_item {
             { stage = "GROWTH_HARVEST", duration = "22 days" },
             { stage = "GROWTH_OVERGROWN", duration = "1 hour" },
         },
+        climate = {
+            base_c = 1,
+            optimum_c = 20,
+            min_c = -8,
+            max_c = 38,
+            degree_days = 500,
+            water_mm = 320,
+            growing_days = 75,
+            water_peak = 0.55,
+        },
     },
     comestible = {},
 }
@@ -1425,6 +1470,16 @@ ccb.content.define_item {
             { stage = "GROWTH_MATURE", duration = "23 days" },
             { stage = "GROWTH_HARVEST", duration = "22 days" },
             { stage = "GROWTH_OVERGROWN", duration = "1 hour" },
+        },
+        climate = {
+            base_c = 1,
+            optimum_c = 22,
+            min_c = -10,
+            max_c = 40,
+            degree_days = 520,
+            water_mm = 300,
+            growing_days = 75,
+            water_peak = 0.55,
         },
     },
     comestible = {
@@ -1463,6 +1518,7 @@ ccb.content.define_item {
             water_mm = 350,
             growing_days = 63,
             water_peak = 0.68,
+            root_zone_water_mm = 80,
         },
         growth_stages = {
             { stage = "GROWTH_SEED", duration = "23 days" },
@@ -1486,7 +1542,7 @@ ccb.content.define_item {
     subtype_order = { "seed", "milling", "comestible" },
     seed = {
         plant_name = ccb.content.text("soybean"),
-        fruit = "raw_edamame",
+        fruit = "soybean_pod",
         drop_seeds = false,
         byproducts = { "withered" },
         climate = {
@@ -1498,6 +1554,8 @@ ccb.content.define_item {
             water_mm = 560,
             growing_days = 126,
             water_peak = 0.68,
+            root_zone_water_mm = 120,
+            harvest_yield_g_per_m2 = 510,
         },
         growth_stages = {
             { stage = "GROWTH_SEED", duration = "23 days" },
@@ -1533,6 +1591,7 @@ ccb.content.define_item {
             water_mm = 365,
             growing_days = 104,
             water_peak = 0.68,
+            root_zone_water_mm = 80,
         },
         growth_stages = {
             { stage = "GROWTH_SEED", duration = "23 days" },
@@ -1600,6 +1659,7 @@ ccb.content.define_item {
             water_mm = 480,
             growing_days = 90,
             water_peak = 0.68,
+            root_zone_water_mm = 140,
         },
         growth_stages = {
             { stage = "GROWTH_SEED", duration = "23 days" },
@@ -1633,6 +1693,7 @@ ccb.content.define_item {
             water_mm = 440,
             growing_days = 83,
             water_peak = 0.68,
+            root_zone_water_mm = 140,
         },
         growth_stages = {
             { stage = "GROWTH_SEED", duration = "23 days" },
@@ -1670,6 +1731,7 @@ ccb.content.define_item {
             water_mm = 430,
             growing_days = 101,
             water_peak = 0.65,
+            root_zone_water_mm = 150,
         },
         growth_stages = {
             { stage = "GROWTH_SEED", duration = "23 days" },
@@ -1708,6 +1770,7 @@ ccb.content.define_item {
             water_mm = 430,
             growing_days = 102,
             water_peak = 0.62,
+            root_zone_water_mm = 140,
         },
         growth_stages = {
             { stage = "GROWTH_SEED", duration = "23 days" },
@@ -1844,6 +1907,7 @@ ccb.content.define_item {
             water_mm = 175,
             growing_days = 44,
             water_peak = 0.52,
+            root_zone_water_mm = 50,
         },
         growth_stages = {
             { stage = "GROWTH_SEED", duration = "13 days" },
@@ -1877,6 +1941,7 @@ ccb.content.define_item {
             water_mm = 300,
             growing_days = 75,
             water_peak = 0.63,
+            root_zone_water_mm = 30,
         },
         growth_stages = {
             { stage = "GROWTH_SEED", duration = "23 days" },
@@ -1909,6 +1974,16 @@ ccb.content.define_item {
             { stage = "GROWTH_HARVEST", duration = "22 days" },
             { stage = "GROWTH_OVERGROWN", duration = "1 hour" },
         },
+        climate = {
+            base_c = 4,
+            optimum_c = 21,
+            min_c = -5,
+            max_c = 34,
+            degree_days = 580,
+            water_mm = 260,
+            growing_days = 70,
+            water_peak = 0.58,
+        },
     },
     comestible = {},
 }
@@ -1932,6 +2007,17 @@ ccb.content.define_item {
             { stage = "GROWTH_MATURE", duration = "23 days" },
             { stage = "GROWTH_HARVEST", duration = "22 days" },
             { stage = "GROWTH_OVERGROWN", duration = "1 hour" },
+        },
+        climate = {
+            base_c = 4,
+            optimum_c = 21,
+            min_c = -5,
+            max_c = 33,
+            degree_days = 620,
+            water_mm = 300,
+            growing_days = 76,
+            water_peak = 0.62,
+            root_zone_water_mm = 50,
         },
     },
     comestible = {},
@@ -2357,6 +2443,7 @@ ccb.content.define_item {
             water_mm = 300,
             growing_days = 68,
             water_peak = 0.55,
+            root_zone_water_mm = 50,
         },
         growth_stages = {
             { stage = "GROWTH_SEED", duration = "23 days" },
@@ -2386,6 +2473,16 @@ ccb.content.define_item {
             { stage = "GROWTH_HARVEST", duration = "22 days" },
             { stage = "GROWTH_OVERGROWN", duration = "1 hour" },
         },
+        climate = {
+            base_c = 2,
+            optimum_c = 16,
+            min_c = -2,
+            max_c = 28,
+            degree_days = 420,
+            water_mm = 360,
+            growing_days = 65,
+            water_peak = 0.55,
+        },
     },
     comestible = {},
 }
@@ -2407,6 +2504,16 @@ ccb.content.define_item {
             { stage = "GROWTH_MATURE", duration = "23 days" },
             { stage = "GROWTH_HARVEST", duration = "22 days" },
             { stage = "GROWTH_OVERGROWN", duration = "1 hour" },
+        },
+        climate = {
+            base_c = 2,
+            optimum_c = 17,
+            min_c = -3,
+            max_c = 28,
+            degree_days = 460,
+            water_mm = 360,
+            growing_days = 70,
+            water_peak = 0.6,
         },
     },
     comestible = {},
@@ -2468,6 +2575,7 @@ ccb.content.define_item {
             water_mm = 590,
             growing_days = 110,
             water_peak = 0.63,
+            root_zone_water_mm = 50,
         },
         growth_stages = {
             { stage = "GROWTH_SEED", duration = "33 days" },
@@ -2501,6 +2609,7 @@ ccb.content.define_item {
             water_mm = 480,
             growing_days = 91,
             water_peak = 0.62,
+            root_zone_water_mm = 140,
         },
         growth_stages = {
             { stage = "GROWTH_SEED", duration = "17 days" },
@@ -2535,6 +2644,7 @@ ccb.content.define_item {
             water_mm = 360,
             growing_days = 112,
             water_peak = 0.7,
+            root_zone_water_mm = 50,
         },
         growth_stages = {
             { stage = "GROWTH_SEED", duration = "17 days" },
@@ -2569,6 +2679,7 @@ ccb.content.define_item {
             water_mm = 480,
             growing_days = 109,
             water_peak = 0.7,
+            root_zone_water_mm = 140,
         },
         growth_stages = {
             { stage = "GROWTH_SEED", duration = "30 days" },
@@ -2588,33 +2699,37 @@ ccb.content.define_item {
     id = "seed_red_winter_wheat",
     copy_from = "seed_wheat",
     name = ccb.content.plural_text("red winter wheat seeds", "red winter wheat seeds"),
-    description = ccb.content.text("A pile of dry wheatberries, designated for planting.  This variety is meant to grow over winter, ready for harvest in the Spring."),
+    description = ccb.content.text("Fall-sown wheatberries.  The seedlings need a period of cold weather before they can form grain, usually ripening in late spring or summer."),
     subtype_order = { "seed", "milling", "comestible" },
     seed = {
         plant_name = ccb.content.text("red winter wheat"),
         fruit = "red_winter_wheat_stalks",
         drop_seeds = false,
-        growth_temperature = "-23 C",
+        growth_temperature = "5 C",
         climate = {
-            base_c = 4.4,
-            optimum_c = 21,
-            min_c = -13,
-            max_c = 34,
-            degree_days = 1080,
-            water_mm = 480,
-            growing_days = 120,
+            base_c = 0,
+            optimum_c = 26,
+            min_c = -10,
+            max_c = 39,
+            degree_days = 1700,
+            water_mm = 460,
+            growing_days = 112,
             water_peak = 0.7,
+            root_zone_water_mm = 190,
+            vernalization_days = 26,
+            photoperiod_sensitivity = 0.45,
         },
         growth_stages = {
-            { stage = "GROWTH_SEED", duration = "5 days" },
-            { stage = "GROWTH_SEEDLING", duration = "15 days" },
-            { stage = "GROWTH_MATURE", duration = "90 days" },
-            { stage = "GROWTH_HARVEST", duration = "10 days" },
+            { stage = "GROWTH_SEED", duration = "10 days" },
+            { stage = "GROWTH_SEEDLING", duration = "52 days" },
+            { stage = "GROWTH_MATURE", duration = "50 days" },
+            { stage = "GROWTH_HARVEST", duration = "21 days" },
             { stage = "GROWTH_OVERGROWN", duration = "1 hour" },
         },
     },
     milling = { result = "null", recipe = "" },
     comestible = {},
+    looks_like = "seed_wheat",
 }
 
 -- 4 per cup
@@ -2793,6 +2908,7 @@ ccb.content.define_item {
             water_mm = 520,
             growing_days = 111,
             water_peak = 0.66,
+            root_zone_water_mm = 160,
         },
         growth_stages = {
             { stage = "GROWTH_SEED", duration = "23 days" },
@@ -2825,6 +2941,7 @@ ccb.content.define_item {
             water_mm = 390,
             growing_days = 104,
             water_peak = 0.7,
+            root_zone_water_mm = 60,
         },
         growth_stages = {
             { stage = "GROWTH_SEED", duration = "23 days" },
@@ -2861,6 +2978,7 @@ ccb.content.define_item {
             water_mm = 210,
             growing_days = 55,
             water_peak = 0.59,
+            root_zone_water_mm = 100,
         },
         growth_stages = {
             { stage = "GROWTH_SEED", duration = "23 days" },
@@ -2896,6 +3014,7 @@ ccb.content.define_item {
             water_mm = 480,
             growing_days = 92,
             water_peak = 0.67,
+            root_zone_water_mm = 90,
         },
         growth_stages = {
             { stage = "GROWTH_SEED", duration = "18 days" },
@@ -2930,6 +3049,7 @@ ccb.content.define_item {
             water_mm = 430,
             growing_days = 97,
             water_peak = 0.65,
+            root_zone_water_mm = 70,
         },
         growth_stages = {
             { stage = "GROWTH_SEED", duration = "15 days" },
@@ -2964,6 +3084,7 @@ ccb.content.define_item {
             water_mm = 480,
             growing_days = 99,
             water_peak = 0.68,
+            root_zone_water_mm = 120,
         },
         growth_stages = {
             { stage = "GROWTH_SEED", duration = "15 days" },
@@ -2998,6 +3119,7 @@ ccb.content.define_item {
             water_mm = 380,
             growing_days = 83,
             water_peak = 0.68,
+            root_zone_water_mm = 60,
         },
         growth_stages = {
             { stage = "GROWTH_SEED", duration = "15 days" },
@@ -3031,6 +3153,7 @@ ccb.content.define_item {
             water_mm = 440,
             growing_days = 106,
             water_peak = 0.68,
+            root_zone_water_mm = 90,
         },
         growth_stages = {
             { stage = "GROWTH_SEED", duration = "20 days" },
@@ -3065,6 +3188,7 @@ ccb.content.define_item {
             water_mm = 350,
             growing_days = 86,
             water_peak = 0.64,
+            root_zone_water_mm = 180,
         },
         growth_stages = {
             { stage = "GROWTH_SEED", duration = "30 days" },
@@ -3099,6 +3223,7 @@ ccb.content.define_item {
             water_mm = 410,
             growing_days = 105,
             water_peak = 0.7,
+            root_zone_water_mm = 60,
         },
         growth_stages = {
             { stage = "GROWTH_SEED", duration = "20 days" },
@@ -3133,6 +3258,7 @@ ccb.content.define_item {
             water_mm = 260,
             growing_days = 60,
             water_peak = 0.55,
+            root_zone_water_mm = 60,
         },
         growth_stages = {
             { stage = "GROWTH_SEED", duration = "15 days" },
@@ -3167,6 +3293,7 @@ ccb.content.define_item {
             water_mm = 320,
             growing_days = 63,
             water_peak = 0.7,
+            root_zone_water_mm = 100,
         },
         growth_stages = {
             { stage = "GROWTH_SEED", duration = "20 days" },

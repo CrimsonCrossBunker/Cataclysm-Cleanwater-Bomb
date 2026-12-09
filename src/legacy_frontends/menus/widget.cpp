@@ -1,98 +1,52 @@
 #include "domains/systems/widget.h"
 
 #include "legacy_frontends/legacy_world_globals.h"
-#include "legacy_frontends/menus/widget_draw.h"
+#include "legacy_frontends/menus/widget_internal.h"
 
-#include "domains/character/bodypart.h"
-#include "domains/dialogue/dialogue_helpers.h"
-#include "domains/systems/translation.h"
-#include "domains/systems/type_id.h"
 #include <algorithm>
-#include <cmath>
 #include <cstddef>
-#include <map>
-#include <memory>
-#include <stdexcept>
+#include <optional>
+#include <set>
+#include <string>
 #include <string_view>
+#include <unordered_map>
+#include <vector>
 
 #include "avatar.h"
-#include "domains/systems/calendar.h"
 #include "domains/systems/cata_utility.h"
 #include "domains/systems/catacharset.h"
-#include "domains/character/character_attire.h"
-#include "domains/character/character_martial_arts.h"
 #include "domains/systems/color.h"
-#include "domains/dialogue/condition.h"
-#include "domains/systems/coordinates.h"
-#include "domains/creatures/creature.h"
-#include "legacy_frontends/curses/cursesdef.h"
 #include "domains/systems/debug.h"
-#include "domains/dialogue/dialogue.h"
-#include "domains/systems/display.h"
-#include "domains/character/effect.h"
-#include "domains/systems/enum_conversions.h"
-#include "domains/systems/enums.h"
-#include "domains/systems/flexbuffer_json.h"
-#include "game.h"
-#include "domains/systems/generic_factory.h"
-#include "domains/game/init.h"
-#include "scripting/lua_platform/lua_platform_content.h"
-#include "scripting/lua_platform/lua_platform_runtime_internal.h"
-#include "domains/systems/magic.h"
-#include "domains/systems/magic_enchantment.h"
-#include "domains/systems/math_parser_diag_value.h"
-#include "domains/npc/npc.h"
+#include "domains/systems/string_formatter.h"
+#include "domains/systems/translation.h"
+#include "domains/systems/type_id.h"
 #include "legacy_frontends/output.h"
 #include "legacy_frontends/output_ui.h"
-#include "domains/worldgen/overmap.h"
-#include "domains/systems/overmapbuffer.h"
-#include "legacy_frontends/menus/panels.h"
-#include "domains/character/pimpl.h"
-#include "domains/map/point.h"
-#include "domains/systems/string_formatter.h"
-#include "domains/dialogue/talker.h"
-#include "domains/systems/translations.h"
-#include "domains/systems/units.h"
-#include "domains/vehicles/vpart_position.h"
-#include "domains/character/char_combat_ops.h"
-#include "domains/character/char_health_ops.h"
-#include "domains/character/char_inventory_ops.h"
-#include "domains/character/char_movement_ops.h"
-#include "domains/character/char_progression_social_ops.h"
-#include "domains/character/player_session_state.h"
 
-const static flag_id json_flag_W_DISABLED_BY_DEFAULT( "W_DISABLED_BY_DEFAULT" );
-const static flag_id json_flag_W_DISABLED_WHEN_EMPTY( "W_DISABLED_WHEN_EMPTY" );
-const static flag_id json_flag_W_DYNAMIC_HEIGHT( "W_DYNAMIC_HEIGHT" );
-const static flag_id json_flag_W_LABEL_NONE( "W_LABEL_NONE" );
-const static flag_id json_flag_W_NO_PADDING( "W_NO_PADDING" );
-
-// Default label separator for widgets.
-const static std::string default_separator = ": ";
+namespace ccb::internal::widget_split
+{
 
 namespace
 {
 thread_local int hud_layout_render_depth = 0;
+} // namespace
 
-class scoped_hud_layout_render
+scoped_hud_layout_render::scoped_hud_layout_render()
 {
-    public:
-        scoped_hud_layout_render() {
-            ++hud_layout_render_depth;
-        }
+    ++hud_layout_render_depth;
+}
 
-        ~scoped_hud_layout_render() {
-            --hud_layout_render_depth;
-        }
-};
+scoped_hud_layout_render::~scoped_hud_layout_render()
+{
+    --hud_layout_render_depth;
+}
 
 std::string hud_node_segment( const widget_id &id, const int occurrence )
 {
     return id.str() + "@" + std::to_string( occurrence );
 }
 
-std::string hud_child_path( const std::string &parent, const widget_id &id,
-                            const int occurrence )
+std::string hud_child_path( const std::string &parent, const widget_id &id, const int occurrence )
 {
     const std::string segment = hud_node_segment( id, occurrence );
     return parent.empty() ? segment : parent + "/" + segment;
@@ -131,8 +85,7 @@ std::string clip_hud_column_line( const std::string_view line, const int columns
             continue;
         }
         if( remaining > 0 ) {
-            clipped += utf8_wrapper( segment ).substr_display(
-                           0, remaining ).str();
+            clipped += utf8_wrapper( segment ).substr_display( 0, remaining ).str();
         }
         for( int i = 0; i < open_colors; ++i ) {
             clipped += "</color>";
@@ -166,540 +119,9 @@ std::string trim_hud_trailing_spaces( const std::string_view line )
     }
     return clip_hud_column_line( line, utf8_width( plain ) );
 }
-} // namespace
 
-void widget::set_default_var_range( const avatar &ava )
+void set_height_for_widget( const widget_id &id, int height )
 {
-    _var_min = INT_MIN;
-    _var_max = INT_MAX;
-    _var_norm = std::make_pair( INT_MIN, INT_MAX );
-
-    switch( _var ) {
-        case widget_var::cardio_acc:
-            break; // TODO
-        case widget_var::cardio_fit:
-            _var_min = 0;
-            // Same maximum used by get_cardiofit - 3 x BMR, adjusted for mutations
-            _var_max = 3 * ccb::domains::character::base_bmr( ava ) * ava.enchantment_cache->modify_value(
-                           enchant_vals::mod::CARDIO_MULTIPLIER, 1 );
-            break;
-        case widget_var::carry_weight:
-            _var_min = 0;
-            _var_max = 120;
-            break;
-        case widget_var::sleepiness:
-            _var_min = 0;
-            _var_max = 1000;
-            break;
-        case widget_var::focus:
-            _var_min = 0;
-            _var_max = 200;
-            // Small range of normal focus that won't be color-coded
-            _var_norm = std::make_pair( 90, 110 );
-            break;
-        case widget_var::health:
-            _var_min = -200;
-            _var_max = 200;
-            // Small range of normal health that won't be color-coded
-            _var_norm = std::make_pair( -10, 10 );
-            break;
-        case widget_var::daily_health:
-            _var_min = -200;
-            _var_max = 200;
-            break;
-        case widget_var::mana:
-            _var_min = 0;
-            _var_max = ava.progression().magic->max_mana( ava );
-            break;
-        case widget_var::max_mana:
-            _var_min = 0;
-            // What could "max max mana" mean? Use 2x current max because why not
-            _var_max = 2 * ava.progression().magic->max_mana( ava );
-            break;
-        case widget_var::power_percentage:
-            _var_min = 0;
-            _var_max = 100;
-            break;
-        case widget_var::log_power_balance:
-            _var_min = 0;
-            _var_max = 1200;
-            _var_norm = std::make_pair( 600, 600 );
-            break;
-        case widget_var::mood:
-            break; // TODO
-        case widget_var::morale_level:
-            _var_min = -100;
-            _var_max = 100;
-            // Small range of morale that isn't worth crying about
-            _var_norm = std::make_pair( -10, 10 );
-            break;
-        case widget_var::move:
-            _var_min = 0;
-            _var_max = 1000; // TODO: Determine better max
-            // Move cost of last action
-            break;
-        case widget_var::move_remainder:
-            _var_min = 0;
-            _var_max = 9999; // TODO: Determine better max
-            // remaining moves for the current turn
-            break;
-        case widget_var::move_cost:
-            _var_min = 0;
-            _var_max = 300; // Can go up to 500-600 while prone
-            _var_norm = std::make_pair( 100, 100 );
-            break;
-        case widget_var::oxygen:
-            _var_min = 0;
-            _var_max = ava.get_oxygen_max();
-            _var_norm = std::make_pair( ava.get_oxygen_max(), ava.get_oxygen_max() );
-            break;
-        case widget_var::pain:
-            _var_min = 0;
-            _var_max = 80;
-            // Zero pain isn't really normal but it's the state we prefer
-            _var_norm = std::make_pair( 0, 0 );
-            break;
-        case widget_var::sound:
-            _var_min = 0;
-            _var_max = 200;
-            // Quiet sounds are normal
-            _var_norm = std::make_pair( 0, 5 );
-            break;
-        case widget_var::speed:
-            _var_min = 0;
-            _var_max = 200;
-            _var_norm.first = ava.get_speed_base();
-            _var_norm.second = ava.get_speed_base();
-            break;
-        case widget_var::stamina:
-            _var_min = 0;
-            _var_max = ava.get_stamina_max();
-            // No normal defined, unless we want max stamina to be colored white? (maybe)
-            break;
-        case widget_var::weariness_level:
-            _var_min = 0;
-            _var_max = 10;
-            break;
-        case widget_var::weary_transition_level:
-            _var_min = 0;
-            _var_max = ccb::domains::character::weary_threshold( ava );
-            break;
-        case widget_var::custom:
-            if( platform_custom_range ) {
-                platform_custom_range( ava, *this );
-            } else {
-                _custom_var.set_widget_var_range( ava, *this );
-            }
-            break;
-
-        // Base stats
-        // Normal is the base stat value only; min and max are -3 and +3 from base
-        case widget_var::stat_str:
-            _var_norm.first = ava.get_str_base();
-            _var_norm.second = ava.get_str_base();
-            _var_min = _var_norm.first - 3;
-            _var_max = _var_norm.first + 3;
-            break;
-        case widget_var::stat_dex:
-            _var_norm.first = ava.get_dex_base();
-            _var_norm.second = ava.get_dex_base();
-            _var_min = _var_norm.first - 3;
-            _var_max = _var_norm.first + 3;
-            break;
-        case widget_var::stat_int:
-            _var_norm.first = ava.get_int_base();
-            _var_norm.second = ava.get_int_base();
-            _var_min = _var_norm.first - 3;
-            _var_max = _var_norm.first + 3;
-            break;
-        case widget_var::stat_per:
-            _var_norm.first = ava.get_per_base();
-            _var_norm.second = ava.get_per_base();
-            _var_min = _var_norm.first - 3;
-            _var_max = _var_norm.first + 3;
-            break;
-
-        // Bodypart attributes
-        case widget_var::bp_hp:
-            // HP for body part
-            _var_min = 0;
-            if( ava.has_part( only_bp(), body_part_filter::equivalent ) ) {
-                _var_max = ava.get_part_hp_max( only_bp() );
-            } else {
-                _var_max = 0;
-            }
-            break;
-        case widget_var::bp_encumb:
-            _var_min = 0;
-            _var_max = 100; // ???
-            break;
-        case widget_var::bp_warmth:
-            // From weather.h: Body temperature is measured on a scale of 0u to 10000u,
-            // where 10u = 0.02C and 5000u is 37C
-            _var_min = 0;
-            _var_max = 10000;
-            break;
-        case widget_var::bp_wetness:
-            _var_min = 0;
-            _var_max = 100; // ???
-            break;
-        default:
-            break;
-    }
-}
-
-int widget::get_var_value( const avatar &ava ) const
-{
-    // Numeric value to be rendered in the widget
-    int value = 0;
-
-    // Each "var" value refers to some attribute, typically of the avatar, that yields a numeric
-    // value, and can be displayed as a numeric field, a graph, or a series of text clauses.
-    switch( _var ) {
-        // Vars with a known max val
-        case widget_var::stamina:
-            value = ava.get_stamina();
-            break;
-        case widget_var::mana:
-            value = ava.progression().magic->available_mana();
-            break;
-        case widget_var::max_mana:
-            value = ava.progression().magic->max_mana( ava );
-            break;
-        case widget_var::oxygen:
-            value = ava.metabolism().oxygen;
-            break;
-        case widget_var::power_percentage:
-            value = ava.has_max_power() ? ( 100 * ava.get_power_level().value() ) /
-                    ava.get_max_power_level().value() : 0;
-            break;
-        case widget_var::log_power_balance: {
-            const int power_bal = ccb::domains::character::power_balance( ava ).value();
-            int value_abs = std::abs( power_bal );
-            if( value_abs < 500 ) {
-                value = 0;
-            } else {
-                int sign = power_bal > 0 ? 1 : -1;
-                value = ( sign * 100.0 * std::log10( value_abs / 500.0 ) );
-            }
-            value += 600;
-            break;
-        }
-        case widget_var::morale_level:
-            value = ava.get_morale_level();
-            break;
-        case widget_var::bp_hp:
-            // HP for body part
-            if( ava.has_part( only_bp(), body_part_filter::equivalent ) ) {
-                value = ava.get_part_hp_cur( only_bp() );
-            } else {
-                value = 0;
-            }
-            break;
-        case widget_var::bp_warmth:
-            // Body part warmth/temperature
-            if( ava.has_part( only_bp(), body_part_filter::equivalent ) ) {
-                value = units::to_legacy_bodypart_temp( ava.get_part_temp_cur( only_bp() ) );
-            } else {
-                value = 0;
-            }
-            break;
-        case widget_var::bp_wetness:
-            // Body part wetness
-            if( ava.has_part( only_bp(), body_part_filter::equivalent ) ) {
-                value = ava.get_part_wetness( only_bp() );
-            } else {
-                value = 0;
-            }
-            break;
-        case widget_var::focus:
-            value = ava.get_focus();
-            break;
-        case widget_var::speed:
-            value = ava.get_speed();
-            break;
-        case widget_var::move:
-            value = ccb::domains::character::movecounter( ava );
-            break;
-        case widget_var::move_remainder:
-            value = ava.get_moves();
-            break;
-        case widget_var::move_cost:
-            value = ccb::domains::character::run_cost( ava,  100 );
-            break;
-        case widget_var::pain:
-            value = ava.get_perceived_pain();
-            break;
-        case widget_var::sleepiness:
-            value = ava.get_sleepiness();
-            break;
-        case widget_var::health:
-            value = ava.get_lifestyle();
-            break;
-        case widget_var::daily_health:
-            value = ava.get_daily_health();
-            break;
-        case widget_var::weariness_level:
-            value = ccb::domains::character::weariness_level( ava );
-            break;
-        case widget_var::weary_transition_level:
-            value = ccb::domains::character::weariness_transition_level( ava );
-            break;
-        case widget_var::stat_str:
-            value = ava.get_str();
-            break;
-        case widget_var::stat_dex:
-            value = ava.get_dex();
-            break;
-        case widget_var::stat_int:
-            value = ava.get_int();
-            break;
-        case widget_var::stat_per:
-            value = ava.get_per();
-            break;
-        case widget_var::sound:
-            value = ava.body_state().volume;
-            break;
-        case widget_var::bp_encumb:
-            // Encumbrance for body part
-            value = ava.get_part_encumbrance( only_bp() );
-            break;
-        case widget_var::cardio_fit:
-            value = ccb::domains::character::get_cardiofit( ava );
-            break;
-        case widget_var::cardio_acc:
-            value = ccb::domains::character::get_cardio_acc( ava );
-            break;
-        case widget_var::carry_weight:
-            value = ( 100 * ava.weight_carried() ) / ava.weight_capacity();
-            break;
-        case widget_var::custom:
-            value = platform_custom_value ?
-                    platform_custom_value( ava ) : _custom_var.get_var_value( ava );
-            break;
-
-        // TODO
-        case widget_var::mood:
-        // see morale_emotion
-        default:
-            value = 0;
-    }
-    return value;
-}
-
-std::string widget::show( const avatar &ava, const unsigned int max_width )
-{
-    set_default_var_range( ava );
-    // Hearing loss takes precedence over emitted volume in every sound widget.
-    if( _var == widget_var::sound && ava.is_deaf() ) {
-        return colorize( _( "Deaf!" ), c_red );
-    }
-    if( uses_text_function() ) {
-        // Text functions are a carry-over from before widgets, with existing functions generating
-        // descriptive colorized text for avatar attributes.  The "value" for these is immaterial;
-        // only the final color string is shown.  Bypass value calculation and call the
-        // text-rendering function directly.
-        return color_text_function_string( ava, max_width );
-    } else {
-        // For normal widgets, get current numeric value and potential maximum,
-        // and return a color string rendering of that value in the appropriate style.
-        int value = get_var_value( ava );
-        return color_value_string( value, max_width );
-    }
-}
-
-// Returns the new row index after drawing
-int widget_custom_draw_multiline( const std::string &widget_string, const catacurses::window &w,
-                                  const int margin, const int width, int row_num )
-{
-    std::string wgt_str = widget_string;
-    size_t strpos = 0;
-    // Split the widget string into lines (for height > 1)
-    while( ( strpos = wgt_str.find( '\n' ) ) != std::string::npos ) {
-        trim_and_print( w, point( margin, row_num ), width, c_light_gray, wgt_str.substr( 0, strpos ) );
-        wgt_str.erase( 0, strpos + 1 );
-        row_num++;
-    }
-    // Last line (or first line for single-line widgets)
-    trim_and_print( w, point( margin, row_num ), width, c_light_gray, wgt_str );
-    row_num++;
-    return row_num;
-}
-
-// Drawing function, provided as a callback to the window_panel constructor.
-// Handles rendering a widget's content into a window panel.
-static int custom_draw_func( const draw_args &args )
-{
-    const avatar &u = args._ava;
-    const catacurses::window &w = args._win;
-    widget *wgt = args.get_widget();
-
-    // Get full window width
-    const int width = catacurses::getmaxx( w );
-    // Leave 1 character space for margin on left and right
-    const int margin = 1;
-    const int widt = width - 2 * margin;
-    // Whether to subtract height lines from the drawn panel space
-    const bool disable_empty = wgt->has_flag( json_flag_W_DISABLED_WHEN_EMPTY );
-
-    // Quit if there is nothing to draw or no space to draw it
-    if( wgt == nullptr || width <= 0 ) {
-        return 0;
-    }
-
-    int height_diff = 0;
-    const bool skip_pad = wgt->has_flag( json_flag_W_NO_PADDING );
-
-    werase( w );
-    if( wgt->_style == "sidebar" ) {
-        // noop
-    } else if( wgt->_style == "layout" ) {
-        if( wgt->_arrange == "rows" ) {
-            // Layout widgets in rows
-            std::vector<string_id<widget>> widgets = wgt->widgets( !wgt->_clauses.empty() );
-            int row_num = 0;
-            for( const widget_id &row_wid : widgets ) {
-                widget row_widget = row_wid.obj();
-
-                const std::string txt = row_widget.layout( u, widt, wgt->_label_width,
-                    skip_pad || row_wid->has_flag( json_flag_W_NO_PADDING ) );
-                if( row_wid->has_flag( json_flag_W_DISABLED_WHEN_EMPTY ) && txt.empty() ) {
-                    // reclaim the skipped height in the sidebar
-                    height_diff -= row_widget._height;
-                } else {
-                    // draw normally
-                    row_num = widget_custom_draw_multiline( txt, w, margin, widt, row_num );
-                }
-            }
-
-            if( wgt->has_flag( json_flag_W_DYNAMIC_HEIGHT ) ) {
-                wgt->_height = row_num;
-            }
-            if( disable_empty && widgets.empty() ) {
-                // reclaim the skipped height in the sidebar
-                height_diff -= wgt->_height;
-            }
-        } else {
-            // Layout widgets in columns
-            // For now, this is the default when calling layout()
-            // So, just layout self on a single line
-
-            const std::string txt = wgt->layout( u, widt, wgt->_label_width, skip_pad );
-            if( disable_empty && txt.empty() ) {
-                // reclaim the skipped height in the sidebar
-                height_diff -= wgt->_height;
-            } else {
-                // draw normally
-                widget_custom_draw_multiline( txt, w, margin, widt, 0 );
-            }
-        }
-    } else {
-        // No layout, just a widget
-        const std::string txt = wgt->layout( u, widt, 0, skip_pad );
-        if( disable_empty && txt.empty() ) {
-            // reclaim the skipped height in the sidebar
-            height_diff -= wgt->_height;
-        } else {
-            // draw normally
-            widget_custom_draw_multiline( txt, w, margin, widt, 0 );
-        }
-    }
-    wnoutrefresh( w );
-
-    return height_diff;
-}
-
-window_panel widget::get_window_panel( const int width, const int req_height )
-{
-    // Width is fixed, but height may vary depending on child widgets
-    int height = req_height;
-
-    // For layout with rows, height will be the combined
-    // height of all child widgets.
-    if( _style == "layout" && _arrange == "rows" ) {
-        height = 0;
-        for( const widget_id &wid : _widgets ) {
-            height += wid->_height > 0 ? wid->_height : 1;
-        }
-        for( const widget_clause &clause : _clauses ) {
-            int clause_height = 0;
-            for( const widget_id &wid : clause.widgets ) {
-                clause_height += wid->_height > 0 ? wid->_height : 1;
-            }
-            if( clause_height > height ) {
-                height = clause_height;
-            }
-        }
-    } else if( _style == "widget" || _style == "text" ) {
-        height = _height > 1 ? _height : req_height;
-    }
-    // Minimap and log do not have a predetermined height
-    // (or they should allow caller to customize height)
-
-    window_panel win( _label.translated(), _label, height, width,
-                      !has_flag( json_flag_W_DISABLED_BY_DEFAULT ) );
-    win.set_widget( this->id );
-    win.set_draw_func( custom_draw_func );
-    return win;
-}
-
-bool widget::uses_text_function() const
-{
-    switch( _var ) {
-        case widget_var::activity_text:
-        case widget_var::body_graph:
-        case widget_var::body_graph_temp:
-        case widget_var::body_graph_encumb:
-        case widget_var::body_graph_status:
-        case widget_var::body_graph_wet:
-        case widget_var::bp_armor_outer_text:
-        case widget_var::carry_weight_text:
-        case widget_var::carry_weight_value:
-        case widget_var::compass_text:
-        case widget_var::compass_legend_text:
-        case widget_var::date_text:
-        case widget_var::env_temp_text:
-        case widget_var::faction_territory:
-        case widget_var::mood_text:
-        case widget_var::move_count_mode_text:
-        case widget_var::pain_text:
-        case widget_var::overmap_loc_text:
-        case widget_var::overmap_text:
-        case widget_var::place_text:
-        case widget_var::power_text:
-        case widget_var::power_balance_text:
-        case widget_var::safe_mode_text:
-        case widget_var::safe_mode_classic_text:
-        case widget_var::style_text:
-        case widget_var::sundial_text:
-        case widget_var::technique_cooldowns_text:
-        case widget_var::sundial_time_text:
-        case widget_var::time_text:
-        case widget_var::veh_azimuth_text:
-        case widget_var::veh_battery_text:
-        case widget_var::veh_cruise_text:
-        case widget_var::veh_fuel_text:
-        case widget_var::weariness_text:
-        case widget_var::weary_malus_text:
-        case widget_var::snow_depth_text:
-        case widget_var::weather_text:
-        case widget_var::wielding_text:
-        case widget_var::wielding_simple_text:
-        case widget_var::wielding_mode_text:
-        case widget_var::wielding_ammo_text:
-        case widget_var::wind_text:
-            return true;
-        default:
-            return false;
-    }
-}
-
-// Simple workaround from the copied widget from the panel to set the widget's height globally
-static void set_height_for_widget( const widget_id &id, int height )
-{
-    // Android HUD rendering works on copies with an immutable formatting
-    // context.  Dynamic height is useful to that render, but must not leak
-    // into the shared Widget factory or another sidebar context.
     if( hud_layout_render_depth > 0 ) {
         return;
     }
@@ -712,591 +134,29 @@ static void set_height_for_widget( const widget_id &id, int height )
     }
 }
 
-// NOTE: Use max_width to split multi-line widgets across lines
-std::string widget::color_text_function_string( const avatar &ava, unsigned int max_width )
+} // namespace ccb::internal::widget_split
+
+using ccb::internal::widget_split::fit_hud_column_line;
+using ccb::internal::widget_split::hud_child_path;
+using ccb::internal::widget_split::hud_node_segment;
+using ccb::internal::widget_split::json_flag_W_DISABLED_WHEN_EMPTY;
+using ccb::internal::widget_split::json_flag_W_DYNAMIC_HEIGHT;
+using ccb::internal::widget_split::json_flag_W_LABEL_NONE;
+using ccb::internal::widget_split::json_flag_W_NO_PADDING;
+using ccb::internal::widget_split::scoped_hud_layout_render;
+using ccb::internal::widget_split::set_height_for_widget;
+using ccb::internal::widget_split::trim_hud_trailing_spaces;
+
+namespace
 {
-    std::string ret;
-    // Most text variables have both a string and a color.
-    // The string and color in `desc` will be converted to colorized text with markup.
-    std::pair<std::string, nc_color> desc;
-    // Set a default color
-    desc.second = c_light_gray;
-    // By default, colorize the string in desc.first with the color in desc.second.
-    bool apply_color = true;
-    // Don't bother updating the widget's height by default
-    bool update_height = false;
-    // Some helper display:: functions do their own internal colorization of the string.
-    // For those, desc.first is the already-colorized string, and apply_color is set to false.
-    switch( _var ) {
-        case widget_var::activity_text:
-            desc = display::activity_text_color( ava );
-            break;
-        case widget_var::body_graph:
-            desc.first = display::colorized_bodygraph_text( ava, _body_graph,
-                bodygraph_var::hp, _width == 0 ? max_width : _width, _height_max, _height );
-            update_height = true; // Dynamically adjusted height
-            apply_color = false; // Already colorized
-            break;
-        case widget_var::body_graph_temp:
-            desc.first = display::colorized_bodygraph_text( ava, _body_graph,
-                bodygraph_var::temp, _width == 0 ? max_width : _width, _height_max, _height );
-            update_height = true; // Dynamically adjusted height
-            apply_color = false; // Already colorized
-            break;
-        case widget_var::body_graph_encumb:
-            desc.first = display::colorized_bodygraph_text( ava, _body_graph,
-                bodygraph_var::encumb, _width == 0 ? max_width : _width, _height_max, _height );
-            update_height = true; // Dynamically adjusted height
-            apply_color = false; // Already colorized
-            break;
-        case widget_var::body_graph_status:
-            desc.first = display::colorized_bodygraph_text( ava, _body_graph,
-                bodygraph_var::status, _width == 0 ? max_width : _width, _height_max, _height );
-            update_height = true; // Dynamically adjusted height
-            apply_color = false; // Already colorized
-            break;
-        case widget_var::body_graph_wet:
-            desc.first = display::colorized_bodygraph_text( ava, _body_graph,
-                bodygraph_var::wet, _width == 0 ? max_width : _width, _height_max, _height );
-            update_height = true; // Dynamically adjusted height
-            apply_color = false; // Already colorized
-            break;
-        case widget_var::bp_armor_outer_text:
-            desc.first = ava.inventory_state().worn.get_armor_display( only_bp() );
-            apply_color = false; // Item name already colorized by tname
-            break;
-        case widget_var::carry_weight_text:
-            desc = display::carry_weight_text_color( ava );
-            break;
-        case widget_var::carry_weight_value:
-            desc = display::carry_weight_value_color( ava );
-            break;
-            break;
-        case widget_var::date_text:
-            desc.first = display::date_string( calendar::turn );
-            break;
-        case widget_var::env_temp_text:
-            desc.first = display::get_temp( ava );
-            break;
-        case widget_var::faction_territory:
-            desc = display::faction_text( ava );
-            break;
-        case widget_var::mood_text:
-            desc = display::morale_face_color( ava );
-            break;
-        case widget_var::move_count_mode_text:
-            desc = display::move_count_and_mode_text_color( ava );
-            break;
-        case widget_var::pain_text:
-            desc = display::pain_text_color( ava );
-            break;
-        case widget_var::overmap_loc_text:
-            desc.first = display::overmap_position_text( ava.pos_abs_omt() );
-            break;
-        case widget_var::overmap_text:
-            desc.first = display::colorized_overmap_text( ava, _width == 0 ? max_width : _width, _height );
-            apply_color = false;
-            break;
-        case widget_var::place_text:
-            desc.first = display::current_position_text(
-                             ava.pos_abs_omt(), ava.world() != nullptr ? *ava.world() : g->runtime() );
-            break;
-        case widget_var::power_text:
-            desc = display::power_text_color( ava );
-            break;
-        case widget_var::power_balance_text:
-            desc = display::power_balance_text_color( ava );
-            break;
-        case widget_var::safe_mode_text:
-            desc = display::safe_mode_text_color( false );
-            break;
-        case widget_var::safe_mode_classic_text:
-            desc = display::safe_mode_text_color( true );
-            break;
-        case widget_var::style_text:
-            desc.first = ava.progression().martial_arts_data->selected_style_name( ava );
-            break;
-        case widget_var::technique_cooldowns_text:
-            desc.first = ccb::domains::character::active_technique_cooldowns_text( ava );
-            desc.second = c_yellow;
-            break;
-        case widget_var::sundial_text:
-            desc.first = display::sundial_text_color( ava, _width == 0 ? max_width : _width );
-            apply_color = false; // Already colorized
-            break;
-        case widget_var::sundial_time_text:
-            desc.first = display::sundial_time_text_color( ava, _width == 0 ? max_width : _width );
-            apply_color = false; // Already colorized
-            break;
-        case widget_var::time_text:
-            desc.first = display::time_string( ava );
-            break;
-        case widget_var::veh_azimuth_text:
-            desc.first = display::vehicle_azimuth_text( ava );
-            break;
-        case widget_var::veh_battery_text:
-            desc = display::vehicle_battery_percent_text_color( ava );
-            break;
-        case widget_var::veh_cruise_text:
-            desc = display::vehicle_cruise_text_color( ava );
-            break;
-        case widget_var::veh_fuel_text:
-            desc = display::vehicle_fuel_percent_text_color( ava );
-            break;
-        case widget_var::weariness_text:
-            desc = display::weariness_text_color( ava );
-            break;
-        case widget_var::weary_malus_text:
-            desc = display::weary_malus_text_color( ava );
-            break;
-        case widget_var::snow_depth_text:
-            desc = display::snow_depth_text_color( ava );
-            break;
-        case widget_var::weather_text:
-            desc = display::weather_text_color( ava );
-            break;
-        case widget_var::wielding_text:
-            desc.first = ccb::domains::character::weapname( ava,  true );
-            break;
-        case widget_var::wielding_simple_text:
-            desc.first = ccb::domains::character::weapname_simple( ava,  true );
-            break;
-        case widget_var::wielding_mode_text:
-            desc.first = ccb::domains::character::weapname_mode( ava );
-            break;
-        case widget_var::wielding_ammo_text:
-            desc.first = ccb::domains::character::weapname_ammo( ava );
-            break;
-        case widget_var::wind_text:
-            desc = display::wind_text_color( ava );
-            break;
-        case widget_var::compass_text:
-            desc.first = display::colorized_compass_text( _direction, _width );
-            apply_color = false; // Already colorized
-            break;
-        case widget_var::compass_legend_text:
-            desc.first = display::colorized_compass_legend_text( _width == 0 ? max_width : _width, _height_max,
-                _height );
-            update_height = true; // Dynamically adjusted height
-            apply_color = false; // Already colorized
-            break;
-        default:
-            debugmsg( "Unexpected widget_var %s - no text_color function defined",
-                      io::enum_to_string<widget_var>( _var ) );
-            return _( "???" );
-    }
-    // Update height dynamically for widgets that support it
-    if( update_height && has_flag( json_flag_W_DYNAMIC_HEIGHT ) ) {
-        set_height_for_widget( id, _height ); // Set within widget factory
-    } else {
-        _height = _height_max; // reset height
-    }
-    // Colorize if applicable
-    if( !_colors.empty() ) {
-        ret += colorize( desc.first, _colors.front() );
-    } else if( apply_color ) {
-        ret += colorize( desc.first, desc.second );
-    } else {
-        ret += desc.first;
-    }
-    return ret;
-}
 
-std::string widget::color_value_string( int value, int width_max )
+std::string append_line( const std::string &line, bool first_row, int max_width,
+                         const translation &label, int label_width, const std::string &_separator,
+                         widget_alignment text_align, widget_alignment label_align, bool skip_pad,
+                         const int separator_width_override = -1 )
 {
-    std::string val_string = value_string( value, width_max );
-    const nc_color cur_color = value_color( value );
-    if( cur_color == c_unset ) {
-        return val_string;
-    } else {
-        return colorize( val_string, cur_color );
-    }
-}
-
-std::string widget::value_string( int value, int width_max )
-{
-    std::string ret;
-    // Use the available horizontal space unless widget has an explicit width
-    const int w = _width > 0 ? _width : width_max;
-    if( _style == "graph" ) {
-        ret += graph( value );
-    } else if( _style == "text" ) {
-        ret += text( !_clauses.empty(), w );
-    } else if( _style == "symbol" ) {
-        ret += sym( !_clauses.empty() );
-    } else if( _style == "legend" ) {
-        ret += sym_text( !_clauses.empty(), w );
-    } else if( _style == "number" ) {
-        ret += number( value, !_clauses.empty() );
-    } else {
-        ret += "???";
-    }
-    return ret;
-}
-
-nc_color widget::value_color( int value )
-{
-    // Maps the range of values from min to max to the list of "colors", 0-indexed
-    // [ _var_min ... ( _var_norm ) ... _var_max ]
-    // [ 0, 1, 2, ...           ... num_colors-1 ]
-    //
-    if( _colors.empty() ) {
-        return c_unset;
-    }
-    // Index of last color
-    const int color_max = _colors.size() - 1;
-    // Whether min, max, and normal are defined
-    const bool min_max_defined = INT_MIN < _var_min && _var_max < INT_MAX;
-    const bool normal_defined = INT_MIN < _var_norm.first && _var_norm.second < INT_MAX;
-
-    // Get range of values from min to max
-    const int var_range = _var_max - _var_min;
-
-    if( var_range > 0 && ! _breaks.empty() ) {
-        const int value_offset = ( 100 * ( value - _var_min ) ) / var_range;
-        for( int i = 0; i < color_max; i++ ) {
-            if( value_offset < _breaks[i] ) {
-                return _colors[i];
-            }
-        }
-        return _colors[color_max];
-    }
-
-    // Convert value to a positive offset within the range
-    const int value_offset = std::max( value - _var_min, 0 );
-
-    // If (min, max) is a valid nonzero range, fit value to a color using that range
-    if( min_max_defined && var_range > 0 ) {
-        // If value is within defined _var_norm range, the color is c_white
-        if( normal_defined && _var_norm.first <= value && value <= _var_norm.second ) {
-            return c_white;
-        } else if( value <= _var_min ) {
-            // If smaller than lower limit, return first color
-            return _colors.front();
-        } else if( value >= _var_max ) {
-            // If larger than upper limit, return last color
-            return _colors.back();
-        } else {
-            // If value is within the range, map it to an appropriate color
-            // Scale value offset within range from [0, 1] to map color range
-            const double scale = static_cast<double>( value_offset ) / var_range;
-            // The +0.5 offset makes top and bottom color slots more equitable
-            // (without the offset, only the max value gets the top color)
-            const int color_index = std::floor( scale * color_max + 0.5 );
-            return _colors[color_index];
-        }
-    }
-    // No scaling by min-max range; assume colors map to 0, 1, 2 ...
-    // Truncate below 0 and above color_max
-    if( value < 0 ) {
-        return _colors[0];
-    } else if( value <= color_max ) {
-        return _colors[value];
-    } else {
-        return _colors.back();
-    }
-}
-
-std::string widget::number( int value, bool from_condition ) const
-{
-    return from_condition ? number_cond() : string_format( "%d", value );
-}
-
-std::string widget::text( bool from_condition, int width )
-{
-    if( from_condition ) {
-        return text_cond( false, width );
-    }
-    return _string.translated();
-}
-
-std::string widget::sym( bool from_condition )
-{
-    return from_condition ? sym_cond() : text( from_condition, 0 );
-}
-
-std::string widget::sym_text( bool from_condition, int width )
-{
-    if( from_condition ) {
-        return sym_text_cond( true, width );
-    }
-    return _string.translated();
-}
-
-std::vector<string_id<widget>> widget::widgets( bool from_condition )
-{
-    if( from_condition ) {
-        return widgets_cond();
-    }
-    return _widgets;
-}
-
-std::vector<widget_id> widget::all_layout_children() const
-{
-    std::vector<widget_id> result = _widgets;
-    std::unordered_map<std::string, int> result_counts;
-    std::unordered_map<std::string, int> maximum_counts;
-    std::vector<widget_id> conditional_order;
-    std::set<widget_id> known_conditional;
-    for( const widget_id &child : result ) {
-        const int count = ++result_counts[child.str()];
-        maximum_counts[child.str()] = std::max(
-                                          maximum_counts[child.str()], count );
-    }
-    const auto include_branch =
-    [&]( const std::vector<widget_id> &branch ) {
-        std::unordered_map<std::string, int> branch_counts;
-        for( const widget_id &child : branch ) {
-            const int count = ++branch_counts[child.str()];
-            maximum_counts[child.str()] = std::max(
-                                              maximum_counts[child.str()],
-                                              count );
-            if( known_conditional.insert( child ).second ) {
-                conditional_order.push_back( child );
-            }
-        }
-    };
-    for( const widget_clause &clause : _clauses ) {
-        include_branch( clause.widgets );
-    }
-    include_branch( _default_clause.widgets );
-    for( const widget_id &child : conditional_order ) {
-        while( result_counts[child.str()] <
-               maximum_counts[child.str()] ) {
-            result.push_back( child );
-            ++result_counts[child.str()];
-        }
-    }
-    return result;
-}
-
-std::string widget::number_cond( enumeration_conjunction join_type ) const
-{
-    std::vector<const widget_clause *> wplist = get_clauses();
-    if( wplist.empty() ) {
-        // All clauses returned false conditions, use default
-        std::string txt = string_format( "%d", _default_clause.value );
-        return _default_clause.value == INT_MIN ? "" :
-               _default_clause.color == c_unset ? txt : colorize( txt, _default_clause.color );
-    }
-    // Get values as a comma-separated list
-    return enumerate_as_string( wplist.begin(), wplist.end(), []( const widget_clause * wp ) {
-        std::string txt = string_format( "%d", wp->value );
-        return wp->color == c_unset ? txt : colorize( txt, wp->color );
-    }, join_type );
-}
-
-std::string widget::text_cond( bool no_join, int width )
-{
-    std::vector<const widget_clause *> wplist = get_clauses();
-    if( wplist.empty() ) {
-        // All clauses returned false conditions, use default
-        std::string txt = _default_clause.text.translated();
-        return txt.empty() ? "" : _default_clause.color == c_unset ? txt : colorize( txt,
-                _default_clause.color );
-    }
-    std::vector<std::string> strings;
-    strings.reserve( wplist.size() );
-    for( const widget_clause *wp : wplist ) {
-        std::string txt = wp->text.translated();
-        if( wp->should_parse_tags ) {
-            parse_tags( txt, get_player_character(), get_player_character() );
-        }
-        txt = wp->color == c_unset ? txt : colorize(
-                  txt, wp->color );
-        strings.emplace_back( txt );
-    }
-    int h = 0;
-    std::string ret = format_widget_multiline( strings, _height_max, width, h, !no_join );
-    if( has_flag( json_flag_W_DYNAMIC_HEIGHT ) ) {
-        _height = h;
-        set_height_for_widget( id, h );
-    }
-    return ret;
-}
-
-std::string widget::sym_cond( bool no_join, enumeration_conjunction join_type ) const
-{
-    std::vector<const widget_clause *> wplist = get_clauses();
-    if( wplist.empty() ) {
-        // All clauses returned false conditions, use default
-        std::string txt = _default_clause.sym;
-        return txt.empty() ? "" : _default_clause.color == c_unset ? txt : colorize( txt,
-                _default_clause.color );
-    }
-    // No string joining, just show symbols one-after-the-other
-    if( no_join ) {
-        std::string ret;
-        for( const widget_clause *wp : wplist ) {
-            ret += wp->color == c_unset ? wp->sym : colorize( wp->sym, wp->color );
-        }
-        return ret;
-    }
-    // Get values as a comma-separated list
-    return enumerate_as_string( wplist.begin(), wplist.end(), []( const widget_clause * wp ) {
-        return wp->color == c_unset ? wp->sym : colorize( wp->sym, wp->color );
-    }, join_type );
-}
-
-std::string widget::sym_text_cond( bool no_join, int width )
-{
-    std::vector<const widget_clause *> wplist = get_clauses();
-    if( wplist.empty() ) {
-        // All clauses returned false conditions, use default
-        std::string txt = _default_clause.sym;
-        txt += ( txt.empty() ? "" : " " ) + _default_clause.text.translated();
-        return txt.empty() ? "" : _default_clause.color == c_unset ? txt : colorize( txt,
-                _default_clause.color );
-    }
-    std::vector<std::string> strings;
-    strings.reserve( wplist.size() );
-    for( const widget_clause *wp : wplist ) {
-        std::string s = wp->color == c_unset ? wp->sym : colorize( wp->sym, wp->color );
-        std::string txt_str = wp->text.translated();
-        if( wp->should_parse_tags ) {
-            parse_tags( txt_str, get_player_character(), get_player_character() );
-        }
-        std::string txt = string_format( "%s %s", s, txt_str );
-        strings.emplace_back( txt );
-    }
-    int h = 0;
-    std::string ret = format_widget_multiline( strings, _height_max, width, h, !no_join );
-    if( has_flag( json_flag_W_DYNAMIC_HEIGHT ) ) {
-        _height = h;
-        set_height_for_widget( id, h );
-    }
-    return ret;
-}
-
-std::vector<string_id<widget>> widget::widgets_cond()
-{
-    std::vector<const widget_clause *> wplist = get_clauses();
-    if( wplist.empty() ) {
-        return _default_clause.widgets;
-    }
-    std::vector<string_id<widget>> widgets;
-    for( const widget_clause *wp : wplist ) {
-        widgets.insert( widgets.end(), wp->widgets.begin(), wp->widgets.end() );
-    }
-    return widgets;
-}
-
-const widget_clause *widget::get_clause( const std::string &clause_id ) const
-{
-    // Look for a clause with satisfied conditions
-    for( const widget_clause &wp : _clauses ) {
-        // If an id is given, only check conditions for that id
-        if( !clause_id.empty() && clause_id != wp.id ) {
-            continue;
-        }
-        // Return this clause if it has no condition or the condition is true
-        if( !wp.has_condition || wp.meets_condition( g != nullptr ? &g->runtime() : nullptr,
-                only_bp().id().str() ) ) {
-            return &wp;
-        }
-    }
-    return nullptr;
-}
-
-std::vector<const widget_clause *> widget::get_clauses() const
-{
-    std::vector<const widget_clause *> ret;
-    // Look for clauses with satisfied conditions
-    for( const widget_clause &wp : _clauses ) {
-        // Include this clause if it has no condition or the condition is true
-        if( !wp.has_condition || wp.meets_condition( g != nullptr ? &g->runtime() : nullptr, _bps ) ) {
-            ret.emplace_back( &wp );
-        }
-    }
-    return ret;
-}
-
-std::string widget::graph( int value ) const
-{
-    // graph "depth is equal to the number of nonzero symbols
-    int depth = utf8_width( _symbols ) - 1;
-    // Number of graph characters
-    const int w = _arrange == "rows" ? _height : _width;
-    // Max integer value this graph can show
-    int max_graph_val = w * depth;
-    // Scale value range to current graph resolution (width x depth)
-    if( _var_max > 0 && _var_max != max_graph_val ) {
-        // Scale max source value to max graph value
-        value = max_graph_val * value / _var_max;
-    }
-
-    // Negative values are not (yet) supported
-    if( value < 0 ) {
-        value = 0;
-    }
-    // Truncate to maximum value displayable by graph
-    if( value > max_graph_val ) {
-        value = max_graph_val;
-    }
-
-    int quot;
-    int rem;
-
-    const std::u32string syms = utf8_to_utf32( _symbols );
-    std::u32string ret;
-    if( _fill == "bucket" ) {
-        quot = value / depth; // number of full cells/buckets
-        rem = value % depth;  // partly full next cell, maybe
-        // Full cells at the front
-        ret += std::u32string( quot, syms.back() );
-        // Any partly-full cells?
-        if( w > quot ) {
-            // Current partly-full cell
-            ret += syms[rem];
-            // Any more zero cells at the end
-            if( w > quot + 1 ) {
-                ret += std::u32string( w - quot - 1, syms[0] );
-            }
-        }
-    } else if( _fill == "pool" ) {
-        quot = value / w; // baseline depth of the pool
-        rem = value % w;  // number of cells at next depth
-        // Most-filled cells come first
-        if( rem > 0 ) {
-            ret += std::u32string( rem, syms[quot + 1] );
-            // Less-filled cells may follow
-            if( w > rem ) {
-                ret += std::u32string( w - rem, syms[quot] );
-            }
-        } else {
-            // All cells at the same level
-            ret += std::u32string( w, syms[quot] );
-        }
-    } else {
-        debugmsg( "Unknown widget fill type %s", _fill );
-        return "";
-    }
-
-    // Re-arrange characters to a vertical bar graph
-    if( _arrange == "rows" ) {
-        std::u32string temp = ret;
-        ret.clear();
-        for( int i = temp.size() - 1; i >= 0; i-- ) {
-            ret += temp[i];
-            if( i > 0 ) {
-                ret += '\n';
-            }
-        }
-    }
-
-    return utf32_to_utf8( ret );
-}
-
-// For widget::layout, process each row to append to the layout string
-static std::string append_line( const std::string &line, bool first_row, int max_width,
-                                const translation &label, int label_width, const std::string &_separator,
-                                widget_alignment text_align, widget_alignment label_align, bool skip_pad,
-                                const int separator_width_override = -1 )
-{
-    // utf8_width subtracts 1 for each newline; add it back for multiline widgets
     const int newline_fix = !line.empty() && line.back() == '\n' ? 1 : 0;
 
-    // Prepare label
     int lbl_w = 0;
     std::string lbl;
     const int separator_width = separator_width_override >= 0 ?
@@ -1310,18 +170,15 @@ static std::string append_line( const std::string &line, bool first_row, int max
         lbl_w = utf8_width( lbl, true );
         lbl.append( _separator );
     }
-    // Don't process label width if label_width = 0 for empty labels
     if( !skip_pad && ( label_width > 0 || !label.empty() ) ) {
         lbl_w += rendered_separator_width;
         label_width += separator_width;
-        // Use empty spaces in place of label if none exist
         if( label.empty() ) {
             lbl.append( label_width, ' ' );
             lbl_w = label_width;
         }
     }
 
-    // Prepare text
     int txt_w = 0;
     std::string txt;
     if( !line.empty() ) {
@@ -1332,17 +189,14 @@ static std::string append_line( const std::string &line, bool first_row, int max
         }
     }
 
-    // Label padding
     if( !skip_pad && label_width > lbl_w ) {
         const int lpad = label_width - lbl_w;
-        // Left side
         int padding = 0;
         if( label_align != widget_alignment::LEFT ) {
             padding = label_align == widget_alignment::RIGHT ? lpad : ( lpad / 2 ) + lpad % 2;
         }
         lbl.insert( 0, padding, ' ' );
         lbl_w += padding;
-        // Right side
         padding = 0;
         if( label_align != widget_alignment::RIGHT ) {
             padding = label_align == widget_alignment::LEFT ? lpad : lpad / 2;
@@ -1351,8 +205,6 @@ static std::string append_line( const std::string &line, bool first_row, int max
         lbl_w += padding;
     }
 
-    // If the text is too long, start eating the free space next to the label.
-    // This only works because labels are not colorized (no color tags).
     if( txt_w + lbl_w > max_width ) {
         std::u32string tmplbl = utf8_to_utf32( lbl );
         for( int i = tmplbl.size() - 1; txt_w + lbl_w > max_width && i > 0 && tmplbl[i] == ' ' &&
@@ -1363,19 +215,15 @@ static std::string append_line( const std::string &line, bool first_row, int max
         lbl = utf32_to_utf8( tmplbl );
     }
 
-    // Text padding
     if( !skip_pad && max_width - lbl_w > txt_w ) {
         const int tpad = ( max_width - lbl_w ) - txt_w;
-        // Left side
         int padding = 0;
         if( text_align != widget_alignment::LEFT &&
-            // Don't pad left if the label is also right-aligned
             ( text_align == widget_alignment::CENTER || label_align != widget_alignment::RIGHT ) ) {
             padding = text_align == widget_alignment::RIGHT ? tpad : ( tpad / 2 ) + tpad % 2;
         }
         txt.insert( 0, padding, ' ' );
         txt_w += padding;
-        // Right side
         padding = 0;
         if( text_align != widget_alignment::RIGHT ) {
             padding = text_align == widget_alignment::LEFT ? tpad : tpad / 2;
@@ -1384,7 +232,6 @@ static std::string append_line( const std::string &line, bool first_row, int max
         txt_w += padding;
     }
 
-    // Final assembly
     std::string ret = lbl + txt;
     if( !skip_pad && text_align == widget_alignment::RIGHT ) {
         const int leftover = max_width - ( lbl_w + txt_w );
@@ -1399,6 +246,282 @@ static std::string append_line( const std::string &line, bool first_row, int max
 
     return ret;
 }
+
+std::string assemble_loose_column_rows( const std::vector<std::vector<std::string>> &cols,
+                                        const std::size_t row_count, int &h_max )
+{
+    std::string ret;
+    std::string row_separator;
+    h_max = 0;
+    for( std::size_t row = 0; row < row_count; ++row ) {
+        std::string line;
+        bool any_value = false;
+        for( const std::vector<std::string> &column : cols ) {
+            if( row >= column.size() || column[row].empty() ) {
+                continue;
+            }
+            const std::string cell = trim_hud_trailing_spaces( column[row] );
+            if( string_empty_or_whitespace( remove_color_tags( cell ) ) ) {
+                continue;
+            }
+            if( any_value ) {
+                line.push_back( ' ' );
+            }
+            line += cell;
+            any_value = true;
+        }
+        if( any_value ) {
+            ret += row_separator + line;
+            row_separator = "\n";
+            ++h_max;
+        }
+    }
+    return ret;
+}
+
+std::string assemble_fixed_column_rows( const std::vector<std::vector<std::string>> &cols,
+                                        const std::vector<int> &widths,
+                                        const std::vector<bool> &fit_widths,
+                                        const std::vector<bool> &pad_missing_widths,
+                                        const bool skip_pad, const int col_padding, int &h_max )
+{
+    std::string ret;
+    std::string sep;
+    h_max = 0;
+    for( size_t r = 0; ; r++ ) {
+        bool any_val = false;
+        std::string line;
+        for( size_t c = 0; c < cols.size(); c++ ) {
+            if( r < cols[c].size() ) {
+                any_val = true;
+                line += fit_widths[c] ? fit_hud_column_line( cols[c][r], widths[c] ) : cols[c][r];
+            } else if( pad_missing_widths[c] ) {
+                line += std::string( widths[c], ' ' );
+            }
+            if( !skip_pad && c + 1 < cols.size() ) {
+                line += std::string( col_padding, ' ' );
+            }
+        }
+        if( !any_val ) {
+            break;
+        }
+        ret += sep + line;
+        sep = "\n";
+        h_max++;
+    }
+    return ret;
+}
+
+std::optional<int> configured_child_width_for( const bool custom,
+        const widget_hud_layout *hud_layout,
+        const std::string &child_path )
+{
+    if( !custom || hud_layout == nullptr ) {
+        return std::nullopt;
+    }
+    const auto configured = hud_layout->node_overrides.find( child_path );
+    if( configured == hud_layout->node_overrides.end() ||
+        !configured->second.width_columns.has_value() ) {
+        return std::nullopt;
+    }
+    return std::clamp( *configured->second.width_columns, 1, 80 );
+}
+
+int leaf_line_label_width( const widget &w, const int row_num, const int label_width,
+                           const bool apply_label_override, const int override_label_width,
+                           const bool contextual, const widget_hud_node_override *node_override )
+{
+    if( row_num != 0 || !w._pad_labels ) {
+        return 0;
+    }
+    if( apply_label_override ) {
+        return override_label_width;
+    }
+    if( contextual && !w.has_flag( json_flag_W_LABEL_NONE ) ) {
+        if( node_override != nullptr && node_override->label_columns.has_value() ) {
+            return std::clamp( *node_override->label_columns, 0, 40 );
+        }
+    }
+    return label_width;
+}
+
+std::string render_leaf_widget_lines( widget &w, std::string shown, const unsigned int max_width,
+                                    const int label_width, const bool skip_pad,
+                                    const bool force_label_width, const int override_label_width,
+                                    const int override_separator_width, const bool contextual,
+                                    const widget_hud_node_override *node_override,
+                                    const std::string &effective_separator )
+{
+    std::string ret;
+    size_t strpos = 0;
+    int row_num = 0;
+    const bool no_label = w.has_flag( json_flag_W_LABEL_NONE );
+    const translation label = no_label ? translation() : w._label;
+
+    while( ( strpos = shown.find( '\n' ) ) != std::string::npos && row_num < w._height ) {
+        const bool apply_override = force_label_width && row_num == 0 && w._pad_labels && !no_label;
+        const int cur_label_width = leaf_line_label_width( w, row_num, label_width, apply_override,
+                                    override_label_width, contextual, node_override );
+        const int row_label_width = apply_override ? override_label_width :
+                                    ( contextual && row_num == 0 && w._pad_labels && !no_label ?
+                                      cur_label_width : 0 );
+        ret += append_line( shown.substr( 0, strpos + 1 ), row_num == 0, max_width,
+                            label, row_label_width, effective_separator, w._text_align,
+                            w._label_align, skip_pad,
+                            apply_override ? override_separator_width : -1 );
+        shown.erase( 0, strpos + 1 );
+        row_num++;
+    }
+    if( row_num < w._height ) {
+        const bool apply_override = force_label_width && row_num == 0 && w._pad_labels && !no_label;
+        const int cur_label_width = leaf_line_label_width( w, row_num, label_width, apply_override,
+                                    override_label_width, contextual, node_override );
+        ret += append_line( shown, row_num == 0, max_width, label, cur_label_width,
+                            effective_separator, w._text_align, w._label_align, skip_pad,
+                            apply_override ? override_separator_width : -1 );
+    }
+    if( !ret.empty() && ret.back() == '\n' ) {
+        ret.pop_back();
+    }
+    return ret;
+}
+
+std::string finalize_layout_return( std::string ret, const unsigned int max_width )
+{
+    return ret.find( '\n' ) != std::string::npos || max_width == 0 ?
+           ret : trim_by_length( ret, max_width );
+}
+
+std::string layout_rows_branch( widget &w, const avatar &ava, const unsigned int max_width,
+                                const int layout_label_width, const bool skip_pad,
+                                const widget::label_layout_override &label_override,
+                                const std::vector<string_id<widget>> &wgts,
+                                const std::vector<std::string> &child_paths,
+                                const std::string &effective_separator,
+                                const int effective_padding )
+{
+    std::string ret;
+    std::string sep;
+    int h = 0;
+    for( std::size_t i = 0; i < wgts.size(); ++i ) {
+        const widget_id &wid = wgts[i];
+        widget cur_child = wid.obj();
+        const std::string child_text = cur_child.layout_internal(
+                                           ava, max_width, layout_label_width,
+                                           skip_pad || wid->has_flag( json_flag_W_NO_PADDING ),
+                                           label_override, child_paths[i],
+                                           effective_separator, effective_padding );
+        if( wid->has_flag( json_flag_W_DISABLED_WHEN_EMPTY ) && child_text.empty() ) {
+            continue;
+        }
+        ret += sep + child_text;
+        sep = "\n";
+        h += wid->_height < 0 ? 0 : wid->_height;
+    }
+    set_height_for_widget( w.getId(), h );
+    return finalize_layout_return( std::move( ret ), max_width );
+}
+
+std::string layout_loose_columns_branch( const widget_id &id, const avatar &ava,
+        const int layout_label_width, const widget::label_layout_override &label_override,
+        const std::vector<string_id<widget>> &wgts,
+        const std::vector<std::string> &child_paths,
+        const std::string &effective_separator, const int effective_padding )
+{
+    std::vector<std::vector<std::string>> cols;
+    std::size_t row_count = 0;
+    for( std::size_t i = 0; i < wgts.size(); ++i ) {
+        widget cur_child = wgts[i].obj();
+        const std::string txt = cur_child.layout_internal(
+                                    ava, 0, layout_label_width, true, label_override,
+                                    child_paths[i], effective_separator, effective_padding );
+        cols.emplace_back( string_split( txt, '\n' ) );
+        row_count = std::max( row_count, cols.back().size() );
+    }
+    int h_max = 0;
+    std::string ret = assemble_loose_column_rows( cols, row_count, h_max );
+    set_height_for_widget( id, h_max );
+    return ret;
+}
+
+std::string layout_fixed_columns_branch( const widget &w, const avatar &ava,
+        const unsigned int max_width, const int layout_label_width, const bool skip_pad,
+        const bool contextual, const bool custom, const widget_hud_layout *hud_layout,
+        const widget::label_layout_override &label_override,
+        const std::vector<string_id<widget>> &wgts,
+        const std::vector<std::string> &child_paths,
+        const std::string &effective_separator, const int effective_padding )
+{
+    const int num_widgets = wgts.size();
+    const int avail_width = std::max<int>( 0, static_cast<int>( max_width ) -
+                                           effective_padding * ( num_widgets - 1 ) );
+    const int child_width = avail_width / num_widgets;
+    int total_widget_width = 0;
+    for( std::size_t i = 0; i < wgts.size(); ++i ) {
+        const widget &cur_child = wgts[i].obj();
+        const std::optional<int> configured =
+            configured_child_width_for( custom, hud_layout, child_paths[i] );
+        const bool fixed = configured.has_value() ||
+                           ( cur_child._style == "layout" && cur_child._width > 0 );
+        total_widget_width += fixed ? configured.value_or( cur_child._width ) : child_width;
+    }
+    int remainder = max_width - ( total_widget_width + effective_padding * ( num_widgets - 1 ) );
+
+    std::vector<std::vector<std::string>> cols;
+    std::vector<int> widths;
+    std::vector<bool> fit_widths;
+    std::vector<bool> pad_missing_widths;
+    unsigned int total_width = 0;
+    std::string debug_widths;
+    for( size_t i = 0; i < wgts.size(); i++ ) {
+        const widget_id &wid = wgts[i];
+        widget cur_child = wid.obj();
+        int cur_width = child_width;
+        const std::optional<int> configured =
+            configured_child_width_for( custom, hud_layout, child_paths[i] );
+        if( w._arrange == "minimum_columns" ) {
+            if( configured.has_value() || cur_child._width > 0 ) {
+                cur_width = configured.value_or( cur_child._width );
+            }
+            if( i == wgts.size() - 1 && !configured.has_value() ) {
+                cur_width = std::max<int>( 0, avail_width - total_width );
+            }
+        } else {
+            if( configured.has_value() ||
+                ( cur_child._style == "layout" && cur_child._width > 0 ) ) {
+                cur_width = configured.value_or( cur_child._width );
+            }
+            if( remainder > 0 ) {
+                cur_width += 1;
+                remainder -= 1;
+            }
+        }
+        debug_widths.append( string_format( "%s: %d,", wid.str(), cur_width ) );
+        if( cur_width > 0 ) {
+            total_width += cur_width;
+        }
+        if( total_width > max_width ) {
+            debugmsg( string_format( "widget layout is wider (%d) than sidebar allows (%d) for %s.",
+                                     total_width, max_width, debug_widths ) );
+        }
+        const bool skip_pad_this = skip_pad || wid->has_flag( json_flag_W_NO_PADDING );
+        const std::string txt = cur_child.layout_internal(
+                                    ava, skip_pad_this ? 0 : cur_width, layout_label_width,
+                                    skip_pad_this, label_override, child_paths[i],
+                                    effective_separator, effective_padding );
+        cols.emplace_back( string_split( txt, '\n' ) );
+        widths.emplace_back( cur_width );
+        fit_widths.emplace_back( contextual && !skip_pad_this );
+        pad_missing_widths.emplace_back( !skip_pad_this );
+    }
+    int h_max = 0;
+    std::string ret = assemble_fixed_column_rows( cols, widths, fit_widths, pad_missing_widths,
+                      skip_pad, effective_padding, h_max );
+    set_height_for_widget( w.getId(), h_max );
+    return finalize_layout_return( std::move( ret ), max_width );
+}
+
+} // namespace
 
 std::string widget::layout( const avatar &ava, unsigned int max_width, int label_width,
                             bool skip_pad )
@@ -1421,12 +544,9 @@ int widget::maximum_separator_width( std::set<widget_id> &visited,
     }
 
     int result = 0;
-    const auto include_child = [&result, &visited,
-    &label_override]( const widget_id & child_id ) {
+    const auto include_child = [&result, &visited, &label_override]( const widget_id & child_id ) {
         if( child_id.is_valid() && !child_id->has_flag( json_flag_W_NO_PADDING ) ) {
-            result = std::max( result,
-                               child_id->maximum_separator_width( visited,
-                                   label_override ) );
+            result = std::max( result, child_id->maximum_separator_width( visited, label_override ) );
         }
     };
     for( const widget_id &child_id : _widgets ) {
@@ -1446,16 +566,14 @@ int widget::natural_label_width( std::set<widget_id> &visited ) const
         return 0;
     }
     if( _style != "layout" ) {
-        return _label.empty() || !_pad_labels ||
-               has_flag( json_flag_W_LABEL_NONE ) ?
+        return _label.empty() || !_pad_labels || has_flag( json_flag_W_LABEL_NONE ) ?
                0 : utf8_width( _label.translated(), true );
     }
 
     int result = 0;
     const auto include_child = [&result, &visited]( const widget_id & child_id ) {
         if( child_id.is_valid() && !child_id->has_flag( json_flag_W_NO_PADDING ) ) {
-            result = std::max( result,
-                               child_id->natural_label_width( visited ) );
+            result = std::max( result, child_id->natural_label_width( visited ) );
         }
     };
     for( const widget_id &child_id : _widgets ) {
@@ -1466,10 +584,6 @@ int widget::natural_label_width( std::set<widget_id> &visited ) const
             include_child( child_id );
         }
     }
-    // Column layouts do not pad their own label, but their labeled leaves
-    // still participate in one HUD-wide label slot.  Returning the descendant
-    // maximum here is what aligns e.g. Sound/Stamina, Mood/Speed and
-    // Focus/Move across adjacent rows.
     return result;
 }
 
@@ -1480,17 +594,16 @@ int widget::contextual_label_width( std::set<std::string> &visited,
     if( !visited.insert( node_path ).second ) {
         return 0;
     }
-    const widget_hud_layout *layout = label_override.hud_layout;
-    if( layout != nullptr && layout->mode == widget_hud_layout_mode::custom ) {
-        const auto configured = layout->node_overrides.find( node_path );
-        if( configured != layout->node_overrides.end() &&
+    const widget_hud_layout *hud_layout = label_override.hud_layout;
+    if( hud_layout != nullptr && hud_layout->mode == widget_hud_layout_mode::custom ) {
+        const auto configured = hud_layout->node_overrides.find( node_path );
+        if( configured != hud_layout->node_overrides.end() &&
             configured->second.label_columns.has_value() ) {
             return std::clamp( *configured->second.label_columns, 0, 40 );
         }
     }
     if( _style != "layout" ) {
-        return _label.empty() || !_pad_labels ||
-               has_flag( json_flag_W_LABEL_NONE ) ?
+        return _label.empty() || !_pad_labels || has_flag( json_flag_W_LABEL_NONE ) ?
                0 : utf8_width( _label.translated(), true );
     }
 
@@ -1505,8 +618,6 @@ int widget::contextual_label_width( std::set<std::string> &visited,
         result = std::max( result, child_id->contextual_label_width(
                                visited, label_override, child_path ) );
     }
-    // Column layouts normally do not own a label scope, but their leaves
-    // still participate in the nearest parent row scope.
     return result;
 }
 
@@ -1516,17 +627,13 @@ std::string widget::layout_with_label_width( const avatar &ava,
     label_layout_override label_override;
     label_override.label_width = std::max( 0, label_width );
     std::set<widget_id> visited;
-    label_override.separator_width = maximum_separator_width( visited,
-        label_override );
+    label_override.separator_width = maximum_separator_width( visited, label_override );
     return layout_internal( ava, max_width, 0, skip_pad, label_override );
 }
 
-std::string widget::layout_for_hud( const avatar &ava,
-                                    const unsigned int max_width,
-                                    const int label_width,
-                                    const std::string &label_separator,
-                                    const int column_padding,
-                                    const bool skip_pad )
+std::string widget::layout_for_hud( const avatar &ava, const unsigned int max_width,
+                                    const int label_width, const std::string &label_separator,
+                                    const int column_padding, const bool skip_pad )
 {
     label_layout_override label_override;
     label_override.inherited_separator = label_separator;
@@ -1538,13 +645,11 @@ std::string widget::layout_for_hud( const avatar &ava,
         label_override.label_width = natural_label_width( labels_visited );
     }
     std::set<widget_id> separators_visited;
-    label_override.separator_width = maximum_separator_width(
-                                         separators_visited, label_override );
+    label_override.separator_width = maximum_separator_width( separators_visited, label_override );
     return layout_internal( ava, max_width, 0, skip_pad, label_override );
 }
 
-std::string widget::layout_for_hud( const avatar &ava,
-                                    const widget_hud_layout &layout )
+std::string widget::layout_for_hud( const avatar &ava, const widget_hud_layout &layout )
 {
     scoped_hud_layout_render immutable_render;
     label_layout_override label_override;
@@ -1559,23 +664,18 @@ std::string widget::layout_for_hud( const avatar &ava,
                             std::max( 0, layout.inherited_padding ) );
 }
 
-std::string widget::layout_internal( const avatar &ava,
-                                     const unsigned int max_width,
-                                     const int label_width,
-                                     const bool skip_pad,
+std::string widget::layout_internal( const avatar &ava, const unsigned int max_width,
+                                     const int label_width, const bool skip_pad,
                                      const label_layout_override &label_override,
                                      const std::string &node_path,
                                      const std::string &inherited_separator,
                                      const int inherited_padding )
 {
-    std::string ret;
     const bool force_label_width = label_override.enabled();
     const bool contextual = label_override.has_hud_layout();
     const widget_hud_layout *hud_layout = label_override.hud_layout;
-    const bool custom = contextual &&
-                        hud_layout->mode == widget_hud_layout_mode::custom;
-    const bool loose = contextual &&
-                       hud_layout->mode == widget_hud_layout_mode::loose;
+    const bool custom = contextual && hud_layout->mode == widget_hud_layout_mode::custom;
+    const bool loose = contextual && hud_layout->mode == widget_hud_layout_mode::loose;
     const widget_hud_node_override *node_override = nullptr;
     if( custom ) {
         const auto configured = hud_layout->node_overrides.find( node_path );
@@ -1584,344 +684,79 @@ std::string widget::layout_internal( const avatar &ava,
         }
     }
 
-    std::string effective_separator;
+    std::string effective_separator = _separator;
     if( node_override != nullptr && node_override->separator.has_value() ) {
         effective_separator = *node_override->separator;
     } else if( !explicit_separator && contextual ) {
         effective_separator = inherited_separator;
     } else if( !explicit_separator && label_override.has_inherited_context() ) {
         effective_separator = label_override.inherited_separator;
-    } else {
-        effective_separator = _separator;
     }
 
     int effective_padding = _padding;
     if( loose ) {
         effective_padding = 1;
-    } else if( node_override != nullptr &&
-               node_override->gap_columns.has_value() ) {
+    } else if( node_override != nullptr && node_override->gap_columns.has_value() ) {
         effective_padding = std::clamp( *node_override->gap_columns, 0, 8 );
-    } else if( !explicit_padding ) {
-        if( contextual ) {
-            effective_padding = std::max( 0, inherited_padding );
-        } else if( label_override.has_inherited_context() ) {
-            effective_padding = std::max( 0, label_override.inherited_padding );
-        }
+    } else if( !explicit_padding && contextual ) {
+        effective_padding = std::max( 0, inherited_padding );
+    } else if( !explicit_padding && label_override.has_inherited_context() ) {
+        effective_padding = std::max( 0, label_override.inherited_padding );
     }
 
-    if( _style == "layout" ) {
-        std::vector<string_id<widget>> wgts = widgets( !_clauses.empty() );
-        int layout_label_width = ( label_width == 0 || ! _pad_labels ) ?
-                                 _label_width : label_width;
-        if( force_label_width ) {
-            layout_label_width = label_override.label_width;
-        } else if( contextual ) {
-            if( node_override != nullptr &&
-                node_override->label_columns.has_value() ) {
-                layout_label_width = std::clamp(
-                                         *node_override->label_columns, 0, 40 );
-            } else if( _pad_labels ) {
-                std::set<std::string> labels_visited;
-                layout_label_width = contextual_label_width(
-                                         labels_visited, label_override, node_path );
-            } else {
-                // A column layout carries the nearest row scope down to its
-                // leaves instead of introducing a new one.
-                layout_label_width = label_width;
-            }
-        }
-
-        std::vector<std::string> child_paths;
-        child_paths.reserve( wgts.size() );
-        std::unordered_map<std::string, int> occurrences;
-        for( const widget_id &wid : wgts ) {
-            const int occurrence = occurrences[wid.str()]++;
-            child_paths.emplace_back( hud_child_path(
-                                          node_path, wid, occurrence ) );
-        }
-
-        if( _arrange == "rows" ) {
-            std::string sep;
-            int h = 0;
-            // Stack rows vertically into a multiline widget
-            for( std::size_t i = 0; i < wgts.size(); ++i ) {
-                const widget_id &wid = wgts[i];
-                widget cur_child = wid.obj();
-                const std::string child_text = cur_child.layout_internal(
-                                                   ava, max_width, layout_label_width,
-                                                   skip_pad || wid->has_flag( json_flag_W_NO_PADDING ),
-                                                   label_override, child_paths[i],
-                                                   effective_separator, effective_padding );
-                if( wid->has_flag( json_flag_W_DISABLED_WHEN_EMPTY ) && child_text.empty() ) {
-                    continue;
-                }
-                ret += sep + child_text;
-                sep = "\n";
-                h += wid->_height < 0 ? 0 : wid->_height;
-            }
-            // Set height for the final layout
-            set_height_for_widget( id, h );
-        } else { // columns
-            const int num_widgets = wgts.size();
-            if( num_widgets == 0 ) {
-                debugmsg( "widget layout has no widgets" );
-                return "";
-            }
-            // Number of spaces between columns
-            const int col_padding = effective_padding;
-
-            if( loose ) {
-                std::vector<std::vector<std::string>> cols;
-                std::size_t row_count = 0;
-                for( std::size_t i = 0; i < wgts.size(); ++i ) {
-                    const widget_id &wid = wgts[i];
-                    widget cur_child = wid.obj();
-                    const std::string txt = cur_child.layout_internal(
-                                                ava, 0, layout_label_width, true,
-                                                label_override, child_paths[i],
-                                                effective_separator,
-                                                effective_padding );
-                    cols.emplace_back( string_split( txt, '\n' ) );
-                    row_count = std::max( row_count, cols.back().size() );
-                }
-
-                std::string row_separator;
-                int h_max = 0;
-                for( std::size_t row = 0; row < row_count; ++row ) {
-                    std::string line;
-                    bool any_value = false;
-                    for( const std::vector<std::string> &column : cols ) {
-                        if( row >= column.size() || column[row].empty() ) {
-                            continue;
-                        }
-                        const std::string cell =
-                            trim_hud_trailing_spaces( column[row] );
-                        if( string_empty_or_whitespace(
-                                remove_color_tags( cell ) ) ) {
-                            continue;
-                        }
-                        if( any_value ) {
-                            line.push_back( ' ' );
-                        }
-                        line += cell;
-                        any_value = true;
-                    }
-                    if( any_value ) {
-                        ret += row_separator + line;
-                        row_separator = "\n";
-                        ++h_max;
-                    }
-                }
-                set_height_for_widget( id, h_max );
-                return ret;
-            }
-
-            // Subtract column padding to get space available for widgets
-            const int avail_width = std::max<int>(
-                                        0, static_cast<int>( max_width ) -
-                                        col_padding * ( num_widgets - 1 ) );
-            // Divide available width equally among all widgets
-            const int child_width = avail_width / num_widgets;
-
-            const auto configured_child_width =
-            [&]( const std::size_t index ) -> std::optional<int> {
-                if( !custom )
-            {
-                return std::nullopt;
-            }
-            const auto configured = hud_layout->node_overrides.find(
-                child_paths[index] );
-                if( configured == hud_layout->node_overrides.end() ||
-                        !configured->second.width_columns.has_value() )
-                {
-                    return std::nullopt;
-                }
-                return std::clamp(
-                    *configured->second.width_columns, 1, 80 );
-            };
-
-            // Total widget width w/o padding
-            int total_widget_width = 0;
-            for( std::size_t i = 0; i < wgts.size(); ++i ) {
-                const widget &cur_child = wgts[i].obj();
-                const std::optional<int> configured =
-                    configured_child_width( i );
-                const bool fixed = configured.has_value() ||
-                                   ( cur_child._style == "layout" &&
-                                     cur_child._width > 0 );
-                total_widget_width += fixed ?
-                                      configured.value_or( cur_child._width ) :
-                                      child_width;
-            }
-            // Total widget width with padding
-            const int total_widget_padded_width = total_widget_width + col_padding * ( num_widgets - 1 );
-            // Keep remainder to distribute
-            int remainder = max_width - total_widget_padded_width;
-            // Store the (potentially) multi-row text for each column
-            std::vector<std::vector<std::string>> cols;
-            std::vector<int> widths;
-            std::vector<bool> fit_widths;
-            std::vector<bool> pad_missing_widths;
-            unsigned int total_width = 0;
-            std::string debug_widths;
-            for( size_t i = 0; i < wgts.size(); i++ ) {
-                const widget_id &wid = wgts[i];
-                widget cur_child = wid.obj();
-                int cur_width = child_width;
-                const std::optional<int> configured =
-                    configured_child_width( i );
-                // determine spacing based on type of column
-                if( _arrange == "minimum_columns" ) {
-                    if( configured.has_value() || cur_child._width > 0 ) {
-                        cur_width = configured.value_or( cur_child._width );
-                    }
-                    // if last widget make it take the remaining space
-                    if( i == wgts.size() - 1 &&
-                        !configured.has_value() ) {
-                        cur_width = std::max<int>( 0, avail_width - total_width );
-                    }
-                } else { //columns
-                    if( configured.has_value() ||
-                        ( cur_child._style == "layout" &&
-                          cur_child._width > 0 ) ) {
-                        cur_width = configured.value_or( cur_child._width );
-                    }
-                    // Spread remainder over the first few columns
-                    if( remainder > 0 ) {
-                        cur_width += 1;
-                        remainder -= 1;
-                    }
-                }
-
-                // for debug keep track of each and width
-                debug_widths.append( string_format( "%s: %d,", wid.str(), cur_width ) );
-
-                if( cur_width > 0 ) {
-                    total_width += cur_width;
-                }
-                if( total_width > max_width ) {
-                    debugmsg( string_format( "widget layout is wider (%d) than sidebar allows (%d) for %s.",
-                                             total_width, max_width, debug_widths ) );
-                }
-                const bool skip_pad_this = skip_pad || wid->has_flag( json_flag_W_NO_PADDING );
-                // Layout child in this column
-                const std::string txt = cur_child.layout_internal(
-                                            ava, skip_pad_this ? 0 : cur_width,
-                                            layout_label_width, skip_pad_this,
-                                            label_override, child_paths[i],
-                                            effective_separator,
-                                            effective_padding );
-                // Store the resulting text for this column
-                cols.emplace_back( string_split( txt, '\n' ) );
-                widths.emplace_back( cur_width );
-                fit_widths.emplace_back( contextual && !skip_pad_this );
-                pad_missing_widths.emplace_back( !skip_pad_this );
-            }
-
-            int h_max = 0;
-            std::string sep;
-            // Line up each row of each column to form the whole multi-line layout
-            for( size_t r = 0; ; r++ ) {
-                bool any_val = false;
-                std::string line;
-                for( size_t c = 0; c < cols.size(); c++ ) {
-                    if( r >= cols[c].size() ) {
-                        if( pad_missing_widths[c] ) {
-                            // No row r for this column, pad with empty space
-                            line += std::string( widths[c], ' ' );
-                        }
-                    } else {
-                        any_val = true;
-                        line += fit_widths[c] ?
-                                fit_hud_column_line( cols[c][r], widths[c] ) :
-                                cols[c][r];
-                    }
-                    if( !skip_pad && c + 1 < cols.size() ) {
-                        // Add padding between columns
-                        line += std::string( col_padding, ' ' );
-                    }
-                }
-                if( !any_val ) {
-                    break;
-                }
-                ret += sep + line;
-                sep = "\n";
-                h_max++;
-            }
-            // Set height for the final layout
-            set_height_for_widget( id, h_max );
-        }
-    } else {
-        // Get displayed value (colorized)
+    if( _style != "layout" ) {
         std::string shown = show( ava, max_width );
-        // If nothing was printed, the widget never had a chance to adjust the height. Adjust it here.
         if( shown.empty() && has_flag( json_flag_W_DYNAMIC_HEIGHT ) ) {
             _height = 0;
         }
-        // Let the calling func know that this widget should be skipped for rendering
         if( has_flag( json_flag_W_DISABLED_WHEN_EMPTY ) &&
             string_empty_or_whitespace( remove_color_tags( shown ) ) ) {
             return "";
         }
-        size_t strpos = 0;
-        int row_num = 0;
-        // For multi-line widgets, each line is separated by a '\n' character
-        while( ( strpos = shown.find( '\n' ) ) != std::string::npos && row_num < _height ) {
-            // Process line, including '\n'
-            const bool apply_label_override = force_label_width && row_num == 0 &&
-                                              _pad_labels &&
-                                              !has_flag( json_flag_W_LABEL_NONE );
-            int current_label_width = apply_label_override ?
-                                      label_override.label_width : 0;
-            if( contextual && row_num == 0 && _pad_labels &&
-                !has_flag( json_flag_W_LABEL_NONE ) ) {
-                current_label_width = label_width;
-                if( node_override != nullptr &&
-                    node_override->label_columns.has_value() ) {
-                    current_label_width = std::clamp(
-                                              *node_override->label_columns,
-                                              0, 40 );
-                }
-            }
-            ret += append_line( shown.substr( 0, strpos + 1 ), row_num == 0, max_width,
-                                has_flag( json_flag_W_LABEL_NONE ) ? translation() : _label,
-                                current_label_width, effective_separator, _text_align,
-                                _label_align, skip_pad,
-                                apply_label_override ? label_override.separator_width : -1 );
-            // Delete used token
-            shown.erase( 0, strpos + 1 );
-            row_num++;
-        }
-        if( row_num < _height ) {
-            // Process last line, or first for single-line widgets
-            int current_label_width = row_num == 0 && _pad_labels ?
-                                      label_width : 0;
-            const bool apply_label_override = force_label_width && row_num == 0 &&
-                                              _pad_labels &&
-                                              !has_flag( json_flag_W_LABEL_NONE );
-            if( apply_label_override ) {
-                current_label_width = label_override.label_width;
-            }
-            if( contextual && row_num == 0 && _pad_labels &&
-                !has_flag( json_flag_W_LABEL_NONE ) ) {
-                current_label_width = label_width;
-                if( node_override != nullptr &&
-                    node_override->label_columns.has_value() ) {
-                    current_label_width = std::clamp(
-                                              *node_override->label_columns,
-                                              0, 40 );
-                }
-            }
-            ret += append_line( shown, row_num == 0, max_width,
-                                has_flag( json_flag_W_LABEL_NONE ) ? translation() : _label,
-                                current_label_width, effective_separator, _text_align,
-                                _label_align, skip_pad,
-                                apply_label_override ? label_override.separator_width : -1 );
-        }
-        if( !ret.empty() && ret.back() == '\n' ) {
-            ret.pop_back();
-        }
+        const std::string leaf = render_leaf_widget_lines( *this, std::move( shown ), max_width,
+                                 label_width, skip_pad, force_label_width,
+                                 label_override.label_width, label_override.separator_width,
+                                 contextual, node_override, effective_separator );
+        return leaf.find( '\n' ) != std::string::npos || max_width == 0 ?
+               leaf : trim_by_length( leaf, max_width );
     }
-    return ret.find( '\n' ) != std::string::npos || max_width == 0 ?
-           ret : trim_by_length( ret, max_width );
+
+    std::vector<string_id<widget>> wgts = widgets( !_clauses.empty() );
+    int layout_label_width = ( label_width == 0 || !_pad_labels ) ? _label_width : label_width;
+    if( force_label_width ) {
+        layout_label_width = label_override.label_width;
+    } else if( contextual && node_override != nullptr &&
+               node_override->label_columns.has_value() ) {
+        layout_label_width = std::clamp( *node_override->label_columns, 0, 40 );
+    } else if( contextual && _pad_labels ) {
+        std::set<std::string> labels_visited;
+        layout_label_width = contextual_label_width( labels_visited, label_override, node_path );
+    } else if( contextual ) {
+        layout_label_width = label_width;
+    }
+
+    std::vector<std::string> child_paths;
+    child_paths.reserve( wgts.size() );
+    std::unordered_map<std::string, int> occurrences;
+    for( const widget_id &wid : wgts ) {
+        child_paths.emplace_back( hud_child_path( node_path, wid, occurrences[wid.str()]++ ) );
+    }
+
+    if( _arrange == "rows" ) {
+        return layout_rows_branch( *this, ava, max_width, layout_label_width, skip_pad,
+                                   label_override, wgts, child_paths,
+                                   effective_separator, effective_padding );
+    }
+
+    if( wgts.empty() ) {
+        debugmsg( "widget layout has no widgets" );
+        return "";
+    }
+    if( loose ) {
+        return layout_loose_columns_branch( id, ava, layout_label_width, label_override, wgts,
+                                            child_paths, effective_separator, effective_padding );
+    }
+    return layout_fixed_columns_branch( *this, ava, max_width, layout_label_width, skip_pad,
+                                        contextual, custom, hud_layout, label_override, wgts,
+                                        child_paths, effective_separator, effective_padding );
 }

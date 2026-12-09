@@ -333,6 +333,7 @@ void write_static_climate_station( native_flex_writer &json, const sol::table &o
     json.member( "source_station", options.get<std::string>( "source_station" ) );
     json.member( "latitude", options.get<double>( "latitude" ) );
     json.member( "longitude", options.get<double>( "longitude" ) );
+    write_placement_member<double>( json, options, "elevation_m", "elevation_m" );
     write_static_catalog_array( json, options, "months", "months",
     []( native_flex_writer & out, const sol::table & month ) {
         if( checked_dense_array_size( month, "climate monthly normal", 5 ) != 5 ) {

@@ -71,7 +71,10 @@ content.add(content.Recipe {
     difficulty = 1,
 }
     :tool_charges("surface_heat", 5, true)
-    :component("raw_edamame", 1)
+    :component_any({
+            { id = "raw_edamame", count = 7 },
+            { id = "edamame", count = 7 }
+        })
     :quality("COOK", 1, 1)
     :requires_skill("survival", 1)
     :batch_discount(80, 1)

@@ -6382,6 +6382,7 @@ local OvermapSpecialDefinition = {}
 ---@field peak_torque_nm? integer Peak torque in newton metres.
 ---@field peak_torque_rpm? integer Engine speed at peak torque.
 ---@field altitude_compensation_m? integer Altitude compensation ceiling in meters.
+---@field fuel_model_turbine? boolean Use Brayton-cycle turbine fuel curve.
 ---@field max_flight_altitude_m? integer Operating altitude ceiling in meters MSL for rotor or balloon parts.
 ---@field balloon_height? number Per-part balloon lift in kilograms.
 ---@field backfire_threshold? number Engine backfire threshold.
@@ -7674,6 +7675,7 @@ function CcbPlatformContent.define_mod_migration(options) end
 ---@field source_station string
 ---@field latitude number Degrees north.
 ---@field longitude number Degrees east.
+---@field elevation_m? number Station reference elevation in meters.
 ---@field months ClimateMonthlyNormal[] Twelve entries, starting in January.
 
 ---@param options ClimateStationOptions
@@ -8425,6 +8427,7 @@ function CcbPlatformContent.define_field_type(options) end
 ---@field harvest_multiplier? number
 ---@field water_consumption_multiplier? number
 ---@field max_water_storage? integer
+---@field soil_source? 'inherit'|'terrain'|'substrate'
 
 ---@class StaticTileWorkbench
 ---@field multiplier? number
@@ -8446,6 +8449,10 @@ function CcbPlatformContent.define_field_type(options) end
 ---@field water_mm number
 ---@field water_peak? number
 ---@field growing_days integer
+---@field vernalization_days? integer
+---@field root_zone_water_mm? number
+---@field harvest_yield_g_per_m2? number
+---@field photoperiod_sensitivity? number
 
 ---@class StaticTileFruitClimate
 ---@field harvest string
@@ -8923,6 +8930,7 @@ function CcbPlatformContent.define_scenario(options) end
 ---@field peak_torque_nm? integer
 ---@field peak_torque_rpm? integer
 ---@field altitude_compensation_m? integer
+---@field fuel_model_turbine? boolean
 ---@field typical_fuel_economy? VehiclePartFuelEconomyOptions
 ---@field typical_acceleration? VehiclePartAccelerationReference
 ---@field transmission? VehiclePartTransmissionOptions
@@ -9469,6 +9477,7 @@ function CcbPlatformContent.Item(options) end
 ---@field contamination? StaticItemContamination[]
 ---@field rot_spawn? StaticItemRotSpawn
 ---@field variants? ItemVariantDefinitionOptions[]
+---@field mod_locations? StaticItemGunModLocation[]
 ---@field projectile_effects? string[]
 ---@field firing_effects? string[]
 
@@ -10852,6 +10861,7 @@ function CcbPlatformContent.OvermapTerrain(options) end
 
 ---@class StaticMapgenSealedItem: StaticMapgenPlacementOptions
 ---@field furniture string Furniture enclosing the item or planted seed.
+---@field regional_crop? boolean Resolve the sealed crop seed dynamically by North America farmland region.
 ---@field chance? StaticMapgenRange Native placement percentage scaled by item spawn rate.
 ---@field item? StaticMapgenItemSpawn Item placed inside the furniture.
 ---@field item_group? StaticOvermapMapgenItemGroup Item group placed inside the furniture. Specify at least one of item and item_group.
@@ -19709,6 +19719,10 @@ function CcbPlatformContent.set_martial_art_handler(id, phase, handler_id) end
 ---@field water_mm number
 ---@field growing_days integer
 ---@field water_peak? number
+---@field vernalization_days? integer
+---@field root_zone_water_mm? number
+---@field harvest_yield_g_per_m2? number
+---@field photoperiod_sensitivity? number
 
 ---@class StaticOrderedSeed
 ---@field plant_name? string|LocalizedText

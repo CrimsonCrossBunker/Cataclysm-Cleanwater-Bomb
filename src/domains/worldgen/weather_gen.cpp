@@ -25,6 +25,7 @@
 #include "sim/scripting/domain_content_registries.h"
 #include "sim/scripting/domain_script_port.h"
 #include "domains/worldgen/north_america.h"
+#include "domains/worldgen/north_america_elevation.h"
 #include "domains/systems/rng.h"
 #include "sim/world/world_runtime.h"
 #include "sim/world/world_sim_ops.h"
@@ -33,6 +34,14 @@
 #include "domains/systems/translation.h"
 #include "domains/worldgen/weather.h"
 #include "domains/worldgen/weather_type.h"
+
+static const dimension_id dimension_world_default( "default" );
+
+static const weather_type_id weather_drizzle( "drizzle" );
+static const weather_type_id weather_flurries( "flurries" );
+static const weather_type_id weather_light_drizzle( "light_drizzle" );
+static const weather_type_id weather_rain( "rain" );
+static const weather_type_id weather_snowing( "snowing" );
 
 namespace
 {
@@ -109,6 +118,8 @@ struct weather_gen_common {
     double normal_mean_c = 0;
     double normal_daily_range_c = 0;
     double annual_mean_c = 0;
+    double elevation_delta_c = 0;
+    double wind_factor = 1;
 };
 } // namespace
 
@@ -144,6 +155,13 @@ static weather_gen_common get_common_data( const weather_generator &generator,
     result.season = fixed_season_of_year( world, t.t );
     result.annual_mean_c = generator.base_temperature;
     const auto climate = known_climate ? *known_climate : generator.climate_at( world, location );
+    if( north_america::elevation_active( world ) ) {
+        const double surface = north_america::surface_elevation( world, location.xy() );
+        const double altitude = surface + ( ground ? 0 : location.z() ) * north_america::floor_height_m;
+        const double reference = climate ? climate->reference_elevation_m.value_or( surface ) : surface;
+        result.elevation_delta_c = north_america::temperature_delta_at_height( altitude, reference );
+        result.wind_factor = north_america::wind_speed_factor( altitude, surface );
+    }
     if( climate ) {
         if( ground ) {
             result.annual_mean_c = 0;
@@ -153,15 +171,20 @@ static weather_gen_common get_common_data( const weather_generator &generator,
         }
         // Scale the January-first, 364-day calendar to the configured game year.
         const double model_day = year_fraction * regional_climate::model_year_days;
-        const auto normal = regional_climate::temperature_for_day( *climate, model_day );
+        const regional_climate::temperature_normal normal =
+            regional_climate::temperature_for_day( *climate, model_day );
         result.normal_mean_c = normal.mean_c;
         result.normal_daily_range_c = normal.daily_range_c;
         result.climate_month = climate->months[normal.month];
+        result.normal_mean_c += result.elevation_delta_c;
+        result.climate_month->high_c += result.elevation_delta_c;
+        result.climate_month->low_c += result.elevation_delta_c;
         result.days_in_climate_month = ( normal.month % 3 == 0 ? 31.0 : 30.0 ) *
                                        to_days<double>( calendar::year_length( world ) ) /
                                        regional_climate::model_year_days;
     }
 
+    result.annual_mean_c += result.elevation_delta_c;
     return result;
 }
 
@@ -169,13 +192,13 @@ std::optional<regional_climate::normals> weather_generator::climate_at(
     const ccb::sim::WorldRuntime *world, const tripoint_abs_ms &location ) const
 {
     const auto coordinates = climate_location( world, location );
-    return coordinates ? regional_climate::at( *coordinates ) : std::nullopt;
+    return coordinates ? regional_climate::at( *coordinates,
+            north_america::elevation_active( world ) ) : std::nullopt;
 }
 
 std::optional<regional_climate::coordinates> weather_generator::climate_location(
     const ccb::sim::WorldRuntime *world, const tripoint_abs_ms &location ) const
 {
-    static const dimension_id earth_dimension( "default" );
     if( climate_station.empty() || world == nullptr ) {
         return std::nullopt;
     }
@@ -184,7 +207,7 @@ std::optional<regional_climate::coordinates> weather_generator::climate_location
                              ( world->sim_ops() != nullptr ?
                                dimension_id( world->sim_ops()->dimension_prefix_str() ) :
                                dimension_id() );
-    if( dim != earth_dimension ) {
+    if( dim != dimension_world_default ) {
         return std::nullopt;
     }
     if( north_america::active( world ) ) {
@@ -223,7 +246,7 @@ static units::temperature weather_temperature_from_common_data( const weather_ge
         wg.winter_temp_manual_mod
     };
     const double mean = common.climate_month ? common.normal_mean_c :
-                        wg.base_temperature + seasonality * seasonality_magnitude_K;
+                        wg.base_temperature + common.elevation_delta_c + seasonality * seasonality_magnitude_K;
     const double daily_range = common.climate_month ? common.normal_daily_range_c :
                                daily_magnitude_K + daily_seasonal_range_K * ( -seasonality + 1 ) / 2;
     const double baseline = mean + seasonal_temp_mod[season] + dayv * daily_range;
@@ -326,6 +349,7 @@ w_point weather_generator::sample_weather( const tripoint_abs_ms &location,
         // Background queries must not consume the gameplay RNG or steer the wind.
         W = std::max( 0.0, base_wind * 1.5 + W + cyf * base_wind_season_variation );
     }
+    W *= common.wind_factor;
     std::optional<double> precipitation;
     if( common.climate_month ) {
         const double hour = std::fmod( to_hours<double>( time_past_midnight( real_t ) ) + 24.0, 24.0 );
@@ -379,14 +403,14 @@ weather_type_id weather_generator::get_weather_conditions( ccb::sim::WorldRuntim
     if( w.climate_precipitation_mm_per_hour && *w.climate_precipitation_mm_per_hour > 0 ) {
         const double rate = *w.climate_precipitation_mm_per_hour;
         climate_weather = w.temperature < units::from_fahrenheit( 33 ) ?
-                          ( rate < 2.0 ? flurries : snowing ) :
-                          ( rate < 0.75 ? light_drizzle : rate < 2.0 ? drizzle : rain );
+                          ( rate < 2.0 ? weather_flurries : weather_snowing ) :
+                          ( rate < 0.75 ? weather_light_drizzle : rate < 2.0 ? weather_drizzle : weather_rain );
     }
     for( const weather_type_id &type : sorted_weather ) {
         // The climate model drives ordinary precipitation. Custom weather and
         // Lua overrides still run through their existing priority and conditions.
-        const bool regular_precipitation = type == light_drizzle || type == drizzle || type == rain ||
-                                           type == flurries || type == snowing;
+        const bool regular_precipitation = type == weather_light_drizzle || type == weather_drizzle ||
+                                           type == weather_rain || type == weather_flurries || type == weather_snowing;
         if( w.climate_precipitation_mm_per_hour && regular_precipitation &&
             ( current_conditions->precip == precip_class::none || type != climate_weather ) ) {
             const std::optional<bool> lua_condition =

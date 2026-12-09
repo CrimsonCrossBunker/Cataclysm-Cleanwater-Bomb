@@ -23,11 +23,13 @@
 #include "domains/systems/debug.h"
 #include "domains/creatures/horde_map.h"
 #include "domains/map/line.h"
+#include "domains/map/map.h"
 #include "domains/systems/mapgendata.h"
 #include "domains/systems/messages.h"
 #include "domains/missions/mission.h"
 #include "domains/creatures/mongroup.h"
 #include "domains/creatures/monster.h"
+#include "domains/worldgen/north_america_elevation.h"
 #include "domains/systems/overmapbuffer_split_internal.h"
 #include "domains/worldgen/omdata.h"
 #include "domains/worldgen/overmap.h"
@@ -314,6 +316,13 @@ void overmapbuffer::add_camp( const basecamp &camp )
 
 om_vision_level overmapbuffer::seen( const tripoint_abs_omt &p )
 {
+    if( atlas_outlying_terrain( p.z() ) != nullptr ) {
+        ccb::sim::WorldRuntime *const wr = world();
+        if( wr != nullptr && wr->primary_map() != nullptr && wr->primary_map()->inbounds( p ) ) {
+            return om_vision_level::full;
+        }
+        return seen( tripoint_abs_omt( p.xy(), 0 ) );
+    }
     if( const overmap_with_local_coords om_loc = get_existing_om_global( p ) ) {
         return om_loc.om->seen( om_loc.local );
     }
@@ -322,6 +331,9 @@ om_vision_level overmapbuffer::seen( const tripoint_abs_omt &p )
 
 void overmapbuffer::set_seen( const tripoint_abs_omt &p, om_vision_level seen )
 {
+    if( atlas_outlying_terrain( p.z() ) != nullptr ) {
+        return;
+    }
     const overmap_with_local_coords om_loc = get_om_global( p );
     om_loc.om->set_seen( om_loc.local, seen );
 }
@@ -336,18 +348,36 @@ bool overmapbuffer::seen_more_than( const tripoint_abs_omt &p, om_vision_level t
 
 const oter_id &overmapbuffer::ter( const tripoint_abs_omt &p )
 {
+    if( atlas_outlying_terrain( p.z() ) != nullptr ) {
+        return ter_existing( p );
+    }
     const overmap_with_local_coords om_loc = get_om_global( p );
+    if( const std::optional<oter_id> tower = atlas_tower_terrain( om_loc, p ) ) {
+        return cache_atlas_terrain( *tower );
+    }
     return om_loc.om->ter( om_loc.local );
 }
 
 const oter_id &overmapbuffer::ter_existing( const tripoint_abs_omt &p )
 {
-    static const oter_id ot_null;
-    const overmap_with_local_coords om_loc = get_existing_om_global( p );
-    if( !om_loc.om ) {
-        return ot_null;
+    const oter_id *const outside = atlas_outlying_terrain( p.z() );
+    if( outside != nullptr && p.z() < 0 ) {
+        if( const std::optional<oter_id> water = north_america::underwater_terrain( world(), p ) ) {
+            return cache_atlas_terrain( *water );
+        }
     }
-    return om_loc.om->ter( om_loc.local );
+    if( outside != nullptr && ( p.z() < 2 || p.z() > 66 ) ) {
+        return *outside;
+    }
+    const overmap_with_local_coords om_loc = get_existing_om_global( p );
+    if( const std::optional<oter_id> tower = atlas_tower_terrain( om_loc, p ) ) {
+        return cache_atlas_terrain( *tower );
+    }
+    if( outside != nullptr ) {
+        return *outside;
+    }
+    static const oter_id ot_null;
+    return om_loc.om ? om_loc.om->ter( om_loc.local ) : ot_null;
 }
 
 void overmapbuffer::ter_set( const tripoint_abs_omt &p, const oter_id &id )
@@ -394,6 +424,16 @@ std::vector<oter_id> overmapbuffer::predecessors( const tripoint_abs_omt &p )
 
 int overmapbuffer::highest_omt_point( tripoint_abs_omt loc )
 {
+    if( north_america::elevation_active( world() ) ) {
+        const overmap_with_local_coords where = get_existing_om_global( loc );
+        for( int z = 66; z > OVERMAP_HEIGHT; --z ) {
+            const std::optional<oter_id> terrain =
+                atlas_tower_terrain( where, tripoint_abs_omt( loc.xy(), z ) );
+            if( terrain && !( *terrain )->can_see_down_through() ) {
+                return z;
+            }
+        }
+    }
     for( int i = OVERMAP_HEIGHT; i >= OVERMAP_DEPTH * -1; i-- ) {
         loc.z() = i;
         if( !ter( loc )->can_see_down_through() ) {

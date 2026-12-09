@@ -38,6 +38,7 @@
 #include "domains/systems/translations.h"
 #include "domains/worldgen/city.h"
 #include "domains/worldgen/north_america.h"
+#include "domains/worldgen/north_america_elevation.h"
 #include "domains/worldgen/overmap.h"
 #include "domains/worldgen/overmap_debug.h"
 #include "game.h"
@@ -48,6 +49,7 @@
 #include "legacy_frontends/input/input_context.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "legacy_frontends/menus/game_ui.h"
+#include "legacy_frontends/menus/overmap_atlas_chart.h"
 #include "legacy_frontends/menus/panels.h"
 #include "legacy_frontends/menus/ui_manager.h"
 #include "legacy_frontends/menus/uilist.h"
@@ -257,9 +259,9 @@ bool handle_overmap_toggle_or_debug_action(
     } else if( action == "SET_SPECIAL_ARGS" ) {
         overmap_ui::set_special_args( curs );
     } else if( action == "LONG_TELEPORT" && !curs.is_invalid() ) {
-        g->place_player_overmap( curs );
-        add_msg( _( "You teleport to submap %s." ), curs.to_string() );
-        action = "QUIT";
+        if( debug_menu::teleport_to_overmap( curs ) ) {
+            action = "QUIT";
+        }
     } else if( action == "MODIFY_HORDE" ) {
         overmap_ui::modify_horde_func( curs );
     } else if( action == "PRINT_NOISE_MAPS" ) {
@@ -328,6 +330,10 @@ bool handle_overmap_navigation_action(
     if( action == "look" ) {
         const tripoint_abs_ms pos = project_combine( curs, g->overmap_data.origin_remainder );
         const tripoint_bub_ms pos_rel = here.get_bub( pos );
+        if( !here.inbounds_z( pos_rel.z() ) &&
+            std::abs( pos_rel.z() - here.get_abs_sub().z() ) > here.z_range() ) {
+            return true;
+        }
         uistate.open_menu = [pos_rel]() {
             tripoint_bub_ms pos_cpy = pos_rel;
             g->look_around( true, pos_cpy, pos_rel, false, false, false, false, pos_rel );
@@ -343,12 +349,13 @@ bool handle_overmap_navigation_action(
         curs = orig;
         return true;
     }
-    if( action == "LEVEL_DOWN" && curs.z() > -OVERMAP_DEPTH ) {
-        curs.z() -= 1;
-        return true;
-    }
-    if( action == "LEVEL_UP" && curs.z() < OVERMAP_HEIGHT ) {
-        curs.z() += 1;
+    if( action == "LEVEL_DOWN" || action == "LEVEL_UP" ) {
+        const bool atlas = north_america::elevation_active( &g->runtime() );
+        const int bottom = atlas ? north_america::minimum_overmap_z( &g->runtime(), curs.xy() ) :
+                           -OVERMAP_DEPTH;
+        const int top = atlas ? north_america::maximum_overmap_z( &g->runtime(), curs.xy() ) :
+                        OVERMAP_HEIGHT;
+        curs.z() = std::clamp( curs.z() + ( action == "LEVEL_UP" ? 1 : -1 ), bottom, top );
         return true;
     }
     if( action == "zoom_out" ) {

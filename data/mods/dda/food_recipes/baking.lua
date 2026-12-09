@@ -567,6 +567,7 @@ content.add(content.Recipe {
     :tool_charges("surface_heat", 28, true)
     :component_any({
             { id = "wheat", count = 2 },
+            { id = "winter_wheat", count = 2 },
             { id = "buckwheat", count = 2 },
             { id = "barley", count = 2 }
         })
@@ -594,6 +595,7 @@ content.add(content.Recipe {
     :tool_charges("surface_heat", 28, true)
     :component_any({
             { id = "wheat", count = 2 },
+            { id = "winter_wheat", count = 2 },
             { id = "buckwheat", count = 2 },
             { id = "barley", count = 2 }
         })

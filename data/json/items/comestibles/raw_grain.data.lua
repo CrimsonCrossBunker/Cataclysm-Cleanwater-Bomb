@@ -72,6 +72,7 @@ ccb.content.define_item {
             water_mm = 520,
             growing_days = 87,
             water_peak = 0.62,
+            root_zone_water_mm = 120,
         },
     },
     comestible = {
@@ -148,6 +149,7 @@ ccb.content.define_item {
             water_mm = 520,
             growing_days = 111,
             water_peak = 0.66,
+            root_zone_water_mm = 160,
         },
     },
     comestible = {
@@ -204,6 +206,7 @@ ccb.content.define_item {
             water_mm = 520,
             growing_days = 111,
             water_peak = 0.66,
+            root_zone_water_mm = 160,
         },
     },
     comestible = {
@@ -288,6 +291,7 @@ ccb.content.define_item {
     copy_from = "wheat_stalks",
     description = ccb.content.text("A sheaf of freshly-cut winter wheat, now ready for drying in a stook or smoker."),
     comestible = { calories = 640, vitamins = { { id = "veggy_allergen", amount = 1 } } },
+    looks_like = "wheat_stalks",
 }
 
 ccb.content.define_item {
@@ -319,6 +323,7 @@ ccb.content.define_item {
     copy_from = "dry_wheat_stalks",
     description = ccb.content.text("A sheaf of dried winter wheat stalks.  These will require threshing before anything can be done with them."),
     comestible = { kind = "FOOD", calories = 640, vitamins = { { id = "veggy_allergen", amount = 1 } } },
+    looks_like = "dry_wheat_stalks",
 }
 
 ccb.content.define_item {
@@ -355,6 +360,7 @@ ccb.content.define_item {
         calories = 610,
         vitamins = { { id = "wheat_allergen", amount = 1 } },
     },
+    looks_like = "threshed_wheat",
 }
 
 ccb.content.define_item {
@@ -419,6 +425,7 @@ ccb.content.define_item {
             water_mm = 480,
             growing_days = 109,
             water_peak = 0.7,
+            root_zone_water_mm = 140,
         },
     },
     milling = { result = "flour", recipe = "flour_mill_1_15" },
@@ -467,6 +474,7 @@ ccb.content.define_item {
         },
         pet_food = { "CATTLEFOOD", "BIRDFOOD" },
     },
+    looks_like = "wheat",
 }
 
 ccb.content.define_item {
@@ -529,6 +537,7 @@ ccb.content.define_item {
             water_mm = 460,
             growing_days = 90,
             water_peak = 0.65,
+            root_zone_water_mm = 140,
         },
     },
     milling = { result = "flour", recipe = "flour_mill_1_15" },
@@ -613,6 +622,7 @@ ccb.content.define_item {
             water_mm = 480,
             growing_days = 91,
             water_peak = 0.62,
+            root_zone_water_mm = 140,
         },
     },
     milling = { result = "flour_wheat_free", recipe = "flour_wheat_free_mill_4_15" },
@@ -729,6 +739,7 @@ ccb.content.define_item {
             water_mm = 300,
             growing_days = 75,
             water_peak = 0.63,
+            root_zone_water_mm = 30,
         },
     },
     milling = { result = "flour_wheat_free", recipe = "flour_wheat_free_mill_1_15" },
@@ -783,7 +794,7 @@ ccb.content.define_item {
 
 ccb.content.define_item {
     id = "seed_canola",
-    name = ccb.content.plural_text("canola seeds", "handfuls of canola seeds"),
+    name = ccb.content.plural_text("spring canola seeds", "handfuls of spring canola seeds"),
     mass = "132 g",
     color = "light_gray",
     symbol = ",",
@@ -800,26 +811,28 @@ ccb.content.define_item {
     stackable = true,
     subtype_order = { "seed", "milling", "comestible" },
     seed = {
-        plant_name = ccb.content.text("canola"),
+        plant_name = ccb.content.text("spring canola"),
         fruit = "canola_stalks",
         drop_seeds = false,
         growth_stages = {
-            { stage = "GROWTH_SEED", duration = "23 days" },
-            { stage = "GROWTH_SEEDLING", duration = "23 days" },
-            { stage = "GROWTH_MATURE", duration = "23 days" },
-            { stage = "GROWTH_HARVEST", duration = "22 days" },
+            { stage = "GROWTH_SEED", duration = "10 days" },
+            { stage = "GROWTH_SEEDLING", duration = "30 days" },
+            { stage = "GROWTH_MATURE", duration = "55 days" },
+            { stage = "GROWTH_HARVEST", duration = "21 days" },
             { stage = "GROWTH_OVERGROWN", duration = "1 hour" },
         },
         climate = {
-            base_c = 5,
-            optimum_c = 22,
-            min_c = -5,
-            max_c = 34,
-            degree_days = 1200,
-            water_mm = 420,
-            growing_days = 102,
+            base_c = 0,
+            optimum_c = 25,
+            min_c = -4,
+            max_c = 36,
+            degree_days = 1500,
+            water_mm = 440,
+            growing_days = 95,
             water_peak = 0.68,
+            root_zone_water_mm = 120,
         },
+        growth_temperature = "5 C",
     },
     milling = { result = "paste_seed", recipe = "paste_seed_mill_1_1" },
     comestible = {
@@ -899,6 +912,7 @@ ccb.content.define_item {
             water_mm = 365,
             growing_days = 104,
             water_peak = 0.68,
+            root_zone_water_mm = 80,
         },
     },
     comestible = {

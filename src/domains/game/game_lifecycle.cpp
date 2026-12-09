@@ -227,6 +227,7 @@ void reset_game_state( ccb::sim::WorldRuntime &wr )
     sw.weather.weather_id = WEATHER_CLEAR;
     sw.weather.climate_origin.reset();
     sw.weather.climate_precipitation_mm_per_hour.reset();
+    sw.weather.reset_room_heat();
     // Weather shift in 30
     sw.weather.nextweather = calendar::start_of_game_for( wr ) + 30_minutes;
 
@@ -235,6 +236,9 @@ void reset_game_state( ccb::sim::WorldRuntime &wr )
     sounds::reset_sounds( wr );
     clear_zombies( wr );
     sw.critter_tracker->clear_npcs();
+    if( wr.overmaps() != nullptr ) {
+        wr.overmaps()->clear_npcs();
+    }
     sw.faction_manager_ptr->clear();
     sw.power_networks_ptr->clear();
     wr.missions()->clear_all();

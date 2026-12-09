@@ -355,9 +355,11 @@ namespace
 {
 int regional_model_day( const ccb::sim::WorldRuntime *const world, const time_point &p )
 {
-    const double fraction = time_past_new_year( world, p ) / calendar::year_length( world );
-    return std::clamp( static_cast<int>( fraction * regional_climate::model_year_days ),
-                       0, regional_climate::model_year_days - 1 );
+    constexpr int year_days = regional_climate::model_year_days;
+    const long long elapsed = to_turns<int>( time_past_new_year( world, p ) );
+    const int day = static_cast<int>( elapsed * year_days /
+                                      to_turns<int>( calendar::year_length( world ) ) );
+    return std::clamp( day, 0, year_days - 1 );
 }
 
 std::pair<int, int> season_day_and_length( const ccb::sim::WorldRuntime *const world,
@@ -427,8 +429,11 @@ season_type fixed_season_of_year( const ccb::sim::WorldRuntime *const world, con
         // Keep the opening season even if the season length changes during play.
         return calendar::initial_season_for( world );
     }
-    return static_cast<season_type>(
-               to_turn<int>( p ) / to_turns<int>( calendar::season_length( world ) ) % 4 );
+    const time_duration year = calendar::year_length( world );
+    const time_duration elapsed = ( p - calendar::turn_zero ) % year;
+    return static_cast<season_type>( static_cast<int>(
+                                         ( elapsed < 0_turns ? elapsed + year : elapsed ) /
+                                         calendar::season_length( world ) ) );
 }
 
 season_type fixed_season_of_year( const ccb::sim::WorldRuntime &world, const time_point &p,
@@ -468,10 +473,44 @@ season_type foliage_season_of_year( const ccb::sim::WorldRuntime &world, const t
     return foliage_season_of_year( &world, p );
 }
 
+std::optional<time_duration> time_until_season_change( const ccb::sim::WorldRuntime *const world,
+        const time_point &p )
+{
+    if( calendar::eternal_season( world ) ) {
+        return std::nullopt;
+    }
+    const SeasonalCycleCache *const cache = find_seasonal_cycle_cache( world );
+    if( cache == nullptr || !cache->local_season_cycle ) {
+        const time_duration quarter = calendar::season_length( world );
+        const time_duration elapsed = ( p - calendar::turn_zero ) % quarter;
+        return quarter - ( elapsed < 0_turns ? elapsed + quarter : elapsed );
+    }
+
+    constexpr int year_days = regional_climate::model_year_days;
+    const auto &seasons = cache->local_season_cycle->air;
+    const int day = regional_model_day( world, p );
+    const time_duration year = calendar::year_length( world );
+    for( int offset = 1; offset < year_days; ++offset ) {
+        if( seasons[( day + offset ) % year_days] != seasons[day] ) {
+            const auto boundary = static_cast<long long>( day + offset ) * to_turns<int>( year );
+            return time_duration::from_turns( ( boundary + year_days - 1 ) / year_days -
+                                              to_turns<int>( time_past_new_year( world, p ) ) );
+        }
+    }
+    return std::nullopt;
+}
+
+std::optional<time_duration> time_until_season_change( const ccb::sim::WorldRuntime &world,
+        const time_point &p )
+{
+    return time_until_season_change( &world, p );
+}
+
 std::string to_string( const ccb::sim::WorldRuntime *const world, const time_point &p,
                        bool ignore_eternal_season )
 {
-    const int year = calendar::years_since_cataclysm( world, p ) + 1;
+    const int calendar_year = calendar::years_since_cataclysm( world, p );
+    const int year = calendar_year < 0 ? calendar_year : calendar_year + 1;
     const std::string time = to_string_time_of_day( p );
     if( options_manager::get_option<bool>( DynamicDataLoader::get_instance().options(),
                                            "SHOW_MONTHS" ) && calendar::year_length( world ) == 364_days ) {
@@ -519,7 +558,8 @@ time_duration calendar::turn_zero_offset( const ccb::sim::WorldRuntime &world ) 
 
 int calendar::years_since_cataclysm( const ccb::sim::WorldRuntime *const world, time_point turn )
 {
-    return to_turn<int>( ( turn + turn_zero_offset( world ) ) / calendar::year_length( world ) );
+    const time_duration elapsed = turn - turn_zero + turn_zero_offset( world );
+    return static_cast<int>( ( elapsed - time_past_new_year( world, turn ) ) / year_length( world ) );
 }
 
 int calendar::years_since_cataclysm( const ccb::sim::WorldRuntime &world, time_point turn )
@@ -569,7 +609,7 @@ std::pair<month, int> month_and_day( const ccb::sim::WorldRuntime &world, time_p
 
 std::string to_string( month m )
 {
-    static std::array<translation, 12> months = {
+    static const std::array<translation, 12> months = {
         to_translation( "month", "Jan" ), to_translation( "month", "Feb" ),
         to_translation( "month", "Mar" ), to_translation( "month", "Apr" ),
         to_translation( "month", "May" ), to_translation( "month", "Jun" ),

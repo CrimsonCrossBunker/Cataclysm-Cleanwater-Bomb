@@ -33,6 +33,8 @@ ccb.content.define_vehicle_part {
     flags = { "FLUIDTANK" },
     damage_reduction = { all = 26, stab = 8 },
     variants = { { symbols = "O", broken_symbols = "#" } },
+    hardness = 20,
+    sub_size = { 2, 2 },
 }
 
 ccb.content.define_vehicle_part {
@@ -66,6 +68,8 @@ ccb.content.define_vehicle_part {
     flags = { "FLUIDTANK" },
     damage_reduction = { all = 9, stab = 0 },
     variants = { { symbols = "O", broken_symbols = "#" } },
+    hardness = 22,
+    sub_size = { 3, 2 },
 }
 
 -- weld repairs would involve patching up holes, for a medium tank assume 10 cm squares (40 cm weld total)
@@ -104,6 +108,8 @@ ccb.content.define_vehicle_part {
     flags = { "FLUIDTANK" },
     damage_reduction = { all = 28, stab = 10 },
     variants = { { symbols = "O", broken_symbols = "#" } },
+    hardness = 24,
+    sub_size = { 4, 3 },
 }
 
 -- weld repairs would involve patching up holes, for a medium tank assume 10 cm squares (40 cm weld total)
@@ -142,6 +148,8 @@ ccb.content.define_vehicle_part {
     flags = { "FLUIDTANK" },
     damage_reduction = { all = 28, stab = 12 },
     variants = { { symbols = "O", broken_symbols = "#" } },
+    hardness = 26,
+    sub_size = { 4, 4 },
 }
 
 -- weld repairs would involve patching up holes, for a medium tank assume 10 cm squares (40 cm weld total)
@@ -180,6 +188,8 @@ ccb.content.define_vehicle_part {
     flags = { "FLUIDTANK", "FRIDGE", "ENABLED_DRAINS_EPOWER" },
     damage_reduction = { all = 28, stab = 12 },
     variants = { { symbols = "O", broken_symbols = "#" } },
+    hardness = 24,
+    sub_size = { 4, 4 },
 }
 
 -- weld repairs would involve patching up holes, for a medium tank assume 10 cm squares (40 cm weld total)
@@ -218,6 +228,8 @@ ccb.content.define_vehicle_part {
     flags = { "FLUIDTANK", "FRIDGE", "ENABLED_DRAINS_EPOWER" },
     damage_reduction = { all = 28, stab = 12 },
     variants = { { symbols = "O", broken_symbols = "#" } },
+    hardness = 28,
+    sub_size = { 5, 4 },
 }
 
 ccb.content.define_vehicle_part {
@@ -226,6 +238,8 @@ ccb.content.define_vehicle_part {
     copy_from = "fridgetank",
     epower = "-60 W",
     flags = { "FLUIDTANK", "HEATED_TANK", "ENABLED_DRAINS_EPOWER" },
+    hardness = 24,
+    sub_size = { 3, 3 },
 }
 
 -- 45 cm weld install. weld repairs would involve patching up holes, for a medium tank assume 10 cm squares (40 cm weld total)
@@ -259,6 +273,8 @@ ccb.content.define_vehicle_part {
     flags = { "PROTRUSION", "UNMOUNT_ON_DAMAGE", "FLUIDTANK" },
     damage_reduction = { all = 30, stab = 12 },
     variants = { { symbols = "O", broken_symbols = "#" } },
+    hardness = 24,
+    sub_size = { 3, 3 },
 }
 
 ccb.content.define_vehicle_part {
@@ -268,6 +284,8 @@ ccb.content.define_vehicle_part {
     looks_like = "afs_roof_external_tank",
     location = "on_roof",
     extend = { flags = { "ON_ROOF" } },
+    hardness = 24,
+    sub_size = { 4, 3 },
 }
 
 ccb.content.define_vehicle_part {
@@ -276,6 +294,8 @@ ccb.content.define_vehicle_part {
     name = ccb.content.text("external tank (200 L)"),
     item = "55gal_drum",
     damage_reduction = { all = 30, stab = 12 },
+    hardness = 28,
+    sub_size = { 4, 4 },
 }
 
 ccb.content.define_vehicle_part {
@@ -285,6 +305,8 @@ ccb.content.define_vehicle_part {
     item = "55gal_drum",
     location = "on_roof",
     extend = { flags = { "ON_ROOF" } },
+    hardness = 28,
+    sub_size = { 5, 4 },
 }
 
 ccb.content.define_vehicle_part {
@@ -322,6 +344,8 @@ ccb.content.define_vehicle_part {
     flags = { "FLUIDTANK" },
     damage_reduction = { all = 18, stab = 12 },
     variants = { { symbols = "O", broken_symbols = "#" } },
+    hardness = 26,
+    sub_size = { 4, 4 },
 }
 
 -- 50 cm weld install. weld repairs would involve patching up holes, for a medium-large tank assume 10 cm squares (40 cm weld total)
@@ -359,6 +383,8 @@ ccb.content.define_vehicle_part {
     flags = { "FLUIDTANK" },
     damage_reduction = { all = 30, stab = 12 },
     variants = { { symbols = "0", broken_symbols = "#" } },
+    hardness = 26,
+    sub_size = { 4, 4 },
 }
 
 ccb.content.define_vehicle_part {
@@ -372,6 +398,8 @@ ccb.content.define_vehicle_part {
     },
     flags = { "FLUIDTANK", "OBSTACLE", "AIRCRAFT_REPAIRABLE_NOPROF" },
     damage_reduction = { all = 30, stab = 12 },
+    hardness = 28,
+    sub_size = { 5, 5 },
 }
 
 -- 80 cm weld install. weld repairs would involve patching up holes, for a medium tank assume 10 cm squares (40 cm weld total)
@@ -410,6 +438,8 @@ ccb.content.define_vehicle_part {
     },
     damage_reduction = { all = 24, stab = 18 },
     variants = { { symbols = "O", broken_symbols = "#" } },
+    hardness = 36,
+    sub_size = { 6, 5 },
 }
 
 -- 1 gallon tank.
@@ -448,6 +478,8 @@ ccb.content.define_vehicle_part {
     flags = { "GASTANK" },
     damage_reduction = { all = 28, stab = 12 },
     variants = { { symbols = "O", broken_symbols = "#" } },
+    hardness = 30,
+    sub_size = { 3, 3 },
 }
 
 -- 10 gallon tank.
@@ -485,6 +517,8 @@ ccb.content.define_vehicle_part {
     flags = { "GASTANK" },
     damage_reduction = { all = 28, stab = 12 },
     variants = { { symbols = "O", broken_symbols = "#" } },
+    hardness = 34,
+    sub_size = { 4, 3 },
 }
 
 -- 20 gallon tank.
@@ -522,6 +556,8 @@ ccb.content.define_vehicle_part {
     flags = { "GASTANK" },
     damage_reduction = { all = 28, stab = 12 },
     variants = { { symbols = "O", broken_symbols = "#" } },
+    hardness = 38,
+    sub_size = { 5, 4 },
 }
 
 -- 100 gallon ASME tank.
@@ -559,6 +595,8 @@ ccb.content.define_vehicle_part {
     flags = { "GASTANK" },
     damage_reduction = { all = 28, stab = 12 },
     variants = { { symbols = "O", broken_symbols = "#" } },
+    hardness = 42,
+    sub_size = { 6, 5 },
 }
 
 ccb.content.define_vehicle_part {
@@ -583,6 +621,8 @@ ccb.content.define_vehicle_part {
             using_requirements = { { "repair_welding_alloys", 4 } },
         },
     },
+    hardness = 22,
+    sub_size = { 5, 5 },
 }
 
 ccb.content.define_vehicle_part {
@@ -607,6 +647,8 @@ ccb.content.define_vehicle_part {
             using_requirements = { { "repair_welding_alloys", 4 } },
         },
     },
+    hardness = 20,
+    sub_size = { 4, 4 },
 }
 
 ccb.content.define_vehicle_part {
@@ -633,6 +675,8 @@ ccb.content.define_vehicle_part {
             using_requirements = { { "repair_welding_alloys", 4 } },
         },
     },
+    hardness = 18,
+    sub_size = { 3, 3 },
 }
 
 ccb.content.define_vehicle_part {
@@ -658,6 +702,8 @@ ccb.content.define_vehicle_part {
             using_requirements = { { "repair_welding_alloys", 4 } },
         },
     },
+    hardness = 18,
+    sub_size = { 4, 3 },
 }
 
 ccb.content.define_vehicle_part {
@@ -683,6 +729,8 @@ ccb.content.define_vehicle_part {
             using_requirements = { { "repair_welding_alloys", 4 } },
         },
     },
+    hardness = 22,
+    sub_size = { 4, 4 },
 }
 
 ccb.content.define_vehicle_part {
@@ -708,4 +756,16 @@ ccb.content.define_vehicle_part {
             using_requirements = { { "repair_welding_alloys", 4 } },
         },
     },
+    hardness = 22,
+    sub_size = { 5, 4 },
+}
+
+ccb.content.define_vehicle_part {
+    id = "tank_large",
+    copy_from = "tank",
+    name = ccb.content.text("vehicle tank (100 L)"),
+    item = "metal_tank_large",
+    looks_like = "tank",
+    sub_size = { 5, 4 },
+    hardness = 30,
 }

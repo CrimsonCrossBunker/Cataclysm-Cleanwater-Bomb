@@ -115,7 +115,7 @@ void apply_vehicle_part_engine_powertrain(
         pt.typical_fuel_economy || pt.typical_acceleration ||
         pt.displacement_ml || pt.rated_rpm || pt.idle_rpm || pt.redline_rpm ||
         pt.continuous_rpm || pt.peak_torque_nm || pt.peak_torque_rpm ||
-        pt.altitude_compensation_m;
+        pt.altitude_compensation_m || pt.fuel_model_turbine;
     if( !has_engine_fields ) {
         return;
     }
@@ -146,6 +146,9 @@ void apply_vehicle_part_engine_powertrain(
     }
     if( pt.altitude_compensation_m ) {
         native.engine_info->altitude_compensation_m = *pt.altitude_compensation_m;
+    }
+    if( pt.fuel_model_turbine ) {
+        native.engine_info->turbine = *pt.fuel_model_turbine;
     }
     if( pt.typical_acceleration ) {
         native.engine_info->typical_acceleration = pt.typical_acceleration;

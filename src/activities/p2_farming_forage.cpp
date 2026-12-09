@@ -30,6 +30,7 @@
 #include "domains/systems/translations.h"
 #include "domains/map/trap.h"
 #include "domains/crafting/farming.h"
+#include "domains/worldgen/plant_climate.h"
 #include "domains/map/submap.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/items/item_crafting_ops.h"
@@ -236,7 +237,7 @@ void fertilize_seeded_plant_tile( map &here, Character &who, const tripoint_bub_
 {
     map_stack items = here.i_at( plant_position );
     const map_stack::iterator seed = std::find_if( items.begin(), items.end(), []( const item & it ) {
-        return it.is_seed();
+        return it.is_seed() && !it.has_var( "crop_relay_waiting" );
     } );
     if( seed == items.end() ) {
         return;
@@ -301,7 +302,7 @@ void fertilize_seeded_plant_tile( map &here, Character &who, const tripoint_bub_
 
     iexamine::set_plant_fertilized( *spent_seed, true );
     iexamine::set_plant_effective_growth_time( *spent_seed, new_effective, growth_multiplier,
-            crop_growth_speed );
+            crop_growth_speed, who.world() );
 
     const std::string plant_name = ccb::domains::items::get_plant_name( *( spent_seed ) );
     //~ %1$s: plant name, %2$s: fertilizer name
@@ -321,15 +322,30 @@ void fertilize_plant_activity_actor::finish( player_activity &act, Character &wh
     const auto context = here.get_context_reference();
     const character_action_guard lifetime( who );
     const std::uint64_t generation = act.identity_generation();
-    const tool_activity_target expected = *target;
+    tool_activity_target expected = *target;
     const std::optional<item_source> original_seed = seed_source;
     const tripoint_bub_ms plant_position = here.get_bub( this->plant_position );
     const itype_id fertilizer = this->fertilizer;
+    if( original_seed ) {
+        const item *seed = resolve_planted_seed( here, *original_seed );
+        if( seed && seed->type->seed->climate && seed->type->seed->get_harvest_stage_idx() > 0 ) {
+            ccb::domains::maps::grow_plant( here, plant_position, &who, true );
+            if( !lifetime || !context || act.identity_generation() != generation ) {
+                return;
+            }
+            if( !resolve_planted_seed( here, *original_seed ) ) {
+                act.set_to_null();
+                return;
+            }
+            expected = tool_activity_target::capture( here, here.get_abs( plant_position ) );
+        }
+    }
     const ret_val<void> eligible = multi_farm_activity_actor::can_fertilize( who, plant_position );
     if( !lifetime || !context || act.identity_generation() != generation ) {
         return;
     }
     if( !eligible.success() || !expected.matches( here ) ||
+        expected.position.z() != who.pos_abs().z() || rl_dist( who.pos_abs(), expected.position ) > 1 ||
         ( original_seed && !resolve_planted_seed( here, *original_seed ) ) ) {
         act.set_to_null();
         return;
@@ -469,7 +485,7 @@ ret_val<void> multi_farm_activity_actor::can_fertilize( Character &you,
     map_stack items = here.i_at( tile );
     const map_stack::iterator seed = std::find_if( items.begin(), items.end(),
     []( const item & it ) {
-        return it.is_seed();
+        return it.is_seed() && !it.has_var( "crop_relay_waiting" );
     } );
     if( seed == items.end() || !here.furn( tile )->plant ) {
         return ret_val<void>::make_failure( _( "The plant is no longer available." ) );

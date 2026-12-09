@@ -6,7 +6,7 @@ do
 local definition = content.VehicleColorPalette {
     id = "car_standard",
 }
-definition:group({ "board", "windshield", "door", "roof", "trunk_flat", "hatch" }, {
+definition:group({ "board", "hood", "frunk", "shell_", "windshield", "door", "roof", "trunk_flat", "hatch" }, {
     { "Jet black", 10 },
     { "Cataclysm Red", 10 },
     { "Cataclysm Green", 10 },
@@ -30,7 +30,7 @@ do
 local definition = content.VehicleColorPalette {
     id = "cargo_standard",
 }
-definition:group({ "board", "windshield", "door", "roof", "inflate", "trunk_flat", "hatch" }, {
+definition:group({ "board", "hood", "frunk", "shell_", "windshield", "door", "roof", "inflate", "trunk_flat", "hatch" }, {
     { "White aluminium", 8 },
     { "Silver grey", 8 },
     { "Grey aluminium", 8 },
@@ -43,7 +43,7 @@ do
 local definition = content.VehicleColorPalette {
     id = "visibility_standard",
 }
-definition:group({ "board", "windshield", "door", "roof", "inflate", "trunk_flat", "hatch" }, {
+definition:group({ "board", "hood", "frunk", "shell_", "windshield", "door", "roof", "inflate", "trunk_flat", "hatch" }, {
     { "Capri Blue", 12 },
     { "Cataclysm Red", 20 },
     { "Orange brown", 4 },
@@ -59,7 +59,7 @@ do
 local definition = content.VehicleColorPalette {
     id = "military_standard",
 }
-definition:group({ "board", "windshield", "door", "roof", "trunk_flat", "hatch" }, {
+definition:group({ "board", "hood", "frunk", "shell_", "windshield", "door", "roof", "trunk_flat", "hatch" }, {
     { "Pine Green", 20 },
     { "Brown grey", 10 },
     { "Black grey", 10 },
@@ -73,7 +73,7 @@ do
 local definition = content.VehicleColorPalette {
     id = "military_fighter",
 }
-definition:group({ "board", "wing", "propeller", "windshield", "door", "roof", "trunk_flat", "trunk_carbon_flat", "hatch" }, {
+definition:group({ "board", "hood", "frunk", "shell_", "wing", "propeller", "windshield", "door", "roof", "trunk_flat", "trunk_carbon_flat", "hatch" }, {
     { "Telegrey 1", 20 },
     { "Pastel turquoise", 10 },
     { "Black grey", 10 },
@@ -87,7 +87,7 @@ do
 local definition = content.VehicleColorPalette {
     id = "military_heli",
 }
-definition:group({ "board", "wing", "rotor", "windshield", "door", "roof", "trunk_flat", "hatch" }, {
+definition:group({ "board", "hood", "frunk", "shell_", "wing", "rotor", "windshield", "door", "roof", "trunk_flat", "hatch" }, {
     { "Cataclysm Green", 20 },
     { "Black grey", 10 },
     { "Pastel turquoise", 5 },
@@ -100,7 +100,7 @@ do
 local definition = content.VehicleColorPalette {
     id = "military_boat",
 }
-definition:group({ "board", "windshield", "door", "roof", "trunk_flat", "hatch" }, {
+definition:group({ "board", "hood", "frunk", "shell_", "windshield", "door", "roof", "trunk_flat", "hatch" }, {
     { "Cataclysm Green", 20 },
     { "Grey aluminium", 10 },
     { "Black grey", 10 },
@@ -113,7 +113,7 @@ do
 local definition = content.VehicleColorPalette {
     id = "police_standard",
 }
-definition:group({ "board", "windshield", "door", "roof", "trunk_flat", "hatch" }, {
+definition:group({ "board", "hood", "frunk", "shell_", "windshield", "door", "roof", "trunk_flat", "hatch" }, {
     { "Black grey", 10 },
     { "Silver grey", 10 },
     { "Steel Blue", 5 },
@@ -125,7 +125,7 @@ do
 local definition = content.VehicleColorPalette {
     id = "swat_standard",
 }
-definition:group({ "board", "windshield", "door", "roof", "trunk_flat", "hatch" }, {
+definition:group({ "board", "hood", "frunk", "shell_", "windshield", "door", "roof", "trunk_flat", "hatch" }, {
     { "Black grey", 10 },
     { "Steel Blue", 5 }
 })
@@ -135,7 +135,7 @@ do
 local definition = content.VehicleColorPalette {
     id = "construction_standard",
 }
-definition:group({ "board", "windshield", "door", "roof", "trunk_flat", "hatch" }, {
+definition:group({ "board", "hood", "frunk", "shell_", "windshield", "door", "roof", "trunk_flat", "hatch" }, {
     { "Traffic Yellow", 10 },
     { "Yellow Orange", 5 }
 })
@@ -145,7 +145,7 @@ do
 local definition = content.VehicleColorPalette {
     id = "farm_standard",
 }
-definition:group({ "board", "windshield", "door", "roof", "trunk_flat", "hatch" }, {
+definition:group({ "board", "hood", "frunk", "shell_", "windshield", "door", "roof", "trunk_flat", "hatch" }, {
     { "Flame Red", 10 },
     { "Pearl Green", 10 },
     { "Traffic Blue", 2 },
@@ -158,7 +158,7 @@ do
 local definition = content.VehicleColorPalette {
     id = "firetruck_standard",
 }
-definition:group({ "board", "windshield", "door", "roof", "trunk_flat", "hatch" }, {
+definition:group({ "board", "hood", "frunk", "shell_", "windshield", "door", "roof", "trunk_flat", "hatch" }, {
     { "Flame Red", 20 },
     { "White aluminium", 5 },
     { "Broom Yellow", 5 },
@@ -170,7 +170,7 @@ do
 local definition = content.VehicleColorPalette {
     id = "ems_standard",
 }
-definition:group({ "board", "windshield", "door", "roof", "trunk_flat", "hatch" }, {
+definition:group({ "board", "hood", "frunk", "shell_", "windshield", "door", "roof", "trunk_flat", "hatch" }, {
     { "White aluminium", 20 },
     { "Flame Red", 10 },
     { "Traffic Yellow", 1 }
@@ -181,7 +181,7 @@ do
 local definition = content.VehicleColorPalette {
     id = "bus_standard",
 }
-definition:group({ "board", "windshield", "door", "roof", "trunk_flat", "hatch" }, {
+definition:group({ "board", "hood", "frunk", "shell_", "windshield", "door", "roof", "trunk_flat", "hatch" }, {
     { "Traffic Yellow", 1 }
 })
 content.add(definition)
@@ -190,7 +190,7 @@ do
 local definition = content.VehicleColorPalette {
     id = "wienermobile_standard",
 }
-definition:group({ "board", "windshield", "door", "roof", "trunk_flat", "hatch" }, {
+definition:group({ "board", "hood", "frunk", "shell_", "windshield", "door", "roof", "trunk_flat", "hatch" }, {
     { "Yellow Orange", 1 }
 })
 content.add(definition)
@@ -199,7 +199,7 @@ do
 local definition = content.VehicleColorPalette {
     id = "limo_standard",
 }
-definition:group({ "board", "windshield", "door", "roof", "trunk_flat", "hatch" }, {
+definition:group({ "board", "hood", "frunk", "shell_", "windshield", "door", "roof", "trunk_flat", "hatch" }, {
     { "Black grey", 10 },
     { "White aluminium", 10 },
     { "Traffic Purple", 1 },
@@ -211,7 +211,7 @@ do
 local definition = content.VehicleColorPalette {
     id = "sneaky_standard",
 }
-definition:group({ "board", "windshield", "door", "roof", "trunk_flat", "hatch" }, {
+definition:group({ "board", "hood", "frunk", "shell_", "windshield", "door", "roof", "trunk_flat", "hatch" }, {
     { "Grey aluminium", 10 },
     { "Black grey", 10 },
     { "Traffic Purple", 5 }
@@ -222,7 +222,7 @@ do
 local definition = content.VehicleColorPalette {
     id = "aircraft_standard",
 }
-definition:group({ "board", "wing", "rotor", "propeller", "windshield", "door", "roof", "trunk_flat", "hatch" }, {
+definition:group({ "board", "hood", "frunk", "shell_", "wing", "rotor", "propeller", "windshield", "door", "roof", "trunk_flat", "hatch" }, {
     { "Pigeon Blue", 10 },
     { "Black grey", 5 },
     { "Red Orange", 5 },
@@ -238,7 +238,7 @@ do
 local definition = content.VehicleColorPalette {
     id = "aircraft_commercial",
 }
-definition:group({ "board", "wing", "rotor", "propeller", "windshield", "door", "roof", "trunk_flat", "hatch" }, {
+definition:group({ "board", "hood", "frunk", "shell_", "wing", "rotor", "propeller", "windshield", "door", "roof", "trunk_flat", "hatch" }, {
     { "White aluminium", 15 },
     { "Gentian blue", 10 },
     { "Red Orange", 10 },

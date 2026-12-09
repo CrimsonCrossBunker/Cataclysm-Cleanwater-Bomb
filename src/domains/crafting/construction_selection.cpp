@@ -28,6 +28,7 @@
 #include "domains/systems/flexbuffer_json.h"
 #include "domains/systems/game_constants.h"
 #include "domains/map/map.h"
+#include "domains/worldgen/north_america_elevation.h"
 #include "domains/items/item_group.h"
 #include "domains/iuse/iuse.h"
 #include "sim/world/choice_session.h"
@@ -482,12 +483,18 @@ void build_construction_activity_actor::complete_construction( player_activity &
 
     // Some constructions are allowed to have items left on the tile.
     if( built.post_flags.count( "keep_items" ) == 0 ) {
+        // Move any items that have found their way onto the construction site.
         displace_construction_site_items( here, you, terp );
     }
     // Make the terrain change
     if( !built.post_terrain.empty() ) {
         if( built.post_is_furniture ) {
             here.furn_set( terp, furn_str_id( built.post_terrain ) );
+        } else if( north_america::elevation_active( here.world() ) ) {
+            const double altitude = north_america::altitude_at( here, terp );
+            if( here.ter_set( terp, ter_str_id( built.post_terrain ) ) ) {
+                north_america::extend_foundation( here, terp, altitude );
+            }
         } else {
             here.ter_set( terp, ter_str_id( built.post_terrain ) );
         }

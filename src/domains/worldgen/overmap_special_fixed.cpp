@@ -22,11 +22,16 @@
 #include "domains/map/line.h"
 #include "domains/map/map.h"
 #include "domains/worldgen/mapgen_functions.h"
+#include "domains/worldgen/north_america.h"
+#include "domains/worldgen/north_america_transport.h"
 #include "domains/worldgen/overmap.h"
 #include "domains/worldgen/overmap_connection.h"
 #include "domains/systems/overmapbuffer.h"
+#include "domains/worldgen/regional_settings.h"
 #include "domains/systems/rng.h"
 #include "sim/world/world_runtime.h"
+
+static const overmap_connection_id overmap_connection_local_road( "local_road" );
 
 void fixed_overmap_special_data::finalize(
     const std::string &,
@@ -37,6 +42,7 @@ void fixed_overmap_special_data::finalize(
     for( overmap_special_terrain &t : terrains ) {
         if( t.locations.empty() ) {
             t.locations = default_locations;
+            t.allow_default_terrain = true;
         }
     }
 
@@ -255,6 +261,16 @@ int fixed_overmap_special_data::score_rotation_at( const overmap &om, const trip
             return -1;
         }
         const oter_id &oter = om.ter( rp );
+        const region_settings &region = om.get_settings();
+        if( north_america::active( om.world() ) && rp.z() == 0 &&
+            con.connection == overmap_connection_local_road &&
+            ( region.place_roads || region.overmap_highway.has_value() ) &&
+            !oter->has_flag( oter_flags::bridge ) &&
+            north_america::controlled_highway_at( om.world(),
+                    project_to<coords::omt>( om.pos() ) + rp.xy().raw(),
+                    region.city_spec && region.get_settings_city().city_size > 0 ) ) {
+            return -1;
+        }
 
         if( ( oter->get_type_id() == oter_type_str_id( con.terrain.str() ) ) ) {
             ++score; // Found another one satisfied connection.

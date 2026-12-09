@@ -213,14 +213,14 @@ void submit_safe_interaction( Character &who, map &here, const safe_interaction 
     }
 }
 
-void submit_farming_choice( Character &who, const farming_command &command )
+void submit_farming_choice( Character &who, const farming_command &command, bool auto_forage )
 {
     if( who.world() != nullptr && &who == &who.world()->player() &&
         who.world()->mp_hooks() != nullptr &&
         who.world()->mp_hooks()->client_farming_command( *who.world(), command ) ) {
         return;
     }
-    execute_farming_command( who, command );
+    execute_farming_command( who, command, auto_forage );
 }
 
 bool query_pick( Character &who, const tripoint_bub_ms &target )

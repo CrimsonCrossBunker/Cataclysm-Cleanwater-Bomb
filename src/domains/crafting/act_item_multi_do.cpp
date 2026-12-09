@@ -341,6 +341,12 @@ bool multi_farm_activity_actor::multi_activity_do( Character &you,
         for( const zone_data &zone : zones ) {
             const itype_id seed =
                 zone.options().get_plot_seed();
+            if( seed.is_empty() || !seed.is_valid() || !seed->seed ||
+                you.world()->weather() == nullptr ||
+                !warm_enough_to_plant( *you.world()->weather(), src_loc, seed ).success() ||
+                !here.has_flag_ter_or_furn( seed->seed->required_terrain_flag, src_loc ) ) {
+                continue;
+            }
             std::vector<item_location> seed_inv = ccb::domains::character::cache_get_items_with( you,  "is_seed", itype_id( seed ), {},
                 &item::is_seed );
             seed_inv.erase( std::remove_if( seed_inv.begin(), seed_inv.end(),
@@ -350,9 +356,6 @@ bool multi_farm_activity_actor::multi_activity_do( Character &you,
             if( seed_inv.empty() ) {
                 // we don't have the required seed, even though we should at this point.
                 // move onto the next tile, and if need be that will prompt a fetch seeds activity.
-                continue;
-            }
-            if( !here.has_flag_ter_or_furn( seed->seed->required_terrain_flag, src_loc ) ) {
                 continue;
             }
             iexamine::plant_seed( you, src_loc, itype_id( seed ) );

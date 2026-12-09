@@ -746,6 +746,17 @@ ccb.content.define_item {
             { stage = "GROWTH_HARVEST", duration = "16 days" },
             { stage = "GROWTH_OVERGROWN", duration = "1 hour" },
         },
+        climate = {
+            base_c = 4,
+            optimum_c = 21,
+            min_c = -6,
+            max_c = 33,
+            degree_days = 900,
+            water_mm = 360,
+            growing_days = 112,
+            water_peak = 0.7,
+            root_zone_water_mm = 50,
+        },
     },
     comestible = {
         shelf_life = "360 days",
@@ -1466,6 +1477,7 @@ ccb.content.define_item {
             water_mm = 350,
             growing_days = 63,
             water_peak = 0.68,
+            root_zone_water_mm = 80,
         },
     },
     comestible = {

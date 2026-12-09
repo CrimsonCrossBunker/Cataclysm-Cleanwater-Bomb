@@ -1,11 +1,20 @@
 #include "map_internal.h"
+#include "domains/map/lightmap.h"
+#include "domains/map/map_simulation_regions.h"
+#include "domains/map/submap.h"
+#include "domains/worldgen/plant_climate.h"
 #include "sim/world/world_runtime.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
 #include "domains/systems/options.h"
 #include "domains/systems/rng.h"
+
+#include <map>
+
+static constexpr time_duration indoor_crop_light_interval = 10_minutes;
 static const itype_id itype_maple_sap( "maple_sap" );
+static const material_id material_mushroom( "mushroom" );
 static const ter_str_id ter_t_stump( "t_stump" );
 static const ter_str_id ter_t_tree_maple_tapped( "t_tree_maple_tapped" );
 static const ter_str_id ter_t_trunk( "t_trunk" );
@@ -85,20 +94,28 @@ time_duration estimate_initial_effective_growth(
 time_duration simulate_irrigated_plant_growth(
     map &map_self, const tripoint_bub_ms &p, item &seed, const furn_t &initial_furn,
     const std::vector<std::pair<flag_id, time_duration>> &growth_stages,
-    float crop_growth_speed, float crop_water_consumption )
+    float crop_growth_speed, float crop_water_consumption,
+    std::optional<time_duration> light_exposure, bool sheltered )
 {
+    const time_point now = calendar::now( map_self.world() );
     const time_point last_check = iexamine::get_plant_last_water_check( seed );
     if( !seed.has_var( "seed_effective_growth_turns" ) ||
-        last_check == time_point::from_turn( 0 ) ) {
+        ( !light_exposure && last_check == time_point::from_turn( 0 ) ) ) {
         const time_duration effective_growth_time = estimate_initial_effective_growth(
                     map_self, p, seed, initial_furn, growth_stages, crop_growth_speed );
         iexamine::set_plant_water( seed, 0 );
-        iexamine::set_plant_last_water_check( seed, calendar::now( map_self.world() ) );
+        iexamine::set_plant_last_water_check( seed, now );
         iexamine::set_plant_effective_growth_turns( seed, to_turns<int>( effective_growth_time ) );
         return effective_growth_time;
     }
 
-    const time_duration elapsed = calendar::now( map_self.world() ) - last_check;
+    time_duration elapsed = now - last_check;
+    if( light_exposure ) {
+        // Legacy irrigation runs in whole simulated days, which can span several lit periods.
+        elapsed += time_duration::from_turns( seed.get_var( "crop_pending_lit_turns", 0.0 ) );
+        seed.set_var( "crop_pending_lit_turns", to_turns<int>( elapsed % 1_days ) );
+        iexamine::set_plant_last_water_check( seed, now );
+    }
     const int elapsed_days = to_days<int>( elapsed );
     time_duration effective_growth_time = time_duration::from_turns(
             iexamine::get_plant_effective_growth_turns( seed ) );
@@ -121,7 +138,7 @@ time_duration simulate_irrigated_plant_growth(
         const int daily_consumption = std::max( 1, static_cast<int>( base_daily_consumption *
             consumption_mult * crop_water_consumption ) );
 
-        if( !ccb::domains::maps::is_roofed( map_self, p ) &&
+        if( !sheltered &&
             map_self.world() != nullptr && map_self.world()->weather() != nullptr ) {
             const weather_type_id w = current_weather( *map_self.world()->weather(),
                 map_self.get_abs( p ), last_check + day * 1_days );
@@ -148,7 +165,9 @@ time_duration simulate_irrigated_plant_growth(
     }
 
     iexamine::set_plant_water( seed, current_water );
-    iexamine::set_plant_last_water_check( seed, last_check + elapsed_days * 1_days );
+    if( !light_exposure ) {
+        iexamine::set_plant_last_water_check( seed, last_check + elapsed_days * 1_days );
+    }
     iexamine::set_plant_effective_growth_turns( seed, to_turns<int>( effective_growth_time ) );
     return effective_growth_time;
 }
@@ -156,20 +175,23 @@ time_duration simulate_irrigated_plant_growth(
 time_duration compute_plant_effective_growth(
     map &map_self, const tripoint_bub_ms &p, item &seed, const furn_t &initial_furn,
     const std::vector<std::pair<flag_id, time_duration>> &growth_stages,
-    float crop_growth_speed, float crop_water_consumption )
+    float crop_growth_speed, float crop_water_consumption,
+    bool finish_crop_interval, std::optional<time_duration> light_exposure, bool sheltered )
 {
     if( seed.type->seed->climate && seed.type->seed->get_harvest_stage_idx() > 0 ) {
         return update_crop_climate( map_self, p, seed, initial_furn, crop_growth_speed,
-                                    crop_water_consumption );
+                                    crop_water_consumption, finish_crop_interval );
     }
     if( iexamine::get_plant_max_water( initial_furn ) > 0 ) {
         return simulate_irrigated_plant_growth( map_self, p, seed, initial_furn, growth_stages,
-                                                crop_growth_speed, crop_water_consumption );
+                                                crop_growth_speed, crop_water_consumption,
+                                                light_exposure, sheltered );
     }
+    const time_point now = calendar::now( map_self.world() );
     const time_point last_check = iexamine::get_plant_last_water_check( seed );
-    const time_duration elapsed = last_check == time_point::from_turn( 0 )
-                                  ? ccb::domains::items::age( seed,
-                                          calendar::now( map_self.world() ) ) : calendar::now( map_self.world() ) - last_check;
+    const time_duration elapsed = light_exposure.value_or(
+                                      last_check == time_point::from_turn( 0 )
+                                      ? ccb::domains::items::age( seed, now ) : now - last_check );
     time_duration effective_growth_time = 0_seconds;
     if( seed.has_var( "seed_effective_growth_turns" ) ) {
         effective_growth_time = time_duration::from_turns(
@@ -179,9 +201,75 @@ time_duration compute_plant_effective_growth(
         effective_growth_time = estimate_initial_effective_growth(
                                     map_self, p, seed, initial_furn, growth_stages, crop_growth_speed );
     }
-    iexamine::set_plant_last_water_check( seed, calendar::now( map_self.world() ) );
+    iexamine::set_plant_last_water_check( seed, now );
     iexamine::set_plant_effective_growth_turns( seed, to_turns<int>( effective_growth_time ) );
     return effective_growth_time;
+}
+
+std::optional<time_duration> evaluate_indoor_crop_light(
+    map &map_self, const tripoint_bub_ms &p, item &seed, const islot_seed &seed_data,
+    const std::vector<std::pair<flag_id, time_duration>> &growth_stages,
+    std::optional<bool> indoor_light, bool sheltered, bool &should_return )
+{
+    should_return = false;
+    const itype *fruit = sheltered && !seed_data.fruit_id.is_null() ?
+                         item::find_type( seed_data.fruit_id ) : nullptr;
+    if( !sheltered || ( fruit && fruit->materials.count( material_mushroom ) > 0 ) ) {
+        seed.erase_var( "crop_last_lit_turn" );
+        return std::nullopt;
+    }
+    if( !seed.has_var( "seed_effective_growth_turns" ) ) {
+        const int stage = iexamine::get_plant_current_stage_idx( map_self, p, growth_stages );
+        const time_duration visible_growth = iexamine::get_plant_stage_threshold( seed_data, stage );
+        iexamine::set_plant_effective_growth_turns( seed, to_turns<int>( visible_growth ) );
+    }
+    const time_point now_tp = calendar::now( map_self.world() );
+    iexamine::set_plant_last_water_check( seed, now_tp );
+    if( !indoor_light ) {
+        should_return = true;
+        return std::nullopt;
+    }
+    if( !*indoor_light ) {
+        seed.erase_var( "crop_last_lit_turn" );
+        should_return = true;
+        return std::nullopt;
+    }
+    const int now = to_turn<int>( now_tp );
+    const int last_lit_turn = static_cast<int>( seed.get_var( "crop_last_lit_turn", now ) );
+    const time_point last_lit = time_point::from_turn( last_lit_turn );
+    const time_duration elapsed = now_tp - last_lit;
+    seed.set_var( "crop_last_lit_turn", now );
+    // Only credit time between consecutive lit samples. Reloading a map or turning
+    // the light on cannot make up for an interval with no confirmed light.
+    if( elapsed <= 0_seconds || elapsed > indoor_crop_light_interval ) {
+        should_return = true;
+        return std::nullopt;
+    }
+    iexamine::set_plant_last_water_check( seed, last_lit );
+    return elapsed;
+}
+
+void scan_submap_sheltered_crops( const map &map_self, const submap &sm,
+                                  const tripoint_rel_sm &sm_grid,
+                                  const map_simulation_regions *regions,
+                                  std::vector<tripoint_bub_ms> &out )
+{
+    const tripoint_bub_ms base( sm_grid.x() * SEEX, sm_grid.y() * SEEY, sm_grid.z() );
+    if( regions != nullptr && !regions->owns( map_self, project_to<coords::sm>( map_self.get_abs( base ) ) ) ) {
+        return;
+    }
+    for( int x = 0; x < SEEX; ++x ) {
+        for( int y = 0; y < SEEY; ++y ) {
+            const point_sm_ms local( x, y );
+            if( !sm.get_furn( local )->has_flag( ter_furn_flag::TFLAG_PLANT ) ) {
+                continue;
+            }
+            const tripoint_bub_ms p( base.x() + x, base.y() + y, base.z() );
+            if( ccb::domains::maps::crop_is_sheltered( map_self, p ) ) {
+                out.push_back( p );
+            }
+        }
+    }
 }
 
 void advance_plant_growth_stages(
@@ -267,24 +355,95 @@ void advance_plant_growth_stages(
 
 } // namespace
 
+bool ccb::domains::maps::crop_is_sheltered( const map &map_self, const tripoint_bub_ms &p )
+{
+    return p.z() < 0 || ccb::domains::maps::is_roofed( map_self, p );
+}
+
+void ccb::domains::maps::process_indoor_crops( map &map_self,
+        const map_simulation_regions *regions )
+{
+    if( !calendar::once_every( map_self.world(), indoor_crop_light_interval ) ) {
+        return;
+    }
+    std::map<int, std::vector<tripoint_bub_ms>> crops_by_level;
+    const auto &crop_locs = map_self.indices().crop_locs;
+    if( !crop_locs.empty() ) {
+        for( const tripoint_bub_ms &p : crop_locs ) {
+            if( ( !regions || regions->owns( map_self, project_to<coords::sm>( map_self.get_abs( p ) ) ) ) &&
+                ccb::domains::maps::crop_is_sheltered( map_self, p ) ) {
+                crops_by_level[p.z()].push_back( p );
+            }
+        }
+    } else {
+        const int zmin = map_self.supports_zlevels() ? map_self.min_z() : map_self.get_abs_sub().z();
+        const int zmax = map_self.supports_zlevels() ? map_self.max_z() : map_self.get_abs_sub().z();
+        const int sm_size = map_self.getmapsize();
+        for( int z = zmin; z <= zmax; ++z ) {
+            for( int sx = 0; sx < sm_size; ++sx ) {
+                for( int sy = 0; sy < sm_size; ++sy ) {
+                    const tripoint_rel_sm grid( sx, sy, z );
+                    const submap *const sm = map_self.get_submap_at_grid( grid );
+                    if( sm != nullptr && !sm->is_uniform() ) {
+                        scan_submap_sheltered_crops( map_self, *sm, grid, regions, crops_by_level[z] );
+                    }
+                }
+            }
+        }
+    }
+    const auto context = map_self.get_context_reference();
+    for( const auto &[z, crops] : crops_by_level ) {
+        // Each level needs its complete lightmap, including powered lamps and window light.
+        ccb::domains::maps::set_lightmap_cache_dirty( map_self, z );
+        ccb::domains::maps::build_map_cache( map_self, z );
+        for( const tripoint_bub_ms &p : crops ) {
+            ccb::domains::maps::grow_plant( map_self, p, nullptr, true,
+                                            map_self.ambient_light_at( p ) >= LIGHT_AMBIENT_DIM );
+            if( !context ) {
+                return;
+            }
+        }
+    }
+}
+
+void map::process_indoor_crops( const map_simulation_regions *regions )
+{
+    ccb::domains::maps::process_indoor_crops( *this, regions );
+}
+
 void ccb::domains::maps::grow_plant( map &map_self, const tripoint_bub_ms &p, Character *grower )
 {
-    const furn_t &initial_furn = map_self.furn( p ).obj();
-    if( !initial_furn.has_flag( ter_furn_flag::TFLAG_PLANT ) ) {
+    ccb::domains::maps::grow_plant( map_self, p, grower, false, std::nullopt );
+}
+
+void ccb::domains::maps::grow_plant( map &map_self, const tripoint_bub_ms &p, Character *grower,
+                                     bool finish_crop_interval, std::optional<bool> indoor_light )
+{
+    const furn_t &original_furn = map_self.furn( p ).obj();
+    if( !original_furn.has_flag( ter_furn_flag::TFLAG_PLANT ) ) {
         return;
     }
     map_stack items = map_self.i_at( p );
-    map_stack::iterator seed = std::find_if( items.begin(), items.end(), []( const item & it ) {
-        return it.is_seed();
-    } );
+    map_stack::iterator seed = std::find_if( items.begin(), items.end(), is_primary_crop_seed );
 
     if( seed == items.end() ) {
-        handle_missing_plant_seed( map_self, p, initial_furn, items );
+        handle_missing_plant_seed( map_self, p, original_furn, items );
         return;
     }
 
+    repair_regional_field_crop( map_self, p, *seed );
+    const furn_t &initial_furn = map_self.furn( p ).obj();
+    const islot_seed &seed_data = *seed->type->seed;
     const std::vector<std::pair<flag_id, time_duration>> &growth_stages =
-        seed->type->seed->get_growth_stages();
+        seed_data.get_growth_stages();
+    const bool sheltered = indoor_light.has_value() ||
+                           ccb::domains::maps::crop_is_sheltered( map_self, p );
+    bool should_return = false;
+    const std::optional<time_duration> light_exposure = evaluate_indoor_crop_light(
+                map_self, p, *seed, seed_data, growth_stages, indoor_light, sheltered, should_return );
+    if( should_return ) {
+        return;
+    }
     const options_manager *const opts = map_self.world() != nullptr ? map_self.world()->options() : nullptr;
     const float crop_growth_speed = options_manager::get_option<float>( opts, "CROP_GROWTH_SPEED" );
     const float crop_water_consumption = options_manager::get_option<float>( opts,
@@ -293,7 +452,8 @@ void ccb::domains::maps::grow_plant( map &map_self, const tripoint_bub_ms &p, Ch
 
     const time_duration effective_growth_time = compute_plant_effective_growth(
             map_self, p, *seed, initial_furn, growth_stages,
-            crop_growth_speed, crop_water_consumption );
+            crop_growth_speed, crop_water_consumption,
+            finish_crop_interval, light_exposure, sheltered );
 
     flag_id current_stage = flag_id( io::enum_to_string<ter_furn_flag>
                                      ( ter_furn_flag::TFLAG_GROWTH_SEED ) );

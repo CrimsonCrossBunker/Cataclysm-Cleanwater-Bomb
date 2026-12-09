@@ -429,6 +429,7 @@ void write_static_mapgen_placement( native_flex_writer &json, const sol::table &
 void write_placement_sealed_item( native_flex_writer &json, const sol::table &options )
 {
     json.member( "furniture", options.get<std::string>( "furniture" ) );
+    write_placement_member<bool>( json, options, "regional_crop", "regional_crop" );
     write_mapgen_range( json, "chance", options.raw_get<sol::object>( "chance" ) );
     if( const auto item = options.get<sol::optional<sol::table>>( "item" ) ) {
         json.member( "item" );

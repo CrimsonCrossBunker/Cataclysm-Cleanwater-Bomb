@@ -1379,3 +1379,14 @@ ccb.content.define_scenario {
     flags = { "CITY_START", "LONE_START", "SUR_START" },
     surround_groups = { { group = "GROUP_BLACK_ROAD", expected_points = 70.0 } },
 }
+
+ccb.content.define_scenario {
+    id = "university_student",
+    name = "University Student",
+    points = 0,
+    description = "You stayed in the residence hall after classes were canceled.  The campus is quiet now, and you have your room, your books and whatever you can carry.",
+    locations = { "sloc_university_dorm" },
+    professions = { "university_student" },
+    start_name = "University Residence",
+    flags = { "CITY_START", "LONE_START" },
+}

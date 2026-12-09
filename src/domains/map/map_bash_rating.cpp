@@ -259,9 +259,9 @@ int ccb::domains::maps::collapse_check( const map &map_self,  const tripoint_bub
         return 0;
     }
 
-    int num_supports = p.z() == OVERMAP_DEPTH ? 0 : -5;
+    int num_supports = p.z() == map_self.max_z() ? 0 : -5;
     // if there's support below, things are less likely to collapse
-    if( p.z() > -OVERMAP_DEPTH ) {
+    if( p.z() > map_self.min_z() ) {
         const tripoint_bub_ms &pbelow = p + tripoint::below;
         for( const tripoint_bub_ms &tbelow : map_self.points_in_radius( pbelow, 1 ) ) {
             if( map_self.has_flag( ter_furn_flag::TFLAG_SUPPORTS_ROOF, tbelow ) ) {
@@ -566,7 +566,7 @@ ter_str_id ccb::domains::maps::get_roof( const map &map_self,  const tripoint_bu
     // Just use t_dirt instead
     cata_assert( map_self.supports_zlevels() );
 
-    if( p.z() <= -OVERMAP_DEPTH ) {
+    if( p.z() < map_self.min_z() || ( p.z() <= map_self.min_z() && map_self.z_origin() == 0 ) ) {
         // Could be magma/"void" instead
         return ter_t_rock_floor;
     }

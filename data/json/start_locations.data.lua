@@ -827,3 +827,10 @@ ccb.content.define_start_location {
     },
     flags = { "ALLOW_OUTSIDE" },
 }
+
+ccb.content.define_start_location {
+    id = "sloc_university_dorm",
+    name = ccb.content.text("University residence hall"),
+    z_levels = { 0, 0 },
+    targets = { { overmap_terrain = "atlas_campus_dorm", match = "type" } },
+}

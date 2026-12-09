@@ -223,7 +223,13 @@ bool monster::mating_angry() const
     return mating_angry;
 }
 
-static void plan_monster_npc_targets( monster &mon, const std::bitset<OVERMAP_LAYERS> &seen_levels,
+static bool sees_level( const map &here, const std::bitset<OVERMAP_LAYERS> &seen_levels, const int z )
+{
+    return here.inbounds_z( z ) && seen_levels.test( here.layer_for_z( z ) );
+}
+
+static void plan_monster_npc_targets( monster &mon, const map &here,
+                                      const std::bitset<OVERMAP_LAYERS> &seen_levels,
                                       monster_plan &mon_plan, int &valid_targets )
 {
     const ccb::sim::WorldRuntime *const rt = mon.world();
@@ -231,7 +237,7 @@ static void plan_monster_npc_targets( monster &mon, const std::bitset<OVERMAP_LA
     for( npc &who : rt->creatures()->all_npcs() ) {
         const mf_attitude faction_att = mon.faction.obj().attitude( who.get_monster_faction() );
         if( faction_att == MFA_NEUTRAL || faction_att == MFA_FRIENDLY ||
-            !seen_levels.test( who.posz() + OVERMAP_DEPTH ) ) {
+            !sees_level( here, seen_levels, who.posz() ) ) {
             continue;
         }
         const float rating = mon.rate_target( who, mon_plan.dist, mon_plan.smart_planning );
@@ -304,8 +310,8 @@ static void plan_monster_reachable_and_swarm( monster &mon, map &here,
             const mf_attitude faction_att = mon.faction->attitude( other );
             return !( faction_att == MFA_NEUTRAL || faction_att == MFA_FRIENDLY );
         },
-        [&mon, &seen_levels, &mon_plan, &valid_targets]( Creature * other ) {
-            if( !seen_levels.test( other->posz() + OVERMAP_DEPTH ) ) {
+        [&mon, &here, &seen_levels, &mon_plan, &valid_targets]( Creature * other ) {
+            if( !sees_level( here, seen_levels, other->posz() ) ) {
                 return;
             }
             if( other->script_actor_kind() != "monster" ) {
@@ -363,8 +369,8 @@ static void plan_monster_reachable_and_swarm( monster &mon, map &here,
         tracker.for_each_reachable( mon, [actual_faction]( const mfaction_id & other ) {
             return actual_faction == other;
         },
-        [&mon, &seen_levels, &mon_plan]( Creature * other ) {
-            if( !seen_levels.test( other->posz() + OVERMAP_DEPTH ) ) {
+        [&mon, &here, &seen_levels, &mon_plan]( Creature * other ) {
+            if( !sees_level( here, seen_levels, other->posz() ) ) {
                 return;
             }
             if( other->script_actor_kind() != "monster" ) {
@@ -496,7 +502,7 @@ void monster::plan()
         add_effect( effect_monster_locked_on, 2_minutes );
     }
 
-    if( friendly == 0 && seen_levels.test( player_character.posz() + OVERMAP_DEPTH ) &&
+    if( friendly == 0 && sees_level( here, seen_levels, player_character.posz() ) &&
         sees( here, player_character ) ) {
         mon_plan.dist = rate_target_impl( player_character, mon_plan.dist, mon_plan.smart_planning, true );
         mon_plan.fleeing = mon_plan.fleeing || is_fleeing( player_character );
@@ -520,7 +526,7 @@ void monster::plan()
     } else if( friendly != 0 && !mon_plan.docile ) {
         const auto consider = [&]( monster & tmp ) {
             if( tmp.friendly == 0 && tmp.attitude_to( *this ) == Attitude::HOSTILE &&
-                seen_levels.test( tmp.posz() + OVERMAP_DEPTH ) ) {
+                sees_level( here, seen_levels, tmp.posz() ) ) {
                 const float rating = rate_target( tmp, mon_plan.dist, mon_plan.smart_planning );
                 const monster_target_choice choice = monster_target_selection(
                     { mon_plan.dist, 0, mon_plan.fleeing },
@@ -555,7 +561,7 @@ void monster::plan()
     }
 
     int valid_targets = ( mon_plan.target == nullptr ) ? 0 : 1;
-    plan_monster_npc_targets( *this, seen_levels, mon_plan, valid_targets );
+    plan_monster_npc_targets( *this, here, seen_levels, mon_plan, valid_targets );
     mon_plan.fleeing = mon_plan.fleeing || ( mood == MATT_FLEE );
     plan_monster_reachable_and_swarm( *this, here, seen_levels, mon_plan, valid_targets,
                                       turns_since_target );

@@ -2,9 +2,12 @@
 #ifndef CATA_SRC_WEATHER_H
 #define CATA_SRC_WEATHER_H
 
+#include <cstddef>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <unordered_map>
+#include <vector>
 
 #include "domains/systems/calendar.h"
 #include "domains/systems/catacharset.h"
@@ -246,6 +249,8 @@ class weather_manager
         weather_manager();
         // sets weather_override
         void on_game_start();
+        void reset_room_heat();
+        void update_room_heat( map &here, const tripoint_bub_ms &player );
         const weather_generator &get_cur_weather_gen() const;
         // Updates the temperature and weather patten
         void update_solar_location();
@@ -307,6 +312,28 @@ class weather_manager
         }
 
     private:
+        struct room_heat {
+            double excess = 0;
+            double equilibrium = 0;
+            double time_constant = 1;
+        };
+        struct room_heat_layer {
+            tripoint_abs_ms origin;
+            time_point sampled_at;
+            std::unordered_map<tripoint_abs_ms, std::size_t> assignments;
+            std::vector<room_heat> rooms;
+        };
+        std::unordered_map<int, room_heat_layer> heated_rooms;
+        std::optional<dimension_id> heat_dimension;
+        void sample_room_heat( map &here, const tripoint_bub_ms &center );
+        units::temperature_delta get_room_heat( const tripoint_abs_ms &location ) const;
+        units::temperature ambient_temperature_at( const map &here, const tripoint_bub_ms &location ) const;
+        double sheltered_temperature( const map &here, const tripoint_bub_ms &location,
+                                      const tripoint_bub_ms &observer, double ambient_c );
+        friend struct weather_room_heat_ops;
+        friend void serialize_room_heat( const weather_manager &weather, JsonOut &json );
+        friend void unserialize_room_heat( weather_manager &weather, const JsonObject &w );
+
         struct historical_weather_cell {
             std::optional<regional_climate::normals> normals;
             std::unordered_map<int, units::temperature> samples;
@@ -319,5 +346,8 @@ class weather_manager
         units::temperature indoor_reference_temperature;
         ccb::sim::WorldBinding world_; // NOLINT(cata-serialize)
 };
+
+void serialize_room_heat( const weather_manager &weather, JsonOut &json );
+void unserialize_room_heat( weather_manager &weather, const JsonObject &w );
 
 #endif // CATA_SRC_WEATHER_H

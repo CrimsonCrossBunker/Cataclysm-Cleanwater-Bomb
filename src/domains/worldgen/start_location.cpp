@@ -151,6 +151,11 @@ bool start_location::requires_city() const
            constraints_.city_distance.max < std::max( OMAPX, OMAPY );
 }
 
+bool start_location::requires_campus() const
+{
+    return id == start_location_id( "sloc_university_dorm" );
+}
+
 bool start_location::can_belong_to_city( const tripoint_om_omt &p, const city &cit ) const
 {
     if( !requires_city() ) {

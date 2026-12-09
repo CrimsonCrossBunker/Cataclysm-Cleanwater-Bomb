@@ -335,88 +335,86 @@ activity_reason_info multi_farm_activity_actor::multi_activity_can_do( Character
 
     zones = mgr.get_zones( zone_type_FARM_PLOT, here.get_abs( src_loc ),
                            ccb::internal::crafting_split::act_item_fac_id( you ), &query );
-    for( const zone_data &zone : zones ) {
-        const itype_id seed = zone.options().get_plot_seed();
-        ret_val<void>can_plant = !seed.is_empty() ?
-                                 warm_enough_to_plant( *here.world()->weather(), src_loc,
-                                     seed ) : ret_val<void>::make_success();
+    if( zones.empty() ) {
+        return activity_reason_info::fail( do_activity_reason::ALREADY_DONE );
+    }
 
-        if( iexamine::is_plant_overgrown( here, src_loc ) ) {
-            return activity_reason_info::ok( do_activity_reason::NEEDS_CLEARING );
-        }
+    if( iexamine::is_plant_overgrown( here, src_loc ) ) {
+        return activity_reason_info::ok( do_activity_reason::NEEDS_CLEARING );
+    }
 
-        if( iexamine::is_plant_harvestable( here, src_loc ) ) {
-            map_stack items = here.i_at( src_loc );
-            const map_stack::iterator seed_iter =
-            std::find_if( items.begin(), items.end(), []( const item & it ) {
-                return it.is_seed();
-            } );
-            if( seed_iter == items.end() ) {
-                debugmsg( "Missing seed item at %s", src_loc.to_string() );
-                return activity_reason_info::fail( do_activity_reason::ALREADY_DONE );
-            } else if( seed_iter->has_flag( json_flag_CUT_HARVEST ) ) {
-                // The plant in this location needs a grass cutting tool.
-                if( ccb::domains::character::has_unreserved_quality( you,  quality_id( qual_GRASS_CUT ), 1 ) ) {
-                    return activity_reason_info::ok( do_activity_reason::NEEDS_CUT_HARVESTING );
-                } else {
-                    return activity_reason_info::fail( do_activity_reason::NEEDS_CUT_HARVESTING );
-                }
-            } else {
-                // We can harvest this plant without any tools.
-                return activity_reason_info::ok( do_activity_reason::NEEDS_HARVESTING );
-            }
-        }
-        // there's a plant that isn't overgrown or harvestable, water it if needed and possible
-        else if( here.has_flag_furn( ter_furn_flag::TFLAG_PLANT, src_loc ) &&
-                 iexamine::can_water_plant( you, src_loc ) ) {
-            return activity_reason_info::ok( do_activity_reason::NEEDS_WATERING );
-        }
-        // there's a plant that isn't overgrown or harvestable, apply fertilizer if possible
-        else if( here.has_flag_furn( ter_furn_flag::TFLAG_PLANT, src_loc ) &&
-                 multi_farm_activity_actor::can_fertilize( you, src_loc ).success() &&
-                 !ccb::internal::crafting_split::get_first_fertilizer_itype( you,
-                         here.get_abs( src_loc ) ).is_null() ) {
-            return activity_reason_info::ok( do_activity_reason::NEEDS_FERTILIZING );
-        } else if( here.has_flag( ter_furn_flag::TFLAG_PLOWABLE, src_loc ) && !here.has_furn( src_loc ) ) {
-            if( ccb::domains::character::has_unreserved_quality( you,  qual_DIG, 1 ) ) {
-                // we have a shovel/hoe already, great
-                return activity_reason_info::ok( do_activity_reason::NEEDS_TILLING );
-            } else {
-                // we need a shovel/hoe
-                return activity_reason_info::fail( do_activity_reason::NEEDS_TILLING );
-            }
-            // do we have the required seed on our person?
-            // If its a farm zone with no specified seed, and we've checked for tilling and harvesting.
-            // then it means no further work can be done here
-        } else if( !seed.is_empty() &&
-                   can_plant.success() &&
-                   here.has_flag_ter_or_furn( seed->seed->required_terrain_flag, src_loc ) ) {
-            if( here.has_items( src_loc ) ) {
-                return activity_reason_info::fail( do_activity_reason::BLOCKING_TILE );
-            } else {
-                if( you.cache_has_item_with( "is_seed", &item::is_seed, [&seed, &you]( const item & it ) {
-                return it.typeId() == itype_id( seed ) &&
-                           craft_reservation::usable_by_automation( you.world(), it );
-                } ) ) {
-                    return activity_reason_info::ok( do_activity_reason::NEEDS_PLANTING );
-                }
-                // didn't find the seed, but maybe there are overlapping farm zones
-                // and another of the zones is for a seed that we have
-                // so loop again, and return false once all zones are done.
-            }
-
-        } else {
-            // Extra, specific messaging returned from warm_enough_to_plant()
-            if( !can_plant.success() ) {
-                you.add_msg_if_player( can_plant.c_str() );
-            }
-            // can't plant, till or harvest
+    if( iexamine::is_plant_harvestable( here, src_loc ) ) {
+        map_stack items = here.i_at( src_loc );
+        const map_stack::iterator seed_iter =
+        std::find_if( items.begin(), items.end(), []( const item & it ) {
+            return it.is_seed() && !it.has_var( "crop_relay_waiting" );
+        } );
+        if( seed_iter == items.end() ) {
+            debugmsg( "Missing seed item at %s", src_loc.to_string() );
             return activity_reason_info::fail( do_activity_reason::ALREADY_DONE );
         }
-
+        if( seed_iter->has_flag( json_flag_CUT_HARVEST ) ) {
+            // The plant in this location needs a grass cutting tool.
+            if( ccb::domains::character::has_unreserved_quality( you, quality_id( qual_GRASS_CUT ), 1 ) ) {
+                return activity_reason_info::ok( do_activity_reason::NEEDS_CUT_HARVESTING );
+            }
+            return activity_reason_info::fail( do_activity_reason::NEEDS_CUT_HARVESTING );
+        }
+        // We can harvest this plant without any tools.
+        return activity_reason_info::ok( do_activity_reason::NEEDS_HARVESTING );
     }
-    // looped through all zones, and only got here if its plantable, but have no seeds.
-    return activity_reason_info::fail( do_activity_reason::NEEDS_PLANTING );
+    // there's a plant that isn't overgrown or harvestable, water it if needed and possible
+    if( here.has_flag_furn( ter_furn_flag::TFLAG_PLANT, src_loc ) &&
+        iexamine::plant_needs_water( you, src_loc ) ) {
+        return activity_reason_info::ok( do_activity_reason::NEEDS_WATERING );
+    }
+    // there's a plant that isn't overgrown or harvestable, apply fertilizer if possible
+    if( here.has_flag_furn( ter_furn_flag::TFLAG_PLANT, src_loc ) &&
+        multi_farm_activity_actor::can_fertilize( you, src_loc ).success() &&
+        !ccb::internal::crafting_split::get_first_fertilizer_itype( you,
+                here.get_abs( src_loc ) ).is_null() ) {
+        return activity_reason_info::ok( do_activity_reason::NEEDS_FERTILIZING );
+    }
+    if( here.has_flag( ter_furn_flag::TFLAG_PLOWABLE, src_loc ) && !here.has_furn( src_loc ) ) {
+        if( ccb::domains::character::has_unreserved_quality( you, qual_DIG, 1 ) ) {
+            return activity_reason_info::ok( do_activity_reason::NEEDS_TILLING );
+        }
+        return activity_reason_info::fail( do_activity_reason::NEEDS_TILLING );
+    }
+
+    bool missing_seed = false;
+    std::string cold_error;
+    for( const zone_data &zone : zones ) {
+        const itype_id seed = zone.options().get_plot_seed();
+        if( seed.is_empty() || !seed.is_valid() || !seed->seed ||
+            !here.has_flag_ter_or_furn( seed->seed->required_terrain_flag, src_loc ) ) {
+            continue;
+        }
+        const ret_val<void> can_plant = warm_enough_to_plant( *here.world()->weather(), src_loc, seed );
+        if( !can_plant.success() ) {
+            if( cold_error.empty() ) {
+                cold_error = can_plant.str();
+            }
+            continue;
+        }
+        if( here.has_items( src_loc ) ) {
+            return activity_reason_info::fail( do_activity_reason::BLOCKING_TILE );
+        }
+        if( you.cache_has_item_with( "is_seed", &item::is_seed, [&seed, &you]( const item & it ) {
+        return it.typeId() == seed &&
+                   craft_reservation::usable_by_automation( you.world(), it );
+        } ) ) {
+            return activity_reason_info::ok( do_activity_reason::NEEDS_PLANTING );
+        }
+        missing_seed = true;
+    }
+    if( missing_seed ) {
+        return activity_reason_info::fail( do_activity_reason::NEEDS_PLANTING );
+    }
+    if( !cold_error.empty() ) {
+        you.add_msg_if_player( cold_error );
+    }
+    return activity_reason_info::fail( do_activity_reason::ALREADY_DONE );
 }
 
 activity_reason_info fetch_required_activity_actor::multi_activity_can_do( Character &,

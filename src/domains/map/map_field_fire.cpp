@@ -293,7 +293,7 @@ static bool fire_burn_terrain_and_fall( map &here, const tripoint_bub_ms &p, fie
             here.furn_set( p, furn_f_ash );
             here.add_item_or_charges( p, item( itype_ash ) );
         }
-    } else if( ter.has_flag( ter_furn_flag::TFLAG_NO_FLOOR ) && p.z() > -OVERMAP_DEPTH ) {
+    } else if( ter.has_flag( ter_furn_flag::TFLAG_NO_FLOOR ) && p.z() > here.min_z() ) {
         const tripoint_bub_ms dst = p + tripoint::below;
         if( ccb::domains::maps::valid_move( here, p, dst, true, true ) ) {
             maptile dst_tile = ccb::domains::maps::maptile_at_internal( here, dst );
@@ -371,7 +371,7 @@ static void fire_spread_to_neighbors(
     const int windpower, const bool can_spread, const bool in_pit )
 {
     if( ( cur.get_field_intensity() == 3 ||
-          here.ter( p ).obj().has_flag( ter_furn_flag::TFLAG_TREE ) ) && p.z() < OVERMAP_HEIGHT ) {
+          here.ter( p ).obj().has_flag( ter_furn_flag::TFLAG_TREE ) ) && p.z() < here.max_z() ) {
         const tripoint_bub_ms dst_p = p + tripoint::above;
         maptile dst = ccb::domains::maps::maptile_at_internal( here, dst_p );
         const ter_t &dst_ter = dst.get_ter_t();
@@ -440,7 +440,7 @@ static void fire_emit_smoke_and_hot_air( map &here, const tripoint_bub_ms &p,
     if( !wood_boiler && !ter_furn_has_flag( ter, frn, ter_furn_flag::TFLAG_SUPPRESS_SMOKE ) &&
         ccb::sim::random::range( here.world(),  0, 100 - windpower ) <= smoke &&
         ccb::sim::random::range( here.world(),  3, 35 ) < cur.get_field_intensity() * 10 ) {
-        bool smoke_up = p.z() < OVERMAP_HEIGHT;
+        bool smoke_up = p.z() < here.max_z();
         if( smoke_up ) {
             const tripoint_bub_ms up{ p + tripoint::above };
             if( here.has_flag_ter( ter_furn_flag::TFLAG_NO_FLOOR, up ) ) {

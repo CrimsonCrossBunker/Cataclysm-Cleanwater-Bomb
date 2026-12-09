@@ -202,6 +202,23 @@ class target_ui
 
         bool handle_cursor_movement( const std::string &action, bool &skip_redraw );
         bool set_cursor_pos( const tripoint_bub_ms &new_pos );
+        bool compute_target_z_and_trajectory(
+            const tripoint_bub_ms &new_pos, tripoint_bub_ms &valid_pos,
+            std::vector<tripoint_bub_ms> &new_traj );
+        void update_cursor_facing_and_cache();
+        void update_spell_aoe_for_cursor();
+        bool prepare_run_initial_aim(
+            std::string &action, bool &attack_was_confirmed );
+        bool handle_fire_or_aim_action(
+            const std::string &action, const Character &player_character,
+            bool attack_was_confirmed, int requested_burst,
+            ExitCode &loop_exit_code, std::string &timed_out_action );
+        ExitCode run_target_event_loop(
+            std::string &action, bool &attack_was_confirmed,
+            std::string &timed_out_action, int &requested_burst );
+        void finalize_run_exit(
+            ExitCode loop_exit_code, const std::string &timed_out_action,
+            int requested_burst );
         void on_range_ammo_changed();
         void update_target_list();
         tripoint_bub_ms choose_initial_target();

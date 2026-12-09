@@ -10,6 +10,7 @@
 #include "domains/vehicles/vehicle_kinematics.h"
 #include "domains/vehicles/vehicle_power_grid_solver.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
+#include "domains/worldgen/north_america_elevation.h"
 #include "sim/world/world_runtime.h"
 
 #include "domains/game/world_ops.h"
@@ -23,8 +24,8 @@ static const ter_str_id ter_t_grass( "t_grass" );
 void ccb::domains::maps::resolve_off_map_grid_generation( map &map_self,  const map_simulation_regions *regions,
         std::unordered_set<vehicle *> &resolved )
 {
-    const int minz = map_self.supports_zlevels() ? -OVERMAP_DEPTH : map_self.abs_sub.z();
-    const int maxz = map_self.supports_zlevels() ? OVERMAP_HEIGHT : map_self.abs_sub.z();
+    const int minz = map_self.supports_zlevels() ? map_self.min_z() : map_self.abs_sub.z();
+    const int maxz = map_self.supports_zlevels() ? map_self.max_z() : map_self.abs_sub.z();
 
     // Build set of in-bubble vehicles for fast membership check
     std::unordered_set<vehicle *> in_bubble;
@@ -85,73 +86,6 @@ void ccb::domains::maps::resolve_off_map_grid_generation( map &map_self,  const 
         }
     }
 }
-
-
-namespace
-{
-
-void resolve_appliance_vehicle_grid( map &map_self, vehicle *veh,
-                                     std::unordered_set<vehicle *> &resolved )
-{
-    bool has_power_disabled = false;
-    for( const vpart_reference &vp : veh->get_all_parts() ) {
-        if( vp.part().power_disabled ) {
-            has_power_disabled = true;
-            break;
-        }
-    }
-    if( !has_power_disabled ) {
-        return;
-    }
-    std::map<vehicle *, float> grid =
-        ccb::domains::vehicles::power_grid::search_connected_vehicles( *veh, map_self );
-    int total_charge = 0;
-    for( const auto &[grid_veh, loss] : grid ) {
-        total_charge += ccb::domains::vehicles::power_grid::battery_power_level( *grid_veh ).first;
-    }
-    if( total_charge > 0 ) {
-        for( const auto &[grid_veh, loss] : grid ) {
-            if( !grid_veh->is_appliance() ) {
-                continue;
-            }
-            for( const vpart_reference &vp : grid_veh->get_all_parts() ) {
-                vehicle_part &pt = vp.part();
-                if( !pt.power_disabled ) {
-                    continue;
-                }
-                if( !pt.is_unavailable() && !pt.enabled ) {
-                    pt.enabled = true;
-                }
-                pt.power_disabled = false;
-            }
-        }
-    }
-    for( const auto &[grid_veh, loss] : grid ) {
-        resolved.insert( grid_veh );
-    }
-}
-
-} // namespace
-
-void ccb::domains::maps::resolve_appliance_grid_power( map &map_self,
-        std::unordered_set<vehicle *> &resolved )
-{
-    const int minz = map_self.supports_zlevels() ? -OVERMAP_DEPTH : map_self.abs_sub.z();
-    const int maxz = map_self.supports_zlevels() ? OVERMAP_HEIGHT : map_self.abs_sub.z();
-
-    for( int zlev = minz; zlev <= maxz; ++zlev ) {
-        const level_cache *cache = map_self.get_cache_lazy( zlev );
-        if( !cache ) {
-            continue;
-        }
-        for( vehicle *veh : cache->vehicle_list ) {
-            if( veh->is_appliance() && !resolved.count( veh ) ) {
-                resolve_appliance_vehicle_grid( map_self, veh, resolved );
-            }
-        }
-    }
-}
-
 
 void ccb::domains::maps::vehmove( map &map_self )
 {
@@ -237,8 +171,8 @@ void ccb::domains::maps::move_vehicles( map &map_self,  std::unordered_set<int64
     // give vehicles movement points
     std::vector<safe_reference<vehicle>> vehicle_list;
     std::unordered_set<int64_t> assigned;
-    const int minz = map_self.supports_zlevels() ? -OVERMAP_DEPTH : map_self.abs_sub.z();
-    const int maxz = map_self.supports_zlevels() ? OVERMAP_HEIGHT : map_self.abs_sub.z();
+    const int minz = map_self.supports_zlevels() ? map_self.min_z() : map_self.abs_sub.z();
+    const int maxz = map_self.supports_zlevels() ? map_self.max_z() : map_self.abs_sub.z();
     std::vector<safe_reference<vehicle>> candidates;
     for( int zlev = minz; zlev <= maxz; ++zlev ) {
         level_cache *cache_lazy = map_self.get_cache_lazy( zlev );
@@ -322,8 +256,8 @@ void ccb::domains::maps::clean_vehicle_parts( map &map_self,  const std::vector<
 void ccb::domains::maps::idle_vehicles( map &map_self,  std::unordered_set<int64_t> *advanced,
                          const map_simulation_regions *regions )
 {
-    const int minz = map_self.supports_zlevels() ? -OVERMAP_DEPTH : map_self.abs_sub.z();
-    const int maxz = map_self.supports_zlevels() ? OVERMAP_HEIGHT : map_self.abs_sub.z();
+    const int minz = map_self.supports_zlevels() ? map_self.min_z() : map_self.abs_sub.z();
+    const int maxz = map_self.supports_zlevels() ? map_self.max_z() : map_self.abs_sub.z();
     std::map<vehicle *, bool> vehs; // value true means in on map
     std::unordered_set<vehicle *> connected_vehs;
     for( int zlev = minz; zlev <= maxz; ++zlev ) {
@@ -390,6 +324,20 @@ bool ccb::domains::maps::vehproceed( map &map_self,  std::vector<safe_reference<
 
     if( cur_veh == nullptr ) {
         return false;
+    }
+
+    const bool flying = ( *cur_veh )->is_flying_in_air();
+    if( ( flying || ( *cur_veh )->is_falling ) &&
+        north_america::elevation_active( map_self.world() ) ) {
+        const tripoint_bub_ms current = ( *cur_veh )->pos_bub( map_self );
+        const int ahead = current.z() <= map_self.min_z() + 1 ? -2 :
+                          flying && current.z() >= map_self.max_z() - 1 ? 2 : 0;
+        if( ahead != 0 ) {
+            map_self.ensure_z_in_window( current + tripoint( 0, 0, ahead ) );
+            if( !*cur_veh ) {
+                return true;
+            }
+        }
     }
 
     vehicle *const target_veh = cur_veh->get();
@@ -466,7 +414,8 @@ namespace
 {
 
 bool resolve_vehicle_move_collisions( map &map_self, vehicle &veh, const tripoint_rel_ms &dp1,
-                                      bool vertical, int velocity_before, int &impulse )
+                                      bool vertical, int velocity_before, int &impulse,
+                                      bool cleared_flight_path, bool &had_collisions )
 {
     const int &coll_velocity = vertical ? veh.vertical_velocity : veh.velocity;
     std::vector<veh_collision> collisions;
@@ -475,7 +424,9 @@ bool resolve_vehicle_move_collisions( map &map_self, vehicle &veh, const tripoin
     size_t collision_attempts = 10;
     do {
         collisions.clear();
-        ccb::domains::vehicles::collision::collision( veh, map_self, collisions, dp1, false );
+        if( !cleared_flight_path ) {
+            ccb::domains::vehicles::collision::collision( veh, map_self, collisions, dp1, false );
+        }
         ccb::sim::WorldRuntime *const rt = map_self.world();
         if( rt != nullptr && rt->mp_hooks() != nullptr &&
             rt->mp_hooks()->is_hosting( *rt ) && !collisions.empty() ) {
@@ -542,7 +493,7 @@ bool resolve_vehicle_move_collisions( map &map_self, vehicle &veh, const tripoin
              sgn( coll_velocity ) == sgn( velocity_before ) &&
              !collisions.empty() && !veh_veh_coll_flag );
 
-    // Wait: keep compact vertical bounce check and collision-loop termination tight.
+    had_collisions = !collisions.empty();
     return veh_veh_coll_flag;
 }
 
@@ -616,16 +567,31 @@ void apply_vehicle_wheel_ground_effects( map &map_self, vehicle &veh )
 }
 
 units::angle handle_vehicle_move_impulse_and_turn( map &map_self, vehicle &veh,
-        const tripoint_rel_ms &dp1, const bool vertical, const int velocity_before,
+        const tripoint_rel_ms &dp1, const bool vertical, const bool falling_step,
+        const bool cleared_flight_path, const int velocity_before,
         const units::angle &facing_dir, bool &can_move )
 {
     int impulse = 0;
+    bool had_collisions = false;
     const bool veh_veh_coll_flag = resolve_vehicle_move_collisions(
-                                       map_self, veh, dp1, vertical, velocity_before, impulse );
+                                       map_self, veh, dp1, vertical, velocity_before, impulse,
+                                       cleared_flight_path, had_collisions );
     const int coll_velocity = vertical ? veh.vertical_velocity : veh.velocity;
     can_move = coll_velocity != 0 && sgn( coll_velocity ) == sgn( velocity_before );
-    if( vertical && ccb::domains::vehicles::kinematics::is_aircraft( veh, map_self ) ) {
+    if( cleared_flight_path ||
+        ( vertical && !falling_step &&
+          ccb::domains::vehicles::kinematics::is_aircraft( veh, map_self ) ) ) {
         can_move = true;
+    }
+    if( falling_step && had_collisions && !veh_veh_coll_flag ) {
+        // Damage can remove the blocker. Only advance if the entire downwards
+        // move is now clear, including the floor directly underneath the craft.
+        std::vector<veh_collision> remaining;
+        if( !can_move ||
+            ccb::domains::vehicles::collision::collision( veh, map_self, remaining, dp1, true ) ) {
+            can_move = false;
+            veh.vertical_velocity = 0;
+        }
     }
     if( vertical ) {
         ccb::domains::vehicles::kinematics::check_falling_or_floating( veh );
@@ -646,7 +612,7 @@ units::angle handle_vehicle_move_impulse_and_turn( map &map_self, vehicle &veh,
 }
 
 void finalize_vehicle_move( map &map_self, vehicle &veh, Character *player_character,
-                            bool vertical, bool can_move, bool seen )
+                            bool vertical, bool cleared_flight_path, bool can_move, bool seen )
 {
     ccb::domains::vehicles::kinematics::check_falling_or_floating( veh );
     // If the PC is in the currently moved vehicle, adjust the
@@ -663,7 +629,7 @@ void finalize_vehicle_move( map &map_self, vehicle &veh, Character *player_chara
         }
     }
     // Now we're gonna handle traps we're standing on (if we're still moving).
-    if( !vertical && can_move ) {
+    if( !vertical && can_move && !cleared_flight_path ) {
         apply_vehicle_wheel_ground_effects( map_self, veh );
     }
     if( veh.is_towing() ) {
@@ -691,7 +657,7 @@ void finalize_vehicle_move( map &map_self, vehicle &veh, Character *player_chara
 } // namespace
 
 vehicle *ccb::domains::maps::move_vehicle( map &map_self, vehicle &veh, const tripoint_rel_ms &dp,
-        const tileray &facing )
+        const tileray &facing, bool cleared_flight_path )
 {
     if( dp == tripoint_rel_ms::zero ) {
         debugmsg( "Empty displacement vector" );
@@ -701,30 +667,33 @@ vehicle *ccb::domains::maps::move_vehicle( map &map_self, vehicle &veh, const tr
         return &veh;
     }
     // Split the movement into horizontal and vertical for easier processing
-    if( dp.xy() != point_rel_ms::zero && dp.z() != 0 ) {
+    if( !cleared_flight_path && dp.xy() != point_rel_ms::zero && dp.z() != 0 ) {
         vehicle *const new_pointer = ccb::domains::maps::move_vehicle( map_self, veh,
                                      tripoint_rel_ms( dp.xy(), 0 ), facing );
         if( !new_pointer ) {
             return nullptr;
         }
 
+        const bool falling = dp.z() < 0 && new_pointer->vertical_velocity < 0;
         vehicle *const result = ccb::domains::maps::move_vehicle( map_self, *new_pointer,
                                 tripoint_rel_ms( 0, 0, dp.z() ), facing );
         if( !result ) {
             return nullptr;
         }
 
-        result->is_falling = false;
+        if( !falling ) {
+            result->is_falling = false;
+        }
         return result;
     }
     const bool vertical = dp.z() != 0;
     // Ensured by the splitting above
-    cata_assert( vertical == ( dp.xy() == point_rel_ms::zero ) );
+    cata_assert( cleared_flight_path || vertical == ( dp.xy() == point_rel_ms::zero ) );
 
     const int target_z = dp.z() + veh.sm_pos.z();
-    // limit vehicles to at most OVERMAP_HEIGHT - 1; this mitigates getting to zlevel 10 easily
+    // limit vehicles to at most max_z() - 1; this mitigates getting to zlevel 10 easily
     // and causing `get_cache_ref( zlev + 1 );` call in map::build_sunlight_cache overflowing
-    if( target_z < -OVERMAP_DEPTH || target_z > OVERMAP_HEIGHT - 1 ) {
+    if( target_z < map_self.min_z() || target_z > map_self.max_z() - 1 ) {
         return &veh;
     }
 
@@ -742,9 +711,11 @@ vehicle *ccb::domains::maps::move_vehicle( map &map_self, vehicle &veh, const tr
         return &veh;
     }
 
+    const bool falling_step = dp.z() < 0 && velocity_before < 0 && !cleared_flight_path;
     bool can_move = false;
     const units::angle coll_turn = handle_vehicle_move_impulse_and_turn(
-                                       map_self, veh, dp1, vertical, velocity_before, facing.dir(),
+                                       map_self, veh, dp1, vertical, falling_step,
+                                       cleared_flight_path, velocity_before, facing.dir(),
                                        can_move );
     if( coll_turn < 0_degrees ) {
         // Break here to let the hit vehicle move away
@@ -757,7 +728,7 @@ vehicle *ccb::domains::maps::move_vehicle( map &map_self, vehicle &veh, const tr
                                         map_self.world()->primary_character() : nullptr;
     const bool seen = player_character != nullptr && sees_veh( *player_character, veh, false );
 
-    if( can_move || ( vertical && veh.is_falling ) ) {
+    if( can_move || ( vertical && veh.is_falling && !falling_step ) ) {
         veh.face = veh.skidding ? tileray( veh.turn_dir ) : facing;
         veh.move = facing;
         if( coll_turn != 0_degrees ) {
@@ -780,6 +751,7 @@ vehicle *ccb::domains::maps::move_vehicle( map &map_self, vehicle &veh, const tr
         veh.stop( map_self );
     }
 
-    finalize_vehicle_move( map_self, veh, player_character, vertical, can_move, seen );
+    finalize_vehicle_move( map_self, veh, player_character, vertical, cleared_flight_path, can_move,
+                           seen );
     return &veh;
 }

@@ -176,7 +176,7 @@ static void field_processor_fd_acid( const tripoint_bub_ms &p, field_entry &cur,
                                      field_proc_data &pd )
 {
     //cur_fd_type_id == fd_acid
-    if( p.z() <= -OVERMAP_DEPTH ) {
+    if( p.z() <= pd.here.min_z() ) {
         return;
     }
 

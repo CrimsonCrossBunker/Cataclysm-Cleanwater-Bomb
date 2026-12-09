@@ -15,6 +15,8 @@ ccb.content.define_vehicle_part {
     m2c = 50,
     flags = { "ENGINE", "E_COMBUSTION", "E_ALTERNATOR", "E_HIGHER_SKILL", "E_HEATER" },
     variants = { { symbols = "*", broken_symbols = "#" } },
+    hardness = 36,
+    sub_size = { 4, 4 },
 }
 
 -- 30% energy efficiency
@@ -25,6 +27,8 @@ ccb.content.define_vehicle_part {
     fuel_type = "avgas",
     fuel_options = { "avgas", "gasoline" },
     m2c = 60,
+    hardness = 40,
+    sub_size = { 5, 5 },
 }
 
 -- 40% energy efficiency
@@ -34,8 +38,10 @@ ccb.content.define_vehicle_part {
     copy_from = "engine_combustion",
     fuel_type = "diesel",
     fuel_options = { "diesel", "biodiesel", "lamp_oil", "motor_oil", "jp8" },
-    m2c = 65,
+    m2c = 90,
     extend = { flags = { "E_COLD_START", "E_DIESEL_FUEL" } },
+    hardness = 42,
+    sub_size = { 5, 4 },
 }
 
 -- 30% energy efficiency
@@ -44,7 +50,9 @@ ccb.content.define_vehicle_part {
     abstract = "gasoline_engine",
     copy_from = "engine_combustion",
     fuel_type = "gasoline",
-    m2c = 60,
+    m2c = 90,
+    hardness = 36,
+    sub_size = { 4, 4 },
 }
 
 -- 25% energy efficiency
@@ -55,6 +63,9 @@ ccb.content.define_vehicle_part {
     fuel_type = "gasoline",
     fuel_options = { "gasoline", "diesel", "lamp_oil", "jp8", "motor_oil", "avgas", "biodiesel" },
     m2c = 60,
+    hardness = 44,
+    fuel_model_turbine = true,
+    sub_size = { 5, 4 },
 }
 
 ccb.content.define_vehicle_part {
@@ -94,6 +105,12 @@ ccb.content.define_vehicle_part {
         },
     },
     damage_reduction = { all = 100 },
+    hardness = 46,
+    displacement_ml = 6000,
+    rated_rpm = 2400,
+    sub_size = { 6, 4 },
+    typical_fuel_economy = { mass_kg = 10000, litres_per_100km = 30.0 },
+    extend = { flags = { "SELECTABLE_ORIENTATION" } },
 }
 
 ccb.content.define_vehicle_part {
@@ -133,6 +150,12 @@ ccb.content.define_vehicle_part {
         },
     },
     damage_reduction = { all = 50 },
+    hardness = 42,
+    displacement_ml = 1600,
+    rated_rpm = 3750,
+    sub_size = { 5, 4 },
+    typical_fuel_economy = { mass_kg = 2100, litres_per_100km = 10.2 },
+    extend = { flags = { "SELECTABLE_ORIENTATION" } },
 }
 
 ccb.content.define_vehicle_part {
@@ -171,6 +194,12 @@ ccb.content.define_vehicle_part {
             },
         },
     },
+    hardness = 36,
+    displacement_ml = 500,
+    rated_rpm = 3000,
+    sub_size = { 3, 3 },
+    typical_fuel_economy = { mass_kg = 480, litres_per_100km = 4.5 },
+    extend = { flags = { "SELECTABLE_ORIENTATION" } },
 }
 
 ccb.content.define_vehicle_part {
@@ -210,6 +239,12 @@ ccb.content.define_vehicle_part {
         },
     },
     damage_reduction = { all = 100 },
+    hardness = 44,
+    displacement_ml = 2800,
+    rated_rpm = 4000,
+    sub_size = { 5, 5 },
+    typical_fuel_economy = { mass_kg = 3500, litres_per_100km = 15.0 },
+    extend = { flags = { "SELECTABLE_ORIENTATION" } },
 }
 
 ccb.content.define_vehicle_part {
@@ -249,6 +284,12 @@ ccb.content.define_vehicle_part {
         },
     },
     damage_reduction = { all = 100 },
+    hardness = 48,
+    displacement_ml = 4500,
+    rated_rpm = 3600,
+    sub_size = { 5, 5 },
+    typical_fuel_economy = { mass_kg = 7500, litres_per_100km = 28.0 },
+    extend = { flags = { "SELECTABLE_ORIENTATION" } },
 }
 
 ccb.content.define_vehicle_part {
@@ -288,6 +329,12 @@ ccb.content.define_vehicle_part {
         },
     },
     damage_reduction = { all = 40 },
+    hardness = 28,
+    displacement_ml = 50,
+    rated_rpm = 8500,
+    sub_size = { 3, 2 },
+    typical_fuel_economy = { mass_kg = 100, litres_per_100km = 2.5 },
+    extend = { flags = { "SELECTABLE_ORIENTATION" } },
 }
 
 ccb.content.define_vehicle_part {
@@ -327,6 +374,12 @@ ccb.content.define_vehicle_part {
         },
     },
     damage_reduction = { all = 40 },
+    hardness = 32,
+    displacement_ml = 200,
+    rated_rpm = 8250,
+    sub_size = { 3, 3 },
+    typical_fuel_economy = { mass_kg = 155, litres_per_100km = 3.3 },
+    extend = { flags = { "SELECTABLE_ORIENTATION" } },
 }
 
 ccb.content.define_vehicle_part {
@@ -334,6 +387,10 @@ ccb.content.define_vehicle_part {
     copy_from = "engine_1cyl_large",
     item = "1cyl_combustion_med",
     description = ccb.content.text("A high-compression, 150 cc single-cylinder 4-stroke combustion engine, suitable for a dirt bike, scooter or generator."),
+    hardness = 28,
+    sub_size = { 3, 2 },
+    typical_fuel_economy = { mass_kg = 135, litres_per_100km = 2.5 },
+    extend = { flags = { "SELECTABLE_ORIENTATION" } },
 }
 
 ccb.content.define_vehicle_part {
@@ -373,6 +430,12 @@ ccb.content.define_vehicle_part {
         },
     },
     damage_reduction = { all = 40 },
+    hardness = 34,
+    displacement_ml = 200,
+    rated_rpm = 5000,
+    sub_size = { 3, 3 },
+    typical_fuel_economy = { mass_kg = 170, litres_per_100km = 2.8 },
+    extend = { flags = { "SELECTABLE_ORIENTATION" } },
 }
 
 ccb.content.define_vehicle_part {
@@ -411,6 +474,12 @@ ccb.content.define_vehicle_part {
         },
     },
     damage_reduction = { all = 40 },
+    hardness = 26,
+    displacement_ml = 20,
+    rated_rpm = 9500,
+    sub_size = { 2, 2 },
+    typical_fuel_economy = { mass_kg = 110, litres_per_100km = 2.8 },
+    extend = { flags = { "SELECTABLE_ORIENTATION" } },
 }
 
 ccb.content.define_vehicle_part {
@@ -450,6 +519,10 @@ ccb.content.define_vehicle_part {
         },
     },
     damage_reduction = { all = 50 },
+    hardness = 34,
+    displacement_ml = 5240,
+    rated_rpm = 2700,
+    sub_size = { 4, 4 },
 }
 
 ccb.content.define_vehicle_part {
@@ -489,6 +562,12 @@ ccb.content.define_vehicle_part {
         },
     },
     damage_reduction = { all = 50 },
+    hardness = 36,
+    displacement_ml = 1600,
+    rated_rpm = 6000,
+    sub_size = { 4, 4 },
+    typical_fuel_economy = { mass_kg = 1320, litres_per_100km = 8.6 },
+    extend = { flags = { "SELECTABLE_ORIENTATION" } },
 }
 
 ccb.content.define_vehicle_part {
@@ -528,6 +607,12 @@ ccb.content.define_vehicle_part {
         },
     },
     damage_reduction = { all = 110 },
+    hardness = 46,
+    displacement_ml = 7000,
+    rated_rpm = 6500,
+    sub_size = { 6, 5 },
+    typical_fuel_economy = { mass_kg = 2260, litres_per_100km = 15.7 },
+    extend = { flags = { "SELECTABLE_ORIENTATION" } },
 }
 
 ccb.content.define_vehicle_part {
@@ -567,6 +652,12 @@ ccb.content.define_vehicle_part {
         },
     },
     damage_reduction = { all = 110 },
+    hardness = 54,
+    displacement_ml = 7000,
+    rated_rpm = 2600,
+    sub_size = { 6, 5 },
+    typical_fuel_economy = { mass_kg = 16000, litres_per_100km = 38.0 },
+    extend = { flags = { "SELECTABLE_ORIENTATION" } },
 }
 
 ccb.content.define_vehicle_part {
@@ -606,6 +697,12 @@ ccb.content.define_vehicle_part {
         },
     },
     damage_reduction = { all = 100 },
+    hardness = 38,
+    displacement_ml = 2800,
+    rated_rpm = 5800,
+    sub_size = { 4, 5 },
+    typical_fuel_economy = { mass_kg = 1600, litres_per_100km = 11.2 },
+    extend = { flags = { "SELECTABLE_ORIENTATION" } },
 }
 
 ccb.content.define_vehicle_part {
@@ -645,6 +742,12 @@ ccb.content.define_vehicle_part {
         },
     },
     damage_reduction = { all = 100 },
+    hardness = 42,
+    displacement_ml = 4500,
+    rated_rpm = 5600,
+    sub_size = { 5, 5 },
+    typical_fuel_economy = { mass_kg = 2000, litres_per_100km = 13.8 },
+    extend = { flags = { "SELECTABLE_ORIENTATION" } },
 }
 
 ccb.content.define_vehicle_part {
@@ -684,6 +787,12 @@ ccb.content.define_vehicle_part {
         },
     },
     damage_reduction = { all = 60 },
+    hardness = 32,
+    displacement_ml = 600,
+    rated_rpm = 6800,
+    sub_size = { 3, 3 },
+    typical_fuel_economy = { mass_kg = 260, litres_per_100km = 4.6 },
+    extend = { flags = { "SELECTABLE_ORIENTATION" } },
 }
 
 -- 50% energy efficiency
@@ -699,6 +808,8 @@ ccb.content.define_vehicle_part {
     backfire_frequency = 10,
     noise_factor = 20,
     damage_reduction = { all = 75 },
+    hardness = 44,
+    sub_size = { 5, 5 },
 }
 
 ccb.content.define_vehicle_part {
@@ -733,6 +844,8 @@ ccb.content.define_vehicle_part {
         },
     },
     damage_reduction = { all = 40 },
+    hardness = 34,
+    sub_size = { 4, 4 },
 }
 
 ccb.content.define_vehicle_part {
@@ -767,6 +880,8 @@ ccb.content.define_vehicle_part {
         },
     },
     damage_reduction = { all = 45 },
+    hardness = 38,
+    sub_size = { 4, 4 },
 }
 
 ccb.content.define_vehicle_part {
@@ -802,6 +917,8 @@ ccb.content.define_vehicle_part {
         },
     },
     damage_reduction = { all = 50 },
+    hardness = 44,
+    sub_size = { 5, 5 },
 }
 
 ccb.content.define_vehicle_part {
@@ -842,6 +959,8 @@ ccb.content.define_vehicle_part {
         },
     },
     damage_reduction = { all = 60 },
+    hardness = 40,
+    sub_size = { 4, 3 },
 }
 
 ccb.content.define_vehicle_part {
@@ -882,6 +1001,8 @@ ccb.content.define_vehicle_part {
         },
     },
     damage_reduction = { all = 65 },
+    hardness = 44,
+    sub_size = { 5, 4 },
 }
 
 ccb.content.define_vehicle_part {
@@ -922,6 +1043,8 @@ ccb.content.define_vehicle_part {
         },
     },
     damage_reduction = { all = 70 },
+    hardness = 50,
+    sub_size = { 6, 5 },
 }
 
 ccb.content.define_vehicle_part {
@@ -933,4 +1056,6 @@ ccb.content.define_vehicle_part {
     energy_consumption = "100000 W",
     description = ccb.content.text("A spartan, prototype engine-generator made to burn all fuels."),
     noise_factor = 1,
+    hardness = 34,
+    sub_size = { 4, 4 },
 }

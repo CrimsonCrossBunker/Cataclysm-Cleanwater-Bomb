@@ -4,7 +4,7 @@
   "inventory_kind": "json_object_types",
   "source": {
     "project": "Cataclysm-Cleanwater-Bomb",
-    "source_fingerprint": "sha256:4b72b9932fdb6947751c4ed36b8006e82a13f78766fcd1cadb4eeb5f9eda2351",
+    "source_fingerprint": "sha256:29a41220b454d2d7635923658b7c8c3ae9da759e10f58dab85698d1b0be54c0e",
     "contract_roots": [
       "data/core",
       "data/json",
@@ -142,7 +142,7 @@
     ],
     "observed_not_registered": [],
     "tracked_json_files": 97,
-    "top_level_objects": 1137,
+    "top_level_objects": 1138,
     "top_level_objects_without_string_type": 0,
     "schema_complete_types": 0
   },
@@ -220,7 +220,7 @@
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 378,
+        "occurrences": 379,
         "examples": [
           {
             "path": "data/mods/TEST_DATA/acid_contact_armor.json",

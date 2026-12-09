@@ -207,7 +207,7 @@ point_rel_sm place_player( ccb::sim::WorldRuntime &wr, const tripoint_bub_ms &de
 point_rel_sm place_character( ccb::sim::WorldRuntime &wr, Character &who,
                               const tripoint_bub_ms &dest, bool quick = false );
 void place_player_overmap( ccb::sim::WorldRuntime &wr, const tripoint_abs_omt &om_dest,
-                           bool move_player = true );
+                           bool move_player = true, bool debug_landing = false );
 bool travel_to_dimension( ccb::sim::WorldRuntime &wr, dimension_id dimension_destination,
                           const std::vector<npc *> &npc_travellers,
                           const std::vector<item_location> &item_travellers,

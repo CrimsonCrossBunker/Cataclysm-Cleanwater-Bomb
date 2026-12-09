@@ -21,8 +21,11 @@
 #include "domains/map/map_scale_constants.h"
 #include "domains/worldgen/north_america.h"
 #include "domains/worldgen/north_america_ecology.h"
+#include "domains/worldgen/north_america_elevation.h"
+#include "domains/worldgen/north_america_transport.h"
 #include "domains/worldgen/omdata.h"
 #include "domains/worldgen/overmap.h"
+#include "domains/worldgen/overmap_city_internal.h"
 #include "domains/worldgen/overmap_connection.h"
 #include "domains/worldgen/overmap_location.h"
 #include "domains/systems/overmapbuffer.h"
@@ -78,7 +81,7 @@ overmap_special_id north_america::regional_house_for( std::string_view jurisdict
         add( "house_regional_craftsman", { "US-CA", "US-OR", "US-WA", "CA-BC" } );
         add( "house_regional_shotgun", { "US-AL", "US-GA", "US-LA", "US-MS", "US-SC" } );
         add( "house_regional_prairie", { "US-AK", "US-MN", "US-MT", "US-ND", "US-NE", "US-SD",
-                                         "CA-AB", "CA-MB", "CA-SK"
+                                         "CA-AB", "CA-MB", "CA-NT", "CA-NU", "CA-SK", "CA-YT"
                                        } );
         add( "house_regional_brick_bungalow", { "US-IA", "US-IL", "US-IN", "US-MI", "US-MO",
                                                 "US-NJ", "US-NY", "US-OH", "US-PA", "US-WI", "CA-ON"
@@ -172,11 +175,31 @@ overmap_special_id overmap::pick_random_building_to_place( int town_dist, int to
             return std::mem_fn( &region_settings_city::pick_house );
         }
     };
+    const bool atlas_shops = north_america::active( world() ) && shop_normal > town_dist;
+    const ccb::internal::overmap_city::urban_region_profile rural_profile =
+    [&]() -> ccb::internal::overmap_city::urban_region_profile {
+        if( !atlas_shops ) {
+            return {};
+        }
+        const point_abs_omt placement = project_to<coords::omt>( pos() ) + building_pos.xy().raw();
+        const point_abs_ms center = project_to<coords::ms>( placement ) + point( SEEX, SEEY );
+        return ccb::internal::overmap_city::region_profile_for(
+                   north_america::jurisdiction_at( center ), {} );
+    }();
     auto pick_building = building_type_to_pick();
     for( int attempt = 0; attempt < 24; ++attempt ) {
-        const overmap_special_id ret = pick_building( city_spec, world() );
+        const overmap_special_id ret =
+            ( atlas_shops && !ccb::sim::random::chance( world(), 8 ) ) ?
+            ccb::internal::overmap_city::pick_regional_retail(
+                world(), rural_profile, ccb::internal::overmap_city::urban_zone::commercial,
+                false, true ) :
+            pick_building( city_spec, world() );
         if( ret.is_null() ) {
             return ret;
+        }
+        if( atlas_shops && rural_profile.gun_scale == 0 &&
+            ( ret == overmap_special_id( "s_gun_a" ) || ret == overmap_special_id( "s_gun_b" ) ) ) {
+            continue;
         }
         bool existing_unique;
         if( ret->has_flag( "CITY_UNIQUE" ) ) {
@@ -200,8 +223,19 @@ void overmap::place_building( const tripoint_om_omt &p, om_direction::type dir, 
 {
     const tripoint_om_omt building_pos = p + om_direction::displace( dir );
     const om_direction::type building_dir = om_direction::opposite( dir );
-    if( north_america::active( world() ) ) {
-        const auto origin = project_to<coords::omt>( pos() );
+    const bool atlas_active = north_america::active( world() );
+    const bool mapped_highways = settings->place_roads || settings->overmap_highway.has_value();
+    const bool city_streets = settings->city_spec && settings->get_settings_city().city_size > 0;
+    const auto origin = project_to<coords::omt>( pos() );
+    if( atlas_active ) {
+        if( mapped_highways && !ter( p )->has_flag( oter_flags::bridge ) &&
+            north_america::controlled_highway_at( world(), origin + p.xy().raw(), city_streets ) ) {
+            return;
+        }
+        if( north_america::building_blocked_road_at( world(), origin + building_pos.xy().raw(),
+                mapped_highways, city_streets ) ) {
+            return;
+        }
         if( north_america::in_urban_footprint( origin + town.pos.raw() ) &&
             !north_america::in_urban_footprint( origin + building_pos.xy().raw() ) ) {
             return;
@@ -215,6 +249,21 @@ void overmap::place_building( const tripoint_om_omt &p, om_direction::type dir, 
                                                 placed_unique_buildings, building_pos, retries == 10 );
         if( building_tid.is_null() ) {
             return;
+        }
+        if( atlas_active ) {
+            const auto &fixed = building_tid->required_locations();
+            const bool overlaps_road = std::any_of( fixed.begin(), fixed.end(),
+            [&]( const overmap_special_locations & elem ) {
+                if( elem.p.z() != 0 ) {
+                    return false;
+                }
+                const tripoint_om_omt tile = building_pos + om_direction::rotate( elem.p, building_dir );
+                return north_america::building_blocked_road_at( world(), origin + tile.xy().raw(),
+                        mapped_highways, city_streets );
+            } );
+            if( overlaps_road ) {
+                continue;
+            }
         }
         if( can_place_special( *building_tid, building_pos, building_dir, false ) ) {
             std::vector<tripoint_om_omt> used_tripoints = place_special( *building_tid, building_pos,
@@ -246,6 +295,10 @@ pf::directed_path<point_om_omt> overmap::lay_out_street( const overmap_connectio
             return false;
         }
         const oter_id &ter_id = ter( pos );
+        if( north_america::active( world() ) && !ter_id->is_highway_reserved() &&
+            !north_america::dry_road_site( world(), origin + pos.xy().raw() ) ) {
+            return false;
+        }
         // TODO: Make it so the city picks a bridge direction ( ns or ew ) and allows bridging over rivers in that direction with the same logic as highways
         if( ter_id->is_river() || ter_id->is_ravine() || ter_id->is_ravine_edge() ||
             ter_id->is_highway() || ter_id->is_highway_reserved() || !connection.pick_subtype_for( ter_id ) ) {
@@ -285,6 +338,15 @@ pf::directed_path<point_om_omt> overmap::lay_out_street( const overmap_connectio
             break;
         }
         const oter_id &ter_id = ter( pos );
+        if( actual_len > 0 && north_america::elevation_active( world() ) &&
+            !ter_id->is_highway_reserved() ) {
+            const tripoint_om_omt prev = pos - om_direction::displace( dir, 1 );
+            if( !ter( prev )->is_highway_reserved() &&
+                north_america::road_edge_grade( world(), origin + prev.xy().raw(),
+                                                origin + pos.xy().raw() ) > 0.14 ) {
+                break;
+            }
+        }
         if( ter_id->is_highway_reserved() ) {
             if( !checked_highway ) {
                 // Break if parallel to the highway direction

@@ -1540,7 +1540,7 @@ ccb.content.define_fixed_overmap_special {
         { point = { 0, 0, -2 }, terrain = "slimepit_z-2_north" },
     },
     locations = { "wilderness", "agricultural" },
-    occurrences = { 0, 3 },
+    occurrences = { 0, 1 },
     spawns = { group = "GROUP_GOO", population = { 100, 200 }, radius = { 2, 10 } },
     flags = { "SLIME", "WILDERNESS" },
 }

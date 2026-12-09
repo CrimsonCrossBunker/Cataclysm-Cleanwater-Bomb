@@ -336,7 +336,7 @@ void query_gathering( Character &who, const tripoint_bub_ms &position, bool auto
         return;
     }
     if( lifetime && context ) {
-        submit_farming_choice( who, choice );
+        submit_farming_choice( who, choice, automatic );
     }
 }
 } // namespace

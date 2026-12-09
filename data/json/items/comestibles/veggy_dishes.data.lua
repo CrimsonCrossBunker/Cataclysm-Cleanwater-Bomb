@@ -2086,6 +2086,7 @@ ccb.content.define_item {
             water_mm = 520,
             growing_days = 87,
             water_peak = 0.62,
+            root_zone_water_mm = 120,
         },
     },
     milling = { result = "cornmeal", recipe = "cornmeal_mill_1_3" },

@@ -38,6 +38,7 @@
 #include "domains/character/morale.h"
 #include "domains/movement/move_mode.h"
 #include "domains/character/mutation.h"
+#include "domains/worldgen/north_america_elevation.h"
 #include "domains/systems/options.h"
 #include "activities/player_activity.h"
 #include "domains/systems/rng.h"
@@ -371,6 +372,12 @@ void ccb::domains::character::update_stamina( Character &char_self,  int turns )
         effective_regen_rate * ccb::domains::character::get_modifier( char_self,  character_modifier_stamina_recovery_breathing_mod ) );
     // only apply stim-related and mutant stamina boosts if you don't have bionic lungs
     if( !char_self.has_bionic( bio_synlungs ) ) {
+        const ccb::sim::WorldRuntime *const wr = char_self.world();
+        if( wr != nullptr && north_america::elevation_active( wr ) &&
+            wr->active_map_context() != nullptr && wr->current_map().inbounds( char_self.pos_bub() ) ) {
+            const double height = north_america::occupant_altitude( wr->current_map(), char_self.pos_bub() );
+            stamina_recovery *= std::min( 1.0, north_america::pressure_ratio_at_height( height ) );
+        }
         stamina_recovery = char_self.enchantment_cache->modify_value( enchant_vals::mod::REGEN_STAMINA,
             stamina_recovery );
         // TODO: recovering stamina causes hunger/thirst/sleepiness.

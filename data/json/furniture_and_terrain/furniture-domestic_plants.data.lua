@@ -266,7 +266,7 @@ ccb.content.define_furniture {
             { item = "material_soil", count = { 60, 75 } },
         },
     },
-    plant = { transform = "f_planter_seed", max_water_storage = 100 },
+    plant = { transform = "f_planter_seed", max_water_storage = 100, soil_source = "substrate" },
     builtin_examine = "dirtmound",
 }
 

@@ -92,7 +92,7 @@ void ccb::domains::maps::set_lightmap_cache_dirty( map &map_self,  const int zle
 
 void ccb::domains::maps::set_lightmap_cache_dirty_below( map &map_self,  const int zlev )
 {
-    for( int z = zlev; z >= -OVERMAP_DEPTH; z-- ) {
+    for( int z = zlev; z >= map_self.min_z(); z-- ) {
         if( map_self.inbounds_z( z ) ) {
             map_self.get_cache( z ).lightmap_dirty = true;
         }
@@ -352,20 +352,23 @@ void ccb::domains::maps::build_obstacle_cache( map &map_self,
 std::bitset<OVERMAP_LAYERS> ccb::domains::maps::get_inter_level_visibility( const map &map_self,  const int origin_zlevel )
 {
     std::bitset<OVERMAP_LAYERS> seen_levels;
-    seen_levels.set( origin_zlevel + OVERMAP_DEPTH );
-    for( int z = origin_zlevel + 1; z <= OVERMAP_HEIGHT; ++z ) {
+    if( !map_self.inbounds_z( origin_zlevel ) ) {
+        return seen_levels;
+    }
+    seen_levels.set( map_self.layer_for_z( origin_zlevel ) );
+    for( int z = origin_zlevel + 1; z <= map_self.max_z(); ++z ) {
         if( map_self.get_cache_ref( z ).no_floor_gaps ) {
             break;
         } else {
-            seen_levels.set( z + OVERMAP_DEPTH );
+            seen_levels.set( map_self.layer_for_z( z ) );
         }
     }
-    for( int z = origin_zlevel; z > -OVERMAP_DEPTH; --z ) {
+    for( int z = origin_zlevel; z > map_self.min_z(); --z ) {
         if( map_self.get_cache_ref( z ).no_floor_gaps ) {
             break;
         } else {
             // No floor means we can see the *lower* level.
-            seen_levels.set( z - 1 + OVERMAP_DEPTH );
+            seen_levels.set( map_self.layer_for_z( z - 1 ) );
         }
     }
     return seen_levels;
@@ -387,7 +390,7 @@ bool ccb::domains::maps::build_floor_cache( map &map_self,  const int zlev )
     bool &no_floor_gaps = ch.no_floor_gaps;
     no_floor_gaps = true;
 
-    bool lowest_z_lev = zlev <= -OVERMAP_DEPTH;
+    bool lowest_z_lev = zlev <= map_self.min_z();
 
     for( int smx = 0; smx < map_self.getmapsize(); ++smx ) {
         for( int smy = 0; smy < map_self.getmapsize(); ++smy ) {
@@ -434,8 +437,8 @@ bool ccb::domains::maps::build_floor_cache( map &map_self,  const int zlev )
 void ccb::domains::maps::build_floor_caches( map &map_self )
 {
     CATA_PROFILE_SCOPE();
-    const int minz = map_self.supports_zlevels() ? -OVERMAP_DEPTH : map_self.abs_sub.z();
-    const int maxz = map_self.supports_zlevels() ? OVERMAP_HEIGHT : map_self.abs_sub.z();
+    const int minz = map_self.supports_zlevels() ? map_self.min_z() : map_self.abs_sub.z();
+    const int maxz = map_self.supports_zlevels() ? map_self.max_z() : map_self.abs_sub.z();
     for( int z = minz; z <= maxz; z++ ) {
         ccb::domains::maps::build_floor_cache( map_self,  z );
     }
@@ -490,7 +493,7 @@ void ccb::domains::maps::do_vehicle_caching( map &map_self,  int z )
                 continue;
             }
             vehicle_caching_internal( map_self.get_cache( part_pos.z() ), vp, *v, part_pos );
-            if( part_pos.z() < OVERMAP_HEIGHT &&
+            if( part_pos.z() < map_self.max_z() &&
                 ( vp.has_feature( VPFLAG_ROOF ) || vp.has_feature( VPFLAG_OPAQUE ) ) ) {
                 level_cache &above = map_self.get_cache( part_pos.z() + 1 );
                 if( v->is_subtile() ) {
@@ -539,8 +542,8 @@ bool collect_vehicle_overlay_dirty( map &map_self, const int minz, const int max
 void ccb::domains::maps::build_map_cache( map &map_self, const int zlev, bool skip_lightmap )
 {
     CATA_PROFILE_SCOPE();
-    const int minz = map_self.supports_zlevels() ? -OVERMAP_DEPTH : zlev;
-    const int maxz = map_self.supports_zlevels() ? OVERMAP_HEIGHT : zlev;
+    const int minz = map_self.supports_zlevels() ? map_self.min_z() : zlev;
+    const int maxz = map_self.supports_zlevels() ? map_self.max_z() : zlev;
     bool seen_cache_dirty = false;
     bool camera_cache_dirty = false;
     std::size_t vehicle_index = 0;

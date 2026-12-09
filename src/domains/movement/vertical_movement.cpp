@@ -37,6 +37,8 @@
 #include "domains/map/map_pathfinding_ops.h"
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
+#include "domains/movement/movement_system.h"
+#include "domains/worldgen/north_america_elevation.h"
 
 #include "domains/movement/vertical_movement_split_internal.h"
 
@@ -444,6 +446,39 @@ bool populate_vertical_terrain_option( Character &who, const map &here, int dire
     return false;
 }
 
+std::optional<tripoint_bub_ms> slope_climb_landing( const Character &who, const map &here )
+{
+    const tripoint_bub_ms pos = who.pos_bub( here );
+    if( !north_america::elevation_active( here.world() ) || pos.z() != 0 || !here.is_outside( pos ) ||
+        who.is_mounted() || who.is_underwater() || who.get_grab_type() != object_type::NONE ||
+        who.get_working_arm_count() < 2 || here.veh_at( pos ) ||
+        here.has_flag( ter_furn_flag::TFLAG_GOES_UP, pos ) ) {
+        return std::nullopt;
+    }
+    const auto weapon = who.get_wielded_item();
+    if( weapon && weapon->is_two_handed( who ) ) {
+        return std::nullopt;
+    }
+    // Standing reach includes the arm above shoulder height. Character height is in cm.
+    double best_rise = who.height() * 0.014;
+    std::optional<tripoint_bub_ms> landing;
+    const double altitude = north_america::altitude_at( here, pos );
+    const creature_tracker *const creatures =
+        who.world() != nullptr ? who.world()->creatures() : nullptr;
+    for( const tripoint_bub_ms &p : here.points_in_radius( pos, 1 ) ) {
+        if( !north_america::sheer_slope( here, pos, p ) || !here.is_outside( p ) ||
+            !here.passable( p ) || !here.has_floor_or_support( p ) || here.veh_at( p ) ||
+            ( creatures != nullptr && creatures->creature_at( p ) != nullptr ) ) {
+            continue;
+        }
+        const double rise = north_america::altitude_at( here, p ) - altitude;
+        if( rise > 0 && rise <= best_rise ) {
+            best_rise = rise;
+            landing = p;
+        }
+    }
+    return landing;
+}
 } // namespace
 
 vertical_move_prompt make_vertical_move_prompt( Character &who, map &here, int direction )
@@ -528,6 +563,16 @@ vertical_move_prompt make_vertical_move_prompt( Character &who, map &here, int d
         }
         const bool swimming = here.has_flag( ter_furn_flag::TFLAG_SWIMMABLE, pos );
         const bool phase = who.has_flag( json_character_flag( "PHASE_MOVEMENT" ) );
+        if( direction > 0 && !swimming && !phase ) {
+            if( const auto landing = slope_climb_landing( who, here ) ) {
+                selection.action = "climb_slope";
+                selection.target = here.get_abs( *landing );
+                choices.landing = selection.target;
+                option.label = _( "Climb the slope." );
+                append( std::move( option ) );
+                return prompt;
+            }
+        }
         if( direction < 0 && !swimming && !phase &&
             !here.has_flag( ter_furn_flag::TFLAG_GOES_DOWN, pos ) ) {
             if( auto ledge_prompt = try_make_ledge_climb_down_prompt( who, here, pos, prompt.origin ) ) {
@@ -581,6 +626,18 @@ bool execute_vertical_move( Character &who, map &here, const vertical_move_selec
     if( selection.action == "ledge_jump" || selection.action == "ledge_fall" ||
         selection.action == "ledge_glide" ) {
         return ccb::internal::vertical_movement_split::execute_ledge_move( who, here, selection );
+    }
+    if( selection.action == "climb_slope" ) {
+        const auto landing = slope_climb_landing( who, here );
+        if( selection.direction != 1 || !landing || here.get_abs( *landing ) != selection.target ||
+            !who.move_effects( false ) || !lifetime || who.pos_abs() != selection.origin ) {
+            return false;
+        }
+        walk_move_choices choices;
+        choices.destination = selection.target;
+        choices.allow_danger = selection.choices.allow_danger;
+        return ccb::domains::movement::default_movement_system().execute_walk(
+                   who, *landing, false, false, &choices, nullptr, true );
     }
     if( selection.action == "climb" ) {
         if( selection.direction != -1 || !here.inbounds( selection.target ) ||

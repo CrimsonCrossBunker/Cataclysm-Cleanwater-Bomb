@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <array>
 #include <bitset>
+#include <climits>
 #include <cmath>
 #include <cstdlib>
 #include <optional>
@@ -23,6 +24,7 @@
 #include "domains/worldgen/omdata.h"
 #include "domains/systems/options.h"
 #include "domains/worldgen/north_america.h"
+#include "domains/worldgen/north_america_ecology.h"
 #include "domains/worldgen/overmap.h"
 #include "domains/systems/overmapbuffer.h"
 #include "domains/map/point.h"
@@ -102,33 +104,31 @@ bool overmap::highway_select_end_points( const std::vector<const overmap *> &nei
 
     //if going N/S or E/W, new highways tend to go straight through an overmap
     for( int i = 0; i < HIGHWAY_MAX_CONNECTIONS; i++ ) {
-        if( new_end_point[i] ) {
-            tripoint_om_omt to_wrap = end_points[( i + 2 ) % HIGHWAY_MAX_CONNECTIONS];
-            tripoint_om_omt fallback_random_point = random_entry( world(),
-                                                    get_border( point_rel_om( four_adjacent_offsets[i] ), base_z, SAFE_DEVIANCE ) );
-            if( to_wrap.is_invalid() ) {
-                end_points[i] = fallback_random_point;
-            } else {
-                //additional check for an almost-straight point instead of a completely random point
-                if( !ccb::sim::random::ratio( world(),  highway_settings.straightness_chance, 1.0 ) ) {
-                    tripoint_om_omt wrapped_point = wrap_point( to_wrap );
-                    std::vector<tripoint_om_omt> border_points = get_border( point_rel_om( four_adjacent_offsets[i] ),
-                        base_z, SAFE_DEVIANCE );
-                    std::vector<tripoint_om_omt> border_points_in_radius;
-                    for( const tripoint_om_omt &p : border_points ) {
-                        if( rl_dist( p, wrapped_point ) < HIGHWAY_MAX_DEVIANCE &&
-                            point_outside_overmap_corner( p, SAFE_DEVIANCE ) ) {
-                            border_points_in_radius.emplace_back( p );
-                        }
-                    }
-                    end_points[i] = random_entry( world(),  border_points_in_radius );
-                } else {
-                    end_points[i] = fallback_random_point;
+        if( !new_end_point[i] ) {
+            continue;
+        }
+        const tripoint_om_omt to_wrap = end_points[( i + 2 ) % HIGHWAY_MAX_CONNECTIONS];
+        const tripoint_om_omt fallback_random_point = random_entry( world(),
+                get_border( point_rel_om( four_adjacent_offsets[i] ), base_z, SAFE_DEVIANCE ) );
+        if( to_wrap.is_invalid() ||
+            ccb::sim::random::ratio( world(), highway_settings.straightness_chance, 1.0 ) ) {
+            end_points[i] = fallback_random_point;
+        } else {
+            //additional check for an almost-straight point instead of a completely random point
+            const tripoint_om_omt wrapped_point = wrap_point( to_wrap );
+            const std::vector<tripoint_om_omt> border_points = get_border(
+                        point_rel_om( four_adjacent_offsets[i] ), base_z, SAFE_DEVIANCE );
+            std::vector<tripoint_om_omt> border_points_in_radius;
+            for( const tripoint_om_omt &p : border_points ) {
+                if( rl_dist( p, wrapped_point ) < HIGHWAY_MAX_DEVIANCE &&
+                    point_outside_overmap_corner( p, SAFE_DEVIANCE ) ) {
+                    border_points_in_radius.emplace_back( p );
                 }
             }
-            if( is_water_body( ter( end_points[i] ) ) ) {
-                end_points[i] += tripoint_rel_omt( 0, 0, 1 );
-            }
+            end_points[i] = random_entry( world(), border_points_in_radius );
+        }
+        if( is_water_body( ter( end_points[i] ) ) ) {
+            end_points[i] += tripoint_rel_omt( 0, 0, 1 );
         }
     }
     return true;
@@ -590,26 +590,46 @@ void overmap::place_highway_supported_special( const overmap_special_id &special
 void overmap::place_highway_interchanges( std::vector<Highway_path> &highway_path )
 {
     const region_settings_highway &highway_settings = settings->get_settings_highway();
-    // slightly higher than it should realistically be for convenience's sake
-    const int HIGHWAY_INTERCHANGE_SPACING = OMAPX / 4;
+    // Place only 1-4 outer-city interchanges per city, strictly outside urban blocks.
+    const point_abs_omt origin = project_to<coords::omt>( pos() );
+    std::unordered_map<point, int> city_interchange_counts;
+    const int HIGHWAY_INTERCHANGE_SPACING = OMAPX / 2;
     const int HIGHWAY_INTERCHANGE_VARIANCE = HIGHWAY_INTERCHANGE_SPACING / 10;
     for( Highway_path &path : highway_path ) {
         int node_count = HIGHWAY_INTERCHANGE_SPACING + ccb::sim::random::range( world(),
                          -HIGHWAY_INTERCHANGE_VARIANCE,
                          HIGHWAY_INTERCHANGE_VARIANCE );
         for( intrahighway_node &node : path ) {
-            if( node.is_segment && node_count == 0 ) {
-                const overmap_special_id interchange = highway_settings.interchanges.pick( world() );
-                const tripoint_om_omt &node_pos = node.path_node.pos;
-                const om_direction::type node_dir = node.get_effective_dir();
-                if( can_place_special( *interchange, node_pos, node_dir, false ) ) {
-                    place_special( *interchange, node_pos, node_dir, get_nearest_city( node_pos ), false, true );
-                    node.is_interchange = true;
-                    node_count = HIGHWAY_INTERCHANGE_SPACING;
+            if( !node.is_segment || node_count != 0 ) {
+                if( node_count > 0 ) {
+                    node_count--;
                 }
+                continue;
             }
-            if( node_count > 0 ) {
-                node_count--;
+            const tripoint_om_omt &node_pos = node.path_node.pos;
+            const city &nearest = get_nearest_city( node_pos );
+            const int city_dist = nearest ? square_dist( node_pos.xy(), nearest.pos ) : INT_MAX;
+            const bool in_atlas_urban = north_america::active( world() ) &&
+                                        north_america::in_urban_footprint( origin + node_pos.xy().raw(), 3 );
+            if( in_atlas_urban || ( nearest && city_dist <= nearest.size + 4 ) ) {
+                continue;
+            }
+            const int max_exits = nearest && nearest.size >= 16 ? 4 :
+                                  nearest && nearest.size >= 8 ? 3 : 2;
+            const point city_key = nearest ? nearest.pos.raw() : point::zero;
+            int &city_exits = city_interchange_counts[city_key];
+            if( nearest && city_dist <= nearest.size + 24 && city_exits >= max_exits ) {
+                continue;
+            }
+            const overmap_special_id interchange = highway_settings.interchanges.pick( world() );
+            const om_direction::type node_dir = node.get_effective_dir();
+            if( can_place_special( *interchange, node_pos, node_dir, false ) ) {
+                place_special( *interchange, node_pos, node_dir, nearest, false, true );
+                node.is_interchange = true;
+                if( nearest && city_dist <= nearest.size + 24 ) {
+                    ++city_exits;
+                }
+                node_count = HIGHWAY_INTERCHANGE_SPACING;
             }
         }
     }

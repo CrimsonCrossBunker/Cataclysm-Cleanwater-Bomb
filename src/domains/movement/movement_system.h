@@ -40,7 +40,8 @@ class MovementSystem
 
         bool execute_walk( Character &who, const tripoint_bub_ms &dest_loc, bool via_ramp,
                            bool furniture_move, const walk_move_choices *choices,
-                           ccb::sim::WorldMutationLog *log = nullptr ) const;
+                           ccb::sim::WorldMutationLog *log = nullptr,
+                           bool climb_slope = false ) const;
 
         void execute_vertical( Character &who, int movez, bool force, bool peeking,
                                const vertical_move_choices *choices,
@@ -70,7 +71,7 @@ class MovementSystem
                                         bool &out_player_displace ) const;
 };
 
-MovementSystem &default_movement_system();
+const MovementSystem &default_movement_system();
 
 bool confirm_water_affect_items_for( Character &you );
 

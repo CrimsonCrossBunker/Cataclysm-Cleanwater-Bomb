@@ -343,8 +343,8 @@ std::set<tripoint_bub_ms> ccb::domains::maps::get_moving_vehicle_targets( map &m
     // list construction was a major hotspot (map::get_vehicles topped a CPU
     // profile at ~15%). The cached vehicle_list gives the same set of vehicles
     // without the rebuild cost.
-    const int minz = map_self.supports_zlevels() ? -OVERMAP_DEPTH : map_self.abs_sub.z();
-    const int maxz = map_self.supports_zlevels() ? OVERMAP_HEIGHT : map_self.abs_sub.z();
+    const int minz = map_self.supports_zlevels() ? map_self.min_z() : map_self.abs_sub.z();
+    const int maxz = map_self.supports_zlevels() ? map_self.max_z() : map_self.abs_sub.z();
     for( int zlev = minz; zlev <= maxz; ++zlev ) {
         const level_cache *cache = map_self.get_cache_lazy( zlev );
         if( !cache ) {
@@ -359,7 +359,7 @@ std::set<tripoint_bub_ms> ccb::domains::maps::get_moving_vehicle_targets( map &m
                 continue;
             }
             const tripoint_bub_ms veh_pos = veh->pos_bub( map_self );
-            if( std::abs( veh_pos.z() - zpos.z() ) > fov_3d_z_range ) {
+            if( std::abs( veh_pos.z() - zpos.z() ) > map_self.z_range() ) {
                 continue;
             }
             if( rl_dist( zpos, veh_pos ) > max_range + 40 ) {

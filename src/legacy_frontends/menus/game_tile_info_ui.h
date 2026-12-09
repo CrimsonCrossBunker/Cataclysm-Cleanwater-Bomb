@@ -10,6 +10,7 @@
 
 class Creature;
 class game;
+class map;
 class vehicle;
 enum class visibility_type : int;
 struct visibility_variables;
@@ -73,6 +74,7 @@ void mark_tileset_draw_cache_dirty();
 float calc_imgui_text_width( const char *text );
 float calc_imgui_menu_padding_width();
 float calc_imgui_viewport_width();
+void apply_slope_glyph( const map &here, const tripoint_bub_ms &p, int &sym );
 } // namespace ccb::internal::game_split
 
 #endif // CATA_SRC_LEGACY_FRONTENDS_MENUS_GAME_TILE_INFO_UI_H

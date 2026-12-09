@@ -1,10 +1,16 @@
 #include "domains/worldgen/north_america.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
+#include <functional>
+#include <memory>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
+#include <vector>
 
 #include "domains/systems/cata_utility.h"
 #include "domains/worldgen/city.h"
@@ -28,7 +34,10 @@ struct regional_loot_table {
     void add_groups( const JsonArray &ids, const std::string &suffix ) {
         for( const JsonValue value : ids ) {
             const std::string base = value.get_string();
-            groups.emplace( item_group_id( base ), item_group_id( base + "-" + suffix ) );
+            std::string regional = base;
+            regional += '-';
+            regional += suffix;
+            groups.emplace( item_group_id( base ), item_group_id( std::move( regional ) ) );
         }
     }
 };
@@ -36,11 +45,6 @@ struct regional_loot_table {
 namespace
 {
 
-constexpr double pi = 3.14159265358979323846;
-constexpr double radians = pi / 180.0;
-constexpr double bedford_latitude = 42.47 * radians;
-constexpr double bedford_longitude = -71.2894;
-constexpr double earth_radius = 6371000.0;
 constexpr int tile_metres = coords::map_squares_per( coords::scale::overmap_terrain );
 
 struct bounds {
@@ -75,15 +79,21 @@ std::vector<point> read_path( const JsonArray &vertices )
     }
     return result;
 }
+} // namespace
 
+namespace detail
+{
 struct feature {
     std::vector<std::vector<point>> paths;
     bounds box;
     std::unordered_map<int, std::vector<std::pair<point, point>>> edges_by_band;
 };
+} // namespace detail
 
-// Horizontal scanlines only need edges in their latitude band. Index by
-// projected metres, including bands west/north of the atlas origin.
+namespace
+{
+using feature = detail::feature;
+
 constexpr int edge_band_width = 8192;
 int edge_band( int y )
 {
@@ -93,7 +103,7 @@ int edge_band( int y )
 void index_edges( feature &polygon )
 {
     for( const auto &ring : polygon.paths ) {
-        for( size_t i = 1; i < ring.size(); ++i ) {
+        for( std::size_t i = 1; i < ring.size(); ++i ) {
             const point a = ring[i - 1];
             const point b = ring[i];
             if( a.y == b.y ) {
@@ -107,13 +117,104 @@ void index_edges( feature &polygon )
     }
 }
 
+constexpr int atlas_cell_size = 65536;
+
+point atlas_cell( point p )
+{
+    const auto index = []( int metres ) {
+        return metres / atlas_cell_size - ( metres % atlas_cell_size < 0 ? 1 : 0 );
+    };
+    return point( index( p.x ), index( p.y ) );
+}
+
+template<int LayerTag>
+struct feature_index {
+    std::unordered_map<point, std::vector<std::size_t>> cells;
+
+    void build( const std::vector<feature> &items ) {
+        cells.clear();
+        for( std::size_t idx = 0; idx < items.size(); ++idx ) {
+            const bounds &box = items[idx].box;
+            const point lo = atlas_cell( box.min );
+            const point hi = atlas_cell( box.max );
+            for( int y = lo.y; y <= hi.y; ++y ) {
+                for( int x = lo.x; x <= hi.x; ++x ) {
+                    cells[point( x, y )].push_back( idx );
+                }
+            }
+        }
+    }
+
+    template<typename Fn>
+    void for_each( const std::vector<feature> &items, const bounds &query, point padding,
+                   Fn &&fn ) const {
+        const bounds expanded{ query.min - padding, query.max + padding };
+        const point lo = atlas_cell( expanded.min );
+        const point hi = atlas_cell( expanded.max );
+        const point extent = hi - lo + point::south_east;
+        if( extent.x > 64 || extent.y > 64 ||
+            static_cast<std::int64_t>( extent.x ) * extent.y > 64 ) {
+            for( const feature &f : items ) {
+                if( !fn( f ) ) {
+                    return;
+                }
+            }
+            return;
+        }
+        if( lo == hi ) {
+            const auto found = cells.find( lo );
+            if( found == cells.end() ) {
+                return;
+            }
+            for( std::size_t idx : found->second ) {
+                if( !fn( items[idx] ) ) {
+                    return;
+                }
+            }
+            return;
+        }
+        std::unordered_set<std::size_t> seen;
+        for( int y = lo.y; y <= hi.y; ++y ) {
+            for( int x = lo.x; x <= hi.x; ++x ) {
+                const auto found = cells.find( point( x, y ) );
+                if( found == cells.end() ) {
+                    continue;
+                }
+                for( std::size_t idx : found->second ) {
+                    if( seen.insert( idx ).second && !fn( items[idx] ) ) {
+                        return;
+                    }
+                }
+            }
+        }
+    }
+};
+
 struct atlas {
     std::vector<feature> land;
     std::vector<feature> lakes;
     std::vector<feature> rivers;
+    feature_index<0> land_index;
+    feature_index<1> lake_index;
+    feature_index<2> river_index;
     std::vector<place> cities;
-    std::unordered_map<point_abs_om, std::vector<size_t>> cities_by_overmap;
+    std::unordered_map<point_abs_om, std::vector<std::size_t>> cities_by_overmap;
     bool loaded = false;
+
+    template<typename Fn>
+    void for_each_land( const bounds &query, Fn &&fn ) const {
+        land_index.for_each( land, query, point::zero, std::forward<Fn>( fn ) );
+    }
+
+    template<typename Fn>
+    void for_each_lake( const bounds &query, Fn &&fn ) const {
+        lake_index.for_each( lakes, query, point::zero, std::forward<Fn>( fn ) );
+    }
+
+    template<typename Fn>
+    void for_each_river( const bounds &query, point padding, Fn &&fn ) const {
+        river_index.for_each( rivers, query, padding, std::forward<Fn>( fn ) );
+    }
 
     atlas() {
         loaded = read_from_file_json( PATH_INFO::datadir_path() / "raw" / "north_america.atlas",
@@ -150,6 +251,9 @@ struct atlas {
                     rivers.push_back( std::move( f ) );
                 }
             }
+            land_index.build( land );
+            lake_index.build( lakes );
+            river_index.build( rivers );
             for( const JsonValue value : root.get_array( "cities" ) ) {
                 const JsonArray entry = value.get_array();
                 const point_abs_ms p( entry.get_int( 3 ), entry.get_int( 4 ) );
@@ -169,29 +273,47 @@ const atlas &get_atlas()
     return instance;
 }
 
+bool contains( const feature &area, point p )
+{
+    if( !area.box.intersects( { p, p } ) ) {
+        return false;
+    }
+    const auto edges = area.edges_by_band.find( edge_band( p.y ) );
+    if( edges == area.edges_by_band.end() ) {
+        return false;
+    }
+    bool inside = false;
+    for( const auto &[a, b] : edges->second ) {
+        if( ( a.y > p.y ) == ( b.y > p.y ) ) {
+            continue;
+        }
+        const double x = a.x + static_cast<double>( b.x - a.x ) * ( p.y - a.y ) / ( b.y - a.y );
+        if( p.x < x ) {
+            inside = !inside;
+        }
+    }
+    return inside;
+}
+
+bool contains_land( const atlas &data, point p )
+{
+    bool inside = false;
+    data.for_each_land( bounds{ p, p }, [&]( const feature & land ) {
+        if( contains( land, p ) ) {
+            inside = true;
+            return false;
+        }
+        return true;
+    } );
+    return inside;
+}
+
 struct jurisdiction_polygon {
     std::string code;
     feature area;
 
     bool contains( point p ) const {
-        if( !area.box.intersects( { p, p } ) ) {
-            return false;
-        }
-        const auto edges = area.edges_by_band.find( edge_band( p.y ) );
-        if( edges == area.edges_by_band.end() ) {
-            return false;
-        }
-        bool inside = false;
-        for( const auto &[a, b] : edges->second ) {
-            if( ( a.y > p.y ) == ( b.y > p.y ) ) {
-                continue;
-            }
-            const double x = a.x + static_cast<double>( b.x - a.x ) * ( p.y - a.y ) / ( b.y - a.y );
-            if( p.x < x ) {
-                inside = !inside;
-            }
-        }
-        return inside;
+        return north_america::contains( area, p );
     }
 };
 
@@ -207,7 +329,7 @@ point jurisdiction_cell( point p )
 
 struct jurisdiction_index {
     std::vector<jurisdiction_polygon> polygons;
-    std::unordered_map<point, std::vector<size_t>> cells;
+    std::unordered_map<point, std::vector<std::size_t>> cells;
 };
 
 const jurisdiction_index &jurisdictions()
@@ -280,6 +402,7 @@ const std::unordered_map<std::string, regional_loot_table> &regional_loot_tables
             const JsonArray state_groups = root.get_array( "regional_groups" );
             const JsonArray map_groups = root.get_array( "atlas_map_groups" );
             const JsonArray service_groups = root.get_array( "service_groups" );
+            const JsonArray service_apparel = root.get_array( "service_apparel_groups" );
             const JsonObject flags = root.get_object( "civic_flags" );
             for( const JsonValue row : root.get_array( "jurisdictions" ) ) {
                 const std::string code = row.get_array().get_string( 0 );
@@ -290,6 +413,7 @@ const std::unordered_map<std::string, regional_loot_table> &regional_loot_tables
                 if( flags.has_string( country ) ) {
                     table.civic_flag = flags.get_string( country );
                     table.add_groups( service_groups, country );
+                    table.add_groups( service_apparel, country );
                 }
             }
             root.allow_omitted_members();
@@ -308,8 +432,14 @@ struct regional_loot_registry {
 
 regional_loot_registry &loot_registry()
 {
-    static regional_loot_registry registry;
-    return registry;
+    return []() -> regional_loot_registry & {
+        // Thread-indexed handle table for active scoped_regional_loot guards; entries hold only const table pointers.
+        struct Holder {
+            regional_loot_registry reg;
+        };
+        static const std::unique_ptr<Holder> holder = std::make_unique<Holder>();
+        return holder->reg;
+    }();
 }
 
 const regional_loot_table *current_regional_loot_table()
@@ -336,16 +466,16 @@ const regional_loot_table *swap_regional_loot_table( const regional_loot_table *
     return prev;
 }
 
-const item_group_id &lookup_regional_item_group( const item_group_id &base,
+const item_group_id *lookup_regional_item_group( const item_group_id &base,
         const regional_loot_table *table )
 {
     if( table != nullptr ) {
         const auto found = table->groups.find( base );
         if( found != table->groups.end() ) {
-            return found->second;
+            return &found->second;
         }
     }
-    return base;
+    return nullptr;
 }
 
 const std::string &lookup_civic_flag_variant( const regional_loot_table *table )
@@ -353,109 +483,6 @@ const std::string &lookup_civic_flag_variant( const regional_loot_table *table )
     static const std::string original;
     return table != nullptr ? table->civic_flag : original;
 }
-} // namespace
-
-class water_grid
-{
-    public:
-        water_grid( point_abs_omt origin, int width, int height, int stride )
-            : tiles( width * height, terrain::ocean ), width( width ), height( height ),
-              step( stride * tile_metres ),
-              first( project_to<coords::ms>( origin ).raw() + point( tile_metres / 2, tile_metres / 2 ) ),
-              box{ first, first + point( ( width - 1 ) * step, ( height - 1 ) * step ) } {}
-
-        void paint( const feature &polygon, terrain type ) {
-            if( !box.intersects( polygon.box ) ) {
-                return;
-            }
-            std::vector<std::vector<double>> crossings( height );
-            for( int band = edge_band( first.y ); band <= edge_band( box.max.y ); ++band ) {
-                const auto entry = polygon.edges_by_band.find( band );
-                if( entry == polygon.edges_by_band.end() ) {
-                    continue;
-                }
-                const int band_begin = row( band * edge_band_width );
-                const int band_end = row( ( band + 1 ) * edge_band_width );
-                for( const auto &[a, b] : entry->second ) {
-                    const int begin = std::max( band_begin, row( std::min( a.y, b.y ) ) );
-                    const int end = std::min( band_end, row( std::max( a.y, b.y ) ) );
-                    for( int y = begin; y < end; ++y ) {
-                        const double t = static_cast<double>( first.y + y * step - a.y ) / ( b.y - a.y );
-                        crossings[y].push_back( a.x + t * ( b.x - a.x ) );
-                    }
-                }
-            }
-            for( int y = 0; y < height; ++y ) {
-                auto &xs = crossings[y];
-                std::sort( xs.begin(), xs.end() );
-                for( size_t i = 1; i < xs.size(); i += 2 ) {
-                    // Even/odd fill uses all rings, preserving holes and islands.
-                    std::fill( tiles.begin() + y * width + column( xs[i - 1] ),
-                               tiles.begin() + y * width + column( xs[i] ), type );
-                }
-            }
-        }
-
-        void paint_river( const feature &river, bool chart ) {
-            // The source supplies centerlines. A three-tile corridor preserves connectivity
-            // at this resolution, including on diagonals and across overmap boundaries.
-            const int radius = std::max( 3 * tile_metres / 2, chart ? step / 2 : 0 );
-            const point padding( radius, radius );
-            if( !box.intersects( { river.box.min - padding, river.box.max + padding } ) ) {
-                return;
-            }
-            const auto &line = river.paths.front();
-            for( size_t i = 1; i < line.size(); ++i ) {
-                const point &a = line[i - 1];
-                const point &b = line[i];
-                const point delta = b - a;
-                const double dx = delta.x;
-                const double dy = delta.y;
-                const double length_squared = dx * dx + dy * dy;
-                if( length_squared == 0 ) {
-                    continue;
-                }
-                const int x0 = column( std::min( a.x, b.x ) - radius );
-                const int x1 = column( std::max( a.x, b.x ) + radius + 1 );
-                const int y0 = row( std::min( a.y, b.y ) - radius );
-                const int y1 = row( std::max( a.y, b.y ) + radius + 1 );
-                for( int y = y0; y < y1; ++y ) {
-                    const double py = first.y + y * step - a.y;
-                    for( int x = x0; x < x1; ++x ) {
-                        terrain &cell = tiles[y * width + x];
-                        if( cell != terrain::land ) {
-                            continue;
-                        }
-                        const double px = first.x + x * step - a.x;
-                        const double t = std::clamp( ( px * dx + py * dy ) / length_squared, 0.0, 1.0 );
-                        const double ex = px - t * dx;
-                        const double ey = py - t * dy;
-                        if( ex * ex + ey * ey <= radius * radius ) {
-                            cell = terrain::river;
-                        }
-                    }
-                }
-            }
-        }
-
-        std::vector<terrain> tiles;
-
-    private:
-        int column( double x ) const {
-            return std::clamp( static_cast<int>( std::ceil( ( x - first.x ) / step ) ), 0, width );
-        }
-        int row( int y ) const {
-            return std::clamp( static_cast<int>( std::ceil(
-                    ( y - static_cast<double>( first.y ) ) / step ) ), 0, height );
-        }
-
-        int width;
-        int height;
-        int step;
-        point first;
-        bounds box;
-};
-
 } // namespace
 
 bool available()
@@ -478,18 +505,42 @@ bool active( const ccb::sim::WorldRuntime *world )
 
 std::string_view jurisdiction_at( point_abs_ms position )
 {
-    const auto &index = jurisdictions();
+    const jurisdiction_index &index = jurisdictions();
     const auto candidates = index.cells.find( jurisdiction_cell( position.raw() ) );
     if( candidates == index.cells.end() ) {
         return {};
     }
-    for( size_t candidate : candidates->second ) {
+    for( std::size_t candidate : candidates->second ) {
         const jurisdiction_polygon &polygon = index.polygons[candidate];
         if( polygon.contains( position.raw() ) ) {
             return polygon.code;
         }
     }
     return {};
+}
+
+std::string jurisdiction_name_at( point_abs_ms position )
+{
+    static const std::unordered_map<std::string, std::string> names = [] {
+        std::unordered_map<std::string, std::string> result;
+        std::unordered_set<std::string> known_regions;
+        for( const place &city : cities() )
+        {
+            const std::string region_key = city.country + "/" + city.region;
+            if( city.region.empty() || known_regions.count( region_key ) ) {
+                continue;
+            }
+            const std::string_view code = jurisdiction_at( project_to<coords::ms>( city.position ) );
+            if( !code.empty() ) {
+                result.emplace( std::string( code ), city.region );
+                known_regions.insert( region_key );
+            }
+        }
+        return result;
+    }();
+    const std::string code( jurisdiction_at( position ) );
+    const auto name = names.find( code );
+    return name == names.end() ? code : name->second;
 }
 
 std::string chart_discovery_key( std::string_view jurisdiction )
@@ -517,7 +568,7 @@ scoped_regional_loot::~scoped_regional_loot()
     swap_regional_loot_table( previous );
 }
 
-const item_group_id &regional_item_group( const item_group_id &base )
+const item_group_id *regional_item_group( const item_group_id &base )
 {
     return lookup_regional_item_group( base, current_regional_loot_table() );
 }
@@ -568,23 +619,33 @@ const std::vector<place> &cities()
     return get_atlas().cities;
 }
 
-const std::vector<size_t> &cities_in( point_abs_om overmap )
+const std::vector<std::size_t> &cities_in( point_abs_om overmap )
 {
-    static const std::vector<size_t> empty;
+    static const std::vector<std::size_t> empty;
     const auto &index = get_atlas().cities_by_overmap;
     const auto it = index.find( overmap );
     return it == index.end() ? empty : it->second;
 }
 
-bool suitable_for_highway_intersection( point_abs_om overmap )
+const std::vector<point_abs_omt> &public_campuses_in( point_abs_om overmap )
 {
-    // Sample the whole overmap on a coarse lattice. This is a planning hint;
-    // the actual route still sees the full-resolution terrain and water.
-    constexpr int samples = 9;
-    constexpr int stride = OMAPX / samples;
-    const point_abs_omt start = project_to<coords::omt>( overmap );
-    const auto water = raster( start + point( stride / 2, stride / 2 ), samples, samples, stride );
-    return std::count( water.begin(), water.end(), terrain::land ) > samples * samples / 2;
+    static const auto campuses = [] {
+        std::unordered_map<point_abs_om, std::vector<point_abs_omt>> result;
+        read_from_file_json( PATH_INFO::datadir_path() / "raw" / "north_america_campuses.json",
+                             [&]( const JsonValue & data )
+        {
+            for( const JsonValue row : data.get_array() ) {
+                const JsonArray campus = row.get_array();
+                const point_abs_omt position = project_to<coords::omt>(
+                position_at( { campus.get_float( 1 ), campus.get_float( 2 ) } ) );
+                result[project_to<coords::om>( position )].push_back( position );
+            }
+        } );
+        return result;
+    }();
+    static const std::vector<point_abs_omt> empty;
+    const auto found = campuses.find( overmap );
+    return found == campuses.end() ? empty : found->second;
 }
 
 bool military_base_region( point_abs_om overmap, unsigned seed )
@@ -621,40 +682,83 @@ bool military_base_region( point_abs_om overmap, unsigned seed )
     return hash % entry->second == 0;
 }
 
-regional_climate::coordinates location( point_abs_ms position )
+namespace detail
 {
-    const double east = position.x();
-    const double north = -static_cast<double>( position.y() );
-    const double distance = std::hypot( east, north );
-    if( distance == 0 ) {
-        return { bedford_latitude / radians, bedford_longitude };
-    }
-    const double arc = distance / earth_radius;
-    const double sin_arc = std::sin( arc );
-    const double cos_arc = std::cos( arc );
-    const double sin_lat = std::sin( bedford_latitude );
-    const double cos_lat = std::cos( bedford_latitude );
-    const double latitude = std::asin( std::clamp( cos_arc * sin_lat +
-                                       ( north / distance ) * sin_arc * cos_lat, -1.0, 1.0 ) );
-    const double longitude = std::atan2( east * sin_arc,
-                                         distance * cos_lat * cos_arc - north * sin_lat * sin_arc );
-    return { latitude / radians, std::remainder( bedford_longitude + longitude / radians, 360.0 ) };
-}
-
-std::vector<terrain> raster( point_abs_omt origin, int width, int height, int stride, bool chart )
+const std::vector<feature> &atlas_lakes()
 {
-    const atlas &data = get_atlas();
-    water_grid grid( origin, width, height, stride );
-    for( const feature &polygon : data.land ) {
-        grid.paint( polygon, terrain::land );
-    }
-    for( const feature &polygon : data.lakes ) {
-        grid.paint( polygon, terrain::lake );
-    }
-    for( const feature &river : data.rivers ) {
-        grid.paint_river( river, chart );
-    }
-    return std::move( grid.tiles );
+    return get_atlas().lakes;
 }
+const std::vector<feature> &atlas_rivers()
+{
+    return get_atlas().rivers;
+}
+const std::vector<std::vector<point>> &feature_paths( const feature &f )
+{
+    return f.paths;
+}
+const std::vector<std::pair<point, point>> *feature_band_edges( const feature &f, int band )
+{
+    const auto it = f.edges_by_band.find( band );
+    return it == f.edges_by_band.end() ? nullptr : &it->second;
+}
+std::pair<point, point> feature_bounds( const feature &f )
+{
+    return { f.box.min, f.box.max };
+}
+int edge_band_for_y( int y )
+{
+    return edge_band( y );
+}
+bool feature_contains( const feature &f, point p )
+{
+    return contains( f, p );
+}
+bool atlas_loaded()
+{
+    return get_atlas().loaded;
+}
+bool atlas_contains_land( point p )
+{
+    return contains_land( get_atlas(), p );
+}
+void for_each_land_in( point min, point max, const std::function<bool( const feature & )> &fn )
+{
+    get_atlas().for_each_land( bounds{ min, max }, fn );
+}
+void for_each_lake_in( point min, point max, const std::function<bool( const feature & )> &fn )
+{
+    get_atlas().for_each_lake( bounds{ min, max }, fn );
+}
+void for_each_lake_at( point p, const std::function<bool( const feature & )> &fn )
+{
+    get_atlas().for_each_lake( bounds{ p, p }, fn );
+}
+void for_each_lake_near( point p, point padding, const std::function<bool( const feature & )> &fn )
+{
+    get_atlas().for_each_lake( bounds{ p - padding, p + padding }, fn );
+}
+void for_each_river_in( point min, point max, point padding,
+                        const std::function<bool( const feature & )> &fn )
+{
+    get_atlas().for_each_river( bounds{ min, max }, padding, fn );
+}
+bool river_near( point p, int radius )
+{
+    const point padding( radius, radius );
+    bool found = false;
+    get_atlas().for_each_river( bounds{ p, p }, padding, [&]( const feature & river ) {
+        if( bounds{ river.box.min - padding, river.box.max + padding }.intersects( { p, p } ) ) {
+            found = true;
+            return false;
+        }
+        return true;
+    } );
+    return found;
+}
+point water_bucket_cell( point p )
+{
+    return jurisdiction_cell( p );
+}
+} // namespace detail
 
 } // namespace north_america

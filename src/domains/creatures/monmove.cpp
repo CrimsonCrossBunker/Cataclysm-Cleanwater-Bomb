@@ -60,6 +60,7 @@
 #include "domains/map/map_world_ops.h"
 #include "domains/vehicles/vehicle_collision.h"
 #include "domains/vehicles/vehicle_kinematics.h"
+#include "domains/worldgen/north_america_elevation.h"
 #include "sim/world/world_runtime.h"
 
 #include "domains/creatures/monmove_split_internal.h"
@@ -127,13 +128,26 @@ bool monster::is_immune_field( const field_type_id &fid ) const
 }
 
 
-static bool z_is_valid( int z )
+static bool z_is_valid( const map &here, const int z )
 {
-    return z >= -OVERMAP_DEPTH && z <= OVERMAP_HEIGHT;
+    return here.inbounds_z( z );
+}
+
+bool monster::can_climb_vehicle_window( const map &here, const tripoint_bub_ms &p ) const
+{
+    if( !get_pathfinding_settings().allow_climb_vehicle_windows || !here.passable_ter_furn( p ) ) {
+        return false;
+    }
+    const optional_vpart_position vehicle_tile = here.veh_at( p );
+    return vehicle_tile && vehicle_tile->can_climb_through_window();
 }
 
 bool monster::will_move_to( map *here, const tripoint_bub_ms &p ) const
 {
+    if( !flies() && !climbs() &&
+        north_america::sheer_slope( *here, pos_bub( *here ), p ) ) {
+        return false;
+    }
     const map_movement_query tile( *here, p );
     const field &fields = tile.fields();
     bool has_impassable_fields = false;
@@ -159,7 +173,8 @@ bool monster::will_move_to( map *here, const tripoint_bub_ms &p ) const
         return false;
     }
 
-    if( !tile.passable_skip_fields() || tile.has_flag( ter_furn_flag::TFLAG_CLIMBABLE ) ||
+    if( ( !tile.passable_skip_fields() && !can_climb_vehicle_window( *here, p ) ) ||
+        tile.has_flag( ter_furn_flag::TFLAG_CLIMBABLE ) ||
         ( has_impassable_fields && !immune_to_impassable_fields() ) ) {
         if( digging() ) {
             if( !tile.has_flag( ter_furn_flag::TFLAG_BURROWABLE ) ) {
@@ -319,7 +334,7 @@ bool monster::can_reach_to( const tripoint_bub_ms &p ) const
 {
     map &here = target_map( *this );
     const tripoint_bub_ms &current_p = pos_bub();
-    if( p.z() > posz() && z_is_valid( posz() ) ) {
+    if( p.z() > posz() && z_is_valid( here, posz() ) ) {
         if( here.has_flag( ter_furn_flag::TFLAG_RAMP_UP, p + tripoint_rel_ms::below ) ) {
             return true;
         }
@@ -328,7 +343,7 @@ bool monster::can_reach_to( const tripoint_bub_ms &p ) const
             // can't go through the roof
             return false;
         }
-    } else if( p.z() < posz() && z_is_valid( posz() ) ) {
+    } else if( p.z() < posz() && z_is_valid( here, posz() ) ) {
         const tripoint_bub_ms above = p + tripoint::above;
         if( here.has_flag( ter_furn_flag::TFLAG_RAMP_DOWN, above ) ) {
             return true;
@@ -498,74 +513,77 @@ void monster::shove_vehicle( const tripoint_bub_ms &remote_destination,
                              const tripoint_bub_ms &nearby_destination )
 {
     map &here = target_map( *this );
-    if( this->has_flag( mon_flag_PUSH_VEH ) && !is_hallucination() ) {
-        optional_vpart_position vp = here.veh_at( nearby_destination );
-        if( vp ) {
-            vehicle &veh = vp->vehicle();
-            const units::mass veh_mass = veh.total_mass( here );
-            int shove_moves_minimal = 0;
-            int shove_veh_mass_moves_factor = 0;
-            int shove_velocity = 0;
-            float shove_damage_min = 0.00F;
-            float shove_damage_max = 0.00F;
-            switch( this->get_size() ) {
-                case creature_size::tiny:
-                case creature_size::small:
-                    break;
-                case creature_size::medium:
-                    if( veh_mass < 500_kilogram ) {
-                        shove_moves_minimal = 150;
-                        shove_veh_mass_moves_factor = 20;
-                        shove_velocity = 500;
-                        shove_damage_min = 0.00F;
-                        shove_damage_max = 0.01F;
-                    }
-                    break;
-                case creature_size::large:
-                    if( veh_mass < 1000_kilogram ) {
-                        shove_moves_minimal = 100;
-                        shove_veh_mass_moves_factor = 8;
-                        shove_velocity = 1000;
-                        shove_damage_min = 0.00F;
-                        shove_damage_max = 0.03F;
-                    }
-                    break;
-                case creature_size::huge:
-                    if( veh_mass < 2000_kilogram ) {
-                        shove_moves_minimal = 50;
-                        shove_veh_mass_moves_factor = 4;
-                        shove_velocity = 1500;
-                        shove_damage_min = 0.00F;
-                        shove_damage_max = 0.05F;
-                    }
-                    break;
-                default:
-                    break;
-            }
-            if( shove_velocity > 0 ) {
-                //~ %1$s - monster name, %2$s - vehicle name
-                add_msg_if_player_sees( world(), this->pos_bub(), m_bad,
-                                        _( "%1$s shoves %2$s out of their way!" ),
-                                        this->disp_name(),
-                                        veh.disp_name() );
-                int shove_moves = shove_veh_mass_moves_factor * veh_mass / 10_kilogram;
-                shove_moves = std::max( shove_moves, shove_moves_minimal );
-                this->mod_moves( -shove_moves );
-                const tripoint_rel_ms destination_delta( remote_destination - nearby_destination );
-                const tripoint_rel_ms shove_destination( clamp( destination_delta.x(), -1, 1 ),
-                        clamp( destination_delta.y(), -1, 1 ),
-                        clamp( destination_delta.z(), -1, 1 ) );
-                veh.skidding = true;
-                veh.velocity = shove_velocity;
-                if( shove_destination != tripoint_rel_ms::zero ) {
-                    if( shove_destination.z() != 0 ) {
-                        veh.vertical_velocity = shove_destination.z() < 0 ? -shove_velocity : +shove_velocity;
-                    }
-                    ccb::domains::maps::move_vehicle( here,  veh, shove_destination, veh.face );
-                }
-                veh.move = tileray( destination_delta.xy() );
-                ccb::domains::vehicles::collision::smash( veh,  here, shove_damage_min, shove_damage_max, 0.10F );
-            }
-        }
+    if( !this->has_flag( mon_flag_PUSH_VEH ) || is_hallucination() ) {
+        return;
     }
+    optional_vpart_position vp = here.veh_at( nearby_destination );
+    if( !vp ) {
+        return;
+    }
+    vehicle &veh = vp->vehicle();
+    const units::mass veh_mass = veh.total_mass( here );
+    int shove_moves_minimal = 0;
+    int shove_veh_mass_moves_factor = 0;
+    int shove_velocity = 0;
+    float shove_damage_min = 0.00F;
+    float shove_damage_max = 0.00F;
+    switch( this->get_size() ) {
+        case creature_size::tiny:
+        case creature_size::small:
+            break;
+        case creature_size::medium:
+            if( veh_mass < 500_kilogram ) {
+                shove_moves_minimal = 150;
+                shove_veh_mass_moves_factor = 20;
+                shove_velocity = 500;
+                shove_damage_min = 0.00F;
+                shove_damage_max = 0.01F;
+            }
+            break;
+        case creature_size::large:
+            if( veh_mass < 1000_kilogram ) {
+                shove_moves_minimal = 100;
+                shove_veh_mass_moves_factor = 8;
+                shove_velocity = 1000;
+                shove_damage_min = 0.00F;
+                shove_damage_max = 0.03F;
+            }
+            break;
+        case creature_size::huge:
+            if( veh_mass < 2000_kilogram ) {
+                shove_moves_minimal = 50;
+                shove_veh_mass_moves_factor = 4;
+                shove_velocity = 1500;
+                shove_damage_min = 0.00F;
+                shove_damage_max = 0.05F;
+            }
+            break;
+        default:
+            break;
+    }
+    if( shove_velocity <= 0 ) {
+        return;
+    }
+    //~ %1$s - monster name, %2$s - vehicle name
+    add_msg_if_player_sees( world(), this->pos_bub(), m_bad,
+                            _( "%1$s shoves %2$s out of their way!" ),
+                            this->disp_name(),
+                            veh.disp_name() );
+    int shove_moves = shove_veh_mass_moves_factor * veh_mass / 10_kilogram;
+    shove_moves = std::max( shove_moves, shove_moves_minimal );
+    this->mod_moves( -shove_moves );
+    const tripoint_rel_ms destination_delta( remote_destination - nearby_destination );
+    const tripoint_rel_ms shove_destination( clamp( destination_delta.x(), -1, 1 ),
+            clamp( destination_delta.y(), -1, 1 ),
+            clamp( destination_delta.z(), -1, 1 ) );
+    veh.skidding = true;
+    veh.velocity = shove_velocity;
+    if( shove_destination != tripoint_rel_ms::zero ) {
+        if( shove_destination.z() != 0 ) {
+            veh.vertical_velocity = shove_destination.z() < 0 ? -shove_velocity : +shove_velocity;
+        }
+        ccb::domains::maps::move_vehicle( here,  veh, shove_destination, veh.face );
+    }
+    veh.move = tileray( destination_delta.xy() );
+    ccb::domains::vehicles::collision::smash( veh,  here, shove_damage_min, shove_damage_max, 0.10F );
 }

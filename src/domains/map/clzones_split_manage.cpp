@@ -402,8 +402,8 @@ void zone_manager::rotate_zones( map &target_map, const int turns )
         }
     }
 
-    for( int z_level = target_map.supports_zlevels() ? -OVERMAP_DEPTH : target_map.get_abs_sub().z();
-         z_level <= ( target_map.supports_zlevels() ? OVERMAP_HEIGHT : target_map.get_abs_sub().z() );
+    for( int z_level = target_map.supports_zlevels() ? target_map.min_z() : target_map.get_abs_sub().z();
+         z_level <= ( target_map.supports_zlevels() ? target_map.max_z() : target_map.get_abs_sub().z() );
          z_level++ ) {
         for( zone_data *zone : ccb::domains::maps::get_vehicle_zones( target_map,  z_level ) ) {
             _rotate_zone( *this, target_map, *zone, turns );

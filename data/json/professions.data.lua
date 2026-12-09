@@ -8483,3 +8483,13 @@ ccb.content.define_profession {
         "UGLY",
     },
 }
+
+ccb.content.define_profession {
+    id = "university_student",
+    copy_from = "student",
+    name = "University Student",
+    description = "You had a full course load and a room in student residence.  You never expected either to become a survival lesson.",
+    age_lower = 18,
+    age_upper = 35,
+    flags = { "SCEN_ONLY" },
+}

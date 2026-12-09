@@ -196,6 +196,49 @@ bool _discard_temporary( std::filesystem::path const &dep )
     return !dep.has_extension() || dep.extension() != std::filesystem::u8path( ".temp" );
 }
 
+bool archive_mmr_entries( const ccb::sim::WorldRuntime *const rt,
+                          const tripoint_range<tripoint> &regs, tgz_archiver &tgz,
+                          const std::filesystem::path &save_root,
+                          const std::filesystem::path &mmr_dict )
+{
+    for( const std::filesystem::directory_entry &entry : std::filesystem::directory_iterator(
+             PATH_INFO::world_base_save_path( rt ).get_unrelative_path() ) ) {
+        const std::filesystem::path entry_filename = entry.path().filename();
+        if( entry_filename.extension() != ".mm1" ) { // NOLINT(cata-u8-path)
+            continue;
+        }
+        std::shared_ptr<zzip_stack> mmr_stack = zzip_stack::load( ( PATH_INFO::world_base_save_path(
+                    rt ) /
+                entry_filename ).get_unrelative_path(), mmr_dict );
+        std::vector<std::filesystem::path> trimmed_mmr_entries;
+        for( const std::filesystem::path &mmr_entry : mmr_stack->get_entries() ) {
+            if( regs.is_point_inside( tripoint{ _from_map_string( mmr_entry.stem().string() ).xy(), 0 } ) ) {
+                trimmed_mmr_entries.push_back( mmr_entry );
+            }
+        }
+        const std::filesystem::path min_mmr_save_rel = ( std::filesystem::path{ entry_filename } / // NOLINT(cata-u8-path)
+                entry_filename ).concat( ".cold" + std::string( zzip_suffix ) ); // NOLINT(cata-u8-path)
+        const std::filesystem::path min_mmr_temp_zzip_path = ( PATH_INFO::world_base_save_path( rt ) /
+                min_mmr_save_rel +
+                ".temp" ).get_unrelative_path();
+        bool copied = false;
+        {
+            std::optional<zzip> min_mmr_temp_zzip = zzip::load( min_mmr_temp_zzip_path, mmr_dict );
+            copied = min_mmr_temp_zzip &&
+                     mmr_stack->copy_files_to( trimmed_mmr_entries, *min_mmr_temp_zzip );
+        }
+        if( !copied ||
+            !tgz.add_file( min_mmr_temp_zzip_path, save_root.filename() / min_mmr_save_rel ) ) {
+            ccb::sim::prompts::notify_gameplay_popup(
+                "debug_menu::write_min_archive", _( "Failed to create minimized archive" ) );
+            return false;
+        }
+        std::error_code ec;
+        std::filesystem::remove( min_mmr_temp_zzip_path, ec );
+    }
+    return true;
+}
+
 void write_min_archive( const ccb::sim::WorldRuntime *const rt )
 {
     if( rt == nullptr || rt->primary_avatar() == nullptr ) {
@@ -228,41 +271,8 @@ void write_min_archive( const ccb::sim::WorldRuntime *const rt )
 
     std::filesystem::path mmr_dict = ( PATH_INFO::world_base_save_path( rt ) /
                                        "mmr.dict" ).get_unrelative_path();
-    if( file_exist( mmr_dict ) ) {
-        for( const std::filesystem::directory_entry &entry : std::filesystem::directory_iterator(
-                 PATH_INFO::world_base_save_path( rt ).get_unrelative_path() ) ) {
-            const std::filesystem::path entry_filename = entry.path().filename();
-            if( entry_filename.extension() == ".mm1" ) { // NOLINT(cata-u8-path)
-                std::shared_ptr<zzip_stack> mmr_stack = zzip_stack::load( ( PATH_INFO::world_base_save_path(
-                            rt ) /
-                        entry_filename ).get_unrelative_path(), mmr_dict );
-                std::vector<std::filesystem::path> trimmed_mmr_entries;
-                for( const std::filesystem::path &mmr_entry : mmr_stack->get_entries() ) {
-                    if( regs.is_point_inside( tripoint{ _from_map_string( mmr_entry.stem().string() ).xy(), 0 } ) ) {
-                        trimmed_mmr_entries.push_back( mmr_entry );
-                    }
-                }
-                const std::filesystem::path min_mmr_save_rel = ( std::filesystem::path{ entry_filename } / // NOLINT(cata-u8-path)
-                        entry_filename ).concat( ".cold" + std::string( zzip_suffix ) ); // NOLINT(cata-u8-path)
-                const std::filesystem::path min_mmr_temp_zzip_path = ( PATH_INFO::world_base_save_path( rt ) /
-                        min_mmr_save_rel +
-                        ".temp" ).get_unrelative_path();
-                bool copied = false;
-                {
-                    std::optional<zzip> min_mmr_temp_zzip = zzip::load( min_mmr_temp_zzip_path, mmr_dict );
-                    copied = min_mmr_temp_zzip &&
-                             mmr_stack->copy_files_to( trimmed_mmr_entries, *min_mmr_temp_zzip );
-                }
-                if( !copied ||
-                    !tgz.add_file( min_mmr_temp_zzip_path, save_root.filename() / min_mmr_save_rel ) ) {
-                    ccb::sim::prompts::notify_gameplay_popup(
-                        "debug_menu::write_min_archive", _( "Failed to create minimized archive" ) );
-                    return;
-                }
-                std::error_code ec;
-                std::filesystem::remove( min_mmr_temp_zzip_path, ec );
-            }
-        }
+    if( file_exist( mmr_dict ) && !archive_mmr_entries( rt, regs, tgz, save_root, mmr_dict ) ) {
+        return;
     }
     tgz.finalize();
     ccb::sim::prompts::notify_gameplay_popup(
@@ -323,13 +333,7 @@ void map_reveal( ccb::sim::WorldRuntime *const rt, int reveal_level_int,
     const om_vision_level reveal_level = static_cast<om_vision_level>( reveal_level_int );
     overmap &om = !p ? ccb::domains::game::get_cur_om( *rt ) :
                   rt->overmaps()->get( project_to<coords::om>( *p ).xy() );
-    for( int i = 0; i < OMAPX; i++ ) {
-        for( int j = 0; j < OMAPY; j++ ) {
-            for( int k = -OVERMAP_DEPTH; k <= OVERMAP_HEIGHT; k++ ) {
-                om.set_seen( { i, j, k }, reveal_level, true );
-            }
-        }
-    }
+    om.reveal_all( reveal_level, true );
     ccb::sim::messages::push( om.world(),  m_good,
                               !p ? _( "Current overmap revealed." ) : _( "Overmap revealed." ) );
 }

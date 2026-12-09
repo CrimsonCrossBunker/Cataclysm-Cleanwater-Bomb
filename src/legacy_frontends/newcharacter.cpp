@@ -706,6 +706,7 @@ void character_creator_ui::setup_input_context( input_context &cc_ictxt, bool qu
         cc_ictxt.register_action( "CHOOSE_CITY" );
     }
     cc_ictxt.register_action( "CHOOSE_LOCATION" );
+    cc_ictxt.register_action( "TOGGLE_START_OUTSKIRTS" );
     if( quick_value_change ) {
         cc_ictxt.register_action( "INCREASE_VALUE" );
         cc_ictxt.register_action( "DECREASE_VALUE" );

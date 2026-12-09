@@ -11,7 +11,7 @@ ccb.content.define_furniture {
     looks_like = "f_planter",
     flags = { "TRANSPARENT", "PLANTABLE", "FLAT", "LIQUIDCONT", "CD_DELIGHT_PADDY" },
     builtin_examine = "dirtmound",
-    plant = { transform = "f_cd_delight_paddy_seed", max_water_storage = 200 },
+    plant = { transform = "f_cd_delight_paddy_seed", max_water_storage = 200, soil_source = "substrate" },
     bash = {
         minimum_strength = 2,
         maximum_strength = 6,
@@ -33,7 +33,7 @@ ccb.content.define_furniture {
     looks_like = "f_planter",
     flags = { "TRANSPARENT", "PLANTABLE", "FLAT", "CD_DELIGHT_TRELLIS" },
     builtin_examine = "dirtmound",
-    plant = { transform = "f_cd_delight_trellis_seed", max_water_storage = 100 },
+    plant = { transform = "f_cd_delight_trellis_seed", max_water_storage = 100, soil_source = "substrate" },
     deconstruct = {
         drops = { { item = "stick", count = { 2, 4 } }, { item = "string_36", count = { 0, 1 } } },
     },
@@ -58,7 +58,7 @@ ccb.content.define_furniture {
     looks_like = "t_dirtmound",
     flags = { "TRANSPARENT", "PLANTABLE", "FLAT", "CD_DELIGHT_FERTILE" },
     builtin_examine = "dirtmound",
-    plant = { transform = "f_cd_delight_fertile_seed", max_water_storage = 100 },
+    plant = { transform = "f_cd_delight_fertile_seed", max_water_storage = 100, soil_source = "substrate" },
     bash = {
         minimum_strength = 2,
         maximum_strength = 6,

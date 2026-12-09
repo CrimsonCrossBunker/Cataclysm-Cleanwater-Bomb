@@ -1,5 +1,6 @@
 #include "map_internal.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
+#include "domains/worldgen/north_america_elevation.h"
 
 static const furn_str_id furn_f_rope_up( "f_rope_up" );
 
@@ -72,7 +73,7 @@ int map::move_cost( const tripoint_bub_ms &p, const vehicle *ignored_vehicle,
         return 0;
     }
 
-    field static nofield;
+    static const field nofield;
 
     const furn_t &furniture = current_submap->get_furn( l ).obj();
     const ter_t &terrain = current_submap->get_ter( l ).obj();
@@ -187,6 +188,11 @@ bool ccb::domains::maps::valid_move( const map &map_self,  const tripoint_bub_ms
         return false;
     }
 
+    if( north_america::elevation_active( map_self.world() ) && map_self.inbounds( to ) &&
+        !north_america::within_altitude_limits( north_america::altitude_at( map_self, to ) ) ) {
+        return false;
+    }
+
     if( from.z() == to.z() ) {
         // But here we need to, to prevent bashing critters
         return map_self.passable( to ) || ( bash && map_self.inbounds( to ) );
@@ -298,7 +304,7 @@ double map::ranged_target_size( const tripoint_bub_ms &p ) const
 
 int ccb::domains::maps::climb_difficulty( const map &map_self,  const tripoint_bub_ms &p )
 {
-    if( p.z() > OVERMAP_HEIGHT || p.z() < -OVERMAP_DEPTH ) {
+    if( p.z() > map_self.max_z() || p.z() < map_self.min_z() ) {
         debugmsg( "climb_difficulty on out of bounds point: %d, %d, %d", p.x(), p.y(), p.z() );
         return INT_MAX;
     }

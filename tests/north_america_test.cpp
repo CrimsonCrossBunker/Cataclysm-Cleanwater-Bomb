@@ -18,6 +18,15 @@
 #include "domains/worldgen/weather_gen.h"
 #include "legacy_frontends/legacy_world_globals.h"
 
+namespace
+{
+const item_group_id &resolved_regional_group( const item_group_id &base )
+{
+    const item_group_id *const resolved = north_america::regional_item_group( base );
+    return resolved != nullptr ? *resolved : base;
+}
+} // namespace
+
 TEST_CASE( "north_america_sets_local_civic_flags_and_supplies", "[north_america][worldgen]" )
 {
     const restore_on_out_of_scope saved_mode( g->sim_world().north_america_world );
@@ -32,26 +41,26 @@ TEST_CASE( "north_america_sets_local_civic_flags_and_supplies", "[north_america]
     {
         const north_america::scoped_regional_loot canada( &g->runtime(), toronto );
         CHECK( north_america::civic_flag_variant() == "canadian_flag" );
-        CHECK( north_america::regional_item_group( produce ) == item_group_id( "fresh_produce-CA-ON" ) );
-        CHECK( north_america::regional_item_group( police ) ==
+        CHECK( resolved_regional_group( produce ) == item_group_id( "fresh_produce-CA-ON" ) );
+        CHECK( resolved_regional_group( police ) ==
                item_group_id( "police_armory_any_pistol-CA" ) );
-        CHECK( north_america::regional_item_group( swat_drops ) == item_group_id( "guns_swat-CA" ) );
-        CHECK( north_america::regional_item_group( maps ) == item_group_id( "roadmap_stock-CA-ON" ) );
+        CHECK( resolved_regional_group( swat_drops ) == item_group_id( "guns_swat-CA" ) );
+        CHECK( resolved_regional_group( maps ) == item_group_id( "roadmap_stock-CA-ON" ) );
     }
     {
         const north_america::scoped_regional_loot mexico( &g->runtime(), mexico_city );
         CHECK( north_america::civic_flag_variant() == "mexican_flag" );
-        CHECK( north_america::regional_item_group( produce ) == item_group_id( "fresh_produce-MX-CMX" ) );
-        CHECK( north_america::regional_item_group( police ) ==
+        CHECK( resolved_regional_group( produce ) == item_group_id( "fresh_produce-MX-CMX" ) );
+        CHECK( resolved_regional_group( police ) ==
                item_group_id( "police_armory_any_pistol-MX" ) );
-        CHECK( north_america::regional_item_group( swat_drops ) == item_group_id( "guns_swat-MX" ) );
+        CHECK( resolved_regional_group( swat_drops ) == item_group_id( "guns_swat-MX" ) );
     }
     g->sim_world().north_america_world = false;
     const north_america::scoped_regional_loot classic( &g->runtime(), toronto );
     CHECK( north_america::civic_flag_variant().empty() );
-    CHECK( north_america::regional_item_group( produce ) == produce );
-    CHECK( north_america::regional_item_group( police ) == police );
-    CHECK( north_america::regional_item_group( maps ) == maps );
+    CHECK( resolved_regional_group( produce ) == produce );
+    CHECK( resolved_regional_group( police ) == police );
+    CHECK( resolved_regional_group( maps ) == maps );
 }
 
 TEST_CASE( "prairie_soil_keeps_its_terrain_through_planting", "[north_america][farming]" )
@@ -210,22 +219,22 @@ TEST_CASE( "north_america_regional_loot_scope_uses_spawn_location",
     g->sim_world().north_america_world = false;
     {
         const north_america::scoped_regional_loot classic( &g->runtime(), dallas );
-        CHECK( north_america::regional_item_group( magazines ) == magazines );
+        CHECK( resolved_regional_group( magazines ) == magazines );
         CHECK( north_america::regional_monster( swat, toronto ) == swat );
     }
 
     g->sim_world().north_america_world = true;
     {
         const north_america::scoped_regional_loot texas( &g->runtime(), dallas );
-        CHECK( north_america::regional_item_group( magazines ) == texas_magazines );
+        CHECK( resolved_regional_group( magazines ) == texas_magazines );
         CHECK( item_group::item_from( police_footwear ).typeId() == itype_id( "boots_western" ) );
         {
             const north_america::scoped_regional_loot massachusetts( &g->runtime(), point_abs_ms::zero );
-            CHECK( north_america::regional_item_group( magazines ) == magazines );
+            CHECK( resolved_regional_group( magazines ) == magazines );
         }
-        CHECK( north_america::regional_item_group( magazines ) == texas_magazines );
+        CHECK( resolved_regional_group( magazines ) == texas_magazines );
     }
-    CHECK( north_america::regional_item_group( magazines ) == magazines );
+    CHECK( resolved_regional_group( magazines ) == magazines );
     CHECK( north_america::regional_monster( swat, toronto ) == ert );
     CHECK( north_america::regional_monster( swat, dallas ) == swat );
 }

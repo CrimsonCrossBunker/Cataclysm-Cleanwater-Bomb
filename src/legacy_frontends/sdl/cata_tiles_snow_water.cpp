@@ -18,6 +18,7 @@
 #include "domains/systems/path_info.h"
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
+#include "domains/worldgen/north_america_elevation.h"
 #include "domains/worldgen/weather.h"
 #include "legacy_frontends/sdl/sdl_renderer_recovery.h"
 #include "legacy_frontends/sdl/sdl_utils.h"
@@ -58,13 +59,48 @@ void flush_overlay_variant_pass()
     }
 }
 
-// Batch C hookable seam for DEM ground relief shading (north_america::*).
-// Remains a no-op in Batch A so snow_cover never pulls Batch C dependencies.
-bool apply_ground_relief_overlay( const map & /*here*/, const tripoint_bub_ms & /*position*/,
-                                  int /*base*/, bool /*iso*/, lit_level /*ll*/,
-                                  bool & /*overlay_ready*/ )
+bool apply_ground_relief_overlay( const SDL_Renderer_Ptr &renderer, const map &here,
+                                  const tripoint_bub_ms &position, const point &screen,
+                                  int tile_width, int tile_height, int base, bool iso,
+                                  lit_level ll, bool &overlay_ready )
 {
-    return false;
+    if( !north_america::elevation_active( here.world() ) ) {
+        return false;
+    }
+    const int shade = north_america::surface_relief_shade(
+                          north_america::surface_slope( here, position ) );
+    if( std::abs( shade ) < 7 ) {
+        return false;
+    }
+    if( !overlay_ready ) {
+        flush_overlay_variant_pass();
+        overlay_ready = true;
+    }
+    const uint8_t gray = shade > 0 ? 255 : 0;
+    const uint8_t alpha = std::abs( shade ) * ( ll == lit_level::LOW ? 1 : 2 );
+    SetRenderDrawBlendMode( renderer, SDL_BLENDMODE_BLEND );
+    if( !iso ) {
+        SetRenderDrawColor( renderer, gray, gray, gray, alpha );
+        const SDL_Rect area{ screen.x, screen.y - base, tile_width, tile_height };
+        RenderFillRect( renderer, &area );
+    } else {
+        const float x = screen.x;
+        const float width = tile_width;
+        const float height = width / 2.0f;
+        const float y = screen.y - base + tile_height - height;
+        const float tone = gray / 255.0f;
+        const SDL_FColor color{ tone, tone, tone, alpha / 255.0f };
+        const SDL_Vertex vertices[] = {
+            { { x + width / 2, y }, color, { 0, 0 } },
+            { { x + width, y + height / 2 }, color, { 0, 0 } },
+            { { x + width / 2, y + height }, color, { 0, 0 } },
+            { { x, y + height / 2 }, color, { 0, 0 } }
+        };
+        static constexpr int indices[] = { 0, 1, 2, 0, 2, 3 };
+        SDL_RenderGeometry( renderer.get(), nullptr, vertices, 4, indices, 6 );
+    }
+    SetRenderDrawBlendMode( renderer, SDL_BLENDMODE_NONE );
+    return true;
 }
 
 void render_textured_snow_tile( const SDL_Renderer_Ptr &renderer, const SDL_Texture_Ptr &texture,
@@ -178,8 +214,10 @@ void cata_tiles::draw_ground_snow_row( map &here, const int cur_zlevel, const in
             continue;
         }
         const tripoint_bub_ms &position = entry.tile->view.pos;
+        const point screen = player_to_screen( position.xy() );
         if( cur_zlevel == 0 ) {
-            apply_ground_relief_overlay( here, position, base, iso, var.ll, overlay_ready );
+            apply_ground_relief_overlay( renderer, here, position, screen, tile_width, tile_height,
+                                         base, iso, var.ll, overlay_ready );
         }
         const snow_cover cover = ground_snow_cover( here, weather, position, snow_cover_for_cell );
         if( cover == snow_cover::none ) {
@@ -194,7 +232,6 @@ void cata_tiles::draw_ground_snow_row( map &here, const int cur_zlevel, const in
             overlay_ready = true;
         }
         drew_snow = true;
-        const point screen = player_to_screen( position.xy() );
         const SDL_Rect source = snow_sprite( cover, here.get_abs( position ).xy() );
         const uint8_t light = var.ll == lit_level::LOW ? 145 : 255;
         render_textured_snow_tile( renderer, texture, source, screen, base, tile_width,

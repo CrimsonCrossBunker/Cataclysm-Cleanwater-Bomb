@@ -25,6 +25,7 @@
 #include "domains/systems/type_id.h"
 #include "domains/systems/units.h"
 #include "domains/character/vitamin.h"
+#include "domains/worldgen/north_america_elevation.h"
 #include "domains/worldgen/weather.h"
 #include "domains/worldgen/weather_gen.h"
 #include "domains/character/char_health_ops.h"
@@ -270,10 +271,15 @@ void Character::update_body( const time_point &from, const time_point &to )
     if( simulates_stamina_and_cardio() ) {
         ccb::domains::character::update_stamina( *this,  to_turns<int>( to - from ) );
     }
-    if( ccb::domains::character::can_recover_oxygen( *this ) && metabolism_.oxygen < get_oxygen_max() ) {
-        metabolism_.oxygen += std::max( static_cast<int>( to_turns<int>( to - from ) * get_stamina() * 5 * ccb::domains::character::get_modifier( *this, 
-                character_modifier_stamina_recovery_breathing_mod )  / get_stamina_max() ), 1 );
-        metabolism_.oxygen = std::min( metabolism_.oxygen, get_oxygen_max() );
+    const int oxygen_capacity = get_oxygen_max();
+    if( north_america::elevation_active( world() ) ) {
+        metabolism_.oxygen = std::min( metabolism_.oxygen, oxygen_capacity );
+    }
+    if( ccb::domains::character::can_recover_oxygen( *this ) && metabolism_.oxygen < oxygen_capacity ) {
+        metabolism_.oxygen += std::max( static_cast<int>( to_turns<int>( to - from ) * get_stamina() * 5 *
+            ccb::domains::character::get_modifier( *this,
+                    character_modifier_stamina_recovery_breathing_mod )  / get_stamina_max() ), 1 );
+        metabolism_.oxygen = std::min( metabolism_.oxygen, oxygen_capacity );
     }
     ccb::domains::character::update_stomach( *this,  from, to );
     recalculate_enchantment_cache();
@@ -353,11 +359,72 @@ int ccb::domains::character::get_heartrate_effect_mod( const Character &char_sel
     return char_self.body_state().heart_rate_effect_mod;
 }
 
+namespace
+{
+
+float compute_heartrate_substance_mods( const Character &char_self )
+{
+    const int stim_level = char_self.get_stim();
+    float hr_stim_mod = 0.0f;
+    if( stim_level > 0 ) {
+        // Asymptotical function equal to 1 around stim level 30, slowing toward 2.
+        hr_stim_mod = 2 - 2 / ( 1 + 0.001 * stim_level * stim_level );
+    }
+    float hr_nicotine_mod = 0.0f;
+    if( char_self.has_effect( effect_cig ) ) {
+        const int threshold =
+            2 * ( ccb::domains::character::addiction_level( char_self, addiction_nicotine ) + 1 );
+        hr_nicotine_mod = char_self.vitamin_get( vitamin_nicotine ) > threshold ? 0.2f : 0.1f;
+    }
+    float hr_caffeine_mod = 0.0f;
+    if( char_self.has_effect( effect_caffeine_eff ) ) {
+        const int caff_int = char_self.get_effect( effect_caffeine_eff ).get_intensity();
+        if( caff_int >= 4 ) {
+            hr_caffeine_mod = 0.3f;
+        } else if( caff_int >= 3 ) {
+            hr_caffeine_mod = 0.1f;
+        }
+    }
+    return hr_stim_mod + hr_nicotine_mod + hr_caffeine_mod;
+}
+
+float compute_heartrate_activity_mods( const Character &char_self )
+{
+    const float stamina_level = static_cast<float>( char_self.get_stamina() ) / char_self.get_stamina_max();
+    const float hr_stamina_mod = 1.6f * ( 1.0f - stamina_level );
+    const int cur_pain = char_self.get_perceived_pain();
+    float hr_pain_mod = cur_pain > 5 ? 0.01f * ( cur_pain - 5 ) : 0.0f;
+    hr_pain_mod = std::min( hr_pain_mod, 0.3f );
+
+    float hr_adrenaline_mod = 0.0f;
+    if( char_self.has_effect( effect_adrenaline ) ) {
+        const int adrenaline_level = char_self.get_effect_int( effect_adrenaline );
+        if( adrenaline_level == 1 ) {
+            hr_adrenaline_mod = -0.1f;
+        } else if( adrenaline_level == 2 ) {
+            hr_adrenaline_mod = 0.2f;
+        }
+    }
+    if( char_self.has_effect( effect_betablock ) ) {
+        const int betablock_level = char_self.get_effect_int( effect_betablock );
+        float betablock_mod = 1.0f;
+        if( betablock_level == 1 ) {
+            betablock_mod = 0.4f;
+        } else if( betablock_level == 2 ) {
+            betablock_mod = 0.2f;
+        } else if( betablock_level == 3 ) {
+            betablock_mod = 0.0f;
+        }
+        hr_adrenaline_mod *= betablock_mod;
+        hr_pain_mod *= betablock_mod;
+    }
+    return std::min( 0.7f, hr_adrenaline_mod + hr_pain_mod + hr_stamina_mod );
+}
+
+} // namespace
+
 void ccb::domains::character::update_heartrate_index( Character &char_self )
 {
-    // The following code was adapted from the heartrate function, which will now probably need to be rewritten to be based on the heartrate index.
-
-    //COLDBLOOD dependencies, works almost same way as temperature effect for speed.
     const ccb::sim::WorldRuntime *const wr = char_self.world();
     const float player_local_temp =
         ( wr != nullptr && wr->weather() != nullptr )
@@ -374,117 +441,14 @@ void ccb::domains::character::update_heartrate_index( Character &char_self )
         temperature_modifier = 0.005f;
     }
     const float hr_temp_mod = ( player_local_temp - 65 ) * temperature_modifier;
-    const float stamina_level = static_cast<float>( char_self.get_stamina() ) / char_self.get_stamina_max();
-    // The influence of stamina on heartrate seemeed excessive and was toned down.
-    const float hr_stamina_mod = 1.6f * ( 1.0f - stamina_level );
-
-    const int stim_level = char_self.get_stim();
-    float hr_stim_mod = 0.0f;
-    if( stim_level > 0 ) {
-        //that's asymptotical function that is equal to 1 at around 30 stim level
-        //and slows down all the time almost reaching 2.
-        //Tweaking x*x multiplier will accordingly change effect accumulation
-        hr_stim_mod = 2 - 2 / ( 1 + 0.001 * stim_level * stim_level );
-    }
-    float hr_nicotine_mod = 0.0f;
-    if( char_self.has_effect( effect_cig ) ) {
-        //Nicotine-induced tachycardia.  The excess effect is permanent, so compare
-        //nicotine load to tolerance: 1 unit decays per vitamin rate, 10 min = 2 units.
-        if( char_self.vitamin_get( vitamin_nicotine ) >
-            2 * ( ccb::domains::character::addiction_level( char_self,  addiction_nicotine ) + 1 ) ) {
-            hr_nicotine_mod = 0.2f;
-        } else {
-            hr_nicotine_mod = 0.1f;
-        }
-    }
-    float hr_caffeine_mod = 0.0f;
-    if( char_self.has_effect( effect_caffeine_eff ) ) {
-        //Caffeine overdose causes palpitations; severe caffeine toxicity causes tachycardia and arrhythmia.
-        const int caff_int = char_self.get_effect( effect_caffeine_eff ).get_intensity();
-        if( caff_int >= 3 ) {
-            hr_caffeine_mod = 0.1f;
-        }
-        if( caff_int >= 4 ) {
-            hr_caffeine_mod = 0.3f;
-        }
-    }
-    // ********************
-    // diff ratio goes from 3.0 to 1.0. This should correspond to a natural decrease of around 20% bpm at max fitness.
-    // however this ratio should also increase cardiac output, as the heart is more efficient. So lower bpm, same CO.
-    //const float cardio_fit = get_cardiofit();
-    //const float max_cardio_fit = get_cardio_acc_base();
-    //const float diff = max_cardio_fit / cardio_fit;
-    //const float hr_health_mod = ( diff - 3.0f ) * 0.1f;
-    // ********************
-    //  EDIT: It is a better idea to change the actual avg_nat_bpm that this index is multiplied by, rather than changing this index.
-    //  This way, it won't have any direct health effects, which makes more sense.
-    //  I am leaving the code above commented in case anyone thinks it should be restored.
-
-    // Pain simply adds 1% per point after it reaches 5 (that's arbitrary)
-    // this seems weird -- A character with brachycardia shouldn't be able to just hurt themselves to fix it.
-    const int cur_pain = char_self.get_perceived_pain();
-    float hr_pain_mod = 0.0f;
-    if( cur_pain > 5 ) {
-        hr_pain_mod = 0.01 * ( cur_pain - 5 );
-    }
-    // clamp to a reasonable 30% increase in heart rate.
-    if( hr_pain_mod > 0.3f ) {
-        hr_pain_mod = 0.3f;
-    }
-
-    float hr_adrenaline_mod = 0.0f;
-    if( char_self.has_effect( effect_adrenaline ) ) {
-        const int adrenaline_level = char_self.get_effect_int( effect_adrenaline );
-        // at adrenaline level 0, do nothing.
-        // at adrenaline level 1, decrease heart rate by 10% (comedown).
-        // at adrenaline level 2, increase heart rate by 20% (woooo!).
-        if( adrenaline_level == 1 ) {
-            hr_adrenaline_mod = -0.1f;
-        } else if( adrenaline_level == 2 ) {
-            hr_adrenaline_mod = 0.2f;
-        }
-    }
-
-    // if under the effect of a betablocker, decrease hr_adrenaline_mod and hr_pain_mod
-    if( char_self.has_effect( effect_betablock ) ) {
-        const int betablock_level = char_self.get_effect_int( effect_betablock );
-        // at betablock level 1, reduce by 60%
-        // at betablock level 2, 80%.
-        // at betablock level 3, 100%.
-        float betablock_mod = 1.0f;
-        if( betablock_level == 1 ) {
-            betablock_mod = 0.4f;
-        } else if( betablock_level == 2 ) {
-            betablock_mod = 0.2f;
-        } else if( betablock_level == 3 ) {
-            betablock_mod = 0.0f;
-        }
-        hr_adrenaline_mod *= betablock_mod;
-        hr_pain_mod *= betablock_mod;
-    }
-
-    // activity mods are "non-direct" and should not affect heart rate that much. Clamp their effect to 70%.
-    // this means you cannot actually have serious tachycardia by just working out too much while in pain.
-    float hr_activity_mods = hr_adrenaline_mod + hr_pain_mod + hr_stamina_mod;
-    if( hr_activity_mods > 0.7f ) {
-        hr_activity_mods = 0.7f;
-    }
-
-    // TODO: implement support for HR increasing to compensate for low BP.
-    // it seems that heart rate and blood pressure changes are not linear - the heart is unreasonably efficient at
-    // increasing/decreasing blood pressure, as the geometry of blood vessels also changes. This means that at low
-    // bp, we can consider that a rise in x in heart rate index might cause more than x blood pressure index change as
-    // blood vessels constrict, but at higher bp, a rise in x in heart rate index might cause less than x blood pressure
-    // index change as blood vessels dilate. In other words, your blood pressure doesn't double when you're exercising.
-    const float hr_bp_loss_mod = 0.0f;
-
-    const int effect_mod = ccb::domains::character::get_heartrate_effect_mod( char_self );
-    // heartrate effect is an integer.  Div by 10000 currently.(HR mod of 200 in JSON becomes 2%).
+    const float hr_activity_mods = compute_heartrate_activity_mods( char_self );
+    const float hr_substance_mods = compute_heartrate_substance_mods( char_self );
     constexpr float HR_EFFECT_INT_TO_FLOAT_MULT = 0.0001f;
-    const float hr_effect_mod = effect_mod * HR_EFFECT_INT_TO_FLOAT_MULT;
+    const float hr_effect_mod =
+        ccb::domains::character::get_heartrate_effect_mod( char_self ) * HR_EFFECT_INT_TO_FLOAT_MULT;
 
-    char_self.body_state().heart_rate_index = 1.0f + hr_temp_mod + hr_activity_mods + hr_stim_mod + hr_nicotine_mod
-                       + hr_caffeine_mod + hr_bp_loss_mod + hr_effect_mod;
+    char_self.body_state().heart_rate_index =
+        1.0f + hr_temp_mod + hr_activity_mods + hr_substance_mods + hr_effect_mod;
 }
 
 float ccb::domains::character::get_bloodvol_index( const Character &char_self )

@@ -174,11 +174,11 @@ void collect_submap_light_sources( map &map_self, level_cache &map_cache, int zl
 {
     auto &lm = map_cache.lm;
     auto &outside_cache = map_cache.outside_cache;
-    const level_cache &prev_map_cache = map_self.get_cache( clamp( zlev + 1, -OVERMAP_DEPTH,
-                                        OVERMAP_DEPTH ) );
+    const level_cache &prev_map_cache = map_self.get_cache( clamp( zlev + 1, map_self.min_z(),
+                                        map_self.max_z() ) );
     const auto &prev_floor_cache = prev_map_cache.floor_cache;
     const auto &prev_vehicle_roof_cache = prev_map_cache.vehicle_roof_cache;
-    const bool top_floor = zlev == OVERMAP_DEPTH;
+    const bool top_floor = zlev == map_self.max_z();
     constexpr std::array<int, 4> dir_x = { { 0, -1, 1, 0 } };
     constexpr std::array<int, 4> dir_y = { { -1, 0, 0, 1 } };
     constexpr std::array<int, 4> dir_d = { { 90, 0, 180, 270 } };

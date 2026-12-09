@@ -103,6 +103,9 @@ bool overmap::has_note( const tripoint_om_omt &p ) const
 
 bool overmap::is_marked_dangerous( const tripoint_om_omt &p ) const
 {
+    if( !inbounds( p ) ) {
+        return false;
+    }
     for( const om_note &i : layer[p.z() + OVERMAP_DEPTH].notes ) {
         if( !i.dangerous ) {
             continue;
@@ -161,6 +164,9 @@ void overmap::add_note( const tripoint_om_omt &p, std::string message )
 
 void overmap::mark_note_dangerous( const tripoint_om_omt &p, int radius, bool is_dangerous )
 {
+    if( !inbounds( p ) ) {
+        return;
+    }
     for( om_note &i : layer[p.z() + OVERMAP_DEPTH].notes ) {
         if( p.xy() == i.p ) {
             i.dangerous = is_dangerous;
@@ -192,6 +198,9 @@ void overmap::delete_note( const tripoint_om_omt &p )
 std::vector<point_abs_omt> overmap::find_notes( const int z, const std::string &text )
 {
     std::vector<point_abs_omt> note_locations;
+    if( !inbounds( tripoint_om_omt( 0, 0, z ) ) ) {
+        return note_locations;
+    }
     map_layer &this_layer = layer[z + OVERMAP_DEPTH];
     for( const om_note &note : this_layer.notes ) {
         if( match_include_exclude( note.text, text ) ) {
@@ -258,6 +267,9 @@ void overmap::add_extra( const tripoint_om_omt &p, const map_extra_id &id )
 
 void overmap::add_extra_note( const tripoint_om_omt &p, bool force_add )
 {
+    if( !inbounds( p ) ) {
+        return;
+    }
     // overmap::add_extra_note is called from overmap::set_seen - to add notes for already generated,
     // but as yet unseen, tiles.
     const std::vector<om_map_extra> &layer_extras = layer[p.z() + OVERMAP_DEPTH].extras;
@@ -319,6 +331,9 @@ void overmap::delete_extra( const tripoint_om_omt &p )
 std::vector<point_abs_omt> overmap::find_extras( const int z, const std::string &text )
 {
     std::vector<point_abs_omt> extra_locations;
+    if( !inbounds( tripoint_om_omt( 0, 0, z ) ) ) {
+        return extra_locations;
+    }
     map_layer &this_layer = layer[z + OVERMAP_DEPTH];
     for( const om_map_extra &extra : this_layer.extras ) {
         const std::string extra_text = extra.id.c_str();

@@ -11,6 +11,13 @@ void ccb::domains::maps::shift_traps( map &map_self,  const point_rel_sm &shift 
 {
     // Offset needs to have sign opposite to shift direction
     const tripoint_rel_ms offset( -shift.x() * SEEX, -shift.y() * SEEY, 0 );
+    std::set<tripoint_bub_ms> shifted_crops;
+    for( const tripoint_bub_ms &p : map_self.indices().crop_locs ) {
+        if( map_self.inbounds( p + offset ) ) {
+            shifted_crops.insert( p + offset );
+        }
+    }
+    map_self.indices().crop_locs.swap( shifted_crops );
     for( auto iter = map_self.indices().field_furn_locs.begin(); iter != map_self.indices().field_furn_locs.end(); ) {
         tripoint_bub_ms &pos = *iter;
         pos += offset;
@@ -76,6 +83,30 @@ shift_bitset_cache<MAPSIZE_X, SEEX>( std::bitset<MAPSIZE_X *MAPSIZE_X> &cache,
                                      const point_rel_sm &s );
 
 
+namespace
+{
+void reset_caches_for_shift( map &map_self, const int zmin, const int zmax, const point_rel_sm &sp )
+{
+    for( int gridz = zmin; gridz <= zmax; gridz++ ) {
+        level_cache *const cache = map_self.get_cache_lazy( gridz );
+        if( cache == nullptr ) {
+            continue;
+        }
+        for( vehicle *veh : cache->vehicle_list ) {
+            veh->zones_dirty = true;
+        }
+    }
+    ccb::domains::maps::clear_vehicle_level_caches( map_self );
+    for( int gridz = zmin; gridz <= zmax; gridz++ ) {
+        ccb::domains::maps::clear_vehicle_list( map_self, gridz );
+        if( level_cache *const cache = map_self.get_cache_lazy( gridz ) ) {
+            shift_bitset_cache<MAPSIZE_X, SEEX>( cache->map_memory_cache_dec, sp );
+            shift_bitset_cache<MAPSIZE_X, SEEX>( cache->map_memory_cache_ter, sp );
+        }
+    }
+}
+} // namespace
+
 void map::shift( const point_rel_sm &sp, const map_simulation_regions *regions )
 {
     if( !grid_view_.zlevels() ) {
@@ -96,8 +127,8 @@ void map::shift( const point_rel_sm &sp, const map_simulation_regions *regions )
     const tripoint_abs_sm abs = get_abs_sub();
     std::vector<tripoint_rel_sm> loaded_grids;
 
-    const int zmin = -OVERMAP_DEPTH;
-    const int zmax = OVERMAP_HEIGHT;
+    const int zmin = min_z();
+    const int zmax = max_z();
 
     const int x_start = sp.x() >= 0 ? 0 : grid_view_.mapsize() - 1;
     const int x_stop = sp.x() >= 0 ? grid_view_.mapsize() : -1;
@@ -109,12 +140,8 @@ void map::shift( const point_rel_sm &sp, const map_simulation_regions *regions )
     // Have to run on_unload before changing the abs_sub for the map.
     // Replica scrolling only changes the visible window.
     const bool replica = ccb::internal::map_split::is_replica_window( *this );
-    // TODO: can probably skip a bunch of iteration here.
     for( int gridx = x_start; gridx != x_stop; gridx += x_step ) {
         for( int gridy = y_start; gridy != y_stop; gridy += y_step ) {
-            // The sp.x() and sp.y() check here establishes that we are moving
-            // in the x or y direction respectively. If we are not moving in the x direction,
-            // we don't want to call on_unload on grid points where gridx == x_start.
             if( !replica && ( ( sp.x() && gridx == x_start ) || ( sp.y() && gridy == y_start ) ) ) {
                 for( int gridz = zmin; gridz <= zmax; gridz++ ) {
                     const tripoint_rel_sm grid( gridx, gridy, gridz );
@@ -136,33 +163,7 @@ void map::shift( const point_rel_sm &sp, const map_simulation_regions *regions )
     }
 
     ccb::domains::maps::shift_traps( *this,  sp );
-
-    for( int gridz = zmin; gridz <= zmax; gridz++ ) {
-        level_cache *cache = get_cache_lazy( gridz );
-        if( !cache ) {
-            continue;
-        }
-        for( vehicle *veh : cache->vehicle_list ) {
-            veh->zones_dirty = true;
-        }
-    }
-
-    // Shift the map sx submaps to the right and sy submaps down.
-    // sx and sy should never be bigger than +/-1.
-    // absx and absy are our position in the world, for saving/loading purposes.
-    ccb::domains::maps::clear_vehicle_level_caches( *this );
-
-    for( int gridz = zmin; gridz <= zmax; gridz++ ) {
-        // Clear vehicle list and rebuild after shift
-        // mlangsdorf 2020 - this is kind of insane, building the cache is not free, why are
-        // we doing this?
-        ccb::domains::maps::clear_vehicle_list( *this,  gridz );
-        level_cache *cache = get_cache_lazy( gridz );
-        if( cache ) {
-            shift_bitset_cache<MAPSIZE_X, SEEX>( cache->map_memory_cache_dec, sp );
-            shift_bitset_cache<MAPSIZE_X, SEEX>( cache->map_memory_cache_ter, sp );
-        }
-    }
+    reset_caches_for_shift( *this, zmin, zmax, sp );
 
     for( int gridx = x_start; gridx != x_stop; gridx += x_step ) {
         for( int gridy = y_start; gridy != y_stop; gridy += y_step ) {
@@ -217,9 +218,9 @@ void ccb::domains::maps::vertical_shift( map &map_self,  const int newz )
         return;
     }
 
-    if( newz < -OVERMAP_DEPTH || newz > OVERMAP_HEIGHT ) {
+    if( newz < map_self.min_z() || newz > map_self.max_z() ) {
         debugmsg( "Tried to get z-level %d outside allowed range of %d-%d",
-                  newz, -OVERMAP_DEPTH, OVERMAP_HEIGHT );
+                  newz, map_self.min_z(), map_self.max_z() );
         return;
     }
 
@@ -234,8 +235,12 @@ void map::index_submap_location( const submap &sm, const point_sm_ms &local,
                                  const tripoint_bub_ms &p )
 {
     const ter_t &ter = sm.get_ter( local ).obj();
-    if( !sm.get_furn( local )->emissions.empty() ) {
+    const furn_t &furn = *sm.get_furn( local );
+    if( !furn.emissions.empty() ) {
         indices_.field_furn_locs.push_back( p );
+    }
+    if( furn.has_flag( ter_furn_flag::TFLAG_PLANT ) ) {
+        indices_.crop_locs.insert( p );
     }
     if( !ter.emissions.empty() ) {
         indices_.field_ter_locs.push_back( p );
@@ -331,7 +336,7 @@ void ccb::domains::maps::add_tree_tops( map &map_self,  const tripoint_rel_sm &g
         return;
     }
 
-    bool check_tree_tops = grid.z() > -OVERMAP_DEPTH;
+    bool check_tree_tops = grid.z() > map_self.min_z();
 
     submap *const sub_below = check_tree_tops ? map_self.get_submap_at_grid( grid + tripoint_rel_sm::below ) :
                               nullptr;
@@ -406,7 +411,7 @@ void map::on_unload( const tripoint_rel_sm &loc )
             // Is there a better option than this manual check?
             if( submap_offset.x() < 0 || submap_offset.x() >= grid_view_.mapsize() ||
                 submap_offset.y() < 0 || submap_offset.y() >= grid_view_.mapsize() ||
-                submap_offset.z() < -OVERMAP_DEPTH || submap_offset.z() > OVERMAP_HEIGHT ) {
+                submap_offset.z() < min_z() || submap_offset.z() > max_z() ) {
                 continue;
             }
             // Handle null submap ptr, it can definitely happen and we just ignore it.

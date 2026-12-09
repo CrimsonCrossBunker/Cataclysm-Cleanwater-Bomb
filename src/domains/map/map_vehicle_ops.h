@@ -77,7 +77,8 @@ float vehicle_wheel_traction( map &map_self, const vehicle &veh, bool ignore_mov
 float vehicle_wheel_traction( map &map_self, const vehicle &veh, const tripoint_bub_ms &at_origin, bool ignore_movement_modifiers = false );
 float vehicle_vehicle_collision( map &map_self, vehicle &veh, vehicle &veh2, const std::vector<veh_collision> &collisions );
 units::angle shake_vehicle( map &map_self, vehicle &veh, int velocity_before, const units::angle &direction );
-vehicle *move_vehicle( map &map_self, vehicle &veh, const tripoint_rel_ms &dp, const tileray &facing );
+vehicle *move_vehicle( map &map_self, vehicle &veh, const tripoint_rel_ms &dp, const tileray &facing,
+                       bool cleared_flight_path = false );
 } // namespace ccb::domains::maps
 
 #endif // CATA_SRC_DOMAINS_MAP_MAP_VEHICLE_OPS_H

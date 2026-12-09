@@ -5547,3 +5547,54 @@ ccb.content.define_city_building {
     },
     flags = { "GLOBALLY_UNIQUE" },
 }
+
+ccb.content.define_city_building {
+    id = "park_central_2x2",
+    locations = { "land" },
+    city_sizes = { 6, -1 },
+    tiles = {
+        { point = { 0, 0, 0 }, terrain = "park_central_0_0_north" },
+        { point = { 1, 0, 0 }, terrain = "park_central_1_0_north" },
+        { point = { 1, 0, 1 }, terrain = "park_central_1_0_roof_north" },
+        { point = { 0, 1, 0 }, terrain = "park_central_0_1_north" },
+        { point = { 1, 1, 0 }, terrain = "park_central_1_1_north" },
+    },
+}
+
+ccb.content.define_city_building {
+    id = "park_greenway_3x1",
+    locations = { "land" },
+    city_sizes = { 6, -1 },
+    tiles = {
+        { point = { 0, 0, 0 }, terrain = "park_greenway_0_0_north" },
+        { point = { 1, 0, 0 }, terrain = "park_greenway_1_0_north" },
+        { point = { 2, 0, 0 }, terrain = "park_greenway_2_0_north" },
+    },
+}
+
+ccb.content.define_city_building {
+    id = "park_corner_L",
+    locations = { "land" },
+    city_sizes = { 6, -1 },
+    tiles = {
+        { point = { 0, 0, 0 }, terrain = "park_corner_L_0_0_north" },
+        { point = { 1, 0, 0 }, terrain = "park_corner_L_1_0_north" },
+        { point = { 1, 0, 1 }, terrain = "park_corner_L_1_0_roof_north" },
+        { point = { 0, 1, 0 }, terrain = "park_corner_L_0_1_north" },
+    },
+}
+
+ccb.content.define_city_building {
+    id = "park_regional_3x2",
+    locations = { "land" },
+    city_sizes = { 6, -1 },
+    tiles = {
+        { point = { 0, 0, 0 }, terrain = "park_regional_0_0_north" },
+        { point = { 1, 0, 0 }, terrain = "park_regional_1_0_north" },
+        { point = { 1, 0, 1 }, terrain = "park_regional_1_0_roof_north" },
+        { point = { 2, 0, 0 }, terrain = "park_regional_2_0_north" },
+        { point = { 0, 1, 0 }, terrain = "park_regional_0_1_north" },
+        { point = { 1, 1, 0 }, terrain = "park_regional_1_1_north" },
+        { point = { 2, 1, 0 }, terrain = "park_regional_2_1_north" },
+    },
+}

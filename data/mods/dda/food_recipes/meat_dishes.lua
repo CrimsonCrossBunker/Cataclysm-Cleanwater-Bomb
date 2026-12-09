@@ -2364,7 +2364,8 @@ content.add(content.Recipe {
             { id = "barley", count = 1 },
             { id = "buckwheat", count = 1 },
             { id = "oats", count = 1 },
-            { id = "wheat", count = 1 }
+            { id = "wheat", count = 1 },
+            { id = "winter_wheat", count = 1 }
         })
     :quality("CUT", 2, 1)
     :quality("COOK", 3, 1)

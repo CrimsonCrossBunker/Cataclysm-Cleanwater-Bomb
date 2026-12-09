@@ -58,8 +58,7 @@ void teleport_long()
     if( where.is_invalid() ) {
         return;
     }
-    g->place_player_overmap( where );
-    add_msg( _( "You teleport to submap %s." ), where.to_string() );
+    debug_menu::teleport_to_overmap( where );
 }
 
 void teleport_overmap( bool specific_coordinates )
@@ -84,7 +83,9 @@ void teleport_overmap( bool specific_coordinates )
         const tripoint offset = tripoint( OMAPX * dir_->x(), OMAPY * dir_->y(), dir_->z() );
         where = player_character.pos_abs_omt() + offset;
     }
-    if( !!where ) {
+    if( specific_coordinates && where && north_america::elevation_active( &g->runtime() ) ) {
+        debug_menu::teleport_to_overmap( *where );
+    } else if( !!where ) {
         g->place_player_overmap( *where );
 
         const tripoint_abs_om new_pos =
@@ -106,7 +107,11 @@ void teleport_city()
     if( c.has_value() ) {
         const tripoint_abs_omt where = tripoint_abs_omt(
                                            project_to<coords::omt>( c->pos_om ) + c->pos.raw(), 0 );
-        g->place_player_overmap( where );
+        if( north_america::elevation_active( &g->runtime() ) ) {
+            debug_menu::teleport_to_overmap( where );
+        } else {
+            g->place_player_overmap( where );
+        }
     }
 }
 

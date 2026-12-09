@@ -1446,6 +1446,7 @@ content.merge_requirement(
             { id = "acorns_processed_any", count = 1, requirement = true },
             { id = "dry_lentils", count = 1 },
             { id = "wheat", count = 1 },
+            { id = "winter_wheat", count = 1 },
             { id = "buckwheat", count = 1 },
             { id = "barley", count = 1 },
             { id = "oats", count = 1 },
@@ -1510,6 +1511,7 @@ content.merge_requirement(
             { id = "morel_cooked", count = 1 },
             { id = "acorns_processed_any", count = 1, requirement = true },
             { id = "wheat", count = 1 },
+            { id = "winter_wheat", count = 1 },
             { id = "buckwheat", count = 1 },
             { id = "barley", count = 1 },
             { id = "oats", count = 1 },
@@ -1576,6 +1578,7 @@ content.merge_requirement(
             { id = "morel_cooked", count = 1 },
             { id = "acorns_processed_any", count = 1, requirement = true },
             { id = "wheat", count = 1 },
+            { id = "winter_wheat", count = 1 },
             { id = "buckwheat", count = 1 },
             { id = "barley", count = 1 },
             { id = "oats", count = 1 },
@@ -1648,6 +1651,7 @@ content.merge_requirement(
             { id = "morel_cooked", count = 2 },
             { id = "acorns_processed_any", count = 2, requirement = true },
             { id = "wheat", count = 1 },
+            { id = "winter_wheat", count = 1 },
             { id = "buckwheat", count = 1 },
             { id = "barley", count = 1 },
             { id = "oats", count = 1 },
@@ -1691,6 +1695,7 @@ content.merge_requirement(
             { id = "morel_cooked", count = 1 },
             { id = "acorns_processed_any", count = 1, requirement = true },
             { id = "wheat", count = 1 },
+            { id = "winter_wheat", count = 1 },
             { id = "buckwheat", count = 1 },
             { id = "barley", count = 1 },
             { id = "oats", count = 1 },
@@ -1862,6 +1867,8 @@ content.merge_requirement(
             { id = "raspberries", count = 1 },
             { id = "prickly_pear_fruit", count = 1 },
             { id = "saguaro_fruit", count = 2 },
+            { id = "atlas_cloudberry", count = 1 },
+            { id = "atlas_lingonberry", count = 1 },
             { id = "rose_hips_cut", count = 1 },
             { id = "wintergreen_berry", count = 4 },
             { id = "mayapple", count = 2 },
@@ -2014,6 +2021,7 @@ content.merge_requirement(
             { id = "any_cauliflower", count = 1, requirement = true },
             { id = "any_kale", count = 1, requirement = true },
             { id = "pea_pods", count = 1 },
+            { id = "edamame", count = 3 },
         }
 )
 
@@ -2028,6 +2036,7 @@ content.merge_requirement(
             { id = "groundnut_prepared", count = 1 },
             { id = "veggy_any_uncooked", count = 1, requirement = true },
             { id = "veggy_canned", count = 1 },
+            { id = "can_edamame", count = 1 },
             { id = "veggy_salted", count = 1 },
         }
 )
@@ -2242,6 +2251,7 @@ content.merge_requirement(
             { id = "tofu", count = 1 },
             { id = "dry_tofu", count = 1 },
             { id = "soybean", count = 1 },
+            { id = "edamame", count = 3 },
             { id = "dry_soybean", count = 1 },
             { id = "dry_lentils", count = 1 },
         }

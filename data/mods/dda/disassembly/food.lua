@@ -148,8 +148,12 @@ content.add(disassembly("raw_bottle_gourd", 3000, LIGHT_EXERCISE)
     :component("seed_bottle_gourd", 3)
 )
 
-content.add(disassembly("raw_edamame", 3000, NO_EXERCISE)
+content.add(disassembly("soybean_pod", 3000, NO_EXERCISE)
     :component("soybean", 1)
+)
+
+content.add(disassembly("raw_edamame", 3000, NO_EXERCISE)
+    :component("edamame", 1)
 )
 
 content.add(disassembly("eggplant", 3000, NO_EXERCISE)

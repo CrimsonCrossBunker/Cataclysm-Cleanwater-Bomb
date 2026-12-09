@@ -154,6 +154,13 @@ void ccb::domains::maps::refresh_furniture_cache( map &map_self,  const tripoint
     if( !old_f.emissions.empty() || !new_f.emissions.empty() ) {
         ccb::internal::map_split::update_tile_index( map_self.indices().field_furn_locs, p, !new_f.emissions.empty() );
     }
+    if( old_f.has_flag( ter_furn_flag::TFLAG_PLANT ) != new_f.has_flag( ter_furn_flag::TFLAG_PLANT ) ) {
+        if( new_f.has_flag( ter_furn_flag::TFLAG_PLANT ) ) {
+            map_self.indices().crop_locs.insert( p );
+        } else {
+            map_self.indices().crop_locs.erase( p );
+        }
+    }
     if( old_f.transparent != new_f.transparent ||
         old_f.has_flag( ter_furn_flag::TFLAG_TRANSLUCENT ) != new_f.has_flag(
             ter_furn_flag::TFLAG_TRANSLUCENT ) ) {

@@ -30,7 +30,7 @@ static const json_character_flag json_flag_WALL_CLING( "WALL_CLING" );
 
 bool ccb::domains::maps::has_floor( const map &map_self,  const tripoint_bub_ms &p )
 {
-    if( !map_self.supports_zlevels() || p.z() < -OVERMAP_DEPTH + 1 || p.z() > OVERMAP_HEIGHT ) {
+    if( !map_self.supports_zlevels() || p.z() < map_self.min_z() + 1 || p.z() > map_self.max_z() ) {
         return true;
     }
     if( !map_self.inbounds( p ) ) {
@@ -43,7 +43,7 @@ bool ccb::domains::maps::has_floor( const map &map_self,  const tripoint_bub_ms 
 
 bool ccb::domains::maps::has_floor_or_water( const map &map_self,  const tripoint_bub_ms &p )
 {
-    if( !map_self.supports_zlevels() || p.z() < -OVERMAP_DEPTH + 1 || p.z() > OVERMAP_HEIGHT ) {
+    if( !map_self.supports_zlevels() || p.z() < map_self.min_z() + 1 || p.z() > map_self.max_z() ) {
         return true;
     }
     if( !map_self.inbounds( p ) ) {

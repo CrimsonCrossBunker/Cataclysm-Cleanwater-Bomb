@@ -327,7 +327,17 @@ void append_debug_actions_part_4( std::vector<debug_action_entry> &out )
         {
             debug_menu_index::CHANGE_TIME, translate_marker( "Change time" ), "time turn calendar", "Map", []()
             {
-                calendar::turn = calendar_ui::select_time_point( calendar::turn, _( "Select time point" ) );
+                const time_point previous = calendar::turn;
+                calendar::turn = calendar_ui::select_time_point( previous, _( "Select time point" ) );
+                if( calendar::turn > previous ) {
+                    map &here = get_map();
+                    get_weather().set_nextweather( calendar::turn );
+                    for( const tripoint_bub_ms &position : here.points_on_zlevel( get_avatar().pos_bub().z() ) ) {
+                        if( here.furn( position )->has_flag( ter_furn_flag::TFLAG_PLANT ) ) {
+                            ccb::domains::maps::grow_plant( here, position );
+                        }
+                    }
+                }
             }
         },
         {

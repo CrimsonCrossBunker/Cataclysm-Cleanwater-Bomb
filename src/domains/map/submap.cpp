@@ -34,7 +34,17 @@
 
 static const furn_str_id furn_f_console( "f_console" );
 
-static furn_id f_null;
+static const furn_id f_null;
+
+namespace
+{
+std::atomic<std::uint64_t> next_geometry_identity_counter{ 1 };
+} // namespace
+
+struct uniform_empty_buffers {
+    cata::colony<item> items;
+    field fld;
+};
 
 
 void maptile_soa::swap_soa_tile( const point_sm_ms &p1, const point_sm_ms &p2 )
@@ -52,14 +62,30 @@ std::uint64_t submap::next_geometry_identity() noexcept
 {
     // Saturate instead of wrapping: zero permanently refuses cache admission.
     // The counter only allocates identities; per-tile writes use a local revision.
-    static std::atomic<std::uint64_t> next{ 1 };
-    std::uint64_t candidate = next.load( std::memory_order_relaxed );
+    std::uint64_t candidate = next_geometry_identity_counter.load( std::memory_order_relaxed );
     while( candidate != std::numeric_limits<std::uint64_t>::max() ) {
-        if( next.compare_exchange_weak( candidate, candidate + 1, std::memory_order_relaxed ) ) {
+        if( next_geometry_identity_counter.compare_exchange_weak(
+                candidate, candidate + 1, std::memory_order_relaxed ) ) {
             return candidate;
         }
     }
     return 0;
+}
+
+cata::colony<item> &submap::ensure_uniform_fallback_items()
+{
+    if( !uniform_fallback_ ) {
+        uniform_fallback_ = std::make_unique<uniform_empty_buffers>();
+    }
+    return uniform_fallback_->items;
+}
+
+field &submap::ensure_uniform_fallback_field()
+{
+    if( !uniform_fallback_ ) {
+        uniform_fallback_ = std::make_unique<uniform_empty_buffers>();
+    }
+    return uniform_fallback_->fld;
 }
 
 submap::submap( submap && ) noexcept( map_is_noexcept ) = default;
@@ -69,6 +95,9 @@ submap &submap::operator=( submap && ) noexcept = default;
 
 void submap::clear_fields( const point_sm_ms &p )
 {
+    if( is_uniform() ) {
+        return;
+    }
     field &f = get_field( p );
     field_count -= f.field_count();
     f.clear();
@@ -318,6 +347,12 @@ void submap::rotate( int turns )
     }
     terrain_growth = rot_growth;
 
+    std::map<point_sm_ms, graded_surface> rotated_grades;
+    for( const auto &[p, grade] : surface_grades ) {
+        rotated_grades.emplace( rotate_point( p ), grade );
+    }
+    surface_grades.swap( rotated_grades );
+
     std::map<point_sm_ms, int> rot_liquids;
     for( const auto &elem : finite_liquids ) {
         rot_liquids.emplace( rotate_point( elem.first ), elem.second );
@@ -358,6 +393,12 @@ void submap::mirror( bool horizontally )
         }
         terrain_growth = mirror_growth;
 
+        std::map<point_sm_ms, graded_surface> mirrored_grades;
+        for( const auto &[p, grade] : surface_grades ) {
+            mirrored_grades.emplace( point( SEEX - 1 - p.x(), p.y() ), grade );
+        }
+        surface_grades.swap( mirrored_grades );
+
         std::map<point_sm_ms, int> mirror_liquids;
         for( const auto &elem : finite_liquids ) {
             mirror_liquids.emplace( point( -elem.first.x(), elem.first.y() ) + point( SEEX - 1, 0 ),
@@ -389,6 +430,12 @@ void submap::mirror( bool horizontally )
         }
         terrain_growth = mirror_growth;
 
+        std::map<point_sm_ms, graded_surface> mirrored_grades;
+        for( const auto &[p, grade] : surface_grades ) {
+            mirrored_grades.emplace( point( p.x(), SEEY - 1 - p.y() ), grade );
+        }
+        surface_grades.swap( mirrored_grades );
+
         std::map<point_sm_ms, int> mirror_liquids;
         for( const auto &elem : finite_liquids ) {
             mirror_liquids.emplace( point( elem.first.x(), -elem.first.y() ) + point( 0, SEEY - 1 ),
@@ -405,6 +452,7 @@ void submap::revert_submap( submap &sr )
     if( sr.is_uniform() ) {
         m.reset();
         terrain_growth.clear();
+        surface_grades.clear();
         finite_liquids.clear();
         cosmetics.clear();
         set_all_ter( sr.get_ter( point_sm_ms::zero ), true );
@@ -428,6 +476,7 @@ void submap::revert_submap( submap &sr )
         }
     }
     terrain_growth = sr.terrain_growth;
+    surface_grades = sr.surface_grades;
     finite_liquids = sr.finite_liquids;
     // copy cosmetics to new submap
     // since their positions are stored in point_sm_ms, cosmetics do not require location updates.
@@ -439,6 +488,7 @@ submap submap::get_revert_submap() const
     submap ret;
     ret.uniform_ter = uniform_ter;
     ret.terrain_growth = terrain_growth;
+    ret.surface_grades = surface_grades;
     ret.finite_liquids = finite_liquids;
     if( !is_uniform() ) {
         ret.m = std::make_unique<maptile_soa>( *m );
@@ -472,58 +522,65 @@ void submap::update_lum_rem( const point_sm_ms &p, const item &i )
     }
 }
 
-void submap::merge_submaps( submap *copy_from, bool copy_from_is_overlay )
+namespace
 {
-    geometry_version_.changed();
-    this->field_count = 0;
-
+void merge_submap_tiles( submap &dst, maptile_soa &dst_m, const submap &src,
+                       const maptile_soa &src_m, bool copy_from_is_overlay )
+{
     for( int x = 0; x < SEEX; x++ ) {
         for( int y = 0; y < SEEY; y++ ) {
-            if( copy_from->m->ter[x][y] != t_null && ( copy_from_is_overlay ||
-                this->m->ter[x][y] == t_null ) ) {
-                this->m->ter[x][y] = copy_from->m->ter[x][y];
-                this->set_map_damage( { x, y }, copy_from->get_map_damage( { x, y } ) );
+            if( src_m.ter[x][y] != t_null && ( copy_from_is_overlay ||
+                                               dst_m.ter[x][y] == t_null ) ) {
+                dst_m.ter[x][y] = src_m.ter[x][y];
+                dst.set_map_damage( { x, y }, src.get_map_damage( { x, y } ) );
             }
 
-            if( copy_from->m->frn[x][y] != f_null && ( copy_from_is_overlay ||
-                    this->m->frn[x][y] == f_null ) ) {
-                this->m->frn[x][y] = copy_from->m->frn[x][y];
+            if( src_m.frn[x][y] != f_null && ( copy_from_is_overlay ||
+                                               dst_m.frn[x][y] == f_null ) ) {
+                dst_m.frn[x][y] = src_m.frn[x][y];
             }
 
-            this->m->lum[x][y] += copy_from->m->lum[x][y];
+            dst_m.lum[x][y] += src_m.lum[x][y];
 
-            for( const item &itm : copy_from->m->itm[x][y] ) {
-                const auto iter = this->m->itm[x][y].emplace( itm );
-                this->active_items.add( *iter, point_sm_ms( x, y ) );
+            for( const item &itm : src_m.itm[x][y] ) {
+                const auto iter = dst_m.itm[x][y].emplace( itm );
+                dst.active_items.add( *iter, point_sm_ms( x, y ) );
             }
 
-            for( std::map<field_type_id, field_entry>::iterator it = copy_from->m->fld[x][y].begin();
-                 it != copy_from->m->fld[x][y].end(); it++ ) {
-                if( !this->m->fld[x][y].find_field( it->first, false ) ) {
-                    this->m->fld[x][y].add_field( it->first, it->second.get_field_intensity(),
-                                                  it->second.get_field_age() );
-                } else if( copy_from_is_overlay ) { // Modify the field to match
-                    field_entry *fld = this->m->fld[x][y].find_field( it->first, false );
+            for( auto it = src_m.fld[x][y].begin(); it != src_m.fld[x][y].end(); ++it ) {
+                if( !dst_m.fld[x][y].find_field( it->first, false ) ) {
+                    dst_m.fld[x][y].add_field( it->first, it->second.get_field_intensity(),
+                                               it->second.get_field_age() );
+                } else if( copy_from_is_overlay ) {
+                    field_entry *fld = dst_m.fld[x][y].find_field( it->first, false );
                     fld->set_field_intensity( it->second.get_field_intensity() );
                     fld->set_field_age( it->second.get_field_age() );
                 }
             }
 
-            for( std::map<field_type_id, field_entry>::iterator it = this->m->fld[x][y].begin();
-                 it != this->m->fld[x][y].end(); it++ ) {
-                this->field_count++;
+            for( auto it = dst_m.fld[x][y].begin(); it != dst_m.fld[x][y].end(); ++it ) {
+                dst.field_count++;
             }
 
-            if( copy_from->m->trp[x][y] != tr_null && ( copy_from_is_overlay ||
-                    this->m->trp[x][y] == tr_null ) ) {
-                this->m->trp[x][y] = copy_from->m->trp[x][y];
+            if( src_m.trp[x][y] != tr_null && ( copy_from_is_overlay ||
+                                               dst_m.trp[x][y] == tr_null ) ) {
+                dst_m.trp[x][y] = src_m.trp[x][y];
             }
 
-            if( copy_from->m->rad[x][y] > 0 && ( copy_from_is_overlay || this->m->rad[x][y] == 0 ) ) {
-                this->m->rad[x][y] = copy_from->m->rad[x][y];
+            if( src_m.rad[x][y] > 0 && ( copy_from_is_overlay || dst_m.rad[x][y] == 0 ) ) {
+                dst_m.rad[x][y] = src_m.rad[x][y];
             }
         }
     }
+}
+} // namespace
+
+void submap::merge_submaps( submap *copy_from, bool copy_from_is_overlay )
+{
+    geometry_version_.changed();
+    this->field_count = 0;
+
+    merge_submap_tiles( *this, *this->m, *copy_from, *copy_from->m, copy_from_is_overlay );
 
     for( const submap::cosmetic_t &cos : copy_from->cosmetics ) {
         bool found = false;
@@ -571,6 +628,12 @@ void submap::merge_submaps( submap *copy_from, bool copy_from_is_overlay )
         if( this->m->frn[comp.first.x()][comp.first.y()] == furn_f_console &&
             !this->get_computer( comp.first ) ) {
             this->set_computer( comp.first, comp.second );
+        }
+    }
+
+    for( const auto &[p, grade] : copy_from->surface_grades ) {
+        if( copy_from_is_overlay || surface_grades.count( p ) == 0 ) {
+            surface_grades.insert_or_assign( p, grade );
         }
     }
 

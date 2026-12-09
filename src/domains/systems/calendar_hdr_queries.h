@@ -13,8 +13,57 @@ struct rl_vec2d;
 
 namespace ccb::sim
 {
+class TurnClock;
 class WorldRuntime;
 } // namespace ccb::sim
+
+/**
+ * Convert the given number into a duration by calling the matching
+ * `time_duration::from_*` function.
+ */
+/**@{*/
+constexpr time_duration operator""_turns( const unsigned long long int v )
+{
+    return time_duration::from_turns( v );
+}
+constexpr time_duration operator""_seconds( const unsigned long long int v )
+{
+    return time_duration::from_seconds( v );
+}
+constexpr time_duration operator""_minutes( const unsigned long long int v )
+{
+    return time_duration::from_minutes( v );
+}
+constexpr time_duration operator""_hours( const unsigned long long int v )
+{
+    return time_duration::from_hours( v );
+}
+constexpr time_duration operator""_days( const unsigned long long int v )
+{
+    return time_duration::from_days( v );
+}
+constexpr time_duration operator""_weeks( const unsigned long long int v )
+{
+    return time_duration::from_weeks( v );
+}
+/**@}*/
+
+namespace calendar
+{
+/** Current simulation time of an explicit turn clock / world runtime. */
+time_point now( const ccb::sim::TurnClock &clock ) noexcept;
+time_point now( const ccb::sim::WorldRuntime &rt ) noexcept;
+time_point now( const ccb::sim::WorldRuntime *rt ) noexcept;
+void set_now( ccb::sim::TurnClock &clock, const time_point &tp ) noexcept;
+void set_now( ccb::sim::WorldRuntime &rt, const time_point &tp ) noexcept;
+void advance( ccb::sim::WorldRuntime &rt, const time_duration &delta ) noexcept;
+
+/** Rate-limiting predicates against an explicit time source. */
+bool once_every( const time_point &current, const time_duration &event_frequency );
+bool once_every( const ccb::sim::TurnClock &clock, const time_duration &event_frequency );
+bool once_every( const ccb::sim::WorldRuntime &rt, const time_duration &event_frequency );
+bool once_every( const ccb::sim::WorldRuntime *rt, const time_duration &event_frequency );
+} // namespace calendar
 
 /**
  * Returns a string showing a duration. The string contains at most two numbers
@@ -95,20 +144,23 @@ std::string to_string_writable( const time_duration &dur );
 
 inline time_duration time_past_midnight( const time_point &p )
 {
-    return ( p - calendar::turn_zero ) % 1_days;
+    const time_duration elapsed = ( p - calendar::turn_zero ) % 1_days;
+    return elapsed < 0_turns ? elapsed + 1_days : elapsed;
 }
 
 inline time_duration time_past_new_year( const ccb::sim::WorldRuntime &world, const time_point &p )
 {
-    return ( p - calendar::turn_zero + calendar::turn_zero_offset( world ) ) %
-           calendar::year_length( world );
+    const time_duration year = calendar::year_length( world );
+    const time_duration elapsed = ( p - calendar::turn_zero + calendar::turn_zero_offset( world ) ) % year;
+    return elapsed < 0_turns ? elapsed + year : elapsed;
 }
 
 inline time_duration time_past_new_year( const ccb::sim::WorldRuntime *const world,
         const time_point &p )
 {
-    return ( p - calendar::turn_zero + calendar::turn_zero_offset( world ) ) %
-           calendar::year_length( world );
+    const time_duration year = calendar::year_length( world );
+    const time_duration elapsed = ( p - calendar::turn_zero + calendar::turn_zero_offset( world ) ) % year;
+    return elapsed < 0_turns ? elapsed + year : elapsed;
 }
 
 // STEP3-LEGACY-WRAPPER (LF-ONLY)
@@ -117,26 +169,30 @@ time_duration time_past_new_year( const time_point &p );
 template<typename T>
 inline T minute_of_hour( const time_point &p )
 {
-    return to_minutes<T>( ( p - calendar::turn_zero ) % 1_hours );
+    return to_minutes<T>( time_past_midnight( p ) % 1_hours );
 }
 
 template<typename T>
 inline T hour_of_day( const time_point &p )
 {
-    return to_hours<T>( ( p - calendar::turn_zero ) % 1_days );
+    return to_hours<T>( time_past_midnight( p ) );
 }
 
 /// This uses the current season length.
 template<typename T>
 inline T day_of_season( const ccb::sim::WorldRuntime &world, const time_point &p )
 {
-    return to_days<T>( ( p - calendar::turn_zero ) % calendar::season_length( world ) );
+    const time_duration season = calendar::season_length( world );
+    const time_duration elapsed = ( p - calendar::turn_zero ) % season;
+    return to_days<T>( elapsed < 0_turns ? elapsed + season : elapsed );
 }
 
 template<typename T>
 inline T day_of_season( const ccb::sim::WorldRuntime *const world, const time_point &p )
 {
-    return to_days<T>( ( p - calendar::turn_zero ) % calendar::season_length( world ) );
+    const time_duration season = calendar::season_length( world );
+    const time_duration elapsed = ( p - calendar::turn_zero ) % season;
+    return to_days<T>( elapsed < 0_turns ? elapsed + season : elapsed );
 }
 
 // STEP3-LEGACY-WRAPPER (LF-ONLY)
@@ -164,6 +220,13 @@ season_type foliage_season_of_year( const ccb::sim::WorldRuntime &world, const t
 season_type foliage_season_of_year( const ccb::sim::WorldRuntime *world, const time_point &p );
 // STEP3-LEGACY-WRAPPER (LF-ONLY)
 season_type foliage_season_of_year( const time_point &p );
+
+std::optional<time_duration> time_until_season_change( const ccb::sim::WorldRuntime &world,
+        const time_point &p );
+std::optional<time_duration> time_until_season_change( const ccb::sim::WorldRuntime *world,
+        const time_point &p );
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
+std::optional<time_duration> time_until_season_change( const time_point &p );
 
 /// @returns The time point formatted to be shown to the player. Contains year, season, day and time of day.
 /// With ignore_eternal_season, show the date's season even before the game starts.

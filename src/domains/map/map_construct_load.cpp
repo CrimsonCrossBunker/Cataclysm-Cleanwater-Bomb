@@ -1,9 +1,16 @@
 #include "map_internal.h"
+#include "domains/map/tinymap.h"
+#include "domains/systems/overmapbuffer.h"
+#include "domains/worldgen/north_america_elevation.h"
+#include "domains/worldgen/omdata.h"
 #include "sim/session/viewport_presentation_port.h"
 #include "sim/world/opaque_sync.h"
 #include "sim/world/world_runtime.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/game/world_ops.h"
+
+static const ter_str_id ter_t_open_air( "t_open_air" );
+static const ter_str_id ter_t_rock( "t_rock" );
 
 // Map stack methods.
 map_stack::iterator map_stack::erase( map_stack::const_iterator it )
@@ -82,11 +89,9 @@ cache_pool_state &cache_pool()
 }
 
 template<typename WalkFn>
-void reconcile_grid_submap_items( map &m, const int mapsize, const bool zlevels,
-                                  const int z_cur, WalkFn &&walk_recursive )
+void reconcile_grid_submap_items( map &m, const int mapsize,
+                                  const int zmin, const int zmax, WalkFn &&walk_recursive )
 {
-    const int zmin = zlevels ? -OVERMAP_DEPTH : z_cur;
-    const int zmax = zlevels ? OVERMAP_HEIGHT : z_cur;
     for( int gridx = 0; gridx < mapsize; gridx++ ) {
         for( int gridy = 0; gridy < mapsize; gridy++ ) {
             for( int gridz = zmin; gridz <= zmax; gridz++ ) {
@@ -220,11 +225,11 @@ level_cache &ccb::domains::maps::MapCacheState::oob_cache() const
 
 void map::save( const map_simulation_regions *regions )
 {
-    const int min_z = grid_view_.zlevels() ? -OVERMAP_DEPTH : abs_sub.z();
-    const int max_z = grid_view_.zlevels() ? OVERMAP_HEIGHT : abs_sub.z();
+    const int bottom = grid_view_.zlevels() ? min_z() : abs_sub.z();
+    const int top = grid_view_.zlevels() ? max_z() : abs_sub.z();
     for( int gridx = 0; gridx < grid_view_.mapsize(); ++gridx ) {
         for( int gridy = 0; gridy < grid_view_.mapsize(); ++gridy ) {
-            for( int gridz = min_z; gridz <= max_z; ++gridz ) {
+            for( int gridz = bottom; gridz <= top; ++gridz ) {
                 const tripoint_abs_sm absolute = abs_sub.xy() + tripoint_rel_sm( gridx, gridy, gridz );
                 if( !regions || regions->owns( *this, absolute ) ) {
                     saven( { gridx, gridy, gridz } );
@@ -236,7 +241,8 @@ void map::save( const map_simulation_regions *regions )
 
 
 void map::load( const tripoint_abs_sm &w, const bool update_vehicle,
-                const bool pump_events, const map_simulation_regions *regions )
+                const bool pump_events, const map_simulation_regions *regions,
+                const std::optional<int> z_origin_override )
 {
     cache_state_.context_lifetime_.reset();
     cache_state_.viewpoint_.reset();
@@ -257,13 +263,31 @@ void map::load( const tripoint_abs_sm &w, const bool update_vehicle,
     }
     indices_.field_furn_locs.clear();
     indices_.field_ter_locs.clear();
+    indices_.crop_locs.clear();
     support_cache_dirty.clear();
     indices_.submaps_with_active_items.clear();
     indices_.submaps_with_active_items_dirty.clear();
+    const int next_origin = ccb::domains::maps::altitude_window::resolve_next_origin(
+                                world(), w, z_origin_override );
+    if( cache_state_.vertical_origin != next_origin ) {
+        cache_state_.skew_vision_cache.clear();
+        cache_state_.skew_vision_wo_fields_cache.clear();
+        for( auto &cache : cache_state_.caches ) {
+            cache.reset();
+        }
+        for( auto &cache : cache_state_.pathfinding_caches ) {
+            cache->dirty = true;
+        }
+        cache_state_.max_populated_zlev.reset();
+        cache_state_.vertical_origin = next_origin;
+        grid_view_ = ccb::sim::SubmapGridView<submap>(
+                         grid_view_.mapsize(), grid_view_.zlevels(),
+                         min_z(), max_z(), SEEX, SEEY );
+    }
     set_abs_sub( w );
     std::fill( grid_view_.raw_grid().begin(), grid_view_.raw_grid().end(), nullptr );
     ccb::domains::maps::clear_vehicle_level_caches( *this );
-    for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT; ++z ) {
+    for( int z = min_z(); z <= max_z(); ++z ) {
         ccb::domains::maps::clear_vehicle_list( *this,  z );
     }
     for( int gridx = 0; gridx < grid_view_.mapsize(); gridx++ ) {
@@ -281,8 +305,8 @@ void map::load( const tripoint_abs_sm &w, const bool update_vehicle,
         // with entities at the edges
         for( int gridx = 0; gridx < grid_view_.mapsize(); gridx++ ) {
             for( int gridy = 0; gridy < grid_view_.mapsize(); gridy++ ) {
-                const int zmin = grid_view_.zlevels() ? -OVERMAP_DEPTH : abs_sub.z();
-                const int zmax = grid_view_.zlevels() ? OVERMAP_HEIGHT : abs_sub.z();
+                const int zmin = grid_view_.zlevels() ? min_z() : abs_sub.z();
+                const int zmax = grid_view_.zlevels() ? max_z() : abs_sub.z();
                 for( int gridz = zmin; gridz <= zmax; gridz++ ) {
                     actualize( { gridx, gridy, gridz }, regions );
                     if( pump_events ) {
@@ -408,8 +432,9 @@ void map::reconcile_loaded_items( const reconcile_scope scope )
     // Submaps rather than tiles, and the z range guarded by zlevels: get_nonant drops the z
     // index on a map that does not support z levels, so every level would alias the one the
     // map holds and the walk would repeat itself once per level.
-    reconcile_grid_submap_items( *this, grid_view_.mapsize(), grid_view_.zlevels(),
-                                 abs_sub.z(), walk_recursive );
+    const int zmin = grid_view_.zlevels() ? min_z() : abs_sub.z();
+    const int zmax = grid_view_.zlevels() ? max_z() : abs_sub.z();
+    reconcile_grid_submap_items( *this, grid_view_.mapsize(), zmin, zmax, walk_recursive );
 
     // Every part that holds items, not only the cargo part a tile resolves to, or a second
     // cargo part at the same mount is never walked.
@@ -501,8 +526,8 @@ void map::loadn( const point_bub_sm &grid, bool update_vehicles,
     const tripoint_abs_omt grid_abs_omt = project_to<coords::omt>( grid_abs_sub );
     // Get the base submap "grid" is an offset from.
     const tripoint_abs_sm grid_sm_base = project_to<coords::sm>( grid_abs_omt );
-    const int start_z = grid_view_.zlevels() ? -OVERMAP_DEPTH : abs_sub.z();
-    const int stop_z = grid_view_.zlevels() ? OVERMAP_HEIGHT : abs_sub.z();
+    const int start_z = grid_view_.zlevels() ? min_z() : abs_sub.z();
+    const int stop_z = grid_view_.zlevels() ? max_z() : abs_sub.z();
 
     // A leading-edge slot can still point into the old window. Clear it
     // before storage access, including when map generation fails.
@@ -519,11 +544,15 @@ void map::loadn( const point_bub_sm &grid, bool update_vehicles,
 
     mapbuffer &mb = submaps();
     const bool replica = ccb::internal::map_split::is_replica_window( *this );
-    if( !omt_submaps_complete( mb, grid_sm_base ) ) {
+    const bool intersects_original_levels = start_z <= OVERMAP_HEIGHT && stop_z >= -OVERMAP_DEPTH;
+    const bool map_incomplete = intersects_original_levels && !omt_submaps_complete( mb, grid_sm_base );
+    if( map_incomplete ) {
         smallmap tmp_map( world() );
         swap_map swap( *tmp_map.cast_to_map() );
         tmp_map.main_cleanup_override( false );
-        tmp_map.generate( grid_abs_omt, calendar::now( world() ), true );
+        const tripoint_abs_omt generation_point( grid_abs_omt.xy(),
+                std::clamp( grid_abs_omt.z(), -OVERMAP_DEPTH, OVERMAP_HEIGHT ) );
+        tmp_map.generate( generation_point, calendar::now( world() ), true );
         cache_state_._main_requires_cleanup |= main_inbounds && tmp_map.is_main_cleanup_queued();
 
         for( int gridz = -OVERMAP_DEPTH; gridz <= OVERMAP_HEIGHT; gridz++ ) {
@@ -544,6 +573,18 @@ void map::loadn( const point_bub_sm &grid, bool update_vehicles,
         set_outside_cache_dirty( z );
         set_floor_cache_dirty( z );
         set_pathfinding_cache_dirty( z );
+        if( ( z < -OVERMAP_DEPTH || z > OVERMAP_HEIGHT ) && !mb.submap_exists( pos ) ) {
+            const tripoint_abs_omt omt( grid_abs_omt.xy(), z );
+            const oter_id terrain = overmaps().ter_existing( omt );
+            if( z > OVERMAP_HEIGHT && terrain && !terrain->has_uniform_terrain() &&
+                north_america::elevation_active( world() ) ) {
+                tinymap tower( world() );
+                swap_map swap( *tower.cast_to_map() );
+                tower.cast_to_map()->generate_atlas_tower_floor( omt );
+            } else {
+                mb.generate_uniform( pos, z < 0 ? ter_t_rock : ter_t_open_air );
+            }
+        }
         submap *const tmpsub = mb.lookup_submap( pos );
         const size_t index = get_nonant( tripoint_rel_sm( grid.x(), grid.y(), z ) );
         if( !tmpsub ) {

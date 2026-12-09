@@ -17,7 +17,9 @@ static const oter_str_id oter_subway_end_north( "subway_end_north" );
 static const oter_str_id oter_subway_isolated( "subway_isolated" );
 static const oter_str_id oter_underground_sub_station( "underground_sub_station" );
 
+static const oter_type_str_id oter_type_atlas_raised_bridge_deck( "atlas_raised_bridge_deck" );
 static const oter_type_str_id oter_type_bridge( "bridge" );
+static const oter_type_str_id oter_type_bridge_road( "bridge_road" );
 static const oter_type_str_id oter_type_microlab_sub_connector( "microlab_sub_connector" );
 static const oter_type_str_id oter_type_railroad_bridge( "railroad_bridge" );
 static const oter_type_str_id oter_type_road_nesw_manhole( "road_nesw_manhole" );
@@ -26,45 +28,93 @@ static const oter_type_str_id oter_type_sub_station( "sub_station" );
 
 #define dbg(x) DebugLog((x),D_MAP_GEN) << __FILE__ << ":" << __LINE__ << ": "
 
-void overmap::generate( const std::vector<const overmap *> &neighbor_overmaps,
-                        overmap_special_batch &enabled_specials )
+void overmap::load_pregenerated_overmap_if_configured()
 {
-    dbg( D_INFO ) << "overmap::generate start…";
     const oter_id omt_outside_defined_omap = static_cast<oter_id>
         ( options_manager::get_option<std::string>( world() != nullptr ? world()->options() : nullptr,
                 "OUTSIDE_DEFINED_OMAP_OMT" ) );
     const std::string overmap_pregenerated_path =
         options_manager::get_option<std::string>( world() != nullptr ? world()->options() : nullptr,
                 "OVERMAP_PREGENERATED_PATH" );
-    if( !overmap_pregenerated_path.empty() ) {
-        // HACK: For some reason gz files are automatically unpacked and renamed during Android build process
+    if( overmap_pregenerated_path.empty() ) {
+        return;
+    }
+    // HACK: For some reason gz files are automatically unpacked and renamed during Android build process
 #if defined(__ANDROID__)
-        static const std::string fname = "%s/overmap_%d_%d.omap";
+    static const std::string fname = "%s/overmap_%d_%d.omap";
 #else
-        static const std::string fname = "%s/overmap_%d_%d.omap.gz";
+    static const std::string fname = "%s/overmap_%d_%d.omap.gz";
 #endif
-        const cata_path fpath = PATH_INFO::moddir() / string_format( fname,
-            overmap_pregenerated_path, pos().x(), pos().y() );
-        dbg( D_INFO ) << "trying" << fpath;
-        if( !read_from_file_optional_json( fpath, [this, &fpath]( const JsonValue & jv ) {
-        unserialize_omap( jv, fpath );
-        } ) ) {
-            dbg( D_INFO ) << "failed" << fpath;
-            int z = 0;
-            for( int j = 0; j < OMAPY; j++ ) {
-                // NOLINTNEXTLINE(modernize-loop-convert)
-                for( int i = 0; i < OMAPX; i++ ) {
-                    set_passable( project_combine( loc, tripoint_om_omt( i, j, z ) ),
-                                  omt_outside_defined_omap->get_type_id()->default_map_data );
-                    layer[z + OVERMAP_DEPTH].terrain[i][j] = omt_outside_defined_omap;
+    const cata_path fpath = PATH_INFO::moddir() / string_format( fname,
+        overmap_pregenerated_path, pos().x(), pos().y() );
+    dbg( D_INFO ) << "trying" << fpath;
+    if( !read_from_file_optional_json( fpath, [this, &fpath]( const JsonValue & jv ) {
+    unserialize_omap( jv, fpath );
+    } ) ) {
+        dbg( D_INFO ) << "failed" << fpath;
+        int z = 0;
+        for( int j = 0; j < OMAPY; j++ ) {
+            // NOLINTNEXTLINE(modernize-loop-convert)
+            for( int i = 0; i < OMAPX; i++ ) {
+                set_passable( project_combine( loc, tripoint_om_omt( i, j, z ) ),
+                              omt_outside_defined_omap->get_type_id()->default_map_data );
+                layer[z + OVERMAP_DEPTH].terrain[i][j] = omt_outside_defined_omap;
+            }
+        }
+    }
+}
+
+void overmap::finalize_generated_layers_and_spawns( bool atlas )
+{
+    // Always need at least one sublevel, but how many more
+    int z = -1;
+    bool requires_sub = false;
+    do {
+        requires_sub = generate_sub( z );
+    } while( requires_sub && ( --z >= -OVERMAP_DEPTH ) );
+
+    // Always need at least one overlevel, but how many more
+    z = 1;
+    bool requires_over = false;
+    do {
+        requires_over = generate_over( z );
+    } while( requires_over && ( ++z <= OVERMAP_HEIGHT ) );
+
+    if( atlas ) {
+        const point_abs_omt origin = global_base_point();
+        for( int y = 0; y < OMAPY; ++y ) {
+            for( int x = 0; x < OMAPX; ++x ) {
+                const tripoint_om_omt p( x, y, 0 );
+                const oter_id original = ter( p );
+                const oter_id habitat = north_america::wilderness_terrain( origin + p.xy().raw(), original );
+                if( habitat != original ) {
+                    ter_set( p, habitat );
                 }
             }
         }
     }
 
+    // Place the monsters, now that the terrain is laid out
+    place_mongroups();
+    place_radios();
+}
+
+void overmap::generate( const std::vector<const overmap *> &neighbor_overmaps,
+                        overmap_special_batch &enabled_specials )
+{
+    dbg( D_INFO ) << "overmap::generate start…";
+    load_pregenerated_overmap_if_configured();
+
     const bool atlas = north_america::active( world() );
     std::vector<north_america::terrain> atlas_water;
+    const bool atlas_transport = settings->place_roads || settings->overmap_highway;
     if( atlas && !place_north_american_water( atlas_water ) ) {
+        // A single crossing can span multiple overmaps with no dry tiles.
+        if( atlas_transport ) {
+            place_atlas_roads(
+                north_america::road_network( world(), global_base_point(), OMAPX, OMAPY, false ),
+                atlas_water );
+        }
         return;
     }
     std::vector<Highway_path> highway_paths;
@@ -101,10 +151,13 @@ void overmap::generate( const std::vector<const overmap *> &neighbor_overmaps,
         highway_paths = place_highways( neighbor_overmaps );
     }
     const std::vector<north_america::road_cell> atlas_streets = atlas &&
-        ( settings->place_roads || settings->city_spec ) ?
-        north_america::road_network( global_base_point(), OMAPX, OMAPY ) :
+        ( atlas_transport || settings->city_spec ) ?
+        north_america::road_network( world(), global_base_point(), OMAPX, OMAPY ) :
         std::vector<north_america::road_cell> {};
     if( !atlas_streets.empty() ) {
+        if( settings->city_spec && settings->get_settings_city().city_size > 0 ) {
+            place_atlas_campuses( atlas_streets, atlas_water );
+        }
         place_atlas_roads( atlas_streets, atlas_water );
     }
     if( settings->city_spec ) {
@@ -143,6 +196,7 @@ void overmap::generate( const std::vector<const overmap *> &neighbor_overmaps,
     if( settings->forest_trail ) {
         place_forest_trailheads();
     }
+    reconcile_road_links( atlas_streets.empty() ? nullptr : &atlas_streets );
     if( atlas && settings->city_spec ) {
         // Give scenario and mission sites first choice of the space between streets.
         const overmap_connection &local_road = *settings->overmap_connection.intra_city_road_connection;
@@ -153,26 +207,7 @@ void overmap::generate( const std::vector<const overmap *> &neighbor_overmaps,
         polish_river( neighbor_overmaps ); // Polish again for placed specials
     }
 
-    // TODO: there is no reason we can't generate the sublevels in one pass
-    //       for that matter there is no reason we can't as we add the entrance ways either
-
-    // Always need at least one sublevel, but how many more
-    int z = -1;
-    bool requires_sub = false;
-    do {
-        requires_sub = generate_sub( z );
-    } while( requires_sub && ( --z >= -OVERMAP_DEPTH ) );
-
-    // Always need at least one overlevel, but how many more
-    z = 1;
-    bool requires_over = false;
-    do {
-        requires_over = generate_over( z );
-    } while( requires_over && ( ++z <= OVERMAP_HEIGHT ) );
-
-    // Place the monsters, now that the terrain is laid out
-    place_mongroups();
-    place_radios();
+    finalize_generated_layers_and_spawns( atlas );
     dbg( D_INFO ) << "overmap::generate done";
 }
 
@@ -294,6 +329,11 @@ bool overmap::generate_over( const int z )
                 }
 
                 if( oter_ground->get_type_id() == oter_type_bridge ) {
+                    if( north_america::active( world() ) &&
+                        ( ter( p )->get_type_id() == oter_type_bridge_road ||
+                          ter( p )->get_type_id() == oter_type_atlas_raised_bridge_deck ) ) {
+                        continue;
+                    }
                     ter_set( p, oter_id( "bridge_road" + oter_get_rotation_string( oter_ground ) ) );
                     bridge_points.push_back( p.xy() );
                     tripoint_om_omt support_point = p + tripoint::below;

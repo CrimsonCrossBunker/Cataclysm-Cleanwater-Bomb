@@ -300,8 +300,12 @@ void handle_look_around_mouse_or_timeout( game &g_inst, look_around_state &st,
 
 void handle_look_around_level( look_around_state &st, int dz )
 {
+    const int next_z = clamp( st.center.z() + dz, st.min_levz, st.max_levz );
+    if( !st.here.ensure_z_in_window( tripoint_bub_ms( st.center.xy(), next_z ) ) ) {
+        return;
+    }
     st.lp.z() = clamp( st.lp.z() + dz, st.min_levz, st.max_levz );
-    st.center.z() = clamp( st.center.z() + dz, st.min_levz, st.max_levz );
+    st.center.z() = next_z;
 
     add_msg_debug( debugmode::DF_GAME, "levx: %d, levy: %d, levz: %d",
                    st.here.get_abs_sub().x(), st.here.get_abs_sub().y(), st.center.z() );
@@ -493,6 +497,9 @@ look_around_result game::look_around(
     }
     avatar &u = sim_world().u;
     map &here = get_map();
+    if( !here.ensure_z_in_window( center ) ) {
+        return look_around_result{};
+    }
     const int view_z_range = ccb::domains::maps::observer_z_range( here, u );
     bVMonsterLookFire = false;
     temp_exit_fullscreen();
@@ -515,8 +522,8 @@ look_around_result game::look_around(
         u, here, ctxt, center, init_lp, init_sub, start_point, end_point,
         get_option<int>( "FAST_SCROLL_OFFSET" ), fast_scroll,
         has_first_point, select_zone, peeking, is_moving_zone, old_levz,
-        std::max( old_levz - view_z_range, -OVERMAP_DEPTH ),
-        std::min( old_levz + view_z_range, OVERMAP_HEIGHT )
+        old_levz - view_z_range,
+        old_levz + view_z_range
     };
 
     here.update_visibility_cache( old_levz );

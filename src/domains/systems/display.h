@@ -4,6 +4,7 @@
 
 #include <cstddef>
 #include <map>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -220,7 +221,12 @@ point mission_arrow_offset( const Character &you, int width, int height );
 // Fully colorized newline-separated overmap string of the given size, centered on character
 std::string colorized_overmap_text( const Character &u, int width, int height );
 // Current overmap position (coordinates)
-std::string overmap_position_text( const tripoint_abs_omt &loc );
+std::string overmap_position_text( const ccb::sim::WorldRuntime *world,
+                                   const tripoint_abs_omt &loc,
+                                   std::optional<double> actual_altitude = std::nullopt );
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
+std::string overmap_position_text( const tripoint_abs_omt &loc,
+                                   std::optional<double> actual_altitude = std::nullopt );
 
 std::string current_position_text( const tripoint_abs_omt &loc, const ccb::sim::WorldRuntime &rt );
 

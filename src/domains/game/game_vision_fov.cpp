@@ -72,6 +72,7 @@
 #include "domains/vehicles/vpart_position.h"
 #include "domains/movement/walking.h"
 #include "domains/worldgen/weather.h"
+#include "domains/worldgen/north_america_elevation.h"
 #include "domains/map/map_vision_ops.h"
 
 namespace ccb::domains::game
@@ -81,13 +82,14 @@ float natural_light_level( const ccb::sim::WorldRuntime &wr, const int zlev )
 {
     const ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
     // ignore while underground or above limits
-    if( zlev > OVERMAP_HEIGHT || zlev < 0 ) {
+    if( zlev < 0 || ( zlev > OVERMAP_HEIGHT && !north_america::elevation_active( &wr ) ) ) {
         return LIGHT_AMBIENT_MINIMAL;
     }
 
-    if( sw.latest_lightlevels[zlev] > std::numeric_limits<float>::lowest() ) {
+    const int cache_level = std::min( zlev, OVERMAP_HEIGHT );
+    if( sw.latest_lightlevels[cache_level] > std::numeric_limits<float>::lowest() ) {
         // Already found the light level for now?
-        return sw.latest_lightlevels[zlev];
+        return sw.latest_lightlevels[cache_level];
     }
 
     float ret = LIGHT_AMBIENT_MINIMAL;
@@ -130,7 +132,7 @@ float natural_light_level( const ccb::sim::WorldRuntime &wr, const int zlev )
     // Cap everything to our minimum light level
     ret = std::max<float>( LIGHT_AMBIENT_MINIMAL, ret );
 
-    sw.latest_lightlevels[zlev] = ret;
+    sw.latest_lightlevels[cache_level] = ret;
 
     return ret;
 }

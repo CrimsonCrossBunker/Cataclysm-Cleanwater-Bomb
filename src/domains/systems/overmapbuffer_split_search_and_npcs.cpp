@@ -29,6 +29,7 @@
 #include "domains/worldgen/overmap.h"
 #include "domains/systems/path_info.h"
 #include "domains/systems/rng.h"
+#include "sim/scripting/domain_script_port.h"
 #include "sim/world/world_runtime.h"
 #include "domains/game/world_ops.h"
 #include "domains/systems/translations.h"
@@ -128,6 +129,9 @@ static omt_find_params assign_params(
 bool overmapbuffer::is_findable_location( const tripoint_abs_omt &location,
         const omt_find_params &params )
 {
+    if( location.z() < params.min_z || location.z() > params.max_z ) {
+        return false;
+    }
     bool type_matches = false;
     if( params.existing_only ) {
         for( const std::pair<std::string, ot_match_type> &elem : params.types ) {
@@ -180,6 +184,38 @@ tripoint_abs_omt overmapbuffer::find_closest(
     return find_closest( origin, params );
 }
 
+namespace
+{
+void collect_special_matches_in_om( overmapbuffer &omb, const point_abs_om &om,
+                                    const tripoint_abs_omt &origin, const omt_find_params &params,
+                                    const overmap_special_id &special_id, int min_dist,
+                                    int max_dist, bool check_distance,
+                                    std::vector<tripoint_abs_omt> &out )
+{
+    if( !omb.has( om ) ) {
+        return;
+    }
+    const overmap &om_data = omb.get( om );
+    const point_abs_omt om_base = coords::project_to<coords::omt>( om );
+    for( const auto &element : om_data.overmap_special_placements ) {
+        if( element.second != special_id ) {
+            continue;
+        }
+        const tripoint_abs_omt loc = om_base + element.first.raw();
+        if( !omb.is_findable_location( loc, params ) ) {
+            continue;
+        }
+        if( check_distance ) {
+            const int dist_xy = square_dist( origin.xy(), loc.xy() );
+            if( dist_xy < min_dist || dist_xy >= max_dist ) {
+                continue;
+            }
+        }
+        out.push_back( loc );
+    }
+}
+} // namespace
+
 tripoint_abs_omt overmapbuffer::find_closest( const tripoint_abs_omt &origin,
         const omt_find_params &params )
 {
@@ -218,23 +254,8 @@ tripoint_abs_omt overmapbuffer::find_closest( const tripoint_abs_omt &origin,
 
         for( int i = 0; i <= om_range; i++ ) {
             for( const point_abs_om &om : closest_points_first( center.xy(), i, i ) ) {
-                if( has( om ) ) {
-                    overmap &om_data = get( om );
-                    point_abs_omt om_base = coords::project_to<coords::omt>( om );
-
-                    for( auto &element : om_data.overmap_special_placements ) {
-                        if( element.second == special_id ) {
-                            const tripoint_abs_omt loc = om_base + element.first.raw();
-                            if( is_findable_location( loc, params ) ) {
-                                const int dist_xy = square_dist( origin.xy(), loc.xy() );
-
-                                if( dist_xy >= min_dist && dist_xy < max_dist ) {
-                                    result.push_back( loc );
-                                }
-                            }
-                        }
-                    }
-                }
+                collect_special_matches_in_om( *this, om, origin, params, special_id,
+                                               min_dist, max_dist, true, result );
             }
 
             if( !result.empty() ) {
@@ -301,19 +322,12 @@ tripoint_abs_omt overmapbuffer::find_existing_globally_unique( const tripoint_ab
 
     // Very long range which will take forever if filled. Max is an arbitrary number.
     const overmap_special_id special_id = params.om_special.value();
-    for( point_abs_om om : closest_points_first( center.xy(), 0, 100 ) ) {
-        if( has( om ) ) {
-            overmap &om_data = get( om );
-            point_abs_omt om_base = coords::project_to<coords::omt>( om );
-
-            for( auto &element : om_data.overmap_special_placements ) {
-                if( element.second == special_id ) {
-                    const tripoint_abs_omt loc = om_base + element.first.raw();
-                    if( is_findable_location( loc, params ) ) {
-                        return loc;
-                    }
-                }
-            }
+    std::vector<tripoint_abs_omt> matches;
+    for( const point_abs_om &om : closest_points_first( center.xy(), 0, 100 ) ) {
+        collect_special_matches_in_om( *this, om, origin, params, special_id, 0, 0, false,
+                                       matches );
+        if( !matches.empty() ) {
+            return matches.front();
         }
     }
 
@@ -337,23 +351,8 @@ std::vector<tripoint_abs_omt> overmapbuffer::find_all( const tripoint_abs_omt &o
         const overmap_special_id special_id = params.om_special.value();
 
         for( const point_abs_om &om : closest_points_first( center.xy(), om_min_range, om_max_range ) ) {
-            if( has( om ) ) {
-                overmap &om_data = get( om );
-                point_abs_omt om_base = coords::project_to<coords::omt>( om );
-
-                for( auto &element : om_data.overmap_special_placements ) {
-                    if( element.second == special_id ) {
-                        const tripoint_abs_omt loc = om_base + element.first.raw();
-                        if( is_findable_location( loc, params ) ) {
-                            const int dist_xy = square_dist( origin.xy(), loc.xy() );
-
-                            if( dist_xy >= min_dist && dist_xy < max_dist ) {
-                                result.push_back( loc );
-                            }
-                        }
-                    }
-                }
-            }
+            collect_special_matches_in_om( *this, om, origin, params, special_id,
+                                           min_dist, max_dist, true, result );
         }
     } else {
         for( const tripoint_abs_omt &loc : closest_points_first( origin, min_dist, max_dist ) ) {
@@ -511,6 +510,18 @@ void overmapbuffer::populate_followers_vec( std::vector<npc *> &followers,
         npc *npc_to_add = npc_to_get.get();
         followers.push_back( npc_to_add );
     }
+}
+
+void overmapbuffer::clear_npcs()
+{
+    for( auto &entry : overmaps ) {
+        for( const auto &survivor : entry.second->npcs ) {
+            ccb::sim::scripting::domain_script_port( world() ).retire_npc_handle_identity( *survivor );
+        }
+        entry.second->npcs.clear();
+    }
+    platform_npc_index_.clear();
+    platform_authoritative_missing_npcs_.clear();
 }
 
 void overmapbuffer::foreach_npc( const std::function<void( npc & )> &callback )

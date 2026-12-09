@@ -19,12 +19,14 @@
 #include "domains/systems/flexbuffer_json.h"
 #include "domains/systems/generic_factory.h"
 #include "sim/scripting/domain_script_port.h"
+#include "domains/map/line.h"
 #include "domains/map/map_iterator.h"
 #include "domains/map/map_scale_constants.h"
 #include "domains/worldgen/mapgen_functions.h"
 #include "domains/systems/math_parser_diag_value.h"
 #include "domains/systems/messages.h"
 #include "domains/missions/mission.h"
+#include "domains/worldgen/north_america_elevation.h"
 #include "domains/npc/npc.h"
 #include "domains/worldgen/omdata.h"
 #include "domains/worldgen/overmap.h"
@@ -35,6 +37,11 @@
 #include "domains/dialogue/talker.h"
 #include "domains/systems/translations.h"
 #include "domains/systems/type_id.h"
+
+namespace
+{
+constexpr int local_mission_range = 20000 / ( 2 * SEEX );
+} // namespace
 
 static tripoint_abs_omt reveal_destination( const std::string &type, const Character &who )
 {
@@ -140,11 +147,74 @@ tripoint_abs_omt mission_util::random_house_in_closest_city( const Character &pl
     cata_assert( wr != nullptr && wr->overmaps() != nullptr );
     overmapbuffer &omb = *wr->overmaps();
     const city_reference cref = omb.closest_city( center );
-    if( !cref ) {
+    if( !cref || rl_dist( player_character.pos_abs_omt(),
+                          project_to<coords::omt>( cref.abs_sm_pos ) ) > local_mission_range ) {
         debugmsg( "could not find closest city" );
         return player_character.pos_abs_omt();
     }
-    return random_house_in_city( cref, omb );
+    const tripoint_abs_omt house = random_house_in_city( cref, omb );
+    return rl_dist( player_character.pos_abs_omt(), house ) <= local_mission_range ?
+           house : project_to<coords::omt>( cref.abs_sm_pos );
+}
+
+static tripoint_abs_omt find_mission_omt_target(
+    overmapbuffer &omb, const tripoint_abs_omt &origin_pos, const omt_find_params &find_params,
+    const bool random )
+{
+    return random ? omb.find_random( origin_pos, find_params ) :
+           omb.find_closest( origin_pos, find_params );
+}
+
+static std::optional<tripoint_abs_omt> find_or_place_atlas_salvage(
+    const ccb::sim::WorldRuntime *const wr, overmapbuffer &omb,
+    const tripoint_abs_omt &origin_pos, const mission_target_params &params,
+    const omt_find_params &find_params, const bool can_create )
+{
+    tripoint_abs_omt target_pos =
+        find_mission_omt_target( omb, origin_pos, find_params, params.random );
+    // Atlas overmaps are expensive to generate. Do not generate surrounding regions
+    // synchronously just to discover that none contains a sufficiently deep lake.
+    if( target_pos.is_invalid() && can_create &&
+        omb.place_special( *find_params.om_special, origin_pos, find_params.search_range ) ) {
+        target_pos = find_mission_omt_target( omb, origin_pos, find_params, params.random );
+    }
+    if( target_pos.is_invalid() ) {
+        if( params.mission_pointer ) {
+            params.mission_pointer->fail();
+        }
+        ccb::sim::messages::push(
+            wr, m_info,
+            _( "No suitable deep-water wreck site could be located in the charted region.  Explore a large lake and ask the representative again." ) );
+        return std::nullopt;
+    }
+    return target_pos;
+}
+
+static tripoint_abs_omt search_nearby_overmaps_for_special(
+    overmapbuffer &omb, const tripoint_abs_omt &origin_pos, const omt_find_params &find_params,
+    const bool random, const bool can_create )
+{
+    const point_abs_om origin_om = project_to<coords::om>( origin_pos.xy() );
+    const int range = find_params.search_range > 0 ? find_params.search_range : OMAPX;
+    const point_abs_om low = project_to<coords::om>( origin_pos.xy() - point( range, range ) );
+    const point_abs_om high = project_to<coords::om>( origin_pos.xy() + point( range, range ) );
+    tripoint_abs_omt target_pos = tripoint_abs_omt::invalid;
+    for( const point_abs_om &p : closest_points_first( origin_om, 0, 1 ) ) {
+        if( p.x() < low.x() || p.x() > high.x() || p.y() < low.y() || p.y() > high.y() ||
+            omb.has( p ) ) {
+            continue;
+        }
+        omb.get( p );
+        target_pos = find_mission_omt_target( omb, origin_pos, find_params, random );
+        if( !target_pos.is_invalid() ) {
+            break;
+        }
+    }
+    if( target_pos.is_invalid() && can_create &&
+        omb.place_special( *find_params.om_special, origin_pos, range ) ) {
+        target_pos = find_mission_omt_target( omb, origin_pos, find_params, random );
+    }
+    return target_pos;
 }
 
 static std::optional<tripoint_abs_omt> find_or_create_om_terrain(
@@ -168,6 +238,9 @@ static std::optional<tripoint_abs_omt> find_or_create_om_terrain(
     find_params.must_see = params.must_see;
     find_params.cant_see = params.cant_see;
     find_params.existing_only = true;
+    if( params.z ) {
+        find_params.min_z = find_params.max_z = origin_pos.z();
+    }
 
     const ccb::sim::WorldRuntime *const wr = d.world() != nullptr ? d.world() :
         ( params.mission_pointer != nullptr && params.mission_pointer->world() != nullptr ?
@@ -175,12 +248,19 @@ static std::optional<tripoint_abs_omt> find_or_create_om_terrain(
           ( params.guy != nullptr ? params.guy->world() : nullptr ) );
     cata_assert( wr != nullptr && wr->overmaps() != nullptr );
     overmapbuffer &omb = *wr->overmaps();
+    bool atlas_salvage = false;
     if( params.overmap_special.has_value() ) {
         const overmap_special_id special_id = static_cast<overmap_special_id>(
                 ( *params.overmap_special ).evaluate( d ) );
         find_params.om_special = special_id;
+        atlas_salvage = north_america::elevation_active( wr ) &&
+                        special_id.str() == "sunken_helicopter";
+        if( atlas_salvage ) {
+            find_params.search_range = std::min( OMAPX,
+                                                 find_params.search_range > 0 ? find_params.search_range : OMAPX );
+        }
 
-        if( omb.contains_unique_special( special_id ) ) {
+        if( !atlas_salvage && omb.contains_unique_special( special_id ) ) {
             target_pos = omb.find_existing_globally_unique( origin_pos, find_params );
             if( target_pos.is_invalid() ) {
                 debugmsg( "Couldn't find placed overmap special %s???", special_id.str() );
@@ -188,61 +268,37 @@ static std::optional<tripoint_abs_omt> find_or_create_om_terrain(
             }
             return target_pos;
         }
+    } else {
+        find_params.search_range = find_params.search_range > 0 ?
+                                   std::min( find_params.search_range, local_mission_range ) :
+                                   local_mission_range;
     }
-    auto get_target_position = [&]() {
-        // Either find a random or closest match, based on the criteria.
-        if( params.random ) {
-            target_pos = omb.find_random( origin_pos, find_params );
-        } else {
-            target_pos = omb.find_closest( origin_pos, find_params );
-        }
 
-        // If we didn't find a match, and we're allowed to create new terrain, and the player didn't
-        // have to see the location beforehand, then we can attempt to create the new terrain.
-        if( target_pos.is_invalid() && params.create_if_necessary &&
-            !params.must_see ) {
-            // If this terrain is part of an overmap special...
-            if( params.overmap_special ) {
-                // ...then attempt to place the whole special.
-                const bool placed = omb.place_special( static_cast<overmap_special_id >(
-                        ( *params.overmap_special ).evaluate( d ) ), origin_pos,
-                                                       params.search_range.evaluate( d ) );
-                // If we succeeded in placing the special, then try and find the particular location
-                // we're interested in.
-                if( placed ) {
-                    find_params.must_see = false;
-                    target_pos = omb.find_closest( origin_pos, find_params );
-                }
-            } else if( params.replaceable_overmap_terrain ) {
-                // This terrain wasn't part of an overmap special, but we do have a replacement
-                // terrain specified. Find a random location of that replacement type.
-                find_params.must_see = false;
-                find_params.types.front().first = ( *params.replaceable_overmap_terrain ).evaluate( d );
-                target_pos = omb.find_random( origin_pos, find_params );
-
-                // We didn't find it, so allow this search to create new overmaps and try again.
-                find_params.existing_only = true;
-                if( target_pos.is_invalid() ) {
-                    target_pos = omb.find_random( origin_pos, find_params );
-                }
-
-                // We found a match, so set this position (which was our replacement terrain)
-                // to our desired mission terrain.
-                if( !target_pos.is_invalid() ) {
-                    omb.ter_set( target_pos, oter_id( params.overmap_terrain.evaluate( d ) ) );
-                }
-            }
-        }
-    };
-
-    // First try to get the position where we only allow existing overmaps.
-    get_target_position();
-
-    if( target_pos.is_invalid() ) {
-        // If it's invalid, then that means we couldn't find it or create it (if allowed) on
-        // our current overmap. We'll now go ahead and try again but allow it to create new overmaps.
+    const bool can_create = params.create_if_necessary && !params.must_see;
+    if( atlas_salvage ) {
+        return find_or_place_atlas_salvage( wr, omb, origin_pos, params, find_params, can_create );
+    }
+    target_pos = find_mission_omt_target( omb, origin_pos, find_params, params.random );
+    if( target_pos.is_invalid() && find_params.om_special && can_create &&
+        omb.place_special( *find_params.om_special, origin_pos, find_params.search_range ) ) {
+        target_pos = omb.contains_unique_special( *find_params.om_special ) ?
+                     omb.find_existing_globally_unique( origin_pos, find_params ) :
+                     find_mission_omt_target( omb, origin_pos, find_params, params.random );
+    }
+    if( target_pos.is_invalid() && find_params.om_special && !params.must_see ) {
+        target_pos = search_nearby_overmaps_for_special(
+                         omb, origin_pos, find_params, params.random, can_create );
+    } else if( target_pos.is_invalid() && !params.must_see ) {
         find_params.existing_only = false;
-        get_target_position();
+        target_pos = find_mission_omt_target( omb, origin_pos, find_params, params.random );
+    }
+    if( target_pos.is_invalid() && !find_params.om_special && can_create &&
+        params.replaceable_overmap_terrain ) {
+        find_params.types.front().first = params.replaceable_overmap_terrain->evaluate( d );
+        target_pos = omb.find_random( origin_pos, find_params );
+        if( !target_pos.is_invalid() ) {
+            omb.ter_set( target_pos, oter_id( params.overmap_terrain.evaluate( d ) ) );
+        }
     }
 
     // If we got here and this is still invalid, it means that we couldn't find it nor create it
@@ -294,6 +350,10 @@ std::optional<tripoint_abs_omt> mission_util::assign_mission_target(
     if( target_pos ) {
         if( params.offset ) {
             *target_pos += *params.offset;
+        }
+        if( !params.overmap_special && !params.target_var &&
+            rl_dist( origin_pos, *target_pos ) > local_mission_range ) {
+            return std::nullopt;
         }
 
         // If we specified a reveal radius, then go ahead and reveal around our found position.
@@ -506,17 +566,22 @@ bool mission_util::set_update_mapgen( const JsonObject &jo,
             overmapbuffer &omb = *wr->overmaps();
             tripoint_abs_omt origin = miss->has_target() ? miss->get_target() : who.pos_abs_omt();
             origin.z() = 0;
-            const tripoint_abs_omt update_pos3 = omb.find_closest( origin, om_terrain, 0, false );
+            tripoint_abs_omt update_pos3 =
+                omb.find_closest( origin, om_terrain, local_mission_range, false );
+            if( !update_pos3.is_invalid() && rl_dist( origin, update_pos3 ) > local_mission_range ) {
+                update_pos3 = tripoint_abs_omt::invalid;
+            }
             if( !update_pos3.is_invalid() ) {
                 omb.reveal( update_pos3, 1 );
+                update_map( update_pos3, miss );
             }
-            update_map( update_pos3, miss );
         };
         funcs.emplace_back( std::move( mission_func ) );
     } else {
         auto mission_func = [update_map = std::move( update_map )]( mission * miss, Character & ) {
-            tripoint_abs_omt update_pos3 = miss->get_target();
-            update_map( update_pos3, miss );
+            if( miss->has_target() ) {
+                update_map( miss->get_target(), miss );
+            }
         };
         funcs.emplace_back( std::move( mission_func ) );
     }

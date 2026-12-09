@@ -185,7 +185,7 @@ end
 do
     -- One specific set of clothing found in a man's dresser. Should not contain more than one shirt, more than one pants, etc. All of these should be wearable at once without anything being too strange.
     -- This is largely a copy of SUS_dresser_mens with the counts removed and inline distributions to make sure we only get one of each main clothing.
-    local group = content.ItemGroup { id = "SUS_dresser_mens_single_outfit", kind = "collection", container = "outfit_storage" }
+    local group = content.ItemGroup { id = "SUS_dresser_mens_single_outfit", kind = "collection", container = "outfit_storage", overflow = "spill" }
     group:entry {
         distribution = {
             { group = "accesories_personal_unisex", probability = 50 },
@@ -258,7 +258,7 @@ end
 do
     -- One specific set of clothing found in a woman's dresser. Should not contain more than one shirt, more than one pants, etc. All of these should be wearable at once without anything being too strange.
     -- This is largely a copy of SUS_dresser_womens with the counts removed and inline distributions to make sure we only get one of each main clothing.
-    local group = content.ItemGroup { id = "SUS_dresser_womens_single_outfit", kind = "collection", container = "outfit_storage" }
+    local group = content.ItemGroup { id = "SUS_dresser_womens_single_outfit", kind = "collection", container = "outfit_storage", overflow = "spill" }
     group:entry {
         distribution = {
             { group = "accesories_personal_unisex", probability = 30 },

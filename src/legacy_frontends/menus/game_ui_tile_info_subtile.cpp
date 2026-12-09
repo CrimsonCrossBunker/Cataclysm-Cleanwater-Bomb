@@ -1,5 +1,7 @@
 #include "legacy_frontends/menus/game_tile_info_ui.h"
 
+#include <cmath>
+#include <cstdlib>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -26,6 +28,7 @@
 #include "domains/systems/translations.h"
 #include "domains/vehicles/vehicle.h"
 #include "domains/vehicles/vpart_position.h"
+#include "domains/worldgen/north_america_elevation.h"
 #include "domains/worldgen/omdata.h"
 #include "game.h"
 #include "legacy_frontends/curses/cursesdef.h"
@@ -267,3 +270,30 @@ void game::draw_look_around_cursor( const tripoint_bub_ms &lp, const visibility_
     const tripoint_rel_ms screen_pos = point_rel_ms( POSX, POSY ) + lp - view_center;
     mvwputch( w_ter, screen_pos.xy().raw(), visibility_indicator_color, visibility_indicator );
 }
+
+namespace ccb::internal::game_split
+{
+
+void apply_slope_glyph( const map &here, const tripoint_bub_ms &p, int &sym )
+{
+    if( sym != '.' || !north_america::elevation_active( here.world() ) ) {
+        return;
+    }
+    const point slope = north_america::surface_slope( here, p );
+    if( std::hypot( slope.x, slope.y ) < 12 ) {
+        return;
+    }
+    const int east = std::abs( slope.x );
+    const int south = std::abs( slope.y );
+    if( east > 2 * south ) {
+        sym = slope.x > 0 ? 0x2192 : 0x2190;
+    } else if( south > 2 * east ) {
+        sym = slope.y > 0 ? 0x2193 : 0x2191;
+    } else if( slope.y > 0 ) {
+        sym = slope.x > 0 ? 0x2198 : 0x2199;
+    } else {
+        sym = slope.x > 0 ? 0x2197 : 0x2196;
+    }
+}
+
+} // namespace ccb::internal::game_split

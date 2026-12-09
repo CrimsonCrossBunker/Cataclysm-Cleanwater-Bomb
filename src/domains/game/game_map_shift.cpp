@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <exception>
 #include <functional>
 #include <map>
 #include <memory>
@@ -190,8 +191,18 @@ bool prepare_source_dimension_for_shift( ccb::sim::WorldRuntime &wr,
     if( !save_maps( wr ) || !save_dimension_data( wr ) ) {
         return false;
     }
-    ccb::domains::character::save_map_memory( player );
-    for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT; z++ ) {
+    bool saved_memory = false;
+    try {
+        saved_memory = ccb::domains::character::save_map_memory( player );
+    } catch( const std::exception &err ) {
+        debugmsg( "Failed to save map memory before dimension travel: %s", err.what() );
+    }
+    if( !saved_memory ) {
+        wr.transient_state().save_loading_failed = true;
+        ccb::internal::game_split::sim_world_ref( wr ).uquit = QUIT_NOSAVED;
+        return false;
+    }
+    for( int z = here.min_z(); z <= here.max_z(); z++ ) {
         ccb::domains::maps::clear_vehicle_list( here, z );
     }
     ccb::domains::maps::rebuild_vehicle_level_caches( here );
@@ -243,7 +254,11 @@ bool travel_to_dimension( ccb::sim::WorldRuntime &wr, dimension_id dimension_des
     // Clear the previous dimension before loading the destination's global state.
     omb.clear();
     // Load in data specific to the dimension (like weather)
-    load_dimension_data( wr );
+    load_dimension_data( wr, true );
+    if( wr.transient_state().save_loading_failed ) {
+        sw.uquit = QUIT_NOSAVED;
+        return false;
+    }
 
     // Clear the immediate game area around the player
     wr.submaps()->clear();
@@ -271,7 +286,7 @@ bool travel_to_dimension( ccb::sim::WorldRuntime &wr, dimension_id dimension_des
     }
     // Without this vehicles only load in after walking around a bit
     ccb::domains::maps::reset_vehicles_sm_pos( here );
-    if( here.veh_at( player.pos_bub() ) ) {
+    if( here.veh_at( player.pos_bub() ).part_with_feature( VPFLAG_BOARDABLE, true ) ) {
         ccb::domains::maps::board_vehicle( here,  player.pos_bub(), &player );
         player.body_state().controlling_vehicle = controlling_vehicle;
     }
@@ -308,9 +323,9 @@ bool vertical_shift( ccb::sim::WorldRuntime &wr, const int z_after )
     ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
     map &here = wr.current_map();
 
-    if( z_after < -OVERMAP_DEPTH || z_after > OVERMAP_HEIGHT ) {
+    if( !here.inbounds_z( z_after ) ) {
         debugmsg( "Tried to get z-level %d outside allowed range of %d-%d",
-                  z_after, -OVERMAP_DEPTH, OVERMAP_HEIGHT );
+                  z_after, here.min_z(), here.max_z() );
         return false;
     }
 
@@ -417,8 +432,8 @@ static void prefetch_leading_edge( const map &here, mapbuffer &mb, const point_r
     // real edge immediately. Cost: a z-change (stairs) gets no prefetch, but that
     // is rare and one level at a time. Widen this if vertical travel needs it.
     constexpr int Z_RADIUS = 0;
-    const int z_lo = std::max( -OVERMAP_DEPTH, player_z - Z_RADIUS );
-    const int z_hi = std::min( OVERMAP_HEIGHT, player_z + Z_RADIUS );
+    const int z_lo = std::max( here.min_z(), player_z - Z_RADIUS );
+    const int z_hi = std::min( here.max_z(), player_z + Z_RADIUS );
 
     // Free any previously buffered quads the player has now moved away from, so a
     // turn or reversal doesn't leave a stale frontier pinned in memory and the
@@ -479,6 +494,29 @@ static void prefetch_leading_edge( const map &here, mapbuffer &mb, const point_r
 namespace ccb::domains::game
 {
 
+static void shift_map_submaps( ccb::sim::WorldRuntime &wr, map &here,
+                               const ccb::sim::session::IMpSessionHooks *const hooks,
+                               const point_rel_sm &shift )
+{
+    if( hooks != nullptr ) {
+        hooks->shift_map_with_regions( wr, here, shift.x(), shift.y() );
+    } else {
+        // NOLINTNEXTLINE(cata-use-named-point-constants)
+        const inclusive_rectangle<point_rel_sm> size_1( {-1, -1}, { 1, 1 } );
+        point_rel_sm remaining_shift = shift;
+        while( remaining_shift != point_rel_sm::zero ) {
+            const point_rel_sm this_shift = clamp( remaining_shift, size_1 );
+            here.shift( this_shift, nullptr );
+            remaining_shift -= this_shift;
+        }
+    }
+    // Asynchronously prefetch the submaps just beyond the leading edge of the
+    // reality bubble in the direction we're moving, so a subsequent shift can
+    // skip the synchronous disk read. Only already-existing chunks are queued;
+    // missing terrain is still generated on the main thread when reached.
+    prefetch_leading_edge( here, *wr.submaps(), shift, wr.options() );
+}
+
 point_rel_sm update_map( ccb::sim::WorldRuntime &wr, int &x, int &y, bool z_level_changed )
 {
     ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
@@ -518,24 +556,7 @@ point_rel_sm update_map( ccb::sim::WorldRuntime &wr, int &x, int &y, bool z_leve
     // this handles loading/unloading submaps that have scrolled on or off the viewport
     const ccb::sim::session::IMpSessionHooks *const hooks = wr.mp_hooks();
     const bool has_regions = hooks != nullptr && hooks->has_regions( wr ) && here.is_reality_bubble();
-    if( hooks != nullptr ) {
-        hooks->shift_map_with_regions( wr, here, shift.x(), shift.y() );
-    } else {
-        // NOLINTNEXTLINE(cata-use-named-point-constants)
-        const inclusive_rectangle<point_rel_sm> size_1( {-1, -1}, { 1, 1 } );
-        point_rel_sm remaining_shift = shift;
-        while( remaining_shift != point_rel_sm::zero ) {
-            const point_rel_sm this_shift = clamp( remaining_shift, size_1 );
-            here.shift( this_shift, nullptr );
-            remaining_shift -= this_shift;
-        }
-    }
-
-    // Asynchronously prefetch the submaps just beyond the leading edge of the
-    // reality bubble in the direction we're moving, so a subsequent shift can
-    // skip the synchronous disk read. Only already-existing chunks are queued;
-    // missing terrain is still generated on the main thread when reached.
-    prefetch_leading_edge( here, *wr.submaps(), shift, wr.options() );
+    shift_map_submaps( wr, here, hooks, shift );
 
     // Shift monsters
     shift_monsters( wr, { shift, 0 } );
@@ -584,7 +605,7 @@ point_rel_sm update_map( ccb::sim::WorldRuntime &wr, int &x, int &y, bool z_leve
     load_npcs( wr );
 
     // Make sure map cache is consistent since it may have shifted.
-    for( int zlev = -OVERMAP_DEPTH; zlev <= OVERMAP_HEIGHT; ++zlev ) {
+    for( int zlev = here.min_z(); zlev <= here.max_z(); ++zlev ) {
         here.invalidate_map_cache( zlev );
     }
     ccb::domains::maps::build_map_cache( here,  here.get_abs_sub().z() );

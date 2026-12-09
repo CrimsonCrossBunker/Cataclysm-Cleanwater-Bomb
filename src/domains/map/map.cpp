@@ -11,7 +11,7 @@ ccb::sim::WorldRuntime *ccb::sim::map_world( const map &m ) noexcept
 // a check to see if the lower floor needs to be rendered in tiles
 bool ccb::domains::maps::dont_draw_lower_floor( const map &map_self,  const tripoint_bub_ms &p )
 {
-    if( !map_self.supports_zlevels() || p.z() <= -OVERMAP_DEPTH ) {
+    if( !map_self.supports_zlevels() || p.z() <= map_self.min_z() ) {
         return true;
     } else if( !map_self.inbounds( p ) ) {
         return false;

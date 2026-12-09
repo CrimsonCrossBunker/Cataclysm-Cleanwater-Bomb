@@ -7,6 +7,7 @@
 #include "domains/worldgen/overmap.h" // IWYU pragma: export
 #include "domains/worldgen/north_america.h" // IWYU pragma: export
 #include "domains/worldgen/north_america_ecology.h" // IWYU pragma: export
+#include "domains/worldgen/north_america_elevation.h" // IWYU pragma: export
 #include "domains/worldgen/north_america_transport.h" // IWYU pragma: export
 
 #include "domains/camp/basecamp.h" // IWYU pragma: export

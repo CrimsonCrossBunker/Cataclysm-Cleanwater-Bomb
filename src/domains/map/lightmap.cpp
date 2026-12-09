@@ -395,9 +395,9 @@ void propagate_sunlight_cell( level_cache &map_cache, const level_cache &prev_ma
 // Once this is complete, additional operations add more dynamic lighting.
 void ccb::domains::maps::build_sunlight_cache( map &map_self,  int pzlev )
 {
-    const int zlev_min = -OVERMAP_DEPTH;
+    const int zlev_min = map_self.min_z();
     const int zlev_max = clamp( ccb::domains::maps::calc_max_populated_zlev( map_self ) + 1,
-                                std::min( pzlev + 1, OVERMAP_HEIGHT ), OVERMAP_HEIGHT );
+                                std::min( pzlev + 1, map_self.max_z() ), map_self.max_z() );
 
     bool fully_outside = true;
     bool fully_inside = false;

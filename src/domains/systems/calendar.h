@@ -433,36 +433,7 @@ time_duration range( const ccb::sim::WorldRuntime *world, time_duration lo, time
 bool ratio( const ccb::sim::WorldRuntime *world, const time_duration &a, const time_duration &b );
 } // namespace ccb::sim::random
 
-/**
- * Convert the given number into a duration by calling the matching
- * `time_duration::from_*` function.
- */
-/**@{*/
-constexpr time_duration operator""_turns( const unsigned long long int v )
-{
-    return time_duration::from_turns( v );
-}
-constexpr time_duration operator""_seconds( const unsigned long long int v )
-{
-    return time_duration::from_seconds( v );
-}
-constexpr time_duration operator""_minutes( const unsigned long long int v )
-{
-    return time_duration::from_minutes( v );
-}
-constexpr time_duration operator""_hours( const unsigned long long int v )
-{
-    return time_duration::from_hours( v );
-}
-constexpr time_duration operator""_days( const unsigned long long int v )
-{
-    return time_duration::from_days( v );
-}
-constexpr time_duration operator""_weeks( const unsigned long long int v )
-{
-    return time_duration::from_weeks( v );
-}
-/**@}*/
+/** Time unit literal operators live in calendar_hdr_queries.h (included below). */
 
 /**
  * A point in the game time. Use `calendar::turn` to get the current point.
@@ -586,20 +557,6 @@ constexpr time_point turn_zero = time_point::from_turn( 0 );
  * Largest possible time point. About 69 years after turn_zero
  */
 constexpr time_point turn_max = time_point::from_turn( INT_MAX );
-
-/** Current simulation time of an explicit turn clock / world runtime. */
-time_point now( const ccb::sim::TurnClock &clock ) noexcept;
-time_point now( const ccb::sim::WorldRuntime &rt ) noexcept;
-time_point now( const ccb::sim::WorldRuntime *rt ) noexcept;
-void set_now( ccb::sim::TurnClock &clock, const time_point &tp ) noexcept;
-void set_now( ccb::sim::WorldRuntime &rt, const time_point &tp ) noexcept;
-void advance( ccb::sim::WorldRuntime &rt, const time_duration &delta ) noexcept;
-
-/** Rate-limiting predicates against an explicit time source. */
-bool once_every( const time_point &current, const time_duration &event_frequency );
-bool once_every( const ccb::sim::TurnClock &clock, const time_duration &event_frequency );
-bool once_every( const ccb::sim::WorldRuntime &rt, const time_duration &event_frequency );
-bool once_every( const ccb::sim::WorldRuntime *rt, const time_duration &event_frequency );
 
 } // namespace calendar
 

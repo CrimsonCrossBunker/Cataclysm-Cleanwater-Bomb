@@ -34,8 +34,8 @@ end
 
 do
     local group = content.ItemGroup { id = "regional_service_kit_rifle-CA", kind = "collection" }
-    group:item("modular_m16_auto_rifle")
-    group:item("stanag30")
+    group:item("c7a2", 100)
+    group:item("stanag30", 100)
     content.add(group)
 end
 
@@ -48,8 +48,8 @@ end
 
 do
     local group = content.ItemGroup { id = "regional_service_kit_secondary-CA", kind = "collection" }
-    group:group("modular_m4a1")
-    group:item("stanag30")
+    group:item("c8a3", 100)
+    group:item("stanag30", 100)
     content.add(group)
 end
 
@@ -62,8 +62,8 @@ end
 
 do
     local group = content.ItemGroup { id = "regional_service_kit_support-CA", kind = "collection" }
-    group:item("m249")
-    group:item("belt223")
+    group:item("c9a2", 100)
+    group:item("belt223", 100)
     content.add(group)
 end
 
@@ -76,8 +76,8 @@ end
 
 do
     local group = content.ItemGroup { id = "regional_service_kit_medium_support-CA", kind = "collection" }
-    group:item("m240")
-    group:item("belt308")
+    group:item("c6a1", 100)
+    group:item("belt308", 100)
     content.add(group)
 end
 
@@ -104,8 +104,9 @@ end
 
 do
     local group = content.ItemGroup { id = "regional_patrol_kit-CA", kind = "collection" }
-    group:group("regional_service_kit_rifle-CA")
-    group:group("ammo_can_223_any_full")
+    group:item("c8a3", 100)
+    group:item("stanag30", 100)
+    group:group("ammo_can_223_any_full", 100)
     content.add(group)
 end
 
@@ -205,14 +206,14 @@ end
 
 do
     local group = content.ItemGroup { id = "military_grenadier_assault_rifles-CA", kind = "distribution" }
-    group:entry { item = "modular_m16_auto_rifle", charges = { 0, 8 } }
+    group:entry { item = "c7a2", charges = { 0, 8 }, probability = 100 }
     content.add(group)
 end
 
 do
     local group = content.ItemGroup { id = "military_standard_lmgs-CA", kind = "distribution" }
-    group:entry { item = "m249", charges = { 0, 8 } }
-    group:entry { item = "m240", charges = { 0, 8 } }
+    group:entry { item = "c9a2", charges = { 0, 8 }, probability = 100 }
+    group:entry { item = "c6a1", charges = { 0, 8 }, probability = 100 }
     content.add(group)
 end
 
@@ -328,8 +329,8 @@ end
 
 do
     local group = content.ItemGroup { id = "regional_service_kit_rifle-MX", kind = "collection" }
-    group:item("bren2_556")
-    group:item("stanag30")
+    group:item("fx05", 100)
+    group:item("stanag30", 100)
     content.add(group)
 end
 
@@ -384,8 +385,9 @@ end
 
 do
     local group = content.ItemGroup { id = "regional_patrol_kit-MX", kind = "collection" }
-    group:group("regional_service_kit_rifle-MX")
-    group:group("ammo_can_223_any_full")
+    group:item("fx05_patrol", 100)
+    group:item("stanag30", 100)
+    group:group("ammo_can_223_any_full", 100)
     content.add(group)
 end
 
@@ -444,20 +446,20 @@ end
 
 do
     local group = content.ItemGroup { id = "longguns_cop-MX", kind = "distribution" }
-    group:entry { item = "bren2_556", charges = { 0, 15 }, damage = { 0, 3 } }
+    group:entry { item = "fx05_patrol", charges = { 0, 15 }, damage = { 0, 3 }, probability = 100 }
     content.add(group)
 end
 
 do
     local group = content.ItemGroup { id = "longguns_cop_loaded-MX", kind = "distribution" }
-    group:entry { item = "bren2_556", charges = { 0, 15 }, damage = { 0, 3 } }
+    group:entry { item = "fx05_patrol", charges = { 0, 15 }, damage = { 0, 3 }, probability = 100 }
     content.add(group)
 end
 
 do
     local group = content.ItemGroup { id = "longguns_cop_in_field-MX", kind = "collection" }
-    group:entry { item = "bren2_556", charges = { 0, 15 }, damage = { 0, 3 } }
-    group:group("field_ar15_223")
+    group:entry { item = "fx05_patrol", charges = { 0, 15 }, damage = { 0, 3 }, probability = 100 }
+    group:group("field_ar15_223", 100)
     content.add(group)
 end
 
@@ -504,14 +506,14 @@ end
 
 do
     local group = content.ItemGroup { id = "military_standard_assault_rifles-MX", kind = "distribution" }
-    group:entry { item = "bren2_556", charges = { 0, 8 }, probability = 85 }
+    group:entry { item = "fx05", charges = { 0, 8 }, probability = 85 }
     group:entry { item = "hk_g3", charges = { 0, 8 }, probability = 15 }
     content.add(group)
 end
 
 do
     local group = content.ItemGroup { id = "military_grenadier_assault_rifles-MX", kind = "distribution" }
-    group:entry { item = "bren2_556", charges = { 0, 8 } }
+    group:entry { item = "fx05", charges = { 0, 8 }, probability = 100 }
     content.add(group)
 end
 
@@ -535,7 +537,7 @@ end
 
 do
     local group = content.ItemGroup { id = "guns_rifle_milspec-MX", kind = "distribution" }
-    group:entry { item = "bren2_556", charges = { 0, 8 }, probability = 85 }
+    group:entry { item = "fx05", charges = { 0, 8 }, probability = 85 }
     group:entry { item = "hk_g3", charges = { 0, 8 }, probability = 15 }
     group:item("steyr_scout", 5)
     content.add(group)
@@ -611,7 +613,7 @@ end
 
 do
     local group = content.ItemGroup { id = "regional_military_surplus_firearms-MX", kind = "distribution" }
-    group:entry { item = "bren2_556", charges = { 0, 8 }, probability = 85 }
+    group:entry { item = "fx05", charges = { 0, 8 }, probability = 85 }
     group:entry { item = "hk_g3", charges = { 0, 8 }, probability = 15 }
     group:item("steyr_scout", 5)
     group:item("m9", 30)
@@ -630,42 +632,42 @@ end
 
 do
     local group = content.ItemGroup { id = "longguns_cop-CA", kind = "distribution" }
-    group:entry { group = "modular_m4a1", charges = { 0, 15 }, damage = { 0, 3 } }
+    group:entry { item = "c8a3", charges = { 0, 15 }, damage = { 0, 3 }, probability = 100 }
     content.add(group)
 end
 
 do
     local group = content.ItemGroup { id = "longguns_cop_loaded-CA", kind = "distribution" }
-    group:entry { group = "modular_m4a1", charges = { 0, 15 }, damage = { 0, 3 } }
+    group:entry { item = "c8a3", charges = { 0, 15 }, damage = { 0, 3 }, probability = 100 }
     content.add(group)
 end
 
 do
     local group = content.ItemGroup { id = "longguns_cop_in_field-CA", kind = "collection" }
-    group:entry { group = "modular_m4a1", charges = { 0, 15 }, damage = { 0, 3 } }
-    group:group("field_ar15_223")
+    group:entry { item = "c8a3", charges = { 0, 15 }, damage = { 0, 3 }, probability = 100 }
+    group:group("field_ar15_223", 100)
     content.add(group)
 end
 
 do
     local group = content.ItemGroup { id = "military_standard_assault_rifles-CA", kind = "distribution" }
-    group:entry { item = "modular_m16_auto_rifle", charges = { 0, 8 }, probability = 85 }
-    group:entry { group = "modular_m4a1", charges = { 0, 8 }, probability = 15 }
+    group:entry { item = "c7a2", charges = { 0, 8 }, probability = 85 }
+    group:entry { item = "c8a3", charges = { 0, 8 }, probability = 15 }
     content.add(group)
 end
 
 do
     local group = content.ItemGroup { id = "guns_rifle_milspec-CA", kind = "distribution" }
-    group:entry { item = "modular_m16_auto_rifle", charges = { 0, 8 }, probability = 85 }
-    group:entry { group = "modular_m4a1", charges = { 0, 8 }, probability = 15 }
+    group:entry { item = "c7a2", charges = { 0, 8 }, probability = 85 }
+    group:entry { item = "c8a3", charges = { 0, 8 }, probability = 15 }
     group:item("steyr_scout", 5)
     content.add(group)
 end
 
 do
     local group = content.ItemGroup { id = "regional_military_surplus_firearms-CA", kind = "distribution" }
-    group:entry { item = "modular_m16_auto_rifle", charges = { 0, 8 }, probability = 85 }
-    group:entry { group = "modular_m4a1", charges = { 0, 8 }, probability = 15 }
+    group:entry { item = "c7a2", charges = { 0, 8 }, probability = 85 }
+    group:entry { item = "c8a3", charges = { 0, 8 }, probability = 15 }
     group:item("steyr_scout", 5)
     group:item("m17", 30)
     content.add(group)

@@ -315,34 +315,61 @@ bool try_merge_overlapping_wreck( map &map_self, vehicle &first_veh, vehicle &ve
                       to_degrees( veh_to_add.turn_dir ),
                       map_self.get_bub( map_pos ).to_string() );
         }
-        did_merge = true;
-        const point_rel_ms target_point = first_veh_parts.front()->mount;
-        const point_rel_ms source_point = parts_to_move.front()->mount;
+        const tripoint_rel_ms target_point = first_veh_parts.front()->mount_pos3();
+        std::vector<tripoint_rel_ms> source_points;
         for( const vehicle_part *vp : parts_to_move ) {
+            if( vp->removed || vp->is_fake ) {
+                continue;
+            }
+            const tripoint_rel_ms src_pt = vp->mount_pos3();
+            if( std::find( source_points.begin(), source_points.end(), src_pt ) ==
+                source_points.end() ) {
+                source_points.push_back( src_pt );
+            }
             const vpart_info &vpi = vp->info();
-            const ret_val<void> valid_mount = ccb::domains::vehicles::topology::can_mount( first_veh, target_point, vpi );
+            const ret_val<void> valid_mount =
+                ccb::domains::vehicles::topology::can_mount( first_veh, target_point, vpi );
             if( valid_mount.success() ) {
-                ccb::domains::vehicles::topology::install_part( first_veh, map_self, target_point, vehicle_part( *vp ) );
+                ccb::domains::vehicles::topology::install_part(
+                    first_veh, map_self, target_point, vehicle_part( *vp ) );
             }
         }
         if( !handler_ptr && ( map_self.world() == nullptr || !map_self.is_reality_bubble() ) ) {
             handler_ptr = std::make_unique<MapgenRemovePartHandler>( map_self );
         }
-        std::vector<int> parts_in_square = veh_to_add.parts_at_relative( source_point, true );
         std::set<int> parts_to_check;
-        for( int index = parts_in_square.size() - 1; index >= 0; index-- ) {
-            vehicle_part &vp = veh_to_add.part( parts_in_square[index] );
+        for( const tripoint_rel_ms &source_point : source_points ) {
+            for( const int idx : veh_to_add.parts_at_relative( source_point, true ) ) {
+                parts_to_check.insert( idx );
+            }
+        }
+        for( std::set<int>::const_reverse_iterator it = parts_to_check.rbegin();
+             it != parts_to_check.rend(); ++it ) {
+            vehicle_part &vp = veh_to_add.part( *it );
             if( handler_ptr ) {
                 ccb::domains::vehicles::topology::remove_part( veh_to_add, vp, *handler_ptr );
             } else {
                 DefaultRemovePartHandler default_handler( map_self );
                 ccb::domains::vehicles::topology::remove_part( veh_to_add, vp, default_handler );
             }
-            parts_to_check.insert( parts_in_square[index] );
         }
-        ccb::domains::vehicles::topology::find_and_split_vehicles( veh_to_add, map_self, parts_to_check );
+        if( !parts_to_check.empty() ) {
+            did_merge = true;
+            ccb::domains::vehicles::topology::find_and_split_vehicles(
+                veh_to_add, map_self, parts_to_check );
+        }
     }
     return did_merge;
+}
+
+int total_veh_parts( const vehicle &veh )
+{
+    int count = 0;
+    for( const vpart_reference &vpr : veh.get_all_parts() ) {
+        ( void )vpr;
+        ++count;
+    }
+    return count;
 }
 } // namespace
 
@@ -550,8 +577,13 @@ std::unique_ptr<vehicle> ccb::domains::maps::add_vehicle_to_map( map &map_self,
                 return nullptr;
             }
 
+            const int parts_before_merge = total_veh_parts( *veh_to_add );
             if( try_merge_overlapping_wreck( map_self, *first_veh, *veh_to_add ) ) {
                 ccb::domains::vehicles::collision::smash( *(first_veh),  map_self );
+                const int parts_after_merge = total_veh_parts( *veh_to_add );
+                if( parts_after_merge == 0 || parts_after_merge >= parts_before_merge ) {
+                    return nullptr;
+                }
                 std::unique_ptr<vehicle> new_veh = ccb::domains::maps::add_vehicle_to_map( map_self,  std::move( veh_to_add ), true );
                 if( new_veh != nullptr ) {
                     ccb::domains::vehicles::collision::smash( *(new_veh),  map_self );

@@ -45,6 +45,7 @@
 #include "domains/systems/event_bus.h"
 #include "domains/npc/faction.h"
 #include "domains/crafting/farming.h"
+#include "domains/worldgen/plant_climate.h"
 #include "domains/crafting/fermentation_vessel.h"
 #include "domains/map/finite_water.h"
 #include "domains/crafting/fireplace.h"
@@ -284,7 +285,8 @@ void iexamine::dirtmound( Character &you, const tripoint_bub_ms &examp )
  * @ref islot_seed::byproducts) are included.
  */
 std::list<item> iexamine::get_harvest_items( const itype &type, const int plant_count,
-        const int seed_count, const bool byproducts, const time_point &now )
+        const int seed_count, const bool byproducts, const time_point &now,
+        const itype_id &fruit )
 {
     std::list<item> result;
     if( !type.seed ) {
@@ -306,7 +308,7 @@ std::list<item> iexamine::get_harvest_items( const itype &type, const int plant_
         add( seed_type, seed_count );
     }
 
-    add( seed_data.fruit_id, plant_count );
+    add( fruit.is_null() ? seed_data.fruit_id : fruit, plant_count );
 
     if( byproducts ) {
         for( const itype_id &b : seed_data.byproducts ) {
@@ -316,6 +318,81 @@ std::list<item> iexamine::get_harvest_items( const itype &type, const int plant_
 
     return result;
 }
+
+namespace
+{
+const furn_str_id furn_plant_seed( "f_plant_seed" );
+
+bool clear_crop_and_release_relay( map &here, const tripoint_bub_ms &p, const furn_str_id &base )
+{
+    item *relay = relay_crop_at( here, p );
+    if( !relay ) {
+        here.i_clear( p );
+        here.furn_set( p, base );
+        return false;
+    }
+    const item *previous = iexamine::get_seed_at( here, p );
+    const double moisture = previous ? previous->get_var( "crop_soil_moisture_mm", 0.0 ) : 0.0;
+    map_stack items = here.i_at( p );
+    for( auto iter = items.begin(); iter != items.end(); ) {
+        if( &*iter == relay ) {
+            ++iter;
+        } else {
+            iter = here.i_rem( p, iter );
+        }
+    }
+    here.furn_set( p, furn_plant_seed );
+    release_relay_crop( here, p, *relay, moisture );
+    return true;
+}
+
+void harvest_fungal_crop( Character &you, map &here, const tripoint_bub_ms &examp,
+                          const tripoint_abs_ms &plot, const itype_id &seed_type,
+                          const furn_str_id &furniture, const character_action_guard &lifetime,
+                          const safe_reference<map> &context )
+{
+    const bool marloss = seed_type == itype_marloss_seed;
+    const std::string name = here.furnname( examp );
+    // Claim the crop before either global events or spore effects run scripts.
+    here.i_clear( examp );
+    here.furn_set( examp, furn_str_id::NULL_ID() );
+    you.mod_moves( -to_moves<int>( 1_seconds ) * 0.5 );
+    you.add_msg_if_player( _( "The %s crumbles into spores!" ), name );
+    if( you.world() != nullptr && you.world()->events() != nullptr ) {
+        you.world()->events()->send<event_type::character_harvests_plant>(
+            you.getID(), plot.raw(), seed_type, furniture, 0, 0 );
+    }
+    if( !lifetime || !context ) {
+        return;
+    }
+    fungal_effects().create_spores( here, examp, &you );
+    if( !marloss || !lifetime || !context || iexamine::get_seed_at( here, examp ) ||
+        here.has_furn( examp ) ) {
+        return;
+    }
+    if( you.has_trait( trait_M_DEPENDENT ) && ( you.get_kcal_percent() < 0.8f ||
+            you.get_thirst() > 300 ) ) {
+        here.ter_set( examp, ter_t_marloss );
+        you.add_msg_if_player( m_info,
+                               _( "We have altered this unit's configuration to extract and provide local nutriment.  The Mycus provides." ) );
+    } else if( you.has_trait( trait_M_DEFENDER ) || ( ( you.has_trait( trait_M_SPORES ) ||
+               you.has_trait( trait_M_FERTILE ) ) && ccb::sim::random::chance( you.world(), 2 ) ) ) {
+        if( you.world() != nullptr ) {
+            ccb::domains::game::place_critter_at( *you.world(), mon_fungal_blossom, examp );
+        }
+        if( lifetime && context ) {
+            you.add_msg_if_player( m_info,
+                                   _( "The seed blooms forth!  We have brought true beauty to this world." ) );
+        }
+    } else if( you.has_trait( trait_THRESH_MYCUS ) || ccb::sim::random::chance( you.world(), 4 ) ) {
+        here.furn_set( examp, furn_f_flower_marloss );
+        you.add_msg_if_player( m_info, _( "The seed blossoms rather rapidly…" ) );
+    } else {
+        here.furn_set( examp, furn_f_flower_fungal );
+        you.add_msg_if_player( m_info, _( "The seed blossoms into a flower-looking fungus." ) );
+    }
+}
+} // namespace
 
 namespace ccb::internal::iexamine_split
 {
@@ -353,13 +430,13 @@ void iexamine::clear_overgrown( Character &you, const tripoint_bub_ms &examp )
         return;
     }
     const furn_str_id base = here.furn( examp )->plant->base;
-    here.i_clear( examp );
-    here.furn_set( examp, base );
+    const bool relayed = clear_crop_and_release_relay( here, examp, base );
     player_activity act( ACT_HARVEST, to_moves<int>( 60_seconds ) );
     act.set_execution( activity_execution::authoritative );
     you.assign_activity( act );
     if( lifetime && context ) {
-        you.add_msg_if_player( m_neutral,
+        you.add_msg_if_player( m_neutral, relayed ?
+                               _( "You clear the dead wheat and leave the corn growing." ) :
                                _( "You pull up what's left of the planted crop and trample the rest." ) );
     }
 }
@@ -389,10 +466,12 @@ void iexamine::harvest_plant_ex( Character &you, const tripoint_bub_ms &examp )
     }
 }
 
-void iexamine::harvest_plant( Character &you, const tripoint_bub_ms &examp, bool from_activity )
+void iexamine::harvest_plant( Character &you, const tripoint_bub_ms &examp, bool from_activity,
+                              bool edamame )
 {
     map &here = target_map( you );
-    if( !reachable_crop( you, here, examp ) || !here.furn( examp )->plant ) {
+    if( !reachable_crop( you, here, examp ) || !here.furn( examp )->plant ||
+        ( edamame && !can_harvest_edamame( here, examp ) ) ) {
         return;
     }
     item *seed = get_seed_at( here, examp );
@@ -407,46 +486,7 @@ void iexamine::harvest_plant( Character &you, const tripoint_bub_ms &examp, bool
     const itype_id seed_type = seed_snapshot.typeId();
     const furn_str_id furniture = here.furn( examp ).id();
     if( seed_type == itype_fungal_seeds || seed_type == itype_marloss_seed ) {
-        const bool marloss = seed_type == itype_marloss_seed;
-        const std::string name = here.furnname( examp );
-        // Claim the crop before either global events or spore effects run scripts.
-        here.i_clear( examp );
-        here.furn_set( examp, furn_str_id::NULL_ID() );
-        you.mod_moves( -to_moves<int>( 1_seconds ) * 0.5 );
-        you.add_msg_if_player( _( "The %s crumbles into spores!" ), name );
-        if( you.world() != nullptr && you.world()->events() != nullptr ) {
-            you.world()->events()->send<event_type::character_harvests_plant>(
-                you.getID(), plot.raw(), seed_type, furniture, 0, 0 );
-        }
-        if( !lifetime || !context ) {
-            return;
-        }
-        fungal_effects().create_spores( here, examp, &you );
-        if( !marloss || !lifetime || !context || get_seed_at( here, examp ) ||
-            here.has_furn( examp ) ) {
-            return;
-        }
-        if( you.has_trait( trait_M_DEPENDENT ) && ( you.get_kcal_percent() < 0.8f ||
-                you.get_thirst() > 300 ) ) {
-            here.ter_set( examp, ter_t_marloss );
-            you.add_msg_if_player( m_info,
-                                   _( "We have altered this unit's configuration to extract and provide local nutriment.  The Mycus provides." ) );
-        } else if( you.has_trait( trait_M_DEFENDER ) || ( ( you.has_trait( trait_M_SPORES ) ||
-                   you.has_trait( trait_M_FERTILE ) ) && ccb::sim::random::chance( you.world(),  2 ) ) ) {
-            if( you.world() != nullptr ) {
-                ccb::domains::game::place_critter_at( *you.world(), mon_fungal_blossom, examp );
-            }
-            if( lifetime && context ) {
-                you.add_msg_if_player( m_info,
-                                       _( "The seed blooms forth!  We have brought true beauty to this world." ) );
-            }
-        } else if( you.has_trait( trait_THRESH_MYCUS ) || ccb::sim::random::chance( you.world(),  4 ) ) {
-            here.furn_set( examp, furn_f_flower_marloss );
-            you.add_msg_if_player( m_info, _( "The seed blossoms rather rapidly…" ) );
-        } else {
-            here.furn_set( examp, furn_f_flower_fungal );
-            you.add_msg_if_player( m_info, _( "The seed blossoms into a flower-looking fungus." ) );
-        }
+        harvest_fungal_crop( you, here, examp, plot, seed_type, furniture, lifetime, context );
         return;
     }
 
@@ -463,21 +503,22 @@ void iexamine::harvest_plant( Character &you, const tripoint_bub_ms &examp, bool
                        you.world() != nullptr ? you.world()->options() : nullptr,
                        "CROP_HARVEST_MULTIPLIER" );
     plant_count = std::max( plant_count, 1 );
+    plant_count = crop_harvest_count( you.world(), seed_snapshot, plant_count );
     const int seed_count = std::max( 1, ccb::sim::random::range( you.world(),  plant_count / 4,
                                      plant_count / 2 ) );
     const int stage_idx = get_plant_current_stage_idx_from_effective( here, examp );
     const std::string stage = stage_idx >= 0 ?
                               seed_type->seed->get_growth_stages()[stage_idx].first.str() : "";
     const furn_str_id base = fp->base;
-    here.i_clear( examp );
-    here.furn_set( examp, base );
+    const bool relayed = clear_crop_and_release_relay( here, examp, base );
 
     // Materialize the entire native yield before any callback. A callback that
     // removes the farmer or changes their activity cannot lose the remaining yield.
     std::vector<item_location> products;
     const time_point harvest_now = calendar::now( you.world() != nullptr ? you.world() : here.world() );
+    const itype_id fruit = edamame ? itype_id( "raw_edamame" ) : itype_id::NULL_ID();
     for( item &value : get_harvest_items( seed_type.obj(), plant_count, seed_count, true,
-                                          harvest_now ) ) {
+                                          harvest_now, fruit ) ) {
         if( from_activity ) {
             activity_helpers::mark_activity_item( value, you );
         }
@@ -498,6 +539,9 @@ void iexamine::harvest_plant( Character &you, const tripoint_bub_ms &examp, bool
     }
     const auto generation = you.mind().activity.identity_generation();
     you.add_msg_if_player( m_neutral, _( "You harvest the plant." ) );
+    if( relayed ) {
+        you.add_msg_if_player( _( "The relay-planted corn can now grow in full sun." ) );
+    }
     if( you.world() != nullptr && you.world()->events() != nullptr ) {
         you.world()->events()->send<event_type::character_harvests_plant>(
             you.getID(), plot.raw(), seed_type, furniture, plant_count, seed_count );
@@ -614,10 +658,12 @@ void iexamine::aggie_plant( Character &you, const tripoint_bub_ms &examp )
     }
     const std::string pname = ccb::domains::items::get_plant_name( *(seed) );
     const bool can_harvest = is_plant_harvestable( here, examp );
+    const bool can_pick_green = can_harvest_edamame( here, examp );
     const bool can_fertilize = !is_plant_mature( here, examp ) &&
                                !is_plant_harvestable( here, examp ) &&
                                !is_plant_overgrown( here, examp ) && !is_plant_fertilized( *seed );
     const bool can_water = get_plant_max_water( here.furn( examp ).obj() ) > 0;
+    const bool can_relay = can_relay_plant_corn( here, examp );
     farming_command choice = capture_farming_command( you, here, here.get_abs( examp ),
         farming_action::harvest );
     const std::string menu_title = string_format( _( "What to do with the %s?" ), pname );
@@ -625,11 +671,17 @@ void iexamine::aggie_plant( Character &you, const tripoint_bub_ms &examp )
     if( can_harvest ) {
         options.push_back( { "harvest", _( "Harvest" ), true } );
     }
+    if( can_pick_green ) {
+        options.push_back( { "edamame", _( "Harvest green edamame (ends this crop)" ), true } );
+    }
     if( can_fertilize ) {
         options.push_back( { "fertilize", _( "Fertilize" ), true } );
     }
     if( can_water ) {
         options.push_back( { "water", _( "Pour water" ), true } );
+    }
+    if( can_relay ) {
+        options.push_back( { "relay", _( "Relay-plant corn between the wheat" ), true } );
     }
     options.push_back( { "cancel", _( "Cancel" ), true } );
     const std::string chosen = ccb::internal::iexamine_split::query_menu_id(
@@ -639,6 +691,9 @@ void iexamine::aggie_plant( Character &you, const tripoint_bub_ms &examp )
     }
     if( chosen == "harvest" && can_harvest ) {
         choice.action = farming_action::harvest;
+    } else if( chosen == "edamame" && can_pick_green ) {
+        choice.action = farming_action::harvest;
+        choice.material = itype_id( "raw_edamame" );
     } else if( chosen == "fertilize" && can_fertilize ) {
         choice.action = farming_action::fertilize;
         choice.material = choose_fertilizer( you, pname, true );
@@ -647,6 +702,8 @@ void iexamine::aggie_plant( Character &you, const tripoint_bub_ms &examp )
         }
     } else if( chosen == "water" && can_water ) {
         choice.action = farming_action::water;
+    } else if( chosen == "relay" && can_relay ) {
+        choice.action = farming_action::relay_plant_corn;
     } else {
         return;
     }

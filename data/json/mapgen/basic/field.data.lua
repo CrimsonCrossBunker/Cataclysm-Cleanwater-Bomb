@@ -3,7 +3,20 @@ local ccb = require("ccb")
 -- 1: reserve for furniture. 2: reserve for terrain. 3: reserve for items.
 ccb.content.define_mapgen {
     kind = "overmap",
-    id = { "field", "isherwood_barry_rescue_field" },
+    id = {
+        "field",
+        "isherwood_barry_rescue_field",
+        "na_biome_canyon",
+        "na_biome_badlands",
+        "na_biome_tundra",
+        "na_biome_zacaton",
+        "na_biome_alpine",
+        "na_biome_mojave",
+        "na_biome_sonoran",
+        "na_biome_chihuahuan",
+        "na_biome_great_basin",
+        "na_biome_chaparral",
+    },
     layout = {
         rows = {
             "123123123123123123123123",

@@ -786,11 +786,11 @@ ccb.content.define_mapgen {
         predecessor_mapgen = "field",
         flags = { "ERASE_ALL_BEFORE_PLACING_TERRAIN" },
         sealed_item_glyphs = {
-            ["♥"] = { item = { id = "seed_tomato" }, furniture = "f_plant_seedling", chance = 70 },
-            ["♠"] = { item = { id = "seed_lettuce" }, furniture = "f_plant_seedling", chance = 70 },
-            ["♦"] = { item = { id = "seed_cucumber" }, furniture = "f_plant_seedling", chance = 70 },
-            ["♣"] = { item = { id = "seed_carrot" }, furniture = "f_plant_seedling", chance = 70 },
-            ["Ʌ"] = { item = { id = "seed_zucchini" }, furniture = "f_plant_seedling", chance = 70 },
+            ["♥"] = { item = { id = "seed_tomato" }, furniture = "f_plant_seedling", chance = 70, regional_crop = true },
+            ["♠"] = { item = { id = "seed_lettuce" }, furniture = "f_plant_seedling", chance = 70, regional_crop = true },
+            ["♦"] = { item = { id = "seed_cucumber" }, furniture = "f_plant_seedling", chance = 70, regional_crop = true },
+            ["♣"] = { item = { id = "seed_carrot" }, furniture = "f_plant_seedling", chance = 70, regional_crop = true },
+            ["Ʌ"] = { item = { id = "seed_zucchini" }, furniture = "f_plant_seedling", chance = 70, regional_crop = true },
         },
     },
 }
@@ -852,11 +852,11 @@ ccb.content.define_mapgen {
         },
         clear_glyphs = { ["♥"] = {}, ["♠"] = {}, ["♦"] = {}, ["♣"] = {}, ["Ʌ"] = {} },
         sealed_item_glyphs = {
-            ["♥"] = { item = { id = "seed_tomato" }, furniture = "f_plant_seedling", chance = 70 },
-            ["♠"] = { item = { id = "seed_lettuce" }, furniture = "f_plant_seedling", chance = 70 },
-            ["♦"] = { item = { id = "seed_cucumber" }, furniture = "f_plant_seedling", chance = 70 },
-            ["♣"] = { item = { id = "seed_carrot" }, furniture = "f_plant_seedling", chance = 70 },
-            ["Ʌ"] = { item = { id = "seed_zucchini" }, furniture = "f_plant_seedling", chance = 70 },
+            ["♥"] = { item = { id = "seed_tomato" }, furniture = "f_plant_seedling", chance = 70, regional_crop = true },
+            ["♠"] = { item = { id = "seed_lettuce" }, furniture = "f_plant_seedling", chance = 70, regional_crop = true },
+            ["♦"] = { item = { id = "seed_cucumber" }, furniture = "f_plant_seedling", chance = 70, regional_crop = true },
+            ["♣"] = { item = { id = "seed_carrot" }, furniture = "f_plant_seedling", chance = 70, regional_crop = true },
+            ["Ʌ"] = { item = { id = "seed_zucchini" }, furniture = "f_plant_seedling", chance = 70, regional_crop = true },
         },
     },
 }

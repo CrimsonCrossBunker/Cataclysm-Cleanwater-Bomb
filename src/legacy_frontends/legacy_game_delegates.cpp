@@ -178,7 +178,7 @@ void game::insert_item() { dgame::insert_item( runtime() ); }
 void game::insert_item( drop_locations &targets ) { dgame::insert_item( runtime(), targets ); }
 point_rel_sm game::place_player( const tripoint_bub_ms &dest, bool quick ) { return dgame::place_player( runtime(), dest, quick ); }
 point_rel_sm game::place_character( Character &who, const tripoint_bub_ms &dest, bool quick ) { return dgame::place_character( runtime(), who, dest, quick ); }
-void game::place_player_overmap( const tripoint_abs_omt &om_dest, bool move_player ) { dgame::place_player_overmap( runtime(), om_dest, move_player ); }
+void game::place_player_overmap( const tripoint_abs_omt &om_dest, bool move_player, bool debug_landing ) { dgame::place_player_overmap( runtime(), om_dest, move_player, debug_landing ); }
 void game::perhaps_add_random_npc( bool ignore_spawn_timers_and_rates ) { dgame::perhaps_add_random_npc( runtime(), ignore_spawn_timers_and_rates ); }
 void game::display_om_pathfinding_progress( size_t open_set, size_t known_size ) { dgame::display_om_pathfinding_progress( open_set, known_size ); }
 void game::mon_info_update() { dgame::mon_info_update( runtime() ); }

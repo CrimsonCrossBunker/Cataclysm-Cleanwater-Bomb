@@ -261,8 +261,8 @@ void ccb::domains::maps::spawn_monsters_submap( map &map_self,  const tripoint_r
 void map::spawn_monsters( bool ignore_sight, bool spawn_nonlocal,
                           const map_simulation_regions *regions )
 {
-    const int zmin = grid_view_.zlevels() ? -OVERMAP_DEPTH : abs_sub.z();
-    const int zmax = grid_view_.zlevels() ? OVERMAP_HEIGHT : abs_sub.z();
+    const int zmin = grid_view_.zlevels() ? min_z() : abs_sub.z();
+    const int zmax = grid_view_.zlevels() ? max_z() : abs_sub.z();
     tripoint_rel_sm gp;
     int &gx = gp.x();
     int &gy = gp.y();

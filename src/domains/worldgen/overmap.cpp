@@ -11,7 +11,7 @@ template struct pos_dir<tripoint_om_omt>;
 template struct pos_dir<tripoint_rel_omt>;
 
 ////////////////
-static oter_id ot_null;
+static const oter_id ot_null;
 
 std::map<radio_type, std::string> radio_type_names =
 {{ {radio_type::MESSAGE_BROADCAST, "broadcast"}, {radio_type::WEATHER_RADIO, "weather"} }};
@@ -32,12 +32,10 @@ oter_id overmap::get_default_terrain( int z ) const
     return settings->default_oter[OVERMAP_DEPTH + z].id();
 }
 
-// underlying bitset default constructs to all 0.
-static map_data_summary impassable_omt{};
-static map_data_summary passable_omt{ ~impassable_omt.passable, true };
-
 void overmap::init_layers()
 {
+    const std::shared_ptr<map_data_summary> default_passable = std::make_shared<map_data_summary>(
+                ~map_data_summary{}.passable, true );
     for( int k = 0; k < OVERMAP_LAYERS; ++k ) {
         const oter_id tid = get_default_terrain( k - OVERMAP_DEPTH );
         map_layer &l = layer[k];
@@ -45,7 +43,7 @@ void overmap::init_layers()
         l.visible.fill( om_vision_level::unseen );
         l.explored.fill( false );
         // Verify this isn't copying!
-        l.map_cache.fill( std::shared_ptr<map_data_summary> { std::shared_ptr<void>(), &passable_omt } );
+        l.map_cache.fill( default_passable );
     }
 }
 
@@ -199,7 +197,38 @@ void overmap::set_seen( const tripoint_om_omt &p, om_vision_level val, bool forc
 
     layer[p.z() + OVERMAP_DEPTH].visible[p.xy()] = val;
 
-    add_extra_note( p );
+    if( !layer[p.z() + OVERMAP_DEPTH].extras.empty() ) {
+        add_extra_note( p );
+    }
+}
+
+void overmap::reveal_all( om_vision_level val, bool force )
+{
+    for( int k = -OVERMAP_DEPTH; k <= OVERMAP_HEIGHT; ++k ) {
+        map_layer &cur_layer = layer[k + OVERMAP_DEPTH];
+        std::vector<point_om_omt> revealed_extras;
+        if( !cur_layer.extras.empty() ) {
+            revealed_extras.reserve( cur_layer.extras.size() );
+            for( const om_map_extra &ex : cur_layer.extras ) {
+                const tripoint_om_omt p( ex.p, k );
+                if( inbounds( p ) && ( force || cur_layer.visible[ex.p] < val ) ) {
+                    revealed_extras.push_back( ex.p );
+                }
+            }
+        }
+        for( int i = 0; i < OMAPX; ++i ) {
+            for( int j = 0; j < OMAPY; ++j ) {
+                const point_om_omt xy( i, j );
+                om_vision_level &cell = cur_layer.visible[xy];
+                if( force || cell < val ) {
+                    cell = val;
+                }
+            }
+        }
+        for( const point_om_omt &xy : revealed_extras ) {
+            add_extra_note( tripoint_om_omt( xy, k ) );
+        }
+    }
 }
 
 om_vision_level overmap::seen( const tripoint_om_omt &p ) const
@@ -232,6 +261,9 @@ bool overmap::passable( const tripoint_om_ms &p )
     point_om_omt omt_origin;
     tripoint_omt_ms index;
     std::tie( omt_origin, index ) = project_remain<coords::omt>( p );
+    if( !inbounds( tripoint_om_omt( omt_origin, p.z() ) ) ) {
+        return false;
+    }
     std::shared_ptr<map_data_summary> &ptr = layer[index.z() +
         OVERMAP_DEPTH].map_cache[omt_origin];
     if( !ptr ) {
@@ -247,6 +279,9 @@ bool overmap::passable( const tripoint_om_ms &p )
 
 std::shared_ptr<map_data_summary> overmap::get_omt_summary( const tripoint_om_omt &p )
 {
+    if( !inbounds( p ) ) {
+        return nullptr;
+    }
     std::shared_ptr<map_data_summary> &ptr = layer[p.z() +
         OVERMAP_DEPTH].map_cache[p.xy()];
     if( !ptr ) {
@@ -262,6 +297,9 @@ void overmap::set_passable( const tripoint_om_ms &p, bool new_passable )
     point_om_omt omt_origin;
     tripoint_omt_ms index;
     std::tie( omt_origin, index ) = project_remain<coords::omt>( p );
+    if( !inbounds( tripoint_om_omt( omt_origin, p.z() ) ) ) {
+        return;
+    }
     std::shared_ptr<map_data_summary> &ptr = layer[index.z() +
         OVERMAP_DEPTH].map_cache[omt_origin];
     if( !ptr ) {
@@ -283,7 +321,7 @@ void overmap::set_passable( const tripoint_abs_omt &p,
     point_abs_om overmap_coord;
     tripoint_om_omt omt_coord;
     std::tie( overmap_coord, omt_coord ) = project_remain<coords::om>( p );
-    if( overmap_coord != loc ) {
+    if( overmap_coord != loc || !inbounds( omt_coord ) ) {
         return;
     }
     layer[omt_coord.z() + OVERMAP_DEPTH].map_cache[omt_coord.xy()] = std::move( new_passable );
@@ -295,7 +333,7 @@ void overmap::set_passable( const tripoint_abs_omt &p,
     point_abs_om overmap_coord;
     tripoint_om_omt omt_coord;
     std::tie( overmap_coord, omt_coord ) = project_remain<coords::om>( p );
-    if( overmap_coord != loc ) {
+    if( overmap_coord != loc || !inbounds( omt_coord ) ) {
         return;
     }
     std::shared_ptr<map_data_summary> &ptr = layer[omt_coord.z() +
@@ -312,7 +350,7 @@ void overmap::set_passable( const tripoint_abs_omt &p, const std::bitset<24 * 24
     point_abs_om overmap_coord;
     tripoint_om_omt omt_coord;
     std::tie( overmap_coord, omt_coord ) = project_remain<coords::om>( p );
-    if( overmap_coord != loc ) {
+    if( overmap_coord != loc || !inbounds( omt_coord ) ) {
         return;
     }
     std::shared_ptr<map_data_summary> &ptr = layer[omt_coord.z() +
@@ -393,32 +431,23 @@ const city &overmap::get_nearest_city( const tripoint_om_omt &p ) const
     if( res != nullptr ) {
         return *res;
     }
-    static city invalid_city;
+    static const city invalid_city;
     return invalid_city;
 }
 
 const city &overmap::get_invalid_city() const
 {
-    static city invalid_city;
+    static const city invalid_city;
     return invalid_city;
 }
 
 tripoint_om_omt overmap::find_random_omt( const std::pair<std::string, ot_match_type> &target,
-        std::optional<city> target_city, bool outskirts ) const
+        std::optional<city> target_city ) const
 {
-    const auto abs_origin = project_to<coords::omt>( pos() );
-    const bool atlas = outskirts && north_america::active( world() );
     const bool check_nearest_city = target_city.has_value();
     std::vector<tripoint_om_omt> valid;
     for( int i = 0; i < OMAPX; i++ ) {
         for( int j = 0; j < OMAPY; j++ ) {
-            const point raw( i, j );
-            if( ( atlas && north_america::in_urban_footprint( abs_origin + raw ) ) ||
-            ( outskirts && std::any_of( cities.begin(), cities.end(), [&]( const city & c ) {
-            return square_dist( c.pos.raw(), raw ) < c.size + 12;
-            } ) ) ) {
-                continue;
-            }
             for( int k = -OVERMAP_DEPTH; k <= OVERMAP_HEIGHT; k++ ) {
                 const tripoint_om_omt p( i, j, k );
                 if( is_ot_match( target.first, ter( p ), target.second ) &&
@@ -428,7 +457,7 @@ tripoint_om_omt overmap::find_random_omt( const std::pair<std::string, ot_match_
             }
         }
     }
-    return random_entry( world(),  valid, tripoint_om_omt::invalid );
+    return random_entry( world(), valid, tripoint_om_omt::invalid );
 }
 
 void overmap::clear_overmap_special_placements()

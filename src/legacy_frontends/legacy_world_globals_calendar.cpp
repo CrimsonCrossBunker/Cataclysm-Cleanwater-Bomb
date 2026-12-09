@@ -238,6 +238,12 @@ season_type foliage_season_of_year( const time_point &p )
 }
 
 // STEP3-LEGACY-WRAPPER (LF-ONLY)
+std::optional<time_duration> time_until_season_change( const time_point &p )
+{
+    return time_until_season_change( legacy_calendar_world(), p );
+}
+
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 std::string to_string( const time_point &p, bool ignore_eternal_season )
 {
     return to_string( legacy_calendar_world(), p, ignore_eternal_season );

@@ -182,6 +182,9 @@ horde_entity &overmapbuffer::spawn_monster( const tripoint_abs_ms &p, mtype_id i
 overmapbuffer::t_notes_vector overmapbuffer::get_notes( int z, std::string_view pattern )
 {
     t_notes_vector result;
+    if( z < -OVERMAP_DEPTH || z > OVERMAP_HEIGHT ) {
+        return result;
+    }
     for( auto &it : overmaps ) {
         const overmap &om = *it.second;
         for( int i = 0; i < OMAPX; i++ ) {
@@ -208,6 +211,9 @@ overmapbuffer::t_notes_vector overmapbuffer::get_notes( int z, std::string_view 
 overmapbuffer::t_extras_vector overmapbuffer::get_extras( int z, std::string_view pattern )
 {
     overmapbuffer::t_extras_vector result;
+    if( z < -OVERMAP_DEPTH || z > OVERMAP_HEIGHT ) {
+        return result;
+    }
     for( auto &it : overmaps ) {
         const overmap &om = *it.second;
         for( int i = 0; i < OMAPX; i++ ) {
@@ -295,6 +301,11 @@ bool overmapbuffer::place_special( const overmap_special_id &special_id,
     }
     if( !found ) {
         return false;
+    }
+
+    if( special_id.str() == "hub_01" || special_id.str() == "physics_lab_LIXA" ||
+        special_id.str() == "office_tower_collapsed" ) {
+        return place_required_atlas_special( special, special_id, center, rad );
     }
 
     // Force our special to occur just once when we're spawning it here.

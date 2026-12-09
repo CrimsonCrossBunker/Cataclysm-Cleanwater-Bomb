@@ -8,6 +8,8 @@ ccb.content.define_vehicle_part {
     flags = { "ROTOR", "NO_INSTALL_PLAYER", "NO_REPAIR", "SMASH_REMOVE" },
     variants = { { symbols = "X", broken_symbols = "O" } },
     control = { air = { proficiencies = { "prof_helicopter_pilot" } } },
+    hardness = 34,
+    sub_size = { 6, 6 },
 }
 
 -- rotor diameter is in meters
@@ -28,6 +30,9 @@ ccb.content.define_vehicle_part {
     },
     breaks_into = { { item = "scrap", count = { 15, 30 } }, { item = "ch_steel_chunk", count = { 8, 16 } } },
     damage_reduction = { all = 66 },
+    hardness = 48,
+    max_flight_altitude_m = 6096,
+    sub_size = { 6, 6 },
 }
 
 -- rotor diameter is in meters
@@ -48,6 +53,9 @@ ccb.content.define_vehicle_part {
     },
     breaks_into = { { item = "scrap", count = { 8, 15 } }, { item = "ch_steel_chunk", count = { 2, 8 } } },
     damage_reduction = { all = 22 },
+    hardness = 28,
+    max_flight_altitude_m = 4267,
+    sub_size = { 5, 5 },
 }
 
 -- rotor diameter is in meters
@@ -56,6 +64,9 @@ ccb.content.define_vehicle_part {
     copy_from = "heavy_duty_military_rotor",
     name = ccb.content.text("heavy-duty military Blackhawk rotors"),
     rotor_diameter = 16,
+    hardness = 46,
+    max_flight_altitude_m = 5180,
+    sub_size = { 6, 6 },
 }
 
 -- rotor diameter is in meters
@@ -64,4 +75,7 @@ ccb.content.define_vehicle_part {
     copy_from = "heavy_duty_military_rotor",
     name = ccb.content.text("heavy-duty military Osprey rotors"),
     rotor_diameter = 11,
+    hardness = 46,
+    max_flight_altitude_m = 7620,
+    sub_size = { 6, 6 },
 }

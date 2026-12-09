@@ -32,4 +32,12 @@ void set_calendar_location( ccb::sim::WorldRuntime *world, std::optional<coordin
 void set_calendar_location( std::optional<coordinates> location );
 } // namespace regional_climate
 
+// Calendar season-change query forward-declarations (defined in calendar_split_formatting.cpp).
+std::optional<time_duration> time_until_season_change( const ccb::sim::WorldRuntime &world,
+        const time_point &p );
+std::optional<time_duration> time_until_season_change( const ccb::sim::WorldRuntime *world,
+        const time_point &p );
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
+std::optional<time_duration> time_until_season_change( const time_point &p );
+
 #endif // CATA_SRC_CLIMATE_SEASONS_H

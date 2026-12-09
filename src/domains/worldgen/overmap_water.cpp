@@ -12,6 +12,7 @@
 #include "domains/map/flood_fill.h"
 #include "domains/map/map_scale_constants.h"
 #include "domains/worldgen/north_america.h"
+#include "domains/worldgen/north_america_elevation.h"
 #include "domains/worldgen/omdata.h"
 #include "domains/worldgen/overmap.h"
 #include "domains/worldgen/overmap_noise.h"
@@ -24,9 +25,9 @@ bool overmap::place_north_american_water( std::vector<north_america::terrain> &t
 {
     using north_america::terrain;
     constexpr int width = OMAPX + 2;
-    tiles = north_america::raster( global_base_point() - point( 1, 1 ), width, OMAPY + 2 );
-    const auto at = [&]( int x, int y ) {
-        return tiles[( y + 1 ) * width + x + 1];
+    tiles = north_america::raster( global_base_point() - point::south_east, width, OMAPY + 2 );
+    const auto at = [&]( const point & p ) {
+        return tiles[( p.y + 1 ) * width + p.x + 1];
     };
     const region_settings_lake &lake = settings->get_settings_lake();
     const int ocean_depth = settings->get_settings_ocean().ocean_depth;
@@ -39,11 +40,18 @@ bool overmap::place_north_american_water( std::vector<north_america::terrain> &t
     for( int y = 0; y < OMAPY; ++y ) {
         for( int x = 0; x < OMAPX; ++x ) {
             const tripoint_om_omt p( x, y, 0 );
-            const terrain type = at( x, y );
+            const terrain type = at( p.xy().raw() );
             if( type == terrain::land || type == terrain::river ) {
                 has_land = true;
                 if( type == terrain::river ) {
                     ter_set( p, river );
+                    if( const auto bed = north_america::water_bed_layer(
+                                             world(), global_base_point() + p.xy().raw() ) ) {
+                        for( int z = -1; z >= std::max( -OVERMAP_DEPTH, *bed ); --z ) {
+                            ter_set( tripoint_om_omt( p.xy(), z ),
+                                     oter_str_id( z == *bed ? "lake_bed" : "lake_water_cube" ) );
+                        }
+                    }
                 }
                 continue;
             }
@@ -51,7 +59,7 @@ bool overmap::place_north_american_water( std::vector<north_america::terrain> &t
             bool shore = false;
             for( int dy = -1; dy <= 1 && !shore; ++dy ) {
                 for( int dx = -1; dx <= 1 && !shore; ++dx ) {
-                    const terrain neighbor = at( x + dx, y + dy );
+                    const terrain neighbor = at( p.xy().raw() + point( dx, dy ) );
                     shore = neighbor != type && neighbor != terrain::river;
                 }
             }
@@ -60,12 +68,19 @@ bool overmap::place_north_american_water( std::vector<north_america::terrain> &t
             const bool ocean = type == terrain::ocean;
             ter_set( p, ocean ? ( shore ? ocean_shore : ocean_surface ) :
                      ( shore ? lake.shore : lake.surface ) );
-            if( !shore ) {
-                const int depth = ocean ? ocean_depth : lake.lake_depth;
-                for( int z = -1; z > depth; --z ) {
+            const auto atlas_bed = ocean ?
+                                   north_america::ocean_bed_layer(
+                                       world(), global_base_point() + p.xy().raw() ) :
+                                   north_america::water_bed_layer(
+                                       world(), global_base_point() + p.xy().raw() );
+            if( !shore || atlas_bed ) {
+                const int depth = atlas_bed.value_or( ocean ? ocean_depth : lake.lake_depth );
+                for( int z = -1; z > depth && z >= -OVERMAP_DEPTH; --z ) {
                     ter_set( tripoint_om_omt( p.xy(), z ), ocean ? ocean_water : lake.interior );
                 }
-                ter_set( tripoint_om_omt( p.xy(), depth ), ocean ? ocean_bed : lake.bed );
+                if( depth >= -OVERMAP_DEPTH ) {
+                    ter_set( tripoint_om_omt( p.xy(), depth ), ocean ? ocean_bed : lake.bed );
+                }
             }
         }
     }
@@ -217,6 +232,32 @@ float overmap::calculate_ocean_gradient( const point_om_omt &p, const point_abs_
     return std::max( { ocean_adjust_N, ocean_adjust_E, ocean_adjust_W, ocean_adjust_S } );
 }
 
+namespace
+{
+void connect_ocean_point_to_river( overmap &om, const std::vector<const overmap *> &neighbor_overmaps,
+                                   const point_om_omt &lake_connection_point )
+{
+    int closest_distance = -1;
+    point_om_omt closest_point;
+    for( int x = 0; x < OMAPX; x++ ) {
+        for( int y = 0; y < OMAPY; y++ ) {
+            const tripoint_om_omt p( x, y, 0 );
+            if( !om.ter( p )->is_river() ) {
+                continue;
+            }
+            const int distance = square_dist( lake_connection_point, p.xy() );
+            if( distance < closest_distance || closest_distance < 0 ) {
+                closest_point = p.xy();
+                closest_distance = distance;
+            }
+        }
+    }
+    if( closest_distance > 0 ) {
+        om.place_river( neighbor_overmaps, overmap_river_node{ closest_point, lake_connection_point } );
+    }
+}
+} // namespace
+
 void overmap::place_oceans( const std::vector<const overmap *> &neighbor_overmaps )
 {
     const region_settings_ocean &settings_ocean = settings->get_settings_ocean();
@@ -313,31 +354,6 @@ void overmap::place_oceans( const std::vector<const overmap *> &neighbor_overmap
                 }
             }
 
-            // We're going to attempt to connect some points to the nearest river.
-            // This isn't a lake but the code is the same, we can reuse it.  Water is water.
-            const auto connect_lake_to_closest_river =
-            [&]( const point_om_omt & lake_connection_point ) {
-                int closest_distance = -1;
-                point_om_omt closest_point;
-                for( int x = 0; x < OMAPX; x++ ) {
-                    for( int y = 0; y < OMAPY; y++ ) {
-                        const tripoint_om_omt p( x, y, 0 );
-                        if( !ter( p )->is_river() ) {
-                            continue;
-                        }
-                        const int distance = square_dist( lake_connection_point, p.xy() );
-                        if( distance < closest_distance || closest_distance < 0 ) {
-                            closest_point = p.xy();
-                            closest_distance = distance;
-                        }
-                    }
-                }
-
-                if( closest_distance > 0 ) {
-                    place_river( neighbor_overmaps, overmap_river_node{ closest_point, lake_connection_point } );
-                }
-            };
-
             // Get the north and south most points in our ocean.
             auto north_south_most = std::minmax_element( ocean_points.begin(), ocean_points.end(),
             []( const point_om_omt & lhs, const point_om_omt & rhs ) {
@@ -350,11 +366,11 @@ void overmap::place_oceans( const std::vector<const overmap *> &neighbor_overmap
             // It's possible that our northmost/southmost points in the lake are not on this overmap, because our
             // lake may extend across multiple overmaps.
             if( inbounds( northmost ) ) {
-                connect_lake_to_closest_river( northmost );
+                connect_ocean_point_to_river( *this, neighbor_overmaps, northmost );
             }
 
             if( inbounds( southmost ) ) {
-                connect_lake_to_closest_river( southmost );
+                connect_ocean_point_to_river( *this, neighbor_overmaps, southmost );
             }
         }
     }

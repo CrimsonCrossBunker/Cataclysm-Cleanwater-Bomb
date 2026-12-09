@@ -126,10 +126,10 @@ void creature_tracker::rebuild_passability_bitmap()
 
 void creature_tracker::fill_passability_bitmap( const map &terrain, passability_grid &bitmap )
 {
-    for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT; z++ ) {
+    for( int z = terrain.min_z(); z <= terrain.max_z(); z++ ) {
         const level_cache &cache = terrain.get_cache_ref( z );
         const auto &transparent_wo_fields = cache.transparent_cache_wo_fields;
-        auto &layer = bitmap[z + OVERMAP_DEPTH];
+        auto &layer = bitmap[terrain.layer_for_z( z )];
         for( int x = 0; x < MAPSIZE_X; x++ ) {
             for( int y = 0; y < MAPSIZE_Y; y++ ) {
                 tripoint_bub_ms loc( x, y, z );
@@ -207,6 +207,52 @@ void creature_tracker::flood_fill_zone( const Creature &origin,
     flood_fill_zone( origin, creature_tracker_map( *this ), passability_bitmap_, nullptr, occupancy );
 }
 
+namespace
+{
+template<typename PassabilityGrid>
+struct reachability_predicate {
+    const PassabilityGrid &bitmap;
+    map &here;
+    const ai_reachability::output *prepared;
+    std::optional<ai_reachability::geometry_view> &geometry;
+
+    CATA_FORCEINLINE bool operator()( const tripoint_bub_ms &loc, int direction ) const {
+        if( direction == 0 ) {
+            return here.inbounds_z( loc.z() ) &&
+                   loc.y() >= 0 && loc.y() < MAPSIZE_Y &&
+                   loc.x() >= 0 && loc.x() < MAPSIZE_X &&
+                   bitmap[here.layer_for_z( loc.z() )][loc.x()][loc.y()];
+        }
+        if( prepared && geometry->matches_at( loc, direction ) ) {
+            return direction == 1 ? prepared->up[loc.z() + OVERMAP_DEPTH][loc.x()][loc.y()] :
+                   prepared->down[loc.z() + OVERMAP_DEPTH][loc.x()][loc.y()];
+        }
+        const auto check_passable_down = [loc, this]( const maptile & mt, const ter_t & ter ) {
+            return ( ( ter.movecost != 0 && mt.get_furn_t().movecost >= 0 ) ||
+                     ccb::domains::maps::is_transparent_wo_fields( here, loc ) ) &&
+                   ( ter.has_flag( ter_furn_flag::TFLAG_NO_FLOOR ) ||
+                     ter.has_flag( ter_furn_flag::TFLAG_GOES_DOWN ) );
+        };
+        if( direction == 1 ) {
+            const maptile &up = here.maptile_at( loc );
+            const ter_t &up_ter = up.get_ter_t();
+            return !up_ter.id.is_null() && check_passable_down( up, up_ter );
+        }
+        if( direction == -1 ) {
+            const maptile &up = here.maptile_at( loc + tripoint::above );
+            const ter_t &up_ter = up.get_ter_t();
+            if( up_ter.id.is_null() ) {
+                return false;
+            }
+            const maptile &down = here.maptile_at( loc );
+            const ter_t &down_ter = up.get_ter_t();
+            return !down_ter.id.is_null() && check_passable_down( down, down_ter );
+        }
+        return false;
+    }
+};
+} // namespace
+
 void creature_tracker::flood_fill_zone( const Creature &origin, map &here,
                                         const passability_grid &bitmap, reachability_zones *regional,
                                         const creature_reachability_filter *occupancy )
@@ -234,67 +280,13 @@ void creature_tracker::flood_fill_zone( const Creature &origin, map &here,
             // still available. Do not catch exceptions from the flood itself.
         }
     }
-    const ai_reachability::output *prepared = regional ? nullptr : prepare_reachability_geometry();
+    const ai_reachability::output *prepared = regional || here.z_origin() != 0 ?
+            nullptr : prepare_reachability_geometry();
     std::optional<ai_reachability::geometry_view> geometry;
     if( prepared ) {
         geometry.emplace( here, *reachability_state_->preparation->captured() );
     }
-    struct reachability_predicate {
-        const passability_grid &bitmap;
-        map &here;
-        const ai_reachability::output *prepared;
-        std::optional<ai_reachability::geometry_view> &geometry;
-
-        // Keep the per-cell check inline even when scratch is passed by reference.
-        CATA_FORCEINLINE bool operator()( const tripoint_bub_ms &loc, int direction ) const {
-            if( direction == 0 ) {
-                return loc.z() >= -OVERMAP_DEPTH && loc.z() <= OVERMAP_HEIGHT &&
-                       loc.y() >= 0 && loc.y() < MAPSIZE_Y &&
-                       loc.x() >= 0 && loc.x() < MAPSIZE_X &&
-                       bitmap[loc.z() + OVERMAP_DEPTH][loc.x()][loc.y()];
-            }
-
-            if( prepared && geometry->matches_at( loc, direction ) ) {
-                return direction == 1 ? prepared->up[loc.z() + OVERMAP_DEPTH][loc.x()][loc.y()] :
-                       prepared->down[loc.z() + OVERMAP_DEPTH][loc.x()][loc.y()];
-            }
-
-            auto check_location_passable_down = [loc, this]( const maptile & mt, const ter_t & ter ) {
-                return ( ( ter.movecost != 0 && mt.get_furn_t().movecost >= 0 ) ||
-                         ccb::domains::maps::is_transparent_wo_fields( here,  loc ) ) &&
-                       ( ter.has_flag( ter_furn_flag::TFLAG_NO_FLOOR ) ||
-                         ter.has_flag( ter_furn_flag::TFLAG_GOES_DOWN ) );
-            };
-
-            if( direction == 1 ) {
-                const maptile &up = here.maptile_at( loc );
-                const ter_t &up_ter = up.get_ter_t();
-                if( up_ter.id.is_null() ) {
-                    return false;
-                }
-                if( check_location_passable_down( up, up_ter ) ) {
-                    return true;
-                }
-            }
-            if( direction == -1 ) {
-                const maptile &up = here.maptile_at( loc + tripoint::above );
-                const ter_t &up_ter = up.get_ter_t();
-                if( up_ter.id.is_null() ) {
-                    return false;
-                }
-                const maptile &down = here.maptile_at( loc );
-                const ter_t &down_ter = up.get_ter_t();
-                if( down_ter.id.is_null() ) {
-                    return false;
-                }
-                if( check_location_passable_down( down, down_ter ) ) {
-                    return true;
-                }
-            }
-            return false;
-        }
-    };
-    const reachability_predicate passable{ bitmap, here, prepared, geometry };
+    const reachability_predicate<passability_grid> passable{ bitmap, here, prepared, geometry };
     std::optional<creature_reachability_filter> local_occupancy;
     if( !occupancy ) {
         local_occupancy.emplace( creature_locations_for_flood() );
@@ -320,9 +312,10 @@ void creature_tracker::flood_fill_zone( const Creature &origin, map &here,
         }
     };
     if( reachability_state_ ) {
-        ff::flood_fill_visit_10_connected( start_position, passable, visit, reachability_state_->flood );
+        ff::flood_fill_visit_10_connected( start_position, passable, visit, reachability_state_->flood,
+                                           here.z_origin() );
     } else {
-        ff::flood_fill_visit_10_connected( start_position, passable, visit );
+        ff::flood_fill_visit_10_connected( start_position, passable, visit, here.z_origin() );
     }
     if( regional ) {
         ++regional->next_zone;

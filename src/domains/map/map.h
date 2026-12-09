@@ -128,7 +128,8 @@ class map
         void invalidate_map_cache( int zlev );
         void save( const map_simulation_regions *regions = nullptr );
         void load( const tripoint_abs_sm &w, bool update_vehicles,
-                   bool pump_events = false, const map_simulation_regions *regions = nullptr );
+                   bool pump_events = false, const map_simulation_regions *regions = nullptr,
+                   std::optional<int> z_origin_override = std::nullopt );
         void shift( const point_rel_sm &s, const map_simulation_regions *regions = nullptr );
         const_maptile maptile_at( const tripoint_bub_ms &p ) const;
         maptile maptile_at( const tripoint_bub_ms &p );
@@ -251,6 +252,12 @@ class map
         bool open_door( Creature const &u, const tripoint_bub_ms &p, bool inside, bool check_only = false );
         void destroy_vehicle( const tripoint_bub_ms &, bool silent = false );
         void board_vehicle_part( vehicle &veh, int part_idx, Character *pl );
+        vehicle *move_vehicle( vehicle &veh, const tripoint_rel_ms &dp, const tileray &facing,
+                               bool cleared_flight_path = false );
+        const graded_surface *get_surface_grade( const tripoint_bub_ms &p ) const;
+        void set_surface_grade( const tripoint_bub_ms &p, graded_surface grade );
+        void process_indoor_crops( const map_simulation_regions *regions = nullptr );
+        void generate_atlas_tower_floor( const tripoint_abs_omt &p );
         std::string get_signage( const tripoint_bub_ms &p ) const;
         void set_signage( const tripoint_bub_ms &p, const std::string &message );
         void check_submap_active_item_consistency();
@@ -396,19 +403,26 @@ class map
         }
         bool inbounds( const tripoint_abs_omt &p ) const;
         bool inbounds( const point_bub_ms &p ) const {
-            return inbounds( tripoint_bub_ms( p, 0 ) );
+            return inbounds( tripoint_bub_ms( p, abs_sub.z() ) );
         }
-        bool inbounds_z( const int z ) const {
-            return z >= -OVERMAP_DEPTH && z <= OVERMAP_HEIGHT;
-        }
+        bool ensure_z_in_window( const tripoint_bub_ms &destination );
+        bool ensure_z_in_window( const tripoint_abs_ms &destination );
+        void ensure_z_in_window( int z );
+        int z_range() const;
         int min_z() const noexcept {
-            return -OVERMAP_DEPTH;
+            return ccb::domains::maps::altitude_window::min_z_for_origin( cache_state_.vertical_origin );
         }
         int max_z() const noexcept {
-            return OVERMAP_HEIGHT;
+            return ccb::domains::maps::altitude_window::max_z_for_origin( cache_state_.vertical_origin );
+        }
+        int layer_for_z( int z ) const noexcept {
+            return ccb::domains::maps::altitude_window::layer_for_z( cache_state_.vertical_origin, z );
         }
         int z_origin() const noexcept {
-            return 0;
+            return cache_state_.vertical_origin;
+        }
+        bool inbounds_z( int z ) const noexcept {
+            return ccb::domains::maps::altitude_window::inbounds_z( cache_state_.vertical_origin, z );
         }
         int getmapsize() const {
             return grid_view_.mapsize();
@@ -474,14 +488,14 @@ class map
         void setsubmap( size_t grididx, submap *smap );
         const map_viewpoint *viewpoint_for( const Creature &observer ) const;
         level_cache &get_cache( int zlev ) const {
-            auto &cache = cache_state_.caches[zlev + OVERMAP_DEPTH];
+            auto &cache = cache_state_.caches[layer_for_z( zlev )];
             if( !cache ) {
                 cache = ccb::domains::maps::MapCacheState::alloc_cache();
             }
             return *cache;
         }
         level_cache *get_cache_lazy( int zlev ) const {
-            return cache_state_.caches[zlev + OVERMAP_DEPTH].get();
+            return cache_state_.caches[layer_for_z( zlev )].get();
         }
         pathfinding_cache &get_pathfinding_cache( int zlev ) const;
         int supports_zlevels() const {

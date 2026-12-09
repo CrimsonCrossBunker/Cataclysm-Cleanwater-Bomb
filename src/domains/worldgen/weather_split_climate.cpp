@@ -55,6 +55,7 @@
 #include "domains/map/trap.h"
 #include "domains/systems/units.h"
 #include "domains/worldgen/weather_gen.h"
+#include "domains/vehicles/vehicle_hvac_climate.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_crafting_ops.h"
@@ -104,9 +105,9 @@ static units::temperature highest_temp_on_day( time_point &base_date, const trip
 static bool has_sunlight_access( const map &here, const tripoint_bub_ms &pos )
 {
     tripoint_bub_ms checked_pnt = pos;
-    while( checked_pnt.z() < OVERMAP_HEIGHT ) {
+    while( checked_pnt.z() < here.max_z() ) {
         const tripoint_bub_ms pnt_above = {checked_pnt.xy(), checked_pnt.z() + 1 };
-        const bool should_check_above = pnt_above.z() < OVERMAP_HEIGHT;
+        const bool should_check_above = pnt_above.z() < here.max_z();
         // If checking above would take us outside of game bounds, just assume that it's all open air up there.
         const bool transparent_roof = should_check_above ?
                                       here.has_flag_ter( "NO_FLOOR", pnt_above ) || here.has_flag_ter( "TRANSPARENT_FLOOR", pnt_above ) :
@@ -217,11 +218,12 @@ const weather_generator &weather_manager::get_cur_weather_gen() const
 
 void weather_manager::on_game_start()
 {
-    clear_plant_climate_cache();
+    clear_plant_climate_cache( world() );
     historical_weather.clear();
     historical_weather_dimension.reset();
     last_weather_turn.reset();
     indoor_reference_time.reset();
+    reset_room_heat();
     regional_climate::set_calendar_location( world(), std::nullopt );
     const options_manager *const opts = world() != nullptr ? world()->options() :
                                         DynamicDataLoader::get_instance().options();
@@ -264,9 +266,10 @@ void weather_manager::update_weather()
             snow_depth_map.clear();
             historical_weather.clear();
         }
-        clear_plant_climate_cache();
+        clear_plant_climate_cache( wr );
         clear_temp_cache();
         indoor_reference_time.reset();
+        heated_rooms.clear();
         nextweather = calendar::now( wr );
     }
     last_weather_turn = calendar::now( wr );
@@ -324,7 +327,7 @@ void weather_manager::update_weather()
 
         if( weather_id->sight_penalty != old_weather->sight_penalty ) {
             const auto dirty_caches = []( map &terrain ) {
-                for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT; ++z ) {
+                for( int z = terrain.min_z(); z <= terrain.max_z(); ++z ) {
                     terrain.set_transparency_cache_dirty( z );
                     terrain.set_seen_cache_dirty( z );
                 }
@@ -551,50 +554,17 @@ double indoor_heat_retention( double wall_loss, int openings, double wind_mph )
     return 1.0 / ( 1.0 + wall_loss + openings * ( 1.2 + 0.06 * wind_mph ) );
 }
 
-namespace
-{
-double room_heat_retention( const map &here, const tripoint_bub_ms &location, double wind )
-{
-    constexpr int sample_radius = 6;
-    static constexpr std::array<point, 4> directions{ point::north, point::east,
-            point::south, point::west };
-    int openings = 0;
-    double wall_loss = 0;
-    for( const point &direction : directions ) {
-        double side_loss = 0.20;
-        for( int distance = 1; distance <= sample_radius; ++distance ) {
-            const tripoint_bub_ms boundary = location + direction * distance;
-            if( !here.inbounds( boundary ) ) {
-                break;
-            }
-            const ter_t &surface = here.ter( boundary ).obj();
-            if( surface.movecost == 0 ) {
-                if( surface.has_flag( "WINDOW" ) ) {
-                    side_loss = 0.32;
-                } else if( surface.has_flag( "DOOR" ) ) {
-                    side_loss = 0.20;
-                } else if( surface.has_flag( "WALL" ) ) {
-                    side_loss = 0.07;
-                }
-                break;
-            }
-            if( here.is_outside( boundary ) ||
-                ( ( surface.has_flag( "WINDOW" ) || surface.has_flag( "DOOR" ) ) &&
-                  here.is_outside( boundary + direction ) ) ) {
-                side_loss = 0;
-                ++openings;
-                break;
-            }
-        }
-        wall_loss += side_loss;
-    }
-    return indoor_heat_retention( wall_loss, openings, wind );
-}
-} // namespace
-
 units::temperature weather_manager::get_temperature( const tripoint_bub_ms &location )
 {
+    ccb::sim::WorldRuntime *const wr = world();
+    const bool has_map = wr != nullptr && wr->active_map_context() != nullptr;
+    const bool sim_running = has_map && wr->sim_world() != nullptr &&
+                             !wr->sim_world()->new_game &&
+                             !wr->sim_world()->swapping_dimensions;
     if( forced_temperature ) {
+        if( sim_running ) {
+            return *forced_temperature + get_room_heat( wr->current_map().get_abs( location ) );
+        }
         return *forced_temperature;
     }
 
@@ -603,42 +573,33 @@ units::temperature weather_manager::get_temperature( const tripoint_bub_ms &loca
         return cached->second;
     }
 
-    ccb::sim::WorldRuntime *const wr = world();
-    const bool has_map = wr != nullptr && wr->active_map_context() != nullptr;
-    units::temperature temp = ( location.z() < 0 && has_map ) ?
-                              get_area_temperature( project_to<coords::omt>( wr->current_map().get_abs( location ) ) ) :
-                              temperature;
+    if( !has_map ) {
+        const units::temperature temp = temperature;
+        temperature_cache.emplace( location, temp );
+        return temp;
+    }
+    const map &here = wr->current_map();
+    units::temperature temp = ambient_temperature_at( here, location );
 
-    if( has_map && wr->sim_world() != nullptr && !wr->sim_world()->new_game &&
-        !wr->sim_world()->swapping_dimensions ) {
-        const map &here = wr->current_map();
+    if( sim_running ) {
         const tripoint_bub_ms player = wr->primary_character() != nullptr ?
                                        wr->player().pos_bub() : location;
-        const unsigned int seed = ccb::domains::game::get_seed( *wr );
         if( location.z() >= 0 && here.inbounds( location ) &&
             std::abs( location.z() - player.z() ) <= 1 &&
             square_dist( location.xy().raw(), player.xy().raw() ) <= 18 &&
-            ( !here.is_outside( location ) || ccb::domains::maps::is_roofed( here,  location ) ) ) {
-            if( !indoor_reference_time || calendar::now( wr ) < *indoor_reference_time ||
-                calendar::now( wr ) - *indoor_reference_time >= 30_minutes ) {
-                const auto &generator = get_cur_weather_gen();
-                const tripoint_abs_ms origin = here.get_abs( player );
-                double mean_c = 0;
-                for( int hours = 2; hours < 24; hours += 4 ) {
-                    mean_c += units::to_celsius( generator.get_weather_temperature(
-                                                     origin, calendar::now( wr ) - hours * 1_hours, seed ) ) / 6;
-                }
-                indoor_reference_temperature = units::from_celsius( mean_c );
-                indoor_reference_time = calendar::now( wr );
-            }
-            const double retention = room_heat_retention( here, location, windspeed );
-            temp = units::from_celsius( units::to_celsius( temp ) * ( 1 - retention ) +
-                                        units::to_celsius( indoor_reference_temperature ) * retention );
+            is_hvac_indoors( here, location ) ) {
+            temp = units::from_celsius( sheltered_temperature( here, location, player,
+                                        units::to_celsius( temp ) ) );
         }
 
         units::temperature_delta temp_mod;
         temp_mod = get_heat_radiation( *wr, location );
         temp_mod += get_convection_temperature( *wr, location );
+        temp_mod += get_room_heat( here.get_abs( location ) );
+        if( here.inbounds( location ) && location.z() == player.z() &&
+            square_dist( location.xy().raw(), player.xy().raw() ) <= 18 ) {
+            temp_mod += units::from_kelvin_delta( cabin_temperature_delta( here, location ) );
+        }
         temp_mod += ccb::domains::maps::get_temperature_mod( here,  location );
         if( location.z() >= 0 || !north_america::active( wr ) ) {
             temp_mod += weather_id->temperature_modifier;

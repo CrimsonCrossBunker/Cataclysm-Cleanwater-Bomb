@@ -140,8 +140,8 @@ void ccb::domains::maps::process_fields( map &map_self,  scent_map &scents,
 
 void ccb::domains::maps::process_fields( map &map_self,  scent_map &scents, const map_simulation_regions *regions )
 {
-    const int minz = map_self.supports_zlevels() ? -OVERMAP_DEPTH : map_self.abs_sub.z();
-    const int maxz = map_self.supports_zlevels() ? OVERMAP_HEIGHT : map_self.abs_sub.z();
+    const int minz = map_self.supports_zlevels() ? map_self.min_z() : map_self.abs_sub.z();
+    const int maxz = map_self.supports_zlevels() ? map_self.max_z() : map_self.abs_sub.z();
     for( int z = minz; z <= maxz; z++ ) {
         for( int x = 0; x < map_self.getmapsize(); x++ ) {
             for( int y = 0; y < map_self.getmapsize(); y++ ) {
@@ -290,7 +290,7 @@ void ccb::domains::maps::spread_gas( map &map_self,  field_entry &cur, const tri
 
     // First check if we can fall
     // TODO: Make fall and rise chances parameters to enable heavy/light gas
-    if( p.z() > -OVERMAP_DEPTH ) {
+    if( p.z() > map_self.min_z() ) {
         const tripoint_bub_ms down = p + tripoint_rel_ms::below;
         maptile down_tile = ccb::domains::maps::maptile_at_internal( map_self,  down );
         if( ccb::domains::maps::gas_can_spread_to( map_self,  cur, down_tile ) && ccb::domains::maps::valid_move( map_self,  p, down, true, true ) ) {
@@ -342,7 +342,7 @@ void ccb::domains::maps::spread_gas( map &map_self,  field_entry &cur, const tri
                 ccb::domains::maps::gas_spread_to( map_self,  cur, n.second, n.first );
             }
         }
-    } else if( p.z() < OVERMAP_HEIGHT ) {
+    } else if( p.z() < map_self.max_z() ) {
         const tripoint_bub_ms up = p + tripoint_rel_ms::above;
         maptile up_tile = ccb::domains::maps::maptile_at_internal( map_self,  up );
         if( ccb::domains::maps::gas_can_spread_to( map_self,  cur, up_tile ) && ccb::domains::maps::valid_move( map_self,  p, up, true, true ) ) {

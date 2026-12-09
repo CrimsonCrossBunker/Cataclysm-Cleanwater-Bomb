@@ -537,13 +537,14 @@ void ccb::domains::maps::build_seen_cache( map &map_self, const tripoint_bub_ms 
     array_of_grids_of<float> seen_caches;
     array_of_grids_of<const bool> floor_caches;
     vertical_direction directions_to_cast = vertical_direction::BOTH;
-    for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT; z++ ) {
+    for( int z = map_self.min_z(); z <= map_self.max_z(); z++ ) {
+        const int layer = map_self.layer_for_z( z );
         level_cache &cur_cache = map_self.get_cache( z );
-        transparency_caches[z + OVERMAP_DEPTH] = &cur_cache.vision_transparency_cache;
-        seen_caches[z + OVERMAP_DEPTH] = camera ? &cur_cache.camera_cache : &cur_cache.seen_cache;
-        floor_caches[z + OVERMAP_DEPTH] = &cur_cache.floor_cache;
+        transparency_caches[layer] = &cur_cache.vision_transparency_cache;
+        seen_caches[layer] = camera ? &cur_cache.camera_cache : &cur_cache.seen_cache;
+        floor_caches[layer] = &cur_cache.floor_cache;
         if( capture_floor_blocked ) {
-            floor_blocked_caches[z + OVERMAP_DEPTH] = &cur_cache.floor_blocked_seen_cache;
+            floor_blocked_caches[layer] = &cur_cache.floor_blocked_seen_cache;
             if( !cumulative ) {
                 std::uninitialized_fill_n(
                     &cur_cache.floor_blocked_seen_cache[0][0], map_dimensions,
@@ -552,7 +553,7 @@ void ccb::domains::maps::build_seen_cache( map &map_self, const tripoint_bub_ms 
         }
         if( !cumulative ) {
             std::uninitialized_fill_n(
-                &( *seen_caches[z + OVERMAP_DEPTH] )[0][0], map_dimensions, light_transparency_solid );
+                &( *seen_caches[layer] )[0][0], map_dimensions, light_transparency_solid );
         }
         cur_cache.seen_cache_dirty = false;
         if( origin.z() == z && cur_cache.no_floor_gaps ) {
@@ -560,11 +561,12 @@ void ccb::domains::maps::build_seen_cache( map &map_self, const tripoint_bub_ms 
         }
     }
     if( origin.z() == target_z ) {
-        ( *seen_caches[ target_z + OVERMAP_DEPTH ] )[origin.x()][origin.y()] = VISIBILITY_FULL;
+        ( *seen_caches[ map_self.layer_for_z( target_z ) ] )[origin.x()][origin.y()] = VISIBILITY_FULL;
     }
 
+    const tripoint_bub_ms window_origin( origin.xy(), origin.z() - map_self.z_origin() );
     cast_vision_to_seen_caches( map_self, seen_caches, transparency_caches, floor_caches,
-                                origin, penalty, directions_to_cast,
+                                window_origin, penalty, directions_to_cast,
                                 capture_floor_blocked ? &floor_blocked_caches : nullptr );
     ccb::domains::maps::seen_cache_process_ledges( map_self, seen_caches, floor_caches, std::nullopt );
     // set here too: the early return inside mirror pass skips the final set
@@ -584,7 +586,8 @@ void ccb::domains::maps::seen_cache_process_ledges( const map &map_self,  array_
     Character &player_character = map_self.world()->player();
     // If override is not given, use player character for calculations
     const tripoint_bub_ms origin = override_p.value_or( ccb::domains::maps::observer_position( map_self,  player_character ) );
-    const int min_z = std::max( origin.z() - ccb::domains::maps::observer_z_range( map_self,  player_character ), -OVERMAP_DEPTH );
+    const int min_z = std::max( origin.z() - ccb::domains::maps::observer_z_range( map_self,  player_character ),
+                                map_self.min_z() );
     // For each tile
     for( int smx = 0; smx < map_self.getmapsize(); ++smx ) {
         for( int smy = 0; smy < map_self.getmapsize(); ++smy ) {
@@ -593,7 +596,7 @@ void ccb::domains::maps::seen_cache_process_ledges( const map &map_self,  array_
                     // Iterate down z-levels starting from 1 level below origin
                     for( int sz = origin.z() - 1; sz >= min_z; --sz ) {
                         const tripoint_bub_ms p( sx + smx * SEEX, sy + smy * SEEY, sz );
-                        const int cache_z = sz + OVERMAP_DEPTH;
+                        const int cache_z = map_self.layer_for_z( sz );
                         // Until invisible tile reached
                         if( ( *seen_caches[cache_z] )[p.x()][p.y()] == 0.0f ) {
                             break;

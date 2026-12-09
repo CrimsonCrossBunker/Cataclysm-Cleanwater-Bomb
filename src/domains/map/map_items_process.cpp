@@ -308,11 +308,10 @@ static void process_vehicle_mws( vehicle &cur_veh, vehicle_part &vp, const vpart
             vp.enabled = false;
             if( n.typeId() == itype_mws_weather_data_incomplete ) {
                 if( n.has_flag( flag_MWS_PORTAL_STORM_DATA ) ) {
-                    if( vpi.has_flag( VPFLAG_ADVANCED_MWS ) ) {
-                        cur_veh.add_item( here, vp, item( itype_HEW_printout_data_portal_storm, calendar::turn_zero ) );
-                    } else {
-                        cur_veh.add_item( here, vp, item( itype_mws_portal_storm_weather_data, calendar::turn_zero ) );
-                    }
+                    const itype_id printout_id = vpi.has_flag( VPFLAG_ADVANCED_MWS ) ?
+                                                 itype_HEW_printout_data_portal_storm :
+                                                 itype_mws_portal_storm_weather_data;
+                    cur_veh.add_item( here, vp, item( printout_id, calendar::turn_zero ) );
                 }
                 cur_veh.remove_item( vp, &n );
             }
@@ -427,8 +426,8 @@ static void process_vehicle_items( vehicle &cur_veh, int part, map &here )
 void ccb::domains::maps::process_items( map &map_self,  const map_simulation_regions *regions )
 {
     CATA_PROFILE_SCOPE();
-    const int minz = map_self.supports_zlevels() ? -OVERMAP_DEPTH : map_self.abs_sub.z();
-    const int maxz = map_self.supports_zlevels() ? OVERMAP_HEIGHT : map_self.abs_sub.z();
+    const int minz = map_self.supports_zlevels() ? map_self.min_z() : map_self.abs_sub.z();
+    const int maxz = map_self.supports_zlevels() ? map_self.max_z() : map_self.abs_sub.z();
     for( int gz = minz; gz <= maxz; ++gz ) {
         level_cache &cache = map_self.access_cache( gz );
         std::set<tripoint> submaps_with_vehicles;

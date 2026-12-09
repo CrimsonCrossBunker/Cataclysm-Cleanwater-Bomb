@@ -1469,6 +1469,7 @@ do
     local group = content.ItemGroup { id = "dry_goods-MX-CHH", kind = "distribution" }
     group:group("regional_supply_original_dry_goods", 60)
     group:group("dry_beans_bag_plastic_full", 35)
+    group:item("regional_sonoran_machaca", 12)
     content.add(group)
 end
 
@@ -2981,6 +2982,7 @@ do
     local group = content.ItemGroup { id = "dry_goods-MX-SON", kind = "distribution" }
     group:group("regional_supply_original_dry_goods", 60)
     group:group("dry_beans_bag_plastic_full", 35)
+    group:item("regional_sonoran_machaca", 12)
     content.add(group)
 end
 
@@ -7140,5 +7142,135 @@ do
     group:item("jar_glass_sealed", 20)
     group:item("jar_3l_glass_sealed", 30)
     group:entry { item = "vinegar", charges = { 1, -1 }, probability = 15 }
+    content.add(group)
+end
+
+do
+    local group = content.ItemGroup { id = "regional_supply_original_baked_goods", kind = "distribution" }
+    group:group("cookies_box_snack_4", 17)
+    group:entry { item = "cake2", count = { 12, 12 }, probability = 15 }
+    group:entry { item = "cake3", count = { 12, 12 }, probability = 10 }
+    group:group("biscuit_box_small_10", 10)
+    group:entry { item = "jihelucake", count = { 12, 12 }, probability = 10 }
+    group:group("brownie_box_small_4", 20)
+    content.add(group)
+end
+
+do
+    local group = content.ItemGroup { id = "regional_supply_original_commercial_deli", kind = "distribution" }
+    group:item("froglegs", 1)
+    group:item("gastropod_purged", 1)
+    content.add(group)
+end
+
+do
+    local group = content.ItemGroup { id = "baked_goods-CA-BC", kind = "distribution" }
+    group:group("regional_supply_original_baked_goods", 60)
+    group:item("regional_nanaimo_bar", 12)
+    content.add(group)
+end
+
+do
+    local group = content.ItemGroup { id = "baked_goods-CA-NB", kind = "distribution" }
+    group:group("regional_supply_original_baked_goods", 60)
+    group:item("regional_blueberry_grunt", 12)
+    content.add(group)
+end
+
+do
+    local group = content.ItemGroup { id = "baked_goods-CA-NL", kind = "distribution" }
+    group:group("regional_supply_original_baked_goods", 60)
+    group:item("regional_blueberry_grunt", 12)
+    content.add(group)
+end
+
+do
+    local group = content.ItemGroup { id = "baked_goods-CA-NS", kind = "distribution" }
+    group:group("regional_supply_original_baked_goods", 60)
+    group:item("regional_blueberry_grunt", 12)
+    content.add(group)
+end
+
+do
+    local group = content.ItemGroup { id = "baked_goods-CA-PE", kind = "distribution" }
+    group:group("regional_supply_original_baked_goods", 60)
+    group:item("regional_blueberry_grunt", 12)
+    content.add(group)
+end
+
+do
+    local group = content.ItemGroup { id = "commercial_deli-CA-QC", kind = "distribution" }
+    group:group("regional_supply_original_commercial_deli", 60)
+    group:item("regional_tourtiere", 12)
+    content.add(group)
+end
+
+do
+    local group = content.ItemGroup { id = "commercial_deli-MX-CAM", kind = "distribution" }
+    group:group("regional_supply_original_commercial_deli", 60)
+    group:item("regional_cochinita_pibil", 12)
+    content.add(group)
+end
+
+do
+    local group = content.ItemGroup { id = "commercial_deli-MX-COL", kind = "distribution" }
+    group:group("regional_supply_original_commercial_deli", 60)
+    group:item("regional_birria", 12)
+    content.add(group)
+end
+
+do
+    local group = content.ItemGroup { id = "commercial_deli-MX-JAL", kind = "distribution" }
+    group:group("regional_supply_original_commercial_deli", 60)
+    group:item("regional_birria", 12)
+    content.add(group)
+end
+
+do
+    local group = content.ItemGroup { id = "commercial_deli-MX-NAY", kind = "distribution" }
+    group:group("regional_supply_original_commercial_deli", 60)
+    group:item("regional_birria", 12)
+    content.add(group)
+end
+
+do
+    local group = content.ItemGroup { id = "commercial_deli-MX-PUE", kind = "distribution" }
+    group:group("regional_supply_original_commercial_deli", 60)
+    group:item("regional_chicken_mole_poblano", 12)
+    content.add(group)
+end
+
+do
+    local group = content.ItemGroup { id = "commercial_deli-MX-ROO", kind = "distribution" }
+    group:group("regional_supply_original_commercial_deli", 60)
+    group:item("regional_cochinita_pibil", 12)
+    content.add(group)
+end
+
+do
+    local group = content.ItemGroup { id = "commercial_deli-MX-YUC", kind = "distribution" }
+    group:group("regional_supply_original_commercial_deli", 60)
+    group:item("regional_cochinita_pibil", 12)
+    content.add(group)
+end
+
+do
+    local group = content.ItemGroup { id = "commercial_deli-US-LA", kind = "distribution" }
+    group:group("regional_supply_original_commercial_deli", 60)
+    group:item("regional_louisiana_gumbo", 12)
+    content.add(group)
+end
+
+do
+    local group = content.ItemGroup { id = "baked_goods-US-MI", kind = "distribution" }
+    group:group("regional_supply_original_baked_goods", 60)
+    group:item("regional_upper_peninsula_pasty", 12)
+    content.add(group)
+end
+
+do
+    local group = content.ItemGroup { id = "commercial_deli-US-NM", kind = "distribution" }
+    group:group("regional_supply_original_commercial_deli", 60)
+    group:item("regional_green_chile_stew", 12)
     content.add(group)
 end

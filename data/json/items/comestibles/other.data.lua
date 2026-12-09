@@ -500,6 +500,7 @@ ccb.content.define_item {
             water_mm = 350,
             growing_days = 63,
             water_peak = 0.68,
+            root_zone_water_mm = 80,
         },
     },
     comestible = {
@@ -637,9 +638,9 @@ ccb.content.define_item {
     subtype_order = { "seed", "milling", "comestible" },
     seed = {
         plant_name = ccb.content.text("soybean"),
-        fruit = "soybean",
+        fruit = "soybean_pod",
         drop_seeds = false,
-        byproducts = { "withered", "raw_edamame" },
+        byproducts = { "withered" },
         growth_stages = {
             { stage = "GROWTH_SEED", duration = "23 days" },
             { stage = "GROWTH_SEEDLING", duration = "23 days" },
@@ -656,6 +657,8 @@ ccb.content.define_item {
             water_mm = 560,
             growing_days = 126,
             water_peak = 0.68,
+            root_zone_water_mm = 120,
+            harvest_yield_g_per_m2 = 510,
         },
     },
     milling = { result = "paste_nut", recipe = "paste_nut_mill_5_1" },
@@ -674,6 +677,7 @@ ccb.content.define_item {
         smoking_result = "dry_soybean",
         pet_food = { "CATTLEFOOD" },
     },
+    looks_like = "dry_beans",
 }
 
 ccb.content.define_item {
@@ -701,9 +705,9 @@ ccb.content.define_item {
     subtype_order = { "seed", "milling", "comestible" },
     seed = {
         plant_name = ccb.content.text("soybean"),
-        fruit = "soybean",
+        fruit = "soybean_pod",
         drop_seeds = false,
-        byproducts = { "withered", "raw_edamame" },
+        byproducts = { "withered" },
         growth_stages = {
             { stage = "GROWTH_SEED", duration = "23 days" },
             { stage = "GROWTH_SEEDLING", duration = "23 days" },
@@ -720,6 +724,8 @@ ccb.content.define_item {
             water_mm = 560,
             growing_days = 126,
             water_peak = 0.68,
+            root_zone_water_mm = 120,
+            harvest_yield_g_per_m2 = 510,
         },
     },
     milling = { result = "flour_wheat_free", recipe = "flour_wheat_free_mill_1_1" },
@@ -741,22 +747,22 @@ ccb.content.define_item {
 
 ccb.content.define_item {
     id = "raw_edamame",
-    name = ccb.content.plural_text("raw edamame", "raw edamame"),
+    name = ccb.content.plural_text("edamame pods", "edamame pods"),
     volume = "35 ml",
     mass = "24 g",
     symbol = ".",
     color = "green",
-    description = ccb.content.text("Raw soybeans still in their pod.  They can be cooked as-is or shelled for further processing, but in their raw form, they're toxic to humans."),
+    description = ccb.content.text("Fresh green soybean pods, harvested before the beans fully mature.  Shell them to obtain tender edamame beans."),
     display_type = "BY_WEIGHT",
     price = "1 USD 50 cent",
     survival_price = "50 cent",
     materials = { "veggy" },
-    flags = { "NUTRIENT_OVERRIDE", "RAW", "INEDIBLE", "CATTLE" },
+    flags = { "NUTRIENT_OVERRIDE", "INEDIBLE", "CATTLE" },
     stackable = true,
     comestible = {
         kind = "FOOD",
         shelf_life = "3 days",
-        calories = 56,
+        calories = 19,
         fun = 1,
         vitamins = {
             { id = "iron", amount = 26 },
@@ -765,7 +771,6 @@ ccb.content.define_item {
             { id = "veggy_allergen", amount = 1 },
         },
         pet_food = { "CATTLEFOOD" },
-        smoking_result = "edamame_roasted",
     },
 }
 
@@ -1782,5 +1787,86 @@ ccb.content.define_item {
         quench = 1,
         fun = -2,
         freezing_point = 0,
+    },
+}
+
+ccb.content.define_item {
+    id = "edamame",
+    name = ccb.content.plural_text("shelled edamame", "shelled edamame"),
+    looks_like = "raw_beans",
+    volume = "25 ml",
+    mass = "16 g",
+    symbol = ".",
+    color = "green",
+    description = ccb.content.text("Tender green soybeans shelled from fresh edamame pods.  They can be eaten or used in vegetable dishes, soups, and stir-fries."),
+    display_type = "BY_WEIGHT",
+    price = "1 USD 50 cent",
+    survival_price = "50 cent",
+    materials = { "veggy" },
+    flags = { "EDIBLE_FROZEN", "NUTRIENT_OVERRIDE", "CATTLE" },
+    stackable = true,
+    subtype_order = { "comestible" },
+    comestible = {
+        kind = "FOOD",
+        shelf_life = "3 days",
+        calories = 19,
+        fun = 1,
+        vitamins = {
+            { id = "iron", amount = 26 },
+            { id = "vitC", amount = 16 },
+            { id = "calcium", amount = 6 },
+            { id = "veggy_allergen", amount = 1 },
+        },
+        pet_food = { "CATTLEFOOD" },
+    },
+}
+
+ccb.content.define_item {
+    id = "soybean_pod",
+    name = ccb.content.plural_text("mature soybean pods", "mature soybean pods"),
+    looks_like = "raw_edamame",
+    volume = "35 ml",
+    mass = "24 g",
+    symbol = ".",
+    color = "brown",
+    description = ccb.content.text("Dry, brown soybean pods from a fully mature plant.  Shell them to obtain yellow soybeans for cooking, processing, or planting."),
+    display_type = "BY_WEIGHT",
+    price = "90 cent",
+    survival_price = "50 cent",
+    materials = { "veggy" },
+    flags = { "NUTRIENT_OVERRIDE", "INEDIBLE", "CATTLE" },
+    stackable = true,
+    subtype_order = { "comestible" },
+    comestible = {
+        kind = "FOOD",
+        shelf_life = "364 days",
+        calories = 56,
+        vitamins = {
+            { id = "iron", amount = 25 },
+            { id = "vitC", amount = 1 },
+            { id = "calcium", amount = 3 },
+            { id = "veggy_allergen", amount = 1 },
+        },
+        pet_food = { "CATTLEFOOD" },
+    },
+}
+
+ccb.content.define_item {
+    id = "can_edamame",
+    copy_from = "can_beans",
+    name = ccb.content.plural_text("canned edamame", "canned edamame"),
+    looks_like = "can_beans",
+    color = "green",
+    description = ccb.content.text("Shelled green soybeans cooked and preserved in water.  Ready to eat, or to add to soups and vegetable dishes."),
+    materials = { "veggy" },
+    subtype_order = { "comestible" },
+    comestible = {
+        calories = 152,
+        vitamins = {
+            { id = "iron", amount = 26 },
+            { id = "vitC", amount = 16 },
+            { id = "calcium", amount = 6 },
+            { id = "veggy_allergen", amount = 1 },
+        },
     },
 }

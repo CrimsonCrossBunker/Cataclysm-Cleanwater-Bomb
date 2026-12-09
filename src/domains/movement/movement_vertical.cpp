@@ -53,6 +53,7 @@
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/map/map_vision_ops.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
+#include "domains/worldgen/north_america_elevation.h"
 #include "domains/character/player_control.h"
 #include "domains/systems/rng.h"
 
@@ -558,9 +559,21 @@ bool resolve_and_validate_vertical_target( Character &who, map &here, creature_t
     return true;
 }
 
-bool check_vertical_move_allowed( Character &who, const int64_t requested_z )
+bool check_vertical_move_allowed( Character &who, map &here, const int movez,
+                                const int64_t requested_z )
 {
-    if( requested_z < -OVERMAP_DEPTH || requested_z > OVERMAP_HEIGHT ) {
+    if( ( requested_z < here.min_z() || requested_z > here.max_z() ) &&
+        ( !who.is_avatar() || std::abs( movez ) > 2 ||
+          !here.ensure_z_in_window(
+              tripoint_bub_ms( who.pos_bub( here ).xy(), static_cast<int>( requested_z ) ) ) ) ) {
+        who.add_msg_if_player( _( "The way is blocked off." ) );
+        return false;
+    }
+    if( north_america::elevation_active( here.world() ) &&
+        !north_america::within_altitude_limits(
+            north_america::altitude_at(
+                here, tripoint_bub_ms( who.pos_bub( here ).xy(),
+                                       static_cast<int>( requested_z ) ) ) ) ) {
         who.add_msg_if_player( _( "The way is blocked off." ) );
         return false;
     }
@@ -633,22 +646,19 @@ void MovementSystem::execute_vertical( Character &who, const int movez, const bo
         ccb::sim::WorldMutationLog *const log ) const
 {
     const character_action_guard lifetime( who );
-    if( !lifetime ) {
+    if( !lifetime || who.world() == nullptr || who.world()->creatures() == nullptr ) {
         return;
     }
-    const bool local_input = !choices && who.world() != nullptr && who.world()->primary_character() == &who;
+    const bool local_input = !choices && who.world()->primary_character() == &who;
     const tripoint_abs_ms origin = who.pos_abs();
     const auto mount = who.body_state().mounted_creature;
     const auto at_origin = [&]() { return lifetime && who.pos_abs() == origin && who.body_state().mounted_creature == mount; };
+    map &here = who.active_map();
     const int64_t requested_z = static_cast<int64_t>( who.posz() ) + movez;
-    if( !check_vertical_move_allowed( who, requested_z ) ) {
+    if( !check_vertical_move_allowed( who, here, movez, requested_z ) ) {
         return;
     }
 
-    if( who.world() == nullptr || who.world()->creatures() == nullptr ) {
-        return;
-    }
-    map &here = who.active_map();
     creature_tracker &creatures = *who.world()->creatures();
     const auto map_context = here.get_context_reference();
     tripoint_bub_ms pos = who.pos_bub( here );
@@ -682,11 +692,11 @@ void MovementSystem::execute_vertical( Character &who, const int movez, const bo
         who.grab( object_type::NONE );
     }
     const int z_after = static_cast<int>( requested_z );
-    if( z_after < -OVERMAP_DEPTH ) {
+    if( z_after < here.min_z() ) {
         who.add_msg_if_player( m_info, _( "Halfway down, the way down becomes blocked off." ) );
         return;
     }
-    if( z_after > OVERMAP_HEIGHT ) {
+    if( z_after > here.max_z() ) {
         who.add_msg_if_player( m_info, _( "Halfway up, the way up becomes blocked off." ) );
         return;
     }

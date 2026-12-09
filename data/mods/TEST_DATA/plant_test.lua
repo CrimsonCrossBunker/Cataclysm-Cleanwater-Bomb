@@ -97,3 +97,43 @@ do
     }
     content.add(furn_overgrown)
 end
+
+local function read_test_global(key)
+    local res = services.variables.get_global(key)
+    if res and res.ok and res.value and res.value.exists then
+        return res.value.value
+    end
+    return nil
+end
+
+ccb.runtime.handler("test_climate_grow", function(payload)
+    if not payload or not payload.character then
+        return
+    end
+    local count = tonumber(read_test_global("test_climate_callbacks")) or 0
+    services.variables.set_global("test_climate_callbacks", tostring(count + 1))
+    local dest_x = tonumber(read_test_global("test_climate_dest_x"))
+    local dest_y = tonumber(read_test_global("test_climate_dest_y"))
+    if dest_x and dest_y and payload.position then
+        services.relocation.teleport_character(payload.character, {
+            coordinate_space = "abs_ms",
+            x = dest_x,
+            y = dest_y,
+            z = payload.position.z,
+        }, { force = true })
+    end
+    if read_test_global("test_climate_replace") == "1" then
+        local act_id = services.types.id("activity", "ACT_WAIT")
+        services.activities.assign_timed(
+            payload.character, act_id, services.time.duration_from_turns(3))
+    end
+end, 1)
+
+do
+    local climate_seed_hooks = content.PlantLifecycle {
+        id = "test_seed_climate",
+        target = "seed",
+        on_grow = "test_climate_grow",
+    }
+    content.add(climate_seed_hooks)
+end

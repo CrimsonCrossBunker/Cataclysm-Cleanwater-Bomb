@@ -22,6 +22,7 @@ content.add(content.Recipe {
     :component("flour", 1)
     :component_any({
             { id = "wheat", count = 1 },
+            { id = "winter_wheat", count = 1 },
             { id = "buckwheat", count = 1 },
             { id = "barley", count = 1 },
             { id = "acorns_cooked", count = 10 },
@@ -52,6 +53,7 @@ content.add(content.Recipe {
     :component("flour", 1)
     :component_any({
             { id = "wheat", count = 1 },
+            { id = "winter_wheat", count = 1 },
             { id = "buckwheat", count = 1 },
             { id = "barley", count = 1 },
             { id = "acorns_cooked", count = 10 },
@@ -275,6 +277,7 @@ content.add(content.Recipe {
     :tool("rock_quern", 1)
     :component_any({
             { id = "wheat", count = 1 },
+            { id = "winter_wheat", count = 1 },
             { id = "barley", count = 1 },
             { id = "starch", count = 1 }
         })
@@ -296,6 +299,7 @@ content.add(content.Recipe {
     :tool_charges("food_processor", 20)
     :component_any({
             { id = "wheat", count = 1 },
+            { id = "winter_wheat", count = 1 },
             { id = "barley", count = 1 },
             { id = "starch", count = 1 }
         })
@@ -317,6 +321,7 @@ content.add(content.Recipe {
 }
     :component_any({
             { id = "wheat", count = 1 },
+            { id = "winter_wheat", count = 1 },
             { id = "barley", count = 1 },
             { id = "starch", count = 1 }
         })
@@ -1013,7 +1018,11 @@ content.add(content.Recipe {
     difficulty = 2,
     flags = { "SECRET" },
 }
-    :component("seed_canola", 1)
+    :component_any({
+            { id = "seed_canola", count = 1 },
+            { id = "seed_canola_hardy", count = 1 },
+            { id = "seed_canola_winter", count = 1 }
+        })
     :result_charges(1)
 )
 
@@ -1059,6 +1068,8 @@ content.add(content.Recipe {
             { id = "seed_pumpkin", count = 8 },
             { id = "seed_sunflower", count = 8 },
             { id = "seed_canola", count = 1 },
+            { id = "seed_canola_hardy", count = 1 },
+            { id = "seed_canola_winter", count = 1 },
             { id = "seed_grapes", count = 8 },
             { id = "seed_poppy_bud", count = 8 },
             { id = "seed_weed", count = 8 }

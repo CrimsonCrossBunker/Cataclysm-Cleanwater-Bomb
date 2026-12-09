@@ -57,6 +57,11 @@ struct spawn_point {
         mission_id( MIS ), friendly( F ), name( N ), data( SD ) {}
 };
 
+struct graded_surface {
+    int centimetres = 0;
+    int built_at = 0;
+};
+
 struct terrain_growth_state {
     time_point fertilized_at = calendar::turn_zero;
 };
@@ -75,6 +80,8 @@ struct maptile_soa {
     void swap_soa_tile( const point_sm_ms &p1, const point_sm_ms &p2 );
 };
 
+struct uniform_empty_buffers;
+
 class submap
 {
     private:
@@ -92,6 +99,7 @@ class submap
         void ensure_nonuniform() {
             if( is_uniform() ) {
                 m = std::make_unique<maptile_soa>();
+                uniform_fallback_.reset();
                 std::uninitialized_fill_n( &m->ter[0][0], elements, uniform_ter );
                 std::uninitialized_fill_n( &m->frn[0][0], elements, furn_str_id::NULL_ID() );
                 std::uninitialized_fill_n( &m->lum[0][0], elements, 0 );
@@ -149,6 +157,16 @@ class submap
 
         void set_map_damage( const point_sm_ms &p, int dmg ) {
             ephemeral_data[p] = { dmg };
+        }
+
+        const graded_surface *get_grade( const point_sm_ms &p ) const {
+            const auto it = surface_grades.find( p );
+            return it != surface_grades.end() ? &it->second : nullptr;
+        }
+
+        void set_grade( const point_sm_ms &p, graded_surface grade ) {
+            ensure_nonuniform();
+            surface_grades.insert_or_assign( p, grade );
         }
 
         const terrain_growth_state *get_terrain_growth( const point_sm_ms &p ) const {
@@ -326,6 +344,8 @@ class submap
 
         void store( JsonOut &jsout ) const;
         void load( const JsonValue &jv, const std::string &member_name, int version );
+        void store_surface_grades( JsonOut &jsout ) const;
+        void load_surface_grades( const JsonValue &jv );
 
         // Runtime-only identity follows the geometry through moves. A moved-from
         // storage has no valid stamp until its next geometry write. No pointer,
@@ -398,6 +418,7 @@ class submap
         };
         std::map<point_sm_ms, tile_data> ephemeral_data;
         std::map<point_sm_ms, terrain_growth_state> terrain_growth;
+        std::map<point_sm_ms, graded_surface> surface_grades;
         // Liquid belonging to finite source terrain is map state, not a
         // ground item.  Keeping it separate prevents item sprites and pickup
         // rules from leaking through the water surface.
@@ -406,6 +427,10 @@ class submap
         int temperature_mod = 0; // delta in F
         // Tracks original terrain for tiles transformed by phase logic
         std::map<point_sm_ms, ter_id> original_terrain;
+
+        std::unique_ptr<uniform_empty_buffers> uniform_fallback_; // NOLINT(cata-serialize)
+        cata::colony<item> &ensure_uniform_fallback_items();
+        field &ensure_uniform_fallback_field();
 
         // Runtime cache metadata is separate from serialized terrain state.
         geometry_version geometry_version_; // NOLINT(cata-serialize)

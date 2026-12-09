@@ -83,6 +83,7 @@
 #include "domains/map/mapdata.h"
 #include "domains/systems/messages.h"
 #include "domains/systems/mod_manager.h"
+#include "domains/worldgen/north_america_elevation.h"
 #include "domains/creatures/monattack.h"
 #include "domains/creatures/monster.h"
 #include "session/multiplayer/mp_world_session.h"
@@ -258,6 +259,11 @@ void game_tile_info_ui::print_terrain_info(
         line += lines - 1;
     }
 
+    if( north_america::elevation_active( here.world() ) ) {
+        mvwprintz( w_look, point( column, ++line ), c_light_gray, _( "Elevation: %.1f m" ),
+                   north_america::altitude_at( here, lp ) );
+    }
+
     // Print light level on the selected tile.
     std::pair<std::string, nc_color> ll = get_light_level( std::max( 1.0,
         LIGHT_AMBIENT_LIT - here.ambient_light_at( lp ) + 1.0 ) );
@@ -265,7 +271,7 @@ void game_tile_info_ui::print_terrain_info(
     mvwprintz( w_look, point( column + utf8_width( _( "Lighting: " ) ), line ), ll.second, ll.first );
 
     // Print the terrain and any furntiure on the tile below and whether it is walkable.
-    if( lp.z() > -OVERMAP_DEPTH && !ccb::domains::maps::has_floor( here,  lp ) ) {
+    if( lp.z() > here.min_z() && !ccb::domains::maps::has_floor( here,  lp ) ) {
         tripoint_bub_ms below( lp + tripoint::below );
         std::string tile_below = here.tername( below );
         if( here.has_furn( below ) ) {

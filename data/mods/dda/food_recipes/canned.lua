@@ -4147,3 +4147,29 @@ content.add(content.Recipe {
     :byproduct("juice_pulp", 24)
     :byproduct("water_clean", 6)
 )
+
+content.add(content.Recipe {
+    id = "can_edamame",
+    result = "can_edamame",
+    category = "CC_FOOD",
+    subcategory = "CSC_FOOD_VEGGI",
+    duration_moves = 144000,
+    activity_level = NO_EXERCISE,
+    autolearn = false,
+    skill = "cooking",
+    difficulty = 4,
+    container = "can_medium",
+    name = content.text("%s (0.5L)"),
+}
+    :component("water_clean", 1)
+    :component("edamame", 16)
+    :requirement("canning_metal", 2)
+    :requirement("tincan_medium", 1)
+    :book("manual_sealing", 3)
+    :proficiency("prof_food_prep")
+    :proficiency("prof_preservation")
+    :proficiency("prof_food_canning")
+    :batch_discount(83, 5)
+    :result_charges(2)
+    :byproduct("water_clean", 1)
+)

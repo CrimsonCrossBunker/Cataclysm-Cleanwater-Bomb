@@ -12,6 +12,7 @@
 #include "domains/systems/cata_utility.h"
 #include "domains/systems/coordinates.h"
 #include "domains/systems/debug.h"
+#include "domains/iexamine/iexamine.h"
 #include "domains/items/item_factory.h"
 #include "domains/items/item_group.h"
 #include "domains/items/itype.h"
@@ -19,7 +20,9 @@
 #include "domains/map/mapdata.h"
 #include "domains/creatures/mongroup.h"
 #include "domains/worldgen/north_america.h"
+#include "domains/worldgen/omdata.h"
 #include "domains/systems/options.h"
+#include "domains/worldgen/plant_climate.h"
 #include "domains/systems/rng.h"
 #include "domains/systems/string_formatter.h"
 #include "domains/items/item_combat_ops.h"
@@ -360,9 +363,11 @@ class jmapgen_sealed_item : public jmapgen_piece_with_has_vehicle_collision
         jmapgen_int chance;
         std::optional<jmapgen_spawn_item> item_spawner;
         std::optional<jmapgen_item_group> item_group_spawner;
+        bool regional_crop;
         jmapgen_sealed_item( const JsonObject &jsi, const std::string &context )
             : furniture( jsi.get_member( "furniture" ) )
-            , chance( jsi, "chance", 100, 100 ) {
+            , chance( jsi, "chance", 100, 100 )
+            , regional_crop( jsi.get_bool( "regional_crop", false ) ) {
             if( jsi.has_object( "item" ) ) {
                 JsonObject item_obj = jsi.get_object( "item" );
                 item_spawner = jmapgen_spawn_item( item_obj, "item for " + context );
@@ -476,6 +481,51 @@ class jmapgen_sealed_item : public jmapgen_piece_with_has_vehicle_collision
                                        dat.zlevel() + pz.get( dat.m.world() ) );
             const furn_id chosen_furn = furniture.get( dat );
             dat.m.furn_set( pos, furn_str_id::NULL_ID() );
+            static const furn_str_id field_seedling( "f_plant_seedling" );
+            static const furn_str_id field_seed( "f_plant_seed" );
+            const bool is_crop_field = chosen_furn == field_seedling.id() &&
+                                       dat.terrain_type()->get_travel_cost_type() ==
+                                       oter_travel_cost_type::crop_field;
+            if( ( regional_crop || is_crop_field ) && pos.z() == 0 &&
+                north_america::active( dat.m.world() ) &&
+                chosen_furn->has_flag( ter_furn_flag::TFLAG_PLANT ) ) {
+                const point_abs_omt field = project_to<coords::omt>( dat.m.get_abs( pos ) ).xy();
+                std::optional<field_crop> crop = regional_field_crop( dat.m.world(), field );
+                if( !crop && item_spawner && !is_crop_field ) {
+                    crop = regional_field_crop( dat.m.world(), field, item_spawner->type.get( dat ) );
+                }
+                if( crop && crop->seed.is_valid() ) {
+                    const std::optional<time_point> sown = regional_field_sowing(
+                            dat.m.world(), *crop, field, calendar::start_of_cataclysm_for( dat.m.world() ) );
+                    if( !sown ) {
+                        return;
+                    }
+                    item seed( crop->seed, std::max( *sown, calendar::turn_zero ) );
+                    if( seed.is_seed() ) {
+                        if( seed.count_by_charges() ) {
+                            seed.charges = 1;
+                        }
+                        // The historical simulation can start before the game's turn zero.
+                        seed.set_var( "crop_field_sown", to_turn<int>( *sown ) );
+                        seed.set_var( "crop_field_history_v4", true );
+                        seed.set_var( "crop_photoperiod_v1", true );
+                        if( crop->photoperiod_sensitivity ) {
+                            seed.set_var( "crop_photoperiod_sensitivity", *crop->photoperiod_sensitivity );
+                        }
+                        if( crop->seed == itype_id( "seed_red_winter_wheat" ) ) {
+                            seed.set_var( "crop_winter_wheat_v2", true );
+                        }
+                        iexamine::set_plant_last_water_check( seed, *sown );
+                        dat.m.add_item( pos, std::move( seed ) );
+                        dat.m.furn_set( pos, chosen_furn == field_seedling.id() ?
+                                        field_seed.id() : chosen_furn );
+                        return;
+                    }
+                }
+                if( is_crop_field ) {
+                    return;
+                }
+            }
             if( item_spawner ) {
                 item_spawner->apply( dat, px, py, pz, context );
             }

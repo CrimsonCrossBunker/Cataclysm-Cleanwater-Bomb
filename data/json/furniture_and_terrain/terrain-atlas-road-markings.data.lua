@@ -7,5 +7,7 @@ ccb.content.define_terrain {
     description = ccb.content.text("A white lane marking painted on asphalt."),
     symbol = ".",
     color = "white",
-    looks_like = "t_pavement",
+    looks_like = "t_zebra",
+    connect_groups = { "PAVEMENT", "PAVEMENT_ZEBRA" },
+    connects_to = "PAVEMENT_ZEBRA",
 }

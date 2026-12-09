@@ -27,6 +27,7 @@ struct vpart_powertrain_data {
     std::optional<int> peak_torque_nm;
     std::optional<int> peak_torque_rpm;
     std::optional<int> altitude_compensation_m;
+    std::optional<bool> fuel_model_turbine;
     std::optional<int> max_flight_altitude_m;
     std::optional<int> hardness;
     std::optional<std::array<int, 2>> sub_size;

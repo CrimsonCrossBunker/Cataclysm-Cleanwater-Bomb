@@ -43,6 +43,7 @@
 #include "domains/vehicles/vpart_position.h"
 #include "domains/vehicles/vpart_range.h"
 #include "domains/movement/walking.h"
+#include "domains/worldgen/north_america_elevation.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_inventory_ops.h"
@@ -60,6 +61,10 @@ namespace
 const efftype_id effect_cramped_space( "cramped_space" );
 const efftype_id effect_took_xanax( "took_xanax" );
 
+const itype_id itype_rope_30( "rope_30" );
+
+const json_character_flag json_flag_CLIMB_FLYING( "CLIMB_FLYING" );
+const json_character_flag json_flag_CLIMB_NO_LADDER( "CLIMB_NO_LADDER" );
 const json_character_flag json_flag_NYCTOPHOBIA( "NYCTOPHOBIA" );
 const json_character_flag json_flag_PHASE_MOVEMENT( "PHASE_MOVEMENT" );
 
@@ -357,9 +362,36 @@ void draw_sprint_trail( const ccb::sim::WorldRuntime *world, const tripoint_bub_
     ccb::internal::game_split::draw_sprint_trail_anim( oldpos, anim_id, glyph );
 }
 
+bool compute_walk_slope_climb_cost( Character &who, const map &here, const tripoint_bub_ms &pos,
+                                    const tripoint_bub_ms &dest_loc, const bool via_ramp,
+                                    const bool climb_slope, int &out_climb_cost )
+{
+    out_climb_cost = 0;
+    const bool flying_mount = who.body_state().mounted_creature &&
+                              who.body_state().mounted_creature->flies();
+    if( via_ramp || flying_mount || who.has_flag( json_flag_CLIMB_FLYING ) ||
+        !north_america::sheer_slope( here, pos, dest_loc ) ) {
+        return true;
+    }
+    const bool anchor = here.has_flag( ter_furn_flag::TFLAG_CLIMBABLE, pos ) ||
+                        here.has_flag( ter_furn_flag::TFLAG_CLIMBABLE, dest_loc );
+    const double grade = std::abs( north_america::grade_between( here, pos, dest_loc ) );
+    const bool rope = who.has_amount( itype_rope_30, 1 );
+    if( who.is_mounted() || who.get_grab_type() != object_type::NONE ||
+        who.get_working_arm_count() < 2 ||
+        ( !climb_slope && !rope && !anchor && !who.has_flag( json_flag_CLIMB_NO_LADDER ) ) ||
+        grade > north_america::rope_grade_limit ) {
+        who.add_msg_if_player( m_info, _( "That slope is too steep to cross on foot." ) );
+        return false;
+    }
+    out_climb_cost = static_cast<int>( 100 * grade );
+    return true;
+}
+
 bool apply_walk_cost_and_noise( Character &who, map &here, const tripoint_bub_ms &pos,
                                 const tripoint_bub_ms &dest_loc, const int mcost,
-                                const int mcost_from, const bool grabbed_has_wheels,
+                                const int mcost_from, const int climb_cost,
+                                const bool grabbed_has_wheels,
                                 const std::function<bool()> &still_at_origin )
 {
     const bool diag = trigdist && pos.x() != dest_loc.x() && pos.y() != dest_loc.y();
@@ -381,7 +413,7 @@ bool apply_walk_cost_and_noise( Character &who, map &here, const tripoint_bub_ms
         who.mod_moves( -static_cast<int>( std::ceil( base_moves + encumb_moves ) ) );
         crit->use_mech_power( who.current_movement_mode()->mech_power_use() );
     } else {
-        who.mod_moves( -ccb::domains::character::run_cost( who,  mcost, diag, dest_loc ) );
+        who.mod_moves( -ccb::domains::character::run_cost( who,  mcost, diag, dest_loc ) - climb_cost );
         ccb::domains::character::burn_move_stamina( who,  ( grabbed_has_wheels ? 0.50 : 1.0 ) *
                                ( previous_moves - who.get_moves() ) );
     }
@@ -592,21 +624,25 @@ void record_move_mutation( ccb::sim::WorldMutationLog *const log, const Characte
 
 } // namespace detail
 
-MovementSystem &default_movement_system()
+const MovementSystem &default_movement_system()
 {
-    static MovementSystem instance;
+    static const MovementSystem instance;
     return instance;
 }
 
 bool MovementSystem::execute_walk( Character &who, const tripoint_bub_ms &dest_loc,
                                    const bool via_ramp, const bool furniture_move,
                                    const walk_move_choices *const choices,
-                                   ccb::sim::WorldMutationLog *const log ) const
+                                   ccb::sim::WorldMutationLog *const log,
+                                   const bool climb_slope ) const
 {
     map &here = who.active_map();
     creature_tracker *const creatures = who.world() != nullptr ? who.world()->creatures() : nullptr;
     const character_action_guard lifetime( who );
-    if( !lifetime || !here.inbounds( dest_loc ) ) {
+    if( !lifetime || !here.inbounds( dest_loc ) ||
+        ( north_america::elevation_active( here.world() ) &&
+          !north_america::within_altitude_limits(
+              north_america::altitude_at( here, dest_loc ) ) ) ) {
         return false;
     }
     if( !furniture_move && who.get_grab_type() != object_type::NONE &&
@@ -642,6 +678,11 @@ bool MovementSystem::execute_walk( Character &who, const tripoint_bub_ms &dest_l
     }
     const tripoint_bub_ms pos = who.pos_bub( here );
     const tripoint_abs_ms dest_loc_abs = here.get_abs( dest_loc );
+    int climb_cost = 0;
+    if( !compute_walk_slope_climb_cost( who, here, pos, dest_loc, via_ramp, climb_slope,
+                                        climb_cost ) ) {
+        return false;
+    }
     const WalkGrabState grab_st = inspect_walk_grab_state( who, here, pos, dest_loc, furniture_move );
 
     if( !check_walk_destination_passable( who, here, pos, dest_loc, grab_st, permitted_vehicle ) ||
@@ -700,7 +741,7 @@ bool MovementSystem::execute_walk( Character &who, const tripoint_bub_ms &dest_l
     if( !still_at_origin() ) {
         return true;
     }
-    if( !apply_walk_cost_and_noise( who, here, pos, dest_loc, mcost, mcost_from,
+    if( !apply_walk_cost_and_noise( who, here, pos, dest_loc, mcost, mcost_from, climb_cost,
                                     grab_st.grabbed_has_wheels, still_at_origin ) ) {
         return false;
     }

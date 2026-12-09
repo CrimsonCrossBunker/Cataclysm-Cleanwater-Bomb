@@ -259,6 +259,7 @@ class overmapbuffer
         void populate_followers_vec( std::vector<npc *> &followers, bool only_following = false,
                                      bool ignore_hallu = false ) const;
         void foreach_npc( const std::function<void( npc & )> &callback );
+        void clear_npcs();
         shared_ptr_fast<npc> find_npc_by_unique_id( const std::string &unique_id );
         /**
          * Get all NPCs active on the overmap
@@ -521,6 +522,14 @@ class overmapbuffer
         }
     private:
         ccb::sim::WorldBinding world_; // NOLINT(cata-serialize)
+        std::map<int, oter_id> atlas_terrain_cache_;
+        const oter_id &cache_atlas_terrain( const oter_id &id );
+        const oter_id *atlas_outlying_terrain( int z );
+        std::optional<oter_id> atlas_tower_terrain( const overmap_with_local_coords &where,
+                const tripoint_abs_omt &p ) const;
+        bool place_required_atlas_special( const overmap_special &special,
+                                           const overmap_special_id &special_id,
+                                           const tripoint_abs_omt &center, int rad );
         /**
          * Go thorough the monster groups of the overmap and move out-of-bounds
          * groups to the correct overmap (if it exists), also removes empty groups.

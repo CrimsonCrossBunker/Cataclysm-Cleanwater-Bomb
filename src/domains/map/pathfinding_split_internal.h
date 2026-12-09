@@ -57,10 +57,11 @@ struct reusable_queue : std::priority_queue<T, std::vector<T>, Compare> {
 struct pathfinder {
     using queue_type = reusable_queue<std::pair<int, tripoint_bub_ms>, pair_greater_cmp_first>;
     queue_type open;
+    int z_origin_ = 0;
     std::array< std::unique_ptr< path_data_layer >, OVERMAP_LAYERS > path_data;
 
     path_data_layer &get_layer( const int z ) {
-        std::unique_ptr< path_data_layer > &ptr = path_data[z + OVERMAP_DEPTH];
+        std::unique_ptr< path_data_layer > &ptr = path_data[z - z_origin_ + OVERMAP_DEPTH];
         if( ptr != nullptr ) {
             return *ptr;
         }
@@ -68,12 +69,13 @@ struct pathfinder {
         return *ptr;
     }
 
-    void reset( int minz, int maxz ) {
+    void reset( int minz, int maxz, int z_origin = 0 ) {
+        z_origin_ = z_origin;
         for( int i = minz; i <= maxz; ++i ) {
-            std::unique_ptr< path_data_layer > &ptr = path_data[i + OVERMAP_DEPTH];
+            std::unique_ptr< path_data_layer > &ptr = path_data[i - z_origin_ + OVERMAP_DEPTH];
             if( ptr != nullptr ) {
                 // NOLINTNEXTLINE(readability-ambiguous-smartptr-reset-call) calls path_data_layer::reset
-                path_data[i + OVERMAP_DEPTH]->reset();
+                ptr->reset();
             }
         }
         open.clear();

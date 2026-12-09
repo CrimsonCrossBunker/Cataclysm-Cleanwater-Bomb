@@ -276,12 +276,14 @@ static void serialize_weather( const weather_manager &weather, JsonOut &json )
         }
         json.end_array();
     }
+    serialize_room_heat( weather, json );
     json.end_object();
 }
 
 
 static void unserialize_weather( weather_manager &weather, const JsonObject &w )
 {
+    weather.reset_room_heat();
     w.read( "lightning", weather.lightning_active );
     w.read( "weather_id", weather.weather_id );
     w.read( "next_weather", weather.nextweather );
@@ -320,6 +322,7 @@ static void unserialize_weather( weather_manager &weather, const JsonObject &w )
             }
         }
     }
+    unserialize_room_heat( weather, w );
 }
 
 

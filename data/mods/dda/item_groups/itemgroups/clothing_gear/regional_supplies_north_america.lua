@@ -868,3 +868,495 @@ do
     group:entry { group = "christmas_coats_unisex", event = "christmas", probability = 40 }
     content.add(group)
 end
+
+do
+    local group = content.ItemGroup { id = "clothing_military-CA", kind = "collection" }
+    group:group("clothing_soldier_shirt")
+    group:entry {
+        distribution = {
+            { item = "regional_ca_blouse", probability = 50 },
+            { item = "regional_ca_shirt", probability = 50 },
+        },
+    }
+    group:item("regional_ca_trousers")
+    group:group("loaded_webbing_belt")
+    group:entry {
+        distribution = {
+            { item = "socks", probability = 95 },
+            { item = "socks_wool", probability = 5 },
+        },
+    }
+    group:item("boots_combat")
+    group:entry {
+        distribution = {
+            {
+                collection = {
+                    { item = "sports_bra" },
+                    { item = "boy_shorts" },
+                },
+            },
+            {
+                distribution = {
+                    { item = "briefs" },
+                    { item = "boxer_briefs" },
+                    { item = "boxer_shorts" },
+                },
+            },
+        },
+    }
+    content.add(group)
+end
+
+do
+    local group = content.ItemGroup { id = "clothing_military_distribution-CA", kind = "distribution" }
+    group:group("clothing_soldier_shirt")
+    group:entry {
+        distribution = {
+            { item = "regional_ca_blouse", probability = 50 },
+            { item = "regional_ca_shirt", probability = 50 },
+        },
+    }
+    group:item("regional_ca_trousers")
+    group:group("loaded_webbing_belt")
+    group:entry {
+        distribution = {
+            { item = "socks", probability = 95 },
+            { item = "socks_wool", probability = 5 },
+        },
+    }
+    group:item("boots_combat")
+    group:entry {
+        distribution = {
+            {
+                collection = {
+                    { item = "sports_bra" },
+                    { item = "boy_shorts" },
+                },
+            },
+            {
+                distribution = {
+                    { item = "briefs" },
+                    { item = "boxer_briefs" },
+                    { item = "boxer_shorts" },
+                },
+            },
+        },
+    }
+    content.add(group)
+end
+
+do
+    local group = content.ItemGroup { id = "clothing_military_winter-CA", kind = "collection" }
+    group:group("clothing_soldier_shirt")
+    group:item("regional_ca_winter_coat")
+    group:item("regional_ca_winter_trousers")
+    group:group("loaded_webbing_belt")
+    group:entry {
+        distribution = {
+            { item = "socks", probability = 10 },
+            { item = "socks_wool", probability = 90 },
+        },
+    }
+    group:item("boots_combat")
+    group:entry {
+        collection = {
+            {
+                distribution = {
+                    { item = "balclava", variant = "black", probability = 90 },
+                    { item = "balaclava_cut_resistant", probability = 10 },
+                },
+            },
+        },
+        probability = 25,
+    }
+    group:entry {
+        distribution = {
+            {
+                collection = {
+                    { item = "sports_bra" },
+                    { item = "boy_shorts" },
+                },
+            },
+            {
+                distribution = {
+                    { item = "briefs" },
+                    { item = "boxer_briefs" },
+                    { item = "boxer_shorts" },
+                },
+            },
+        },
+    }
+    content.add(group)
+end
+
+do
+    local group = content.ItemGroup { id = "clothing_navy-CA", kind = "collection" }
+    group:group("clothing_soldier_shirt")
+    group:entry {
+        distribution = {
+            { item = "regional_ca_blouse", probability = 50 },
+            { item = "regional_ca_shirt", probability = 50 },
+        },
+    }
+    group:entry {
+        distribution = {
+            { item = "socks", probability = 30 },
+            { item = "nomex_socks", probability = 70 },
+        },
+    }
+    group:entry {
+        distribution = {
+            {
+                collection = {
+                    { item = "sports_bra" },
+                    { item = "boy_shorts" },
+                },
+            },
+            {
+                distribution = {
+                    { item = "briefs" },
+                    { item = "boxer_briefs" },
+                    { item = "boxer_shorts" },
+                },
+            },
+        },
+    }
+    content.add(group)
+end
+
+do
+    local group = content.ItemGroup { id = "military_ballistic_vest-CA", kind = "distribution" }
+    group:entry {
+        distribution = {
+            { item = "regional_ca_plate_carrier", contents = { { group = "used_kitted_medium_vest" }, }, probability = 100 },
+            {
+                collection = {
+                    { item = "regional_ca_plate_carrier", contents = { { group = "some_esapi_plates" }, } },
+                    { group = "loaded_lbv" },
+                },
+                probability = 50,
+            },
+        },
+        probability = 40,
+    }
+    group:entry {
+        collection = {
+            { item = "level_3_vest", variant = "national_guard_armor_vest", contents = { { group = "some_esapi_front_plates" }, } },
+            { group = "loaded_lbv" },
+        },
+        probability = 50,
+    }
+    group:group("military_ballistic_vest_light", 10)
+    group:group("military_ballistic_vest_heavy", 5)
+    content.add(group)
+end
+
+do
+    local group = content.ItemGroup { id = "military_ballistic_vest_pristine-CA", kind = "collection" }
+    group:entry {
+        distribution = {
+            { item = "regional_ca_plate_carrier", contents = { { group = "kitted_medium_vest" }, }, probability = 100 },
+            {
+                collection = {
+                    { item = "regional_ca_plate_carrier", contents = { { group = "pristine_esapi_plates" }, } },
+                    { group = "loaded_lbv" },
+                },
+                probability = 50,
+            },
+        },
+        probability = 40,
+    }
+    group:entry {
+        collection = {
+            { item = "level_3_vest", variant = "national_guard_armor_vest", contents = { { group = "pristine_esapi_front_plates" }, } },
+            { group = "loaded_lbv" },
+        },
+        probability = 50,
+    }
+    group:group("military_ballistic_vest_light_pristine", 10)
+    group:group("military_ballistic_vest_heavy_pristine", 5)
+    content.add(group)
+end
+
+do
+    local group = content.ItemGroup { id = "swat_ballistic_vest-CA", kind = "distribution" }
+    group:entry { item = "regional_ca_tactical_carrier", contents = { { group = "used_kitted_medium_vest" }, }, probability = 7 }
+    group:entry {
+        collection = {
+            { item = "regional_ca_tactical_carrier", contents = { { group = "some_esapi_plates" }, } },
+            { item = "tacvest" },
+        },
+        probability = 2,
+    }
+    group:entry {
+        collection = {
+            { item = "regional_ca_tactical_carrier", contents = { { group = "some_esapi_plates" }, } },
+            { item = "heavy_load_bearing_vest_breacher", contents = { { group = "custom_light_lbv" }, { item = "mossberg_590_shockwave" }, } },
+        },
+        probability = 1,
+    }
+    content.add(group)
+end
+
+do
+    local group = content.ItemGroup { id = "swat_ballistic_vest_pristine-CA", kind = "distribution" }
+    group:entry { item = "regional_ca_tactical_carrier", contents = { { group = "kitted_medium_vest" }, } }
+    content.add(group)
+end
+
+do
+    local group = content.ItemGroup { id = "cop_armor-CA", kind = "distribution" }
+    group:item("armor_riot", 65)
+    group:item("armor_riot_arm", 5)
+    group:item("armor_riot_leg", 5)
+    group:item("armor_riot_torso", 10)
+    group:item("kevlar", 100)
+    group:entry { item = "regional_ca_patrol_vest", contents = { { group = "some_steel_front_plates" }, }, probability = 75 }
+    content.add(group)
+end
+
+do
+    local group = content.ItemGroup { id = "clothing_military-MX", kind = "collection" }
+    group:group("clothing_soldier_shirt")
+    group:entry {
+        distribution = {
+            { item = "regional_mx_blouse", probability = 50 },
+            { item = "regional_mx_shirt", probability = 50 },
+        },
+    }
+    group:item("regional_mx_trousers")
+    group:group("loaded_webbing_belt")
+    group:entry {
+        distribution = {
+            { item = "socks", probability = 95 },
+            { item = "socks_wool", probability = 5 },
+        },
+    }
+    group:item("boots_combat")
+    group:entry {
+        distribution = {
+            {
+                collection = {
+                    { item = "sports_bra" },
+                    { item = "boy_shorts" },
+                },
+            },
+            {
+                distribution = {
+                    { item = "briefs" },
+                    { item = "boxer_briefs" },
+                    { item = "boxer_shorts" },
+                },
+            },
+        },
+    }
+    content.add(group)
+end
+
+do
+    local group = content.ItemGroup { id = "clothing_military_distribution-MX", kind = "distribution" }
+    group:group("clothing_soldier_shirt")
+    group:entry {
+        distribution = {
+            { item = "regional_mx_blouse", probability = 50 },
+            { item = "regional_mx_shirt", probability = 50 },
+        },
+    }
+    group:item("regional_mx_trousers")
+    group:group("loaded_webbing_belt")
+    group:entry {
+        distribution = {
+            { item = "socks", probability = 95 },
+            { item = "socks_wool", probability = 5 },
+        },
+    }
+    group:item("boots_combat")
+    group:entry {
+        distribution = {
+            {
+                collection = {
+                    { item = "sports_bra" },
+                    { item = "boy_shorts" },
+                },
+            },
+            {
+                distribution = {
+                    { item = "briefs" },
+                    { item = "boxer_briefs" },
+                    { item = "boxer_shorts" },
+                },
+            },
+        },
+    }
+    content.add(group)
+end
+
+do
+    local group = content.ItemGroup { id = "clothing_military_winter-MX", kind = "collection" }
+    group:group("clothing_soldier_shirt")
+    group:item("regional_mx_winter_coat")
+    group:item("regional_mx_winter_trousers")
+    group:group("loaded_webbing_belt")
+    group:entry {
+        distribution = {
+            { item = "socks", probability = 10 },
+            { item = "socks_wool", probability = 90 },
+        },
+    }
+    group:item("boots_combat")
+    group:entry {
+        collection = {
+            {
+                distribution = {
+                    { item = "balclava", variant = "black", probability = 90 },
+                    { item = "balaclava_cut_resistant", probability = 10 },
+                },
+            },
+        },
+        probability = 25,
+    }
+    group:entry {
+        distribution = {
+            {
+                collection = {
+                    { item = "sports_bra" },
+                    { item = "boy_shorts" },
+                },
+            },
+            {
+                distribution = {
+                    { item = "briefs" },
+                    { item = "boxer_briefs" },
+                    { item = "boxer_shorts" },
+                },
+            },
+        },
+    }
+    content.add(group)
+end
+
+do
+    local group = content.ItemGroup { id = "clothing_navy-MX", kind = "collection" }
+    group:group("clothing_soldier_shirt")
+    group:entry {
+        distribution = {
+            { item = "regional_mx_blouse", probability = 50 },
+            { item = "regional_mx_shirt", probability = 50 },
+        },
+    }
+    group:entry {
+        distribution = {
+            { item = "socks", probability = 30 },
+            { item = "nomex_socks", probability = 70 },
+        },
+    }
+    group:entry {
+        distribution = {
+            {
+                collection = {
+                    { item = "sports_bra" },
+                    { item = "boy_shorts" },
+                },
+            },
+            {
+                distribution = {
+                    { item = "briefs" },
+                    { item = "boxer_briefs" },
+                    { item = "boxer_shorts" },
+                },
+            },
+        },
+    }
+    content.add(group)
+end
+
+do
+    local group = content.ItemGroup { id = "military_ballistic_vest-MX", kind = "distribution" }
+    group:entry {
+        distribution = {
+            { item = "regional_mx_plate_carrier", contents = { { group = "used_kitted_medium_vest" }, }, probability = 100 },
+            {
+                collection = {
+                    { item = "regional_mx_plate_carrier", contents = { { group = "some_esapi_plates" }, } },
+                    { group = "loaded_lbv" },
+                },
+                probability = 50,
+            },
+        },
+        probability = 40,
+    }
+    group:entry {
+        collection = {
+            { item = "level_3_vest", variant = "national_guard_armor_vest", contents = { { group = "some_esapi_front_plates" }, } },
+            { group = "loaded_lbv" },
+        },
+        probability = 50,
+    }
+    group:group("military_ballistic_vest_light", 10)
+    group:group("military_ballistic_vest_heavy", 5)
+    content.add(group)
+end
+
+do
+    local group = content.ItemGroup { id = "military_ballistic_vest_pristine-MX", kind = "collection" }
+    group:entry {
+        distribution = {
+            { item = "regional_mx_plate_carrier", contents = { { group = "kitted_medium_vest" }, }, probability = 100 },
+            {
+                collection = {
+                    { item = "regional_mx_plate_carrier", contents = { { group = "pristine_esapi_plates" }, } },
+                    { group = "loaded_lbv" },
+                },
+                probability = 50,
+            },
+        },
+        probability = 40,
+    }
+    group:entry {
+        collection = {
+            { item = "level_3_vest", variant = "national_guard_armor_vest", contents = { { group = "pristine_esapi_front_plates" }, } },
+            { group = "loaded_lbv" },
+        },
+        probability = 50,
+    }
+    group:group("military_ballistic_vest_light_pristine", 10)
+    group:group("military_ballistic_vest_heavy_pristine", 5)
+    content.add(group)
+end
+
+do
+    local group = content.ItemGroup { id = "swat_ballistic_vest-MX", kind = "distribution" }
+    group:entry { item = "regional_mx_tactical_carrier", contents = { { group = "used_kitted_medium_vest" }, }, probability = 7 }
+    group:entry {
+        collection = {
+            { item = "regional_mx_tactical_carrier", contents = { { group = "some_esapi_plates" }, } },
+            { item = "tacvest" },
+        },
+        probability = 2,
+    }
+    group:entry {
+        collection = {
+            { item = "regional_mx_tactical_carrier", contents = { { group = "some_esapi_plates" }, } },
+            { item = "heavy_load_bearing_vest_breacher", contents = { { group = "custom_light_lbv" }, { item = "mossberg_590_shockwave" }, } },
+        },
+        probability = 1,
+    }
+    content.add(group)
+end
+
+do
+    local group = content.ItemGroup { id = "swat_ballistic_vest_pristine-MX", kind = "distribution" }
+    group:entry { item = "regional_mx_tactical_carrier", contents = { { group = "kitted_medium_vest" }, } }
+    content.add(group)
+end
+
+do
+    local group = content.ItemGroup { id = "cop_armor-MX", kind = "distribution" }
+    group:item("armor_riot", 65)
+    group:item("armor_riot_arm", 5)
+    group:item("armor_riot_leg", 5)
+    group:item("armor_riot_torso", 10)
+    group:item("kevlar", 100)
+    group:entry { item = "regional_mx_patrol_vest", contents = { { group = "some_steel_front_plates" }, }, probability = 75 }
+    content.add(group)
+end

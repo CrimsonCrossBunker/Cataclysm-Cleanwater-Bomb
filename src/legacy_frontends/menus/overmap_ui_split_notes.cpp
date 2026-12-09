@@ -38,6 +38,7 @@
 #include "legacy_frontends/input/input_context.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "legacy_frontends/menus/overmap_sidebar_ui.h"
+#include "legacy_frontends/menus/popup.h"
 #include "legacy_frontends/menus/string_input_popup.h"
 #include "legacy_frontends/menus/ui_manager.h"
 #include "legacy_frontends/menus/uilist.h"
@@ -372,6 +373,10 @@ point_abs_omt draw_notes( const tripoint_abs_omt &origin )
 
 bool create_note( const tripoint_abs_omt &curs, std::optional<std::string> context )
 {
+    if( curs.z() < -OVERMAP_DEPTH || curs.z() > OVERMAP_HEIGHT ) {
+        popup( _( "This overmap layer does not store map notes." ) );
+        return false;
+    }
     const std::string old_note = overmap_buffer.note( curs );
     if( !context ) {
         context = old_note.empty() ? _( "Add a note to the map." ) : _( "Edit an existing note." );

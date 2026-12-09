@@ -56,6 +56,7 @@
 #include "domains/map/map_vision_ops.h"
 #include "domains/map/map_world_ops.h"
 #include "domains/vehicles/vehicle_kinematics.h"
+#include "domains/worldgen/north_america_elevation.h"
 #include "sim/world/world_runtime.h"
 
 #include "domains/creatures/monmove_split_internal.h"
@@ -287,7 +288,10 @@ static bool calc_monster_tile_movecost( const monster &mon, const map &here,
 
     if( veh != nullptr && !mon.has_flag( json_flag_AQUATIC ) ) {
         const vpart_position vpos( const_cast<vehicle &>( *veh ), part );
-        const int veh_movecost = vpos.get_movecost();
+        int veh_movecost = vpos.get_movecost();
+        if( veh_movecost == 0 && mon.can_climb_vehicle_window( here, where ) ) {
+            veh_movecost = vpart_position::window_climb_movecost;
+        }
         const int fieldcost = calc_monster_filtered_fieldcost( mon, fld );
         if( ( veh_movecost <= 0 || fieldcost < 0 ) && where == from ) {
             debugmsg( "%s cannot move to %s. monster::calc_movecost expects to be called with valid destination.",
@@ -382,6 +386,13 @@ int monster::calc_movecost( const map &here, const tripoint_bub_ms &from,
         cata_assert( rt != nullptr && rt->weather() != nullptr );
         movecost += snow_move_penalty( rt->weather()->get_snow_cover( here, to ) );
     }
+    const bool swimming = swims() &&
+                          here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_SWIMMABLE, to );
+    if( ( !flies() || swimming ) && north_america::elevation_active( here.world() ) ) {
+        const double grade = north_america::grade_between( here, from, to );
+        movecost = std::max( 1, static_cast<int>( std::lround(
+                                 movecost * north_america::grade_move_multiplier( grade ) ) ) );
+    }
     return movecost;
 }
 
@@ -427,7 +438,7 @@ bool monster::bash_at( const tripoint_bub_ms &p )
     }
 
     //Hallucinations can't bash stuff.
-    if( is_hallucination() ) {
+    if( is_hallucination() || ( can_climb_vehicle_window( here, p ) && can_move_to( p ) ) ) {
         return false;
     }
 

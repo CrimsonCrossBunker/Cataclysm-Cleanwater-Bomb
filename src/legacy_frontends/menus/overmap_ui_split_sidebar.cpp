@@ -36,6 +36,7 @@
 #include "domains/systems/units_utility.h"
 #include "domains/worldgen/mapgen_parameter.h"
 #include "domains/worldgen/north_america.h"
+#include "domains/worldgen/north_america_elevation.h"
 #include "domains/worldgen/omdata.h"
 #include "domains/worldgen/overmap.h"
 #include "domains/worldgen/overmap_types.h"
@@ -194,7 +195,11 @@ void overmap_sidebar::draw_tile_info()
         draw_sidebar_text( _( "Not viewing weather" ), c_dark_gray );
     }
 
-    draw_sidebar_text( display::overmap_position_text( cursor_pos ), c_red );
+    draw_sidebar_text( display::overmap_position_text( &g->runtime(), cursor_pos ), c_red );
+    if( north_america::elevation_active( &g->runtime() ) ) {
+        draw_sidebar_text( string_format( _( "Elevation: %.1f m" ),
+                                          north_america::altitude_at( &g->runtime(), cursor_pos ) ), c_white );
+    }
 }
 
 void overmap_sidebar::draw_settings_info()
@@ -275,7 +280,8 @@ void overmap_sidebar::draw_debug()
     }
     draw_sidebar_text( string_format( "current dimension: %s",
                                       g->get_dimension_prefix().str() ), c_white );
-    draw_sidebar_text( string_format( "abs_omt: %s", cursor_pos.to_string() ), c_white );
+    draw_sidebar_text( string_format( "abs_omt: %s",
+                                      display::overmap_position_text( &g->runtime(), cursor_pos ) ), c_white );
     const oter_t &oter = overmap_buffer.ter( cursor_pos ).obj();
     draw_sidebar_text( string_format( "oter: %s (rot %d)", oter.id.str(),
                                       oter.get_rotation() ), c_white );

@@ -310,9 +310,11 @@ content.add(content.Recipe {
             { id = "dry_lentils", count = 1 },
             { id = "dry_rice", count = 1 },
             { id = "soybean", count = 1 },
+            { id = "edamame", count = 3 },
             { id = "dry_soybean", count = 1 },
             { id = "dry_wild_rice", count = 1 },
             { id = "wheat", count = 1 },
+            { id = "winter_wheat", count = 1 },
             { id = "barley", count = 1 },
             { id = "buckwheat", count = 1 }
         })
@@ -370,8 +372,10 @@ content.add(content.Recipe {
             { id = "dry_rice", count = 1 },
             { id = "dry_wild_rice", count = 1 },
             { id = "soybean", count = 1 },
+            { id = "edamame", count = 3 },
             { id = "dry_soybean", count = 1 },
             { id = "wheat", count = 1 },
+            { id = "winter_wheat", count = 1 },
             { id = "barley", count = 1 },
             { id = "buckwheat", count = 1 }
         })

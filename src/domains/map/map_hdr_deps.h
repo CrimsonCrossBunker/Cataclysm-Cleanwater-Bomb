@@ -42,6 +42,7 @@
 #include "domains/map/lightmap.h"
 #include "domains/map/line.h"
 #include "domains/systems/lru_cache.h"
+#include "domains/map/map_altitude_window.h"
 #include "domains/map/map_iterator.h"
 #include "domains/map/map_selector.h"
 #include "domains/map/mapdata.h"
@@ -57,6 +58,7 @@
 #include "domains/vehicles/vpart_position.h"
 
 struct scent_block;
+struct graded_surface;
 struct terrain_growth_state;
 
 namespace cata::lua_platform

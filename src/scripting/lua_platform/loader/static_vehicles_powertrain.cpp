@@ -153,6 +153,7 @@ void write_static_vehicle_part_powertrain( native_flex_writer &json, const sol::
         { "peak_torque_rpm", "peak_torque_rpm" },
         { "altitude_compensation_m", "altitude_compensation_m" }
     } );
+    write_item_fields<bool>( json, options, { { "fuel_model_turbine", "fuel_model_turbine" } } );
     write_static_vpart_sub_size( json, options );
     write_static_vpart_fuel_economy( json, options );
     write_static_vpart_acceleration( json, options );

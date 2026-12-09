@@ -49,6 +49,22 @@ static const npc_class_id NC_DOCTOR( "NC_DOCTOR" );
 static const ter_str_id ter_t_floor( "t_floor" );
 static const ter_str_id ter_t_wall_metal( "t_wall_metal" );
 
+namespace
+{
+constexpr int local_mission_range = 20000 / ( 2 * SEEX );
+
+tripoint_abs_omt find_local_om_ter( overmapbuffer &omb, tripoint_abs_omt origin,
+                                    const std::string &omter )
+{
+    origin.z() = 0;
+    const tripoint_abs_omt place = omb.find_closest( origin, omter, local_mission_range, false );
+    if( !place.is_invalid() && rl_dist( origin, place ) > local_mission_range ) {
+        return tripoint_abs_omt::invalid;
+    }
+    return place;
+}
+} // namespace
+
 /* These functions are responsible for making changes to the game at the moment
  * the mission is accepted by the player.  They are also responsible for
  * updating *miss with the target and any other important information.
@@ -204,7 +220,10 @@ void mission_start::place_npc_software( mission *miss, Character &who )
     if( type == "house" ) {
         place = mission_util::random_house_in_closest_city( who );
     } else {
-        place = omb.find_closest( dev->pos_abs_omt(), type, 0, false );
+        place = find_local_om_ter( omb, dev->pos_abs_omt(), type );
+        if( place.is_invalid() ) {
+            place = mission_util::random_house_in_closest_city( who );
+        }
     }
     miss->target = place;
     omb.reveal( place, 6 );
@@ -247,10 +266,9 @@ void mission_start::place_deposit_box( mission *miss, Character &who )
     }
     cata_assert( wr != nullptr && wr->overmaps() != nullptr );
     overmapbuffer &omb = *wr->overmaps();
-    tripoint_abs_omt site =
-        omb.find_closest( p->pos_abs_omt(), "bank", 0, false );
+    tripoint_abs_omt site = find_local_om_ter( omb, p->pos_abs_omt(), "bank" );
     if( site.is_invalid() ) {
-        site = omb.find_closest( p->pos_abs_omt(), "office_tower_1", 0, false );
+        site = find_local_om_ter( omb, p->pos_abs_omt(), "office_tower_1" );
     }
 
     if( site.is_invalid() ) {

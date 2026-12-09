@@ -506,6 +506,40 @@ void load_submap_items( const JsonValue &jv, submap &sm, maptile_soa &m )
     }
 }
 
+void load_submap_fields( const JsonValue &jv, int version, submap &sm, maptile_soa &m )
+{
+    JsonArray fields_json = jv;
+    while( fields_json.has_more() ) {
+        int i = fields_json.next_int();
+        int j = fields_json.next_int();
+        JsonArray field_json = fields_json.next_array();
+        while( field_json.has_more() ) {
+            JsonValue type_value = field_json.next_value();
+            if( !type_value.test_string() ) {
+                continue;
+            }
+            field_type_str_id ft = field_type_str_id( type_value.get_string() );
+            const int intensity = field_json.next_int();
+            const int age = field_json.next_int();
+            effect_source source;
+            if( version >= 39 ) {
+                const JsonObject source_obj = field_json.next_object();
+                source.deserialize( source_obj );
+            }
+            if( auto it = ccb::internal::savegame_split::field_migrations().find( ft );
+                it != ccb::internal::savegame_split::field_migrations().end() ) {
+                ft = it->second;
+            }
+            if( !ft.is_valid() ) {
+                debugmsg( "invalid field_type_str_id '%s'", ft.c_str() );
+            } else if( ft != field_type_str_id::NULL_ID() &&
+                       m.fld[i][j].add_field( ft.id(), intensity, time_duration::from_turns( age ), source ) ) {
+                sm.field_count++;
+            }
+        }
+    }
+}
+
 void load_submap_traps_and_fields(
     const JsonValue &jv, const std::string &member_name, int version, submap &sm, maptile_soa &m )
 {
@@ -530,35 +564,7 @@ void load_submap_traps_and_fields(
             }
         }
     } else if( member_name == "fields" ) {
-        JsonArray fields_json = jv;
-        while( fields_json.has_more() ) {
-            int i = fields_json.next_int();
-            int j = fields_json.next_int();
-            JsonArray field_json = fields_json.next_array();
-            while( field_json.has_more() ) {
-                JsonValue type_value = field_json.next_value();
-                if( type_value.test_string() ) {
-                    field_type_str_id ft = field_type_str_id( type_value.get_string() );
-                    const int intensity = field_json.next_int();
-                    const int age = field_json.next_int();
-                    effect_source source;
-                    if( version >= 39 ) {
-                        const JsonObject source_obj = field_json.next_object();
-                        source.deserialize( source_obj );
-                    }
-                    if( auto it = ccb::internal::savegame_split::field_migrations().find( ft );
-                        it != ccb::internal::savegame_split::field_migrations().end() ) {
-                        ft = it->second;
-                    }
-                    if( !ft.is_valid() ) {
-                        debugmsg( "invalid field_type_str_id '%s'", ft.c_str() );
-                    } else if( ft != field_type_str_id::NULL_ID() &&
-                               m.fld[i][j].add_field( ft.id(), intensity, time_duration::from_turns( age ), source ) ) {
-                        sm.field_count++;
-                    }
-                }
-            }
-        }
+        load_submap_fields( jv, version, sm, m );
     }
 }
 
@@ -722,6 +728,7 @@ void submap::store( JsonOut &jsout ) const
         return;
     }
     store_submap_terrain_and_rad( jsout, *this, *m, terrain_growth, finite_liquids );
+    store_surface_grades( jsout );
     store_submap_tile_contents( jsout, *this, *m );
     store_submap_metadata( jsout, *this, original_terrain, computers );
 }
@@ -748,6 +755,8 @@ void submap::load( const JsonValue &jv, const std::string &member_name, int vers
     } else if( member_name == "graffiti" || member_name == "cosmetics" ||
                member_name == "phase_reverts" || member_name == "spawns" ) {
         load_submap_cosmetics_and_spawns( jv, member_name, *this, original_terrain );
+    } else if( member_name == "surface_grades" ) {
+        load_surface_grades( jv );
     } else {
         load_submap_structures( jv, member_name, *this, computers );
     }

@@ -21,6 +21,7 @@
 #include "domains/vehicles/vehicle_internal.h"
 #include "domains/vehicles/vehicle_kinematics.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
+#include "domains/worldgen/north_america_elevation.h"
 #include "sim/world/world_runtime.h"
 
 namespace
@@ -127,21 +128,20 @@ bool atlas_part_clearance_ok( const vehicle &veh, map &here, const creature_trac
 namespace ccb::domains::vehicles::drivetrain
 {
 
-double ground_elevation_m( const map &/*here*/, const tripoint_bub_ms &pos )
+double ground_elevation_m( const map &here, const tripoint_bub_ms &pos )
 {
-    // Clean Batch B seam: Track-C1 swaps this to north_america::surface_elevation.
-    return pos.z() * floor_height_m;
+    return north_america::elevation_active( here.world() ) ?
+           north_america::altitude_at( here, pos ) : pos.z() * floor_height_m;
 }
 
 double air_density_ratio_at_height( double altitude_m )
 {
-    const double clamped = std::max( 0.0, 1.0 - 2.25577e-5 * altitude_m );
-    return std::pow( clamped, 4.25588 );
+    return north_america::air_density_ratio_at_height( altitude_m );
 }
 
 bool within_altitude_limits( double altitude_m )
 {
-    return std::isfinite( altitude_m ) && altitude_m >= -500.0 && altitude_m <= altitude_limit_m;
+    return north_america::within_altitude_limits( altitude_m );
 }
 
 double propulsor_thrust( units::power power, double disk_area, double altitude_m )
@@ -446,7 +446,7 @@ vehicle *vehicle::move_atlas_aircraft( map &here, tripoint_rel_ms dp, const tile
     flight_altitude_m = target;
     is_flying = true;
     if( dp != tripoint_rel_ms::zero ) {
-        vehicle *const moved = ccb::domains::maps::move_vehicle( here, *this, dp, facing );
+        vehicle *const moved = ccb::domains::maps::move_vehicle( here, *this, dp, facing, true );
         if( !moved ) {
             return nullptr;
         }

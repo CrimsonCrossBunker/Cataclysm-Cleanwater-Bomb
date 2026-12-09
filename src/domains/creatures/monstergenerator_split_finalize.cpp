@@ -38,6 +38,7 @@
 
 struct itype;
 
+static const species_id species_ZOMBIE( "ZOMBIE" );
 static const spell_id spell_pseudo_dormant_trap_setup( "pseudo_dormant_trap_setup" );
 
 namespace
@@ -388,6 +389,9 @@ void MonsterGenerator::apply_species_attributes( mtype &mon )
 
 void MonsterGenerator::finalize_pathfinding_settings( mtype &mon )
 {
+    mon.path_settings.allow_climb_vehicle_windows = mon.in_species( species_ZOMBIE ) &&
+            mon.size <= creature_size::medium;
+
     if( mon.path_settings.max_length < 0 ) {
         mon.path_settings.max_length = mon.path_settings.max_dist * 5;
     }

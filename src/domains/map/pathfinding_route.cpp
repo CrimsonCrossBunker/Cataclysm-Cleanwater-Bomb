@@ -328,7 +328,7 @@ std::vector<tripoint_bub_ms> ccb::domains::maps::route( const map &map_self,  co
 
     auto search = map_self.get_pathfinding_cache_ref( f.z() ).workspace.acquire();
     pathfinder &pf = search.get().ordinary;
-    pf.reset( min.z(), max.z() );
+    pf.reset( min.z(), max.z(), map_self.z_origin() );
 
     pf.add_point( 0, 0, f, f );
 

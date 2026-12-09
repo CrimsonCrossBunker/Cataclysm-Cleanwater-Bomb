@@ -2,7 +2,6 @@
 
 #include <algorithm>
 
-#include "domains/systems/game_constants.h"
 #include "domains/character/character.h"
 #include "domains/creatures/creature.h"
 #include "domains/map/map.h"
@@ -14,7 +13,7 @@ scoped_map_viewpoint::scoped_map_viewpoint( map &here, const Character &observer
 {
     if( here.inbounds( position ) ) {
         here.cache_state().viewpoint_ = map_viewpoint{ observer.getID(), observer.pos_abs(), position, standing,
-                                         z_range < 0 ? fov_3d_z_range : std::clamp( z_range, 0, OVERMAP_DEPTH + OVERMAP_HEIGHT ) };
+                                         z_range < 0 ? here.z_range() : std::clamp( z_range, 0, here.z_range() ) };
         here.invalidate_visibility_cache();
         here.set_seen_cache_dirty( here.get_bub( position ) );
     }
@@ -63,5 +62,5 @@ bool ccb::domains::maps::observer_standing( const map &map_self,  const Characte
 int ccb::domains::maps::observer_z_range( const map &map_self,  const Creature &observer )
 {
     const auto *view = map_self.viewpoint_for( observer );
-    return view ? view->z_range : fov_3d_z_range;
+    return view ? view->z_range : map_self.z_range();
 }

@@ -78,7 +78,7 @@ std::unordered_set<item_location> map::all_items( const std::function<bool( cons
     }
 
     if( flags & Access_Map_All ) {
-        for( int i = -OVERMAP_DEPTH; i <= OVERMAP_HEIGHT; i++ ) {
+        for( int i = min_z(); i <= max_z(); i++ ) {
             for( const tripoint_bub_ms &pt : points_on_zlevel( i ) ) {
                 collect_map_tile_items( *this, pt, filter, ret );
             }

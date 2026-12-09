@@ -285,6 +285,10 @@ bool handle_world_start_action( avatar &you, const std::string &action )
         handle_choose_location_action( you );
         return true;
     }
+    if( action == "TOGGLE_START_OUTSKIRTS" ) {
+        you.identity().start_outskirts = !you.identity().start_outskirts;
+        return true;
+    }
     return false;
 }
 

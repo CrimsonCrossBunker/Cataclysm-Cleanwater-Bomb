@@ -1,7 +1,9 @@
 #include "domains/crafting/farming.h"
+#include "domains/crafting/farming_split_internal.h"
 
 #include <algorithm>
 #include <cmath>
+#include <list>
 #include <utility>
 #include <vector>
 
@@ -11,6 +13,7 @@
 #include "domains/character/character.h"
 #include "domains/character/character_action_guard.h"
 #include "domains/crafting/craft_reservation.h"
+#include "domains/worldgen/plant_climate.h"
 #include "domains/systems/event.h"
 #include "domains/systems/event_bus.h"
 #include "domains/items/flag.h"
@@ -67,6 +70,58 @@ maple_tree_items inspect_maple_tree( map &here, const tripoint_abs_ms &position 
 
 namespace
 {
+const itype_id relay_corn_seed( "seed_corn" );
+
+bool plant_relay_corn( Character &who, map &here, const tripoint_bub_ms &tile,
+                       const farming_command &command )
+{
+    if( !can_relay_plant_corn( here, tile ) || !relay_corn_seed.is_valid() ||
+        !relay_corn_seed->seed ) {
+        return false;
+    }
+    if( !relay_corn_has_planting_weather( here, tile ) ) {
+        who.add_msg_if_player( m_info, _( "It is still too cold to relay-plant corn." ) );
+        return false;
+    }
+    const character_action_guard lifetime( who );
+    const auto context = here.get_context_reference();
+    const auto usable_corn = [&who]( const item & it ) {
+        return craft_reservation::usable_by_automation( who.world(), it );
+    };
+    std::list<item> seeds = relay_corn_seed->count_by_charges() ?
+                            who.use_charges( relay_corn_seed, 1, usable_corn ) :
+                            who.use_amount( relay_corn_seed, 1, usable_corn );
+    if( seeds.empty() ) {
+        who.add_msg_if_player( m_info, _( "You need corn seeds to relay-plant this field." ) );
+        return false;
+    }
+    const item *wheat = context ? resolve_planted_seed( here, *command.seed ) : nullptr;
+    if( !lifetime || !wheat || !command.target.matches( here ) || relay_crop_at( here, tile ) ) {
+        if( lifetime ) {
+            who.i_add( std::move( seeds.front() ) );
+        }
+        return false;
+    }
+    item corn = seeds.front();
+    corn.set_age( 0_turns );
+    corn.set_flag( json_flag_HIDDEN_ITEM );
+    corn.set_var( "crop_relay_waiting", true );
+    corn.set_var( "crop_relay_start_water_mm", wheat->get_var( "crop_soil_moisture_mm", 0.0 ) );
+    iexamine::set_plant_water( corn, 0 );
+    iexamine::set_plant_effective_growth_turns( corn, 0 );
+    if( ccb::domains::maps::add_item_unprocessed( here, tile, std::move( corn ) ).is_null() ) {
+        who.i_add( std::move( seeds.front() ) );
+        return false;
+    }
+    who.mod_moves( -to_moves<int>( 30_seconds ) );
+    who.add_msg_if_player( _( "You sow corn between the standing wheat." ) );
+    if( who.world() != nullptr && who.world()->events() != nullptr ) {
+        who.world()->events()->send<event_type::character_plants_seed>(
+            who.getID(), command.target.position.raw(), relay_corn_seed, command.target.furniture );
+    }
+    return true;
+}
+
 bool maple_container_accepts_sap( const item_location &container )
 {
     return container && ccb::domains::items::get_remaining_capacity_for_liquid( *(container), 
@@ -97,20 +152,11 @@ item_location stage_maple_item( map &here, item_location source,
             &placed );
 }
 
-bool work_maple_tree( Character &who, map &here, const farming_command &command )
+bool validate_maple_tree_work( Character &who, map &here, const tripoint_bub_ms &tile,
+                             const farming_command &command, const maple_tree_items &installed,
+                             const item_location &tap, const item_location &container )
 {
-    const tripoint_abs_ms position = command.target.position;
-    const tripoint_bub_ms tile = here.get_bub( position );
     const bool installing = command.action == farming_action::maple_tap;
-    if( here.has_furn( tile ) || !here.ter( tile )->has_examine(
-            installing ? iexamine::tree_maple : iexamine::tree_maple_tapped ) ) {
-        return false;
-    }
-    const maple_tree_items installed = inspect_maple_tree( here, position );
-    item_location tap = command.tap ? resolve_item_source( who, here, *command.tap, pickup_range ) :
-                        item_location();
-    item_location container = command.container ?
-                              resolve_item_source( who, here, *command.container, pickup_range ) : item_location();
     if( !tap || ( command.container && !container ) ||
         ( installing && !can_move_maple_item( who, tap ) ) ||
         ( container && command.action != farming_action::maple_sap &&
@@ -119,7 +165,7 @@ bool work_maple_tree( Character &who, map &here, const farming_command &command 
     }
     if( installing ) {
         if( installed.tap || installed.container ||
-            ccb::domains::items::get_quality_nonrecursive( *(tap),  quality_id( "TREE_TAP" ) ) <= 0 ||
+            ccb::domains::items::get_quality_nonrecursive( *tap, quality_id( "TREE_TAP" ) ) <= 0 ||
             ( tap.where_recursive() == item_location::type::map &&
               here.ter( tap.pos_bub( here ) ) == ter_str_id( "t_tree_maple_tapped" ) ) ||
             !who.crafting_inventory().has_quality( quality_id( "DRILL" ) ) ||
@@ -145,7 +191,67 @@ bool work_maple_tree( Character &who, map &here, const farming_command &command 
           container == tap || container->has_item( *tap ) ) ) {
         return false;
     }
-    if( container && !craft_reservation::usable_by_automation( who.world(), *container ) ) {
+    if( ( command.action == farming_action::maple_add_container ||
+          command.action == farming_action::maple_remove_container ) && !container ) {
+        return false;
+    }
+    return !container || craft_reservation::usable_by_automation( who.world(), *container );
+}
+
+bool collect_maple_sap( Character &who, map &here, const tripoint_bub_ms &tile,
+                      const farming_command &command, const maple_tree_items &installed,
+                      item_location &container )
+{
+    const auto context = here.get_context_reference();
+    const auto &choice = command.sap_destination;
+    item_location sap = installed.sap;
+    if( !sap || !choice || sap->uid().get_value() != choice->source ||
+        !sap->made_of( phase_id::LIQUID ) ) {
+        return false;
+    }
+    liquid_dest_opt destination;
+    std::optional<int> tank;
+    if( !resolve_liquid_destination( who, *choice, *container, destination, tank ) ) {
+        return false;
+    }
+    item liquid( *sap );
+    const int before = liquid.charges;
+    sap.remove_item();
+    liquid_handler::transfer_liquid( who, liquid, destination, tank );
+    const bool handled = liquid.charges < before;
+    if( handled && ( destination.dest_opt == LD_KEG ||
+                     ( destination.dest_opt == LD_ITEM && destination.item_loc &&
+                       ccb::domains::items::is_watertight_container( *destination.item_loc ) ) ) ) {
+        liquid.unset_flag( flag_id( "FROM_FROZEN_LIQUID" ) );
+    }
+    // A destination callback may remove or fill the original container.
+    // Restore only what still fits; any remainder stays on the tree tile.
+    if( context && liquid.charges > 0 ) {
+        if( container ) {
+            liquid.charges -= ccb::domains::items::fill_with( *container, liquid, liquid.charges, true );
+        }
+        if( liquid.charges > 0 ) {
+            ccb::domains::maps::add_item_unprocessed( here, tile, std::move( liquid ), true );
+        }
+    }
+    return handled;
+}
+
+bool work_maple_tree( Character &who, map &here, const farming_command &command )
+{
+    const tripoint_abs_ms position = command.target.position;
+    const tripoint_bub_ms tile = here.get_bub( position );
+    const bool installing = command.action == farming_action::maple_tap;
+    if( here.has_furn( tile ) || !here.ter( tile )->has_examine(
+            installing ? iexamine::tree_maple : iexamine::tree_maple_tapped ) ) {
+        return false;
+    }
+    const maple_tree_items installed = inspect_maple_tree( here, position );
+    item_location tap = command.tap ? resolve_item_source( who, here, *command.tap, pickup_range ) :
+                        item_location();
+    item_location container = command.container ?
+                              resolve_item_source( who, here, *command.container, pickup_range ) : item_location();
+    if( !validate_maple_tree_work( who, here, tile, command, installed, tap, container ) ) {
         return false;
     }
     const character_action_guard lifetime( who );
@@ -157,42 +263,7 @@ bool work_maple_tree( Character &who, map &here, const farming_command &command 
                who.mind().activity.identity_generation() == generation;
     };
     if( command.action == farming_action::maple_sap ) {
-        const auto &choice = command.sap_destination;
-        item_location sap = installed.sap;
-        if( !sap || !choice || sap->uid().get_value() != choice->source ||
-            !sap->made_of( phase_id::LIQUID ) ) {
-            return false;
-        }
-        liquid_dest_opt destination;
-        std::optional<int> tank;
-        if( !resolve_liquid_destination( who, *choice, *container, destination, tank ) ) {
-            return false;
-        }
-        item liquid( *sap );
-        const int before = liquid.charges;
-        sap.remove_item();
-        liquid_handler::transfer_liquid( who, liquid, destination, tank );
-        const bool handled = liquid.charges < before;
-        if( handled && ( destination.dest_opt == LD_KEG ||
-                         ( destination.dest_opt == LD_ITEM && destination.item_loc &&
-                           ccb::domains::items::is_watertight_container( *(destination.item_loc) ) ) ) ) {
-            liquid.unset_flag( flag_id( "FROM_FROZEN_LIQUID" ) );
-        }
-        // A destination callback may remove or fill the original container.
-        // Restore only what still fits; any remainder stays on the tree tile.
-        if( context && liquid.charges > 0 ) {
-            if( container ) {
-                liquid.charges -= ccb::domains::items::fill_with( *(container),  liquid, liquid.charges, true );
-            }
-            if( liquid.charges > 0 ) {
-                ccb::domains::maps::add_item_unprocessed( here,  tile, std::move( liquid ), true );
-            }
-        }
-        return handled;
-    }
-    if( ( command.action == farming_action::maple_add_container ||
-          command.action == farming_action::maple_remove_container ) && !container ) {
-        return false;
+        return collect_maple_sap( who, here, tile, command, installed, container );
     }
     std::vector<item_location> moved;
     const bool removing = command.action == farming_action::maple_untap ||
@@ -205,7 +276,7 @@ bool work_maple_tree( Character &who, map &here, const farming_command &command 
         here.ter_set( tile, ter_str_id( installing ? "t_tree_maple_tapped" : "t_tree_maple" ) );
         moved.push_back( stage_maple_item( here, tap, destination ) );
     } else {
-        who.mod_moves( -ccb::domains::character::item_handling_cost( who,  *container ) );
+        who.mod_moves( -ccb::domains::character::item_handling_cost( who, *container ) );
     }
     if( valid() && container ) {
         moved.push_back( stage_maple_item( here, container, destination ) );
@@ -215,7 +286,7 @@ bool work_maple_tree( Character &who, map &here, const farming_command &command 
             return true;
         }
         if( value && value.pos_abs() == destination ) {
-            ccb::domains::maps::settle_item_on_ground( here,  here.get_bub( destination ), value, &who );
+            ccb::domains::maps::settle_item_on_ground( here, here.get_bub( destination ), value, &who );
         }
     }
     if( valid() && installing ) {
@@ -281,6 +352,106 @@ void deliver_vegetation_products( Character &who, map &here, const tripoint_abs_
     }
 }
 
+void pick_flower_products( Character &who, map &here, const tripoint_bub_ms &tile,
+                          const tripoint_abs_ms &origin, bool poppy, bool cactus, bool dahlia,
+                          vegetation_products &products )
+{
+    here.furn_set( tile, furn_str_id::NULL_ID() );
+    if( poppy ) {
+        stage_vegetation_product( here, origin, itype_id( "poppy_bud" ), true, products );
+    } else if( cactus ) {
+        stage_vegetation_product( here, origin, itype_id( "cactus_pad" ), true, products );
+        stage_vegetation_product( here, origin, itype_id( "seed_cactus" ), true, products );
+    } else if( dahlia ) {
+        if( who.has_quality( quality_id( "DIG" ) ) || who.has_trait( trait_id( "BURROW" ) ) ||
+            who.has_trait( trait_id( "BURROWLARGE" ) ) ) {
+            stage_vegetation_product( here, origin, itype_id( "dahlia_root" ), true, products );
+        }
+        stage_vegetation_product( here, origin, itype_id( "seed_dahlia" ), true, products );
+    } else {
+        stage_vegetation_product( here, origin, itype_id( "marloss_seed" ), false, products, 1, 3 );
+    }
+    if( !cactus ) {
+        stage_vegetation_product( here, origin, itype_id( "withered" ), true, products );
+    }
+}
+
+bool drink_flower_nectar( Character &who, map &here, const tripoint_abs_ms &origin, bool poppy,
+                          const character_action_guard &lifetime,
+                          const safe_reference<map> &context,
+                          std::uint64_t &generation )
+{
+    if( !poppy ) {
+        who.mod_moves( -to_moves<int>( 30_seconds ) );
+        who.add_msg_if_player( m_bad, _( "This flower tastes very wrong…" ) );
+        who.add_effect( efftype_id( "teleglow" ), 10_minutes );
+        return lifetime && context && who.pos_abs() == origin &&
+               who.mind().activity.identity_generation() == generation;
+    }
+    who.add_msg_if_player( _( "You slowly suck up the nectar." ) );
+    who.assign_activity( consume_activity_actor( item( itype_id( "poppy_nectar" ),
+                         calendar::now( who.world() != nullptr ? who.world() : here.world() ), 1 ) ) );
+    if( !lifetime || !context || who.pos_abs() != origin ||
+        who.mind().activity.id() != activity_id( "ACT_CONSUME" ) ) {
+        return false;
+    }
+    generation = who.mind().activity.identity_generation();
+    who.mod_sleepiness( 20 );
+    if( !lifetime || !context || who.pos_abs() != origin ||
+        who.mind().activity.identity_generation() != generation ) {
+        return false;
+    }
+    who.add_effect( efftype_id( "pkill2" ), 7_minutes );
+    if( !lifetime || !context || who.pos_abs() != origin ||
+        who.mind().activity.identity_generation() != generation ) {
+        return false;
+    }
+    if( ccb::sim::random::chance( who.world(), 20 ) ) {
+        who.add_addiction( addiction_id( "opiate" ), 1 );
+    }
+    return lifetime && context && who.pos_abs() == origin &&
+           who.mind().activity.identity_generation() == generation;
+}
+
+void apply_poppy_aftermath( Character &who, map &here, const tripoint_abs_ms &origin,
+                            const character_action_guard &lifetime,
+                            const safe_reference<map> &context,
+                            std::uint64_t &generation )
+{
+    const int resist = who.get_env_resist( bodypart_id( "mouth" ) );
+    if( resist < 10 ) {
+        who.add_msg_if_player( m_warning, _( "This flower has a heady aroma." ) );
+    }
+    ccb::sim::WorldRuntime *const wr = who.world() != nullptr ? who.world() : here.world();
+    const time_point now = calendar::now( wr );
+    const int rain_chance = ( wr != nullptr && wr->weather() != nullptr &&
+                              sum_conditions( *wr->weather(), now - 10_minutes, now, origin ).rain_amount > 1 ) ?
+                            6 : 3;
+    if( !ccb::sim::random::chance( wr, rain_chance ) || resist >= 5 ) {
+        return;
+    }
+    who.add_msg_if_player( m_bad, _( "The flower's fragrance makes you extremely drowsy…" ) );
+    who.fall_asleep( 2_hours );
+    // Falling asleep cancels our nectar activity. A callback-created
+    // replacement activity belongs to that callback and must survive.
+    if( !lifetime || !context || who.pos_abs() != origin || who.mind().activity ) {
+        return;
+    }
+    generation = who.mind().activity.identity_generation();
+    who.add_msg_if_player( m_bad, _( "Your legs are covered in the poppy's roots!" ) );
+    who.apply_damage( nullptr, bodypart_id( "leg_l" ), 4 );
+    if( !lifetime || !context || who.pos_abs() != origin ||
+        who.mind().activity.identity_generation() != generation ) {
+        return;
+    }
+    who.apply_damage( nullptr, bodypart_id( "leg_r" ), 4 );
+    if( !lifetime || !context || who.pos_abs() != origin ||
+        who.mind().activity.identity_generation() != generation ) {
+        return;
+    }
+    who.mod_moves( -to_moves<int>( 1_seconds ) / 2 );
+}
+
 bool harvest_flower( Character &who, map &here, const farming_command &command )
 {
     const tripoint_bub_ms tile = here.get_bub( command.target.position );
@@ -303,105 +474,32 @@ bool harvest_flower( Character &who, map &here, const farming_command &command )
     const character_action_guard lifetime( who );
     const auto context = here.get_context_reference();
     const tripoint_abs_ms origin = who.pos_abs();
-    auto generation = who.mind().activity.identity_generation();
+    std::uint64_t generation = who.mind().activity.identity_generation();
     const auto valid = [&]() {
         return lifetime && context && who.pos_abs() == origin &&
                who.mind().activity.identity_generation() == generation;
     };
     vegetation_products products;
     if( command.pick ) {
-        here.furn_set( tile, furn_str_id::NULL_ID() );
-        if( poppy ) {
-            stage_vegetation_product( here, origin, itype_id( "poppy_bud" ), true, products );
-        } else if( cactus ) {
-            stage_vegetation_product( here, origin, itype_id( "cactus_pad" ), true, products );
-            stage_vegetation_product( here, origin, itype_id( "seed_cactus" ), true, products );
-        } else if( dahlia ) {
-            if( who.has_quality( quality_id( "DIG" ) ) || who.has_trait( trait_id( "BURROW" ) ) ||
-                who.has_trait( trait_id( "BURROWLARGE" ) ) ) {
-                stage_vegetation_product( here, origin, itype_id( "dahlia_root" ), true, products );
-            }
-            stage_vegetation_product( here, origin, itype_id( "seed_dahlia" ), true, products );
-        } else {
-            stage_vegetation_product( here, origin, itype_id( "marloss_seed" ), false, products, 1, 3 );
-        }
-        if( !cactus ) {
-            stage_vegetation_product( here, origin, itype_id( "withered" ), true, products );
-        }
+        pick_flower_products( who, here, tile, origin, poppy, cactus, dahlia, products );
     }
-    if( command.drink ) {
-        if( poppy ) {
-            who.add_msg_if_player( _( "You slowly suck up the nectar." ) );
-            who.assign_activity( consume_activity_actor( item( itype_id( "poppy_nectar" ),
-                                 calendar::now( who.world() != nullptr ? who.world() : here.world() ), 1 ) ) );
-            if( !lifetime || !context || who.pos_abs() != origin ||
-                who.mind().activity.id() != activity_id( "ACT_CONSUME" ) ) {
-                return true;
-            }
-            generation = who.mind().activity.identity_generation();
-            who.mod_sleepiness( 20 );
-            if( !valid() ) {
-                return true;
-            }
-            who.add_effect( efftype_id( "pkill2" ), 7_minutes );
-            if( !valid() ) {
-                return true;
-            }
-            if( ccb::sim::random::chance( who.world(),  20 ) ) {
-                who.add_addiction( addiction_id( "opiate" ), 1 );
-            }
-        } else {
-            who.mod_moves( -to_moves<int>( 30_seconds ) );
-            who.add_msg_if_player( m_bad, _( "This flower tastes very wrong…" ) );
-            who.add_effect( efftype_id( "teleglow" ), 10_minutes );
-        }
-        if( !valid() || !command.pick ) {
-            return true;
-        }
+    if( command.drink && ( !drink_flower_nectar( who, here, origin, poppy, lifetime, context,
+                           generation ) || !command.pick ) ) {
+        return true;
     }
     if( poppy ) {
-        const int resist = who.get_env_resist( bodypart_id( "mouth" ) );
-        if( resist < 10 ) {
-            who.add_msg_if_player( m_warning, _( "This flower has a heady aroma." ) );
-        }
-        ccb::sim::WorldRuntime *const wr = who.world() != nullptr ? who.world() : here.world();
-        const time_point now = calendar::now( wr );
-        const int rain_chance = ( wr != nullptr && wr->weather() != nullptr &&
-                                  sum_conditions( *wr->weather(), now - 10_minutes, now, origin ).rain_amount > 1 ) ? 6 : 3;
-        if( ccb::sim::random::chance( wr,  rain_chance ) && resist < 5 ) {
-            who.add_msg_if_player( m_bad, _( "The flower's fragrance makes you extremely drowsy…" ) );
-            who.fall_asleep( 2_hours );
-            // Falling asleep cancels our nectar activity. A callback-created
-            // replacement activity belongs to that callback and must survive.
-            if( !lifetime || !context || who.pos_abs() != origin || who.mind().activity ) {
-                return true;
-            }
-            generation = who.mind().activity.identity_generation();
-            who.add_msg_if_player( m_bad, _( "Your legs are covered in the poppy's roots!" ) );
-            who.apply_damage( nullptr, bodypart_id( "leg_l" ), 4 );
-            if( !valid() ) {
-                return true;
-            }
-            who.apply_damage( nullptr, bodypart_id( "leg_r" ), 4 );
-            if( !valid() ) {
-                return true;
-            }
-            who.mod_moves( -to_moves<int>( 1_seconds ) / 2 );
-        }
-    } else if( cactus && ccb::sim::random::chance( who.world(),  6 ) ) {
+        apply_poppy_aftermath( who, here, origin, lifetime, context, generation );
+    } else if( cactus && ccb::sim::random::chance( who.world(), 6 ) ) {
         who.add_msg_if_player( m_bad, _( "The cactus' nettles sting you!" ) );
         who.apply_damage( nullptr, bodypart_id( "arm_l" ), 4 );
         if( !valid() ) {
             return true;
         }
         who.apply_damage( nullptr, bodypart_id( "arm_r" ), 4 );
-    } else if( marloss ) {
-        ccb::sim::WorldRuntime *const wr = who.world() != nullptr ? who.world() : here.world();
-        if( wr != nullptr && wr->events() != nullptr ) {
-            wr->events()->send<event_type::character_harvests_plant>( who.getID(),
-                    command.target.position.raw(), itype_id( "marloss_seed" ),
-                    command.target.furniture, 0, 0 );
-        }
+    } else if( marloss && wr != nullptr && wr->events() != nullptr ) {
+        wr->events()->send<event_type::character_harvests_plant>( who.getID(),
+                command.target.position.raw(), itype_id( "marloss_seed" ),
+                command.target.furniture, 0, 0 );
     }
     if( valid() ) {
         deliver_vegetation_products( who, here, origin, products );
@@ -475,204 +573,28 @@ bool harvest_special_tree( Character &who, map &here, const farming_command &com
 }
 } // namespace
 
-void farming_command::serialize( JsonOut &out ) const
+namespace ccb::internal::farming_split
 {
-    out.start_object();
-    out.member( "action", static_cast<int>( action ) );
-    out.member( "target", target );
-    out.member( "seed", seed );
-    out.member( "seed_type", seed_type );
-    out.member( "material", material );
-    out.member( "drink", drink );
-    out.member( "pick", pick );
-    out.member( "tap", tap );
-    out.member( "container", container );
-    out.member( "sap_destination", sap_destination );
-    out.end_object();
+
+bool run_plant_relay_corn( Character &who, map &here, const tripoint_bub_ms &tile,
+                           const farming_command &command )
+{
+    return plant_relay_corn( who, here, tile, command );
 }
 
-void farming_command::deserialize( const JsonObject &data )
+bool run_work_maple_tree( Character &who, map &here, const farming_command &command )
 {
-    const int value = data.get_int( "action" );
-    if( value < static_cast<int>( farming_action::plant ) ||
-        value > static_cast<int>( farming_action::maple_sap ) ) {
-        data.throw_error_at( "action", "Invalid farming operation" );
-    }
-    action = static_cast<farming_action>( value );
-    data.read( "target", target, true );
-    data.read( "seed", seed );
-    data.read( "seed_type", seed_type );
-    data.read( "material", material );
-    drink = data.get_bool( "drink", false );
-    pick = data.get_bool( "pick", true );
-    data.read( "tap", tap );
-    data.read( "container", container );
-    data.read( "sap_destination", sap_destination );
+    return work_maple_tree( who, here, command );
 }
 
-farming_command capture_farming_command( Character &who, map &here,
-        const tripoint_abs_ms &position, farming_action action )
+bool run_harvest_flower( Character &who, map &here, const farming_command &command )
 {
-    farming_command result;
-    result.action = action;
-    if( !here.inbounds( position ) ) {
-        result.target.position = position;
-        return result;
-    }
-    result.target = tool_activity_target::capture( here, position );
-    const tripoint_bub_ms tile = here.get_bub( position );
-    if( here.inbounds( tile ) && here.furn( tile )->plant ) {
-        if( item *seed = iexamine::get_seed_at( here, tile ) ) {
-            result.seed = capture_item_source( who, item_location( map_cursor( here, position ), seed ) );
-            result.seed_type = seed->typeId();
-        }
-    }
-    return result;
+    return harvest_flower( who, here, command );
 }
 
-item *resolve_planted_seed( map &here, const item_source &source )
+bool run_harvest_special_tree( Character &who, map &here, const farming_command &command )
 {
-    if( source.kind != "map" || source.path.size() != 1 || !here.inbounds( source.position ) ) {
-        return nullptr;
-    }
-    const tripoint_bub_ms position = here.get_bub( source.position );
-    if( !here.furn( position )->plant ) {
-        return nullptr;
-    }
-    // Crop furniture is sealed to keep its seed out of pickup and crafting.
-    // Resolve only the planted seed, never other contents of the sealed tile.
-    item *seed = iexamine::get_seed_at( here, position );
-    return seed && seed->uid().get_value() == source.path.front() ? seed : nullptr;
+    return harvest_special_tree( who, here, command );
 }
 
-bool execute_farming_command( Character &who, const farming_command &command )
-{
-    ccb::sim::WorldRuntime *const wr = who.world();
-    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
-    map &here = wr->current_map();
-    const tripoint_abs_ms position = command.target.position;
-    if( ( wr->mp_hooks() != nullptr && wr->mp_hooks()->is_client_mode( *wr ) ) ||
-        who.mind().activity ||
-        who.get_moves() <= 0 || who.is_dead_state() ||
-        !here.inbounds( position ) ||
-        position.z() != who.pos_abs().z() || rl_dist( who.pos_abs(), position ) > 1 ||
-        !command.target.matches( here ) ) {
-        return false;
-    }
-    const tripoint_bub_ms tile = here.get_bub( position );
-    if( command.seed ) {
-        if( command.seed->position != position ) {
-            return false;
-        }
-        const item *original = resolve_planted_seed( here, *command.seed );
-        if( !original || original->typeId() != command.seed_type ) {
-            return false;
-        }
-    } else if( here.furn( tile )->plant && iexamine::get_seed_at( here, tile ) ) {
-        return false;
-    }
-    const character_action_guard lifetime( who );
-    const auto context = here.get_context_reference();
-    switch( command.action ) {
-        case farming_action::maple_tap:
-        case farming_action::maple_untap:
-        case farming_action::maple_add_container:
-        case farming_action::maple_remove_container:
-        case farming_action::maple_sap:
-            return !command.seed && work_maple_tree( who, here, command );
-        case farming_action::flower:
-            return !command.seed && harvest_flower( who, here, command );
-        case farming_action::fungus:
-            if( command.seed || !here.furn( tile )->has_examine( iexamine::fungus ) ) {
-                return false;
-            }
-            who.add_msg_if_player( _( "The %s crumbles into spores!" ), here.furnname( tile ) );
-            here.furn_set( tile, furn_str_id::NULL_ID() );
-            who.mod_moves( -to_moves<int>( 1_seconds ) / 2 );
-            fungal_effects().create_spores( here, tile, &who );
-            return true;
-        case farming_action::marloss:
-        case farming_action::hickory_roots:
-            return !command.seed && harvest_special_tree( who, here, command );
-        case farming_action::gather: {
-            const furn_t &furn = here.furn( tile ).obj();
-            const ter_t &terrain = here.ter( tile ).obj();
-            const bool allowed = here.has_furn( tile ) ?
-                                 ( furn.has_examine( iexamine::harvest_furn ) ||
-                                   furn.has_examine( iexamine::harvest_furn_nectar ) ) :
-                                 ( terrain.has_examine( iexamine::harvest_ter ) ||
-                                   terrain.has_examine( iexamine::harvest_ter_nectar ) ||
-                                   terrain.has_examine( iexamine::tree_hickory ) );
-            if( command.seed || !allowed || who.is_mounted() ) {
-                return false;
-            }
-            who.assign_activity( harvest_activity_actor( here, tile ) );
-            return lifetime && who.mind().activity.id() == activity_id( "ACT_HARVEST" );
-        }
-        case farming_action::forage:
-            if( command.seed || who.is_mounted() ||
-                !here.ter( tile )->has_examine( iexamine::shrub_wildveggies ) ) {
-                return false;
-            }
-            who.assign_activity( forage_activity_actor( position ) );
-            return lifetime && who.mind().activity.id() == activity_id( "ACT_FORAGE" );
-        case farming_action::plant: {
-            if( command.seed || !command.material.is_valid() || !command.material->seed ||
-                !here.i_at( tile ).empty() ||
-                !here.has_flag_ter_or_furn( command.material->seed->required_terrain_flag, tile ) ||
-                wr->weather() == nullptr ||
-                !warm_enough_to_plant( *wr->weather(), tile, command.material ).success() ) {
-                return false;
-            }
-            const auto usable_seed = [&who]( const item & it ) {
-                return craft_reservation::usable_by_automation( who.world(), it );
-            };
-            const bool available = command.material->count_by_charges() ?
-                                   who.has_charges( command.material, 1, usable_seed ) :
-                                   who.has_amount( command.material, 1, false, usable_seed );
-            if( !available ) {
-                return false;
-            }
-            iexamine::plant_seed( who, tile, command.material );
-            return lifetime && who.mind().activity.id() == activity_id( "ACT_PLANT_SEED" );
-        }
-        case farming_action::fertilize:
-            if( !command.seed && !here.ter( tile )->terrain_growth ) {
-                return false;
-            }
-            iexamine::fertilize_plant( who, tile, command.material );
-            return lifetime && who.mind().activity.id() == activity_id( "ACT_FERTILIZE_PLANT" );
-        case farming_action::harvest:
-        case farming_action::clear: {
-            if( !command.seed ) {
-                return false;
-            }
-            const auto generation = who.mind().activity.identity_generation();
-            ccb::domains::maps::grow_plant( here,  tile, &who );
-            if( !lifetime || !context || who.mind().activity.identity_generation() != generation ||
-                !resolve_planted_seed( here, *command.seed ) ) {
-                return false;
-            }
-            const tripoint_bub_ms current_tile = here.get_bub( position );
-            if( command.action == farming_action::harvest ) {
-                if( !iexamine::is_plant_harvestable( here, current_tile ) ) {
-                    return false;
-                }
-                iexamine::harvest_plant( who, current_tile, false );
-            } else {
-                if( !iexamine::is_plant_overgrown( here, current_tile ) ) {
-                    return false;
-                }
-                iexamine::clear_overgrown( who, current_tile );
-            }
-            return true;
-        }
-        case farming_action::water:
-            if( !command.seed || !iexamine::can_water_plant( who, tile ) ) {
-                return false;
-            }
-            iexamine::water_plant( who, tile );
-            return true;
-    }
-    return false;
-}
+} // namespace ccb::internal::farming_split

@@ -2,6 +2,7 @@
 #include "domains/character/player_session_state.h"
 #include "domains/vehicles/vehicle_autopilot_planner.h"
 #include "domains/vehicles/vehicle_kinematics.h"
+#include "domains/vehicles/vehicle_power_grid_solver.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
 #include "sim/world/world_session_hooks.h"
 #include "sim/world/world_runtime.h"
@@ -29,8 +30,8 @@ VehicleList map::get_vehicles()
                              tripoint_bub_ms( SEEX * grid_view_.mapsize(), SEEY * grid_view_.mapsize(), abs_sub.z() ) );
     }
 
-    return get_vehicles( tripoint_bub_ms( 0, 0, -OVERMAP_DEPTH ),
-                         tripoint_bub_ms( SEEX * grid_view_.mapsize(), SEEY * grid_view_.mapsize(), OVERMAP_HEIGHT ) );
+    return get_vehicles( tripoint_bub_ms( 0, 0, min_z() ),
+                         tripoint_bub_ms( SEEX * grid_view_.mapsize(), SEEY * grid_view_.mapsize(), max_z() ) );
 }
 
 
@@ -93,7 +94,7 @@ void ccb::domains::maps::rebuild_vehicle_level_caches( map &map_self )
 {
     ccb::domains::maps::clear_vehicle_level_caches( map_self );
 
-    for( int gridz = -OVERMAP_DEPTH; gridz <= OVERMAP_HEIGHT; gridz++ ) {
+    for( int gridz = map_self.min_z(); gridz <= map_self.max_z(); gridz++ ) {
         // Cache all vehicles
         level_cache *ch = map_self.get_cache_lazy( gridz );
 
@@ -190,7 +191,7 @@ void ccb::domains::maps::clear_vehicle_point_from_cache( map &map_self,  vehicle
 
 void ccb::domains::maps::clear_vehicle_level_caches( map &map_self  )
 {
-    for( int gridz = -OVERMAP_DEPTH; gridz <= OVERMAP_HEIGHT; gridz++ ) {
+    for( int gridz = map_self.min_z(); gridz <= map_self.max_z(); gridz++ ) {
         level_cache *ch = map_self.get_cache_lazy( gridz );
         if( ch ) {
             ch->clear_vehicle_cache();
@@ -216,8 +217,8 @@ void ccb::domains::maps::remove_vehicle_from_cache( map &map_self,  vehicle *veh
 
 void ccb::domains::maps::reset_vehicles_sm_pos( map &map_self )
 {
-    int const zmin = map_self.supports_zlevels() ? -OVERMAP_DEPTH : map_self.abs_sub.z();
-    int const zmax = map_self.supports_zlevels() ? OVERMAP_HEIGHT : map_self.abs_sub.z();
+    int const zmin = map_self.supports_zlevels() ? map_self.min_z() : map_self.abs_sub.z();
+    int const zmax = map_self.supports_zlevels() ? map_self.max_z() : map_self.abs_sub.z();
     for( int z = zmin; z <= zmax; z++ ) {
         level_cache &ch = map_self.get_cache( z );
         for( int x = 0; x < map_self.getmapsize(); x++ ) {
@@ -260,7 +261,7 @@ void ccb::domains::maps::update_vehicle_list( map &map_self,  const submap *cons
 
 void ccb::domains::maps::forget_vehicle_projection( map &map_self,  vehicle &veh )
 {
-    for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT; ++z ) {
+    for( int z = map_self.min_z(); z <= map_self.max_z(); ++z ) {
         if( level_cache *cache = map_self.get_cache_lazy( z ); cache && cache->forget_vehicle( veh ) ) {
             ccb::domains::maps::on_vehicle_moved( map_self,  z );
         }
@@ -329,7 +330,7 @@ std::unique_ptr<vehicle> ccb::domains::maps::detach_vehicle( map &map_self,  veh
     }
 
     int z = veh->sm_pos.z();
-    if( z < -OVERMAP_DEPTH || z > OVERMAP_HEIGHT ) {
+    if( !map_self.inbounds_z( z ) ) {
         debugmsg( "detach_vehicle got a vehicle outside allowed z-level range!  name=%s, submap:%s",
                   veh->name, veh->sm_pos.to_string() );
         // Try to fix by moving the vehicle here
@@ -711,4 +712,69 @@ bool ccb::domains::maps::displace_water( map &map_self,  const tripoint_bub_ms &
         }
     }
     return false;
+}
+
+namespace
+{
+
+void resolve_appliance_vehicle_grid( map &map_self, vehicle *veh,
+                                     std::unordered_set<vehicle *> &resolved )
+{
+    bool has_power_disabled = false;
+    for( const vpart_reference &vp : veh->get_all_parts() ) {
+        if( vp.part().power_disabled ) {
+            has_power_disabled = true;
+            break;
+        }
+    }
+    if( !has_power_disabled ) {
+        return;
+    }
+    std::map<vehicle *, float> grid =
+        ccb::domains::vehicles::power_grid::search_connected_vehicles( *veh, map_self );
+    int total_charge = 0;
+    for( const auto &[grid_veh, loss] : grid ) {
+        total_charge += ccb::domains::vehicles::power_grid::battery_power_level( *grid_veh ).first;
+    }
+    if( total_charge > 0 ) {
+        for( const auto &[grid_veh, loss] : grid ) {
+            if( !grid_veh->is_appliance() ) {
+                continue;
+            }
+            for( const vpart_reference &vp : grid_veh->get_all_parts() ) {
+                vehicle_part &pt = vp.part();
+                if( !pt.power_disabled ) {
+                    continue;
+                }
+                if( !pt.is_unavailable() && !pt.enabled ) {
+                    pt.enabled = true;
+                }
+                pt.power_disabled = false;
+            }
+        }
+    }
+    for( const auto &[grid_veh, loss] : grid ) {
+        resolved.insert( grid_veh );
+    }
+}
+
+} // namespace
+
+void ccb::domains::maps::resolve_appliance_grid_power( map &map_self,
+        std::unordered_set<vehicle *> &resolved )
+{
+    const int minz = map_self.supports_zlevels() ? map_self.min_z() : map_self.abs_sub.z();
+    const int maxz = map_self.supports_zlevels() ? map_self.max_z() : map_self.abs_sub.z();
+
+    for( int zlev = minz; zlev <= maxz; ++zlev ) {
+        const level_cache *cache = map_self.get_cache_lazy( zlev );
+        if( !cache ) {
+            continue;
+        }
+        for( vehicle *veh : cache->vehicle_list ) {
+            if( veh->is_appliance() && !resolved.count( veh ) ) {
+                resolve_appliance_vehicle_grid( map_self, veh, resolved );
+            }
+        }
+    }
 }

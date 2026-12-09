@@ -375,6 +375,7 @@ void read_vpart_powertrain( const sol::table &options, vpart_powertrain_data &ta
     target.peak_torque_nm = read_optional<int>( options, "peak_torque_nm" );
     target.peak_torque_rpm = read_optional<int>( options, "peak_torque_rpm" );
     target.altitude_compensation_m = read_optional<int>( options, "altitude_compensation_m" );
+    target.fuel_model_turbine = read_optional<bool>( options, "fuel_model_turbine" );
     target.max_flight_altitude_m = read_optional<int>( options, "max_flight_altitude_m" );
     target.hardness = read_optional<int>( options, "hardness" );
     if( const sol::optional<sol::table> sub =
