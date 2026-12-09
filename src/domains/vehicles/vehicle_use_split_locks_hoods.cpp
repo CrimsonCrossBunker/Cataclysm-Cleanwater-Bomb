@@ -15,9 +15,11 @@
 #include "domains/systems/string_formatter.h"
 #include "domains/systems/translations.h"
 #include "domains/vehicles/vehicle.h"
+#include "domains/vehicles/veh_utils.h"
 #include "domains/vehicles/vehicle_control.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
 #include "domains/vehicles/vehicle_part.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/vehicles/vpart_range.h"
 #include "sim/world/world_runtime.h"
@@ -30,7 +32,8 @@ bool collect_hood_panel_lock( const vehicle &veh_self, int index, std::set<int> 
 {
     bool locked = veh_self.part( index ).locked &&
                   ccb::domains::vehicles::interaction::part_has_lock( veh_self, index );
-    for( const std::vector<int> &panels : veh_self.find_lines_of_parts( index, "OPENABLE" ) ) {
+    for( const std::vector<int> &panels :
+         ccb::domains::vehicles::topology::find_lines_of_parts( veh_self, index, "OPENABLE" ) ) {
         for( const int panel : panels ) {
             listed_hoods.insert( panel );
             locked |= veh_self.part( panel ).locked &&

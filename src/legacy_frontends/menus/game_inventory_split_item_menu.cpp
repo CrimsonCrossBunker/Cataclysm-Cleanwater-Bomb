@@ -47,6 +47,7 @@
 #include "legacy_frontends/curses/cursesdef.h"
 #include "legacy_frontends/frontend_lifecycle.h"
 #include "legacy_frontends/game_windows.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "legacy_frontends/map_draw_ui.h"
 #include "legacy_frontends/menus/creature_ui.h"
 #include "legacy_frontends/menus/game_inventory_ui.h"
@@ -159,7 +160,6 @@
 
 #include "legacy_frontends/menus/game_inventory_internal.h"
 
-namespace
 using namespace ccb::legacy_frontends::menus::game_inv_detail;
 
 namespace
@@ -179,8 +179,8 @@ struct inv_item_menu_ctx {
     bool bHPR = false;
     int iScrollPos = 0;
     int iScrollHeight = 0;
-    std::unique_ptr<ui_adaptor> ui;
-    shared_ptr_fast<uilist_impl> ui_impl;
+    std::unique_ptr<ui_adaptor> ui{};
+    shared_ptr_fast<uilist_impl> ui_impl{};
 };
 
 std::vector<inv_menu_entry> build_inv_item_menu_entries(
@@ -234,7 +234,7 @@ void execute_inv_menu_activate( avatar &u, item_location &locThisItem )
           !ccb::domains::items::item_has_uses_recursive( *locThisItem.get_item(), true ) ) ) { // NOLINT(bugprone-branch-clone)
         avatar_action::use_item( u, locThisItem );
     } else if( ccb::domains::items::item_has_uses_recursive( *locThisItem.get_item() ) ) {
-        game::item_action_menu( locThisItem );
+        g->item_action_menu( locThisItem );
     } else if( ccb::domains::items::has_relic_activation( *locThisItem.get_item() ) &&
                ccb::domains::items::can_use_relic( *locThisItem.get_item(), u ) ) {
         avatar_action::use_item( u, locThisItem );
@@ -475,7 +475,7 @@ bool try_headless_inv_item_menu( game &g_inst, inv_item_menu_ctx &ctx, int &cMen
 }
 
 float populate_inv_action_menu(
-    uilist &action_menu, const inv_item_menu_ctx &ctx,
+    uilist &action_menu, inv_item_menu_ctx &ctx,
     std::vector<iteminfo> &vThisItem, std::vector<iteminfo> &vDummy, item_info_data &data )
 {
     action_menu.reset();
@@ -512,8 +512,8 @@ float populate_inv_action_menu(
 
 void attach_inv_menu_ui(
     inv_item_menu_ctx &ctx, uilist &action_menu, catacurses::window &w_info,
-    const item_info_data &data, const std::function<int()> &iStartX,
-    const std::function<int()> &iWidth, inventory_item_menu_position position, float popup_width )
+    item_info_data &data, const std::function<int()> &iStartX,
+    const std::function<int()> &iWidth, game::inventory_item_menu_position position, float popup_width )
 {
     ctx.ui = std::make_unique<ui_adaptor>();
     ctx.ui->on_screen_resize( [&ctx, &action_menu, &w_info, iStartX, iWidth, position, popup_width]( ui_adaptor &ui ) {
@@ -522,11 +522,11 @@ void attach_inv_menu_ui(
         ui.position_from_window( w_info );
 
         float x = 0.0;
-        if( position == LEFT_OF_INFO ) {
+        if( position == game::LEFT_OF_INFO ) {
             x = ( iStartX() * ccb::internal::game_split::calc_imgui_text_width( "X" ) ) - popup_width;
-        } else if( position == RIGHT_OF_INFO ) {
+        } else if( position == game::RIGHT_OF_INFO ) {
             x = ( iStartX() + iWidth() ) * ccb::internal::game_split::calc_imgui_text_width( "X" );
-        } else if( position == LEFT_TERMINAL_EDGE ) {
+        } else if( position == game::LEFT_TERMINAL_EDGE ) {
             x = ccb::internal::game_split::calc_imgui_viewport_width() - popup_width;
         }
         action_menu.desired_bounds = { x, 0.0, popup_width, -1.0 };

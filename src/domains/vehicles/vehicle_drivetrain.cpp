@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "item.h"
+#include "domains/items/item_crafting_ops.h"
 #include "domains/items/itype.h"
 #include "domains/items/material.h"
 #include "domains/map/mapdata.h"
@@ -661,7 +662,8 @@ std::optional<double> vehicle::combined_liquid_fuel_consumption( map &here ) con
                 continue;
             }
             const item fuel( part.fuel_current() );
-            const double joules_per_litre = units::to_joule( fuel.get_base_material().get_fuel_data().energy );
+            const double joules_per_litre = units::to_joule(
+                                                ccb::domains::items::get_base_material( fuel ).get_fuel_data().energy );
             if( joules_per_litre <= 0 ) {
                 continue;
             }

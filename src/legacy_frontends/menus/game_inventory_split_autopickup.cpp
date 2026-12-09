@@ -1,4 +1,3 @@
-#define MP_ENABLED
 #include "domains/items/game_inventory.h"
 
 #include "legacy_frontends/imgui/cata_imgui.h"
@@ -175,9 +174,9 @@ struct autopickup_ui_state {
     int iStartPos = 0;
     int iContentHeight = 0;
     bool allow_swapping = false;
-    catacurses::window w_border;
-    catacurses::window w_header;
-    catacurses::window w;
+    catacurses::window w_border{};
+    catacurses::window w_header{};
+    catacurses::window w{};
 };
 
 void register_autopickup_actions( input_context &ctxt, size_t tab_count )

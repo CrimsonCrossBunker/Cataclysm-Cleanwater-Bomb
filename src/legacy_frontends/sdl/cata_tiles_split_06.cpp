@@ -51,7 +51,7 @@ void record_sprite_bounds_and_tint(
     const sprite_geometry_result &geometry, const SDL_Rect &destination,
     const int sprite_index, const CataFlipMode render_flip, const float opacity,
     sprite_screen_bounds *const cur_bounds,
-    std::vector<tint_sprite_record> *const cur_tint_sprites )
+    small_literal_vector<tint_sprite_record, 4> *const cur_tint_sprites )
 {
     if( cur_bounds && geometry.opaque_bounds ) {
         const sprite_rectangle &bounds = *geometry.opaque_bounds;

@@ -63,7 +63,7 @@ std::optional<int> find_altitude_ceiling( double weight, int limit, const LiftFn
     return low;
 }
 
-bool atlas_tile_is_safe( const vehicle &veh, const map &here, const creature_tracker *creatures,
+bool atlas_tile_is_safe( const vehicle &veh, map &here, const creature_tracker *creatures,
                          const tripoint_bub_ms &tile )
 {
     if( !here.inbounds( tile ) ) {
@@ -337,7 +337,7 @@ bool vehicle::change_speed_on_grade( map &here, const tripoint_bub_ms &from,
     const double mass = std::max( 1.0, static_cast<double>( to_kilogram( total_mass( here ) ) ) );
     const vehicle *towed = is_towing() ? tow_data.get_towed() : nullptr;
     const double train_mass = mass + ( towed ? to_kilogram( towed->total_mass( here ) ) : 0.0 );
-    const bool rail = ccb::domains::vehicles::kinematics::can_use_rails( *this, here );
+    const bool rail = can_use_rails( here );
 
     constexpr double gravity = 9.81;
     const double opposing = train_mass * gravity * grade / run_factor;

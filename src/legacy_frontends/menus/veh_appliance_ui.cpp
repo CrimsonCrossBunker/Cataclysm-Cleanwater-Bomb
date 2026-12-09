@@ -15,6 +15,7 @@
 #include "domains/items/handle_liquid.h"
 #include "item.h"
 #include "domains/items/item_combat_ops.h"
+#include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_location.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/itype.h"
@@ -31,6 +32,7 @@
 #include "domains/vehicles/veh_type.h"
 #include "domains/vehicles/veh_utils.h"
 #include "domains/vehicles/vehicle.h"
+#include "domains/vehicles/vehicle_control.h"
 #include "domains/vehicles/vehicle_fuel_solver.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
 #include "domains/vehicles/vehicle_power_connection.h"
@@ -40,15 +42,16 @@
 #include "domains/vehicles/vpart_position.h"
 #include "domains/vehicles/vpart_range.h"
 #include "game.h"
-#define IMGUI_DEFINE_MATH_OPERATORS
 #include "imgui/imgui.h"
-#undef IMGUI_DEFINE_MATH_OPERATORS
 #include "legacy_frontends/curses/cursesdef.h"
 #include "legacy_frontends/menus/choice_spec_ui.h"
 #include "legacy_frontends/menus/input_popup.h"
 #include "legacy_frontends/menus/ui_manager.h"
 #include "legacy_frontends/output.h"
+#include "legacy_frontends/output_ui.h"
 #include "session/multiplayer/mp_client_conn.h"
+#include "session/multiplayer/mp_gamestate.h"
+#include "session/multiplayer/mp_inventory_activity.h"
 
 #if defined(TILES)
     #include "legacy_frontends/sdl/cata_tiles.h"

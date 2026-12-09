@@ -173,11 +173,13 @@ std::optional<int> vehicle_obstacle_pass_cost( const map &map_self, const tripoi
     if( part < 0 ) {
         return std::nullopt;
     }
-    if( allow_open_doors && veh.next_part_to_open( part, is_outside_veh, false ) != -1 ) {
+    if( allow_open_doors &&
+        ccb::domains::vehicles::interaction::next_part_to_open( veh, part, is_outside_veh, false ) != -1 ) {
         // Handle car doors, but don't try to path through curtains
         return 10; // One turn to open, 4 to move there
     }
-    if( allow_unlock_doors && veh.next_part_to_unlock( part, is_outside_veh ) != -1 ) {
+    if( allow_unlock_doors &&
+        ccb::domains::vehicles::interaction::next_part_to_unlock( veh, part, is_outside_veh ) != -1 ) {
         return 12; // 2 turns to open, 4 to move there
     }
     if( !bash.empty() ) {

@@ -235,6 +235,7 @@ if (TILES AND SOUND)
             ${CMAKE_CURRENT_SOURCE_DIR}/domains/systems/sounds_split_audio.cpp
             ${CMAKE_CURRENT_SOURCE_DIR}/domains/systems/sounds_split_gameplay.cpp
             ${CMAKE_CURRENT_SOURCE_DIR}/domains/systems/sounds_split_sfx.cpp
+            ${CMAKE_CURRENT_SOURCE_DIR}/domains/systems/sounds_split_vehicle_engine.cpp
         APPEND PROPERTY COMPILE_DEFINITIONS SDL_SOUND
     )
 endif()

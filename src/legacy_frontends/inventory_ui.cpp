@@ -137,12 +137,15 @@ void debug_print_timer( startup_timer const &tp, std::string const &msg )
 
 void inc_item_name_cache_users()
 {
-    inc_item_name_cache_users();
+    ++item_name_cache_users;
 }
 
 void dec_item_name_cache_users()
 {
-    dec_item_name_cache_users();
+    if( --item_name_cache_users <= 0 ) {
+        item_name_cache_users = 0;
+        item_name_cache.clear();
+    }
 }
 
 item_name_t &get_cached_name( item const *it )

@@ -639,7 +639,7 @@ void hash_definition( std::uint64_t &state, const vehicle_part_data &value )
     hash_vehicle_part_core( state, value );
     hash_vehicle_part_variants_and_fuel( state, value );
     hash_vehicle_part_subsystems( state, value );
-    hash_vehicle_part_powertrain( state, value );
+    hash_vehicle_part_powertrain( state, value.powertrain );
 }
 
 void hash_definition( std::uint64_t &state, const vehicle_data &value )

@@ -11,6 +11,7 @@
 #include "core/android_ui_mode.h"
 #include "avatar.h"
 #include "domains/systems/coordinates.h"
+#include "session/multiplayer/mp_client_conn.h"
 #include "session/multiplayer/mp_gamestate.h"
 #include "legacy_frontends/game_windows.h"
 #include "legacy_frontends/ui_prompt_hook.h"

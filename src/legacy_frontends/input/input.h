@@ -362,10 +362,11 @@ class input_manager
         // Checks if a category and bind are present in action_contexts and debugmsg if not
         void check_keybind( const std::string &category, const std::string &keybind,
                             const std::string &context ) const;
+        using t_input_event_list = std::vector<input_event>;
     private:
         friend class input_context;
+        friend struct input_keycode_init;
 
-        using t_input_event_list = std::vector<input_event>;
         using t_actions = std::map<std::string, action_attributes>;
         using t_action_contexts = std::map<std::string, t_actions>;
         t_action_contexts action_contexts;

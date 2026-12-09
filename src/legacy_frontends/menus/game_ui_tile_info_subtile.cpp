@@ -30,11 +30,13 @@
 #include "game.h"
 #include "legacy_frontends/curses/cursesdef.h"
 #include "legacy_frontends/game_windows.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "legacy_frontends/map_draw_ui.h"
 #include "legacy_frontends/menus/creature_ui.h"
 #include "legacy_frontends/menus/live_view.h"
 #include "legacy_frontends/menus/vehicle_ui.h"
 #include "legacy_frontends/output.h"
+#include "legacy_frontends/output_ui.h"
 
 namespace
 {

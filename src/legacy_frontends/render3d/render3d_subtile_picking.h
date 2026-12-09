@@ -10,7 +10,8 @@
 #include "domains/map/coords_fwd.h"
 #include "legacy_frontends/render3d/render3d_internal.h"
 
-class avatar;
+class Character;
+using avatar = Character;
 class map;
 struct rl_vec2d;
 

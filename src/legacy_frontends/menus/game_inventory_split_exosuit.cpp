@@ -1,4 +1,3 @@
-#define MP_ENABLED
 #include "domains/items/game_inventory.h"
 
 #include "legacy_frontends/imgui/cata_imgui.h"
@@ -411,7 +410,7 @@ class exosuit_interact
                 } );
                 return { true, to_moves<int>( 5_seconds ) };
             }
-            const item_location loc_it = find_exosuit_mod_loc( c, mod_it );
+            item_location loc_it = find_exosuit_mod_loc( c, mod_it );
             if( !!loc_it ) {
                 ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
                     if( ret == 2 ) {

@@ -352,7 +352,7 @@ void apply_init_window_wear( vehicle &veh, const ccb::sim::WorldRuntime *wr )
         if( glass.is_fake || !ccb::sim::random::ratio( wr, glass_damage_chance, 1.0 ) ) {
             continue;
         }
-        const double dmg = std::min( 1.0, wear * ccb::sim::random::range_float( wr, 1.0, 3.0 ) );
+        const double dmg = std::min( 1.0, wear * rng_float( wr, 1.0, 3.0 ) );
         const int hp = static_cast<int>( vp.info().durability * ( 1.0 - dmg ) );
         veh.set_hp( glass, std::min( glass.hp(), hp ), false );
     }

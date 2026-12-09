@@ -11,6 +11,7 @@
 #include "domains/systems/debug.h"
 #include "domains/systems/flexbuffer_json.h"
 #include "domains/systems/options.h"
+#include "domains/systems/overlay_ordering.h"
 #include "domains/worldgen/mod_tileset.h"
 #include "domains/map/cuboid_rectangle.h"
 #include "domains/map/point.h"

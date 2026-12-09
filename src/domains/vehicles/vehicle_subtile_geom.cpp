@@ -239,7 +239,7 @@ vehicle_part_sprite build_sprite_entry( const vehicle &veh, const int index,
                        veh.effective_sub_size( vp );
     entry.scale_x = visual_subtile_scale( size.y );
     entry.scale_y = visual_subtile_scale( size.x );
-    if( veh.is_subtile() && ( info.location == vpart_location_structure ||
+    if( veh.is_subtile() && ( info.location == ccb::internal::vehicle_split::vpart_location_structure ||
                               info.has_flag( "EXHAUST_PIPE" ) || info.has_flag( "MUFFLER" ) ) ) {
         entry.scale_x = static_cast<float>( size.y ) / 8.0f;
         entry.scale_y = static_cast<float>( size.x ) / 8.0f;

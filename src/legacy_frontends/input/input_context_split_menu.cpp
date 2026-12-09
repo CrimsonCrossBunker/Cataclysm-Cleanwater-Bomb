@@ -21,10 +21,12 @@
 #include "domains/systems/translations.h"
 #include "legacy_frontends/imgui/cata_imgui.h"
 #include "legacy_frontends/input/input.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "legacy_frontends/menus/popup.h"
 #include "legacy_frontends/menus/string_input_popup.h"
 #include "legacy_frontends/menus/ui_manager.h"
 #include "legacy_frontends/output.h"
+#include "legacy_frontends/output_ui.h"
 #include "legacy_frontends/sdl/sdl_gamepad.h"
 
 using namespace ccb::legacy_frontends::input_detail;

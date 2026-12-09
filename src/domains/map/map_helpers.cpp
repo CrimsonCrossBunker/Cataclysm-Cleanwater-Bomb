@@ -151,7 +151,7 @@ void memorize_vpart_at( map &here, Character &you, const tripoint_bub_ms &p,
     const tripoint_rel_ms mpos = ovp->mount_pos3();
     const vpart_display vd = veh.is_subtile()
                              ? veh.get_display_of_world_tile( veh.part( ovp->part_index() ).precalc[0] )
-                             : veh.get_display_of_tile( mpos );
+                             : ccb::domains::vehicles::interaction::get_display_of_tile( veh, mpos );
     if( vd.id.is_null() ) {
         return;
     }

@@ -12,6 +12,7 @@
 
 #include "domains/creatures/creature_tracker.h"
 #include "domains/map/map.h"
+#include "domains/map/map_pathfinding_ops.h"
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/map/point.h"
 #include "domains/systems/cata_scope_helpers.h"
@@ -28,6 +29,7 @@
 #include "legacy_frontends/menus/ui_manager.h"
 #include "legacy_frontends/menus/uilist.h"
 #include "legacy_frontends/output.h"
+#include "legacy_frontends/output_ui.h"
 
 namespace
 {

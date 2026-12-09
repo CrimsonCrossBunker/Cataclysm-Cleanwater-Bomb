@@ -23,6 +23,7 @@
 #include "domains/items/handle_liquid.h"
 #include "item.h"
 #include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_location.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/itype.h"
@@ -54,6 +55,7 @@
 #include "legacy_frontends/menus/ui_manager.h"
 #include "legacy_frontends/menus/uilist.h"
 #include "legacy_frontends/output.h"
+#include "legacy_frontends/output_ui.h"
 #include "session/multiplayer/mp_client_conn.h"
 
 namespace

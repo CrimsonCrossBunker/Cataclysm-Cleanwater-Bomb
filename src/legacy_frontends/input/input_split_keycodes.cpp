@@ -36,10 +36,10 @@ void input_manager::add_mouse_keycode_pair( const MouseInput mouse_input, const 
     mouse_keyname_to_keycode[name] = static_cast<int>( mouse_input );
 }
 
-namespace
+struct input_keycode_init
 {
 
-void init_ascii_ctrl_and_fn_keycodes( input_manager &mgr )
+static void init_ascii_ctrl_and_fn_keycodes( input_manager &mgr )
 {
     // Between space and tilde, all keys more or less map to themselves(see ASCII table)
     for( char c = char_key_beg; c <= char_key_end; c++ ) {
@@ -78,7 +78,7 @@ void init_ascii_ctrl_and_fn_keycodes( input_manager &mgr )
     }
 }
 
-void init_keyboard_code_keycodes( input_manager &mgr )
+static void init_keyboard_code_keycodes( input_manager &mgr )
 {
     static const std::vector<std::pair<int, std::string>> keyboard_code_keycode_pair = {
         { keycode::backspace, translate_marker_context( "key name", "BACKSPACE" ) },
@@ -140,7 +140,7 @@ void init_keyboard_code_keycodes( input_manager &mgr )
     }
 }
 
-void init_gamepad_stick_and_button_keycodes( input_manager &mgr )
+static void init_gamepad_stick_and_button_keycodes( input_manager &mgr )
 {
     for( int i = 0; i <= 30; ++i ) {
         // NOLINTNEXTLINE(cata-translate-string-literal)
@@ -216,7 +216,7 @@ void init_gamepad_stick_and_button_keycodes( input_manager &mgr )
     }
 }
 
-void init_mouse_keycodes( input_manager &mgr )
+static void init_mouse_keycodes( input_manager &mgr )
 {
     mgr.add_mouse_keycode_pair( MouseInput::LeftButtonPressed,
                                 translate_marker_context( "key name", "MOUSE_LEFT_PRESSED" ) );
@@ -242,12 +242,12 @@ void init_mouse_keycodes( input_manager &mgr )
                                 translate_marker_context( "key name", "MOUSE_FORWARD" ) );
 }
 
-} // namespace
+};
 
 void input_manager::init_keycode_mapping()
 {
-    init_ascii_ctrl_and_fn_keycodes( *this );
-    init_keyboard_code_keycodes( *this );
-    init_gamepad_stick_and_button_keycodes( *this );
-    init_mouse_keycodes( *this );
+    input_keycode_init::init_ascii_ctrl_and_fn_keycodes( *this );
+    input_keycode_init::init_keyboard_code_keycodes( *this );
+    input_keycode_init::init_gamepad_stick_and_button_keycodes( *this );
+    input_keycode_init::init_mouse_keycodes( *this );
 }

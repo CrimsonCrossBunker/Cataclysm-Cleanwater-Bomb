@@ -26,6 +26,7 @@
 #include "domains/systems/type_id.h"
 #include "domains/vehicles/veh_type.h"
 #include "domains/vehicles/vehicle.h"
+#include "domains/vehicles/vehicle_part_location.h"
 #include "domains/vehicles/vehicle_part_sprite.h"
 #include "domains/vehicles/vpart_position.h"
 #include "game.h"

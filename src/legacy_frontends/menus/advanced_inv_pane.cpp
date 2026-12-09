@@ -274,8 +274,9 @@ static void append_container_aim_items( const advanced_inventory_pane &pane,
         return;
     }
     size_t item_index = 0;
+    item_location container_loc = container;
     for( const std::vector<item_location> &it_stack :
-         item_list_to_stack( container, container->all_items_top() ) ) {
+         item_list_to_stack( container, container_loc->all_items_top() ) ) {
         advanced_inv_listitem adv_it( it_stack, item_index++, square.id, false );
         if( !pane.is_filtered( *adv_it.items.front() ) ) {
             square.volume += adv_it.volume;

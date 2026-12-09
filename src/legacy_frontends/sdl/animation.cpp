@@ -26,6 +26,7 @@
 #include "legacy_frontends/game_windows.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "legacy_frontends/map_draw_ui.h"
+#include "legacy_frontends/output_ui.h"
 #include "legacy_frontends/sdl/screen_shake.h" // IWYU pragma: keep
 #include "legacy_frontends/sdl/shockwave.h" // IWYU pragma: keep
 

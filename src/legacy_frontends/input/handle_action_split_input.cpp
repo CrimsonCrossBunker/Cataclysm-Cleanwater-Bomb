@@ -27,7 +27,9 @@
 #include "domains/map/mapdata.h"
 #include "domains/map/map_vision_ops.h"
 #include "domains/map/point.h"
+#include "domains/systems/cached_options.h"
 #include "domains/systems/options.h"
+#include "domains/systems/output_text.h"
 #include "domains/systems/profiling.h"
 #include "domains/systems/string_formatter.h"
 #include "domains/systems/translations.h"
@@ -103,8 +105,7 @@ weather_anim_bounds init_weather_anim_bounds( const game &g_inst, const map &her
 
     const weather_animation_t weather_info =
         g_inst.sim_world().weather.weather_id->weather_animation;
-    const ccb::sim::prompts::ScreenDims2D td = ccb::sim::prompts::gameplay_terrain_window_dims();
-    const point terrain_dims( td.width, td.height );
+    const point terrain_dims = ccb::legacy_frontends::menus::gameplay_terrain_window_dims();
     b.offset = g_inst.sim_world().u.mind().view_offset.xy().raw() +
                point( -terrain_dims.x / 2 + pos.x(), -terrain_dims.y / 2 + pos.y() );
 #if defined(TILES)
@@ -195,14 +196,14 @@ void step_input_frame_animations( game &g_inst, map &here, const tripoint_bub_ms
         update_weather_drops( g_inst, here, pos, cache, map_cache, creatures, b );
     }
     if( do_discrete_step && g_inst.sim_world().uquit != QUIT_WATCH &&
-        get_option<bool>( "ANIMATION_SCT" ) && !g_inst.SCT.vSCT.empty() ) {
+        get_option<bool>( "ANIMATION_SCT" ) && !SCT.vSCT.empty() ) {
         ccb::internal::combat_split::advance_sct_animations( here, creatures, g_inst.sim_world().u );
     }
-    if( g_inst.pixel_minimap_option && ccb::sim::prompts::has_gameplay_pixel_minimap() ) {
+    if( pixel_minimap_option && ccb::legacy_frontends::menus::has_gameplay_pixel_minimap() ) {
         if( game_windows( g_inst ).liveview->is_enabled() ) {
             g_inst.invalidate_main_ui_adaptor();
         } else {
-            ccb::sim::prompts::refresh_gameplay_pixel_minimap(
+            ccb::legacy_frontends::menus::refresh_gameplay_pixel_minimap(
                 ccb::legacy_frontends::has_blinking_minimap_bridge() );
         }
     }

@@ -17,6 +17,7 @@
 #include "domains/systems/string_formatter.h"
 #include "domains/systems/translations.h"
 #include "domains/systems/units.h"
+#include "domains/systems/units_utility.h"
 #include "domains/vehicles/veh_type.h"
 #include "domains/vehicles/vehicle.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
@@ -25,6 +26,7 @@
 #include "legacy_frontends/curses/cursesdef.h"
 #include "legacy_frontends/menus/uilist.h"
 #include "legacy_frontends/output.h"
+#include "legacy_frontends/output_ui.h"
 
 #if defined(TILES)
     #include "legacy_frontends/sdl/cata_tiles.h"

@@ -27,6 +27,7 @@
 #include "legacy_frontends/map_draw_ui.h"
 #include "legacy_frontends/menus/ui_manager.h"
 #include "legacy_frontends/output.h"
+#include "legacy_frontends/output_ui.h"
 
 #if defined(TILES)
     #include "legacy_frontends/sdl/cata_tiles.h"

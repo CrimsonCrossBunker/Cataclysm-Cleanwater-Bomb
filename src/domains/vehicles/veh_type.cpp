@@ -246,7 +246,7 @@ static bool ammo_restriction_has_phase( const std::map<ammotype, int> &ammo_rest
     return false;
 }
 
-static bool items_accept_liquid_ammo( const std::vector<itype_id> &items )
+static bool items_accept_liquid_ammo( const cata::flat_set<itype_id> &items )
 {
     for( const itype_id &item_id : items ) {
         for( const pocket_data &pkt : item_id.obj().pockets ) {
@@ -430,8 +430,9 @@ void vehicles::parts::finalize()
     vpi_turret_generic.set_flag( "NO_INSTALL_HIDDEN" );
 }
 
-void finalize_vpart_hardness( int &hardness, const std::optional<vpslot_shell> &shell_info,
-                              const std::map<damage_type_id, float> &damage_reduction, int durability )
+static void finalize_vpart_hardness(
+    int &hardness, const std::optional<vpslot_shell> &shell_info,
+    const std::unordered_map<damage_type_id, float> &damage_reduction, int durability )
 {
     if( hardness > 0 ) {
         return;

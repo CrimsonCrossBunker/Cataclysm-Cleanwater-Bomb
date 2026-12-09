@@ -18,6 +18,7 @@
 #include "domains/map/field_type.h"
 #include "domains/map/fire.h"
 #include "domains/creatures/fungal_effects.h"
+#include "domains/items/item_reload.h"
 #include "domains/items/itype.h"
 #include "domains/map/map_field.h"
 #include "sim/world/world_runtime.h"
@@ -188,7 +189,8 @@ static double compute_boiler_fuel_grams( const item &fuel, const units::mass old
         return 0.0;
     }
     // Non-charge items only lose item mass when burning destroys them.
-    const int threshold = std::max( 1, 3 * static_cast<int>( fuel.base_volume() / 250_ml ) );
+    const int threshold = std::max(
+                              1, 3 * static_cast<int>( ccb::domains::items::base_volume( fuel ) / 250_ml ) );
     const int progress = destroyed ? threshold : std::min( threshold, fuel.burnt );
     const double fraction = static_cast<double>( std::max( 0, progress - old_burnt ) ) / threshold;
     return units::to_gram( old_weight ) * fraction;

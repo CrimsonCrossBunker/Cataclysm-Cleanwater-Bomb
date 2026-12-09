@@ -187,44 +187,44 @@ void load_vpart_type_slots( vpart_info &vpi, const JsonObject &jo, bool was_load
     }
 }
 
-void load_vpart_variants_and_tools( vpart_info &vpi, const JsonObject &jo )
+} // namespace
+
+void vpart_info::load_variants_and_tools( const JsonObject &jo )
 {
     if( jo.has_array( "variants" ) ) {
-        vpi.variants.clear();
+        variants.clear();
         for( const JsonObject jo_variant : jo.get_array( "variants" ) ) {
             vpart_variant v;
             v.load( jo_variant, true );
-            if( vpi.variant_default.empty() ) {
-                vpi.variant_default = v.id;
+            if( variant_default.empty() ) {
+                variant_default = v.id;
             }
-            vpi.variants[v.id] = v;
+            variants[v.id] = v;
         }
     }
 
     if( jo.has_array( "variants_bases" ) ) {
-        vpi.variants_bases.clear();
+        variants_bases.clear();
         for( const JsonObject base_jo : jo.get_array( "variants_bases" ) ) {
-            vpi.variants_bases.emplace_back( base_jo.get_string( "id" ),
-                                             base_jo.get_string( "label" ) );
+            variants_bases.emplace_back( base_jo.get_string( "id" ),
+                                         base_jo.get_string( "label" ) );
         }
     }
 
     JsonArray tools = jo.get_array( "pseudo_tools" );
     if( !tools.empty() ) {
-        vpi.pseudo_tools.clear();
+        pseudo_tools.clear();
         while( tools.has_more() ) {
             const JsonObject tooldef = tools.next_object();
             const itype_id tool_id( tooldef.get_string( "id" ) );
             const std::string hotkey_str = tooldef.has_string( "hotkey" ) ? tooldef.get_string( "hotkey" ) : "";
             const int hotkey = hotkey_str.empty() ? -1 : static_cast<int>( hotkey_str[0] );
-            if( !vpi.pseudo_tools.insert( { tool_id, hotkey } ).second ) {
-                debugmsg( "Insert failed on %s to %s's tools, duplicate?", tool_id.str(), vpi.id.str() );
+            if( !pseudo_tools.insert( { tool_id, hotkey } ).second ) {
+                debugmsg( "Insert failed on %s to %s's tools, duplicate?", tool_id.str(), id.str() );
             }
         }
     }
 }
-
-} // namespace
 
 void vpart_info::load( const JsonObject &jo, const std::string_view src )
 {
@@ -274,7 +274,7 @@ void vpart_info::load( const JsonObject &jo, const std::string_view src )
         enchantments.push_back( enchantment::load_inline_enchantment( jv, src, enchant_name ) );
     }
 
-    load_vpart_variants_and_tools( *this, jo );
+    load_variants_and_tools( jo );
 
     if( jo.has_member( "requirements" ) ) {
         JsonObject reqs = jo.get_object( "requirements" );

@@ -78,6 +78,7 @@
 #include "domains/map/mapdata.h"
 #include "domains/combat/melee.h"
 #include "domains/map/mapsharing.h"
+#include "domains/vehicles/vehicle_interaction_ops.h"
 #include "domains/systems/math_parser_diag_value.h"
 #include "domains/systems/mdarray.h"
 #include "domains/systems/messages.h"
@@ -178,7 +179,8 @@ static std::optional<tripoint_bub_ms> try_autoselect_subtile_close_target(
         }
         int cpart = veh.find_directional_door_part( who, cand.xy() - u_pos.xy(), false );
         if( cpart < 0 && cvp ) {
-            cpart = veh.next_part_to_close( cvp->part_index(), false );
+            cpart = ccb::domains::vehicles::interaction::next_part_to_close(
+                        veh, cvp->part_index(), false );
         }
         if( cpart < 0 ) {
             return std::nullopt;

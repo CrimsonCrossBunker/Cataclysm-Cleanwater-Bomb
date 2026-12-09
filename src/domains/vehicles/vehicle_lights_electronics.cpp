@@ -215,7 +215,7 @@ std::shared_ptr<ccb::domains::vehicles::power_grid::PowerGraphState> get_or_crea
     if( world == nullptr ) {
         return nullptr;
     }
-    std::shared_ptr<void> &slot = world->domain_slot( WorldDomainSlot::vehicle_power_graph );
+    std::shared_ptr<void> &slot = world->domain_slot( ccb::sim::WorldDomainSlot::vehicle_power_graph );
     auto state = std::static_pointer_cast<ccb::domains::vehicles::power_grid::PowerGraphState>( slot );
     if( !state ) {
         state = std::make_shared<ccb::domains::vehicles::power_grid::PowerGraphState>();
@@ -258,7 +258,7 @@ PowerGraphScope *active_power_graph_scope( const ccb::sim::WorldRuntime *const w
         return nullptr;
     }
     const auto state = std::static_pointer_cast<PowerGraphState>(
-                           world->domain_slot( WorldDomainSlot::vehicle_power_graph ) );
+                           world->domain_slot( ccb::sim::WorldDomainSlot::vehicle_power_graph ) );
     return ( state && !state->scopes.empty() ) ? state->scopes.back() : nullptr;
 }
 
@@ -268,7 +268,7 @@ void invalidate_power_graphs( const ccb::sim::WorldRuntime *const world )
         return;
     }
     const auto state = std::static_pointer_cast<PowerGraphState>(
-                           world->domain_slot( WorldDomainSlot::vehicle_power_graph ) );
+                           world->domain_slot( ccb::sim::WorldDomainSlot::vehicle_power_graph ) );
     if( !state ) {
         return;
     }

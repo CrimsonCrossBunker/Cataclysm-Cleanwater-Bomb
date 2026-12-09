@@ -143,14 +143,14 @@ void build_default_item_highlight(
     const int idx, std::vector<texture> &cand_normal )
 {
     const Uint8 highlight_alpha = 127;
-    const SDL_Surface_Ptr surface = create_surface_32( ts.tile_width, ts.tile_height );
+    const SDL_Surface_Ptr surface = create_surface_32( ts.get_tile_width(), ts.get_tile_height() );
     cata_assert( surface );
     throwErrorIf( FillRect( surface, nullptr, MapRGBA( surface, 0, 0, 127,
             highlight_alpha ) ) != 0, "SDL_FillRect failed" );
     cata_assert( idx >= 0 && idx < static_cast<int>( cand_normal.size() ) );
     cand_normal[idx] = texture(
                            gate_fn( CreateTextureFromSurface( renderer, surface ) ),
-                           SDL_Rect{ 0, 0, ts.tile_width, ts.tile_height } );
+                           SDL_Rect{ 0, 0, ts.get_tile_width(), ts.get_tile_height() } );
 }
 
 } // namespace

@@ -7,6 +7,7 @@
 
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/items/itype.h"
 #include "domains/map/point.h"
 #include "domains/systems/cata_utility.h"
 #include "domains/systems/catacharset.h"

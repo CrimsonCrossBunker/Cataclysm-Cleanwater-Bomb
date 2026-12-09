@@ -1,4 +1,3 @@
-#define MP_ENABLED
 #include "domains/items/game_inventory.h"
 
 #include "legacy_frontends/imgui/cata_imgui.h"

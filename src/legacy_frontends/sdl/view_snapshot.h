@@ -13,6 +13,8 @@
 #include "domains/character/character_id.h"
 #include "domains/systems/color_grading_mask.h"
 #include "domains/map/coords_fwd.h"
+#include "domains/map/lightmap.h"
+#include "domains/systems/coordinates.h"
 #include "domains/systems/enums.h"
 #include "domains/systems/game_constants.h"
 #include "domains/systems/hsv_color.h"

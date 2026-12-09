@@ -42,7 +42,7 @@ map &target_map( const Character &who )
     throw std::logic_error( "iuse_vehicle_locks requires Character bound to active WorldRuntime map" );
 }
 
-vehicle *find_paired_vehicle_in_range( const map &here, const tripoint_bub_ms &ppos,
+vehicle *find_paired_vehicle_in_range( map &here, const tripoint_bub_ms &ppos,
                                        const std::string &lock_id, tripoint_bub_ms &veh_pos )
 {
     vehicle *paired_veh = nullptr;

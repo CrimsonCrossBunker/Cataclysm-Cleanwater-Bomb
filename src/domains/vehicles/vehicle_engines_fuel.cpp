@@ -278,7 +278,7 @@ int64_t muscle_fuel_left( const vehicle &veh_self, map &here )
 {
     Character *driver = veh_self.get_driver( here );
     const optional_vpart_position vp_at = driver && !driver->is_dead_state() ?
-                                        here.veh_at( driver->pos_bub() ) : optional_vpart_position();
+                                        here.veh_at( driver->pos_bub() ) : optional_vpart_position( std::nullopt );
     const int p = vp_at && &vp_at->vehicle() == &veh_self ?
                   veh_self.avail_part_with_feature( vp_at->part_index(), VPFLAG_ENGINE ) : -1;
     if( p < 0 ) {

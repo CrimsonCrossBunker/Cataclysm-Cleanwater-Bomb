@@ -13,6 +13,7 @@
 #include "item.h"
 #include "domains/items/itype.h"
 #include "domains/map/map.h"
+#include "domains/map/map_pathfinding_ops.h"
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/map/point.h"
 #include "domains/systems/cata_scope_helpers.h"

@@ -14,6 +14,7 @@
 #include "domains/systems/translations.h"
 #include "domains/vehicles/veh_type.h"
 #include "domains/vehicles/vehicle.h"
+#include "domains/vehicles/vehicle_interaction_ops.h"
 #include "domains/vehicles/vpart_position.h"
 
 namespace ccb::internal::gates_subtile
@@ -33,7 +34,7 @@ int try_unlock_door_part_with_key( map &here, Character &who, const tripoint_bub
         return !d->open && d->locked;
     } );
     if( has_locked_closed && veh.try_unlock_with_key( *ch, &target ) ) {
-        return veh.next_part_to_open( part_index );
+        return ccb::domains::vehicles::interaction::next_part_to_open( veh, part_index );
     }
     return -1;
 }
@@ -112,7 +113,7 @@ bool try_finish_open_subtile_door( map &here, Character &who, const tripoint_bub
         door_vp.info().has_flag( VPFLAG_OPENABLE ) && door_vp.open == 0 &&
         !door_vp.locked ) {
         who.add_msg_if_player( _( "You open the %1$s's %2$s." ), veh.name, door_vp.name() );
-        veh.open( here, started.vehicle_part );
+        ccb::domains::vehicles::interaction::open( veh, here, started.vehicle_part );
         out_result = true;
     } else {
         out_result = false;

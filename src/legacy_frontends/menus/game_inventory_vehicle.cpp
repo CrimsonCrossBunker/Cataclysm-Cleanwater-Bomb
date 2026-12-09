@@ -1,4 +1,3 @@
-#define MP_ENABLED
 #include "legacy_frontends/menus/game_inventory_internal.h"
 #include "domains/items/game_inventory.h"
 
@@ -8,8 +7,11 @@
 #include <vector>
 
 #include "avatar.h"
+#include "domains/character/char_inventory_ops.h"
 #include "domains/character/character_actions.h"
 #include "domains/items/flag.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_sub_internal.h"
 #include "domains/items/item_thermal_ops.h"

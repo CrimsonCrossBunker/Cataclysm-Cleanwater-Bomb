@@ -83,6 +83,9 @@ class tileset_cache::loader
 
         void add_ascii_subtile( tile_type &curr_tile, const std::string &t_id, int sprite_id,
                                 const std::string &s_id );
+        static void apply_tile_info_config( const JsonObject &config, tileset &ts );
+        static void finalize_loaded_tiles( tileset &ts, int offset, bool terrain,
+                                           const std::function<void( weighted_int_list<std::vector<int>> & )> &prune_fn );
         void load_ascii_set( const JsonObject &entry );
         void load_ascii_set( int in_image_offset, int foreground );
         void load_native_ascii_set( const mod_tileset_ascii_definition &entry );

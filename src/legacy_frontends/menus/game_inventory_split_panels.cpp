@@ -205,6 +205,19 @@ void draw_panel_admin_overlay( const window_panel &panel, bool sidebar_right, in
     wnoutrefresh( label );
 }
 
+void draw_footsteps( const catacurses::window &window, const tripoint_rel_ms &offset )
+{
+    wattron( window, c_yellow );
+    for( const tripoint_bub_ms &footstep : sounds::get_footstep_markers() ) {
+        char glyph = '?';
+        if( footstep.z() != offset.z() ) {
+            glyph = footstep.z() > offset.z() ? '^' : 'v';
+        }
+        mvwaddch( window, footstep.raw().xy() + offset.raw().xy(), glyph );
+    }
+    wattroff( window, c_yellow );
+}
+
 } // namespace
 
 void game::draw_panels( bool force_draw )

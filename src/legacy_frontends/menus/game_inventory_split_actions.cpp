@@ -1,4 +1,3 @@
-#define MP_ENABLED
 #include "domains/items/game_inventory.h"
 
 #include "legacy_frontends/imgui/cata_imgui.h"
@@ -218,7 +217,7 @@ std::pair<std::vector<item *>, bool> collect_item_action_pseudos( const item_loc
     if( loc.get_item()->type->has_use() ) {
         pseudos.push_back( const_cast<item *>( loc.get_item() ) );
     }
-    ccb::domains::items::visit_contents( *loc.get_item(), [&pseudos]( item * node, item * ) {
+    ccb::domains::items::visit_contents( *const_cast<item *>( loc.get_item() ), [&pseudos]( item * node, item * ) {
         if( node->type->use_methods.empty() ) {
             return VisitResponse::NEXT;
         }
@@ -395,19 +394,6 @@ struct npc_dist_to_player {
                square_dist( ppos.xy(), bpos.xy() );
     }
 };
-
-void draw_footsteps( const catacurses::window &window, const tripoint_rel_ms &offset )
-{
-    wattron( window, c_yellow );
-    for( const tripoint_bub_ms &footstep : sounds::get_footstep_markers() ) {
-        char glyph = '?';
-        if( footstep.z() != offset.z() ) {
-            glyph = footstep.z() > offset.z() ? '^' : 'v';
-        }
-        mvwaddch( window, footstep.raw().xy() + offset.raw().xy(), glyph );
-    }
-    wattroff( window, c_yellow );
-}
 
 } // namespace
 

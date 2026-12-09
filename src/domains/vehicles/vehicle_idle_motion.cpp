@@ -265,7 +265,7 @@ void ccb::domains::vehicles::collision::check_flats_do_rim_damage_or_sounds( veh
 }
 
 static void emit_idle_fields_and_sounds( vehicle &veh_self, map &here,
-        const Character *player_character )
+        Character *player_character )
 {
     const std::pair<int, double> exhaust_and_muffle = ccb::domains::vehicles::fuel::get_exhaust_part( veh_self );
     for( const int emitter_idx : veh_self.emitters ) {
@@ -290,7 +290,7 @@ static void emit_idle_fields_and_sounds( vehicle &veh_self, map &here,
         }
     }
 
-    const tiny_bitset flags = veh_self.has_parts( { "STEREO", "CHIMES", "CRASH_TERRAIN_AROUND" }, true );
+    tiny_bitset flags = veh_self.has_parts( { "STEREO", "CHIMES", "CRASH_TERRAIN_AROUND" }, true );
     if( flags.test( 0 ) ) {
         ccb::domains::vehicles::interaction::play_music( veh_self, here );
     }

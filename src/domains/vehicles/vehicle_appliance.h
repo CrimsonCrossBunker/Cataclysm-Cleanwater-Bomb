@@ -6,6 +6,7 @@
 #include <optional>
 
 #include "domains/crafting/craft_command.h"
+#include "domains/map/coords_fwd.h"
 #include "domains/vehicles/vehicle_hvac_climate.h" // IWYU pragma: export
 #include "domains/vehicles/vehicle_hydronic_boiler.h" // IWYU pragma: export
 
@@ -16,7 +17,6 @@ class item;
 class map;
 class vehicle;
 class veh_menu;
-struct tripoint_bub_ms;
 
 // Stable hardware identity and player choices, never client-computed costs.
 struct vehicle_appliance_selection {

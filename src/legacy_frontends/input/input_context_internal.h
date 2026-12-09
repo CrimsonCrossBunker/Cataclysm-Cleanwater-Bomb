@@ -85,6 +85,7 @@ class keybindings_ui : public cataimgui::window
 namespace ccb::legacy_frontends::input_detail
 {
 
+inline const std::string CATA_ERROR( "ERROR" );
 inline const std::string default_context_id( "default" );
 inline const std::string display_help_hotkeys =
     "abcdefghijkpqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789:;'\",/<>?!@#$%^&*()_[]\\{}|`~";

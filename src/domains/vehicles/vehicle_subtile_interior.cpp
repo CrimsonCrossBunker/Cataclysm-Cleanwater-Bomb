@@ -11,6 +11,7 @@
 #include "domains/systems/type_id.h"
 #include "domains/vehicles/veh_type.h"
 #include "domains/vehicles/vehicle_internal.h"
+#include "domains/vehicles/vehicle_part_location.h"
 
 namespace
 {

@@ -1,4 +1,3 @@
-#define MP_ENABLED
 #include "domains/items/game_inventory.h"
 
 #include "legacy_frontends/imgui/cata_imgui.h"
@@ -159,15 +158,15 @@
 
 #include "legacy_frontends/menus/game_inventory_internal.h"
 
+namespace
+{
+
 static int resolve_headless_choice_local( const std::optional<int> &chosen, const std::vector<ccb::core::ui_prompt_option> &options )
 {
     if( !chosen.has_value() ) { return UILIST_CANCEL; }
     const bool valid = std::any_of( options.begin(), options.end(), [&chosen]( const ccb::core::ui_prompt_option &opt ) { return opt.enabled && opt.retval == *chosen; } );
     return valid ? *chosen : UILIST_CANCEL;
 }
-
-namespace ccb::legacy_frontends::menus::game_inv_detail
-{
 
 int choose_pocket_list_option(
     const std::string &hook_id, const std::string &prompt_title,
@@ -198,6 +197,11 @@ int choose_pocket_list_option(
     selector_menu.query();
     return selector_menu.ret;
 }
+
+} // namespace
+
+namespace ccb::legacy_frontends::menus::game_inv_detail
+{
 
 void handle_fav_priority( item_pocket *selected_pocket )
 {

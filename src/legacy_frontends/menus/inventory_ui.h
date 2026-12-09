@@ -188,6 +188,7 @@ class inventory_selector
             units::volume max_pocket_volume,
             units::length max_pocket_length
         );
+    public:
         using pocket_with_constraint = std::pair<const item_pocket *, pocket_constraint>;
         static bool pockets_match( const pocket_with_constraint &a, const pocket_with_constraint &b );
         // returns strings describing the volume and length of a given space (volume)
@@ -195,6 +196,7 @@ class inventory_selector
                 units::length min_length, units::length max_length, bool is_restricted );
         // returns build_space_stats to use when such a space doesn't exist
         static std::tuple<std::string, std::string> build_invalid_space_stats();
+    protected:
         /** returns a multiline block with an overview of space available in the given pockets.
         * Total volume and weight are given explicitly, as the desired value might not be a simple sum of contents/capacities of all pockets.
         * @param pockets pockets, with their corresponding constrainsts from outer pockets, to consider for summary

@@ -226,40 +226,6 @@ int ccb::domains::vehicles::kinematics::water_acceleration( const vehicle &veh_s
     return cmps_to_vmiph( accel_at_vel );
 }
 
-// cubic equation solution
-// don't use complex numbers unless necessary and it's usually not
-// see https://math.vanderbilt.edu/schectex/courses/cubic/ for the gory details
-static double simple_cubic_solution( double a, double b, double c, double d )
-{
-    double p = -b / ( 3 * a );
-    double q = p * p * p + ( b * c - 3 * a * d ) / ( 6 * a * a );
-    double r = c / ( 3 * a );
-    double t = r - p * p;
-    double tricky_bit = q * q + t * t * t;
-    if( tricky_bit < 0 ) {
-        double cr = 1.0 / 3.0; // approximate the cube root of a complex number
-        std::complex<double> q_complex( q );
-        std::complex<double> tricky_complex( std::sqrt( std::complex<double>( tricky_bit ) ) );
-        std::complex<double> term1( std::pow( q_complex + tricky_complex, cr ) );
-        std::complex<double> term2( std::pow( q_complex - tricky_complex, cr ) );
-        std::complex<double> term_sum( term1 + term2 );
-
-        if( imag( term_sum ) < 2 ) {
-            return p + real( term_sum );
-        } else {
-            debugmsg( "cubic solution returned imaginary values" );
-            return 0;
-        }
-    } else {
-        double tricky_final = std::sqrt( tricky_bit );
-        double term1_part = q + tricky_final;
-        double term2_part = q - tricky_final;
-        double term1 = std::cbrt( term1_part );
-        double term2 = std::cbrt( term2_part );
-        return p + term1 + term2;
-    }
-}
-
 int vehicle::acceleration( map &here, const bool fueled, int at_vel_in_vmi ) const
 {
     if( is_watercraft() ) {

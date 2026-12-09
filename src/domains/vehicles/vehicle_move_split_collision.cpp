@@ -33,6 +33,7 @@
 #include "domains/vehicles/veh_type.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/character/char_health_ops.h"
+#include "domains/map/map_destruction_ops.h"
 #include "domains/game/world_ops.h"
 #include "domains/map/map_destruction_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
@@ -276,7 +277,7 @@ part_collision_target classify_part_collision_target( vehicle &veh, map &here,
                  // These are bashable, but don't interact with vehicles.
                  !here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_NOCOLLIDE, pos ) &&
                  !( here.has_flag_ter( ter_furn_flag::TFLAG_RAIL, pos ) &&
-                    !here.is_bashable_furn( pos ) ) ) ) {
+                    !ccb::domains::maps::is_bashable_furn( here, pos ) ) ) ) {
         // Movecost 2 indicates flat terrain like a floor, no collision there.
         ret.type = veh_coll_bashable;
         terrain_collision_data( here, pos, bash_floor, target.mass2, target.part_dens, target.e );

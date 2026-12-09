@@ -22,6 +22,7 @@
 #include "domains/vehicles/vehicle_interaction_ops.h"
 #include "domains/vehicles/vehicle_uid.h"
 #include "domains/vehicles/vpart_position.h"
+#include "sim/world/world_runtime.h"
 
 namespace
 {
@@ -55,7 +56,8 @@ void report_locked_subtile_door( Character &you, map &m, vehicle &veh, const int
         doors::unlock_door( m, you, door_pos );
         return;
     }
-    if( opts.query_locked_object && you.is_avatar() && !you.is_auto_moving() ) {
+    if( opts.query_locked_object && you.world() != nullptr && !you.is_npc() &&
+        you.world()->primary_character() == &you && !you.is_auto_moving() ) {
         iexamine::locked_object( you, door_pos );
         return;
     }

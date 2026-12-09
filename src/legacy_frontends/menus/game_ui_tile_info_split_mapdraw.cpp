@@ -206,7 +206,7 @@ static void memorize_out_of_view_tiles( map &here, const catacurses::window &w,
                                         const tripoint_bub_ms &center,
                                         const half_open_rectangle<point_bub_ms> &display,
                                         const visibility_variables &cache,
-                                        const std::array<std::array<lit_level, MAPSIZE_Y>, MAPSIZE_X> &visibility_cache )
+                                        const cata::mdarray<lit_level, point_bub_ms> &visibility_cache )
 {
     drawsq_params mm_params = drawsq_params().memorize( true ).output( false );
     for( int y = 0; y < MAPSIZE_Y; y++ ) {

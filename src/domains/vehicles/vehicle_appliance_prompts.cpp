@@ -10,10 +10,13 @@
 #include <utility>
 #include <vector>
 
+#include "domains/character/char_progression_social_ops.h"
 #include "domains/character/character.h"
 #include "domains/iexamine/iexamine.h"
 #include "domains/items/handle_liquid.h"
+#include "domains/items/item_combat_ops.h"
 #include "domains/items/item_location.h"
+#include "domains/items/item_thermal_ops.h"
 #include "domains/map/map.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_utility.h"
@@ -23,7 +26,9 @@
 #include "domains/systems/translations.h"
 #include "domains/systems/units.h"
 #include "domains/vehicles/veh_type.h"
+#include "domains/vehicles/veh_utils.h"
 #include "domains/vehicles/vehicle.h"
+#include "domains/vehicles/vehicle_interaction_ops.h"
 #include "domains/vehicles/vehicle_part.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/vehicles/vpart_range.h"
@@ -279,7 +284,8 @@ void operate_boiler( Character &who, map &here, item &boiler )
     const double water_c = boiler.get_var( "hvac_water_c", ambient_c );
     const bool wood = boiler.typeId() == ccb::internal::vehicle_hvac::wood_boiler_id();
     const item water_sample( water_type );
-    const int per_liter = water_sample.charges_per_volume( units::from_milliliter( 1000 ) );
+    const int per_liter = ccb::domains::items::charges_per_volume(
+                            water_sample, units::from_milliliter( 1000 ) );
     if( per_liter <= 0 ) {
         return;
     }
@@ -315,7 +321,7 @@ void operate_boiler( Character &who, map &here, item &boiler )
         int total = 0;
         for( const itype_id &kind : { clean_water_type, water_type } ) {
             const int n = std::min( empty - total, who.charges_of( kind ) );
-            if( n > 0 && who.use_charges_if_avail( kind, n ) ) {
+            if( n > 0 && ccb::domains::character::use_charges_if_avail( who, kind, n ) ) {
                 total += n;
                 if( kind == water_type ) {
                     boiler.set_var( "hvac_clean", 0 );
@@ -333,7 +339,7 @@ void operate_boiler( Character &who, map &here, item &boiler )
         const int original = static_cast<int>( liters * per_liter + 0.0001 );
         item drawn( boiler.get_var( "hvac_clean", 0.0 ) == 1 ? clean_water_type : water_type,
                     calendar::now( wr ), original );
-        drawn.set_item_temperature( units::from_celsius( std::max( 1.0, water_c ) ) );
+        ccb::domains::items::set_item_temperature( drawn, units::from_celsius( std::max( 1.0, water_c ) ) );
         if( liquid_handler::consume_liquid( who, drawn, 0 ) ) {
             boiler.set_var( "hvac_water_l", drawn.charges / static_cast<double>( per_liter ) );
             if( !wood && drawn.charges == 0 ) {
@@ -451,9 +457,9 @@ void add_hvac_menu( veh_menu &menu, map &here, vehicle &target, const tripoint_a
                 for( const int index : indices )
                 {
                     if( opening ) {
-                        target.open( here, index );
-                    } else if( target.can_close( index, w->player() ) ) {
-                        target.close( here, index );
+                        ccb::domains::vehicles::interaction::open( target, here, index );
+                    } else if( ccb::domains::vehicles::interaction::can_close( target, index, w->player() ) ) {
+                        ccb::domains::vehicles::interaction::close( target, here, index );
                     }
                 }
             } );

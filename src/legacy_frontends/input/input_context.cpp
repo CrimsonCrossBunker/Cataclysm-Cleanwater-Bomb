@@ -57,6 +57,7 @@
 
 using namespace ccb::legacy_frontends::input_detail;
 
+namespace
 {
 template <class T1, class T2>
 struct ContainsPredicate {
@@ -114,7 +115,6 @@ void input_context::clear_conflicting_keybindings( const input_event &event,
     }
 }
 
-static const std::string CATA_ERROR = "ERROR";
 static const std::string ANY_INPUT = "ANY_INPUT";
 static const std::string HELP_KEYBINDINGS = "HELP_KEYBINDINGS";
 static const std::string COORDINATE = "COORDINATE";

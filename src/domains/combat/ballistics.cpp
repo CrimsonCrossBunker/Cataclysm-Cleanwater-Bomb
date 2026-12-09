@@ -32,6 +32,7 @@
 #include "domains/combat/projectile.h"
 #include "domains/combat/ranged.h"
 #include "domains/systems/rng.h"
+#include "domains/vehicles/vehicle_collision.h"
 #include "sim/combat/combat_pipeline.h"
 #include "sim/world/world_runtime.h"
 #include "domains/systems/sounds.h"
@@ -435,7 +436,8 @@ bool step_cabin_window_penetration( map *here, const tripoint_bub_ms &source,
             }
         }
         if( primary && initial > 0 ) {
-            cabin_vehicle->damage_direct( *here, glass, static_cast<int>( initial ), primary->type );
+            ccb::domains::vehicles::collision::damage_direct(
+                *cabin_vehicle, *here, glass, static_cast<int>( initial ), primary->type );
         }
         impact.mult_damage( initial > 0 ? std::max( 0.0f, remaining ) / initial : 0.0f );
         if( remaining <= 0 ) {
@@ -741,7 +743,7 @@ void projectile_attack( dealt_projectile_attack &attack, const projectile &proj_
     ballistics_shot_context ctx = build_ballistics_trace( proj_arg, here, creatures, source,
                                   target_arg, aim, initial_range, target_size, wp_attack );
     const Character *cabin_shooter = origin ? origin->as_character() : nullptr;
-    if( !in_veh && cabin_shooter && cabin_shooter->in_vehicle &&
+    if( !in_veh && cabin_shooter && cabin_shooter->body_state().in_vehicle &&
         cabin_shooter->pos_bub( *here ) == source ) {
         ctx.cabin_shooter = cabin_shooter;
         ctx.cabin_vehicle = veh_pointer_or_null( here->veh_at( source ) );

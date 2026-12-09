@@ -22,6 +22,8 @@
 #include "sim/prompts/item_prompt_port.h"
 #include "sim/world/world_runtime.h"
 #include "domains/vehicles/veh_type.h"
+#include "domains/vehicles/vehicle_interaction_ops.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
 #include "domains/character/character_action_guard.h"
 #include "domains/systems/cata_scope_helpers.h"
 #include "domains/systems/game_constants.h"
@@ -96,7 +98,8 @@ int management_part( const vehicle &target, const tripoint_abs_ms &position, int
 
 bool hood_panels_locked( const vehicle &target, int part )
 {
-    for( const std::vector<int> &panels : target.find_lines_of_parts( part, "OPENABLE" ) ) {
+    for( const std::vector<int> &panels :
+         ccb::domains::vehicles::topology::find_lines_of_parts( target, part, "OPENABLE" ) ) {
         for( const int panel : panels ) {
             if( target.part( panel ).locked &&
                 ccb::domains::vehicles::interaction::part_has_lock( target, panel ) ) {
@@ -229,12 +232,12 @@ bool execute_vehicle_management( Character &who, map &here, vehicle &target,
         }
         const bool opening = choice.operation == "open_hood";
         if( opening ) {
-            target.open( here, current_part );
+            ccb::domains::vehicles::interaction::open( target, here, current_part );
         } else {
-            if( !target.can_close( current_part, who ) ) {
+            if( !ccb::domains::vehicles::interaction::can_close( target, current_part, who ) ) {
                 return false;
             }
-            target.close( here, current_part );
+            ccb::domains::vehicles::interaction::close( target, here, current_part );
         }
         if( actor && context ) {
             who.mod_moves( -doors::opening_moves() );

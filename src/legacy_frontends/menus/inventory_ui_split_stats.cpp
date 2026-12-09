@@ -105,6 +105,7 @@
 #include "legacy_frontends/menus/inventory_ui_internal.h"
 
 using namespace ccb::legacy_frontends::menus::inv_ui_detail;
+using pocket_with_constraint = inventory_selector::pocket_with_constraint;
 
 inventory_selector::stat display_stat( const std::string &caption, int cur_value, int max_value,
                                        const std::function<std::string( int )> &disp_func )

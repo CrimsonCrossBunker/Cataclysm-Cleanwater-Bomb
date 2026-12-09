@@ -12,14 +12,18 @@
 #if defined(__ANDROID__)
     #include "core/android_ui_mode.h"
 #endif
+#include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/creatures/creature_tracker.h"
 #include "domains/game/game_internal.h"
+#include "domains/game/sim_world.h"
 #include "domains/game/view_action.h"
 #include "domains/game/world_ops.h"
 #include "domains/map/map.h"
 #include "domains/map/map_vision_ops.h"
 #include "domains/map/point.h"
+#include "domains/creatures/monster.h"
+#include "domains/systems/cached_options.h"
 #include "domains/systems/cata_utility.h"
 #include "domains/systems/color.h"
 #include "domains/systems/debug.h"
@@ -37,9 +41,11 @@
 #include "legacy_frontends/legacy_world_globals.h"
 #include "legacy_frontends/menus/game_tile_info_ui.h"
 #include "legacy_frontends/menus/legacy_prompt_helpers.h"
+#include "legacy_frontends/menus/panels.h"
 #include "legacy_frontends/menus/ui_extended_description.h"
 #include "legacy_frontends/menus/ui_manager.h"
 #include "legacy_frontends/output.h"
+#include "legacy_frontends/output_ui.h"
 #include "legacy_frontends/ui_prompt_hook.h"
 #include "legacy_frontends/uistate.h"
 #include "legacy_frontends/zone_manager_ui.h"
@@ -101,17 +107,17 @@ struct look_around_state {
     int min_levz = 0;
     int max_levz = 0;
     bool blink = true;
-    std::optional<tripoint_bub_ms> zone_start;
-    std::optional<tripoint_bub_ms> zone_end;
+    std::optional<tripoint_bub_ms> zone_start{};
+    std::optional<tripoint_bub_ms> zone_end{};
     bool zone_blink = false;
-    look_around_result result;
+    look_around_result result{};
 };
 
 void configure_look_around_window( game &g_inst, ui_adaptor &ui, catacurses::window &w_info )
 {
     const int panel_width =
         panel_manager::get_manager().get_current_layout().panels().begin()->get_width();
-    int height = g_inst.pixel_minimap_option
+    int height = pixel_minimap_option
                  ? TERMY - getmaxy( game_windows( g_inst ).w_pixel_minimap )
                  : TERMY;
     if( height < panel_width / 2 ) {
@@ -210,7 +216,7 @@ void draw_look_around_info( game &g_inst, const catacurses::window &w_info,
             st.ctxt.get_desc( "toggle_pixel_minimap" ),
             st.ctxt.get_action_name( "toggle_pixel_minimap" ) );
         right_print( w_info, getmaxy( w_info ) - 2, 1,
-                     g_inst.pixel_minimap_option ? c_light_green : c_green, minimap_text );
+                     pixel_minimap_option ? c_light_green : c_green, minimap_text );
     }
 
     int first_line = 1;

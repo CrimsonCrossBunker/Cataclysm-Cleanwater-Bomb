@@ -8,6 +8,7 @@
 
 #include "domains/systems/debug.h"
 #include "domains/systems/flexbuffer_json.h"
+#include "domains/systems/output_text.h"
 #include "domains/systems/type_id.h"
 #include "domains/worldgen/mod_tileset.h"
 #include "legacy_frontends/curses/cursesdef.h"

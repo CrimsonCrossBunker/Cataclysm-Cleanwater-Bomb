@@ -134,6 +134,9 @@ static const gun_mode_id gun_mode_BURST( "BURST" );
 namespace ccb::internal::combat_split
 {
 
+namespace
+{
+
 std::optional<bool> handle_action_item_equip_and_mp(
     game &g_inst, action_id &act, avatar &player_character, map &here )
 {
@@ -488,6 +491,8 @@ std::optional<bool> handle_action_char_craft_and_vehicle(
     }
     return true;
 }
+
+} // namespace
 
 std::optional<bool> do_regular_action_items_and_combat( game &g_inst, action_id &act,
         avatar &player_character, item_location weapon, map &here )

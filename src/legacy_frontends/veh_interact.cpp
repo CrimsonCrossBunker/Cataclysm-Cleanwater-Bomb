@@ -20,6 +20,7 @@
 #include "domains/crafting/requirements.h"
 #include "domains/crafting/temp_crafting_inventory.h"
 #include "domains/game/sim_world.h"
+#include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/itype.h"
 #include "item.h"
@@ -45,6 +46,7 @@
 #include "game.h"
 #include "legacy_frontends/curses/cursesdef.h"
 #include "legacy_frontends/input/input_context.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "legacy_frontends/menus/choice_spec_ui.h"
 #include "legacy_frontends/menus/ui_manager.h"
 #include "legacy_frontends/menus/veh_shape.h"
@@ -569,7 +571,7 @@ void veh_interact::add_overview_fuel_store( vehicle_part &pt, bool selectable,
                 // Solid fuel is in a magazine pocket, not a container pocket.
                 if( pt.ammo_remaining() > 0 && !pt.ammo_current().is_null() ) {
                     const itype *pt_ammo_cur = item::find_type( pt.ammo_current() );
-                    const double vol_L = to_liter( ccb::domains::items::first_ammo( pt.base ).volume() );
+                    const double vol_L = units::to_liter( ccb::domains::items::first_ammo( pt.base ).volume() );
                     int offset = 1;
                     std::string fmtstring = "%s  %5.1fL";
                     if( pt.is_leaking() ) {

@@ -14,6 +14,7 @@
 #include "domains/map/tileray.h"
 #include "domains/systems/type_id.h"
 #include "domains/systems/units.h"
+#include "domains/vehicles/vehicle_remove_part_handler.h"
 #include "domains/vehicles/vehicle_uid.h"
 #include <algorithm>
 #include <array>
@@ -348,7 +349,7 @@ namespace
 
 void release_removed_part_cargo_and_engines( vehicle &veh_self, vehicle_part &vp,
         const vpart_info &vpi, const tripoint_bub_ms &part_loc,
-        ccb::domains::vehicles::topology::RemovePartHandler &handler )
+        RemovePartHandler &handler )
 {
     if( vp.has_flag( vp_flag::animal_flag ) ) {
         item base = vp.get_base();
@@ -377,7 +378,7 @@ void release_removed_part_cargo_and_engines( vehicle &veh_self, vehicle_part &vp
 }
 
 void drop_removed_part_items( vehicle &veh_self, vehicle_part &vp, const tripoint_bub_ms &part_loc,
-                              ccb::domains::vehicles::topology::RemovePartHandler &handler )
+                              RemovePartHandler &handler )
 {
     for( item &i : veh_self.get_items( vp ) ) {
         if( !veh_self.magic ) {

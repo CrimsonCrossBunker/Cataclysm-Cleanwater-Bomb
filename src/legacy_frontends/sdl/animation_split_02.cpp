@@ -158,7 +158,7 @@ void game::draw_line( const tripoint_bub_ms &p, const std::vector<tripoint_bub_m
 
 void game::draw_cursor( const tripoint_bub_ms &p, const std::optional<point> subtile ) const
 {
-    const tripoint_rel_ms rp = relative_view_pos( *this, p );
+    const tripoint_rel_ms rp = relative_view_pos( sim_world().u, p );
     mvwputch_inv( game_windows( *this ).w_terrain, rp.xy().raw(), c_light_green, 'X' );
     tilecontext->init_draw_cursor( p, subtile );
 }
@@ -182,14 +182,14 @@ void game::draw_line( const tripoint_bub_ms &/*p*/, const std::vector<tripoint_b
 
 void game::draw_cursor( const tripoint_bub_ms &p, const std::optional<point> ) const
 {
-    const tripoint_rel_ms rp = relative_view_pos( *this, p );
+    const tripoint_rel_ms rp = relative_view_pos( sim_world().u, p );
     mvwputch_inv( game_windows( *this ).w_terrain, rp.xy().raw(), c_light_green, 'X' );
 }
 #endif
 
 void game::draw_cursor_unobscuring( const tripoint_bub_ms &p ) const
 {
-    const tripoint_rel_ms rp = relative_view_pos( *this, p );
+    const tripoint_rel_ms rp = relative_view_pos( sim_world().u, p );
     const catacurses::window &w_ter = game_windows( *this ).w_terrain;
     mvwputch_inv( w_ter, ( rp.xy() + point::north_east ).raw(), c_cyan, "↙" );
     mvwputch_inv( w_ter, ( rp.xy() + point::south_east ).raw(), c_cyan, "↖" );

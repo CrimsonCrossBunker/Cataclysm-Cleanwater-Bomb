@@ -75,6 +75,9 @@ part_options read_part_options(
     return result;
 }
 
+namespace
+{
+
 void populate_part_tire_snapshot(
     sol::state_view lua, const vpart_info &definition, sol::table &result )
 {
@@ -149,6 +152,8 @@ void populate_part_transmission_snapshot(
     gearbox["cvt_max_ratio"] = box.cvt_max_ratio;
     result["transmission"] = std::move( gearbox );
 }
+
+} // namespace
 
 sol::table snapshot_live_part(
     sol::state_view lua, map &here, vehicle &entry,

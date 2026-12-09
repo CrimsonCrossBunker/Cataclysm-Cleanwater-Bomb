@@ -470,18 +470,23 @@ class game
         void save_shortcuts( std::ostream &fout );
 #endif
 
-    private:
+    public:
         input_context get_player_input( std::string &action );
+    private:
         void open_consume_item_menu();
         bool do_regular_action( action_id &act, Character &player_character, const std::optional<tripoint_bub_ms> &mouse_target );
         bool handle_action();
+    public:
         bool try_get_right_click_action( action_id &act, tripoint_bub_ms &mouse_target );
         bool try_get_left_click_action( action_id &act, const tripoint_bub_ms &mouse_target );
         void item_action_menu( item_location loc = item_location() );
+    private:
         bool is_game_over();
         void bury_screen() const;
         void death_screen();
+    public:
         bool handle_mouseview( input_context &ctxt, std::string &action );
+    private:
         static std::string timestamp_now();
         event_bus &events();
         memorial_logger &memorial();
@@ -521,7 +526,9 @@ class game
         bool &first_redraw_since_waiting_started;
         bool &skip_mid_step_render;
         bool &zones_manager_open;
+    public:
         std::vector<tripoint_bub_ms> &destination_preview;
+    private:
         std::vector<weak_ptr_fast<draw_callback_t>> draw_callbacks; // NOLINT(cata-serialize)
         std::chrono::time_point<std::chrono::steady_clock> last_mouse_edge_scroll; // NOLINT(cata-serialize)
         tripoint_rel_ms last_mouse_edge_scroll_vector_terrain; // NOLINT(cata-serialize)

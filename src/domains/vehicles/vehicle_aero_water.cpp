@@ -151,7 +151,7 @@ static double compute_subtile_air_drag( const vehicle &veh_self )
     return veh_self.coefficient_air_resistance;
 }
 
-static double accumulate_drag_columns( const vehicle &veh_self, const std::vector<drag_column> &drag,
+static double accumulate_drag_columns( const std::vector<drag_column> &drag,
                                        const int length, const int width, double &height )
 {
     constexpr double c_air_base = 0.25;
@@ -254,7 +254,7 @@ double ccb::domains::vehicles::kinematics::coeff_air_drag( const vehicle &veh_se
         }
     }
     double height = 0.0;
-    double c_air_drag = accumulate_drag_columns( veh_self, drag, length, width, height ) / width;
+    double c_air_drag = accumulate_drag_columns( drag, length, width, height ) / width;
     height /= width;
     if( !veh_self.shells.empty() ) {
         c_air_drag = std::min( c_air_drag, veh_self.aerodynamic_cd() );

@@ -10,7 +10,11 @@
 #include "legacy_frontends/menus/inventory_ui.h"
 
 class Character;
+class input_context;
 class item;
+class item_pocket;
+enum class hint_rating : int;
+struct input_event;
 
 namespace ccb::legacy_frontends::menus::game_inv_detail
 {
@@ -53,11 +57,6 @@ class pickup_inventory_preset : public inventory_selector_preset
 };
 
 void view_recipe_crafting_menu( const item &it );
-
-class item_pocket;
-class input_context;
-struct input_event;
-enum class hint_rating : int;
 
 hint_rating rate_action_change_side( const avatar &you, const item &it );
 hint_rating rate_action_disassemble( avatar &you, const item &it );

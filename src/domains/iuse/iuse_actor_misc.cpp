@@ -9,6 +9,7 @@
 #include "domains/iuse/iuse.h"
 #include "domains/systems/ret_val.h"
 #include "domains/systems/translation.h"
+#include "domains/vehicles/vehicle_part_location.h"
 #include <algorithm>
 #include <stdexcept>
 #include <cmath>

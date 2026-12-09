@@ -187,7 +187,8 @@ void ccb::domains::vehicles::interaction::control_doors( vehicle &veh_self,  map
     run_electronics_menu( here, veh_self, "doors" );
 }
 
-void ccb::domains::vehicles::interaction::build_electronics_menu( vehicle &veh_self,  map &here, veh_menu &menu )
+void ccb::domains::vehicles::interaction::build_electronics_menu( const vehicle &veh_self,  map &here,
+        veh_menu &menu )
 {
     ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() : here.world();
     if( wr == nullptr ) {

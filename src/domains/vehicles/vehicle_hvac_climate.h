@@ -5,6 +5,7 @@
 #include <optional>
 #include <string>
 
+#include "domains/map/coords_fwd.h"
 #include "domains/systems/type_id.h"
 #include "domains/systems/units_fwd.h"
 
@@ -15,8 +16,6 @@ class veh_menu;
 class vehicle;
 struct vehicle_part;
 class vpart_reference;
-struct tripoint_abs_ms;
-struct tripoint_bub_ms;
 
 namespace ccb::sim
 {

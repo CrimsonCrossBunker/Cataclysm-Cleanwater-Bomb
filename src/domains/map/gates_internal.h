@@ -2,12 +2,12 @@
 #ifndef CATA_SRC_DOMAINS_MAP_GATES_INTERNAL_H
 #define CATA_SRC_DOMAINS_MAP_GATES_INTERNAL_H
 
+#include "domains/map/coords_fwd.h"
 #include "domains/map/gates.h"
 
 class Character;
 class Creature;
 class map;
-class tripoint_bub_ms;
 class vehicle;
 class vehicle_part;
 class vpart_position;

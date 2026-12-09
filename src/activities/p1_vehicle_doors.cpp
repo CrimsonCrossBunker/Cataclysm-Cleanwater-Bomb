@@ -40,7 +40,7 @@ map &target_map( const Creature &who )
 const furn_str_id furn_f_crate_o( "f_crate_o" );
 const furn_str_id furn_f_safe_o( "f_safe_o" );
 
-bool try_start_close_vehicle_part( player_activity &act, Character &who, map &here,
+bool try_start_close_vehicle_part( player_activity &act, Character &who, map & /*here*/,
                                    const tripoint_bub_ms &closep, const optional_vpart_position &vp,
                                    const optional_vpart_position &vp_who, int &closed_vehicle_part,
                                    close_tile_result &close_success, int64_t &vehicle_uid,

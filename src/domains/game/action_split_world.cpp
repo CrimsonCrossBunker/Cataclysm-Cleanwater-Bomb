@@ -28,6 +28,7 @@
 #include "domains/systems/translations.h"
 #include "domains/systems/type_id.h"
 #include "domains/vehicles/vehicle.h"
+#include "domains/vehicles/vehicle_interaction_ops.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/character/char_crafting_ops.h"
 #include "domains/character/char_progression_social_ops.h"
@@ -89,15 +90,17 @@ bool can_butcher_at( map &here, const tripoint_bub_ms &p )
     return has_corpse || has_item;
 }
 
-bool can_open_or_close_at( map &here, Character &u, const tripoint_bub_ms &p,
-                           const tripoint_bub_ms &player_pos, const bool open )
+static bool can_open_or_close_at( map &here, Character &u, const tripoint_bub_ms &p,
+                                   const tripoint_bub_ms &player_pos, const bool open )
 {
     const optional_vpart_position vp = here.veh_at( p );
     if( vp ) {
         const bool outside = veh_pointer_or_null( here.veh_at( player_pos ) ) != &vp->vehicle();
         const int part = open
-                         ? vp->vehicle().next_part_to_open( vp->part_index(), outside )
-                         : vp->vehicle().next_part_to_close( vp->part_index(), outside );
+                         ? ccb::domains::vehicles::interaction::next_part_to_open(
+                             vp->vehicle(), vp->part_index(), outside )
+                         : ccb::domains::vehicles::interaction::next_part_to_close(
+                             vp->vehicle(), vp->part_index(), outside );
         if( part >= 0 ) {
             return true;
         }

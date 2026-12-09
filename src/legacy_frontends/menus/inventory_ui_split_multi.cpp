@@ -352,7 +352,7 @@ inventory_insert_selector::inventory_insert_selector( Character &p,
 }
 
 static bool entry_contains_any_item( const inventory_entry &entry,
-                                     const std::vector<const item *> &contained )
+                                     const std::list<item *> &contained )
 {
     for( const item *item_contained : contained ) {
         for( const item_location &selected_loc : entry.locations ) {
@@ -390,7 +390,7 @@ void inventory_multiselector::deselect_contained_items()
         if( loc_container->empty() ) {
             continue;
         }
-        const std::vector<const item *> contained = ccb::domains::items::all_items_ptr( *( loc_container ) );
+        const std::list<item *> contained = ccb::domains::items::all_items_ptr( *( loc_container ) );
         for( inventory_column *col : get_all_columns() ) {
             for( inventory_entry *selected : col->get_entries( []( const inventory_entry & entry ) {
             return entry.chosen_count > 0;

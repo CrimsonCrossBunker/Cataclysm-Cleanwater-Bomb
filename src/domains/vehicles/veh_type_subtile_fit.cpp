@@ -12,6 +12,7 @@
 
 #include "domains/systems/debug.h"
 #include "domains/systems/flexbuffer_json.h"
+#include "domains/systems/generic_factory.h"
 #include "domains/systems/string_formatter.h"
 #include "domains/systems/translations.h"
 #include "domains/systems/units.h"

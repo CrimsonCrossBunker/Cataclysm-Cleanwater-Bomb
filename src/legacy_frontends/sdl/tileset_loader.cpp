@@ -21,6 +21,7 @@
 #include "domains/systems/path_info.h"
 #include "domains/worldgen/mod_tileset.h"
 #include "legacy_frontends/input/input.h"
+#include "legacy_frontends/sdl/sdltiles.h"
 
 #define dbg(x) DebugLog((x),D_SDL) << __FILE__ << ":" << __LINE__ << ": "
 
@@ -97,23 +98,6 @@ void resolve_tileset_paths( const std::string &tileset_id, std::string &json_con
     }
 }
 
-void apply_tile_info_config( const JsonObject &config, tileset &ts )
-{
-    if( !config.has_member( "tile_info" ) ) {
-        config.throw_error( "\"tile_info\" missing" );
-    }
-    for( const JsonObject curr_info : config.get_array( "tile_info" ) ) {
-        ts.tile_height = curr_info.get_int( "height" );
-        ts.tile_width = curr_info.get_int( "width" );
-        ts.max_tile_extent = half_open_rectangle<point>( point::zero, { ts.tile_width, ts.tile_height } );
-        ts.zlevel_height = curr_info.get_int( "zlevel_height", 0 );
-        ts.tile_isometric = curr_info.get_bool( "iso", false );
-        ts.tile_pixelscale = curr_info.get_float( "pixelscale", 1.0f );
-        ts.prevent_occlusion_min_dist = curr_info.get_float( "retract_dist_min", -1.0f );
-        ts.prevent_occlusion_max_dist = curr_info.get_float( "retract_dist_max", 0.0f );
-    }
-}
-
 template<typename ParseAtlasesFn>
 void load_mod_tileset_json_file( const mod_tileset &mts, const cata_path &json_path,
                                  const cata_path &tileset_root, const cata_path &img_path,
@@ -152,8 +136,27 @@ void load_mod_tileset_json_file( const mod_tileset &mts, const cata_path &json_p
     }
 }
 
-void finalize_loaded_tiles( tileset &ts, const int offset, const bool terrain,
-                            const std::function<void( weighted_int_list<std::vector<int>> & )> &prune_fn )
+} // namespace
+
+void tileset_cache::loader::apply_tile_info_config( const JsonObject &config, tileset &ts )
+{
+    if( !config.has_member( "tile_info" ) ) {
+        config.throw_error( "\"tile_info\" missing" );
+    }
+    for( const JsonObject curr_info : config.get_array( "tile_info" ) ) {
+        ts.tile_height = curr_info.get_int( "height" );
+        ts.tile_width = curr_info.get_int( "width" );
+        ts.max_tile_extent = half_open_rectangle<point>( point::zero, { ts.tile_width, ts.tile_height } );
+        ts.zlevel_height = curr_info.get_int( "zlevel_height", 0 );
+        ts.tile_isometric = curr_info.get_bool( "iso", false );
+        ts.tile_pixelscale = curr_info.get_float( "pixelscale", 1.0f );
+        ts.prevent_occlusion_min_dist = curr_info.get_float( "retract_dist_min", -1.0f );
+        ts.prevent_occlusion_max_dist = curr_info.get_float( "retract_dist_max", 0.0f );
+    }
+}
+
+void tileset_cache::loader::finalize_loaded_tiles( tileset &ts, const int offset, const bool terrain,
+        const std::function<void( weighted_int_list<std::vector<int>> & )> &prune_fn )
 {
     for( auto it = ts.tile_ids.begin(); it != ts.tile_ids.end(); ) {
         tile_type &td = it->second;
@@ -178,8 +181,6 @@ void finalize_loaded_tiles( tileset &ts, const int offset, const bool terrain,
         ts.set_default_item_highlight_index( std::nullopt );
     }
 }
-
-} // namespace
 
 atlas_upload_interrupt tileset_cache::loader::load( const std::string &tileset_id,
         const bool precheck, const bool pump_events, const bool terrain,

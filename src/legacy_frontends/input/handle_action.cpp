@@ -89,28 +89,6 @@ extern bool add_best_key_for_action_to_quick_shortcuts( action_id action,
 extern bool add_key_to_quick_shortcuts( int key, const std::string &category, bool back );
 #endif
 
-static void register_deathcam_actions( input_context &ctxt )
-{
-    // *INDENT-OFF*
-    for( const action_id id : {
-        ACTION_CENTER,
-        ACTION_SHIFT_N,
-        ACTION_SHIFT_NE,
-        ACTION_SHIFT_E,
-        ACTION_SHIFT_SE,
-        ACTION_SHIFT_S,
-        ACTION_SHIFT_SW,
-        ACTION_SHIFT_W,
-        ACTION_SHIFT_NW,
-        ACTION_LOOK,
-        ACTION_KEYBINDINGS,
-    } ) {
-        ctxt.register_action( action_ident( id ) );
-    }
-    // *INDENT-ON*
-    ctxt.register_action( "QUIT", to_translation( "Accept your fate" ) );
-}
-
 static void log_unknown_command( input_context &ctxt )
 {
     const input_event &&evt = ctxt.get_raw_input();
@@ -151,11 +129,11 @@ static bool handle_pending_world_or_menu_turn( game &g_inst, avatar &player_char
     if( cata_mp::is_client_mode() && player_character.is_auto_moving() &&
         ( cata_mp::is_client_waiting_for_ack() || player_character.get_moves() <= 0 ||
           g_inst.multiplayer_session().client_inventory_activity.active ) ) {
-        g_inst.handle_key_blocking_activity();
+        ::handle_key_blocking_activity();
         return false;
     }
     if( player_character.has_destination() ) {
-        g_inst.handle_key_blocking_activity();
+        ::handle_key_blocking_activity();
         if( !player_character.has_destination() ) {
             return false;
         }
@@ -177,35 +155,35 @@ static bool handle_pending_world_or_menu_turn( game &g_inst, avatar &player_char
         ccb::domains::character::start_destination_activity( player_character );
         return false;
     }
-    if( g_inst.uistate.open_menu ) {
+    if( uistate.open_menu ) {
         std::optional<std::function<void()>> open_menu_tmp = std::nullopt;
-        std::swap( g_inst.uistate.open_menu, open_menu_tmp );
+        std::swap( uistate.open_menu, open_menu_tmp );
         open_menu_tmp.value()();
         flush_pending_world_ui_requests_to_uistate( g_inst.runtime() );
-        if( g_inst.uistate.reopen_consume_menu ) {
-            g_inst.uistate.reopen_consume_menu = false;
+        if( uistate.reopen_consume_menu ) {
+            uistate.reopen_consume_menu = false;
             item_location consume_loc = game_menus::inv::consume(
-                                            g_inst.uistate.consume_uistate.consume_menu_comestype );
+                                            uistate.consume_uistate.consume_menu_comestype );
             ccb::legacy_frontends::menus::run_with_interactive_choices( g_inst.runtime(), [&]() {
                 avatar_action::eat_or_use( player_character, consume_loc );
             } );
         }
         return false;
     }
-    if( g_inst.uistate.reopen_consume_menu ) {
-        g_inst.uistate.reopen_consume_menu = false;
+    if( uistate.reopen_consume_menu ) {
+        uistate.reopen_consume_menu = false;
         item_location consume_loc = game_menus::inv::consume(
-                                        g_inst.uistate.consume_uistate.consume_menu_comestype );
+                                        uistate.consume_uistate.consume_menu_comestype );
         ccb::legacy_frontends::menus::run_with_interactive_choices( g_inst.runtime(), [&]() {
             avatar_action::eat_or_use( player_character, consume_loc );
         } );
         return false;
     }
-    if( g_inst.uistate.reopen_gunmod_loc ) {
-        item_location gun_loc = std::move( g_inst.uistate.reopen_gunmod_loc );
-        const bool wait_flag = g_inst.uistate.reopen_gunmod_wait;
-        g_inst.uistate.reopen_gunmod_loc = item_location::nowhere;
-        g_inst.uistate.reopen_gunmod_wait = false;
+    if( uistate.reopen_gunmod_loc ) {
+        item_location gun_loc = std::move( uistate.reopen_gunmod_loc );
+        const bool wait_flag = uistate.reopen_gunmod_wait;
+        uistate.reopen_gunmod_loc = item_location::nowhere;
+        uistate.reopen_gunmod_wait = false;
         gunmod_ui::show( player_character, gun_loc, wait_flag );
         return false;
     }

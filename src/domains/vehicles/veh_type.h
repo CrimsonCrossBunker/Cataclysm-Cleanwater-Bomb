@@ -344,6 +344,7 @@ class vpart_info
         bool has_control_req() const;
 
     private:
+        void load_variants_and_tools( const JsonObject &jo );
         std::set<std::string> flags;
         // category list for installation ui breakdown
         std::set<std::string> categories;

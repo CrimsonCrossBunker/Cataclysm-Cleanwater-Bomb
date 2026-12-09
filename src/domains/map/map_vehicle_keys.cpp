@@ -40,7 +40,7 @@ bool is_preferred_key_surface( const furn_id &fid )
 
 item make_paired_car_key( const map &here, const vehicle &veh )
 {
-    item key( itype_car_key_fob, calendar::start_of_cataclysm( here.world() ) );
+    item key( itype_car_key_fob, calendar::start_of_cataclysm_for( here.world() ) );
     key.set_var( "vehicle_lock_id", std::to_string( veh.lock_key_id ) );
     key.set_var( "vehicle_key_name", veh.name );
     return key;

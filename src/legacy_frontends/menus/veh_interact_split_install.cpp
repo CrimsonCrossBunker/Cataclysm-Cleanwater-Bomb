@@ -15,7 +15,9 @@
 #include <vector>
 
 #include "avatar.h"
+#include "domains/character/char_combat_ops.h"
 #include "domains/character/char_crafting_ops.h"
+#include "domains/character/char_health_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/character/pimpl.h"
 #include "domains/crafting/crafting.h"
@@ -23,6 +25,7 @@
 #include "domains/crafting/temp_crafting_inventory.h"
 #include "domains/creatures/creature_tracker.h"
 #include "item.h"
+#include "domains/items/item_combat_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/itype.h"
 #include "domains/items/visitable.h"
@@ -57,6 +60,7 @@
 #include "legacy_frontends/menus/input_popup.h"
 #include "legacy_frontends/menus/ui_manager.h"
 #include "legacy_frontends/output.h"
+#include "legacy_frontends/output_ui.h"
 #include "session/multiplayer/mp_client_conn.h"
 
 namespace
