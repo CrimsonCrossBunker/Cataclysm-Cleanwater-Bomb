@@ -163,7 +163,7 @@ jobs:
             os: macos-15
             cmake: 0
             native: osx
-            pch: 0
+            pch: 1
             tiles: 1
             sound: 1
             sdl3: 1

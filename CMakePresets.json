@@ -121,6 +121,48 @@
       }
     },
     {
+      "name": "macos-dev-fast",
+      "binaryDir": "${sourceDir}/out/build/macos-dev-fast",
+      "displayName": "macOS Dev Fast (Ninja + TILES + SOUND + PCH)",
+      "description": "Fast local macOS development preset producing cataclysm-tiles without debug symbol bloat.",
+      "generator": "Ninja",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "CMAKE_RUNTIME_OUTPUT_DIRECTORY": "${sourceDir}/out/build/macos-dev-fast",
+        "DYNAMIC_LINKING": "True",
+        "TILES": "ON",
+        "SOUND": "ON",
+        "LOCALIZE": "OFF",
+        "TESTS": "OFF",
+        "CATA_DEBUG_SYMBOLS": "OFF",
+        "CATA_PCH": "ON",
+        "CATA_BUILD_CHKJSON": "OFF",
+        "CATA_BUILD_COOP_RUNTIME": "OFF",
+        "CMAKE_INSTALL_MESSAGE": "NEVER"
+      }
+    },
+    {
+      "name": "windows-dev-fast",
+      "binaryDir": "${sourceDir}/out/build/windows-dev-fast",
+      "displayName": "Windows Dev Fast (Ninja + TILES + SOUND + PCH)",
+      "description": "Fast local Windows development preset producing cataclysm-tiles without debug symbol bloat.",
+      "generator": "Ninja",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "CMAKE_RUNTIME_OUTPUT_DIRECTORY": "${sourceDir}/out/build/windows-dev-fast",
+        "DYNAMIC_LINKING": "False",
+        "TILES": "ON",
+        "SOUND": "ON",
+        "LOCALIZE": "OFF",
+        "TESTS": "OFF",
+        "CATA_DEBUG_SYMBOLS": "OFF",
+        "CATA_PCH": "ON",
+        "CATA_BUILD_CHKJSON": "OFF",
+        "CATA_BUILD_COOP_RUNTIME": "OFF",
+        "CMAKE_INSTALL_MESSAGE": "NEVER"
+      }
+    },
+    {
       "name": "linux-x64",
       "binaryDir": "${sourceDir}/out/build/${presetName}",
       "displayName": "Linux x64 Headless",
@@ -168,6 +210,14 @@
     {
       "name": "dev-headless",
       "configurePreset": "dev-headless"
+    },
+    {
+      "name": "macos-dev-fast",
+      "configurePreset": "macos-dev-fast"
+    },
+    {
+      "name": "windows-dev-fast",
+      "configurePreset": "windows-dev-fast"
     },
     {
       "name": "windows-x64",

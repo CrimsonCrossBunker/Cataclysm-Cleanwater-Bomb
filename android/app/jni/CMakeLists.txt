@@ -1,5 +1,19 @@
 cmake_minimum_required(VERSION 3.22)
 
+option(CATA_ANDROID_CCACHE
+       "Use ccache for Android native builds when available" ON)
+if(CATA_ANDROID_CCACHE)
+  find_program(CCACHE_FOUND ccache)
+  if(CCACHE_FOUND)
+    if(NOT CMAKE_C_COMPILER_LAUNCHER)
+      set(CMAKE_C_COMPILER_LAUNCHER "${CCACHE_FOUND}")
+    endif()
+    if(NOT CMAKE_CXX_COMPILER_LAUNCHER)
+      set(CMAKE_CXX_COMPILER_LAUNCHER "${CCACHE_FOUND}")
+    endif()
+  endif()
+endif()
+
 # Output libmain.so; SDL3 dlsym's SDL_main from it
 # (CataclysmDDA.java::getMainSharedObject).
 project(cataclysm-android LANGUAGES C CXX)
@@ -93,6 +107,8 @@ add_custom_target(builtin_mod_manifest DEPENDS ${BUILTIN_MODS_HEADER})
 
 option(CCB_ANDROID_NEW_UI
        "Enable the opt-in Android touch UI and customizable HUD" OFF)
+option(CATA_ANDROID_PCH
+       "Enable precompiled headers for Android native builds" ON)
 option(CATA_ENABLE_LUA_PLATFORM "Enable the Lua-first Platform runtime" ON)
 if(NOT CATA_ENABLE_LUA_PLATFORM)
   message(FATAL_ERROR "The core game data requires the Lua-first Platform runtime")
@@ -100,12 +116,17 @@ endif()
 
 set(
   LUA_PLATFORM_ENABLED_SOURCES
+  ${CATA_REPO_ROOT}/src/scripting/lua_platform/lua_content_registry_forwarders_a.cpp
+  ${CATA_REPO_ROOT}/src/scripting/lua_platform/lua_content_registry_forwarders_b.cpp
+  ${CATA_REPO_ROOT}/src/scripting/lua_platform/lua_platform_dialogue.cpp
   ${CATA_REPO_ROOT}/src/scripting/lua_platform/lua_platform_mapgen_dispatch.cpp
   ${CATA_REPO_ROOT}/src/scripting/lua_platform/lua_platform_snapshots.cpp
   ${CATA_REPO_ROOT}/src/scripting/lua_platform/lua_platform_registry.cpp
   ${CATA_REPO_ROOT}/src/scripting/lua_platform/lua_platform_services.cpp
-  ${CATA_REPO_ROOT}/src/scripting/lua_platform/lua_platform_state.cpp
-  ${CATA_REPO_ROOT}/src/scripting/lua_platform/lua_platform_values.cpp)
+  ${CATA_REPO_ROOT}/src/scripting/lua_platform/lua_platform_values.cpp
+  ${CATA_REPO_ROOT}/src/scripting/lua_platform/lua_script_hook_adapter_ext.cpp
+  ${CATA_REPO_ROOT}/src/scripting/lua_platform/loader/static_vehicles_powertrain.cpp
+  ${CATA_REPO_ROOT}/src/scripting/lua_platform/rt_hooks/platform_event_dispatch.cpp)
 if(CATA_ENABLE_LUA_PLATFORM)
   add_subdirectory(${CATA_REPO_ROOT}/src/lua lua)
   add_subdirectory(${CATA_REPO_ROOT}/src/sol sol)
@@ -117,6 +138,10 @@ endif()
 
 add_library(main SHARED ${CATA_SOURCES})
 add_dependencies(main builtin_mod_manifest)
+if(CATA_ANDROID_PCH AND NOT CMAKE_EXPORT_COMPILE_COMMANDS)
+  target_precompile_headers(
+    main PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:${CATA_REPO_ROOT}/pch/main-pch.hpp>")
+endif()
 
 # Android always uses SDL3's Vulkan GPU backend when available, so every APK
 # needs SPIR-V shader artifacts. Release CI downloads and validates prebuilt
