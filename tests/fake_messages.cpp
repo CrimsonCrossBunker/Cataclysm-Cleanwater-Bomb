@@ -68,7 +68,7 @@ class FakeWorldMessageBackend final : public ccb::sim::IWorldMessageBackend
         std::vector<std::pair<std::string, std::string>> recent(
                     std::size_t count, const bool /*formatted*/,
         const std::string *const recipient_player_id ) const override {
-            count = std::min( count, messages.size() );
+            count = count == 0 ? messages.size() : std::min( count, messages.size() );
             if( recipient_player_id == nullptr || recipient_player_id->empty() ) {
                 return { messages.end() - static_cast<std::ptrdiff_t>( count ), messages.end() };
             }

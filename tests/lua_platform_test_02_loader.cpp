@@ -61,7 +61,9 @@ return mod
 
     cata::lua_platform::mod_definition metadata;
     std::string error;
-    REQUIRE( cata::lua_platform::read_mod_definition( files.root, metadata, error ) );
+    const bool metadata_loaded = cata::lua_platform::read_mod_definition( files.root, metadata, error );
+    INFO( error );
+    REQUIRE( metadata_loaded );
     options.apply_mod_world_options( "lua_pack", metadata.world_options );
     CHECK( get_option<int>( option ) == 7 );
     CHECK( get_option<bool>( "LUA_TEST_PRIVATE_OPTION" ) );
@@ -95,7 +97,9 @@ return mod
 
     cata::lua_platform::mod_definition metadata;
     std::string error;
-    REQUIRE( cata::lua_platform::read_mod_definition( files.root, metadata, error ) );
+    const bool metadata_loaded = cata::lua_platform::read_mod_definition( files.root, metadata, error );
+    INFO( error );
+    REQUIRE( metadata_loaded );
     // Only this fixture's data loader should be unfinalized.
     struct interaction_loader : DynamicDataLoader {} loader;
     loader.bind_runtime( &g->runtime() );
@@ -160,7 +164,9 @@ empty_export_loads = (empty_export_loads or 0) + 1
 
     cata::lua_platform::mod_definition metadata;
     std::string error;
-    REQUIRE( cata::lua_platform::read_mod_definition( files.root, metadata, error ) );
+    const bool metadata_loaded = cata::lua_platform::read_mod_definition( files.root, metadata, error );
+    INFO( error );
+    REQUIRE( metadata_loaded );
     CHECK( error.empty() );
     CHECK( metadata.id == "platform-loader-policy-test" );
 
@@ -468,7 +474,9 @@ TEST_CASE( "lua_platform_loader_preserves_file_preambles_and_error_lines",
                  "#!/usr/bin/env lua\nassert(require('module') == 42)\n" );
     cata::lua_platform::mod_definition metadata;
     std::string error;
-    REQUIRE( cata::lua_platform::read_mod_definition( files.root, metadata, error ) );
+    const bool metadata_loaded = cata::lua_platform::read_mod_definition( files.root, metadata, error );
+    INFO( error );
+    REQUIRE( metadata_loaded );
     REQUIRE( metadata.id == "file-preamble-test" );
     const cata::lua_platform::mod_source source = {
         metadata.id, files.root, files.root / std::filesystem::u8path( "main.lua" )
@@ -504,7 +512,9 @@ assert(path == expected)
     files.write( std::filesystem::u8path( "main.lua" ), probe );
     cata::lua_platform::mod_definition metadata;
     std::string error;
-    REQUIRE( cata::lua_platform::read_mod_definition( files.root, metadata, error ) );
+    const bool metadata_loaded = cata::lua_platform::read_mod_definition( files.root, metadata, error );
+    INFO( error );
+    REQUIRE( metadata_loaded );
     const cata::lua_platform::mod_source source = {
         metadata.id, files.root, files.root / std::filesystem::u8path( "main.lua" )
     };
@@ -553,7 +563,9 @@ assert(native == nil and type(message) == "string")
     files.write( std::filesystem::u8path( "main.lua" ), probe );
     cata::lua_platform::mod_definition metadata;
     std::string error;
-    REQUIRE( cata::lua_platform::read_mod_definition( files.root, metadata, error ) );
+    const bool metadata_loaded = cata::lua_platform::read_mod_definition( files.root, metadata, error );
+    INFO( error );
+    REQUIRE( metadata_loaded );
     CHECK( error.empty() );
     const cata::lua_platform::mod_source source = {
         metadata.id, files.root, files.root / std::filesystem::u8path( "main.lua" )

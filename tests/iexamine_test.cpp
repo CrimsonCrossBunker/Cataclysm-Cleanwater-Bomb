@@ -1,4 +1,5 @@
 #include <functional>
+#include <optional>
 #include <string>
 
 #include "domains/systems/calendar.h"
@@ -14,12 +15,17 @@
 #include "domains/map/map_helpers.h"
 #include "domains/map/mapdata.h"
 #include "domains/crafting/mill.h"
+#include "domains/worldgen/plant_climate.h"
+#include "player_helpers.h"
 #include "domains/map/point.h"
 #include "domains/character/stomach.h"
 #include "domains/systems/translation.h"
 #include "domains/systems/type_id.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/items/item_crafting_ops.h"
+
+static const furn_str_id furn_f_dahlia( "f_dahlia" );
+static const furn_str_id furn_f_flower_marloss( "f_flower_marloss" );
 
 static const itype_id itype_acorns_cooked( "acorns_cooked" );
 static const itype_id itype_dry_rice( "dry_rice" );
@@ -39,6 +45,24 @@ TEST_CASE( "mapdata_examine" )
     CHECK_FALSE( data.has_examine( iexamine::none ) );
 }
 
+TEST_CASE( "flower_examine_handlers_remain_distinct", "[iexamine]" )
+{
+    const iexamine_examine_function handlers[] = {
+        iexamine::flower_poppy, iexamine::flower_cactus,
+        iexamine::flower_dahlia, iexamine::flower_marloss
+    };
+    for( const iexamine_examine_function expected : handlers ) {
+        furn_t flower;
+        flower.set_examine( iexamine_functions{ iexamine::always_true, expected,
+                                                no_translation( "test flower" ) } );
+        for( const iexamine_examine_function candidate : handlers ) {
+            CHECK( flower.has_examine( candidate ) == ( candidate == expected ) );
+        }
+    }
+    CHECK_FALSE( furn_f_dahlia->has_examine( iexamine::flower_poppy ) );
+    CHECK_FALSE( furn_f_flower_marloss->has_examine( iexamine::flower_dahlia ) );
+}
+
 TEST_CASE( "examine_bush" )
 {
     restore_on_out_of_scope restore_turn( calendar::turn );
@@ -53,20 +77,23 @@ TEST_CASE( "examine_bush" )
     CHECK( m.ter( pine_loc )->has_examine( iexamine::harvest_ter ) );
     CHECK( m.ter( elderberry_loc )->has_examine( iexamine::harvest_ter_nectar ) );
 
-    // In spring, pine is harvestable but elderberry is not
-    calendar::turn = calendar::turn_zero;
-    CHECK( m.ter( pine_loc )->can_examine( m, pine_loc ) );
-    CHECK_FALSE( m.ter( elderberry_loc )->can_examine( m, elderberry_loc ) );
-
-    // In summer, both are harvestable
-    calendar::turn = calendar::turn_zero + calendar::season_length() + 50_days;
-    CHECK( m.ter( pine_loc )->can_examine( m, pine_loc ) );
-    CHECK( m.ter( elderberry_loc )->can_examine( m, elderberry_loc ) );
-
-    // In fall, just pine again
-    calendar::turn = calendar::turn_zero + calendar::season_length() * 2 + 1_days;
-    CHECK( m.ter( pine_loc )->can_examine( m, pine_loc ) );
-    CHECK_FALSE( m.ter( elderberry_loc )->can_examine( m, elderberry_loc ) );
+    const auto &fruit = m.ter( elderberry_loc )->fruit_climate;
+    REQUIRE( fruit );
+    REQUIRE( has_local_fruit_climate( m.world(), m.get_abs( elderberry_loc ) ) );
+    bool ripe_seen = false;
+    bool unripe_seen = false;
+    for( time_duration elapsed = 0_days; elapsed < calendar::year_length(); elapsed += 1_days ) {
+        calendar::turn = calendar::turn_zero + elapsed;
+        const bool ripe = local_fruit_is_ripe( m.world(), *fruit, m.get_abs( elderberry_loc ),
+                                               calendar::turn );
+        CAPTURE( calendar::turn, ripe );
+        CHECK( m.ter( pine_loc )->can_examine( m, pine_loc ) );
+        CHECK( m.ter( elderberry_loc )->can_examine( m, elderberry_loc ) == ripe );
+        ripe_seen = ripe_seen || ripe;
+        unripe_seen = unripe_seen || !ripe;
+    }
+    CHECK( ripe_seen );
+    CHECK( unripe_seen );
 }
 
 TEST_CASE( "mill_finalize_counts_stackable_food_by_charges", "[iexamine][mill][stackable]" )
@@ -139,6 +166,7 @@ TEST_CASE( "empty_compost_tank_recovers_after_liquid_removal", "[iexamine][compo
     map &here = get_map();
     const tripoint_bub_ms pos = tripoint_bub_ms::zero;
     Character &you = get_player_character();
+    clear_character( you );
     you.setpos( here, pos );
     you.set_moves( 100 );
     here.furn_set( pos, furn_id( "f_compost_full" ) );
@@ -158,6 +186,7 @@ TEST_CASE( "compost_fermentation_preserves_biomass_age", "[iexamine][compost]" )
     map &here = get_map();
     const tripoint_bub_ms pos = tripoint_bub_ms::zero;
     Character &you = get_player_character();
+    clear_character( you );
     you.setpos( here, pos );
     you.set_moves( 100 );
     here.furn_set( pos, furn_id( "f_compost_full" ) );
@@ -182,6 +211,7 @@ TEST_CASE( "stook_preserves_grain_quantity_and_nutrients", "[iexamine][stook][st
     clear_map_without_vision();
     map &here = get_map();
     Character &you = get_player_character();
+    clear_character( you );
     const tripoint_bub_ms pos = tripoint_bub_ms::zero;
     you.setpos( here, pos );
     you.set_moves( 100 );

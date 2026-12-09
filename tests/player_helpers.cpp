@@ -135,6 +135,11 @@ void clear_character( Character &dummy, bool skip_nutrition )
     dummy.mind().activity.set_to_null();
     dummy.mind().activity = player_activity();
     dummy.mind().backlog.clear();
+    ccb::domains::character::clear_destination( dummy );
+    dummy.body_state().mounted_creature = nullptr;
+    dummy.body_state().mounted_creature_id = 0;
+    dummy.body_state().in_vehicle = false;
+    dummy.body_state().controlling_vehicle = false;
     // Reset age/height before stored kcal since get_healthy_kcal()
     // depends on height.
     ccb::domains::character::reset_chargen_attributes( dummy );
@@ -248,6 +253,9 @@ void clear_avatar()
     ccb::domains::character::clear_identified( avatar );
     avatar.clear_nutrition();
     ccb::domains::character::reset_all_missions( avatar );
+    if( ccb::domains::character::zone_sort_viewport_t *vp = avatar.zone_sort_viewport_ptr() ) {
+        *vp = {};
+    }
     // Records outlive the items they claim.
     clear_reservations();
     if( g != nullptr && avatar.getID().is_valid() ) {

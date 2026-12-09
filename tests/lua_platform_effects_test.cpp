@@ -2263,6 +2263,13 @@ TEST_CASE( "lua_platform_purchased_pet_matches_native_spawn_and_disposition",
             coords::origin::abs, coords::scale::map_square,
             fixture.other.pos_abs().raw() );
     rng_set_engine_seed( 58163 );
+    monster *native = g->place_critter_at( mon_test_zombie, tripoint_bub_ms( 61, 60, 0 ) );
+    REQUIRE( native != nullptr );
+    native->try_upgrade( true );
+    const mtype_id expected_type = native->type->id;
+    const int expected_upgrade_time = native->get_upgrade_time();
+    g->clear_zombies();
+    rng_set_engine_seed( 58163 );
     sol::protected_function_result call = spawn(
             cata::lua_platform::script_game_id( "monster", species ), position, 1, false );
     REQUIRE( call.valid() );
@@ -2349,8 +2356,8 @@ TEST_CASE( "lua_platform_spawn_upgrade_option_preserves_default_and_explicit_dis
         CHECK( actual->type->id == mon_test_zombie );
         CHECK( actual->get_upgrade_time() == -1 );
     } else {
-        CHECK( ( actual->type->id != mon_test_zombie || actual->get_upgrade_time() >= 0 ||
-                 !actual->can_upgrade() ) );
+        CHECK( actual->type->id == expected_type );
+        CHECK( actual->get_upgrade_time() == expected_upgrade_time );
     }
     g->clear_zombies();
 }

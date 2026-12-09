@@ -39,6 +39,7 @@
 #include "domains/systems/cata_assert.h"
 #include "domains/systems/cata_scope_helpers.h"
 #include "domains/systems/cata_utility.h"
+#include "domains/worldgen/climate_seasons.h"
 #include "domains/systems/color.h"
 #include "domains/systems/compatibility.h"
 #include "domains/systems/coordinates.h"
@@ -207,6 +208,7 @@ static void init_global_game_state( const std::vector<mod_id> &mods,
 
     get_weather().update_weather();
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
+    cata::lua_platform::on_world_ready( true, &g->runtime() );
     cata::lua_platform::protect_baseline_session_for_tests();
 #endif
 }
@@ -301,6 +303,7 @@ test_replay_movement_prompt_port replay_movement_prompt_port;
 
 struct CataListener : Catch::TestEventListenerBase {
     using TestEventListenerBase::TestEventListenerBase;
+    bool platform_catalog_dirty = false;
 
     void testRunStarting( Catch::TestRunInfo const & ) override {
         DebugLog( D_INFO, DC_ALL ) << "Running Catch2 session:" << std::endl;
@@ -315,6 +318,41 @@ struct CataListener : Catch::TestEventListenerBase {
     }
 
     void testCaseStarting( Catch::TestCaseInfo const &testInfo ) override {
+        const bool platform_test = std::find( testInfo.tags.begin(), testInfo.tags.end(),
+                                              "platform" ) != testInfo.tags.end();
+        const bool core_content_test = std::find( testInfo.tags.begin(), testInfo.tags.end(),
+                                       "core_content" ) != testInfo.tags.end();
+#if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
+        if( game_initialized && platform_catalog_dirty && ( !platform_test || core_content_test ) ) {
+            cata::lua_platform::shutdown();
+            g->reset_game_state();
+            get_map() = map();
+            MAPBUFFER.clear();
+            overmap_buffer.clear();
+            g->load_core_data();
+            g->load_world_modfiles();
+            get_avatar() = avatar();
+            get_avatar().bind_world( &g->runtime() );
+            ccb::legacy_frontends::create_avatar( get_avatar(), character_type::NOW );
+            ccb::domains::character::setID( get_avatar(), g->assign_npc_id(), false );
+            ccb::domains::character::ensure_player_id( get_avatar() );
+            g->bind_local_player_control();
+            overmap_buffer.init_region_layout();
+            overmap_special_batch empty_specials( point_abs_om{} );
+            overmap_buffer.create_custom_overmap( point_abs_om{}, empty_specials );
+            get_map().load( tripoint_abs_sm::zero, false );
+            get_avatar().setpos( get_map(), tripoint_bub_ms( 60, 60, 0 ) );
+            cata::lua_platform::on_world_ready( true, &g->runtime() );
+            cata::lua_platform::protect_baseline_session_for_tests();
+            platform_catalog_dirty = false;
+        }
+#endif
+        if( platform_test ) {
+            platform_catalog_dirty = true;
+        }
+        if( game_initialized && g != nullptr ) {
+            regional_climate::set_calendar_location( &g->runtime(), std::nullopt );
+        }
         if( !game_initialized && !fail_to_init_game_state ) {
             bool is_nogame = std::find( testInfo.tags.begin(), testInfo.tags.end(),
                                         "nogame" ) != testInfo.tags.end();
@@ -398,6 +436,9 @@ struct CataListener : Catch::TestEventListenerBase {
         weather.forced_temperature.reset(); // NOLINT(cata-tests-must-restore-global-state)
         weather.set_nextweather( calendar::turn );
         weather.clear_temp_cache();
+        if( g != nullptr ) {
+            regional_climate::set_calendar_location( &g->runtime(), std::nullopt );
+        }
     }
 
     bool assertionEnded( Catch::AssertionStats const &assertionStats ) override {

@@ -1,13 +1,16 @@
+#include "domains/map/map_scale_constants.h"
 #include <chrono>
+#include <cstddef>
 #include <filesystem>
 #include <fstream>
 #include <functional>
-#include <iterator>
 #include <memory>
+#include <random>
 #include <stdexcept>
 #include <string>
 #include <system_error>
 #include <thread>
+#include <vector>
 
 #include "domains/systems/calendar.h"
 #include "cata_catch.h"
@@ -41,12 +44,19 @@
 #include "domains/map/map_items_ops.h"
 #include "domains/map/map_world_ops.h"
 
+static const dimension_id dimension_world_default( "default" );
+static const dimension_id dimension_world_elsewhere( "elsewhere" );
+static const dimension_id dimension_world_other( "../other" );
+
+static const field_type_str_id field_fd_marker1( "fd_marker1" );
+
+static const itype_id itype_test_2x4( "test_2x4" );
+
 static const ter_str_id ter_t_dirt( "t_dirt" );
 static const ter_str_id ter_t_floor( "t_floor" );
 static const ter_str_id ter_t_soil( "t_soil" );
 static const ter_str_id ter_t_wall( "t_wall" );
-static const field_type_str_id field_fd_marker1( "fd_marker1" );
-static const itype_id itype_test_2x4( "test_2x4" );
+
 static const trap_str_id tr_beartrap( "tr_beartrap" );
 
 namespace
@@ -448,19 +458,48 @@ TEST_CASE( "partial_quad_restores_uniform_submaps_only_in_its_own_buffer", "[map
         ++lookups;
         return oter_id( "solid_earth" );
     } );
-    const auto global_size = std::distance( MAPBUFFER.begin(), MAPBUFFER.end() );
+    const std::size_t global_size = MAPBUFFER.submap_count();
     auto sm = std::make_unique<submap>();
     sm->set_all_ter( ter_t_floor );
     REQUIRE( buffer.add_submap( tripoint_abs_sm::zero, sm ) );
     buffer.save( true );
-    REQUIRE( buffer.begin() == buffer.end() );
+    REQUIRE( buffer.submap_count() == 0 );
     submap *missing = buffer.lookup_submap( tripoint_abs_sm( 1, 1, 0 ) );
     REQUIRE( missing );
     CHECK( missing->get_ter( point_sm_ms::zero ) == ter_t_soil );
     CHECK( buffer.lookup_submap( tripoint_abs_sm::zero )->get_ter( point_sm_ms::zero ) == ter_t_floor );
     CHECK( lookups == 1 );
-    CHECK( std::distance( buffer.begin(), buffer.end() ) == 4 );
-    CHECK( std::distance( MAPBUFFER.begin(), MAPBUFFER.end() ) == global_size );
+    CHECK( buffer.submap_count() == 4 );
+    CHECK( MAPBUFFER.submap_count() == global_size );
+}
+
+TEST_CASE( "distant_terrain_reads_saved_submaps_without_reconstructing_missing_tiles",
+           "[map_storage][render3d]" )
+{
+    const bool compressed = GENERATE( false, true );
+    storage_fixture fixture;
+    const map_storage_context context = fixture.context( "a", "default", compressed );
+    int overmap_lookups = 0;
+    mapbuffer buffer( context, [&]( const tripoint_abs_omt & ) {
+        ++overmap_lookups;
+        return oter_id( "solid_earth" );
+    } );
+    auto sm = std::make_unique<submap>();
+    sm->set_all_ter( ter_t_floor );
+    REQUIRE( buffer.add_submap( tripoint_abs_sm::zero, sm ) );
+    buffer.save( true );
+    const tripoint_abs_sm missing( 1, 1, 0 );
+    CHECK( buffer.lookup_saved_submap( missing ) == nullptr );
+    const submap *saved = buffer.lookup_saved_submap( tripoint_abs_sm::zero );
+    REQUIRE( saved );
+    CHECK( saved->get_ter( point_sm_ms::zero ) == ter_t_floor );
+    CHECK( overmap_lookups == 0 );
+
+    const submap *reconstructed = buffer.lookup_submap( missing );
+    REQUIRE( reconstructed );
+    CHECK( reconstructed->get_ter( point_sm_ms::zero ) == ter_t_soil );
+    CHECK( buffer.lookup_submap( tripoint_abs_sm::zero ) == saved );
+    CHECK( overmap_lookups == 1 );
 }
 
 TEST_CASE( "failed_map_save_retains_owned_submaps_for_retry", "[map_storage][save]" )
@@ -502,4 +541,32 @@ TEST_CASE( "owned_uniform_maps_persist_without_a_terrain_resolver", "[map_storag
             CHECK( restored->get_ter( point_sm_ms::zero ) == ter_t_soil );
         }
     }
+}
+
+TEST_CASE( "map_storage_repeated_saves_persist_live_mutations", "[map_storage][save]" )
+{
+    const bool compressed = GENERATE( false, true );
+    storage_fixture fixture;
+    mapbuffer buffer( fixture.context( "a", "default", compressed ) );
+    const tripoint_abs_sm base( 0, 0, 0 );
+    insert_quad( buffer, base, ter_t_dirt );
+    buffer.save( false );
+    std::filesystem::path saved;
+    for( const std::filesystem::directory_entry &entry :
+         std::filesystem::recursive_directory_iterator( fixture.root ) ) {
+        if( entry.path().extension() == std::filesystem::u8path( compressed ? ".zzip" : ".map" ) ) {
+            saved = entry.path();
+            break;
+        }
+    }
+    REQUIRE_FALSE( saved.empty() );
+    buffer.save( false );
+    submap *sm = buffer.lookup_submap( base );
+    REQUIRE( sm );
+    sm->set_ter( point_sm_ms( 1, 1 ), ter_t_soil );
+    buffer.save( false );
+    buffer.clear();
+    sm = buffer.lookup_submap( base );
+    REQUIRE( sm );
+    CHECK( sm->get_ter( point_sm_ms( 1, 1 ) ) == ter_t_soil );
 }

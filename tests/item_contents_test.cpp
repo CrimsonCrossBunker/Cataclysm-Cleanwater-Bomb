@@ -27,6 +27,7 @@
 #include "domains/systems/units.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 static const faction_id faction_your_followers( "your_followers" );
 
@@ -309,4 +310,24 @@ TEST_CASE( "overflow_test_into_parent_item", "[item]" )
         contents_count += it->count();
     }
     CHECK( contents_count == 2 );
+}
+
+TEST_CASE( "item_processing_work_tracks_live_state_without_stale_membership", "[item][process]" )
+{
+    item hammer( itype_hammer_pocket_test );
+    REQUIRE_FALSE( ccb::domains::items::has_processing_work( hammer ) );
+    hammer.wetness = 2;
+    CHECK( ccb::domains::items::has_processing_work( hammer ) );
+    hammer.wetness = 0;
+    CHECK_FALSE( ccb::domains::items::has_processing_work( hammer ) );
+    hammer.active = true;
+    CHECK( ccb::domains::items::has_processing_work( hammer ) );
+    hammer.active = false;
+    hammer.set_var( "gun_heat", 20.0 );
+    CHECK( ccb::domains::items::has_processing_work( hammer ) );
+    hammer.erase_var( "gun_heat" );
+    CHECK_FALSE( ccb::domains::items::has_processing_work( hammer ) );
+    item belt( itype_test_tool_belt );
+    REQUIRE( belt.put_in( hammer, pocket_type::CONTAINER ).success() );
+    CHECK( ccb::domains::items::has_processing_work( belt ) );
 }

@@ -7,6 +7,7 @@
 #include "cata_catch.h"
 #include "domains/systems/cata_scope_helpers.h"
 #include "domains/character/character.h"
+#include "domains/systems/debug.h"
 #include "domains/systems/event.h"
 #include "domains/systems/event_bus.h"
 #include "domains/systems/flexbuffer_json.h"
@@ -23,6 +24,7 @@
 #include "domains/npc/npc.h"
 #include "player_helpers.h"
 #include "domains/systems/rng.h"
+#include "rng_helpers.h"
 #include "sim/world/world_runtime.h"
 #include "domains/systems/type_id.h"
 #include "domains/character/char_progression_social_ops.h"
@@ -146,16 +148,19 @@ TEST_CASE( "kill_history_load_replaces_records_without_replaying_rewards", "[sav
     owner.serialize( out );
     npc restored;
     restored.deserialize( json_loader::from_string( saved.str() ).get_object() );
-    restored.deserialize( json_loader::from_string( saved.str() ).get_object() );
+    const std::string reload_diagnostic = capture_debugmsg_during( [&]() {
+        restored.deserialize( json_loader::from_string( saved.str() ).get_object() );
+    } );
+    CHECK( reload_diagnostic.empty() );
     CHECK( ccb::domains::character::get_kill_statistics( restored ).kill_count( mon_zombie ) == 4 );
     CHECK( ccb::domains::character::get_kill_statistics( restored ).npc_kill_count() == 2 );
     CHECK( restored.identity().kill_xp == 45 );
-    const auto rng_before = rng_get_engine();
+    const std::string rng_before = capture_rng_state();
     std::ostringstream portable;
     JsonOut portable_out( portable );
     ccb::domains::character::store_player_state( owner,  portable_out );
     restored.load_player_state( json_loader::from_string( portable.str() ).get_object() );
-    CHECK( rng_get_engine() == rng_before );
+    CHECK( capture_rng_state() == rng_before );
     CHECK( ccb::domains::character::get_kill_statistics( restored ).kill_count( mon_zombie ) == 4 );
     CHECK( restored.identity().kill_xp == 45 );
     kill_statistics old_save;

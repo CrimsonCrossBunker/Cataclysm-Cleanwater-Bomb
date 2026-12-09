@@ -4,6 +4,7 @@
 #include <utility>
 #include <vector>
 
+#include "activities/repair_activity.h"
 #include "activities/repair_item_activity.h"
 #include "domains/systems/calendar.h"
 #include "cata_catch.h"
@@ -654,7 +655,7 @@ TEST_CASE( "Gun_repair_with_degradation", "[item][degradation]" )
 static player_activity setup_repair_activity( item_location &tailorloc, item_location &fixloc )
 {
     return player_activity( repair_item_activity_actor(
-                                "repair_fabric", repair_repeat::FULL, tailorloc, fixloc, true ) );
+                                "repair_fabric", repair_repeat::REFIT_FULL, tailorloc, fixloc, true ) );
 }
 
 static item_location put_in_container( item_location &container, const itype_id &type )
@@ -695,6 +696,11 @@ TEST_CASE( "refit_item_inside_spillable_container", "[item][repair][container]" 
         item_location fix_tshirt = put_in_container( aluminum_can, itype_technician_shirt_gray );
         WHEN( "Refitting tshirt inside spillable container" ) {
             REQUIRE_FALSE( fix_tshirt->has_flag( flag_FIT ) );
+            const auto *actor = dynamic_cast<const repair_item_actor *>(
+                                    tailorkit->type->get_use( "repair_fabric" )->get_actor_ptr() );
+            REQUIRE( actor );
+            REQUIRE( actor->can_use_tool( u, *tailorkit, true ) );
+            REQUIRE( actor->can_repair_target( u, *fix_tshirt, true, true ) );
             player_activity act = setup_repair_activity( tailorkit, fix_tshirt );
             while( !act.is_null() ) {
                 act.actor->finish( act, u );

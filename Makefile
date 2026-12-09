@@ -1338,6 +1338,9 @@ $(ODIR)/%.o: $(SRC_DIR)/%.cpp $(PCH_P)
 $(ODIR)/legacy_frontends/%.o: CXXFLAGS += -I$(SRC_DIR)/legacy_frontends
 $(ODIR)/main.o: CXXFLAGS += -I$(SRC_DIR)/legacy_frontends
 
+# Some GCC/PCH dependency files omit this header; keep route callers in sync.
+$(addprefix $(ODIR)/,domains/game/game_io.o scripting/lua_platform/lua_platform_overmap.o domains/missions/mission_start.o domains/missions/mission_util.o domains/npc/npctalk.o domains/systems/overmapbuffer.o): $(SRC_DIR)/domains/systems/overmapbuffer.h
+
 $(ODIR)/%.o: $(SRC_DIR)/%.c
 	$(COMPILE.c) $(OUTPUT_OPTION) -x c $(CFLAGS) -MMD -MP $<
 

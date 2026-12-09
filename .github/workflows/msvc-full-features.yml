@@ -92,7 +92,7 @@ jobs:
         name: translations
 
     - name: Setup msys2
-      uses: msys2/setup-msys2@ec48f7c5447b3140e2b088413ae3a55687bccb6e # v2
+      uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2
       with:
         msystem: mingw64
         install: >-
@@ -109,7 +109,7 @@ jobs:
       shell: cmd
 
     - name: Install stable CMake
-      uses: lukka/get-cmake@f86dd60acae0d132056913e248bdabf0e0580b7a # latest
+      uses: lukka/get-cmake@a1a8216777d3cbbf5602c73b9ddd3e98257ecdc4 # latest
       with:
         # 4.0.0 has issues compiling old packages
         cmakeVersion: 3.31.6
@@ -131,7 +131,7 @@ jobs:
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: msvc-full-features/vcpkg_installed
-        key: vcpkg-installed-sdl3-${{ hashFiles('msvc-full-features/vcpkg.json', '.github/vcpkg_triplets/x64-windows-static.cmake') }}-f6672d8e480ccdecddfad3fd1b838ba369ffe6cd
+        key: vcpkg-installed-sdl3-${{ hashFiles('msvc-full-features/vcpkg.json', 'msvc-full-features/vcpkg-configuration.json', '.github/vcpkg_overlay_ports/**', '.github/vcpkg_triplets/x64-windows-static.cmake') }}-f6672d8e480ccdecddfad3fd1b838ba369ffe6cd
 
     - name: Install vcpkg packages
       shell: pwsh
