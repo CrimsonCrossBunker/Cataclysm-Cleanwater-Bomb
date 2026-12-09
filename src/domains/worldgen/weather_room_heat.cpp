@@ -332,8 +332,7 @@ units::temperature weather_manager::ambient_temperature_at(
     if( world_sim_active( wr ) && location.z() >= 0 && here.inbounds( location ) &&
         north_america::elevation_active( wr ) ) {
         const double current = north_america::altitude_at( here, location );
-        const double sampled = weather_precise ?
-                               north_america::altitude_at( wr, weather_precise->location ) : current;
+        const double sampled = north_america::altitude_at( wr, weather_precise->location );
         temp += units::from_kelvin_delta( north_america::temperature_delta_at_height( current, sampled ) );
     }
     return temp;

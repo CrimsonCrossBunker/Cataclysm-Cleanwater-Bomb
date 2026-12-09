@@ -95,7 +95,7 @@ void prepare_mapgen_canvas( map &m, const tripoint_abs_omt &p, const tripoint_ab
 }
 
 void apply_mapgen_extras_and_spawns( map &m, const tripoint_abs_omt &p, const int gridz,
-                                     const oter_id &terrain_type, const mapgendata &dat )
+                                     const oter_id &terrain_type, mapgendata &dat )
 {
     ccb::sim::WorldRuntime *const wr = m.world();
     cata_assert( wr != nullptr && wr->overmaps() != nullptr );

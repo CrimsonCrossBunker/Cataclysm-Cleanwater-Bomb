@@ -122,12 +122,12 @@ struct atlas_lot_placer {
     const std::vector<const north_america::place *> &owners;
     const std::unordered_map<const north_america::place *, urban_region_profile> &city_profiles;
     std::unordered_set<point_om_omt> &city_tiles;
-    std::unordered_map<const city *, std::unordered_set<overmap_special_id>> placed_unique;
-    std::unordered_map<overmap_special_id, std::vector<tripoint_rel_omt>> footprints;
+    std::unordered_map<const city *, std::unordered_set<overmap_special_id>> placed_unique{};
+    std::unordered_map<overmap_special_id, std::vector<tripoint_rel_omt>> footprints{};
     std::size_t park_budget = 0;
     std::size_t park_tiles_placed = 0;
-    std::vector<point_om_omt> park_anchors;
-    std::vector<point_om_omt> large_park_anchors;
+    std::vector<point_om_omt> park_anchors{};
+    std::vector<point_om_omt> large_park_anchors{};
 
     bool try_place( const atlas_lot &lot, const overmap_special_id &id,
                     om_direction::type dir ) {

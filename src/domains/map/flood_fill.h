@@ -171,39 +171,6 @@ class flood_fill_10_workspace
 
 namespace detail
 {
-template<typename Layer, typename UnaryPredicate>
-void process_vertical_span( const span &current_span, Layer &vertical_layer,
-                            std::vector<span> &spans_to_update, UnaryPredicate &predicate,
-                            const int z_origin )
-{
-    bool span_found = false;
-    struct span new_span {
-        current_span.startX, current_span.endX, current_span.y, current_span.dy, current_span.z, 0
-    };
-    tripoint_bub_ms pt{ static_cast<int>( current_span.startX ), static_cast<int>( current_span.y ), static_cast<int>( current_span.z ) + z_origin };
-    while( pt.x() <= current_span.endX ) {
-        const bool pass = pt.y() >= 0 && pt.y() < MAPSIZE_Y && pt.x() >= 0 && pt.x() < MAPSIZE_X &&
-                          !vertical_layer[pt.y()][pt.x()] && predicate( pt, current_span.dz );
-        if( pass ) {
-            span_found = true;
-            new_span.endX = pt.x();
-            vertical_layer[pt.y()].set( pt.x() );
-        } else {
-            if( span_found ) {
-                add_span( spans_to_update, new_span.startX, new_span.endX, new_span.y, 1, current_span.z, 0 );
-                add_span( spans_to_update, new_span.startX, new_span.endX, new_span.y - 1, -1, current_span.z, 0 );
-            }
-            new_span.startX = pt.x() + 1;
-            span_found = false;
-        }
-        pt.x()++;
-    }
-    if( span_found ) {
-        add_span( spans_to_update, new_span.startX, new_span.endX, new_span.y, 1, current_span.z, 0 );
-        add_span( spans_to_update, new_span.startX, new_span.endX, new_span.y - 1, -1, current_span.z, 0 );
-    }
-}
-
 template<typename UnaryPredicate, typename UnaryVisitor>
 void flood_fill_visit_10_connected( const tripoint_bub_ms &starting_point,
                                     UnaryPredicate &predicate,
@@ -330,78 +297,12 @@ void flood_fill_visit_10_connected( const tripoint_bub_ms &starting_point,
 }
 } // namespace detail
 
-template<typename Layer, typename UnaryPredicate>
-void process_vertical_span( const span &current_span, Layer &vertical_layer,
-                            std::vector<span> &spans_to_update, UnaryPredicate &predicate,
-                            const int z_origin )
-{
-    bool span_found = false;
-    struct span new_span {
-        current_span.startX, current_span.endX, current_span.y, current_span.dy, current_span.z, 0
-    };
-    tripoint_bub_ms pt{ static_cast<int>( current_span.startX ), static_cast<int>( current_span.y ), static_cast<int>( current_span.z ) + z_origin };
-    while( pt.x() <= current_span.endX ) {
-        const bool pass = pt.y() >= 0 && pt.y() < MAPSIZE_Y && pt.x() >= 0 && pt.x() < MAPSIZE_X &&
-                          !vertical_layer[pt.y()][pt.x()] && predicate( pt, current_span.dz );
-        if( pass ) {
-            span_found = true;
-            new_span.endX = pt.x();
-            vertical_layer[pt.y()].set( pt.x() );
-        } else {
-            if( span_found ) {
-                add_span( spans_to_update, new_span.startX, new_span.endX, new_span.y, 1, current_span.z, 0 );
-                add_span( spans_to_update, new_span.startX, new_span.endX, new_span.y - 1, -1, current_span.z, 0 );
-            }
-            new_span.startX = pt.x() + 1;
-            span_found = false;
-        }
-        pt.x()++;
-    }
-    if( span_found ) {
-        add_span( spans_to_update, new_span.startX, new_span.endX, new_span.y, 1, current_span.z, 0 );
-        add_span( spans_to_update, new_span.startX, new_span.endX, new_span.y - 1, -1, current_span.z, 0 );
-    }
-}
-
 template<typename UnaryPredicate, typename UnaryVisitor>
 void flood_fill_visit_10_connected( const tripoint_bub_ms &starting_point, UnaryPredicate predicate,
                                     UnaryVisitor visitor, flood_fill_10_workspace &workspace,
                                     const int z_origin = 0 )
 {
     detail::flood_fill_visit_10_connected( starting_point, predicate, visitor, workspace, z_origin );
-}
-
-template<typename Layer, typename UnaryPredicate>
-void process_vertical_span( const span &current_span, Layer &vertical_layer,
-                            std::vector<span> &spans_to_update, UnaryPredicate &predicate,
-                            const int z_origin )
-{
-    bool span_found = false;
-    struct span new_span {
-        current_span.startX, current_span.endX, current_span.y, current_span.dy, current_span.z, 0
-    };
-    tripoint_bub_ms pt{ static_cast<int>( current_span.startX ), static_cast<int>( current_span.y ), static_cast<int>( current_span.z ) + z_origin };
-    while( pt.x() <= current_span.endX ) {
-        const bool pass = pt.y() >= 0 && pt.y() < MAPSIZE_Y && pt.x() >= 0 && pt.x() < MAPSIZE_X &&
-                          !vertical_layer[pt.y()][pt.x()] && predicate( pt, current_span.dz );
-        if( pass ) {
-            span_found = true;
-            new_span.endX = pt.x();
-            vertical_layer[pt.y()].set( pt.x() );
-        } else {
-            if( span_found ) {
-                add_span( spans_to_update, new_span.startX, new_span.endX, new_span.y, 1, current_span.z, 0 );
-                add_span( spans_to_update, new_span.startX, new_span.endX, new_span.y - 1, -1, current_span.z, 0 );
-            }
-            new_span.startX = pt.x() + 1;
-            span_found = false;
-        }
-        pt.x()++;
-    }
-    if( span_found ) {
-        add_span( spans_to_update, new_span.startX, new_span.endX, new_span.y, 1, current_span.z, 0 );
-        add_span( spans_to_update, new_span.startX, new_span.endX, new_span.y - 1, -1, current_span.z, 0 );
-    }
 }
 
 template<typename UnaryPredicate, typename UnaryVisitor>

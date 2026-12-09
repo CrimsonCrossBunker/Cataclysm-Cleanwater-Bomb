@@ -16,8 +16,10 @@
 
 #include "domains/map/map.h"
 #include "domains/map/map_scale_constants.h"
+#include "domains/map/map_world_ops.h"
 #include "domains/map/mapdata.h"
 #include "domains/map/point.h"
+#include "domains/map/submap.h"
 #include "domains/systems/cata_utility.h"
 #include "domains/systems/coordinates.h"
 #include "domains/systems/enums.h"
@@ -81,6 +83,8 @@ TransportWorldCache *get_transport_cache( const ccb::sim::WorldRuntime *const wo
 
 // Street axis, urban link, road_network, and chart_roads live in north_america_transport_streets.cpp.
 
+namespace
+{
 const oter_id &road_neighbor( const mapgendata &dat, om_direction::type direction )
 {
     return dat.neighbor_at( static_cast<om_direction::type>(
@@ -196,7 +200,7 @@ bool draw_wide_avenue( mapgendata &dat )
     const int columns = limits[1] - limits[0] + 1;
     if( columns == 1 ) {
         if( flank ) {
-            dat.m.draw_fill_background( ter_t_grass.id() );
+            ccb::domains::maps::draw_fill_background( dat.m, ter_t_grass.id() );
         }
         return flank;
     }
@@ -387,7 +391,7 @@ bool draw_mapped_road( mapgendata &dat )
     }
     if( dat.terrain_type() == oter_atlas_highway_north_south ||
         dat.terrain_type() == oter_atlas_highway_east_west ) {
-        dat.m.draw_fill_background( ter_t_grass.id() );
+        ccb::domains::maps::draw_fill_background( dat.m, ter_t_grass.id() );
         return true;
     }
     if( transport_detail::draw_wide_avenue( dat ) ) {

@@ -4447,11 +4447,6 @@ content.add(content.MonsterGroup { id = "GROUP_CIVILIANS_STANDARD", load_mode = 
     :monster("mon_civilian_panic", 60, 0, 1, 2, { starts = duration(8, "day"), ends = duration(16, "day") })
     :monster("mon_civilian_panic", 60, 0, 1, 1, { starts = duration(16, "day"), ends = duration(24, "day") }))
 
-content.add(content.MonsterGroup { id = "GROUP_AMALGAMATIONS_SPAWNED", load_mode = "append" }
-    :monster("mon_amalgamation_swarmer", 20, 1, 1, 1)
-    :monster("mon_amalgamation_corroder", 4, 1, 1, 1)
-    :monster("mon_amalgamation_soldier", 1, 1, 1, 1))
-
 content.add(content.MonsterGroup { id = "GROUP_QUIVERFULL", load_mode = "append" }
     :monster("mon_null", 900, 1, 1, 1)
     :monster("mon_zombie_child", 100, 0, 6, 10))

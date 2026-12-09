@@ -588,17 +588,6 @@ content.add(content.EffectType {
 })
 
 content.add(content.EffectType {
-    id = "Shadow_Reveal",
-    name = ccb.content.text("Revealed"),
-    description = "The shadows no longer hide you!",
-    maximum_duration_turns = 60,
-    rating = "bad",
-    show_intensity = false,
-    show_in_info = true,
-}
-    :enchantment("INLINE_ENCH_Shadow_Reveal_0"))
-
-content.add(content.EffectType {
     id = "yrax_overcharged",
     name = "▙▜▛▜",
     description = "▙▚▛▜▝▞▟",

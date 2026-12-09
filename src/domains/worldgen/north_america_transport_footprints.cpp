@@ -20,7 +20,9 @@
 #include "domains/worldgen/omdata.h"
 #include "sim/world/world_runtime.h"
 
-namespace north_america::transport_detail
+namespace north_america
+{
+namespace transport_detail
 {
 namespace
 {

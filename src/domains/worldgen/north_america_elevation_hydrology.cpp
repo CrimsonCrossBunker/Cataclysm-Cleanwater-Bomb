@@ -117,16 +117,18 @@ const std::unordered_map<const detail::feature *, lake_reference> &lake_referenc
                  } ) {
                 static_cast<void>( root.get_member_opt( member ) );
             }
-            const auto &lakes = detail::atlas_lakes();
+            const std::size_t lake_count = detail::atlas_lake_count();
             for( const JsonValue entry : root.get_array( "lakes" ) ) {
                 const JsonArray row = entry.get_array();
                 const int index = row.get_int( 0 );
                 const JsonArray anchor = row.get_array( 1 );
-                if( index >= 0 && static_cast<std::size_t>( index ) < lakes.size() &&
-                    detail::feature_paths( lakes[index] ).front().front() ==
-                    point( anchor.get_int( 0 ), anchor.get_int( 1 ) ) ) {
-                    result.emplace( &lakes[index], lake_reference{ row.get_float( 2 ),
-                                    row.get_float( 3 ), row.get_float( 4 ) } );
+                if( index >= 0 && static_cast<std::size_t>( index ) < lake_count ) {
+                    const detail::feature &lake = detail::atlas_lake_at( static_cast<std::size_t>( index ) );
+                    if( detail::feature_paths( lake ).front().front() ==
+                        point( anchor.get_int( 0 ), anchor.get_int( 1 ) ) ) {
+                        result.emplace( &lake, lake_reference{ row.get_float( 2 ),
+                                        row.get_float( 3 ), row.get_float( 4 ) } );
+                    }
                 }
             }
         } );
@@ -261,7 +263,9 @@ const std::unordered_map<point, std::vector<river_segment>> &river_segments()
     static const auto rivers = [] {
         constexpr int river_radius = 3 * tile_metres / 2;
         std::unordered_map<point, std::vector<river_segment>> result;
-        for( const detail::feature &river : detail::atlas_rivers() ) {
+        for( std::size_t river_idx = 0, river_end = detail::atlas_river_count();
+             river_idx < river_end; ++river_idx ) {
+            const detail::feature &river = detail::atlas_river_at( river_idx );
             auto path = detail::feature_paths( river ).front();
             const double front_h = land_elevation( nullptr, point_abs_ms( path.front() ) ).value_or( 0.0 );
             const double back_h = land_elevation( nullptr, point_abs_ms( path.back() ) ).value_or( 0.0 );

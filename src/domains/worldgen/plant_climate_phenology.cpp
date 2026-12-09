@@ -397,7 +397,7 @@ crop_climate_world_state *try_slot_state( const ccb::sim::WorldRuntime *world )
     if( world == nullptr ) {
         return nullptr;
     }
-    std::shared_ptr<void> &slot = world->domain_slot( WorldDomainSlot::crop_climate );
+    std::shared_ptr<void> &slot = world->domain_slot( ccb::sim::WorldDomainSlot::crop_climate );
     if( !slot ) {
         slot = std::make_shared<crop_climate_world_state>();
     }

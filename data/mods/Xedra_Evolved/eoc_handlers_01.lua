@@ -637,20 +637,6 @@ return function(E, H)
     end
     return false
     end
-    COND["EOC_LIEUTENANT_SPAWN_SHADOW_MESSAGE"] = function(ctx)
-        return ((H.char_has_trait(H.u(ctx), "EATER") == 1)) == true
-    end
-    EOC["EOC_LIEUTENANT_SPAWN_SHADOW_MESSAGE"] = function(ctx)
-    if ((H.char_has_trait(H.u(ctx), "EATER") == 1)) then
-        ccb.presentation.notice(ctx:expand_text(services.translate("The night closes in… but you were born to destroy what's coming")))
-        services.activities.offer_interruption(ctx:expand_text(services.translate("The night closes in… but you were born to destroy what's coming")))
-        return true
-    else
-        ccb.presentation.notice(ctx:expand_text(services.translate("You shiver as the night closes in…")))
-        services.activities.offer_interruption(ctx:expand_text(services.translate("You shiver as the night closes in…")))
-        return false
-    end
-    end
     COND["EOC_UNDINE_WARP_POOL_BOTTOM_FLOOR"] = function(ctx)
         return (H.char_at_om_location(H.u(ctx), "undine_warp_pool_warper")) == true
     end

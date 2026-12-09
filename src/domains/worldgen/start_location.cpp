@@ -351,24 +351,15 @@ std::pair<tripoint_abs_omt, std::unordered_map<std::string, std::string>>
     const int radius = 3;
     overmapbuffer &omb = *world->overmaps();
     const omt_types_parameters chosen_target = random_target( omb.world() );
-    if( outskirts ) {
-        // Some scenarios require a specific city building. Limit the preference
-        // to the immediate area, then allow their normal starting location.
-        auto candidates = closest_points_first( origin, 1 );
-        if( north_america::active( world ) ) {
-            std::stable_sort( candidates.begin(), candidates.end(), []( const point_abs_om & a,
-            const point_abs_om & b ) {
-                return north_america::urban_districts_in( a ).size() <
-                       north_america::urban_districts_in( b ).size();
-            } );
+    if( north_america::active( world ) ) {
+        const auto atlas = find_atlas_start( world, origin, nullptr, outskirts );
+        if( !atlas.first.is_invalid() ) {
+            return atlas;
         }
-        for( const point_abs_om &omp : candidates ) {
-            const overmap &omap = omb.get( omp );
-            const tripoint_om_omt rural = omap.find_random_omt( { chosen_target.omt,
-                                          chosen_target.omt_type }, std::nullopt, true );
-            if( !rural.is_invalid() ) {
-                return { project_combine( omp, rural ), chosen_target.parameters };
-            }
+    } else if( outskirts ) {
+        const auto rural = find_player_initial_location_on_outskirts( world, origin );
+        if( !rural.first.is_invalid() ) {
+            return rural;
         }
     }
     for( const point_abs_om &omp : closest_points_first( origin, radius ) ) {
@@ -392,6 +383,12 @@ std::pair<tripoint_abs_omt, std::unordered_map<std::string, std::string>>
         start_location::find_player_initial_location( const ccb::sim::WorldRuntime *world,
                 const city &origin ) const
 {
+    if( north_america::active( world ) ) {
+        const auto atlas = find_atlas_start( world, origin.pos_om, &origin, false );
+        if( !atlas.first.is_invalid() ) {
+            return atlas;
+        }
+    }
     overmapbuffer &omb = *world->overmaps();
     overmap &omap = omb.get( origin.pos_om );
     std::vector<std::pair<tripoint_om_omt, omt_types_parameters>> valid;

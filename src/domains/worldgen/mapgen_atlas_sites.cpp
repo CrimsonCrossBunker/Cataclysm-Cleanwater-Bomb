@@ -12,6 +12,7 @@
 
 #include "item.h"
 #include "domains/map/map.h"
+#include "domains/map/map_pathfinding_ops.h"
 #include "domains/map/map_scale_constants.h"
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/map/map_world_ops.h"
@@ -169,9 +170,9 @@ bool place_unowned_hvac_appliance( map &here, const tripoint_bub_ms &p, const vp
     return true;
 }
 
-bool is_hvac_clear_tile( const map &here, const tripoint_bub_ms &p )
+bool is_hvac_clear_tile( map &here, const tripoint_bub_ms &p )
 {
-    return here.passable( p ) && !here.is_open_air( p ) &&
+    return here.passable( p ) && !ccb::domains::maps::is_open_air( here, p ) &&
            !here.has_furn( p ) && !here.veh_at( p ) && here.i_at( p ).empty() &&
            !here.has_flag_ter( ter_furn_flag::TFLAG_SWIMMABLE, p ) &&
            !here.has_flag_ter( ter_furn_flag::TFLAG_NO_FLOOR, p );

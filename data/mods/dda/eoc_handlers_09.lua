@@ -114,7 +114,11 @@ return function(E, H)
     return true
     end
     EOC["EOC_BANISH_SELF"] = function(ctx)
-    H.eoc_cast_spell(H.u(ctx), "BEGONE_SHADOW", false, nil)
+    H.eoc_cast_spell(H.u(ctx), "SPELL_BANISH_SELF", false, nil)
+    return true
+    end
+    EOC["EOC_BANISH_TARGET_MONSTER"] = function(ctx)
+    do local _a = H.npc(ctx); if _a then local cs = H.creature_snap(_a); H.eoc_cast_spell(_a, "SPELL_BANISH_SELF", (cs and cs.kind == 'monster'), nil) end end
     return true
     end
     EOC["EOC_BANISH_MANSION_MONSTERS"] = function(ctx)

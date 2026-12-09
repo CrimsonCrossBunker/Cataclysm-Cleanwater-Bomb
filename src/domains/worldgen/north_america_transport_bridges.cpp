@@ -16,8 +16,10 @@
 #include "domains/map/line.h"
 #include "domains/map/map.h"
 #include "domains/map/map_scale_constants.h"
+#include "domains/map/map_world_ops.h"
 #include "domains/map/mapdata.h"
 #include "domains/map/point.h"
+#include "domains/map/submap.h"
 #include "domains/systems/cata_utility.h"
 #include "domains/systems/coordinates.h"
 #include "domains/systems/enums.h"
@@ -439,7 +441,7 @@ void draw_bridge_water( mapgendata &dat )
             return;
         }
     }
-    dat.m.draw_fill_background( ter_t_water_moving_dp.id() );
+    ccb::domains::maps::draw_fill_background( dat.m, ter_t_water_moving_dp.id() );
 }
 
 void draw_curve_support( mapgendata &dat, const oter_id &deck )
@@ -448,8 +450,9 @@ void draw_curve_support( mapgendata &dat, const oter_id &deck )
     const auto curve = deck_centerline( deck->get_line() );
     if( !curve.empty() ) {
         const point pier = curve[curve.size() / 2];
-        dat.m.draw_square_ter( ter_t_concrete_wall.id(), point_bub_ms( pier - point::south_east ),
-                               point_bub_ms( pier + point::south_east ), dat.zlevel() );
+        ccb::domains::maps::draw_square_ter( dat.m, ter_t_concrete_wall.id(),
+                                             point_bub_ms( pier - point::south_east ),
+                                             point_bub_ms( pier + point::south_east ), dat.zlevel() );
     }
 }
 
@@ -457,7 +460,7 @@ void draw_raised_deck( mapgendata &dat )
 {
     constexpr int span = 2 * SEEX;
     const auto curve = deck_centerline( dat.terrain_type()->get_line() );
-    dat.m.draw_fill_background( ter_t_open_air.id() );
+    ccb::domains::maps::draw_fill_background( dat.m, ter_t_open_air.id() );
     for( int y = 0; y < span; ++y ) {
         for( int x = 0; x < span; ++x ) {
             const point tile( x, y );
@@ -535,11 +538,11 @@ bool draw_wide_bridge( mapgendata &dat )
     const bool near_shore = dry_ground && type == oter_type_bridgehead_ground &&
                             shoreline_water_tiles( dat.m.world(), dat.pos().xy(), shore_kinds );
     if( dat.zlevel() == 1 ) {
-        dat.m.draw_fill_background( ter_t_open_air.id() );
+        ccb::domains::maps::draw_fill_background( dat.m, ter_t_open_air.id() );
     } else if( !dry_ground ) {
         draw_bridge_water( dat );
     } else {
-        dat.m.draw_fill_background( ter_t_grass.id() );
+        ccb::domains::maps::draw_fill_background( dat.m, ter_t_grass.id() );
     }
     for( int y = 0; y < road_span; ++y ) {
         for( int x = 0; x < road_span; ++x ) {

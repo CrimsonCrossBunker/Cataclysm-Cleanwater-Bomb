@@ -38,16 +38,16 @@ struct grading_context {
     bool divided = false;
     bool airfield = false;
     int pad_height = 0;
-    point median_offset;
-    std::vector<point> arms;
-    std::optional<point_abs_ms> special_center;
+    point median_offset{};
+    std::vector<point> arms{};
+    std::optional<point_abs_ms> special_center{};
     bool checked_special = false;
     std::array<bool, grid_area> covered{};
     std::array<bool, grid_area> is_terrace{};
     std::array<bool, grid_area> is_lot_leveled{};
     std::array<double, grid_area> terrace_height_m{};
     std::array<int, grid_area> comp_id{};
-    std::vector<double> comp_height_m;
+    std::vector<double> comp_height_m{};
 
     bool is_transport( point p ) const;
     double exact_tile_elevation( double lx, double ly ) const;

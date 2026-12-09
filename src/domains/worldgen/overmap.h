@@ -321,7 +321,9 @@ class overmap
         // Records the locations where a given overmap special was placed, which
         // can be used after placement to lookup whether a given location was created
         // as part of a special.
+    public:
         std::unordered_map<tripoint_om_omt, overmap_special_id> overmap_special_placements;
+    private:
         // Records location where mongroups are not allowed to spawn during worldgen.
         // Reconstructed on load, so need not be serialized.
         std::unordered_set<tripoint_om_omt> safe_at_worldgen; // NOLINT(cata-serialize)
@@ -398,7 +400,9 @@ class overmap
                                    const std::string &bridgehead_ground,
                                    const std::string &bridgehead_ramp );
 
+    public:
         const city &get_nearest_city( const tripoint_om_omt &p ) const;
+    private:
         const city &get_invalid_city() const;
 
         void signal_hordes( const tripoint_abs_ms &p, int sig_power );
@@ -419,8 +423,10 @@ class overmap
         * places an individual river; see place_rivers()
         * @param temp_node precalculated points for river; should NOT be stored in overmap
         */
+    public:
         void place_river( const std::vector<const overmap *> &neighbor_overmaps,
                           const overmap_river_node &initial_points, int river_scale = 1.0, bool major_river = false );
+    private:
         void place_forests();
 #include "domains/worldgen/overmap_hdr_gen_members.h" // IWYU pragma: export
     public:

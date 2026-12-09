@@ -1415,15 +1415,6 @@ ccb.runtime.handler("eoc_glob:HYDRATING_GOUT_SYMPTOMS", function(_)
     local t = math.max(1, math.floor((function() local a, b = math.floor(45), math.floor(75); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)()))
     ccb.tasks.after(t, "eoc_glob:HYDRATING_GOUT_SYMPTOMS", {})
 end)
-ccb.runtime.handler("eoc_glob:EOC_LIEUTENANT_SHADOW_WITHDRAWS_FOR_NOW", function(_)
-    local dk = "eoc_deact:EOC_LIEUTENANT_SHADOW_WITHDRAWS_FOR_NOW"
-    local dr = services.variables.get_global(dk)
-    if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
-    local ctx = H.ctx_new(services.characters.avatar(), nil, {})
-    H.run_eoc("EOC_LIEUTENANT_SHADOW_WITHDRAWS_FOR_NOW", ctx)
-    local t = math.max(1, math.floor(1))
-    ccb.tasks.after(t, "eoc_glob:EOC_LIEUTENANT_SHADOW_WITHDRAWS_FOR_NOW", {})
-end)
 ccb.runtime.handler("eoc_glob:EOC_ACTIVATE_ANATHEMA", function(_)
     local dk = "eoc_deact:EOC_ACTIVATE_ANATHEMA"
     local dr = services.variables.get_global(dk)
@@ -1526,10 +1517,6 @@ ccb.runtime.handler("eoc_glob:_init_all", function(_)
     if not ccb.state.world.get("eoc_glob_started:HYDRATING_GOUT_SYMPTOMS") then
         ccb.state.world.set("eoc_glob_started:HYDRATING_GOUT_SYMPTOMS", true)
         ccb.tasks.after(1, "eoc_glob:HYDRATING_GOUT_SYMPTOMS", {})
-    end
-    if not ccb.state.world.get("eoc_glob_started:EOC_LIEUTENANT_SHADOW_WITHDRAWS_FOR_NOW") then
-        ccb.state.world.set("eoc_glob_started:EOC_LIEUTENANT_SHADOW_WITHDRAWS_FOR_NOW", true)
-        ccb.tasks.after(1, "eoc_glob:EOC_LIEUTENANT_SHADOW_WITHDRAWS_FOR_NOW", {})
     end
     if not ccb.state.world.get("eoc_glob_started:EOC_ACTIVATE_ANATHEMA") then
         ccb.state.world.set("eoc_glob_started:EOC_ACTIVATE_ANATHEMA", true)

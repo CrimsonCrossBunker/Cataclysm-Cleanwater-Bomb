@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "avatar.h"
+#include "domains/character/char_combat_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/character/character_attire.h"

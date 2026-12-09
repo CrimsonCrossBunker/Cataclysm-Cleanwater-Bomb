@@ -41,12 +41,6 @@ namespace
 std::atomic<std::uint64_t> next_geometry_identity_counter{ 1 };
 } // namespace
 
-struct uniform_empty_buffers {
-    cata::colony<item> items;
-    field fld;
-};
-
-
 void maptile_soa::swap_soa_tile( const point_sm_ms &p1, const point_sm_ms &p2 )
 {
     std::swap( ter[p1.x()][p1.y()], ter[p2.x()][p2.y()] );
@@ -70,22 +64,6 @@ std::uint64_t submap::next_geometry_identity() noexcept
         }
     }
     return 0;
-}
-
-cata::colony<item> &submap::ensure_uniform_fallback_items()
-{
-    if( !uniform_fallback_ ) {
-        uniform_fallback_ = std::make_unique<uniform_empty_buffers>();
-    }
-    return uniform_fallback_->items;
-}
-
-field &submap::ensure_uniform_fallback_field()
-{
-    if( !uniform_fallback_ ) {
-        uniform_fallback_ = std::make_unique<uniform_empty_buffers>();
-    }
-    return uniform_fallback_->fld;
 }
 
 submap::submap( submap && ) noexcept( map_is_noexcept ) = default;

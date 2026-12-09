@@ -31,6 +31,7 @@
 #include "legacy_frontends/legacy_world_globals.h"
 #include "legacy_frontends/menus/ui_manager.h"
 #include "legacy_frontends/output.h"
+#include "legacy_frontends/output_ui.h"
 
 #if defined(TILES)
     #include "legacy_frontends/sdl/sdltiles.h"

@@ -166,7 +166,7 @@ bool map::sees( const tripoint_bub_ms &F, const tripoint_bub_ms &T, const int ra
 
 // TODO: Change this to a hash function on the map implementation. This will also allow us to
 // account for the complete lack of entropy in the top 16 bits.
-point ccb::domains::maps::sees_cache_key( const map &/*map_self*/, const tripoint_bub_ms &from, const tripoint_bub_ms &to )
+point ccb::domains::maps::sees_cache_key( const map &map_self, const tripoint_bub_ms &from, const tripoint_bub_ms &to )
 {
     // Canonicalize the order of the tripoints so the cache is reflexive.
     const tripoint_bub_ms &min = from < to ? from : to;

@@ -304,8 +304,8 @@ std::pair<size_t, std::string> basecamp::farm_action( const point_rel_omt &dir, 
 }
 
 static std::optional<drop_locations> select_farm_plant_seeds(
-    const ccb::sim::WorldRuntime *const wr, map &here,
-    const std::vector<tripoint_abs_ms> &storage_tiles, time_duration &work )
+    ccb::sim::WorldRuntime *const wr, map &here,
+    const std::unordered_set<tripoint_abs_ms> &storage_tiles, time_duration &work )
 {
     std::vector<item_location> candidates;
     std::unordered_set<const item *> seen;

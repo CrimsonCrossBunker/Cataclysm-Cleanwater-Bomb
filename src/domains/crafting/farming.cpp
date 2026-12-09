@@ -103,7 +103,7 @@ bool plant_relay_corn( Character &who, map &here, const tripoint_bub_ms &tile,
         return false;
     }
     item corn = seeds.front();
-    corn.set_age( 0_turns );
+    ccb::domains::items::set_age( corn, 0_turns, calendar::now( here.world() ) );
     corn.set_flag( json_flag_HIDDEN_ITEM );
     corn.set_var( "crop_relay_waiting", true );
     corn.set_var( "crop_relay_start_water_mm", wheat->get_var( "crop_soil_moisture_mm", 0.0 ) );
@@ -152,7 +152,7 @@ item_location stage_maple_item( map &here, item_location source,
             &placed );
 }
 
-bool validate_maple_tree_work( Character &who, map &here, const tripoint_bub_ms &tile,
+bool validate_maple_tree_work( Character &who, map &here, const tripoint_bub_ms &,
                              const farming_command &command, const maple_tree_items &installed,
                              const item_location &tap, const item_location &container )
 {

@@ -423,8 +423,6 @@ const std::unordered_map<std::string, regional_loot_table> &regional_loot_tables
     return tables;
 }
 
-namespace
-{
 struct regional_loot_registry {
     ccb::sim::OpaqueMutex mutex;
     std::unordered_map<std::uint64_t, const regional_loot_table *> by_thread;
@@ -688,9 +686,25 @@ const std::vector<feature> &atlas_lakes()
 {
     return get_atlas().lakes;
 }
+std::size_t atlas_lake_count()
+{
+    return get_atlas().lakes.size();
+}
+const feature &atlas_lake_at( std::size_t index )
+{
+    return get_atlas().lakes[index];
+}
 const std::vector<feature> &atlas_rivers()
 {
     return get_atlas().rivers;
+}
+std::size_t atlas_river_count()
+{
+    return get_atlas().rivers.size();
+}
+const feature &atlas_river_at( std::size_t index )
+{
+    return get_atlas().rivers[index];
 }
 const std::vector<std::vector<point>> &feature_paths( const feature &f )
 {

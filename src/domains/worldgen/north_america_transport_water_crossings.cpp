@@ -196,7 +196,7 @@ wide_route mapped_route_from_segment( const road_segment &road )
                        road.lanes, road.lanes >= 4, road.lanes < 4 ? 8 : 0 };
 }
 
-oriented_mapped_segment make_oriented_mapped_segment( std::size_t seg_id, const road_segment &road )
+static oriented_mapped_segment make_oriented_mapped_segment( std::size_t seg_id, const road_segment &road )
 {
     oriented_mapped_segment os;
     os.seg_id = seg_id;
@@ -260,7 +260,7 @@ bool bridge_portal_junction_blocked( const std::vector<bridge_cross_junction> &c
     return false;
 }
 
-bool bridge_portal_clear( const wide_bridge_span &span,
+static bool bridge_portal_clear( const wide_bridge_span &span,
                           const std::vector<bridge_cross_junction> &cross_juncs,
                           double half_width, double along, bool low_end, bool include_local,
                           const wet_fn_t &wet )
@@ -276,7 +276,7 @@ bool bridge_portal_clear( const wide_bridge_span &span,
     return !bridge_portal_junction_blocked( cross_juncs, along, low_end, include_local );
 }
 
-double bridge_min_safe_run( const ccb::sim::WorldRuntime *const world,
+static double bridge_min_safe_run( const ccb::sim::WorldRuntime *const world,
                             const wide_bridge_span &span, double portal )
 {
     constexpr double max_delayed_approach_grade = 0.25;
@@ -285,7 +285,7 @@ double bridge_min_safe_run( const ccb::sim::WorldRuntime *const world,
     return std::max<double>( road_span, 1.5 * rise / max_delayed_approach_grade );
 }
 
-bool bridge_crowds_major( const ccb::sim::WorldRuntime *const world, const wide_bridge_span &span,
+static bool bridge_crowds_major( const ccb::sim::WorldRuntime *const world, const wide_bridge_span &span,
                           const std::vector<bridge_cross_junction> &cross_juncs,
                           double portal, bool low_end )
 {
@@ -394,7 +394,7 @@ void add_unique_bridge_span( std::vector<wide_bridge_span> &result, wide_bridge_
     }
 }
 
-bool bridge_span_overlaps_window( const wide_bridge_span &span, point ms_min, point ms_max )
+[[maybe_unused]] static bool bridge_span_overlaps_window( const wide_bridge_span &span, point ms_min, point ms_max )
 {
     const double ext_lo = span.low - ( span.has_low_ramp ? span.low_approach : 0.0 );
     const double ext_hi = span.high + ( span.has_high_ramp ? span.high_approach : 0.0 );

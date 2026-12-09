@@ -117,14 +117,13 @@ return function(E, H)
     return true
     end
     COND["DEFENSE_MODE_WAVE_SPECIAL_DECIDER"] = function(ctx)
-        return (((H.global_var_num("special_waves_allowed") == 0) and ((H.global_var_num("wave_number") == 5) or (H.global_var_num("wave_number") == 15) or (H.global_var_num("wave_number") == 30) or (H.global_var_num("wave_number") == 50)))) == true
+        return (((H.global_var_num("special_waves_allowed") == 0) and ((H.global_var_num("wave_number") == 5) or (H.global_var_num("wave_number") == 15) or (H.global_var_num("wave_number") == 30)))) == true
     end
     EOC["DEFENSE_MODE_WAVE_SPECIAL_DECIDER"] = function(ctx)
-    if (((H.global_var_num("special_waves_allowed") == 0) and ((H.global_var_num("wave_number") == 5) or (H.global_var_num("wave_number") == 15) or (H.global_var_num("wave_number") == 30) or (H.global_var_num("wave_number") == 50)))) then
+    if (((H.global_var_num("special_waves_allowed") == 0) and ((H.global_var_num("wave_number") == 5) or (H.global_var_num("wave_number") == 15) or (H.global_var_num("wave_number") == 30)))) then
         H.run_eoc("DEFENSE_MODE_WAVE_SPECIAL_FERALS", ctx, nil, nil, nil)
         H.run_eoc("DEFENSE_MODE_WAVE_SPECIAL_RATKIN", ctx, nil, nil, nil)
         H.run_eoc("DEFENSE_MODE_WAVE_SPECIAL_MILITARY", ctx, nil, nil, nil)
-        H.run_eoc("DEFENSE_MODE_WAVE_SPECIAL_SHADOW", ctx, nil, nil, nil)
         return true
     else
         H.run_eoc("DEFENSE_MODE_WAVE_SPAWN_FALLBACK", ctx, nil, nil, nil)
@@ -267,18 +266,6 @@ return function(E, H)
         do local _cs = H.creature_snap(H.u(ctx)); local _mg = H.safe_id('monster_group', "GROUP_MIL_HELIPAD"); if _cs and _mg then local _sr = services.spawns.population(_mg, _cs.position, { count = math.floor((H._jm_wave_spawn_number(ctx) * 3)), min_radius = math.floor(20), max_radius = math.floor(40), outdoor_only = true }); 
         end end
         ccb.presentation.notice(ctx:expand_text(services.translate("You hear crazed, half-pronounced orders screamed from afar.  The tamping of boots and off-beat shouts of two-three-four sound like the signs of an approaching army, but all the footfall is out of tune.")))
-        return true
-    end
-    return false
-    end
-    COND["DEFENSE_MODE_WAVE_SPECIAL_SHADOW"] = function(ctx)
-        return ((H.global_var_num("wave_number") == 50)) == true
-    end
-    EOC["DEFENSE_MODE_WAVE_SPECIAL_SHADOW"] = function(ctx)
-    if ((H.global_var_num("wave_number") == 50)) then
-        do local _cs = H.creature_snap(H.u(ctx)); local _mg = H.safe_id('monster', "mon_boss_shadow") or H.safe_id('monster_group', "mon_boss_shadow"); if _cs and _mg then local _sr = services.spawns.population(_mg, _cs.position, { count = math.floor(1), min_radius = math.floor(20), max_radius = math.floor(40), outdoor_only = true }); 
-        end end
-        ccb.presentation.notice(ctx:expand_text(services.translate("Your vision flickers with black, blob-like creatures for a moment.  An intense feeling of paranoia washes over you, as if the world itself is now out to kill you, the night itself reaching for your mind to rip it apart.  Somethings wicked comes this way, and it wants you dead.")))
         return true
     end
     return false

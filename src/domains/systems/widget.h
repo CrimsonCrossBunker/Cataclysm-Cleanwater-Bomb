@@ -292,6 +292,7 @@ class widget
         friend class cata::lua_platform::character_content_transaction;
         friend struct mod_tracker;
 
+    public:
         struct label_layout_override {
             int label_width = -1;
             int separator_width = -1;
@@ -311,6 +312,7 @@ class widget
                 return hud_layout != nullptr;
             }
         };
+    private:
 
         struct child_list_edit {
             std::string source;
@@ -334,6 +336,7 @@ class widget
         int contextual_label_width( std::set<std::string> &visited,
                                     const label_layout_override &label_override,
                                     const std::string &node_path ) const;
+    public:
         std::string layout_internal( const Character &ava, unsigned int max_width,
                                      int label_width, bool skip_pad,
                                      const label_layout_override &label_override,

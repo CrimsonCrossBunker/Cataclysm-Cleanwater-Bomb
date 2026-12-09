@@ -63,7 +63,7 @@ std::unique_ptr<ccb::sim::session::ISessionDomainOps> create_session_domain_ops(
 
 unsigned int get_seed( const ccb::sim::WorldRuntime &wr );
 void set_seed( ccb::sim::WorldRuntime &wr, unsigned int s );
-dimension_id get_dimension_prefix( ccb::sim::WorldRuntime &wr );
+dimension_id get_dimension_prefix( const ccb::sim::WorldRuntime &wr );
 void set_npcs_dirty( ccb::sim::WorldRuntime &wr );
 void set_critter_died( ccb::sim::WorldRuntime &wr );
 

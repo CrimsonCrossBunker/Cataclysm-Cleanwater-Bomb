@@ -430,7 +430,6 @@ class overmapbuffer
         void signal_nemesis( const tripoint_abs_sm &p, character_id who );
 #include "domains/systems/overmapbuffer_hdr_members.h" // IWYU pragma: export
 
-    private:
         /**
          * Common function used by the find_closest/all/random to determine if the location is
          * findable based on the specified criteria.
@@ -438,6 +437,8 @@ class overmapbuffer
          * see omt_find_params for definitions of the terms
          */
         bool is_findable_location( const tripoint_abs_omt &location, const omt_find_params &params );
+
+    private:
 
         std::unordered_map< point_abs_om, std::unique_ptr< overmap > > overmaps;
 

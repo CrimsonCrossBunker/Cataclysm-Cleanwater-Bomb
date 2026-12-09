@@ -96,6 +96,13 @@ struct target_ui_curses_state {
     catacurses::window w_target;
 };
 
+int print_aim( const target_ui &ui, const Character &you, const catacurses::window &w,
+               int line_number, const input_context &ctxt, const item &weapon,
+               const tripoint_bub_ms &pos, const item_location &load_loc );
+void draw_throw_aim( const target_ui &ui, const Character &you, const catacurses::window &w,
+                     int &text_y, const input_context &ctxt, const item &weapon,
+                     const tripoint_bub_ms &target_pos, bool is_blind_throw );
+
 } // namespace ccb::internal::combat_split
 
 #endif // CATA_SRC_LEGACY_FRONTENDS_MENUS_RANGED_TARGET_UI_INTERNAL_H

@@ -264,9 +264,14 @@ static int print_ranged_chance( const catacurses::window &w, int line_number,
     }
 }
 
-static int print_aim( const target_ui &ui, const Character &you, const catacurses::window &w,
-                      int line_number, const input_context &ctxt, const item &weapon,
-                      const tripoint_bub_ms &pos, const item_location &load_loc )
+} // namespace
+
+namespace ccb::internal::combat_split
+{
+
+int print_aim( const target_ui &ui, const Character &you, const catacurses::window &w,
+               int line_number, const input_context &ctxt, const item &weapon,
+               const tripoint_bub_ms &pos, const item_location &load_loc )
 {
     const std::vector<aim_type_prediction> aim_chances =
         ccb::internal::combat_split::calculate_gun_aim_chances( ui, you, ctxt, weapon, pos, load_loc );
@@ -274,9 +279,9 @@ static int print_aim( const target_ui &ui, const Character &you, const catacurse
     return print_ranged_chance( w, line_number, aim_chances, time, target_ui::TargetMode::Fire );
 }
 
-static void draw_throw_aim( const target_ui &ui, const Character &you, const catacurses::window &w,
-                            int &text_y, const input_context &ctxt, const item &weapon,
-                            const tripoint_bub_ms &target_pos, bool is_blind_throw )
+void draw_throw_aim( const target_ui &ui, const Character &you, const catacurses::window &w,
+                     int &text_y, const input_context &ctxt, const item &weapon,
+                     const tripoint_bub_ms &target_pos, bool is_blind_throw )
 {
     const target_ui::TargetMode throwing_target_mode = is_blind_throw ?
         target_ui::TargetMode::ThrowBlind :
@@ -287,11 +292,6 @@ static void draw_throw_aim( const target_ui &ui, const Character &you, const cat
     text_y = print_ranged_chance( w, text_y, aim_chances, 0, throwing_target_mode,
                                   ui.sling_moves > 0 );
 }
-
-} // namespace
-
-namespace ccb::internal::combat_split
-{
 
 void target_ui::panel_sweep_selection( int text_y )
 {

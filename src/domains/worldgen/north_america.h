@@ -100,7 +100,11 @@ namespace detail
 {
 struct feature;
 const std::vector<feature> &atlas_lakes();
+std::size_t atlas_lake_count();
+const feature &atlas_lake_at( std::size_t index );
 const std::vector<feature> &atlas_rivers();
+std::size_t atlas_river_count();
+const feature &atlas_river_at( std::size_t index );
 const std::vector<std::vector<point>> &feature_paths( const feature &f );
 const std::vector<std::pair<point, point>> *feature_band_edges( const feature &f, int band );
 std::pair<point, point> feature_bounds( const feature &f );

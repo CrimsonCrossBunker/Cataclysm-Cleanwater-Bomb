@@ -90,6 +90,7 @@ static const itype_id itype_battery( "battery" );
 static const itype_id itype_soldering_iron( "soldering_iron" );
 static const itype_id itype_welder( "welder" );
 static const quality_id qual_WELD( "WELD" );
+static const zone_type_id zone_type_FARM_PLOT( "FARM_PLOT" );
 static const requirement_id requirement_data_mining_standard( "mining_standard" );
 static const requirement_id requirement_data_mopping_standard( "mopping_standard" );
 static const requirement_id requirement_data_multi_butcher( "multi_butcher" );

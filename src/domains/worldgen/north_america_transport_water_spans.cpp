@@ -199,7 +199,7 @@ void compute_local_approach( const ccb::sim::WorldRuntime *const world, wide_bri
     }
 }
 
-void collect_arterial_axis_paths( const place &city, const street_layout &layout,
+void collect_arterial_axis_paths( const place &city, const street_layout &/*layout*/,
                                   const street_axis &axis, bool vertical, point_abs_omt origin,
                                   int side, const std::vector<road_cell> &roads,
                                   std::vector<crossing_path> &paths )
@@ -337,7 +337,7 @@ std::vector<point> build_path_samples( const crossing_path &path, const highway_
 }
 
 void build_span_for_wet_interval( const ccb::sim::WorldRuntime *const world,
-                                  const crossing_path &path, const highway_stroke &stroke,
+                                  const crossing_path &path, const highway_stroke &/*stroke*/,
                                   double half_width, double dir_east, double dir_south,
                                   point a, point b, const std::set<std::size_t> &path_junctions,
                                   const highway_route_index &junctions,

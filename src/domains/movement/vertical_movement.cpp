@@ -38,6 +38,7 @@
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
 #include "domains/movement/movement_system.h"
+#include "domains/movement/walking.h"
 #include "domains/worldgen/north_america_elevation.h"
 
 #include "domains/movement/vertical_movement_split_internal.h"
@@ -456,7 +457,7 @@ std::optional<tripoint_bub_ms> slope_climb_landing( const Character &who, const 
         return std::nullopt;
     }
     const auto weapon = who.get_wielded_item();
-    if( weapon && weapon->is_two_handed( who ) ) {
+    if( weapon && ccb::domains::items::is_two_handed( *weapon, who ) ) {
         return std::nullopt;
     }
     // Standing reach includes the arm above shoulder height. Character height is in cm.
@@ -467,7 +468,8 @@ std::optional<tripoint_bub_ms> slope_climb_landing( const Character &who, const 
         who.world() != nullptr ? who.world()->creatures() : nullptr;
     for( const tripoint_bub_ms &p : here.points_in_radius( pos, 1 ) ) {
         if( !north_america::sheer_slope( here, pos, p ) || !here.is_outside( p ) ||
-            !here.passable( p ) || !here.has_floor_or_support( p ) || here.veh_at( p ) ||
+            !here.passable( p ) || !ccb::domains::maps::has_floor_or_support( here, p ) ||
+            here.veh_at( p ) ||
             ( creatures != nullptr && creatures->creature_at( p ) != nullptr ) ) {
             continue;
         }

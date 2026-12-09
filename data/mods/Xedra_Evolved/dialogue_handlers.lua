@@ -223,15 +223,15 @@ ccb.runtime.handler("dlg_p_xedra_evolved_c4ea3cbe252c", function(ctx)
 end)
 
 ccb.runtime.handler("dlg_p_xedra_evolved_7ca7adc11f7e", function(ctx)
-    return (H.global_var_num("Boann_Quests_Completed") < 10)
+    return (H.global_var_num("Boann_Quests_Completed") < 9)
 end)
 
 ccb.runtime.handler("dlg_p_xedra_evolved_04093a51dc35", function(ctx)
-    return (H.global_var_num("Boann_Quests_Completed") >= 10)
+    return (H.global_var_num("Boann_Quests_Completed") >= 9)
 end)
 
 ccb.runtime.handler("dlg_p_xedra_evolved_4df51e8438f5", function(ctx)
-    return (H.global_var_num("Boann_Quests_Accepted") == 10)
+    return (H.global_var_num("Boann_Quests_Accepted") == 9)
 end)
 
 ccb.runtime.handler("dlg_p_xedra_evolved_1e8a51a49649", function(ctx)
@@ -248,10 +248,6 @@ end)
 
 ccb.runtime.handler("dlg_p_xedra_evolved_b71db82a456b", function(ctx)
     return ((not (H.char_has_mission(H.u(ctx), "MISSION_KILL_TITAN_BEETLE_FOR_BOANN"))) and (H.global_var_num("Boann_Quests_Completed") >= 6) and (not (((("yes") == (H.var_str("actor", H.u(ctx), ctx, "completed_boann_kill_titan_beetle", "")))))))
-end)
-
-ccb.runtime.handler("dlg_p_xedra_evolved_1f936a76f1ea", function(ctx)
-    return ((not (H.char_has_mission(H.u(ctx), "MISSION_GET_SHADOW_SINGULARITY_PIECE_FOR_BOANN"))) and (H.global_var_num("Boann_Quests_Completed") >= 6) and (not (((("yes") == (H.var_str("actor", H.u(ctx), ctx, "completed_boann_bring_shadow_piece", "")))))))
 end)
 
 ccb.runtime.handler("dlg_p_xedra_evolved_637cfb78c98b", function(ctx)
@@ -829,12 +825,6 @@ end)
 
 ccb.runtime.handler("dlg_a_xedra_evolved_6d66d884babf", function(ctx)
     H.receive_item(H.u(ctx), "väinämöinens_kantele", 1, nil)
-    H.set_var("global", nil, ctx, "Boann_Quests_Completed", (H.global_var_num("Boann_Quests_Completed")) + 1)
-end)
-
-ccb.runtime.handler("dlg_a_xedra_evolved_f5ff0d9bcf33", function(ctx)
-    H.consume_item(H.u(ctx), "shadow_singularity_piece", 1, 0)
-    H.receive_item(H.u(ctx), "boann_banner", 1, nil)
     H.set_var("global", nil, ctx, "Boann_Quests_Completed", (H.global_var_num("Boann_Quests_Completed")) + 1)
 end)
 

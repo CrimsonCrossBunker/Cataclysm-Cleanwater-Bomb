@@ -153,12 +153,6 @@ ccb.runtime.handler("eoc_ev:character_gains_effect", function(payload)
     H.run_eoc("EOC_boomer_bile_affliction", ctx)
 end)
 ccb.runtime.on("game:character_gains_effect", "eoc_ev:character_gains_effect")
-ccb.runtime.handler("eoc_ev:character_kills_monster", function(payload)
-    local u, npc, vars = H.resolve_event_actors(payload)
-    local ctx = H.ctx_new(u, npc, vars, { event = payload })
-    H.run_eoc("EOC_SINGULARITY_RECLAIMER_CHECK_KILL_AMOUNT", ctx)
-end)
-ccb.runtime.on("game:character_kills_monster", "eoc_ev:character_kills_monster")
 ccb.runtime.handler("eoc_ev:character_loses_effect", function(payload)
     local u, npc, vars = H.resolve_event_actors(payload)
     local ctx = H.ctx_new(u, npc, vars, { event = payload })
@@ -207,7 +201,6 @@ ccb.runtime.handler("eoc_ev:game_start", function(payload)
     local ctx = H.ctx_new(u, npc, vars, { event = payload })
     H.run_eoc("EOC_START_SCARLET_STORM", ctx)
     H.run_eoc("EOC_START_BALTHAZAR_COUNTERS", ctx)
-    H.run_eoc("EOC_SINGULARITY_RECLAIMER_SETUP", ctx)
 end)
 ccb.runtime.on("game:game_start", "eoc_ev:game_start")
 ccb.runtime.handler("eoc_ev:loses_mutation", function(payload)
@@ -1766,72 +1759,6 @@ ccb.runtime.handler("eoc_glob:EOC_reroll_bar_mercs", function(_)
     local t = math.max(1, math.floor(43200))
     ccb.tasks.after(t, "eoc_glob:EOC_reroll_bar_mercs", {})
 end)
-ccb.runtime.handler("eoc_glob:EOC_LIEUTENANT_ACTIVATE_SHADOW", function(_)
-    local dk = "eoc_deact:EOC_LIEUTENANT_ACTIVATE_SHADOW"
-    local dr = services.variables.get_global(dk)
-    if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
-    local ctx = H.ctx_new(services.characters.avatar(), nil, {})
-    if ((H.global_var_num("Lieutenants_active") >= 1)) then services.variables.set_global(dk, 1); return end
-    H.run_eoc("EOC_LIEUTENANT_ACTIVATE_SHADOW", ctx)
-    local t = math.max(1, math.floor(1))
-    ccb.tasks.after(t, "eoc_glob:EOC_LIEUTENANT_ACTIVATE_SHADOW", {})
-end)
-ccb.runtime.handler("eoc_glob:EOC_LIEUTENANT_SPAWN_SHADOW", function(_)
-    local dk = "eoc_deact:EOC_LIEUTENANT_SPAWN_SHADOW"
-    local dr = services.variables.get_global(dk)
-    if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
-    local ctx = H.ctx_new(services.characters.avatar(), nil, {})
-    H.run_eoc("EOC_LIEUTENANT_SPAWN_SHADOW", ctx)
-    local t = math.max(1, math.floor((function() local a, b = math.floor(900), math.floor(32400); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)()))
-    ccb.tasks.after(t, "eoc_glob:EOC_LIEUTENANT_SPAWN_SHADOW", {})
-end)
-ccb.runtime.handler("eoc_glob:EOC_LIEUTENANT_SHADOW_WITHDRAWS_FOR_NOW", function(_)
-    local dk = "eoc_deact:EOC_LIEUTENANT_SHADOW_WITHDRAWS_FOR_NOW"
-    local dr = services.variables.get_global(dk)
-    if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
-    local ctx = H.ctx_new(services.characters.avatar(), nil, {})
-    H.run_eoc("EOC_LIEUTENANT_SHADOW_WITHDRAWS_FOR_NOW", ctx)
-    local t = math.max(1, math.floor(1))
-    ccb.tasks.after(t, "eoc_glob:EOC_LIEUTENANT_SHADOW_WITHDRAWS_FOR_NOW", {})
-end)
-ccb.runtime.handler("eoc_glob:EOC_LIEUTENANT_SHADOW_CHECK_POS", function(_)
-    local dk = "eoc_deact:EOC_LIEUTENANT_SHADOW_CHECK_POS"
-    local dr = services.variables.get_global(dk)
-    if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
-    local ctx = H.ctx_new(services.characters.avatar(), nil, {})
-    H.run_eoc("EOC_LIEUTENANT_SHADOW_CHECK_POS", ctx)
-    local t = math.max(1, math.floor(1))
-    ccb.tasks.after(t, "eoc_glob:EOC_LIEUTENANT_SHADOW_CHECK_POS", {})
-end)
-ccb.runtime.handler("eoc_glob:EOC_RECLAIMER_WITHDRAWS_FOR_NOW", function(_)
-    local dk = "eoc_deact:EOC_RECLAIMER_WITHDRAWS_FOR_NOW"
-    local dr = services.variables.get_global(dk)
-    if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
-    local ctx = H.ctx_new(services.characters.avatar(), nil, {})
-    H.run_eoc("EOC_RECLAIMER_WITHDRAWS_FOR_NOW", ctx)
-    local t = math.max(1, math.floor(1))
-    ccb.tasks.after(t, "eoc_glob:EOC_RECLAIMER_WITHDRAWS_FOR_NOW", {})
-end)
-ccb.runtime.handler("eoc_glob:EOC_SINGULARITY_RECLAIMER_LOWER_KILL_AMOUNT", function(_)
-    local dk = "eoc_deact:EOC_SINGULARITY_RECLAIMER_LOWER_KILL_AMOUNT"
-    local dr = services.variables.get_global(dk)
-    if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
-    local ctx = H.ctx_new(services.characters.avatar(), nil, {})
-    if ((H.global_var_num("reclaimer_can_appear") == 0)) then services.variables.set_global(dk, 1); return end
-    H.run_eoc("EOC_SINGULARITY_RECLAIMER_LOWER_KILL_AMOUNT", ctx)
-    local t = math.max(1, math.floor((function() local a, b = math.floor(50), math.floor(70); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)()))
-    ccb.tasks.after(t, "eoc_glob:EOC_SINGULARITY_RECLAIMER_LOWER_KILL_AMOUNT", {})
-end)
-ccb.runtime.handler("eoc_glob:EOC_SINGULARITY_RECLAIMER_RESET_SPAWN", function(_)
-    local dk = "eoc_deact:EOC_SINGULARITY_RECLAIMER_RESET_SPAWN"
-    local dr = services.variables.get_global(dk)
-    if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
-    local ctx = H.ctx_new(services.characters.avatar(), nil, {})
-    if ((H.global_var_num("reclaimer_can_appear") == 0)) then services.variables.set_global(dk, 1); return end
-    H.run_eoc("EOC_SINGULARITY_RECLAIMER_RESET_SPAWN", ctx)
-    local t = math.max(1, math.floor(604800))
-    ccb.tasks.after(t, "eoc_glob:EOC_SINGULARITY_RECLAIMER_RESET_SPAWN", {})
-end)
 ccb.runtime.handler("eoc_glob:EOC_ROBOFAC_SCIENTIST_GARAGE_ADVANCE_EXODII_CBM_KNOWLEDGE", function(_)
     local dk = "eoc_deact:EOC_ROBOFAC_SCIENTIST_GARAGE_ADVANCE_EXODII_CBM_KNOWLEDGE"
     local dr = services.variables.get_global(dk)
@@ -1985,34 +1912,6 @@ ccb.runtime.handler("eoc_glob:_init_all", function(_)
     if not ccb.state.world.get("eoc_glob_started:EOC_reroll_bar_mercs") then
         ccb.state.world.set("eoc_glob_started:EOC_reroll_bar_mercs", true)
         ccb.tasks.after(1, "eoc_glob:EOC_reroll_bar_mercs", {})
-    end
-    if not ccb.state.world.get("eoc_glob_started:EOC_LIEUTENANT_ACTIVATE_SHADOW") then
-        ccb.state.world.set("eoc_glob_started:EOC_LIEUTENANT_ACTIVATE_SHADOW", true)
-        ccb.tasks.after(1, "eoc_glob:EOC_LIEUTENANT_ACTIVATE_SHADOW", {})
-    end
-    if not ccb.state.world.get("eoc_glob_started:EOC_LIEUTENANT_SPAWN_SHADOW") then
-        ccb.state.world.set("eoc_glob_started:EOC_LIEUTENANT_SPAWN_SHADOW", true)
-        ccb.tasks.after(1, "eoc_glob:EOC_LIEUTENANT_SPAWN_SHADOW", {})
-    end
-    if not ccb.state.world.get("eoc_glob_started:EOC_LIEUTENANT_SHADOW_WITHDRAWS_FOR_NOW") then
-        ccb.state.world.set("eoc_glob_started:EOC_LIEUTENANT_SHADOW_WITHDRAWS_FOR_NOW", true)
-        ccb.tasks.after(1, "eoc_glob:EOC_LIEUTENANT_SHADOW_WITHDRAWS_FOR_NOW", {})
-    end
-    if not ccb.state.world.get("eoc_glob_started:EOC_LIEUTENANT_SHADOW_CHECK_POS") then
-        ccb.state.world.set("eoc_glob_started:EOC_LIEUTENANT_SHADOW_CHECK_POS", true)
-        ccb.tasks.after(1, "eoc_glob:EOC_LIEUTENANT_SHADOW_CHECK_POS", {})
-    end
-    if not ccb.state.world.get("eoc_glob_started:EOC_RECLAIMER_WITHDRAWS_FOR_NOW") then
-        ccb.state.world.set("eoc_glob_started:EOC_RECLAIMER_WITHDRAWS_FOR_NOW", true)
-        ccb.tasks.after(1, "eoc_glob:EOC_RECLAIMER_WITHDRAWS_FOR_NOW", {})
-    end
-    if not ccb.state.world.get("eoc_glob_started:EOC_SINGULARITY_RECLAIMER_LOWER_KILL_AMOUNT") then
-        ccb.state.world.set("eoc_glob_started:EOC_SINGULARITY_RECLAIMER_LOWER_KILL_AMOUNT", true)
-        ccb.tasks.after(1, "eoc_glob:EOC_SINGULARITY_RECLAIMER_LOWER_KILL_AMOUNT", {})
-    end
-    if not ccb.state.world.get("eoc_glob_started:EOC_SINGULARITY_RECLAIMER_RESET_SPAWN") then
-        ccb.state.world.set("eoc_glob_started:EOC_SINGULARITY_RECLAIMER_RESET_SPAWN", true)
-        ccb.tasks.after(1, "eoc_glob:EOC_SINGULARITY_RECLAIMER_RESET_SPAWN", {})
     end
     if not ccb.state.world.get("eoc_glob_started:EOC_ROBOFAC_SCIENTIST_GARAGE_ADVANCE_EXODII_CBM_KNOWLEDGE") then
         ccb.state.world.set("eoc_glob_started:EOC_ROBOFAC_SCIENTIST_GARAGE_ADVANCE_EXODII_CBM_KNOWLEDGE", true)

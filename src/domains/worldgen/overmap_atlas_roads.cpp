@@ -85,7 +85,7 @@ om_direction::type best_shelter_rotation_at(
     const std::vector<overmap_special_locations> &footprint,
     const tripoint_om_omt &p, bool check_road_overlap, bool mapped_roads,
     bool city_streets, const point_abs_omt &base,
-    const std::unordered_set<tripoint_om_omt> &placements )
+    const std::unordered_map<tripoint_om_omt, overmap_special_id> &placements )
 {
     const auto available = [&]( om_direction::type dir ) {
         for( const overmap_special_locations &tile : footprint ) {
@@ -145,7 +145,7 @@ std::size_t collect_mapped_tile_links( const atlas_road_context &ctx,
 std::size_t collect_atlas_street_links(
     overmap &om, const atlas_road_context &ctx, const north_america::road_cell &tile,
     const tripoint_om_omt &p, std::size_t links,
-    const std::unordered_set<tripoint_om_omt> &placements,
+    const std::unordered_map<tripoint_om_omt, overmap_special_id> &placements,
     std::vector<bool> &blocked_stub )
 {
     const bool highway = ctx.on_highway( p );
@@ -252,7 +252,7 @@ bool place_atlas_bridge_or_head(
 }
 
 void prune_dangling_road_arms( const overmap &om,
-                               const std::unordered_set<tripoint_om_omt> &placements,
+                               const std::unordered_map<tripoint_om_omt, overmap_special_id> &placements,
                                std::vector<std::size_t> &placed_links,
                                std::vector<bool> &blocked_stub )
 {
@@ -300,7 +300,7 @@ void prune_dangling_road_arms( const overmap &om,
 
 bool stub_shoreline_blocked( const overmap &om, const atlas_road_context &ctx,
                              const std::vector<std::size_t> &placed_links,
-                             const std::unordered_set<tripoint_om_omt> &placements,
+                             const std::unordered_map<tripoint_om_omt, overmap_special_id> &placements,
                              const tripoint_om_omt &p_cur, om_direction::type arm )
 {
     const om_direction::type forward_dir = om_direction::opposite( arm );
@@ -340,7 +340,7 @@ bool stub_shoreline_blocked( const overmap &om, const atlas_road_context &ctx,
 }
 
 void prune_blocked_street_stubs( const overmap &om, const atlas_road_context &ctx,
-                                 const std::unordered_set<tripoint_om_omt> &placements,
+                                 const std::unordered_map<tripoint_om_omt, overmap_special_id> &placements,
                                  std::vector<std::size_t> &placed_links,
                                  std::vector<bool> &blocked_stub )
 {
@@ -406,7 +406,7 @@ void prune_blocked_street_stubs( const overmap &om, const atlas_road_context &ct
 
 void stamp_atlas_highway_cell( overmap &om, const atlas_road_context &ctx,
                                const std::vector<north_america::wide_bridge_cell> &bridges,
-                               const std::unordered_set<tripoint_om_omt> &placements,
+                               const std::unordered_map<tripoint_om_omt, overmap_special_id> &placements,
                                const tripoint_om_omt &position, unsigned char cell,
                                const north_america::wide_bridge_cell &bridge )
 {
@@ -472,7 +472,7 @@ void stamp_atlas_highway_cell( overmap &om, const atlas_road_context &ctx,
 }
 
 void stamp_wide_highways_and_services( overmap &om, const atlas_road_context &ctx,
-                                       const std::unordered_set<tripoint_om_omt> &placements )
+                                       const std::unordered_map<tripoint_om_omt, overmap_special_id> &placements )
 {
     std::vector<unsigned char> owned_footprint;
     std::vector<north_america::wide_bridge_cell> owned_bridges;

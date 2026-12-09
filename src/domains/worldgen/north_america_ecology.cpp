@@ -530,7 +530,7 @@ ter_id street_tree_at( point_abs_omt pos )
     return tree ? *tree : ter_str_id::NULL_ID().id();
 }
 
-void replace_rural_tile_vegetation( map &here, const point_bub_ms &pos,
+static void replace_rural_tile_vegetation( map &here, const point_bub_ms &pos,
                                     const std::string &terrain, bool field,
                                     bool rural_site, bool keep_eastern_harvests,
                                     bool sparse_canopy, const ter_id &groundcover,

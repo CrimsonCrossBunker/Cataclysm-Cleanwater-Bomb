@@ -11,6 +11,8 @@
 #include "domains/game/init.h"
 #include "domains/iexamine/iexamine.h"
 #include "domains/items/flag.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_reload.h"
 #include "domains/items/itype.h"
 #include "domains/map/map.h"
 #include "domains/map/map_fields_scent_ops.h"
@@ -87,6 +89,10 @@ struct crop_step_state {
     double photoperiod_factor = 1.0;
     std::array<double, 24> hourly_rain{};
 };
+} // namespace
+
+namespace ccb::internal::plant_climate_split
+{
 
 double crop_rain_for_interval( const ccb::internal::plant_climate_split::crop_day &day,
                                time_duration elapsed, time_duration duration )
@@ -192,6 +198,12 @@ double crop_photoperiod_factor( double sensitivity, double daylight_hours )
     const double shortfall = std::max( 0.0, 20.0 - daylight_hours ) / 10.0;
     return std::clamp( 1.0 - sensitivity * shortfall * shortfall, 0.0, 1.0 );
 }
+
+} // namespace ccb::internal::plant_climate_split
+
+namespace
+{
+using namespace ccb::internal::plant_climate_split;
 
 double ensure_seed_photoperiod( const map &here, const tripoint_bub_ms &p, item &seed,
                                 const crop_climate_profile &climate )
@@ -424,7 +436,7 @@ void reset_repaired_crop_vars( map &here, const tripoint_bub_ms &p, item &seed,
     if( crop.seed == itype_seed_red_winter_wheat ) {
         seed.set_var( "crop_winter_wheat_v2", true );
     }
-    seed.set_birthday( std::max( sown, calendar::turn_zero ) );
+    ccb::domains::items::set_birthday( seed, std::max( sown, calendar::turn_zero ) );
     seed.set_var( "crop_field_sown", to_turn<int>( sown ) );
     seed.set_var( "crop_field_history_v3", true );
     iexamine::set_plant_last_water_check( seed, sown );
@@ -466,7 +478,7 @@ void repair_regional_field_crop( map &here, const tripoint_bub_ms &p, item &seed
     const tripoint_abs_omt omt = project_to<coords::omt>( here.get_abs( p ) );
     overmapbuffer *const omb = wr != nullptr ? wr->overmaps() : nullptr;
     if( !seed.has_var( "crop_field_sown" ) &&
-        ( seed.birthday() > calendar::start_of_cataclysm_for( wr ) || omb == nullptr ||
+        ( ccb::domains::items::birthday( seed ) > calendar::start_of_cataclysm_for( wr ) || omb == nullptr ||
           omb->ter_existing( omt )->get_travel_cost_type() != oter_travel_cost_type::crop_field ) ) {
         return;
     }
@@ -565,7 +577,7 @@ void release_relay_crop( const map &here, const tripoint_bub_ms &p, item &seed,
     const tripoint_abs_ms pos = here.get_abs( p );
     // A shaded understory can establish a seedling while the wheat finishes grain fill.
     const time_point start = ccb::domains::maps::crop_is_sheltered( here, p ) ? now :
-                             std::max( seed.birthday(), now - 60_days );
+                             std::max( ccb::domains::items::birthday( seed ), now - 60_days );
     for( time_point cursor = start; cursor < now && development < limit; ) {
         const time_duration elapsed = time_past_midnight( cursor );
         const time_duration step = std::min( 1_days - elapsed, now - cursor );
@@ -684,7 +696,7 @@ time_duration update_crop_climate( const map &here, const tripoint_bub_ms &p, it
     const double capacity = base_capacity * initial_soil.water_capacity;
     const time_point now = calendar::now( wr );
     const time_point sown = time_point::from_turn( static_cast<int>(
-                                seed.get_var( "crop_field_sown", to_turn<int>( seed.birthday() ) ) ) );
+                                seed.get_var( "crop_field_sown", to_turn<int>( ccb::domains::items::birthday( seed ) ) ) ) );
     time_point start = iexamine::get_plant_last_water_check( seed );
     if( !seed.has_var( "seed_last_water_check" ) || start < sown ) {
         start = sown;

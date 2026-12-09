@@ -22,6 +22,7 @@
 #include "domains/systems/type_id.h"
 #include "domains/worldgen/north_america.h"
 #include "domains/worldgen/north_america_transport.h"
+#include "domains/worldgen/overmap_hdr_types.h"
 
 class mapgendata;
 

@@ -563,7 +563,8 @@ bool check_vertical_move_allowed( Character &who, map &here, const int movez,
                                 const int64_t requested_z )
 {
     if( ( requested_z < here.min_z() || requested_z > here.max_z() ) &&
-        ( !who.is_avatar() || std::abs( movez ) > 2 ||
+        ( ( who.world() == nullptr || who.is_npc() || who.world()->primary_character() != &who ) ||
+          std::abs( movez ) > 2 ||
           !here.ensure_z_in_window(
               tripoint_bub_ms( who.pos_bub( here ).xy(), static_cast<int>( requested_z ) ) ) ) ) {
         who.add_msg_if_player( _( "The way is blocked off." ) );

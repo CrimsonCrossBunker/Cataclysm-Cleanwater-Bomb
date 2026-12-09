@@ -407,7 +407,7 @@ void debug_menu_game_state()
 static void board_spawned_vehicle( map &here, vehicle &veh, const tripoint_bub_ms &dest,
                                    Character &who )
 {
-    ccb::domains::vehicles::unlock( veh );
+    ccb::domains::vehicles::interaction::unlock( veh );
     if( here.veh_at( dest ).part_with_feature( VPFLAG_BOARDABLE, true ) ) {
         ccb::domains::maps::board_vehicle( here, dest, &who );
         return;

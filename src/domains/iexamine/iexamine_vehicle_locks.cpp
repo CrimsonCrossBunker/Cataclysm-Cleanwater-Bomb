@@ -141,7 +141,7 @@ void pry_locked_vehicle_part( Character &you, map &here, const tripoint_bub_ms &
     if( ccb::domains::vehicles::interaction::has_security_working( target, here ) ) {
         target.is_alarm_on = true;
     }
-    sounds::sound( examp, 20, sounds::sound_t::combat, _( "CRACK-SCRAPE!" ) );
+    sounds::sound( you.world(), examp, 20, sounds::sound_t::combat, _( "CRACK-SCRAPE!" ) );
     const int dmg = ccb::sim::random::range( you.world(), 35, 85 );
     you.mod_moves( -moves );
     ccb::domains::vehicles::collision::damage_direct(

@@ -24,6 +24,7 @@
 #include "domains/character/pimpl.h"
 #include "domains/character/player_session_state.h"
 #include "domains/dialogue/dialogue_helpers.h"
+#include "domains/dialogue/dialogue_tags.h"
 #include "domains/game/init.h"
 #include "domains/systems/cata_utility.h"
 #include "domains/systems/color.h"

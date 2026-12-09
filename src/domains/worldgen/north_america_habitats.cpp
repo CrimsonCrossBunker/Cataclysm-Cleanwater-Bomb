@@ -1,5 +1,6 @@
 #include "domains/worldgen/north_america_ecology.h"
 #include "domains/worldgen/north_america_ecology_internal.h"
+#include "domains/worldgen/north_america_ecology_internal.h"
 
 #include <algorithm>
 #include <array>
@@ -442,7 +443,7 @@ oter_id wilderness_terrain( point_abs_omt pos, const oter_id &original )
     if( in_urban_footprint( pos ) ) {
         return original;
     }
-    const ecology_profile *profile = detail::ecology_profile_at( pos );
+    const detail::ecology_profile *profile = detail::ecology_profile_at( pos );
     const habitat *local = habitat_at( pos, profile ? std::string_view( profile->ecoregion ) :
                                        std::string_view(),
                                        type == "forest_water" );

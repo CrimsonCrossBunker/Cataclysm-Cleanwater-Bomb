@@ -10,8 +10,10 @@
 #include "domains/systems/translations.h"
 #include "domains/worldgen/north_america_elevation.h"
 #include "game.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "legacy_frontends/menus/input_popup.h"
 #include "legacy_frontends/menus/popup.h"
+#include "legacy_frontends/output_ui.h"
 
 namespace debug_menu
 {

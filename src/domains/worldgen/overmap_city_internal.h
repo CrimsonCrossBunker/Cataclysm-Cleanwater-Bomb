@@ -14,6 +14,8 @@
 #include "domains/systems/common_types.h"
 #include "domains/systems/coordinates.h"
 #include "domains/systems/type_id.h"
+#include "domains/worldgen/north_america_ecology.h"
+#include "domains/worldgen/omdata.h"
 
 struct city;
 class overmap;
@@ -34,7 +36,7 @@ struct urban_district;
 namespace ccb::internal::overmap_city
 {
 
-enum class urban_zone { housing, commercial, downtown, industrial, institutional };
+using urban_zone = north_america::urban_zone;
 
 struct atlas_lot {
     tripoint_om_omt pos;

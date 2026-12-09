@@ -8,9 +8,6 @@ content.add(content.Enchantment { id = "INLINE_ENCH_photophobia_0", condition = 
     :incoming_damage("cut", { add = 15 })
     :incoming_damage("bullet", { add = 50 }))
 
-content.add(content.Enchantment { id = "INLINE_ENCH_Shadow_Reveal_0", condition = "ALWAYS" }
-    :value("LUMINATION", { add = 10 }))
-
 content.add(content.Enchantment { id = "INLINE_ENCH_earphones_0" }
     :value("HEARING_MULT", { multiply = -0.75 }))
 

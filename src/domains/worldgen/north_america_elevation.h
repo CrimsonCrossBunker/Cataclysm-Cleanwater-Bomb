@@ -84,6 +84,8 @@ double pressure_ratio_at_height( double altitude_m );
 double air_density_ratio_at_height( double altitude_m );
 double wind_speed_factor( double altitude_m, double surface_m );
 
+enum class terrain;
+
 namespace detail
 {
 terrain water_kind_at( const ccb::sim::WorldRuntime *world, point_abs_omt position );

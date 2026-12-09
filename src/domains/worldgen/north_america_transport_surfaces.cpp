@@ -13,6 +13,7 @@
 #include "domains/map/map_scale_constants.h"
 #include "domains/map/mapdata.h"
 #include "domains/map/point.h"
+#include "domains/map/submap.h"
 #include "domains/systems/coordinates.h"
 #include "domains/systems/enums.h"
 #include "domains/systems/mapgendata.h"

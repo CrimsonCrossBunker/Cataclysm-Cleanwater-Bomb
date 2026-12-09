@@ -80,8 +80,6 @@ struct maptile_soa {
     void swap_soa_tile( const point_sm_ms &p1, const point_sm_ms &p2 );
 };
 
-struct uniform_empty_buffers;
-
 class submap
 {
     private:
@@ -99,7 +97,6 @@ class submap
         void ensure_nonuniform() {
             if( is_uniform() ) {
                 m = std::make_unique<maptile_soa>();
-                uniform_fallback_.reset();
                 std::uninitialized_fill_n( &m->ter[0][0], elements, uniform_ter );
                 std::uninitialized_fill_n( &m->frn[0][0], elements, furn_str_id::NULL_ID() );
                 std::uninitialized_fill_n( &m->lum[0][0], elements, 0 );
@@ -427,10 +424,6 @@ class submap
         int temperature_mod = 0; // delta in F
         // Tracks original terrain for tiles transformed by phase logic
         std::map<point_sm_ms, ter_id> original_terrain;
-
-        std::unique_ptr<uniform_empty_buffers> uniform_fallback_; // NOLINT(cata-serialize)
-        cata::colony<item> &ensure_uniform_fallback_items();
-        field &ensure_uniform_fallback_field();
 
         // Runtime cache metadata is separate from serialized terrain state.
         geometry_version geometry_version_; // NOLINT(cata-serialize)

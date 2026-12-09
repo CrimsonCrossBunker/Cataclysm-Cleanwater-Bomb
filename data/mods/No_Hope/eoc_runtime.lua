@@ -27,20 +27,7 @@ for eid, cfn in pairs(E.cond) do
 end
 
 -- Global RECURRING triggers
-ccb.runtime.handler("eoc_glob:EOC_LIEUTENANT_SPAWN_SHADOW", function(_)
-    local dk = "eoc_deact:EOC_LIEUTENANT_SPAWN_SHADOW"
-    local dr = services.variables.get_global(dk)
-    if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
-    local ctx = H.ctx_new(services.characters.avatar(), nil, {})
-    H.run_eoc("EOC_LIEUTENANT_SPAWN_SHADOW", ctx)
-    local t = math.max(1, math.floor((function() local a, b = math.floor(300), math.floor(3600); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)()))
-    ccb.tasks.after(t, "eoc_glob:EOC_LIEUTENANT_SPAWN_SHADOW", {})
-end)
 ccb.runtime.handler("eoc_glob:_init_all", function(_)
-    if not ccb.state.world.get("eoc_glob_started:EOC_LIEUTENANT_SPAWN_SHADOW") then
-        ccb.state.world.set("eoc_glob_started:EOC_LIEUTENANT_SPAWN_SHADOW", true)
-        ccb.tasks.after(1, "eoc_glob:EOC_LIEUTENANT_SPAWN_SHADOW", {})
-    end
 end)
 ccb.runtime.on("world_ready", "eoc_glob:_init_all")
 

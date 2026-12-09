@@ -93,40 +93,6 @@ return function(E, H)
     end
     return false
     end
-    EOC["EOC_LIEUTENANT_SPAWN_SHADOW_NOW"] = function(ctx)
-    H.set_var("global", nil, ctx, "Shadow_Lurking", (H.global_var_num("Shadow_Lurking")) - (1))
-    do local _g = H.safe_id('mission', "MISSION_KILL_SHADOW"); if H.u(ctx) and _g then local _res = services.missions.reserve(_g); if _res.ok and _res.value and _res.value.token then services.missions.assign(H.u(ctx), _res.value.token) end end end
-    do local _cs = H.creature_snap(H.u(ctx)); local _mg = H.safe_id('monster', "mon_lieutenant_shadow") or H.safe_id('monster_group', "mon_lieutenant_shadow"); if _cs and _mg then local _sr = services.spawns.population(_mg, _cs.position, { count = math.floor(1), min_radius = math.floor(10), max_radius = math.floor(15) }); 
-    end end
-    H.eoc_loc_var(H.u(ctx), ctx, "global", "shadow_encounter_XYZ_pos", nil, nil, nil, { min_radius = math.floor(1), max_radius = math.floor(1) }, nil, false, true, {  }, {  })
-    do local _t = math.max(1, math.floor(1)); if services.characters then ccb.tasks.after(_t, 'eoc:' .. tostring("EOC_LIEUTENANT_SPAWN_SHADOW_MESSAGE"), nil) end end
-    return true
-    end
-    COND["EOC_SHADOW_SPAWN_CONDITIONS_XE_EFFECTS"] = function(ctx)
-        return ((not (((function() local eg = H.safe_id('effect', "effect_changeling_stop_nether_conditions"); local bpg = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if not H.u(ctx) or not eg then return false end; return services.effects.has(H.u(ctx), eg, bpg, nil).value == true end)())))) == true
-    end
-    EOC["EOC_SHADOW_SPAWN_CONDITIONS_XE_EFFECTS"] = function(ctx)
-    if ((not (((function() local eg = H.safe_id('effect', "effect_changeling_stop_nether_conditions"); local bpg = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if not H.u(ctx) or not eg then return false end; return services.effects.has(H.u(ctx), eg, bpg, nil).value == true end)())))) then
-        return true
-    end
-    return false
-    end
-    COND["EOC_LIEUTENANT_SHADOW_WITHDRAWS_FOR_NOW"] = function(ctx)
-        return ((H.truthy((H.var_exists("global", nil, ctx, "shadow_encounter_XYZ_pos") and 1 or 0)) and ((services.npcs.count_allies(false) >= (3)) or H.char_at_om_location(H.u(ctx), "FACTION_CAMP_ANY") or (not ((((H.char_snap(H.u(ctx)) or {}).creature or {}).outside == true))) or (not services.gameplay.environment.is_night()) or (((function() local p1, p2 = (H.char_snap(H.u(ctx)) or {}).creature.position, H.get_tripoint_var("global", nil, ctx, "shadow_encounter_XYZ_pos"); if not p1 or not p2 then return 0 end; return math.max(math.abs((p1.x or 0)-(p2.x or 0)), math.abs((p1.y or 0)-(p2.y or 0))) end)()) >= 180)) and (H.mons_nearby(H.u(ctx), { "mon_lieutenant_shadow" }, 60, nil) > 0))) == true
-    end
-    EOC["EOC_LIEUTENANT_SHADOW_WITHDRAWS_FOR_NOW"] = function(ctx)
-    if ((H.truthy((H.var_exists("global", nil, ctx, "shadow_encounter_XYZ_pos") and 1 or 0)) and ((services.npcs.count_allies(false) >= (3)) or H.char_at_om_location(H.u(ctx), "FACTION_CAMP_ANY") or (not ((((H.char_snap(H.u(ctx)) or {}).creature or {}).outside == true))) or (not services.gameplay.environment.is_night()) or (((function() local p1, p2 = (H.char_snap(H.u(ctx)) or {}).creature.position, H.get_tripoint_var("global", nil, ctx, "shadow_encounter_XYZ_pos"); if not p1 or not p2 then return 0 end; return math.max(math.abs((p1.x or 0)-(p2.x or 0)), math.abs((p1.y or 0)-(p2.y or 0))) end)()) >= 180)) and (H.mons_nearby(H.u(ctx), { "mon_lieutenant_shadow" }, 60, nil) > 0))) then
-        H.set_var("global", nil, ctx, "Shadow_Lurking", 1)
-        H.eoc_add_effect(H.u(ctx), "blind_no_msg", 0, nil, nil, nil)
-        do local _mid = "MISSION_KILL_SHADOW"; if H.u(ctx) then local _pg = services.missions.active(H.u(ctx), { limit = 64 }); for _, _m in ipairs((_pg and _pg.items) or {}) do if _m.id and _m.id.value == _mid and _m.token then services.missions.abandon(H.u(ctx), _m.token); break end end end end
-        services.messages.add(ctx:expand_text(services.translate("The wind laughs through the night")), "bad")
-        H.eoc_loc_var(H.u(ctx), ctx, "global", "Shadow_monster", nil, nil, { kind = "monster", id = H.safe_id("monster", "mon_lieutenant_shadow") }, { target_min_radius = math.floor(0), target_max_radius = math.floor(60) }, nil, false, true, {  }, {  })
-        H.run_eoc("EOC_KILL_SHADOW", ctx, nil, nil, nil)
-        services.messages.add(ctx:expand_text(services.translate("…but it grows more distant for now.")), "good")
-        return true
-    end
-    return false
-    end
     COND["EOC_XE_ALCHEMY_PERK_WAKE_UP_RUN"] = function(ctx)
         return (((not (((function() local eg = H.safe_id('effect', "mental_exhaustion"); local bpg = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if not H.u(ctx) or not eg then return false end; return services.effects.has(H.u(ctx), eg, bpg, nil).value == true end)()))) and H.char_has_any_trait(H.u(ctx), { "perk_ALCHEMY1", "perk_ALCHEMY2", "perk_ALCHEMY3", "perk_ALCHEMY3_COLD_IRON", "perk_ALCHEMY4", "perk_ALCHEMY5" }))) == true
     end
@@ -425,7 +391,7 @@ return function(E, H)
         H.eoc_add_effect(H.u(ctx), "blind_no_msg", 0, nil, nil, nil)
         services.messages.add(ctx:expand_text(services.translate("The Anathema vanishes in a fine mist")), "good")
         H.eoc_loc_var(H.u(ctx), ctx, "global", "Vampire_Anathema", nil, nil, { kind = "monster", id = H.safe_id("monster", "mon_vampire_anathema") }, { target_min_radius = math.floor(0), target_max_radius = math.floor(60) }, nil, false, true, {  }, {  })
-        H.run_eoc("EOC_KILL_SHADOW", ctx, nil, nil, nil)
+        do local _vp = H.get_tripoint_var("global", nil, ctx, "Vampire_Anathema"); local _m = nil; if _vp then local _mr = services.monsters.nearby(_vp, 0, { H.safe_id("monster", "mon_vampire_anathema") }); _m = _mr.ok and _mr.value and _mr.value[1] or nil end; H.run_eoc("EOC_BANISH_TARGET_MONSTER", ctx, nil, nil, _m) end
         services.messages.add(ctx:expand_text(services.translate("…but they will come back.")), "bad")
         return true
     end

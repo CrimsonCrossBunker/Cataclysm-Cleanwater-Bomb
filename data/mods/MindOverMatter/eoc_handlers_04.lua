@@ -601,30 +601,6 @@ return function(E, H)
     end
     return false
     end
-    COND["EOC_LIEUTENANT_SPAWN_SHADOW_PREMONITION"] = function(ctx)
-        return ((H.creature_has_effect(H.u(ctx), "effect_clair_premonition") or H.creature_has_effect(H.u(ctx), "effect_clair_sense_hostile_creatures"))) == true
-    end
-    EOC["EOC_LIEUTENANT_SPAWN_SHADOW_PREMONITION"] = function(ctx)
-    if ((H.creature_has_effect(H.u(ctx), "effect_clair_premonition") or H.creature_has_effect(H.u(ctx), "effect_clair_sense_hostile_creatures"))) then
-        ccb.presentation.notice(ctx:expand_text(services.translate("The darkness takes on a palpable sense of menace.  Something terrible is coming.")))
-        if (((function() local eg = H.safe_id('effect', "effect_clair_premonition"); local bpg = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if not H.u(ctx) or not eg then return false end; return services.effects.has(H.u(ctx), eg, bpg, nil).value == true end)()) and ((function() local eg = H.safe_id('effect', "effect_clair_sense_hostile_creatures"); local bpg = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if not H.u(ctx) or not eg then return false end; return services.effects.has(H.u(ctx), eg, bpg, nil).value == true end)())) then
-            do local _t = math.max(1, math.floor(((((H.char_spell_level(H.u(ctx), "clair_danger_sense") + H.char_spell_level(H.u(ctx), "clair_danger_sense_knack")) * 5) + (H.char_spell_level(H.u(ctx), "clair_sense_hostile_creatures") * 10)) + 10))); if services.characters then ccb.tasks.after(_t, 'eoc:' .. tostring("EOC_LIEUTENANT_SPAWN_SHADOW_NOW"), nil) end end
-        end
-        if ((function() local eg = H.safe_id('effect', "effect_clair_premonition"); local bpg = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if not H.u(ctx) or not eg then return false end; return services.effects.has(H.u(ctx), eg, bpg, nil).value == true end)()) then
-            do local _t = math.max(1, math.floor((((H.char_spell_level(H.u(ctx), "clair_danger_sense") + H.char_spell_level(H.u(ctx), "clair_danger_sense_knack")) * 5) + 10))); if services.characters then ccb.tasks.after(_t, 'eoc:' .. tostring("EOC_LIEUTENANT_SPAWN_SHADOW_NOW"), nil) end end
-        else
-            do local _t = math.max(1, math.floor(((H.char_spell_level(H.u(ctx), "clair_sense_hostile_creatures") * 10) + 10))); if services.characters then ccb.tasks.after(_t, 'eoc:' .. tostring("EOC_LIEUTENANT_SPAWN_SHADOW_NOW"), nil) end end
-        end
-        return true
-    else
-        H.run_eoc("EOC_LIEUTENANT_SPAWN_SHADOW_NOW", ctx, nil, nil, nil)
-        return false
-    end
-    end
-    EOC["EOC_LIEUTENANT_SPAWN_SHADOW_PREP"] = function(ctx)
-    H.run_eoc("EOC_LIEUTENANT_SPAWN_SHADOW_PREMONITION", ctx, nil, nil, nil)
-    return true
-    end
     COND["EOC_BANDIT_ASSASSIN_1_PREMONITION"] = function(ctx)
         return ((H.creature_has_effect(H.u(ctx), "effect_clair_premonition") or H.creature_has_effect(H.u(ctx), "effect_clair_sense_hostile_creatures"))) == true
     end

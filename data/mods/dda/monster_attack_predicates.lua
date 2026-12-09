@@ -78,16 +78,6 @@ ccb.runtime.handler("allow_jabberwock_bite_jabberwock_1", function(attack)
         and flag(attack.target, "GRAB")
 end)
 
-ccb.runtime.handler("allow_lieutenant_shadow_ltnt_illuminate_you", function(attack)
-    return intensity(attack.target, "Shadow_Reveal") == nil
-        and (attack.target.subtype == "avatar" or attack.target.subtype == "npc")
-end)
-
-ccb.runtime.handler("allow_lieutenant_shadow_ltnt_life_drain", function(attack)
-    return services.gameplay.environment.terrain_has_flag(snapshot(attack.target).position, "PLOWABLE")
-        and (attack.target.subtype == "avatar" or attack.target.subtype == "npc")
-end)
-
 ccb.runtime.handler("allow_nether_huntsman_gun", function(attack)
     return intensity(attack.attacker, "maimed_huntsman_arm") == nil
 end)
@@ -95,35 +85,6 @@ end)
 ccb.runtime.handler("allow_proxy_bigfrog_ranged_pull", function(attack)
     return not flag(attack.attacker, "GRAB_FILTER")
         and intensity(attack.attacker, "maimed_tongue") == nil
-end)
-
-ccb.runtime.handler("allow_singularity_reclaimer_mon_singularity_reclaimer_summon_1", function(attack)
-    return (intensity(attack.attacker, "effect_monster_no_double_cast") or -1) < 2
-end)
-
-ccb.runtime.handler("allow_singularity_reclaimer_mon_singularity_reclaimer_summon_2", function(attack)
-    return (intensity(attack.attacker, "effect_monster_no_double_cast") or -1) < 4
-        and snapshot(attack.attacker).hp < 2501
-end)
-
-ccb.runtime.handler("allow_singularity_reclaimer_mon_singularity_reclaimer_summon_3", function(attack)
-    return (intensity(attack.attacker, "effect_monster_no_double_cast") or -1) < 6
-        and snapshot(attack.attacker).hp < 2001
-end)
-
-ccb.runtime.handler("allow_singularity_reclaimer_mon_singularity_reclaimer_summon_4", function(attack)
-    return (intensity(attack.attacker, "effect_monster_no_double_cast") or -1) < 10
-        and snapshot(attack.attacker).hp < 1501
-end)
-
-ccb.runtime.handler("allow_singularity_reclaimer_mon_singularity_reclaimer_summon_5", function(attack)
-    return (intensity(attack.attacker, "effect_monster_no_double_cast") or -1) < 12
-        and snapshot(attack.attacker).hp < 1001
-end)
-
-ccb.runtime.handler("allow_singularity_reclaimer_mon_singularity_reclaimer_summon_6", function(attack)
-    return (intensity(attack.attacker, "effect_monster_no_double_cast") or -1) < 14
-        and snapshot(attack.attacker).hp < 501
 end)
 
 ccb.runtime.handler("allow_skeleton_hulk_smash", function(attack)

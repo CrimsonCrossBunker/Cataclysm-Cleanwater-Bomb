@@ -313,7 +313,6 @@ using ccb::internal::overmap_city::region_profile_for;
 using ccb::internal::overmap_city::trim_unbuilt_urban_stubs;
 using ccb::internal::overmap_city::urban_cell;
 using ccb::internal::overmap_city::urban_region_profile;
-using ccb::internal::overmap_city::urban_zone;
 
 struct urban_center {
     point offset;

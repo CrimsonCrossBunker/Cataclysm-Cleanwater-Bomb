@@ -41,46 +41,6 @@ do
 end
 
 do
-    local category = ccb.content.SnippetCategory { id = "Shadow_Warnings_Snippets_early" }
-    category:text(ccb.content.text("Even out here you can still see the burning cities lighting up the horizon.  What scares you most is not the gunshots you sometimes hear in the far distance, but the idea of what people keep shooting at.  Tonight you hear automatic gunfire winding down into single shots.\n\nJust what could make them shoot that much, all the way out here?"))
-    category:text(ccb.content.text("You suddenly realize this area seems almost devoid of life.  The few bits of blackened grass you can see are barely recognizable as grass, even discounting the night.  Sure the zombies might be tearing people apart, but what happened to the grass?  What, is the grass coming to life to eat people too?\nYou snort at the idea, but it doesn't feel safe out here."))
-    category:text(ccb.content.text("You have a vague feeling of being watched."))
-    category:text(ccb.content.text("Your ears perk up as something rustles, but it just turns out to be unnaturally withered and blackened vegetation you stepped on.  Wait, this can not have happened on its own."))
-    category:text(ccb.content.text("The night feels longer than usual."))
-    category:text(ccb.content.text("You suddenly yearn for a beautiful sunrise."))
-    category:text(ccb.content.text("The wind faintly cries into the night."))
-    category:text(ccb.content.text("The darkness makes you nervous."))
-    ccb.content.add(category)
-end
-
-do
-    local category = ccb.content.SnippetCategory { id = "Shadow_Warnings_Snippets_late" }
-    category:text(ccb.content.text("The nights are mostly calm and lonely nowadays, but you could almost swear it's been getting darker since the Cataclysm.  Every once in a while you feel like the darkness is creeping up on you when you turn your back."))
-    category:text(ccb.content.text("The wind sure is howling tonight.  It almost sounds like something is out there.  Out here.  With you."))
-    category:text(ccb.content.text("In the distance you think you saw something …skitter?  Crawl?  It didn't move like anything you've seen before.  Whatever it was, it's probably a bad idea to let it surprise you in unfamiliar terrain in the darkness."))
-    category:text(ccb.content.text("You gut tells you that something is right around the corner."))
-    category:text(ccb.content.text("You narrowly avoid stepping into a black tangle of withered, blackened vegetation.  A trail of weird soot leads away from it."))
-    category:text(ccb.content.text("The night feels like it is dragging on for eternity."))
-    category:text(ccb.content.text("You suddenly long for a bright and beautiful morning, almost as in desperation."))
-    category:text(ccb.content.text("Suddenly, there are some vague, but threatening shapes in the distance you do not recognize."))
-    category:text(ccb.content.text("For a moment, the wind picks up and whistles an eerie song."))
-    category:text(ccb.content.text("The darkness makes you anxious."))
-    ccb.content.add(category)
-end
-
-do
-    local category = ccb.content.SnippetCategory { id = "Reclaimer_Warnings_Snippets" }
-    category:text(ccb.content.text("Some of the nearby gore shake for a moment."))
-    category:text(ccb.content.text("The zombie you just killed twitches once, then stops."))
-    category:text(ccb.content.text("You could swear the splattered zombie blood puddles inched towards each other."))
-    category:text(ccb.content.text("A small chunk of meat emerges from the ground before sinking back into it."))
-    category:text(ccb.content.text("The ground shakes a little, as if something was waiting beneath you."))
-    category:text(ccb.content.text("You hear a faint sound from below as you kill this zombie."))
-    category:text(ccb.content.text("You hear a noise akin to someone punching a wall from nearby."))
-    ccb.content.add(category)
-end
-
-do
     local category = ccb.content.SnippetCategory { id = "hint" }
     category:text(ccb.content.text("Squirrels are pretty yummy, but if you shoot them with a high-powered gun you'll probably be left with no meat!  Use a BB gun or maybe a .22 rifle."))
     category:text(ccb.content.text("Squirrels really ain't such a bad snack if you don't blast them all to hell."))

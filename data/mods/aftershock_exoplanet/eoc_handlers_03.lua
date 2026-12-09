@@ -77,16 +77,6 @@ return function(E, H)
     H.set_var("actor", H.u(ctx), ctx, "flag_motion_sensor_afs_motion_sensor_ping", 0)
     return true
     end
-    COND["EOC_LIEUTENANT_SPAWN_SHADOW"] = function(ctx)
-        return (H.test_eoc("EOC_SHADOW_SPAWN_CONDITIONS", ctx)) == true
-    end
-    EOC["EOC_LIEUTENANT_SPAWN_SHADOW"] = function(ctx)
-    if (H.test_eoc("EOC_SHADOW_SPAWN_CONDITIONS", ctx)) then
-        return true
-    else
-        return false
-    end
-    end
     EOC["_SHIELD_SETUP"] = function(ctx)
     H.set_var("actor", H.npc(ctx), ctx, "shield_uid", (ctx:get_number("shield_uid") or 0))
     H.set_var("actor", H.npc(ctx), ctx, "shield_is_bionic", 0)

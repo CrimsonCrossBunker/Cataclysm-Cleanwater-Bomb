@@ -21,7 +21,7 @@ void set_seed( ccb::sim::WorldRuntime &wr, const unsigned int s )
     ccb::internal::game_split::sim_world_ref( wr ).seed = s;
 }
 
-dimension_id get_dimension_prefix( ccb::sim::WorldRuntime &wr )
+dimension_id get_dimension_prefix( const ccb::sim::WorldRuntime &wr )
 {
     return ccb::internal::game_split::sim_world_ref( wr ).dimension_prefix;
 }
