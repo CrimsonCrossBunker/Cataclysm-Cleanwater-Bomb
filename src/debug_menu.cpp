@@ -12,6 +12,7 @@
 #include <functional>
 #include <iostream>
 #include <iterator>
+#include <limits>
 #include <list>
 #include <locale>
 #include <map>
@@ -110,6 +111,7 @@
 #include "monster.h"
 #include "mtype.h"
 #include "mutation.h"
+#include "north_america.h"
 #include "north_america_elevation.h"
 #include "npc.h"
 #include "npc_class.h"
@@ -140,6 +142,7 @@
 #include "trait_group.h"
 #include "translation.h"
 #include "translations.h"
+#include "try_parse_integer.h"
 #include "type_id.h"
 #include "ui_manager.h"
 #include "uilist.h"
@@ -1070,7 +1073,8 @@ static int teleport_uilist()
         { uilist_entry( debug_menu_index::OM_TELEPORT_COORDINATES, true, 'p', _( "Teleport - specific overmap coordinates" ) ) },
     };
 
-    const bool teleport_city_enabled = get_option<bool>( "SELECT_STARTING_CITY" );
+    const bool teleport_city_enabled = north_america::active() ||
+                                       get_option<bool>( "SELECT_STARTING_CITY" );
     uilist_initializer.emplace_back( debug_menu_index::OM_TELEPORT_CITY,
                                      teleport_city_enabled, 'c', _( "Teleport - specific city" ) );
 
@@ -1905,19 +1909,65 @@ static void teleport_long()
     debug_menu::teleport_to_overmap( where );
 }
 
+static std::optional<tripoint_abs_omt> query_teleport_coordinates()
+{
+    const tripoint_abs_omt current = get_player_character().pos_abs_omt();
+    const bool geographic = north_america::active();
+    string_input_popup_imgui coord_popup( 65, "", _( "Teleport where?" ) );
+    if( geographic ) {
+        coord_popup.set_text( string_format( "%d,%d", current.x(), current.y() ) );
+        coord_popup.set_description( string_format(
+                                         _( "Format: x,y (absolute overmap tile coordinates)\nCurrent location: %d,%d" ),
+                                         current.x(), current.y() ) + "\n" +
+                                     ( north_america::elevation_active() ?
+                                       _( "Choose the destination elevation in metres next." ) :
+                                       _( "The destination uses local ground level (z = 0)." ) ) );
+    } else {
+        const auto [om_coord, om_tile] = project_remain<coords::om>( current );
+        coord_popup.set_description( string_format(
+                                         _( "Format: %d'%d,%d'%d,%d (current location)\nThe explicit subcoordinates after the ' are optional." ),
+                                         om_coord.x(), om_tile.x(), om_coord.y(), om_tile.y(), om_coord.z() ) );
+    }
+    while( true ) {
+        const std::string input = coord_popup.query();
+        if( coord_popup.cancelled() || input.empty() ) {
+            return std::nullopt;
+        }
+        if( geographic ) {
+            const std::vector<std::string> parts = string_split( input, ',' );
+            if( parts.size() != 2 ) {
+                popup( _( "Enter x,y as two comma-separated overmap tile coordinates.  Elevation is chosen separately." ) );
+                continue;
+            }
+            const ret_val<int> x = try_parse_integer<int>( parts[0], false );
+            const ret_val<int> y = try_parse_integer<int>( parts[1], false );
+            if( !x.success() || !y.success() ) {
+                popup( !x.success() ? x.str() : y.str() );
+                continue;
+            }
+            // Leave room for the loaded map when projecting to map-square coordinates.
+            constexpr int limit = std::numeric_limits<int>::max() / ( 2 * std::max( SEEX, SEEY ) ) -
+                                  2 * std::max( OMAPX, OMAPY );
+            if( x.value() < -limit || x.value() > limit || y.value() < -limit || y.value() > limit ) {
+                popup( _( "These coordinates are outside the supported map range." ) );
+                continue;
+            }
+            return tripoint_abs_omt( x.value(), y.value(), 0 );
+        }
+        const ret_val<tripoint_abs_omt> result = try_parse_coordinate_abs( input );
+        if( result.success() ) {
+            return result.value();
+        }
+        popup( result.str() );
+    }
+}
+
 static void teleport_overmap( bool specific_coordinates = false )
 {
     Character &player_character = get_player_character();
     std::optional<tripoint_abs_omt> where;
     if( specific_coordinates ) {
-        string_input_popup_imgui coord_popup( 65, "", _( "Teleport where?" ) );
-        tripoint_abs_om om_coord;
-        point_om_omt om_tile;
-        std::tie( om_coord, om_tile ) = project_remain<coords::om>( player_character.pos_abs_omt() );
-        coord_popup.set_description( string_format(
-                                         _( "Format: %d'%d,%d'%d,%d (current location)\nThe explicit subcoordinates after the ' are optional." ),
-                                         om_coord.x(), om_tile.x(), om_coord.y(), om_tile.y(), om_coord.z() ) );
-        where = coord_popup.query_coordinate();
+        where = query_teleport_coordinates();
     } else {
         const std::optional<tripoint_rel_ms> dir_ = choose_direction(
                     _( "Where is the desired overmap?" ) );
@@ -1940,6 +1990,46 @@ static void teleport_overmap( bool specific_coordinates = false )
 
 static void teleport_city()
 {
+    if( north_america::active() ) {
+        const std::vector<north_america::place> &places = north_america::cities();
+        if( places.empty() ) {
+            popup( _( "No North American cities are available." ) );
+            return;
+        }
+        std::vector<std::pair<std::string, std::string>> regions;
+        for( const north_america::place &place : places ) {
+            const std::pair<std::string, std::string> region( place.country, place.region );
+            if( regions.empty() || regions.back() != region ) {
+                regions.push_back( region );
+            }
+        }
+        uilist region_menu;
+        region_menu.title = _( "Destination state, province, or territory" );
+        region_menu.filtering = true;
+        for( size_t i = 0; i < regions.size(); ++i ) {
+            region_menu.addentry( i, true, MENU_AUTOASSIGN, string_format( "%s — %s",
+                                  regions[i].first, regions[i].second ) );
+        }
+        region_menu.query();
+        if( region_menu.ret < 0 || region_menu.ret >= static_cast<int>( regions.size() ) ) {
+            return;
+        }
+        const auto &[country, region] = regions[region_menu.ret];
+        uilist city_menu;
+        city_menu.title = string_format( _( "Teleport to a city in %s" ), region );
+        city_menu.filtering = true;
+        for( size_t i = 0; i < places.size(); ++i ) {
+            const north_america::place &place = places[i];
+            if( place.country == country && place.region == region ) {
+                city_menu.addentry( i, true, MENU_AUTOASSIGN, place.name );
+            }
+        }
+        city_menu.query();
+        if( city_menu.ret >= 0 && city_menu.ret < static_cast<int>( places.size() ) ) {
+            debug_menu::teleport_to_overmap( tripoint_abs_omt( places[city_menu.ret].position, 0 ) );
+        }
+        return;
+    }
     std::vector<city> cities( city::get_all() );
     const auto cities_cmp_population = []( const city & a, const city & b ) {
         return std::tie( a.population, a.name ) > std::tie( b.population, b.name );
