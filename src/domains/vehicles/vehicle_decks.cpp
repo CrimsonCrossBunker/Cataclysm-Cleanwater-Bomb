@@ -120,12 +120,38 @@ std::optional<tripoint_bub_ms> ccb::domains::vehicles::topology::deck_transition
     }
     const tripoint_rel_ms mount = source->mount_pos3();
     const tripoint_rel_ms lower( mount.xy(), mount.z() + ( dz < 0 ? -1 : 0 ) );
-    const int ladder = veh_self.avail_part_with_feature( lower, "DECK_STAIRS" );
-    const auto destination_parts = veh_self.parts_at_relative( mount + tripoint( 0, 0, dz ), true );
+    int ladder = veh_self.avail_part_with_feature( lower, "DECK_STAIRS" );
+    std::vector<int> destination_parts = veh_self.parts_at_relative( mount + tripoint( 0, 0, dz ), true );
+    if( veh_self.is_subtile() ) {
+        const tripoint_rel_ms tile_precalc = veh_self.part( source->part_index() ).precalc[0];
+        if( ladder < 0 ) {
+            const tripoint_rel_ms lower_tile( tile_precalc.xy(), tile_precalc.z() + ( dz < 0 ? -1 : 0 ) );
+            for( const int idx : veh_self.parts_at_world_tile( lower_tile ) ) {
+                const vehicle_part &candidate = veh_self.part( idx );
+                if( !candidate.removed && !candidate.is_broken() &&
+                    candidate.info().has_flag( "DECK_STAIRS" ) ) {
+                    ladder = idx;
+                    break;
+                }
+            }
+        }
+        if( destination_parts.empty() ) {
+            destination_parts = veh_self.parts_at_world_tile( tile_precalc + tripoint_rel_ms( 0, 0, dz ) );
+        }
+    }
     if( ladder < 0 || destination_parts.empty() ) {
         return std::nullopt;
     }
-    const tripoint_bub_ms dest = veh_self.bub_part_pos( here, destination_parts.front() );
+    int dest_idx = destination_parts.front();
+    for( const int idx : destination_parts ) {
+        const vehicle_part &candidate = veh_self.part( idx );
+        if( !candidate.removed && !candidate.is_broken() &&
+            candidate.info().has_flag( VPFLAG_BOARDABLE ) ) {
+            dest_idx = idx;
+            break;
+        }
+    }
+    const tripoint_bub_ms dest = veh_self.bub_part_pos( here, dest_idx );
     if( !here.inbounds( dest ) || dest.z() != from.z() + dz || !here.passable( dest ) ) {
         return std::nullopt;
     }

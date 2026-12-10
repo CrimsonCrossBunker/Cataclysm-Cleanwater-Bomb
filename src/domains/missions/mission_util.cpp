@@ -18,6 +18,7 @@
 #include "domains/systems/enums.h"
 #include "domains/systems/flexbuffer_json.h"
 #include "domains/systems/generic_factory.h"
+#include "domains/game/init.h"
 #include "sim/scripting/domain_script_port.h"
 #include "domains/map/line.h"
 #include "domains/map/map_iterator.h"
@@ -619,17 +620,33 @@ bool mission_util::load_funcs( const JsonObject &jo,
 
 // The factory can defer a Lua mission until a copy-from parent has loaded.
 // Keep its native operations available until the factory finishes resolving them.
+namespace
+{
 struct ordered_mission_phase {
     talk_effect_t actions;
     ccb::domains::registries::MissionPhaseHandlers handlers;
 };
+} // namespace
 
-static std::vector<ordered_mission_phase> &staged_mission_actions_store()
+namespace ccb::domains::registries
 {
-    // Process-wide factory load-time staging buffer cleared by clear_staged_mission_actions().
-    static std::vector<ordered_mission_phase> storage;
-    return storage;
+struct staged_mission_actions_buffer {
+    std::vector<ordered_mission_phase> storage;
+};
+} // namespace ccb::domains::registries
+
+namespace
+{
+std::vector<ordered_mission_phase> &staged_mission_actions_store()
+{
+    DynamicDataLoader &loader = DynamicDataLoader::get_instance();
+    if( !loader.staged_mission_actions_buffer_ptr() ) {
+        loader.set_staged_mission_actions_buffer_ptr(
+            std::make_shared<ccb::domains::registries::staged_mission_actions_buffer>() );
+    }
+    return loader.staged_mission_actions_buffer_ptr()->storage;
 }
+} // namespace
 
 std::size_t ccb::domains::registries::stage_mission_actions( talk_effect_t actions,
         MissionPhaseHandlers handlers )

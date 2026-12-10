@@ -45,7 +45,7 @@ bool has_nearby_fire( const map &map_self, const tripoint_bub_ms &p, int radius 
 bool has_nearby_table( const map &map_self, const tripoint_bub_ms &p, int radius = 1 );
 bool has_nearby_chair( const map &map_self, const tripoint_bub_ms &p, int radius = 1 );
 bool has_nearby_ter( const map &map_self, const tripoint_bub_ms &p, const ter_id &type, int radius = 1 );
-bool is_roofed( const map &map_self, const tripoint_bub_ms &p );
+bool is_roofed( const map &map_self, const tripoint_bub_ms &p, bool include_vehicles = true );
 bool is_water_shallow_current( const map &map_self, const tripoint_bub_ms &p );
 bool is_last_ter_wall( const map &map_self, bool no_furn, const point_bub_ms &p, const point_bub_ms &max, direction dir );
 bool tinder_at( map &map_self, const tripoint_bub_ms &p );

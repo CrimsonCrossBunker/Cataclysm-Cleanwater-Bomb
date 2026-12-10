@@ -1,4 +1,5 @@
 #include "legacy_frontends/menus/debug_menu_split_internal.h"
+#include "domains/worldgen/north_america.h"
 
 namespace debug_menu
 {
@@ -432,7 +433,8 @@ int teleport_uilist()
         { uilist_entry( debug_menu_index::OM_TELEPORT_COORDINATES, true, 'p', _( "Teleport - specific overmap coordinates" ) ) },
     };
 
-    const bool teleport_city_enabled = get_option<bool>( "SELECT_STARTING_CITY" );
+    const bool teleport_city_enabled = north_america::active() ||
+                                       get_option<bool>( "SELECT_STARTING_CITY" );
     uilist_initializer.emplace_back( debug_menu_index::OM_TELEPORT_CITY,
                                      teleport_city_enabled, 'c', _( "Teleport - specific city" ) );
 

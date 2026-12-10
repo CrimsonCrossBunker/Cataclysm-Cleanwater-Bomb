@@ -89,6 +89,27 @@ void monster::init_frozen_temperature( const double celsius )
     }
 }
 
+void monster::refresh_weather_exposure_if_initialized()
+{
+    ccb::sim::WorldRuntime *const rt = world();
+    if( weather_exposure_initialized && rt != nullptr && rt->active_map_context() != nullptr &&
+        rt->current_map().inbounds( pos_bub( rt->current_map() ) ) ) {
+        update_weather_exposure( true );
+    }
+}
+
+void monster::inherit_weather_exposure( const monster &source )
+{
+    weather_body_temperature_c = source.weather_body_temperature_c;
+    weather_exposure_initialized = source.weather_exposure_initialized;
+    last_weather_update = source.last_weather_update;
+    if( source.is_weather_frozen() ) {
+        add_effect( effect_weather_cold, 1_turns, true,
+                    source.get_effect_int( effect_weather_cold ), true );
+    }
+    initialize_weather_exposure();
+}
+
 bool monster::wants_winter_shelter() const
 {
     const ccb::sim::WorldRuntime *const rt = world();
@@ -169,10 +190,11 @@ void monster::update_weather_exposure( const bool force )
         return;
     }
     const time_point now = calendar::now( rt );
-    if( !weather_exposure_initialized || last_weather_update == calendar::before_time_starts ||
-        last_weather_update > now ) {
-        last_weather_update = now;
+    if( !weather_exposure_initialized || last_weather_update == calendar::before_time_starts ) {
+        last_weather_update = std::min( calendar::start_of_cataclysm_for( rt ), now );
         weather_exposure_initialized = true;
+    } else if( last_weather_update > now ) {
+        last_weather_update = now;
     }
     if( !force && now - last_weather_update < 1_minutes ) {
         return;
@@ -180,7 +202,7 @@ void monster::update_weather_exposure( const bool force )
     map &here = dormancy_target_map( *this );
     const bool exempt = is_hallucination() || has_flag( mon_flag_FIREY ) ||
                         has_flag( mon_flag_COLDPROOF.id() );
-    const bool undead = !exempt && in_species( species_ZOMBIE ) && made_of_any( Creature::cmat_flesh );
+    const bool undead = !exempt && in_species( species_ZOMBIE );
     const bool ectotherm = !exempt && !in_species( species_ZOMBIE ) && !is_warm() &&
                            ( has_flag( mon_flag_COLD_BLOODED.id() ) || has_flag( mon_flag_ARTHROPOD_BLOOD ) );
     const bool sheltered = !here.is_outside( pos_bub( here ) );

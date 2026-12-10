@@ -191,6 +191,7 @@ TEST_CASE( "seasons_over_time", "[calendar]" )
 
 TEST_CASE( "time_point_to_string", "[calendar]" )
 {
+    regional_climate::set_calendar_location( std::nullopt );
     REQUIRE( calendar::year_length() == 364_days );
     REQUIRE( get_option<bool>( "SHOW_MONTHS" ) );
 

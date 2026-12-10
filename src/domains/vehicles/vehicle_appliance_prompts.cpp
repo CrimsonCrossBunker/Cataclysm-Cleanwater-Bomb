@@ -436,37 +436,46 @@ void add_hvac_menu( veh_menu &menu, map &here, vehicle &target, const tripoint_a
             } );
         }
     }
-    for( const vpart_reference &part : target.get_avail_parts( "CABIN_HVAC" ) ) {
-        add( _( "Cabin climate control" ), part.part_index(), "CABIN_HVAC" );
-        break;
-    }
-    std::vector<int> closed_windows;
-    std::vector<int> open_windows;
-    for( const vpart_reference &window : target.get_avail_parts( "CABIN_WINDOW" ) ) {
-        ( window.part().open ? open_windows : closed_windows ).push_back( window.part_index() );
-    }
-    const auto add_windows = [&]( const std::string & label, std::vector<int> indices, bool opening ) {
-        if( !indices.empty() ) {
-            menu.add( label ).enable( !is_client )
-            .on_submit( [&here, &target, indices = std::move( indices ), opening] {
-                ccb::sim::WorldRuntime *const w = resolve_hvac_world( here, &target );
-                if( w == nullptr )
-                {
-                    return;
-                }
-                for( const int index : indices )
-                {
-                    if( opening ) {
-                        ccb::domains::vehicles::interaction::open( target, here, index );
-                    } else if( ccb::domains::vehicles::interaction::can_close( target, index, w->player() ) ) {
-                        ccb::domains::vehicles::interaction::close( target, here, index );
-                    }
-                }
-            } );
+    const bool at_cabin_controls =
+        hvac_part_at( target, pos, "CONTROLS" ) >= 0 ||
+        hvac_part_at( target, pos, "CTRL_ELECTRONIC" ) >= 0 ||
+        hvac_part_at( target, pos, "CABIN_HVAC" ) >= 0;
+    const bool at_cabin_window = hvac_part_at( target, pos, "CABIN_WINDOW" ) >= 0;
+    if( at_cabin_controls ) {
+        for( const vpart_reference &part : target.get_avail_parts( "CABIN_HVAC" ) ) {
+            add( _( "Cabin climate control" ), part.part_index(), "CABIN_HVAC" );
+            break;
         }
-    };
-    add_windows( _( "Open cabin windows" ), std::move( closed_windows ), true );
-    add_windows( _( "Close cabin windows" ), std::move( open_windows ), false );
+    }
+    if( at_cabin_controls || at_cabin_window ) {
+        std::vector<int> closed_windows;
+        std::vector<int> open_windows;
+        for( const vpart_reference &window : target.get_avail_parts( "CABIN_WINDOW" ) ) {
+            ( window.part().open ? open_windows : closed_windows ).push_back( window.part_index() );
+        }
+        const auto add_windows = [&]( const std::string & label, std::vector<int> indices, bool opening ) {
+            if( !indices.empty() ) {
+                menu.add( label ).enable( !is_client )
+                .on_submit( [&here, &target, indices = std::move( indices ), opening] {
+                    ccb::sim::WorldRuntime *const w = resolve_hvac_world( here, &target );
+                    if( w == nullptr )
+                    {
+                        return;
+                    }
+                    for( const int index : indices )
+                    {
+                        if( opening ) {
+                            ccb::domains::vehicles::interaction::open( target, here, index );
+                        } else if( ccb::domains::vehicles::interaction::can_close( target, index, w->player() ) ) {
+                            ccb::domains::vehicles::interaction::close( target, here, index );
+                        }
+                    }
+                } );
+            }
+        };
+        add_windows( _( "Open cabin windows" ), std::move( closed_windows ), true );
+        add_windows( _( "Close cabin windows" ), std::move( open_windows ), false );
+    }
 }
 
 } // namespace ccb::internal::vehicle_hvac

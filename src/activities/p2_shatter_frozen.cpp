@@ -11,6 +11,7 @@
 #include "domains/character/bodypart.h"
 #include "domains/creatures/creature_tracker.h"
 #include "domains/creatures/monster.h"
+#include "domains/game/world_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_location.h"
 #include "domains/items/item_reload.h"
@@ -32,6 +33,8 @@ static const damage_type_id damage_bash( "bash" );
 static const damage_type_id damage_stab( "stab" );
 static const flag_id json_flag_DIG_TOOL( "DIG_TOOL" );
 static const quality_id qual_HAMMER( "HAMMER" );
+static const skill_id skill_firstaid( "firstaid" );
+static const skill_id skill_survival( "survival" );
 
 const activity_id &shatter_frozen_activity_actor::get_type() const
 {
@@ -69,10 +72,40 @@ int shatter_frozen_activity_actor::strike_damage( const Character &who )
     return std::max( 1, static_cast<int>( std::lround( force * ( 1.0 + 0.05 * skill ) ) ) );
 }
 
-int shatter_frozen_activity_actor::strike_moves( const Character &who )
+int shatter_frozen_activity_actor::damage_per_strike( const Character &who, const monster &target )
+{
+    return std::max( 0, static_cast<int>( ( strike_damage( who ) -
+                                            target.get_armor_type( damage_bash, bodypart_id( "torso" ) ) ) *
+                                          ( target.is_deep_frozen() ? 1.5 : 1.2 ) ) );
+}
+
+int shatter_frozen_activity_actor::strike_moves( const Character &who, const monster &target )
 {
     const item_location tool = who.get_wielded_item();
-    return tool ? std::max( 25, who.attack_speed( *tool ) ) : 0;
+    const int damage = damage_per_strike( who, target );
+    if( !tool || damage <= 0 ) {
+        return 0;
+    }
+    const int attack_moves = std::max( 25, who.attack_speed( *tool ) );
+    ccb::sim::WorldRuntime *const rt = who.world();
+    if( rt == nullptr ) {
+        return attack_moves;
+    }
+    const pulp_data ordinary = ccb::domains::game::calculate_pulpability( *rt, who, *target.type );
+    pulp_data frozen = ordinary;
+    const double force_per_second = strike_damage( who ) * 100.0 / attack_moves;
+    const double skill = std::max( who.get_skill_level( skill_survival ),
+                                   who.get_skill_level( skill_firstaid ) );
+    frozen.nominal_pulp_power = static_cast<float>( std::pow( force_per_second, 1.8 ) *
+                                std::sqrt( 2.0 + skill ) * 0.85 );
+    frozen = ccb::domains::game::calculate_pulpability( *rt, who, *target.type, frozen );
+    // Breaking the whole body apart takes at least the work of pulping the same corpse.
+    const double seconds = std::max<double>( ordinary.time_to_pulp,
+                           frozen.time_to_pulp * ( target.is_deep_frozen() ? 1.5 : 2.0 ) );
+    const int full_body_hits = std::max( 1, ( target.get_hp_max() + damage - 1 ) / damage );
+    const int work_per_hit = static_cast<int>( std::ceil( seconds * to_moves<int>( 1_seconds ) /
+                             full_body_hits ) );
+    return std::max( attack_moves, work_per_hit );
 }
 
 int shatter_frozen_activity_actor::estimated_moves( const Character &who, const monster &target )
@@ -80,15 +113,12 @@ int shatter_frozen_activity_actor::estimated_moves( const Character &who, const 
     if( target.is_dead() || !target.is_weather_frozen() ) {
         return 0;
     }
-    const int force = strike_damage( who );
-    const int damage = static_cast<int>(
-                           ( force - target.get_armor_type( damage_bash, bodypart_id( "torso" ) ) ) *
-                           ( target.is_deep_frozen() ? 1.5 : 1.2 ) );
-    if( force <= 0 || damage <= 0 ) {
+    const int damage = damage_per_strike( who, target );
+    if( !has_tool( who ) || damage <= 0 ) {
         return 0;
     }
     const int hits = std::max( 1, ( target.get_hp() + damage - 1 ) / damage );
-    return hits * strike_moves( who );
+    return hits * strike_moves( who, target );
 }
 
 void shatter_frozen_activity_actor::start( player_activity &act, Character &who )
@@ -124,6 +154,22 @@ void shatter_frozen_activity_actor::do_turn( player_activity &act, Character &wh
         act.set_to_null();
         return;
     }
+    const int cost = strike_moves( who, *target );
+    if( cost <= 0 ) {
+        who.add_msg_if_player( m_info, _( "Your tool cannot break through its frozen armor." ) );
+        act.set_to_null();
+        return;
+    }
+    if( who.get_moves() <= 0 ) {
+        return;
+    }
+    const int spent = std::min( who.get_moves(), std::max( 0, cost - strike_progress ) );
+    who.mod_moves( -spent );
+    strike_progress += spent;
+    if( strike_progress < cost ) {
+        return;
+    }
+    strike_progress = 0;
     const int force = strike_damage( who );
     const damage_instance impact( damage_bash, force );
     const character_action_guard lifetime( who );
@@ -131,7 +177,6 @@ void shatter_frozen_activity_actor::do_turn( player_activity &act, Character &wh
     const std::uint64_t generation = act.identity_generation();
     const diag_value previous_shatter = target->get_value( "frozen_shattered" );
     target->set_value( "frozen_shattered", "yes" );
-    who.mod_moves( -strike_moves( who ) );
     who.mod_stamina( -100 );
     const dealt_damage_instance dealt = target->deal_damage( &who, bodypart_id( "torso" ), impact );
     if( !target->is_dead_state() ) {
@@ -165,6 +210,7 @@ void shatter_frozen_activity_actor::serialize( JsonOut &jsout ) const
 {
     jsout.start_object();
     jsout.member( "target_uid", target_uid );
+    jsout.member( "strike_progress", strike_progress );
     jsout.end_object();
 }
 
@@ -173,7 +219,10 @@ std::unique_ptr<activity_actor> shatter_frozen_activity_actor::deserialize( Json
     const JsonObject data = jsin.get_object();
     std::int64_t target_uid = 0;
     data.read( "target_uid", target_uid );
-    return std::make_unique<shatter_frozen_activity_actor>( target_uid );
+    auto actor = std::make_unique<shatter_frozen_activity_actor>( target_uid );
+    data.read( "strike_progress", actor->strike_progress );
+    actor->strike_progress = std::max( 0, actor->strike_progress );
+    return actor;
 }
 
 namespace ccb::activities::shatter_frozen
@@ -221,8 +270,10 @@ void prompt_and_start( Character &who, const std::vector<std::pair<std::int64_t,
     for( std::size_t index = 0; index < targets.size(); ++index ) {
         const shared_ptr_fast<monster> target = rt->creatures()->find_by_uid( targets[index].first );
         const int moves = target ? shatter_frozen_activity_actor::estimated_moves( who, *target ) : 0;
+        const int speed = std::max( 1, who.get_speed() );
         const std::string label = moves > 0 ?
-                                  string_format( _( "%1$s (about %2$d action points)" ), targets[index].second, moves ) :
+                                  string_format( _( "%1$s (about %2$d seconds, %3$d action points)" ),
+                                          targets[index].second, ( moves + speed - 1 ) / speed, moves ) :
                                   string_format( _( "%s (your tool cannot break through its frozen armor)" ),
                                           targets[index].second );
         options.push_back( { std::to_string( index ), label, moves > 0 } );

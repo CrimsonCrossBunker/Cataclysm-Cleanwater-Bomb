@@ -36,7 +36,7 @@ ccb.runtime.handler("dda_mutagen_addiction_tick", function(payload)
             acted = true
         end
 
-        local focus = value(services.characters.snapshot(character)).focus
+        local focus = value(services.characters.snapshot(character)).needs.focus
         if focus > 40 and services.random.native_int(0, 800) <= addiction_rational(800, 20, intensity) then
             value(services.needs.set(character, { focus = focus - intensity }))
             if avatar then

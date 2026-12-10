@@ -19,6 +19,27 @@ map &target_map( const Creature *who )
                  who->world()->active_map_context() != nullptr );
     return who->world()->current_map();
 }
+
+bool item_matches_absorb_materials(
+    const item &elem,
+    const std::vector<material_id> &whitelist,
+    const std::vector<material_id> &blacklist )
+{
+    if( whitelist.empty() && blacklist.empty() ) {
+        return true;
+    }
+    bool whitelist_hit = whitelist.empty();
+    for( const material_type *mat_type : ccb::domains::items::made_of_types( elem ) ) {
+        if( std::find( blacklist.begin(), blacklist.end(), mat_type->id ) != blacklist.end() ) {
+            return false;
+        }
+        if( !whitelist_hit &&
+            std::find( whitelist.begin(), whitelist.end(), mat_type->id ) != whitelist.end() ) {
+            whitelist_hit = true;
+        }
+    }
+    return whitelist_hit;
+}
 } // namespace
 
 static const efftype_id effect_dazed( "dazed" );
@@ -116,48 +137,8 @@ bool mattack::absorb_items( monster *z )
     std::vector<material_id> no_absorb_material = z->get_no_absorb_material();
 
     for( item &elem : here.i_at( z->pos_bub() ) ) {
-        bool any_materials_match = false;
-
-        // there is no whitelist or blacklist so allow anything.
-        if( absorb_material.empty() && no_absorb_material.empty() ) {
-            any_materials_match = true;
-            // there is a whitelist but no blacklist
-        } else if( !absorb_material.empty() && no_absorb_material.empty() ) {
-            for( const material_type *mat_type : ccb::domains::items::made_of_types( elem ) ) {
-                if( std::find( absorb_material.begin(), absorb_material.end(),
-                               mat_type->id ) != absorb_material.end() ) {
-                    any_materials_match = true;
-                }
-            }
-            // there is no whitelist but there is a blacklist
-        } else if( absorb_material.empty() && !no_absorb_material.empty() ) {
-            bool found = false;
-            for( const material_type *mat_type : ccb::domains::items::made_of_types( elem ) ) {
-                if( std::find( no_absorb_material.begin(), no_absorb_material.end(),
-                               mat_type->id ) != no_absorb_material.end() ) {
-                    found = true;
-                }
-            }
-            // if the item wasn't on the blacklist, it's allowed
-            if( !found ) {
-                any_materials_match = true;
-            }
-            // there is a whitelist and a blacklist
-        } else if( !absorb_material.empty() && !no_absorb_material.empty() ) {
-            for( const material_type *mat_type : ccb::domains::items::made_of_types( elem ) ) {
-                if( !( std::find( no_absorb_material.begin(), no_absorb_material.end(),
-                                  mat_type->id ) != no_absorb_material.end() ) ) {
-                    // the item wasn't found on the blacklist so check the whitelist
-                    if( std::find( absorb_material.begin(), absorb_material.end(),
-                                   mat_type->id ) != absorb_material.end() ) {
-                        any_materials_match = true;
-                    }
-                }
-            }
-        }
-
         // make sure we don't absorb the wrong types of items
-        if( !any_materials_match ) {
+        if( !item_matches_absorb_materials( elem, absorb_material, no_absorb_material ) ) {
             continue;
         }
 
@@ -321,6 +302,9 @@ bool mattack::browse( monster *z )
 
 bool mattack::shriek( monster *z )
 {
+    if( !z->can_act() ) {
+        return false;
+    }
     const map &here = target_map( z );
 
     Creature *target = z->attack_target();

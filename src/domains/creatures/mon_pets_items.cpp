@@ -9,6 +9,7 @@
 static const efftype_id effect_monster_armor( "monster_armor" );
 static const flag_id json_flag_FILTHY( "FILTHY" );
 static const efftype_id effect_ridden( "ridden" );
+static const mon_flag_str_id mon_flag_COLDPROOF( "COLDPROOF" );
 static const pet_slot_id pet_slot_armor( "armor" );
 static const pet_slot_id pet_slot_saddle( "saddle" );
 static const pet_slot_id pet_slot_storage( "storage" );
@@ -442,7 +443,8 @@ void monster::move_special_item_to_inv( cata::value_ptr<item> &it )
 
 void monster::init_from_item( item &itm )
 {
-    if( itm.is_corpse() && in_species( species_ZOMBIE ) && made_of_any( Creature::cmat_flesh ) &&
+    if( itm.is_corpse() && in_species( species_ZOMBIE ) &&
+        !is_hallucination() && !has_flag( mon_flag_FIREY ) && !has_flag( mon_flag_COLDPROOF.id() ) &&
         itm.temperature > units::from_kelvin( 0 ) ) {
         init_frozen_temperature( units::to_celsius( itm.temperature ) );
     }

@@ -14,7 +14,7 @@ return function(E, H)
     EOC["EOC_CAFFEINE_ADDICTION"] = function(ctx)
     if services.random.native_int(0, H.round_half_away(2000)) <= H._jm_addiction_rational(ctx, 2000, 20, H.char_addiction(H.u(ctx), "caffeine", "intensity")) then
         services.messages.add(ctx:expand_text(services.translate("You want some caffeine.")), "warning")
-        do local _g = H.safe_id('morale', "morale_craving_caffeine"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, -5, -30, { duration = services.time.duration(1, 'hour'), decay_start = services.time.duration(30, 'minutes') }) end end
+        do local _g = H.safe_id('morale', "morale_craving_caffeine"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, -5, -30, { duration = services.time.duration(1, 'hour'), decay_start = services.time.duration(30, 'minute') }) end end
         if (H.char_val_extra(H.u(ctx), "stim") > (H.char_addiction(H.u(ctx), "caffeine", "intensity") * (-10))) and (services.random.native_int(0, H.round_half_away(10)) < H.char_addiction(H.u(ctx), "caffeine", "intensity")) then
             H.set_char_val_extra(H.u(ctx), "stim", 1, "-=")
         end
@@ -690,7 +690,7 @@ return function(E, H)
     EOC["seasonal_affective_fall"] = function(ctx)
     if (H.char_has_trait(H.u(ctx), "SEASONAL_AFFECTIVE") == 1) and (services.time_snapshot().season_id == string.lower("autumn")) and (not (H.has_effect(H.u(ctx), "took_prozac"))) then
         services.messages.add(ctx:expand_text(services.translate("It's only fall, but you already miss the summer sun.")), "bad")
-        do local _g = H.safe_id('morale', "morale_feeling_bad"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, -15, -15, { duration = services.time.duration_from_turns(math.floor((services.random.native_int(0, H.round_half_away(216000)) + 86400))), decay_start = services.time.duration(30, 'minutes') }) end end
+        do local _g = H.safe_id('morale', "morale_feeling_bad"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, -15, -15, { duration = services.time.duration_from_turns(math.floor((services.random.native_int(0, H.round_half_away(216000)) + 86400))), decay_start = services.time.duration(30, 'minute') }) end end
         return true
     end
     return false
@@ -703,7 +703,7 @@ return function(E, H)
     EOC["seasonal_affective_winter"] = function(ctx)
     if (H.char_has_trait(H.u(ctx), "SEASONAL_AFFECTIVE") == 1) and (services.time_snapshot().season_id == string.lower("winter")) and (not (H.has_effect(H.u(ctx), "took_prozac"))) then
         services.messages.add(ctx:expand_text(services.translate("The long, cold nights really get you feeling down.")), "bad")
-        do local _g = H.safe_id('morale', "morale_feeling_bad"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, -15, -15, { duration = services.time.duration_from_turns(math.floor((services.random.native_int(0, H.round_half_away(432000)) + 86400))), decay_start = services.time.duration(30, 'minutes') }) end end
+        do local _g = H.safe_id('morale', "morale_feeling_bad"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, -15, -15, { duration = services.time.duration_from_turns(math.floor((services.random.native_int(0, H.round_half_away(432000)) + 86400))), decay_start = services.time.duration(30, 'minute') }) end end
         return true
     end
     return false
@@ -844,7 +844,7 @@ return function(E, H)
     EOC["EOC_GIVE_NIGHTMARES"] = function(ctx)
     if (H.has_effect(H.u(ctx), "nightmares")) and (H.global_var_num("dream_counter") == 0) then
         services.messages.add((services.snippets.native_random("nightmares") or ''), "bad")
-        do local _g = H.safe_id('morale', "morale_nightmare"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, math.floor(services.random.native_int(-30, -15)), -30, { duration = services.time.duration(1, 'hour'), decay_start = services.time.duration(30, 'minutes') }) end end
+        do local _g = H.safe_id('morale', "morale_nightmare"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, math.floor(services.random.native_int(-30, -15)), -30, { duration = services.time.duration(1, 'hour'), decay_start = services.time.duration(30, 'minute') }) end end
         H.set_var("global", nil, ctx, "dream_counter", 1)
         do local _t = math.max(1, 1); if services.characters then ccb.tasks.after(_t, "eoc:EOC_RESET_DREAM_COUNTER", nil) end end
         return true

@@ -198,6 +198,7 @@ monster *place_critter_around( ccb::sim::WorldRuntime &wr, const shared_ptr_fast
     mon->spawn( *where );
     if( ccb::internal::game_split::sim_world_ref( wr ).critter_tracker->add( mon ) ) {
         mon->gravity_check();
+        mon->initialize_weather_exposure();
         return mon.get();
     }
     return nullptr;
@@ -233,6 +234,7 @@ monster *place_critter_within( ccb::sim::WorldRuntime &wr, const shared_ptr_fast
     mon->spawn( *where );
     if( ccb::internal::game_split::sim_world_ref( wr ).critter_tracker->add( mon ) ) {
         mon->gravity_check();
+        mon->initialize_weather_exposure();
         return mon.get();
     }
     return nullptr;

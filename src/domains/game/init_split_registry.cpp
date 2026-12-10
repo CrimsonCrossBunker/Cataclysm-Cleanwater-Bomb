@@ -380,6 +380,7 @@ void DynamicDataLoader::unload_data()
     unload_gameplay_and_creature_data();
     unload_world_and_map_data();
     unload_items_vehicles_and_misc_data( runtime() );
+    staged_mission_actions_.reset();
 }
 
 void DynamicDataLoader::load_data_from_path( const cata_path &path, const std::string &src,
@@ -469,21 +470,22 @@ void DynamicDataLoader::load_mod_interaction_files_from_path(
             bool is_mod_loaded = std::find( loaded_mods.begin(), loaded_mods.end(),
                                             associated_mod ) != loaded_mods.end();
 
-            if( is_mod_loaded ) {
-                const std::vector<cata_path> interaction_files = load_ordered_lua
-                    ? get_ordered_mod_data_files( f, false )
-                    : get_files_from_path( ".json", f, true, true );
-                for( const cata_path &file : interaction_files ) {
-                    if( load_ordered_lua && file.get_relative_path().extension() == ".lua" ) {
-                        entries.emplace( associated_mod, interaction_lua_entry{ file, true } );
-                    } else {
-                        entries.emplace( associated_mod, file );
-                    }
+            if( !is_mod_loaded ) {
+                continue;
+            }
+            const std::vector<cata_path> interaction_files = load_ordered_lua
+                ? get_ordered_mod_data_files( f, false )
+                : get_files_from_path( ".json", f, true, true );
+            for( const cata_path &file : interaction_files ) {
+                if( load_ordered_lua && file.get_relative_path().extension() == ".lua" ) {
+                    entries.emplace( associated_mod, interaction_lua_entry{ file, true } );
+                } else {
+                    entries.emplace( associated_mod, file );
                 }
-                const cata_path lua_entry = f / "main.lua";
-                if( file_exist( lua_entry.get_unrelative_path() ) ) {
-                    entries.emplace( associated_mod, interaction_lua_entry{ lua_entry, false } );
-                }
+            }
+            const cata_path lua_entry = f / "main.lua";
+            if( file_exist( lua_entry.get_unrelative_path() ) ) {
+                entries.emplace( associated_mod, interaction_lua_entry{ lua_entry, false } );
             }
         }
     }

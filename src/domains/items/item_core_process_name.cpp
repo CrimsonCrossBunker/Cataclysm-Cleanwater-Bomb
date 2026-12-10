@@ -217,6 +217,14 @@ bool ccb::domains::items::process_internal( item &item_self, map &here, Characte
         return process_inactive_item( item_self, carrier );
     }
 
+    // Reanimation must inherit the caught-up corpse temperature, including cold storage.
+    if( item_self.is_corpse() && ccb::domains::items::has_temperature( item_self ) &&
+        ccb::domains::items::process_temperature_rot( item_self, insulation, pos, here, carrier,
+                flag, spoil_modifier, watertight_container ) ) {
+        ccb::domains::maps::handle_decayed_corpse( here, item_self, here.get_abs( pos ) );
+        return true;
+    }
+
     if( item_self.wetness && item_self.has_flag( flag_WATER_BREAK ) ) {
         item_self.deactivate();
         ccb::domains::items::set_random_fault_of_type( item_self, "wet", true );
@@ -243,7 +251,7 @@ bool ccb::domains::items::process_internal( item &item_self, map &here, Characte
     if( item_self.is_tool() ) {
         return ccb::domains::items::process_tool( item_self, here, carrier, pos );
     }
-    if( ccb::domains::items::has_temperature( item_self ) &&
+    if( !item_self.is_corpse() && ccb::domains::items::has_temperature( item_self ) &&
         ccb::domains::items::process_temperature_rot( item_self, insulation, pos, here, carrier,
                 flag, spoil_modifier, watertight_container ) ) {
         if( item_self.is_comestible() ) {

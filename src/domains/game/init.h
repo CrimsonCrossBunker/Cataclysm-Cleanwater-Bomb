@@ -27,6 +27,16 @@ class mod_manager;
 class options_manager;
 struct WORLD;
 
+namespace ccb::domains::registries
+{
+struct staged_mission_actions_buffer;
+} // namespace ccb::domains::registries
+
+namespace cata::lua_platform::loader_detail
+{
+struct loader_session_state;
+} // namespace cata::lua_platform::loader_detail
+
 namespace ccb::sim
 {
 class WorldRuntime;
@@ -284,6 +294,26 @@ class DynamicDataLoader
         const mod_manager *mod_manager_ = nullptr;
         const WORLD *bound_world_ = nullptr;
         ccb::sim::WorldRuntime *bound_runtime_ = nullptr;
+        std::shared_ptr<ccb::domains::registries::staged_mission_actions_buffer> staged_mission_actions_;
+        std::shared_ptr<cata::lua_platform::loader_detail::loader_session_state> lua_loader_session_;
+
+    public:
+        const std::shared_ptr<ccb::domains::registries::staged_mission_actions_buffer> &
+        staged_mission_actions_buffer_ptr() const noexcept {
+            return staged_mission_actions_;
+        }
+        void set_staged_mission_actions_buffer_ptr(
+            std::shared_ptr<ccb::domains::registries::staged_mission_actions_buffer> buffer ) noexcept {
+            staged_mission_actions_ = std::move( buffer );
+        }
+        const std::shared_ptr<cata::lua_platform::loader_detail::loader_session_state> &
+        lua_loader_session_ptr() const noexcept {
+            return lua_loader_session_;
+        }
+        void set_lua_loader_session_ptr(
+            std::shared_ptr<cata::lua_platform::loader_detail::loader_session_state> state ) noexcept {
+            lua_loader_session_ = std::move( state );
+        }
 };
 
 #endif // CATA_SRC_INIT_H

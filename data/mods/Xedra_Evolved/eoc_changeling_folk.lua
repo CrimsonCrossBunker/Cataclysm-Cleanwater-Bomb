@@ -404,15 +404,15 @@ return function(E, H)
     do
         local switch_val = H.char_val_extra(H.u(ctx), "morale")
         if switch_val == 15 then
-            do local _g = H.safe_id('morale', "morale_craving_faewild"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, -15, 25, { duration = services.time.duration(1, 'hour'), decay_start = services.time.duration(30, 'minutes') }) end end
+            do local _g = H.safe_id('morale', "morale_craving_faewild"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, -15, 25, { duration = services.time.duration(1, 'hour'), decay_start = services.time.duration(30, 'minute') }) end end
         elseif switch_val == 25 then
-            do local _g = H.safe_id('morale', "morale_craving_faewild"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, -25, -25, { duration = services.time.duration(1, 'hour'), decay_start = services.time.duration(30, 'minutes') }) end end
+            do local _g = H.safe_id('morale', "morale_craving_faewild"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, -25, -25, { duration = services.time.duration(1, 'hour'), decay_start = services.time.duration(30, 'minute') }) end end
         elseif switch_val == 50 then
-            do local _g = H.safe_id('morale', "morale_craving_faewild"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, -50, -50, { duration = services.time.duration(1, 'hour'), decay_start = services.time.duration(30, 'minutes') }) end end
+            do local _g = H.safe_id('morale', "morale_craving_faewild"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, -50, -50, { duration = services.time.duration(1, 'hour'), decay_start = services.time.duration(30, 'minute') }) end end
         elseif switch_val == 75 then
-            do local _g = H.safe_id('morale', "morale_craving_faewild"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, -75, -75, { duration = services.time.duration(1, 'hour'), decay_start = services.time.duration(30, 'minutes') }) end end
+            do local _g = H.safe_id('morale', "morale_craving_faewild"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, -75, -75, { duration = services.time.duration(1, 'hour'), decay_start = services.time.duration(30, 'minute') }) end end
         elseif switch_val == 100 then
-            do local _g = H.safe_id('morale', "morale_craving_faewild"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, -100, -100, { duration = services.time.duration(1, 'hour'), decay_start = services.time.duration(30, 'minutes') }) end end
+            do local _g = H.safe_id('morale', "morale_craving_faewild"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, -100, -100, { duration = services.time.duration(1, 'hour'), decay_start = services.time.duration(30, 'minute') }) end end
         end
     end
     H.eoc_add_effect(H.u(ctx), "faewild", 5400, nil, nil, nil)

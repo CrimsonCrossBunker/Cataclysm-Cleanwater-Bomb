@@ -187,6 +187,22 @@ ccb.content.define_terrain {
     name = ccb.content.text("Mexican pinyon"),
     description = ccb.content.text("A North American tree of the species Pinus cembroides."),
     looks_like = "t_tree_pine",
+    transforms_into = "t_tree_mexican_pinyon_harvested",
+    builtin_examine = "harvest_ter_nectar",
+    fruit_climate = {
+        harvest = "atlas_pinyon_harvest",
+        growth = {
+            base_c = 6,
+            optimum_c = 23,
+            min_c = -5,
+            max_c = 38,
+            degree_days = 1500,
+            water_mm = 180,
+            growing_days = 180,
+            water_peak = 0.7,
+        },
+        bearing_days = 45,
+    },
 }
 
 ccb.content.define_terrain {

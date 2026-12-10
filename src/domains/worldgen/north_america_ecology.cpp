@@ -55,6 +55,11 @@ using detail::ecology_profile;
 using detail::habitat_surface;
 using detail::plant;
 
+struct ecology_sample {
+    int index = -1;
+    double weight = 0;
+};
+
 struct ecology_atlas {
     point origin;
     int step = 1;
@@ -147,6 +152,36 @@ struct ecology_atlas {
             return -1;
         }
         return offset.y / step * width + offset.x / step;
+    }
+
+    std::array<ecology_sample, 4> samples_at( point_abs_omt pos ) const {
+        std::array<ecology_sample, 4> result{};
+        if( index( pos ) < 0 ) {
+            return result;
+        }
+        // Atlas values describe cell centres, not cell corners. Interpolate only
+        // between adjacent centres so a mountain rain shadow can remain narrow.
+        const point offset = project_to<coords::ms>( pos ).raw() + point( SEEX, SEEY ) - origin;
+        const double gx = static_cast<double>( offset.x ) / step - 0.5;
+        const double gy = static_cast<double>( offset.y ) / step - 0.5;
+        const int x0 = static_cast<int>( std::floor( gx ) );
+        const int y0 = static_cast<int>( std::floor( gy ) );
+        const auto smooth = []( double t ) {
+            return t * t * ( 3 - 2 * t );
+        };
+        const double tx = smooth( gx - x0 );
+        const double ty = smooth( gy - y0 );
+        for( int y = 0; y < 2; ++y ) {
+            for( int x = 0; x < 2; ++x ) {
+                const int cx = std::clamp( x0 + x, 0, width - 1 );
+                const int cy = std::clamp( y0 + y, 0, height - 1 );
+                const int i = cy * width + cx;
+                if( cells[i] != 0 ) {
+                    result[y * 2 + x] = { i, ( x ? tx : 1 - tx ) * ( y ? ty : 1 - ty ) };
+                }
+            }
+        }
+        return result;
     }
 };
 
@@ -316,7 +351,7 @@ const urban_atlas &get_urban_atlas()
     return data;
 }
 
-const ecology_profile *profile_at( point_abs_omt pos )
+const ecology_profile *nearest_profile_at( point_abs_omt pos )
 {
     const ecology_atlas &data = get_ecology();
     const int i = data.index( pos );
@@ -344,21 +379,45 @@ const ecology_profile *profile_at( point_abs_omt pos )
     return nullptr;
 }
 
+const ecology_profile *profile_at( point_abs_omt pos )
+{
+    const ecology_atlas &data = get_ecology();
+    const auto samples = data.samples_at( pos );
+    double total = 0;
+    for( const ecology_sample &sample : samples ) {
+        total += sample.weight;
+    }
+    double roll = detail::habitat_roll( pos, 0x9e3779b9U ) * total;
+    for( const ecology_sample &sample : samples ) {
+        if( roll < sample.weight ) {
+            return &data.profiles[data.cells[sample.index]];
+        }
+        roll -= sample.weight;
+    }
+    return nearest_profile_at( pos );
+}
+
 } // namespace
 
 float forest_adjustment( point_abs_omt pos )
 {
     const ecology_atlas &data = get_ecology();
-    const int i = data.index( pos );
-    if( i < 0 || data.cells[i] == 0 ) {
-        const ecology_profile *profile = profile_at( pos );
-        return profile ? profile->biome.forest_adjustment : 0;
+    double adjustment = 0;
+    double total = 0;
+    for( const ecology_sample &sample : data.samples_at( pos ) ) {
+        if( sample.weight <= 0 ) {
+            continue;
+        }
+        const float biome = data.profiles[data.cells[sample.index]].biome.forest_adjustment;
+        const int cover = data.forest_cover[sample.index];
+        adjustment += sample.weight * ( biome + ( cover == 0 ? 0 : ( cover - 3 ) * 0.085f ) );
+        total += sample.weight;
     }
-    const float biome = data.profiles[data.cells[i]].biome.forest_adjustment;
-    const int cover = data.forest_cover[i];
-    // MODIS land cover biases local noise without flattening the region to one
-    // dominant terrain. Sparse cover can still produce isolated groves.
-    return cover == 0 ? biome : biome + ( cover - 3 ) * 0.085f;
+    if( total > 0 ) {
+        return static_cast<float>( adjustment / total );
+    }
+    const ecology_profile *profile = nearest_profile_at( pos );
+    return profile ? profile->biome.forest_adjustment : 0;
 }
 
 const std::vector<urban_district> &urban_districts_in( point_abs_om pos )
@@ -494,7 +553,7 @@ const ecology_profile *ecology_profile_at( point_abs_omt pos )
 
 std::string ecoregion_code( point_abs_omt pos )
 {
-    const ecology_profile *profile = profile_at( pos );
+    const ecology_profile *profile = nearest_profile_at( pos );
     return profile ? profile->ecoregion : std::string();
 }
 

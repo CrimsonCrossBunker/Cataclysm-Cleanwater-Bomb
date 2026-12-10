@@ -398,9 +398,9 @@ bool tinymap::is_outside( const tripoint_omt_ms &p ) const
     return backing_map_.is_outside( rebase_bub( p ) );
 }
 
-bool tinymap::is_roofed( const tripoint_omt_ms &p ) const
+bool tinymap::is_roofed( const tripoint_omt_ms &p, const bool include_vehicles ) const
 {
-    return ccb::domains::maps::is_roofed( backing_map_,  rebase_bub( p ) );
+    return ccb::domains::maps::is_roofed( backing_map_,  rebase_bub( p ), include_vehicles );
 }
 
 int tinymap::get_radiation( const tripoint_omt_ms &p ) const

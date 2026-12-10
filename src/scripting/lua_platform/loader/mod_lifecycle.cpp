@@ -50,6 +50,7 @@ extern "C" {
 #include "domains/items/flag.h"
 #include "domains/map/gates.h"
 #include "domains/systems/generic_factory.h"
+#include "domains/game/init.h"
 #include "domains/items/harvest.h"
 #include "domains/items/item_factory.h"
 #include "domains/systems/json.h"
@@ -99,8 +100,11 @@ namespace loader_detail
 
 loader_session_state &session_state()
 {
-    static loader_session_state state;
-    return state;
+    DynamicDataLoader &loader = DynamicDataLoader::get_instance();
+    if( !loader.lua_loader_session_ptr() ) {
+        loader.set_lua_loader_session_ptr( std::make_shared<loader_session_state>() );
+    }
+    return *loader.lua_loader_session_ptr();
 }
 
 } // namespace loader_detail
@@ -144,8 +148,10 @@ void load_core_content( const fs::path &root )
     const auto no_world_mods = std::make_shared<const std::set<std::string>>();
     const loader_detail::runtime_state core = loader_detail::load_source( { "core", root, entry, mod_source_type::core_content },
         no_world_mods );
+    const bool core_already_loaded =
+        bodypart_str_id( "bp_null" ).is_valid() && sub_bodypart_str_id( "sub_bp_null" ).is_valid();
     std::string error;
-    if( !validate_runtime( core.platform, true, error ) ||
+    if( !validate_runtime( core.platform, !core_already_loaded, error ) ||
         !apply_runtime_content( core.platform, error ) ) {
         throw std::runtime_error( error );
     }
@@ -368,22 +374,9 @@ bool validate_finalized_prepared_content( std::string &error )
 
 namespace
 {
-struct test_baseline_stash {
-    bool enabled = false;
-    bool stashed = false;
-    std::vector<loader_detail::runtime_state> states;
-    std::size_t generation_counter = 0;
-};
-
-test_baseline_stash &baseline_stash()
-{
-    static test_baseline_stash stash;
-    return stash;
-}
-
 void stash_baseline_states_if_active( loader_detail::loader_session_state &s )
 {
-    test_baseline_stash &stash = baseline_stash();
+    loader_detail::test_baseline_stash &stash = s.baseline_stash;
     if( !stash.enabled || stash.stashed ) {
         return;
     }
@@ -485,7 +478,7 @@ void shutdown()
 void protect_baseline_session_for_tests( ccb::sim::WorldRuntime *const world )
 {
     loader_detail::loader_session_state &s = loader_detail::session_state();
-    test_baseline_stash &stash = baseline_stash();
+    loader_detail::test_baseline_stash &stash = s.baseline_stash;
     stash.enabled = true;
     stash.stashed = false;
     stash.states.clear();
@@ -496,11 +489,11 @@ void protect_baseline_session_for_tests( ccb::sim::WorldRuntime *const world )
 
 void restore_baseline_session_for_tests()
 {
-    test_baseline_stash &stash = baseline_stash();
+    loader_detail::loader_session_state &s = loader_detail::session_state();
+    loader_detail::test_baseline_stash &stash = s.baseline_stash;
     if( !stash.enabled ) {
         return;
     }
-    loader_detail::loader_session_state &s = loader_detail::session_state();
     discard_prepared_mods();
     if( stash.stashed ) {
         clear_active_runtimes();
@@ -525,11 +518,11 @@ void restore_baseline_session_for_tests()
 
 void release_baseline_session_for_tests()
 {
-    test_baseline_stash &stash = baseline_stash();
+    loader_detail::loader_session_state &s = loader_detail::session_state();
+    loader_detail::test_baseline_stash &stash = s.baseline_stash;
     stash.enabled = false;
     detail::set_protected_test_baseline_runtimes( {} );
     if( stash.stashed ) {
-        loader_detail::loader_session_state &s = loader_detail::session_state();
         s.active_states = std::move( stash.states );
         stash.states.clear();
         stash.stashed = false;

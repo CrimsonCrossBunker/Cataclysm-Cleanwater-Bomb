@@ -21,6 +21,7 @@ ccb.content.define_mapgen_palette {
             ["~"] = "t_mudcrack",
             ["."] = "t_pavement",
             [":"] = "t_pavement_y",
+            [";"] = "t_atlas_pavement_white",
             _ = "t_sidewalk",
             ["="] = "t_guardrail",
             u = "t_ramp_up_low",

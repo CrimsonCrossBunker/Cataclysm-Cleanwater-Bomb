@@ -223,7 +223,7 @@ int monster::get_swim_mod() const
 
 bool monster::can_act() const
 {
-    return moves > 0 &&
+    return moves > 0 && !is_weather_frozen() && !is_weather_dormant() &&
            ( effects->empty() ||
              ( !has_effect( effect_stunned ) && !has_effect( effect_psi_stunned ) &&
                !has_effect( effect_downed ) && !has_effect( effect_webbed ) ) );

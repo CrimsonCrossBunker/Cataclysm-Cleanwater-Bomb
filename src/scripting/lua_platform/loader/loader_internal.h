@@ -42,9 +42,17 @@ struct runtime_state {
     std::shared_ptr<const std::set<std::string>> selected_mod_ids;
 };
 
+struct test_baseline_stash {
+    bool enabled = false;
+    bool stashed = false;
+    std::vector<runtime_state> states;
+    std::size_t generation_counter = 0;
+};
+
 struct loader_session_state {
     std::vector<runtime_state> active_states;
     std::vector<runtime_state> prepared_states;
+    test_baseline_stash baseline_stash;
     bool candidate_is_prepared = false;
     bool candidate_content_is_applied = false;
     bool candidate_content_is_finalized = false;

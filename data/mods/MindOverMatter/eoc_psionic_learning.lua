@@ -121,7 +121,7 @@ return function(E, H)
     EOC["EOC_DRINKING_NETHER_WATER_NIGHTMARES_OCCUR"] = function(ctx)
     if (H.has_effect(H.u(ctx), "effect_black_nether_water_nightmares")) and services.random.native_probability((1), (4)) then
         services.messages.add((services.snippets.native_random("black_nether_water_nightmares") or ''), "bad")
-        do local _g = H.safe_id('morale', "morale_nightmare"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, math.floor(services.random.native_int(-30, -15)), -30, { duration = services.time.duration(1, 'hour'), decay_start = services.time.duration(30, 'minutes') }) end end
+        do local _g = H.safe_id('morale', "morale_nightmare"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, math.floor(services.random.native_int(-30, -15)), -30, { duration = services.time.duration(1, 'hour'), decay_start = services.time.duration(30, 'minute') }) end end
         do local _eg = H.safe_id('effect', "effect_black_nether_water_nightmares"); local _bp = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if H.u(ctx) and _eg then services.effects.remove(H.u(ctx), _eg, _bp) end end
         return true
     else

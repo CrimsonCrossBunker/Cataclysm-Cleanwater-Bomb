@@ -676,11 +676,25 @@ bool ccb::domains::items::needs_processing( const item &item_self )
     return ccb::domains::items::processing_speed( item_self ) != item::NO_PROCESSING;
 }
 
+namespace
+{
+bool has_processing_item_vars( const item &item_self )
+{
+    const auto &tags = item_self.tags_state();
+    if( !tags.has_item_vars_ ) {
+        return false;
+    }
+    const auto &vars = *tags.item_vars;
+    return vars.size() > 1 ||
+           ( vars.size() == 1 && vars.find( "magazine_converted" ) == vars.end() );
+}
+} // namespace
+
 bool ccb::domains::items::has_processing_work( const item &item_self )
 {
     return item_self.active || item_self.ethereal || item_self.wetness > 0 ||
            ccb::domains::items::has_link_data( item_self ) || item_self.relic_data ||
-           item_self.tags_state().has_item_vars_ || !item_self.faults.empty() ||
+           has_processing_item_vars( item_self ) || !item_self.faults.empty() ||
            !item_self.get_contents().empty_with_no_mods();
 }
 

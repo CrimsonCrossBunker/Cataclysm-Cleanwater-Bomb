@@ -428,7 +428,7 @@ else
   # (e.g. std::reference_wrapper<vehicle>) is link-compatible across TUs.
   GCC_MAJOR := $(shell $(CROSS)$(OS_COMPILER) -dumpversion 2>/dev/null | cut -d. -f1)
   ifeq ($(shell expr $(GCC_MAJOR) \>= 16 2>/dev/null), 1)
-    CXX_WARNINGS += -Wno-error=sfinae-incomplete -Wno-error=maybe-uninitialized -Wno-error=array-bounds
+    CXX_WARNINGS += -Wno-error=sfinae-incomplete -Wno-error=maybe-uninitialized
   endif
 endif
 

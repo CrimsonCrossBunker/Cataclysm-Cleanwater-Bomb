@@ -121,6 +121,8 @@ struct transport_atlas {
     std::unordered_map<point, std::vector<std::size_t>> buckets;
     std::unordered_map<point, std::vector<std::size_t>> endpoint_segments;
 
+    void add_segment( const road_segment &segment );
+    void join_highway_gaps();
     transport_atlas();
 };
 

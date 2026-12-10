@@ -232,7 +232,7 @@ void write_vehicle_prototype_parts(
         json.write( name_with_variant );
     };
     auto write_selectable_direction = [&json]( const vehicle_part & vp ) {
-        if( vp.info().has_flag( "SELECTABLE_ORIENTATION" ) ) {
+        if( vp.info().has_flag( "SELECTABLE_ORIENTATION" ) && vp.direction != 0_degrees ) {
             json.member( "direction", units::to_degrees( vp.direction ) );
         }
     };
@@ -282,7 +282,7 @@ void write_vehicle_prototype_parts(
                 }
                 json.end_array();
                 json.end_object();
-            } else if( vp->info().has_flag( "SELECTABLE_ORIENTATION" ) ) {
+            } else if( vp->info().has_flag( "SELECTABLE_ORIENTATION" ) && vp->direction != 0_degrees ) {
                 json.start_object();
                 json.member( "part" );
                 print_vp_with_variant( *vp );

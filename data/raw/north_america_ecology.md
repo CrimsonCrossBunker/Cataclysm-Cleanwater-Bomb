@@ -3,7 +3,15 @@
 The atlas uses the Bedford projection documented in [north_america.md](north_america.md).
 The ecology grid samples the continent at 8.64 km intervals. Its 49 CEC level II
 regions are mapped to 22 gameplay vegetation communities. Low-resolution forest
-coverage biases the existing continuous forest noise. Outside metro footprints,
+coverage biases the existing continuous forest noise. Forest density uses
+smooth interpolation between the four adjacent cell centres, with missing
+offshore samples excluded and the remaining weights normalized. Vegetation
+profiles use the same weights with a repeatable coordinate hash, producing a
+mixed ecotone instead of changing every tree at an 8.64 km grid line. This
+transition spans neighbouring samples rather than averaging a large region, so
+rapid coastal-to-interior changes across a mountain range remain possible.
+CEC codes used for settlement content keep the original nearest-cell lookup.
+Outside metro footprints,
 population density controls both the frequency and size of procedural towns.
 Nearby settlements are kept smaller than a small named centre where possible,
 including remote locations such as Churchill, Manitoba. Named places use

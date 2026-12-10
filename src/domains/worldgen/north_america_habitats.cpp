@@ -60,6 +60,7 @@ struct habitat {
     double treeline_minimum_m = -2 * altitude_limit_m;
     double treeline_maximum_m = 2 * altitude_limit_m;
     double transition_m = 100;
+    double transition_km = 3;
     bool wet_only = false;
     int tree_percent = 0;
     int shrub_percent = 0;
@@ -139,6 +140,7 @@ habitat read_habitat_entry( const JsonObject &jo )
     read_height_range( jo, "relative_to_treeline_m", entry.treeline_minimum_m,
                        entry.treeline_maximum_m );
     entry.transition_m = std::max( 1.0, jo.get_float( "transition_m", 100 ) );
+    entry.transition_km = std::max( 0.01, jo.get_float( "transition_km", 3 ) );
     entry.wet_only = jo.get_bool( "wet_only", false );
     entry.tree_percent = jo.get_int( "tree_percent", 0 );
     entry.shrub_percent = jo.get_int( "shrub_percent", 0 );
@@ -253,14 +255,34 @@ double corridor_distance_km( const habitat &entry, regional_climate::coordinates
     return distance;
 }
 
-double habitat_roll( point_abs_omt pos )
+double habitat_horizontal_weight( const habitat &entry, regional_climate::coordinates geo )
 {
-    std::uint32_t hash = static_cast<std::uint32_t>( pos.x() ) * 3619419497U ^
-                         static_cast<std::uint32_t>( pos.y() ) * 19349663U;
-    hash ^= hash >> 16;
-    hash *= 0x7feb352dU;
-    hash ^= hash >> 15;
-    return ( hash % 10000 + 0.5 ) / 10000.0;
+    const double east_scale = 111.32 * std::cos( geo.latitude * 0.0174532925199433 );
+    const double width = ( entry.bounds[2] - entry.bounds[0] ) * east_scale;
+    const double height = ( entry.bounds[3] - entry.bounds[1] ) * 111.32;
+    const double transition = std::max( 0.01, std::min( { entry.transition_km, width / 4,
+                                      height / 4 } ) );
+    const double margin = std::min( { ( geo.longitude - entry.bounds[0] ) * east_scale,
+                                     ( entry.bounds[2] - geo.longitude ) * east_scale,
+                                     ( geo.latitude - entry.bounds[1] ) * 111.32,
+                                     ( entry.bounds[3] - geo.latitude ) * 111.32 } );
+    double weight = std::clamp( margin / transition, 0.0, 1.0 );
+    if( !entry.groves.empty() ) {
+        double grove_weight = 0;
+        for( const auto &grove : entry.groves ) {
+            const double fringe = std::max( 0.01, std::min( entry.transition_km, grove[2] / 2 ) );
+            const double grove_margin = grove[2] - horizontal_distance_km( geo, grove[0], grove[1] );
+            grove_weight = std::max( grove_weight, std::clamp( grove_margin / fringe, 0.0, 1.0 ) );
+        }
+        weight *= grove_weight;
+    }
+    if( !entry.corridor.empty() ) {
+        const double fringe = std::max( 0.01, std::min( entry.transition_km,
+                                        entry.corridor_width_km / 2 ) );
+        weight *= std::clamp( ( entry.corridor_width_km - corridor_distance_km( entry, geo ) ) /
+                              fringe, 0.0, 1.0 );
+    }
+    return weight;
 }
 
 const habitat *habitat_at( point_abs_omt pos, std::string_view region, bool wet )
@@ -283,17 +305,9 @@ const habitat *habitat_at( point_abs_omt pos, std::string_view region, bool wet 
         const double margin = std::min( { *height - entry.minimum_m, entry.maximum_m - *height,
                                           above_treeline - entry.treeline_minimum_m,
                                           entry.treeline_maximum_m - above_treeline } );
-        if( margin <= 0 || habitat_roll( pos ) >= std::min( 1.0, margin / entry.transition_m ) ) {
-            continue;
-        }
-        if( !entry.groves.empty() && std::none_of( entry.groves.begin(), entry.groves.end(),
-        [&geo]( const auto & grove ) {
-            return horizontal_distance_km( geo, grove[0], grove[1] ) <= grove[2];
-        } ) ) {
-            continue;
-        }
-        if( !entry.corridor.empty() &&
-            corridor_distance_km( entry, geo ) > entry.corridor_width_km ) {
+        const double weight = std::clamp( margin / entry.transition_m, 0.0, 1.0 ) *
+                              habitat_horizontal_weight( entry, geo );
+        if( detail::habitat_roll( pos ) >= weight ) {
             continue;
         }
         return &entry;
@@ -403,6 +417,16 @@ void draw_habitat_cover( mapgendata &dat, const habitat &entry, habitat_surface 
 
 namespace detail
 {
+double habitat_roll( point_abs_omt pos, std::uint32_t salt )
+{
+    std::uint32_t hash = static_cast<std::uint32_t>( pos.x() ) * 3619419497U ^
+                         static_cast<std::uint32_t>( pos.y() ) * 19349663U ^ salt;
+    hash ^= hash >> 16;
+    hash *= 0x7feb352dU;
+    hash ^= hash >> 15;
+    return ( hash % 10000 + 0.5 ) / 10000.0;
+}
+
 bool draw_habitat_margin_for_tile( mapgendata &dat, habitat_surface surface )
 {
     if( const habitat *local = habitat_by_terrain( dat.terrain_type() ) ) {

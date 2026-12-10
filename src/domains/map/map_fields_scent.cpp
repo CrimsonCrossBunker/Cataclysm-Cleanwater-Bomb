@@ -28,7 +28,8 @@ bool map::is_outside( const tripoint_bub_ms &p ) const
 }
 
 
-bool ccb::domains::maps::is_roofed( const map &map_self,  const tripoint_bub_ms &p )
+bool ccb::domains::maps::is_roofed( const map &map_self,  const tripoint_bub_ms &p,
+        const bool include_vehicles )
 {
     if( !map_self.inbounds( p ) ) {
         return false;
@@ -40,9 +41,12 @@ bool ccb::domains::maps::is_roofed( const map &map_self,  const tripoint_bub_ms 
         const tripoint_bub_ms check_pos( p.x(), p.y(), z );
         const level_cache *cache = map_self.get_cache_lazy( z );
 
-        // Fast path: use floor_cache when it exists and is clean
-        if( cache && !cache->floor_cache_dirty ) {
-            if( cache->floor_cache[p.x()][p.y()] || cache->vehicle_roof_cache[p.x()][p.y()] ) {
+        // Legacy vehicle surfaces also set floor_cache, so inspect those cells
+        // directly when excluding vehicles. Empty cache cells keep the fast path.
+        if( cache && !cache->floor_cache_dirty &&
+            ( include_vehicles || !cache->floor_cache[p.x()][p.y()] ) ) {
+            if( include_vehicles && ( cache->floor_cache[p.x()][p.y()] ||
+                                      cache->vehicle_roof_cache[p.x()][p.y()] ) ) {
                 return true;
             }
             // Transparent floors (glass, ramps, grates) are marked as "no floor"
@@ -57,8 +61,8 @@ bool ccb::domains::maps::is_roofed( const map &map_self,  const tripoint_bub_ms 
             continue;
         }
 
-        // Fallback: direct terrain/furniture/vehicle checks when cache is
-        // missing or dirty. Mirrors build_floor_cache semantics.
+        // Fallback: direct checks when the cache is unavailable or cannot
+        // distinguish stationary cover. Mirrors build_floor_cache semantics.
 
         // TRANSPARENT_FLOOR checked first: blocks precipitation even when
         // combined with vertical-transition flags like GOES_DOWN
@@ -86,10 +90,10 @@ bool ccb::domains::maps::is_roofed( const map &map_self,  const tripoint_bub_ms 
         }
 
         // Check for vehicle roof/opaque parts at this level
-        const optional_vpart_position vp = map_self.veh_at( check_pos );
-        if( vp ) {
-            if( vp->part_with_feature( VPFLAG_ROOF, false ) ||
-                vp->part_with_feature( VPFLAG_OPAQUE, false ) ) {
+        if( include_vehicles ) {
+            const optional_vpart_position vp = map_self.veh_at( check_pos );
+            if( vp && ( vp->part_with_feature( VPFLAG_ROOF, false ) ||
+                        vp->part_with_feature( VPFLAG_OPAQUE, false ) ) ) {
                 return true;
             }
         }

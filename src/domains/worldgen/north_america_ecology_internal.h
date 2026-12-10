@@ -2,6 +2,7 @@
 #ifndef CATA_SRC_DOMAINS_WORLDGEN_NORTH_AMERICA_ECOLOGY_INTERNAL_H
 #define CATA_SRC_DOMAINS_WORLDGEN_NORTH_AMERICA_ECOLOGY_INTERNAL_H
 
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -35,6 +36,7 @@ struct ecology_profile {
 enum class habitat_surface { wilderness, roadside, natural_margin };
 
 const ecology_profile *ecology_profile_at( point_abs_omt pos );
+double habitat_roll( point_abs_omt pos, std::uint32_t salt = 0 );
 bool draw_habitat_margin_for_tile( mapgendata &dat, habitat_surface surface );
 void draw_profile_habitat_cover( mapgendata &dat, const ecology_profile &profile,
                                  habitat_surface surface );

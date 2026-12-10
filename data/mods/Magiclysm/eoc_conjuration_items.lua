@@ -328,7 +328,7 @@ return function(E, H)
     H.eoc_run_inv_eocs(H.u(ctx), ctx, "all", nil, { { worn_only = true }, { worn_only = true } }, { "EOC_LOVES_SHINY_OBJECTS_FOLLOWUP_TRUE" }, {  })
     services.messages.add(ctx:expand_text(services.translate("You have <u_val:shiny_count> shiny objects.")), "debug")
     if H.var_num(H.u(ctx), "shiny_count") < 6 then
-        do local _g = H.safe_id('morale', "morale_need_shiny_objects"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, math.floor(((-30) + (H.var_num(H.u(ctx), "shiny_count") * 5))), math.floor(((-30) + (H.var_num(H.u(ctx), "shiny_count") * 5))), { duration = services.time.duration_from_turns(604800), decay_start = services.time.duration(30, 'minutes') }) end end
+        do local _g = H.safe_id('morale', "morale_need_shiny_objects"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, math.floor(((-30) + (H.var_num(H.u(ctx), "shiny_count") * 5))), math.floor(((-30) + (H.var_num(H.u(ctx), "shiny_count") * 5))), { duration = services.time.duration_from_turns(604800), decay_start = services.time.duration(30, 'minute') }) end end
     end
     return true
     end

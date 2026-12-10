@@ -140,7 +140,7 @@ return function(E, H)
 
     EOC["EOC_MARLOSS_B_ADDICTION"] = function(ctx)
     if services.random.native_int(0, H.round_half_away(800)) <= H._jm_addiction_rational(ctx, 800, 20, H.char_addiction(H.u(ctx), "marloss_b", "intensity")) then
-        do local _g = H.safe_id('morale', "morale_craving_marloss"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, -5, -30, { duration = services.time.duration(1, 'hour'), decay_start = services.time.duration(30, 'minutes') }) end end
+        do local _g = H.safe_id('morale', "morale_craving_marloss"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, -5, -30, { duration = services.time.duration(1, 'hour'), decay_start = services.time.duration(30, 'minute') }) end end
         services.messages.add(ctx:expand_text(services.translate("You daydream about nutty cyan seeds as big as your hand.")), "info")
         if H.char_val_extra(H.u(ctx), "focus") > 40 then
             H.set_char_val_extra(H.u(ctx), "focus", 1, "-=")
@@ -156,7 +156,7 @@ return function(E, H)
 
     EOC["EOC_MARLOSS_R_ADDICTION"] = function(ctx)
     if services.random.native_int(0, H.round_half_away(800)) <= H._jm_addiction_rational(ctx, 800, 20, H.char_addiction(H.u(ctx), "marloss_r", "intensity")) then
-        do local _g = H.safe_id('morale', "morale_craving_marloss"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, -5, -30, { duration = services.time.duration(1, 'hour'), decay_start = services.time.duration(30, 'minutes') }) end end
+        do local _g = H.safe_id('morale', "morale_craving_marloss"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, -5, -30, { duration = services.time.duration(1, 'hour'), decay_start = services.time.duration(30, 'minute') }) end end
         services.messages.add(ctx:expand_text(services.translate("You daydream about luscious pink berries as big as your fist.")), "info")
         if H.char_val_extra(H.u(ctx), "focus") > 40 then
             H.set_char_val_extra(H.u(ctx), "focus", 1, "-=")
@@ -172,7 +172,7 @@ return function(E, H)
 
     EOC["EOC_MARLOSS_Y_ADDICTION"] = function(ctx)
     if services.random.native_int(0, H.round_half_away(800)) <= H._jm_addiction_rational(ctx, 800, 20, H.char_addiction(H.u(ctx), "marloss_y", "intensity")) then
-        do local _g = H.safe_id('morale', "morale_craving_marloss"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, -5, -30, { duration = services.time.duration(1, 'hour'), decay_start = services.time.duration(30, 'minutes') }) end end
+        do local _g = H.safe_id('morale', "morale_craving_marloss"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, -5, -30, { duration = services.time.duration(1, 'hour'), decay_start = services.time.duration(30, 'minute') }) end end
         services.messages.add(ctx:expand_text(services.translate("You daydream about succulent, pale golden gel, sweet but light.")), "info")
         if H.char_val_extra(H.u(ctx), "focus") > 40 then
             H.set_char_val_extra(H.u(ctx), "focus", 1, "-=")

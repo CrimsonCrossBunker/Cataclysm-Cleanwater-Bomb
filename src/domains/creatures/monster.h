@@ -143,6 +143,8 @@ class monster : public Creature
         double frozen_temperature_c() const;
         void warm_frozen_body( int adjusted_damage );
         void init_frozen_temperature( double celsius );
+        void refresh_weather_exposure_if_initialized();
+        void inherit_weather_exposure( const monster &source );
         bool seek_weather_shelter_in_move( map &here, bool can_seek_idle, bool &moved_below );
         void bind_world( ccb::sim::WorldRuntime *w ) noexcept override;
         // Transfer between active and overmap storage without creating a new entity.

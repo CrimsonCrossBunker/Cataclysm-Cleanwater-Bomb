@@ -1038,7 +1038,10 @@ content.add(content.Recipe {
             { id = "cooking_oil", count = 2 },
             { id = "edible_tallow", count = 2, requirement = true }
         })
-    :component("pine_nuts", 1)
+    :component_any({
+            { id = "pine_nuts", count = 1 },
+            { id = "atlas_pinyon_roasted", count = 1 }
+        })
     :component_any({
             { id = "seasoning_italian", count = 5 },
             { id = "wild_herbs", count = 10 },

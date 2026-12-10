@@ -979,32 +979,32 @@ return function(E, H)
             if switch_val == 1 then
                 services.messages.add((services.snippets.native_random("Vitrifaction_Ambient_1") or ''), "good")
                 H.set_var("actor", H.u(ctx), ctx, "vitri_glassed", (H.var_num(H.u(ctx), "vitri_glassed")) + (1))
-                do local _g = H.safe_id('morale', "morale_vitri_placid"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, 3, 50, { duration = services.time.duration(1, 'hour'), decay_start = services.time.duration(30, 'minutes') }) end end
+                do local _g = H.safe_id('morale', "morale_vitri_placid"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, 3, 50, { duration = services.time.duration(1, 'hour'), decay_start = services.time.duration(30, 'minute') }) end end
                 eoc_queue_vitrified_int_drain(H.sub_ctx(ctx))
             elseif switch_val == 2 then
                 services.messages.add((services.snippets.native_random("Vitrifaction_Ambient_2") or ''), "good")
                 H.set_var("actor", H.u(ctx), ctx, "vitri_glassed", (H.var_num(H.u(ctx), "vitri_glassed")) + (1))
-                do local _g = H.safe_id('morale', "morale_vitri_placid"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, 5, 99, { duration = services.time.duration(1, 'hour'), decay_start = services.time.duration(30, 'minutes') }) end end
+                do local _g = H.safe_id('morale', "morale_vitri_placid"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, 5, 99, { duration = services.time.duration(1, 'hour'), decay_start = services.time.duration(30, 'minute') }) end end
                 eoc_queue_vitrified_int_drain(H.sub_ctx(ctx))
             elseif switch_val == 3 then
                 services.messages.add((services.snippets.native_random("Vitrifaction_Ambient_3") or ''), "good")
                 H.set_var("actor", H.u(ctx), ctx, "vitri_glassed", (H.var_num(H.u(ctx), "vitri_glassed")) + (1))
-                do local _g = H.safe_id('morale', "morale_vitri_placid"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, 7, 99, { duration = services.time.duration(1, 'hour'), decay_start = services.time.duration(30, 'minutes') }) end end
+                do local _g = H.safe_id('morale', "morale_vitri_placid"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, 7, 99, { duration = services.time.duration(1, 'hour'), decay_start = services.time.duration(30, 'minute') }) end end
                 eoc_queue_vitrified_int_drain(H.sub_ctx(ctx))
             elseif switch_val == 4 then
                 services.messages.add((services.snippets.native_random("Vitrifaction_Ambient_4") or ''), "good")
                 H.set_var("actor", H.u(ctx), ctx, "vitri_glassed", (H.var_num(H.u(ctx), "vitri_glassed")) + (1))
-                do local _g = H.safe_id('morale', "morale_vitri_placid"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, 10, 99, { duration = services.time.duration(1, 'hour'), decay_start = services.time.duration(30, 'minutes') }) end end
+                do local _g = H.safe_id('morale', "morale_vitri_placid"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, 10, 99, { duration = services.time.duration(1, 'hour'), decay_start = services.time.duration(30, 'minute') }) end end
                 eoc_queue_vitrified_int_drain(H.sub_ctx(ctx))
             elseif switch_val == 5 then
                 services.messages.add((services.snippets.native_random("Vitrifaction_Ambient_5") or ''), "good")
                 H.set_var("actor", H.u(ctx), ctx, "vitri_glassed", (H.var_num(H.u(ctx), "vitri_glassed")) + (1))
-                do local _g = H.safe_id('morale', "morale_vitri_placid"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, 15, 99, { duration = services.time.duration(1, 'hour'), decay_start = services.time.duration(30, 'minutes') }) end end
+                do local _g = H.safe_id('morale', "morale_vitri_placid"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, 15, 99, { duration = services.time.duration(1, 'hour'), decay_start = services.time.duration(30, 'minute') }) end end
                 eoc_queue_vitrified_int_drain(H.sub_ctx(ctx))
             elseif switch_val == 6 then
                 services.messages.add((services.snippets.native_random("Vitrifaction_Ambient_6") or ''), "good")
                 H.set_var("actor", H.u(ctx), ctx, "vitri_glassed", (H.var_num(H.u(ctx), "vitri_glassed")) + (1))
-                do local _g = H.safe_id('morale', "morale_vitri_placid"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, 20, 99, { duration = services.time.duration(1, 'hour'), decay_start = services.time.duration(30, 'minutes') }) end end
+                do local _g = H.safe_id('morale', "morale_vitri_placid"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, 20, 99, { duration = services.time.duration(1, 'hour'), decay_start = services.time.duration(30, 'minute') }) end end
                 eoc_queue_vitrified_int_drain(H.sub_ctx(ctx))
             elseif switch_val == 7 then
                 ccb.presentation.notice((services.snippets.native_random("Vitrifaction_Final") or ''))

@@ -325,6 +325,14 @@ void monster::load( const JsonObject &data )
     data.read( "path", path );
     data.read( "grabbed_limbs", grabbed_limbs );
 
+    // Material filtering left some zombies at the default body temperature without cooling.
+    if( data.get_int( "weather_exposure_version", 0 ) < 2 &&
+        type->in_species( species_id( "ZOMBIE" ) ) &&
+        !made_of_any( Creature::cmat_flesh ) &&
+        weather_body_temperature_c == 20.0 && !is_weather_frozen() ) {
+        weather_exposure_initialized = false;
+    }
+
     ensure_uid();
 }
 
@@ -342,6 +350,7 @@ void monster::serialize( JsonOut &json ) const
 
 void monster::store( JsonOut &json ) const
 {
+    json.member( "weather_exposure_version", 2 );
     json.member( "weather_body_temperature_c", weather_body_temperature_c );
     json.member( "weather_exposure_initialized", weather_exposure_initialized );
     json.member( "last_weather_update", last_weather_update );

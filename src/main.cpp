@@ -114,6 +114,9 @@
 #if defined(TILES) || defined(SDL_SOUND)
     #include "legacy_frontends/sdl/sdl_version_wrappers.h"
 #endif
+#if defined(TILES)
+    #include "legacy_frontends/sdl/sdltiles.h"
+#endif
 
 #if defined(__ANDROID__)
 #include <android/log.h>

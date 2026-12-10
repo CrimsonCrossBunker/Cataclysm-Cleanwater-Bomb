@@ -168,7 +168,7 @@ class tinymap
         tripoint_abs_ms get_abs( const tripoint_omt_ms &p ) const;
         tripoint_omt_ms get_omt( const tripoint_abs_ms &p ) const;
         bool is_outside( const tripoint_omt_ms &p ) const;
-        bool is_roofed( const tripoint_omt_ms &p ) const;
+        bool is_roofed( const tripoint_omt_ms &p, bool include_vehicles = true ) const;
         int get_radiation( const tripoint_omt_ms &p ) const;
         bool has_graffiti_at( const tripoint_omt_ms &p ) const;
         field &field_at( const tripoint_omt_ms &p );

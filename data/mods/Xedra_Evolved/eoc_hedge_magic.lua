@@ -46,7 +46,7 @@ return function(E, H)
     EOC["EOC_GIVE_NIGHTMARES"] = function(ctx)
     if (not (H.has_effect(H.u(ctx), "effect_hedge_no_nightmares"))) and (H.has_effect(H.u(ctx), "nightmares")) and (H.global_var_num("dream_counter") == 0) then
         services.messages.add((services.snippets.native_random("nightmares") or ''), "bad")
-        do local _g = H.safe_id('morale', "morale_nightmare"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, math.floor(services.random.native_int(-30, -15)), -30, { duration = services.time.duration(1, 'hour'), decay_start = services.time.duration(30, 'minutes') }) end end
+        do local _g = H.safe_id('morale', "morale_nightmare"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, math.floor(services.random.native_int(-30, -15)), -30, { duration = services.time.duration(1, 'hour'), decay_start = services.time.duration(30, 'minute') }) end end
         H.set_var("global", nil, ctx, "dream_counter", 1)
         do local _t = math.max(1, 1); if services.characters then ccb.tasks.after(_t, "eoc:EOC_RESET_DREAM_COUNTER", nil) end end
         return true

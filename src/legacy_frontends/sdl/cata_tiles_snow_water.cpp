@@ -43,7 +43,7 @@ snow_cover ground_snow_cover( const map &here, const weather_manager &weather,
         entry->second = classify_snow( weather.get_snow_depth_mm( cell ) );
     }
     if( entry->second == snow_cover::none || ccb::domains::maps::is_open_air( here, pos ) ||
-        ccb::domains::maps::is_roofed( here, pos ) ) {
+        ccb::domains::maps::is_roofed( here, pos, false ) ) {
         return snow_cover::none;
     }
     return entry->second;

@@ -105,7 +105,7 @@ return function(E, H)
     if services.random.native_probability(1, (2)) or (H.has_effect(H.u(ctx), "effect_hedge_no_nightmares")) then
         services.messages.add(ctx:expand_text(services.translate("You have a good dream.")), "neutral")
         services.messages.add((services.snippets.native_random("XE_SWEET_DREAMS") or ''), "good")
-        do local _g = H.safe_id('morale', "morale_sweet_dreams"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, math.floor(services.random.native_int(15, 40)), 40, { duration = services.time.duration(1, 'hour'), decay_start = services.time.duration(30, 'minutes') }) end end
+        do local _g = H.safe_id('morale', "morale_sweet_dreams"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, math.floor(services.random.native_int(15, 40)), 40, { duration = services.time.duration(1, 'hour'), decay_start = services.time.duration(30, 'minute') }) end end
         H.set_var("global", nil, ctx, "dream_counter", 1)
         H.eoc_cast_spell(H.u(ctx), "dream_mana_gain", false, nil)
         do local _t = math.max(1, 1); if services.characters then ccb.tasks.after(_t, "eoc:EOC_RESET_DREAM_COUNTER", nil) end end
@@ -113,7 +113,7 @@ return function(E, H)
     else
         services.messages.add(ctx:expand_text(services.translate("You have a bad dream.")), "neutral")
         services.messages.add((services.snippets.native_random("XE_BAD_DREAMS") or ''), "bad")
-        do local _g = H.safe_id('morale', "morale_nightmare"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, math.floor(services.random.native_int(-40, -15)), -40, { duration = services.time.duration(1, 'hour'), decay_start = services.time.duration(30, 'minutes') }) end end
+        do local _g = H.safe_id('morale', "morale_nightmare"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, math.floor(services.random.native_int(-40, -15)), -40, { duration = services.time.duration(1, 'hour'), decay_start = services.time.duration(30, 'minute') }) end end
         H.set_var("global", nil, ctx, "dream_counter", 1)
         H.eoc_cast_spell(H.u(ctx), "nightmare_mana_gain", false, nil)
         do local _t = math.max(1, 1); if services.characters then ccb.tasks.after(_t, "eoc:EOC_RESET_DREAM_COUNTER", nil) end end
@@ -130,14 +130,14 @@ return function(E, H)
     if services.random.native_probability(1, (2)) or (H.has_effect(H.u(ctx), "effect_hedge_no_nightmares")) then
         services.messages.add(ctx:expand_text(services.translate("You have a good dream.")), "neutral")
         services.messages.add((services.snippets.native_random("XE_SWEET_DREAMS") or ''), "good")
-        do local _g = H.safe_id('morale', "morale_sweet_dreams"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, math.floor(services.random.native_int(15, 40)), 40, { duration = services.time.duration(1, 'hour'), decay_start = services.time.duration(30, 'minutes') }) end end
+        do local _g = H.safe_id('morale', "morale_sweet_dreams"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, math.floor(services.random.native_int(15, 40)), 40, { duration = services.time.duration(1, 'hour'), decay_start = services.time.duration(30, 'minute') }) end end
         H.set_var("global", nil, ctx, "dream_counter", 1)
         do local _t = math.max(1, 1); if services.characters then ccb.tasks.after(_t, "eoc:EOC_RESET_DREAM_COUNTER", nil) end end
         return true
     else
         services.messages.add(ctx:expand_text(services.translate("You have a bad dream.")), "neutral")
         services.messages.add((services.snippets.native_random("XE_BAD_DREAMS") or ''), "bad")
-        do local _g = H.safe_id('morale', "morale_nightmare"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, math.floor(services.random.native_int(-40, -15)), -40, { duration = services.time.duration(1, 'hour'), decay_start = services.time.duration(30, 'minutes') }) end end
+        do local _g = H.safe_id('morale', "morale_nightmare"); if H.u(ctx) and _g then services.morale.add(H.u(ctx), _g, math.floor(services.random.native_int(-40, -15)), -40, { duration = services.time.duration(1, 'hour'), decay_start = services.time.duration(30, 'minute') }) end end
         H.set_var("global", nil, ctx, "dream_counter", 1)
         do local _t = math.max(1, 1); if services.characters then ccb.tasks.after(_t, "eoc:EOC_RESET_DREAM_COUNTER", nil) end end
         return false

@@ -36,6 +36,7 @@ void spawn_multi_upgrade_pack( monster &self, map &here, const std::vector<Monst
                 monster *spawned = ccb::domains::game::place_critter_at( *rt, mgr.id, spawn_pos );
                 if( spawned ) {
                     spawned->friendly = self.friendly;
+                    spawned->inherit_weather_exposure( self );
                 }
             }
         }
@@ -322,6 +323,7 @@ void monster::poly( const mtype_id &id )
     reproduces = type->reproduces;
     biosignatures = type->biosignatures;
     aggro_character = type->aggro_character;
+    refresh_weather_exposure_if_initialized();
 }
 
 bool monster::can_upgrade() const

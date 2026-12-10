@@ -22,6 +22,7 @@
 #include "session/multiplayer/mp_player_feedback.h"
 #include "session/multiplayer/mp_world_session.h"
 #include "activities/player_activity.h"
+#include "domains/map/map_vision_ops.h"
 #include "domains/map/point.h"
 #include "domains/systems/rng.h"
 #include "domains/systems/safe_reference.h"
@@ -199,6 +200,7 @@ bool start_read( Character &who, map &here, const JsonObject &request )
     if( book.is_efile() && !ereader ) {
         return false;
     }
+    ccb::domains::maps::build_map_cache( here, who.posz() );
     std::vector<std::string> reasons;
     const Character *reader = ops->get_book_reader( who, *book, reasons );
     if( !reader ) {

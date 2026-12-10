@@ -7,6 +7,7 @@ ccb.content.define_mapgen_palette {
         sign_glyphs = { ["@"] = { text = ccb.content.text("<statue_plaque>"), furniture = "f_statue" } },
         terrain = {
             ["."] = "t_railroad_rubble",
+            [":"] = "t_railroad_rubble",
             _ = "t_sidewalk",
             ["*"] = "t_railroad_track",
             ["│"] = "t_zebra",

@@ -42,8 +42,10 @@
 #include "domains/items/item_activation.h"
 #include "domains/items/item_category.h"
 #include "domains/items/item_contents.h"
+#include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_location.h"
 #include "domains/items/item_pocket.h"
+#include "domains/items/item_reload.h"
 #include "domains/items/item_search.h"
 #include "domains/items/item_stack.h"
 #include "domains/items/item_wakeup.h"
@@ -302,6 +304,10 @@ bool revive_corpse( ccb::sim::WorldRuntime &wr, const tripoint_bub_ms &p, item &
         return false;
     }
 
+    if( ccb::domains::items::has_temperature( it ) &&
+        ccb::domains::items::process_temperature_rot( it, 1.0f, p, wr.current_map(), nullptr ) ) {
+        return false;
+    }
     assign_revive_form( wr, it, p );
 
     shared_ptr_fast<monster> newmon_ptr;

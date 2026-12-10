@@ -11,6 +11,8 @@ ccb.content.define_mapgen {
         "na_biome_tundra",
         "na_biome_zacaton",
         "na_biome_alpine",
+        "na_biome_aspen_parkland",
+        "na_biome_longleaf_savanna",
         "na_biome_mojave",
         "na_biome_sonoran",
         "na_biome_chihuahuan",
