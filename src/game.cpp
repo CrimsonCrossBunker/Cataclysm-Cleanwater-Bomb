@@ -9950,6 +9950,11 @@ void game::place_player_overmap( const tripoint_abs_omt &om_dest, bool move_play
     load_map( map_sm_pos );
     const tripoint_bub_ms player_pos = atlas && debug_landing ?
                                        here.get_bub( project_to<coords::ms>( om_dest ) + point( SEEX, SEEY ) ) : previous_local_pos;
+    if( move_player ) {
+        // Reserve the landing before loading creatures: the old absolute position
+        // is no longer inside this bubble. Apply landing effects after population.
+        u.setpos( here, player_pos, false );
+    }
     if( hosting ) {
         unload_creatures_outside_resident_maps();
     }
@@ -9960,16 +9965,21 @@ void game::place_player_overmap( const tripoint_abs_omt &om_dest, bool move_play
     } else {
         here.spawn_monsters( true ); // Static monsters
     }
-    update_overmap_seen();
-    // update weather now as it could be different on the new location
-    weather.set_nextweather( calendar::turn );
     if( move_player ) {
         if( debug_landing && atlas && om_dest.z() < -OVERMAP_DEPTH &&
             here.ter( player_pos ) == ter_t_rock.id() ) {
             here.ter_set( player_pos, ter_t_rock_floor.id() );
         }
+        if( debug_landing ) {
+            if( const shared_ptr_fast<monster> blocker = critter_tracker->find( here.get_abs( player_pos ) ) ) {
+                remove_zombie( *blocker );
+            }
+        }
         place_player( player_pos );
     }
+    update_overmap_seen();
+    // update weather now as it could be different on the new location
+    weather.set_nextweather( calendar::turn );
 }
 
 bool game::phasing_move( const tripoint_bub_ms &dest_loc, const bool via_ramp )
