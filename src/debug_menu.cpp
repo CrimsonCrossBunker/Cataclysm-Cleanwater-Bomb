@@ -1923,7 +1923,9 @@ static std::optional<tripoint_abs_omt> query_teleport_coordinates()
                                        _( "Choose the destination elevation in metres next." ) :
                                        _( "The destination uses local ground level (z = 0)." ) ) );
     } else {
-        const auto [om_coord, om_tile] = project_remain<coords::om>( current );
+        tripoint_abs_om om_coord;
+        point_om_omt om_tile;
+        std::tie( om_coord, om_tile ) = project_remain<coords::om>( current );
         coord_popup.set_description( string_format(
                                          _( "Format: %d'%d,%d'%d,%d (current location)\nThe explicit subcoordinates after the ' are optional." ),
                                          om_coord.x(), om_tile.x(), om_coord.y(), om_tile.y(), om_coord.z() ) );
