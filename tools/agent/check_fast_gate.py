@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+from collections import Counter
 from dataclasses import dataclass, field
 import json
 from pathlib import Path
@@ -13,18 +14,21 @@ import sys
 
 try:
     from check_arch_boundaries import (
+        AUDITED_PROCESS_STATIC_ALLOWLIST,
+        AUDITED_THREAD_LOCAL_FILES,
         BoundaryReport,
         LAYER_RANKS,
         LEGACY_RUNTIME_CALL_RE,
+        NON_FRONTEND_LAYERS,
         RENDER3D_ALLOWED_CALLERS,
         INCLUDE_RE,
         _check_modular_file,
         _load_list_file,
+        check_mutable_statics_caps,
         ensure_no_obj_lua,
         find_class_body_includes,
         find_pseudo_const_statics,
         find_thread_id_map_evasions,
-        is_pseudo_const_mutable_pointer_static,
         strip_comments_and_strings,
         strip_preproc_directives,
     )
@@ -37,18 +41,21 @@ try:
     from function_metrics import measure_file_heuristic
 except ImportError:  # pragma: no cover
     from tools.agent.check_arch_boundaries import (
+        AUDITED_PROCESS_STATIC_ALLOWLIST,
+        AUDITED_THREAD_LOCAL_FILES,
         BoundaryReport,
         LAYER_RANKS,
         LEGACY_RUNTIME_CALL_RE,
+        NON_FRONTEND_LAYERS,
         RENDER3D_ALLOWED_CALLERS,
         INCLUDE_RE,
         _check_modular_file,
         _load_list_file,
+        check_mutable_statics_caps,
         ensure_no_obj_lua,
         find_class_body_includes,
         find_pseudo_const_statics,
         find_thread_id_map_evasions,
-        is_pseudo_const_mutable_pointer_static,
         strip_comments_and_strings,
         strip_preproc_directives,
     )
@@ -63,9 +70,6 @@ except ImportError:  # pragma: no cover
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 VENDORED_SRC_DIRS = frozenset({"third-party", "lua", "sol", "chkjson", "obj-lua"})
-NON_FRONTEND_LAYERS = frozenset(
-    {"core", "protocol", "sim", "domains", "activities", "scripting", "session"}
-)
 SRC_ROOT_ALLOWED = frozenset(
     {
         "src/main.cpp",
@@ -100,35 +104,12 @@ FUNCTION_SUFFIX_RE = re.compile(
     r"\)\s*(?:const|noexcept|override|final|mutable|->|[;:{=]|$)"
 )
 SLICE_FILENAME_RE = re.compile(r"(?:_split_|_part\d+|_\d\d|_[ab])\.(?:h|hpp|c|cc|cpp)$")
-LUA_EOC_EVASION_RE = re.compile(r"\bH\.run_eoc\s*\(|\bdlg_[pe]_[A-Za-z0-9_]*_[0-9a-f]{12}\b")
+LUA_RUN_EOC_RE = re.compile(r"\bH\.run_eoc\s*\(")
+LUA_MACHINE_HASH_RE = re.compile(r"\b[a-z][a-z0-9_]*_[0-9a-f]{12}\b")
+LUA_EOC_EVASION_RE = re.compile(r"\bH\.run_eoc\s*\(|\b[a-z][a-z0-9_]*_[0-9a-f]{12}\b")
+LUA_SLICE_FILENAME_RE = re.compile(r"(?:^eoc_handlers_\d+\.lua$|_wave\d+.*\.lua$)")
 DATA_JSON_ALLOWED_NAMES = frozenset(
     {"modinfo.json", "tileset.json", "tile_config.json", "soundset.json", "fontdata.json"}
-)
-AUDITED_THREAD_LOCAL_FILES = frozenset(
-    {
-        "src/domains/items/item_gun_tool_ammo.cpp",
-        "src/domains/systems/debug_split_messages.cpp",
-        "src/domains/systems/rng.cpp",
-        "src/domains/worldgen/north_america.cpp",
-        "src/scripting/lua_platform/loader/flex_writer.cpp",
-        "src/scripting/lua_platform/loader/static_fb_cache.cpp",
-        "src/scripting/lua_platform/rt_services/mapgen_register.cpp",
-        "src/session/thread_pool.cpp",
-    }
-)
-AUDITED_PROCESS_STATIC_ALLOWLIST = frozenset(
-    {
-        "src/domains/missions/mission_util.cpp",
-        "src/domains/systems/debug_capture.cpp",
-        "src/domains/systems/debug_split_messages.cpp",
-        "src/domains/systems/hsv_color.cpp",
-        "src/domains/vehicles/vehicle_palette.cpp",
-        "src/scripting/lua_platform/handle/handle_identity.cpp",
-        "src/scripting/lua_platform/loader/static_fb_cache.cpp",
-        "src/scripting/lua_platform/rt_hooks/hook_dispatch.cpp",
-        "src/session/thread_pool_game.cpp",
-        "src/sim/prompts/prompt_port_registry.cpp",
-    }
 )
 
 
@@ -287,7 +268,7 @@ def _iter_added_diff_lines(
         return list(enumerate(text.splitlines(), start=1))
     diff_ref = base if base else "HEAD"
     proc = subprocess.run(
-        ["git", "diff", "-U0", diff_ref, "--", rel],
+        ["git", "--no-optional-locks", "diff", "--no-renames", "-U0", diff_ref, "--", rel],
         cwd=root,
         check=False,
         stdout=subprocess.PIPE,
@@ -308,6 +289,56 @@ def _iter_added_diff_lines(
             added.append((cur_line, raw[1:]))
             cur_line += 1
     return added
+
+
+def _extract_run_eoc_calls(line: str) -> tuple[int, list[str]]:
+    raw_hits = list(LUA_RUN_EOC_RE.finditer(line))
+    calls: list[str] = []
+    for match in raw_hits:
+        depth = 0
+        end_pos = -1
+        for pos in range(match.end() - 1, len(line)):
+            if line[pos] == "(":
+                depth += 1
+            elif line[pos] == ")":
+                depth -= 1
+                if depth == 0:
+                    end_pos = pos + 1
+                    break
+        if end_pos != -1:
+            calls.append(" ".join(line[match.start():end_pos].split()))
+    return len(raw_hits), calls
+
+
+def _collect_removed_lua_run_eoc_calls(root: Path, base: str | None) -> Counter[str]:
+    removed: Counter[str] = Counter()
+    if not (root / ".git").exists():
+        return removed
+    diff_ref = base if base else "HEAD"
+    proc = subprocess.run(
+        ["git", "--no-optional-locks", "diff", "--no-renames", "-U0", diff_ref, "--", "data/"],
+        cwd=root,
+        check=False,
+        stdout=subprocess.PIPE,
+        text=True,
+    )
+    if proc.returncode != 0:
+        return removed
+    in_lua = False
+    for raw in proc.stdout.splitlines():
+        if raw.startswith("--- "):
+            src_path = raw[4:].strip()
+            in_lua = src_path != "/dev/null" and src_path.endswith(".lua")
+        elif raw.startswith("+++ ") or raw.startswith("@@ "):
+            continue
+        elif in_lua and raw.startswith("-"):
+            line = raw[1:]
+            if line.lstrip().startswith("--"):
+                continue
+            _, calls = _extract_run_eoc_calls(line)
+            for call in calls:
+                removed[call] += 1
+    return removed
 
 
 def _check_line_caps(rel: str, line_count: int, warnings: list[str]) -> None:
@@ -332,36 +363,13 @@ def _check_line_caps(rel: str, line_count: int, warnings: list[str]) -> None:
 
 
 def _check_mutable_statics(rel: str, text: str, errors: list[str]) -> None:
-    stripped = strip_preproc_directives(strip_comments_and_strings(text))
-    if rel not in AUDITED_THREAD_LOCAL_FILES:
-        for lineno, line in enumerate(stripped.splitlines(), start=1):
-            if THREAD_LOCAL_RE.search(line):
-                errors.append(f"{rel}:{lineno}: forbidden thread_local in '{rel}'")
-    code_lines = stripped.splitlines()
-    joined = stripped
-    for match in STATIC_TOKEN_RE.finditer(joined):
-        stmt_start = max(joined.rfind(";", 0, match.start()), joined.rfind("{", 0, match.start()), joined.rfind("}", 0, match.start())) + 1
-        end_candidates = [pos for pos in (joined.find(";", match.end()), joined.find("{", match.end())) if pos != -1]
-        stmt_end = min(end_candidates) if end_candidates else len(joined)
-        stmt = " ".join(joined[stmt_start:stmt_end].split())
-        if is_pseudo_const_mutable_pointer_static(stmt):
-            lineno = joined.count("\n", 0, match.start()) + 1
-            errors.append(f"{rel}:{lineno}: pseudo-const mutable static pointer/wrapper forbidden in '{rel}'")
-            continue
-        if CONST_QUAL_RE.search(stmt):
-            continue
-        eq_pos = stmt.find("=")
-        paren_pos = stmt.find("(")
-        if paren_pos != -1 and (eq_pos == -1 or paren_pos < eq_pos):
-            close_pos = stmt.rfind(")")
-            if close_pos > paren_pos and FUNCTION_SUFFIX_RE.search(stmt[close_pos:]):
-                if not re.search(r'\(\s*(?:"|[\d\'-])', stmt[paren_pos:close_pos + 1]):
-                    continue
-        if rel in AUDITED_PROCESS_STATIC_ALLOWLIST:
-            continue
-        lineno = joined.count("\n", 0, match.start()) + 1
-        if lineno <= len(code_lines):
-            errors.append(f"{rel}:{lineno}: mutable static declaration forbidden in '{rel}'")
+    check_mutable_statics_caps(
+        rel,
+        text,
+        errors,
+        enforce_unlisted_statics=True,
+        check_pseudo_const=True,
+    )
 
 
 def _check_src_file(
@@ -451,6 +459,7 @@ def run_fast_gate(
     allow_path = resolved / "ai/refactor/legacy-runtime-allowlist.txt"
     has_allow = allow_path.is_file()
     allowlist = set(_load_list_file(allow_path))
+    removed_run_eoc = _collect_removed_lua_run_eoc_calls(resolved, base) if files is None else Counter()
 
     for rel in targets:
         text = (resolved / rel).read_text(encoding="utf-8", errors="replace")
@@ -466,16 +475,37 @@ def run_fast_gate(
                 report.errors.append(
                     f"{rel}: adding new gameplay .json under data/json or data/mods is forbidden (use Lua Platform v1)"
                 )
+        if rel in added_set and rel.startswith("data/") and LUA_SLICE_FILENAME_RE.search(Path(rel).name):
+            report.errors.append(
+                f"{rel}: new numbered EOC slice / migration wave Lua filename is forbidden"
+            )
         if rel.startswith("data/") and Path(rel).suffix == ".lua":
             for lineno, line in _iter_added_diff_lines(
                 resolved, rel, text, base, rel in untracked_set
             ):
                 if line.lstrip().startswith("--"):
                     continue
-                if LUA_EOC_EVASION_RE.search(line):
+                if LUA_MACHINE_HASH_RE.search(line):
                     report.errors.append(
-                        f"{rel}:{lineno}: new EOC handler / machine-hashed dlg_ fallback pattern forbidden in Lua"
+                        f"{rel}:{lineno}: new EOC handler / machine-hashed identifier pattern forbidden in Lua"
                     )
+                    continue
+                raw_hits, calls = _extract_run_eoc_calls(line)
+                if raw_hits == 0:
+                    continue
+                if len(calls) != raw_hits:
+                    report.errors.append(
+                        f"{rel}:{lineno}: new EOC handler / machine-hashed identifier pattern forbidden in Lua"
+                    )
+                    continue
+                for call in calls:
+                    if removed_run_eoc[call] > 0:
+                        removed_run_eoc[call] -= 1
+                    else:
+                        report.errors.append(
+                            f"{rel}:{lineno}: new EOC handler / machine-hashed identifier pattern forbidden in Lua"
+                        )
+                        break
         if rel.startswith("src/"):
             _check_src_file(
                 resolved, rel, text, l1_promoted, allowlist, has_allow, report.errors, report.warnings

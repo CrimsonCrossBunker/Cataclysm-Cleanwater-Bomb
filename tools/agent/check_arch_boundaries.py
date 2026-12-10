@@ -141,6 +141,39 @@ THREAD_TOKEN_MAP_RE = re.compile(
 SMART_PTR_CONST_RE = re.compile(
     r"\bstatic\s+(?:const|constexpr)\s+(?:std::)?(?:unique_ptr|shared_ptr|shared_ptr_fast)\s*<(.+)>"
 )
+NON_FRONTEND_LAYERS = frozenset(
+    {"core", "protocol", "sim", "domains", "activities", "scripting", "session"}
+)
+THREAD_LOCAL_RE = re.compile(r"\bthread_local\b")
+CONST_QUAL_RE = re.compile(r"\b(?:const|constexpr)\b")
+AUDITED_THREAD_LOCAL_FILES: dict[str, int] = {
+    "src/domains/items/item_gun_tool_ammo.cpp": 1,
+    "src/domains/systems/debug_split_messages.cpp": 1,
+    "src/domains/systems/rng.cpp": 3,
+    "src/domains/worldgen/north_america.cpp": 1,
+    "src/scripting/lua_platform/loader/flex_writer.cpp": 1,
+    "src/scripting/lua_platform/loader/static_fb_cache.cpp": 1,
+    "src/scripting/lua_platform/rt_services/mapgen_register.cpp": 1,
+    "src/session/thread_pool.cpp": 1,
+}
+# src/domains/missions/mission_util.cpp was cleared to 0 in RC3-2 and retired from the allowlist.
+AUDITED_PROCESS_STATIC_ALLOWLIST: dict[str, int] = {
+    "src/domains/systems/debug_capture.cpp": 1,
+    "src/domains/systems/debug_split_messages.cpp": 8,
+    "src/domains/systems/hsv_color.cpp": 1,
+    "src/domains/vehicles/vehicle_palette.cpp": 1,
+    "src/scripting/lua_platform/handle/handle_identity.cpp": 1,
+    "src/scripting/lua_platform/loader/static_fb_cache.cpp": 1,
+    "src/scripting/lua_platform/rt_hooks/hook_dispatch.cpp": 1,
+    "src/session/thread_pool_game.cpp": 2,
+    "src/sim/prompts/prompt_port_registry.cpp": 1,
+}
+RETIRED_ZERO_STATIC_FILES: frozenset[str] = frozenset(
+    {
+        "src/domains/missions/mission_util.cpp",
+        "src/scripting/lua_platform/loader/mod_lifecycle.cpp",
+    }
+)
 
 
 @dataclass
@@ -393,6 +426,78 @@ def find_class_body_includes(rel_posix: str, text: str) -> list[str]:
     return errors
 
 
+def check_mutable_statics_caps(
+    rel: str,
+    text: str,
+    errors: list[str],
+    *,
+    enforce_unlisted_statics: bool = True,
+    check_pseudo_const: bool = True,
+) -> None:
+    """Enforce per-file mutable static and thread_local symbol caps in non-frontend layers."""
+    stripped = strip_preproc_directives(strip_comments_and_strings(text))
+    code_lines = stripped.splitlines()
+    tl_lines = [
+        lineno
+        for lineno, line in enumerate(code_lines, start=1)
+        if THREAD_LOCAL_RE.search(line)
+    ]
+    tl_cap = AUDITED_THREAD_LOCAL_FILES.get(rel, 0)
+    if len(tl_lines) > tl_cap:
+        if tl_cap == 0:
+            for lineno in tl_lines:
+                errors.append(f"{rel}:{lineno}: forbidden thread_local in '{rel}'")
+        else:
+            errors.append(
+                f"{rel}:{tl_lines[-1]}: thread_local count {len(tl_lines)} "
+                f"exceeds audited cap {tl_cap} in '{rel}'"
+            )
+
+    mutable_static_lines: list[int] = []
+    for match in STATIC_TOKEN_RE.finditer(stripped):
+        stmt_start = max(
+            stripped.rfind(";", 0, match.start()),
+            stripped.rfind("{", 0, match.start()),
+            stripped.rfind("}", 0, match.start()),
+        ) + 1
+        end_candidates = [
+            pos
+            for pos in (stripped.find(";", match.end()), stripped.find("{", match.end()))
+            if pos != -1
+        ]
+        stmt_end = min(end_candidates) if end_candidates else len(stripped)
+        stmt = " ".join(stripped[stmt_start:stmt_end].split())
+        lineno = stripped.count("\n", 0, match.start()) + 1
+        if is_pseudo_const_mutable_pointer_static(stmt):
+            if check_pseudo_const:
+                errors.append(
+                    f"{rel}:{lineno}: pseudo-const mutable static pointer/wrapper forbidden in '{rel}'"
+                )
+            continue
+        if CONST_QUAL_RE.search(stmt):
+            continue
+        eq_pos = stmt.find("=")
+        paren_pos = stmt.find("(")
+        if paren_pos != -1 and (eq_pos == -1 or paren_pos < eq_pos):
+            close_pos = stmt.rfind(")")
+            if close_pos > paren_pos and FUNCTION_SUFFIX_RE.search(stmt[close_pos:]):
+                if not re.search(r'\(\s*(?:"|[\d\'-])', stmt[paren_pos:close_pos + 1]):
+                    continue
+        if lineno <= len(code_lines):
+            mutable_static_lines.append(lineno)
+
+    if rel in AUDITED_PROCESS_STATIC_ALLOWLIST:
+        ps_cap = AUDITED_PROCESS_STATIC_ALLOWLIST[rel]
+        if len(mutable_static_lines) > ps_cap:
+            errors.append(
+                f"{rel}:{mutable_static_lines[-1]}: mutable static count {len(mutable_static_lines)} "
+                f"exceeds audited cap {ps_cap} in '{rel}'"
+            )
+    elif enforce_unlisted_statics or rel in RETIRED_ZERO_STATIC_FILES:
+        for lineno in mutable_static_lines:
+            errors.append(f"{rel}:{lineno}: mutable static declaration forbidden in '{rel}'")
+
+
 def _is_forbidden_system_header(inc_path: str) -> bool:
     for prefix in FORBIDDEN_SYSTEM_HEADERS:
         if prefix.endswith("/") or prefix.endswith(".h"):
@@ -628,6 +733,14 @@ def check_repository(root: Path, strict_target: bool = False) -> BoundaryReport:
         report.errors.extend(find_class_body_includes(rel_posix, text))
         report.errors.extend(find_pseudo_const_statics(rel_posix, text))
         report.errors.extend(find_thread_id_map_evasions(rel_posix, text))
+        if rel_parts and rel_parts[0] in NON_FRONTEND_LAYERS:
+            check_mutable_statics_caps(
+                rel_posix,
+                text,
+                report.errors,
+                enforce_unlisted_statics=False,
+                check_pseudo_const=False,
+            )
         stripped_all = strip_comments_and_strings(text) if has_legacy_runtime_allowlist else ""
         for lineno, raw_line in enumerate(text.splitlines(), start=1):
             m = INCLUDE_RE.match(raw_line)

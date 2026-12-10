@@ -183,7 +183,7 @@ jobs:
           git diff -U1 > ../suggestions/diff.txt
           echo ${{ github.event.pull_request.number }} > ../suggestions/pr_number
           echo ${{ github.event.pull_request.head.sha }} > ../suggestions/commit_sha
-          echo '[Include What You Use](https://github.com/CleverRaven/Cataclysm-DDA/blob/main/doc/c%2B%2B/DEVELOPER_TOOLING.md#include-what-you-use)' > ../suggestions/comment.txt
+          echo '[CCB C++ Include & Architecture Guidelines](https://github.com/LYHGLYTX/Cataclysm-Cleanwater-Bomb/blob/master/src/AGENTS.md)' > ../suggestions/comment.txt
         fi
         exit 0 # Always 'succeed' this step to reduce job noise.
     - name: Upload pr comment artifacts

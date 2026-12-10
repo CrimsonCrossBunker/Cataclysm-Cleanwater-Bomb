@@ -333,6 +333,46 @@ class ArchBoundariesTests(unittest.TestCase):
             self.assertIn("std::thread::id lookup map forbidden", joined)
             self.assertIn("L1 ccb::sim::prompts:: reference count 2 exceeds monotonic ratchet max 1", joined)
 
+    def test_repo_enforces_audited_static_and_thread_local_symbol_caps(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="ccb_arch_caps_") as tmp:
+            base = Path(tmp)
+            write_fixture(base, "src/domains/systems/hsv_color.cpp", "static int ok_cache = 1;\n")
+            write_fixture(base, "src/session/thread_pool.cpp", "thread_local int tl_ok = 1;\n")
+            self.assertEqual(check_repository(base, strict_target=True).errors, [])
+
+            write_fixture(
+                base,
+                "src/domains/systems/hsv_color.cpp",
+                "static int ok_cache = 1;\nstatic int extra_cache = 2;\n",
+            )
+            write_fixture(
+                base,
+                "src/session/thread_pool.cpp",
+                "thread_local int tl_ok = 1;\nthread_local int tl_extra = 2;\n",
+            )
+            write_fixture(
+                base,
+                "src/domains/missions/mission_util.cpp",
+                "static int leftover = 1;\n",
+            )
+            write_fixture(
+                base,
+                "src/scripting/lua_platform/loader/mod_lifecycle.cpp",
+                "static int leaked = 1;\n",
+            )
+            report = check_repository(base, strict_target=True)
+            joined = "\n".join(report.errors)
+            self.assertIn("mutable static count 2 exceeds audited cap 1", joined)
+            self.assertIn("thread_local count 2 exceeds audited cap 1", joined)
+            self.assertIn(
+                "src/domains/missions/mission_util.cpp:1: mutable static declaration forbidden",
+                joined,
+            )
+            self.assertIn(
+                "src/scripting/lua_platform/loader/mod_lifecycle.cpp:1: mutable static declaration forbidden",
+                joined,
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

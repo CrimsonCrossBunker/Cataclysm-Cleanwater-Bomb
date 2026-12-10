@@ -147,11 +147,25 @@ class FastGateTest(unittest.TestCase):
             root,
             "data/lua/mods/eoc_evasion.lua",
             "local function f() return H.run_eoc('EOC_X') end\n"
-            "local function dlg_p_dda_0123456789ab() return true end\n",
+            "local function dlg_p_dda_0123456789ab() return true end\n"
+            "local function w16b_act_abcdef012345() return true end\n"
+            "local ascii_art = '__000111111234'\n",
         )
+        slice_lua_eoc = self.write(root, "data/mods/dda/eoc_handlers_12.lua", "return {}\n")
+        slice_lua_wave = self.write(root, "data/mods/dda/dialogue_wave3_port.lua", "return {}\n")
         report = run_fast_gate(
             root,
-            files=[pseudo_cpp, tmap_cpp, cls_hdr, slice_cpp, slice_part, bad_json, bad_lua],
+            files=[
+                pseudo_cpp,
+                tmap_cpp,
+                cls_hdr,
+                slice_cpp,
+                slice_part,
+                bad_json,
+                bad_lua,
+                slice_lua_eoc,
+                slice_lua_wave,
+            ],
         )
         self.assertFalse(report.passed)
         joined = "\n".join(report.errors)
@@ -161,7 +175,120 @@ class FastGateTest(unittest.TestCase):
         self.assertIn('inside class/struct body is forbidden', joined)
         self.assertEqual(joined.count("new slice-style filename"), 2, joined)
         self.assertIn("adding new gameplay .json under data/json or data/mods is forbidden", joined)
-        self.assertEqual(joined.count("new EOC handler / machine-hashed dlg_ fallback pattern forbidden"), 2, joined)
+        self.assertEqual(
+            joined.count("new EOC handler / machine-hashed identifier pattern forbidden in Lua"),
+            3,
+            joined,
+        )
+        self.assertNotIn("__000111111234", joined)
+        self.assertEqual(
+            joined.count("new numbered EOC slice / migration wave Lua filename is forbidden"),
+            2,
+            joined,
+        )
+
+    def test_enforces_per_file_static_and_thread_local_caps_and_retired_mission_util(self) -> None:
+        from check_fast_gate import AUDITED_PROCESS_STATIC_ALLOWLIST, AUDITED_THREAD_LOCAL_FILES
+
+        self.assertIsInstance(AUDITED_PROCESS_STATIC_ALLOWLIST, dict)
+        self.assertIsInstance(AUDITED_THREAD_LOCAL_FILES, dict)
+        self.assertNotIn("src/domains/missions/mission_util.cpp", AUDITED_PROCESS_STATIC_ALLOWLIST)
+
+        root = self.make_repo()
+        hsv_ok = self.write(
+            root,
+            "src/domains/systems/hsv_color.cpp",
+            "static int table_a = 1;\n",
+        )
+        pool_ok = self.write(
+            root,
+            "src/session/thread_pool.cpp",
+            "thread_local int tl_a = 1;\n",
+        )
+        ok_report = run_fast_gate(root, files=[hsv_ok, pool_ok])
+        self.assertTrue(ok_report.passed, ok_report.errors)
+
+        self.write(
+            root,
+            "src/domains/systems/hsv_color.cpp",
+            "static int table_a = 1;\nstatic int table_b = 2;\n",
+        )
+        self.write(
+            root,
+            "src/session/thread_pool.cpp",
+            "thread_local int tl_a = 1;\nthread_local int tl_b = 2;\n",
+        )
+        mission_bad = self.write(
+            root,
+            "src/domains/missions/mission_util.cpp",
+            "static int sneaked = 1;\n",
+        )
+        lifecycle_bad = self.write(
+            root,
+            "src/scripting/lua_platform/loader/mod_lifecycle.cpp",
+            "static int leaked = 1;\n",
+        )
+        bad_report = run_fast_gate(root, files=[hsv_ok, pool_ok, mission_bad, lifecycle_bad])
+        self.assertFalse(bad_report.passed)
+        joined = "\n".join(bad_report.errors)
+        self.assertIn("mutable static count 2 exceeds audited cap 1", joined)
+        self.assertIn("thread_local count 2 exceeds audited cap 1", joined)
+        self.assertIn(
+            "src/domains/missions/mission_util.cpp:1: mutable static declaration forbidden",
+            joined,
+        )
+        self.assertIn(
+            "src/scripting/lua_platform/loader/mod_lifecycle.cpp:1: mutable static declaration forbidden",
+            joined,
+        )
+
+    def test_run_eoc_allows_verbatim_1_for_1_relocation_only_and_always_rejects_hashes(self) -> None:
+        import subprocess
+
+        root = self.make_repo()
+        subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+        subprocess.run(["git", "config", "user.email", "t@example.com"], cwd=root, check=True)
+        subprocess.run(["git", "config", "user.name", "Test"], cwd=root, check=True)
+        old_lua = self.write(
+            root,
+            "data/mods/dda/eoc_handlers_1.lua",
+            "local function f(ctx) return H.run_eoc('EOC_OLD', ctx) end\n"
+            "local function dlg_p_dda_0123456789ab() return true end\n",
+        )
+        subprocess.run(["git", "add", "-A"], cwd=root, check=True)
+        subprocess.run(["git", "commit", "-q", "-m", "base"], cwd=root, check=True)
+
+        # Verbatim 1-for-1 relocation of H.run_eoc('EOC_OLD', ctx) passes.
+        (root / old_lua).unlink()
+        self.write(
+            root,
+            "data/mods/dda/eoc_portal.lua",
+            "local function f(ctx) return H.run_eoc('EOC_OLD', ctx) end\n",
+        )
+        ok_report = run_fast_gate(root, files=None, base="HEAD")
+        self.assertTrue(ok_report.passed, ok_report.errors)
+
+        # Duplicating the relocated call (2 added vs 1 removed) or adding a new target fails.
+        self.write(
+            root,
+            "data/mods/dda/eoc_portal.lua",
+            "local function f(ctx) return H.run_eoc('EOC_OLD', ctx) end\n"
+            "local function g(ctx) return H.run_eoc('EOC_OLD', ctx) end\n"
+            "local function h(ctx) return H.run_eoc('EOC_NEW', ctx) end\n",
+        )
+        dup_report = run_fast_gate(root, files=None, base="HEAD")
+        self.assertFalse(dup_report.passed)
+        self.assertEqual(len(dup_report.errors), 2, dup_report.errors)
+
+        # Relocating a 12-hex hash STILL fails unconditionally.
+        self.write(
+            root,
+            "data/mods/dda/eoc_portal.lua",
+            "local function dlg_p_dda_0123456789ab() return true end\n",
+        )
+        hash_report = run_fast_gate(root, files=None, base="HEAD")
+        self.assertFalse(hash_report.passed)
+        self.assertIn("new EOC handler / machine-hashed identifier pattern forbidden", "\n".join(hash_report.errors))
 
 
 if __name__ == "__main__":
