@@ -708,6 +708,89 @@ struct transport_atlas {
     std::unordered_map<point, std::vector<std::size_t>> buckets;
     std::unordered_map<point, std::vector<std::size_t>> endpoint_segments;
 
+    void add_segment( const road_segment &segment ) {
+        const std::size_t id = segments.size();
+        const point lo = divide_xy_round_to_minus_infinity( segment.min(), bucket_width );
+        const point hi = divide_xy_round_to_minus_infinity( segment.max(), bucket_width );
+        for( int y = lo.y; y <= hi.y; ++y ) {
+            for( int x = lo.x; x <= hi.x; ++x ) {
+                buckets[point( x, y )].push_back( id );
+            }
+        }
+        endpoint_segments[segment.begin].push_back( id );
+        if( segment.end != segment.begin ) {
+            endpoint_segments[segment.end].push_back( id );
+        }
+        segments.push_back( segment );
+    }
+
+    void join_highway_gaps() {
+        // Natural Earth's generalized junctions can stop a freeway short of its continuation.
+        constexpr int max_gap = 16;
+        std::map<std::pair<point, point>, unsigned> links;
+        for( const auto &[endpoint, incident] : endpoint_segments ) {
+            if( incident.size() != 1 ) {
+                continue;
+            }
+            const road_segment &source = segments[incident.front()];
+            if( source.lanes < 4 ) {
+                continue;
+            }
+            const point outward = endpoint - ( source.begin == endpoint ? source.end : source.begin );
+            const double source_length = std::hypot( outward.x, outward.y );
+            const point lo = divide_xy_round_to_minus_infinity( endpoint - point( max_gap, max_gap ),
+                             bucket_width );
+            const point hi = divide_xy_round_to_minus_infinity( endpoint + point( max_gap, max_gap ),
+                             bucket_width );
+            std::optional<point> destination;
+            double nearest = max_gap;
+            unsigned lanes = 0;
+            for( int y = lo.y; y <= hi.y; ++y ) {
+                for( int x = lo.x; x <= hi.x; ++x ) {
+                    const auto bucket = buckets.find( point( x, y ) );
+                    if( bucket == buckets.end() ) {
+                        continue;
+                    }
+                    for( std::size_t id : bucket->second ) {
+                        const road_segment &other = segments[id];
+                        if( other.lanes < 4 ) {
+                            continue;
+                        }
+                        for( const point &target : {
+                                 other.begin, other.end
+                             } ) {
+                            const point gap = target - endpoint;
+                            const double distance = std::hypot( gap.x, gap.y );
+                            if( distance == 0 || distance > nearest ||
+                                ( destination && distance == nearest && *destination < target ) ||
+                                gap.x * outward.x + gap.y * outward.y < 0.95 * distance * source_length ) {
+                                continue;
+                            }
+                            const point onward = ( other.begin == target ? other.end : other.begin ) - target;
+                            if( gap.x * onward.x + gap.y * onward.y <
+                                0.9 * distance * std::hypot( onward.x, onward.y ) ) {
+                                continue;
+                            }
+                            const unsigned joined_lanes = std::min( source.lanes, other.lanes );
+                            lanes = destination && *destination == target ? std::max( lanes, joined_lanes ) :
+                                    joined_lanes;
+                            destination = target;
+                            nearest = distance;
+                        }
+                    }
+                }
+            }
+            if( destination ) {
+                const std::pair<point, point> endpoints = std::minmax( endpoint, *destination );
+                links[endpoints] = std::max( links[endpoints], lanes );
+            }
+        }
+        // Index repairs only after selecting them, so loading order cannot affect the result.
+        for( const auto &[endpoints, lanes] : links ) {
+            add_segment( { endpoints.first, endpoints.second, lanes } );
+        }
+    }
+
     transport_atlas() {
         const auto load_segments = [this]( const JsonValue & value ) {
             for( const JsonValue row : value.get_array() ) {
@@ -716,24 +799,13 @@ struct transport_atlas {
                     { entry.get_int( 3 ), entry.get_int( 4 ) },
                     static_cast<unsigned>( entry.get_int( 0 ) )
                 };
-                const std::size_t id = segments.size();
-                const point lo = divide_xy_round_to_minus_infinity( segment.min(), bucket_width );
-                const point hi = divide_xy_round_to_minus_infinity( segment.max(), bucket_width );
-                for( int y = lo.y; y <= hi.y; ++y ) {
-                    for( int x = lo.x; x <= hi.x; ++x ) {
-                        buckets[point( x, y )].push_back( id );
-                    }
-                }
-                endpoint_segments[segment.begin].push_back( id );
-                if( segment.end != segment.begin ) {
-                    endpoint_segments[segment.end].push_back( id );
-                }
-                segments.push_back( segment );
+                add_segment( segment );
             }
         };
         const cata_path raw = PATH_INFO::datadir_path() / "raw";
         read_from_file_json( raw / "north_america.transport", load_segments );
         read_from_file_json( raw / "north_america_nyc.transport", load_segments );
+        join_highway_gaps();
     }
 };
 
