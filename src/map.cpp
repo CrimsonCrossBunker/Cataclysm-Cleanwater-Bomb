@@ -5382,7 +5382,7 @@ bool map::is_outside( const tripoint_bub_ms &p ) const
     return outside_cache[p.x()][p.y()];
 }
 
-bool map::is_roofed( const tripoint_bub_ms &p ) const
+bool map::is_roofed( const tripoint_bub_ms &p, bool include_vehicles ) const
 {
     if( !inbounds( p ) ) {
         return false;
@@ -5394,9 +5394,12 @@ bool map::is_roofed( const tripoint_bub_ms &p ) const
         const tripoint_bub_ms check_pos( p.x(), p.y(), z );
         const level_cache *cache = get_cache_lazy( z );
 
-        // Fast path: use floor_cache when it exists and is clean
-        if( cache && !cache->floor_cache_dirty ) {
-            if( cache->floor_cache[p.x()][p.y()] || cache->vehicle_roof_cache[p.x()][p.y()] ) {
+        // Legacy vehicle surfaces also set floor_cache, so inspect those cells
+        // directly when excluding vehicles. Empty cache cells keep the fast path.
+        if( cache && !cache->floor_cache_dirty &&
+            ( include_vehicles || !cache->floor_cache[p.x()][p.y()] ) ) {
+            if( include_vehicles && ( cache->floor_cache[p.x()][p.y()] ||
+                                      cache->vehicle_roof_cache[p.x()][p.y()] ) ) {
                 return true;
             }
             // Transparent floors (glass, ramps, grates) are marked as "no floor"
@@ -5411,8 +5414,8 @@ bool map::is_roofed( const tripoint_bub_ms &p ) const
             continue;
         }
 
-        // Fallback: direct terrain/furniture/vehicle checks when cache is
-        // missing or dirty. Mirrors build_floor_cache semantics.
+        // Fallback: direct checks when the cache is unavailable or cannot
+        // distinguish stationary cover. Mirrors build_floor_cache semantics.
 
         // TRANSPARENT_FLOOR checked first: blocks precipitation even when
         // combined with vertical-transition flags like GOES_DOWN
@@ -5440,10 +5443,10 @@ bool map::is_roofed( const tripoint_bub_ms &p ) const
         }
 
         // Check for vehicle roof/opaque parts at this level
-        const optional_vpart_position vp = veh_at( check_pos );
-        if( vp ) {
-            if( vp->part_with_feature( VPFLAG_ROOF, false ) ||
-                vp->part_with_feature( VPFLAG_OPAQUE, false ) ) {
+        if( include_vehicles ) {
+            const optional_vpart_position vp = veh_at( check_pos );
+            if( vp && ( vp->part_with_feature( VPFLAG_ROOF, false ) ||
+                        vp->part_with_feature( VPFLAG_OPAQUE, false ) ) ) {
                 return true;
             }
         }

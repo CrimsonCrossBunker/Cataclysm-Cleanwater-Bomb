@@ -1229,7 +1229,8 @@ class map
         // TRANSPARENT_FLOOR (glass/ramps/grates), NO_FLOOR_WATER, SUN_ROOF_ABOVE
         // furniture, or vehicle with ROOF/OPAQUE. Uses floor_cache when valid,
         // falls back to direct terrain/furniture/vehicle checks otherwise.
-        bool is_roofed( const tripoint_bub_ms &p ) const;
+        // Set include_vehicles to false to inspect only stationary cover.
+        bool is_roofed( const tripoint_bub_ms &p, bool include_vehicles = true ) const;
         /**
          * Returns whether or not the terrain at the given location can be dived into
          * (by monsters that can swim or are aquatic or non-breathing).
@@ -2866,8 +2867,8 @@ class tinymap : private map
         bool is_outside( const tripoint_omt_ms &p ) const {
             return map::is_outside( rebase_bub( p ) );
         }
-        bool is_roofed( const tripoint_omt_ms &p ) const {
-            return map::is_roofed( rebase_bub( p ) );
+        bool is_roofed( const tripoint_omt_ms &p, bool include_vehicles = true ) const {
+            return map::is_roofed( rebase_bub( p ), include_vehicles );
         }
         int get_radiation( const tripoint_omt_ms &p ) const {
             return map::get_radiation( rebase_bub( p ) );
