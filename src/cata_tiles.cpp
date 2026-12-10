@@ -1696,7 +1696,8 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
             if( inserted ) {
                 entry->second = classify_snow( weather.get_snow_depth_mm( cell ) );
             }
-            if( entry->second == snow_cover::none || here.is_open_air( pos ) || here.is_roofed( pos ) ) {
+            if( entry->second == snow_cover::none || here.is_open_air( pos ) ||
+                here.is_roofed( pos, false ) ) {
                 return snow_cover::none;
             }
             return entry->second;
