@@ -262,12 +262,460 @@
   },
   {
     "type": "item_group",
+    "id": "regional_supply_original_snacks",
+    "subtype": "distribution",
+    "entries": [
+      { "group": "candy_chocolate", "prob": 620 },
+      { "group": "salty_snacks", "prob": 595 },
+      { "item": "foodplace_snack_bar", "prob": 5 },
+      { "item": "foodplace_zero_drink", "prob": 5, "container-item": "bottle_plastic" },
+      { "item": "foodplace_zero_drink", "prob": 5 },
+      { "group": "pemmican_bag_small", "prob": 5 },
+      { "prob": 10, "group": "granola_bag_plastic_4" },
+      { "prob": 80, "group": "cookies_box_snack_4" },
+      { "prob": 10, "group": "tea_raw_bag_plastic_33" },
+      { "prob": 5, "group": "tea_green_raw_bag_plastic_33" },
+      { "item": "instant_coffee", "prob": 20 },
+      { "prob": 10, "group": "choco_coffee_beans_bag_plastic_5" },
+      { "prob": 10, "group": "salt_various" },
+      { "prob": 10, "group": "pepper_various" },
+      { "item": "syrup", "prob": 10 },
+      { "item": "coffee_syrup", "prob": 10 },
+      { "prob": 25, "group": "fruit_leather_bag_plastic_full" },
+      { "item": "kernels", "prob": 25 },
+      { "prob": 20, "group": "pine_nuts_bag_plastic_4" },
+      { "prob": 20, "group": "protein_bar_any_box_12" },
+      { "group": "teabag_box", "prob": 10 },
+      { "group": "soup_box", "prob": 10 }
+    ]
+  },
+  {
+    "id": "regional_supply_original_commercial_sweet_snacks",
+    "type": "item_group",
+    "subtype": "distribution",
+    "items": [ [ "chocolate", 8 ], [ "protein_bar_zero", 6 ], [ "protein_bar_peanut", 6 ], [ "protein_bar_milk", 6 ] ]
+  },
+  {
+    "id": "regional_supply_original_commercial_snacks_nuts_crackers",
+    "type": "item_group",
+    "subtype": "distribution",
+    "items": [
+      { "group": "crackers_box_16", "prob": 1 },
+      { "group": "oyster_crackers_box_20", "prob": 1 },
+      { "group": "peanut_bag_plastic_4", "prob": 1 },
+      { "group": "peanut_shelled_bag_plastic_4", "prob": 1 },
+      { "group": "chestnut_roasted_bag_plastic_4", "prob": 1 },
+      { "group": "pistachio_shelled_bag_plastic_4", "prob": 1 },
+      { "group": "pistachio_roasted_bag_plastic_4", "prob": 1 },
+      { "group": "almond_roasted_bag_plastic_4", "prob": 1 },
+      { "group": "cashews_bag_plastic_4", "prob": 1 },
+      { "group": "pecan_shelled_bag_plastic_4", "prob": 1 },
+      { "group": "pecan_roasted_bag_plastic_4", "prob": 1 }
+    ]
+  },
+  {
+    "id": "regional_supply_original_SUS_fridge_stocked",
+    "type": "item_group",
+    "subtype": "collection",
+    "entries": [
+      { "group": "fresh_produce", "count": [ 1, 8 ], "prob": 50 },
+      {
+        "distribution": [
+          { "group": "milk_in_container", "prob": 100 },
+          { "item": "milk_choc", "charges": [ 1, -1 ], "prob": 5, "container-item": "jug_plastic", "sealed": false }
+        ],
+        "prob": 95
+      },
+      { "group": "ketchup_sealed_rng", "prob": 85 },
+      { "group": "mustard_sealed_rng", "prob": 85 },
+      { "group": "barbecue_sauce_sealed_rng", "prob": 40 },
+      { "group": "honey_mustard_sealed_rng", "prob": 25 },
+      { "item": "mayonnaise", "charges": [ 1, -1 ], "prob": 75 },
+      { "item": "soysauce", "charges": [ 1, -1 ], "prob": 65 },
+      { "item": "horseradish", "charges": [ 1, -1 ], "prob": 25 },
+      { "prob": 15, "group": "salsa_jar_glass_sealed_1_inf" },
+      { "item": "jam_fruit", "charges": [ 1, -1 ], "prob": 60 },
+      { "prob": 60, "group": "cheese_bag_plastic" },
+      { "item": "cottage_cheese", "prob": 12 },
+      { "prob": 55, "group": "cheese_hard_wrapper_8" },
+      { "item": "yoghurt", "prob": 80 },
+      { "prob": 80, "group": "butter_wrapper_32" },
+      { "item": "pudding", "prob": 30 },
+      { "item": "gelatin_dessert_processed", "prob": 20 },
+      { "prob": 85, "group": "eggs_in_carton" },
+      { "prob": 25, "group": "bacon_bag_plastic_2" },
+      { "prob": 20, "group": "fresh_fish" },
+      {
+        "distribution": [ { "item": "lunchmeat", "prob": 60 }, { "item": "bologna", "prob": 40 }, { "item": "tofu", "prob": 30 } ],
+        "prob": 60
+      },
+      { "prob": 25, "sealed": false, "group": "sauerkraut_jar_glass_sealed_1_inf" },
+      { "prob": 60, "sealed": false, "group": "pickle_jar_glass_sealed_1_inf" },
+      { "prob": 10, "sealed": false, "group": "meat_pickled_jar_glass_sealed_1_inf" },
+      { "prob": 20, "sealed": false, "group": "fish_pickled_jar_glass_sealed_1_inf" },
+      { "prob": 40, "sealed": false, "group": "veggy_pickled_jar_glass_sealed_1_inf" },
+      {
+        "distribution": [
+          { "item": "veggy_salad", "count": [ 1, -1 ], "prob": 10, "container-item": "null", "entry-wrapper": "bowl_plastic" },
+          { "item": "blt", "count": [ 1, -1 ], "prob": 10, "container-item": "null", "entry-wrapper": "wrapper" },
+          { "item": "protein_shake", "charges": [ 1, -1 ], "prob": 5 },
+          { "item": "fries", "count": [ 1, -1 ], "prob": 10, "container-item": "null", "entry-wrapper": "box_small" },
+          {
+            "item": "cheese_fries",
+            "count": [ 1, -1 ],
+            "prob": 10,
+            "container-item": "null",
+            "entry-wrapper": "box_small"
+          },
+          {
+            "item": "onion_rings",
+            "count": [ 1, -1 ],
+            "prob": 10,
+            "container-item": "null",
+            "entry-wrapper": "box_small"
+          },
+          { "item": "milkshake", "charges": [ 1, -1 ], "prob": 10 },
+          { "item": "milkshake_fastfood", "charges": [ 1, -1 ], "prob": 10 },
+          { "item": "frozen_lemonade", "charges": [ 1, -1 ], "prob": 10 },
+          { "item": "milkshake_deluxe", "charges": [ 1, -1 ], "prob": 5 },
+          {
+            "item": "pizza_meat",
+            "count": [ 1, -1 ],
+            "prob": 10,
+            "container-item": "null",
+            "entry-wrapper": "box_small"
+          },
+          {
+            "item": "pizza_veggy",
+            "count": [ 1, -1 ],
+            "prob": 10,
+            "container-item": "null",
+            "entry-wrapper": "box_small"
+          },
+          {
+            "item": "pizza_cheese",
+            "count": [ 1, -1 ],
+            "prob": 10,
+            "container-item": "null",
+            "entry-wrapper": "box_small"
+          },
+          {
+            "item": "pizza_supreme",
+            "count": [ 1, -1 ],
+            "prob": 10,
+            "container-item": "null",
+            "entry-wrapper": "box_small"
+          },
+          {
+            "item": "cheeseburger",
+            "count": [ 1, -1 ],
+            "prob": 10,
+            "container-item": "null",
+            "entry-wrapper": "wrapper"
+          },
+          {
+            "item": "hamburger",
+            "count": [ 1, -1 ],
+            "prob": 10,
+            "container-item": "null",
+            "entry-wrapper": "wrapper"
+          },
+          {
+            "item": "fish_fried",
+            "count": [ 1, -1 ],
+            "prob": 10,
+            "container-item": "null",
+            "entry-wrapper": "box_small"
+          },
+          {
+            "item": "fish_sandwich",
+            "count": [ 1, -1 ],
+            "prob": 10,
+            "container-item": "null",
+            "entry-wrapper": "wrapper"
+          },
+          {
+            "item": "lobster_roll",
+            "count": [ 1, -1 ],
+            "prob": 10,
+            "container-item": "null",
+            "entry-wrapper": "wrapper"
+          },
+          {
+            "item": "sloppyjoe",
+            "count": [ 1, -1 ],
+            "prob": 10,
+            "container-item": "null",
+            "entry-wrapper": "wrapper"
+          },
+          {
+            "item": "sandwich_t",
+            "count": [ 1, -1 ],
+            "prob": 10,
+            "container-item": "null",
+            "entry-wrapper": "wrapper"
+          },
+          {
+            "item": "junk_burrito",
+            "count": [ 1, -1 ],
+            "prob": 10,
+            "container-item": "null",
+            "entry-wrapper": "bag_plastic"
+          },
+          { "item": "chili", "count": [ 1, -1 ], "prob": 10, "container-item": "null", "entry-wrapper": "can_medium" },
+          {
+            "item": "hotdogs_cooked",
+            "count": [ 1, -1 ],
+            "prob": 10,
+            "container-item": "null",
+            "entry-wrapper": "wrapper"
+          },
+          {
+            "item": "hotdogs_newyork",
+            "count": [ 1, -1 ],
+            "prob": 5,
+            "container-item": "null",
+            "entry-wrapper": "wrapper"
+          },
+          {
+            "item": "crab_cakes",
+            "count": [ 1, -1 ],
+            "prob": 5,
+            "container-item": "null",
+            "entry-wrapper": "box_small"
+          },
+          {
+            "item": "lobster_cakes",
+            "count": [ 1, -1 ],
+            "prob": 5,
+            "container-item": "null",
+            "entry-wrapper": "box_small"
+          },
+          {
+            "item": "stuffed_clams",
+            "count": [ 1, -1 ],
+            "prob": 3,
+            "container-item": "null",
+            "entry-wrapper": "box_small"
+          }
+        ],
+        "prob": 75
+      },
+      {
+        "distribution": [
+          { "group": "sixpack_bottles_random", "prob": 70 },
+          { "group": "sixpack_cans_random", "prob": 15 },
+          { "group": "twoliter_bottle_random", "prob": 15 }
+        ],
+        "prob": 90
+      },
+      { "group": "beer_in_six_pack", "prob": 70 },
+      {
+        "distribution": [
+          { "item": "apple_cider", "charges": [ 1, -1 ], "prob": 20, "container-item": "bottle_plastic", "sealed": false },
+          { "item": "fruit_wine", "charges": [ 1, -1 ], "prob": 15 },
+          { "group": "beer_in_container", "prob": 166 }
+        ],
+        "prob": 60
+      }
+    ]
+  },
+  {
+    "type": "item_group",
+    "id": "regional_supply_original_SUS_fridge_snacks",
+    "subtype": "collection",
+    "entries": [
+      { "group": "soda_in_small_container", "count": [ 3, 7 ], "prob": 75 },
+      { "group": "foodplace_food_box_small_4", "prob": 10 },
+      { "group": "pie_box_small_8", "prob": 10 },
+      { "group": "pie_veggy_box_small_8", "prob": 10 },
+      { "group": "pie_meat_box_small_8", "prob": 10 },
+      { "group": "pie_maple_box_small_8", "prob": 10 },
+      { "group": "bologna_bag_plastic_10", "prob": 15 },
+      { "group": "fruit_leather_bag_plastic_full", "prob": 15 },
+      { "group": "frozen_dinner_box_small_2", "prob": 25 },
+      { "group": "pizza_veggy_box_small_4", "prob": 5 },
+      { "group": "pizza_cheese_box_small_4", "prob": 5 },
+      { "group": "pizza_meat_box_small_4", "prob": 5 },
+      { "group": "fried_mozzarella_sticks_bag_plastic_4", "prob": 5 },
+      { "group": "sandwiches", "prob": 60, "count": [ 2, 5 ] },
+      { "group": "vending_drink_items", "prob": 80, "count": [ 1, 12 ] },
+      { "item": "yoghurt", "prob": 20 },
+      { "item": "pudding", "prob": 25 },
+      { "item": "junk_burrito", "prob": 25 },
+      { "item": "dried_salad", "prob": 10 },
+      { "item": "cheeseburger", "prob": 10 },
+      { "item": "deluxe_cheeseburger", "prob": 15 },
+      { "item": "hamburger", "prob": 10 },
+      { "item": "tofu_rice", "prob": 10 },
+      { "item": "fish_fried", "prob": 10 },
+      { "item": "fish_sandwich", "prob": 10 },
+      { "item": "lobster_cakes", "prob": 10 },
+      { "item": "lobster_roll", "prob": 10 },
+      { "item": "sloppyjoe", "prob": 10 },
+      { "item": "fries", "prob": 10 },
+      { "item": "cheese_fries", "prob": 5 },
+      { "item": "onion_rings", "prob": 10 },
+      { "item": "lunchmeat", "prob": 20 },
+      { "item": "gelatin_dessert_processed", "prob": 10 },
+      { "item": "mascarpone", "prob": 10 },
+      { "item": "tiramisu", "prob": 15 }
+    ]
+  },
+  {
+    "id": "regional_supply_original_SUS_fridge_healthy_vegan",
+    "type": "item_group",
+    "subtype": "collection",
+    "entries": [
+      { "group": "fresh_produce", "count": [ 1, 8 ], "prob": 50 },
+      {
+        "distribution": [
+          { "item": "almond_milk", "charges": [ 1, -1 ], "prob": 50, "container-item": "carton_milk", "sealed": false },
+          { "item": "hazelnut_milk", "charges": [ 1, -1 ], "prob": 5, "sealed": false },
+          { "item": "oat_milk", "charges": [ 1, -1 ], "prob": 30, "container-item": "carton_milk", "sealed": false },
+          { "item": "soy_milk", "charges": [ 1, -1 ], "prob": 10, "container-item": "carton_milk", "sealed": false },
+          { "item": "walnut_milk", "charges": [ 1, -1 ], "prob": 5, "container-item": "carton_milk", "sealed": false }
+        ],
+        "prob": 95
+      },
+      { "group": "ketchup_sealed_rng", "prob": 55 },
+      { "item": "soysauce", "charges": [ 1, -1 ], "prob": 75 },
+      { "item": "jam_fruit", "charges": [ 1, -1 ], "prob": 70 },
+      { "item": "tofu", "prob": 90, "count": [ 1, 5 ] },
+      { "prob": 45, "sealed": false, "group": "sauerkraut_jar_glass_sealed_1_inf" },
+      { "prob": 60, "sealed": false, "group": "pickle_jar_glass_sealed_1_inf" },
+      { "prob": 60, "sealed": false, "group": "veggy_pickled_jar_glass_sealed_1_inf" },
+      { "prob": 50, "group": "veggy_salad_bowl_plastic_1_inf" },
+      { "item": "protein_shake", "charges": [ 1, -1 ], "prob": 45 },
+      { "prob": 10, "group": "fries_box_small_1_inf" },
+      { "prob": 10, "group": "onion_rings_box_small_1_inf" },
+      { "prob": 20, "group": "pizza_veggy_box_small_1_inf" },
+      { "prob": 20, "group": "nachosv_bag_plastic_1_inf" },
+      { "item": "gelatin_dessert_vegan", "prob": 30 },
+      { "item": "gelatin_dessert_vegan_fruit", "prob": 30 },
+      {
+        "distribution": [
+          {
+            "collection": [
+              { "item": "water_clean", "charges": 1, "container-item": "bottle_plastic", "prob": 50, "sealed": false },
+              { "item": "water_clean", "container-item": "bottle_plastic", "count": [ 1, 6 ] }
+            ],
+            "prob": 90
+          },
+          {
+            "collection": [
+              { "item": "water_mineral", "container-item": "bottle_plastic", "charges": 1, "prob": 50, "sealed": false },
+              { "item": "water_mineral", "container-item": "bottle_plastic", "count": [ 1, 6 ] }
+            ],
+            "prob": 70
+          },
+          {
+            "collection": [
+              { "item": "oj", "container-item": "bottle_plastic", "charges": 1, "prob": 50, "sealed": false },
+              { "item": "oj", "container-item": "bottle_plastic", "count": [ 1, 6 ] }
+            ],
+            "prob": 50
+          },
+          {
+            "collection": [
+              { "item": "pineapple_juice", "container-item": "bottle_plastic", "charges": 1, "prob": 50, "sealed": false },
+              { "item": "pineapple_juice", "container-item": "bottle_plastic", "count": [ 1, 6 ] }
+            ],
+            "prob": 50
+          },
+          {
+            "collection": [
+              { "item": "cranberry_juice", "container-item": "bottle_plastic", "charges": 1, "prob": 50, "sealed": false },
+              { "item": "cranberry_juice", "container-item": "bottle_plastic", "count": [ 1, 6 ] }
+            ],
+            "prob": 50
+          },
+          {
+            "collection": [
+              { "item": "juice", "container-item": "bottle_plastic", "charges": 1, "prob": 50, "sealed": false },
+              { "item": "juice", "container-item": "bottle_plastic", "count": [ 1, 6 ] }
+            ],
+            "prob": 50
+          },
+          {
+            "collection": [
+              { "item": "sports_drink", "container-item": "bottle_plastic", "charges": 1, "prob": 50, "sealed": false },
+              { "item": "sports_drink", "container-item": "bottle_plastic", "count": [ 1, 6 ] }
+            ],
+            "prob": 30
+          }
+        ],
+        "prob": 80
+      },
+      { "group": "beer_in_six_pack", "prob": 40 },
+      {
+        "distribution": [
+          { "item": "apple_cider", "charges": [ 1, -1 ], "prob": 20 },
+          { "item": "fruit_wine", "charges": [ 1, -1 ], "prob": 15 },
+          { "group": "beer_in_container", "prob": 166 }
+        ],
+        "prob": 40
+      }
+    ]
+  },
+  {
+    "id": "regional_supply_original_restaur_fridge",
+    "type": "item_group",
+    "items": [
+      { "item": "water_clean", "charges": -1, "prob": 10 },
+      { "item": "water_mineral", "charges": -1, "prob": 10 },
+      { "group": "milk_in_container", "prob": 20 },
+      { "prob": 35, "group": "butter_wrapper_8_64" },
+      { "item": "ghee", "prob": 5, "charges": [ 1, 64 ], "container-item": "jar_glass_sealed", "sealed": false },
+      [ "yoghurt", 10 ],
+      [ "pudding", 15 ],
+      [ "apple", 10 ],
+      [ "sandwich_t", 15 ],
+      [ "mushroom", 20 ],
+      [ "tomato", 20 ],
+      [ "lettuce", 15 ],
+      [ "zucchini", 15 ],
+      [ "foodplace_food", 20 ],
+      [ "onion", 15 ],
+      [ "chili_pepper", 15 ],
+      [ "carrot", 15 ],
+      [ "potato", 15 ],
+      { "item": "tomato", "prob": 4, "custom-flags": [ "IRRADIATED" ] },
+      { "item": "lettuce", "prob": 4, "custom-flags": [ "IRRADIATED" ] },
+      { "item": "zucchini", "prob": 4, "custom-flags": [ "IRRADIATED" ] },
+      { "item": "onion", "prob": 4, "custom-flags": [ "IRRADIATED" ] },
+      { "item": "carrot", "prob": 4, "custom-flags": [ "IRRADIATED" ] },
+      [ "chili", 10 ],
+      { "group": "wines_worthy", "prob": 54 },
+      [ "fish_fried", 7 ],
+      [ "cheese", 10 ],
+      [ "mozzarella_cheese", 10 ],
+      [ "lemon", 15 ],
+      { "prob": 10, "group": "pickle_jar_glass_sealed_2" },
+      [ "lutefisk", 15 ],
+      { "item": "fries", "prob": 15 },
+      [ "cheese_fries", 10 ],
+      [ "onion_rings", 10 ],
+      [ "royal_beef", 1 ],
+      [ "sauce_red", 8 ],
+      [ "tofu", 8 ],
+      [ "sausage", 10 ],
+      [ "bratwurst_sausage", 10 ],
+      [ "syrup", 10 ],
+      [ "syrup_corn", 5 ],
+      [ "sweet_sausage", 2 ],
+      [ "soup_meat", 10 ]
+    ]
+  },
+  {
+    "type": "item_group",
     "id": "produce-CA-AB",
     "subtype": "distribution",
     "entries": [
       { "group": "regional_supply_original_produce", "prob": 60 },
       { "item": "apple", "prob": 20 },
-      { "item": "potato", "prob": 20 }
+      { "item": "potato", "prob": 20 },
+      { "item": "atlas_saskatoon", "prob": 4 }
     ]
   },
   {
@@ -277,7 +725,8 @@
     "entries": [
       { "group": "regional_supply_original_fresh_produce", "prob": 60 },
       { "item": "apple", "prob": 20 },
-      { "item": "potato", "prob": 20 }
+      { "item": "potato", "prob": 20 },
+      { "item": "atlas_saskatoon", "prob": 4 }
     ]
   },
   {
@@ -286,7 +735,8 @@
     "subtype": "distribution",
     "entries": [
       { "group": "regional_supply_original_small_crate_of_fruits", "prob": 60 },
-      { "item": "apple", "prob": 40, "count": [ 3, 12 ] }
+      { "item": "apple", "prob": 40, "count": [ 3, 12 ] },
+      { "item": "atlas_saskatoon", "prob": 3, "count": [ 3, 8 ] }
     ]
   },
   {
@@ -302,7 +752,11 @@
     "type": "item_group",
     "id": "dry_goods-CA-AB",
     "subtype": "distribution",
-    "entries": [ { "group": "regional_supply_original_dry_goods", "prob": 60 }, { "group": "flour_various", "prob": 35 } ]
+    "entries": [
+      { "group": "regional_supply_original_dry_goods", "prob": 60 },
+      { "group": "flour_various", "prob": 35 },
+      { "item": "atlas_berry_fruit_leather", "prob": 3, "container-item": "bag_plastic_small" }
+    ]
   },
   {
     "type": "item_group",
@@ -339,12 +793,74 @@
   },
   {
     "type": "item_group",
+    "id": "commercial_deli-CA-AB",
+    "subtype": "distribution",
+    "entries": [
+      { "group": "regional_supply_original_commercial_deli", "prob": 60 },
+      { "item": "atlas_saskatoon_compote", "prob": 3 }
+    ]
+  },
+  {
+    "type": "item_group",
+    "id": "SUS_fridge_stocked-CA-AB",
+    "subtype": "collection",
+    "entries": [
+      { "group": "regional_supply_original_SUS_fridge_stocked", "prob": 100 },
+      { "item": "atlas_saskatoon", "prob": 4 },
+      { "item": "atlas_saskatoon_compote", "prob": 3 }
+    ]
+  },
+  {
+    "type": "item_group",
+    "id": "SUS_fridge_snacks-CA-AB",
+    "subtype": "collection",
+    "entries": [
+      { "group": "regional_supply_original_SUS_fridge_snacks", "prob": 100 },
+      { "item": "atlas_saskatoon_compote", "prob": 3 }
+    ]
+  },
+  {
+    "type": "item_group",
+    "id": "SUS_fridge_healthy_vegan-CA-AB",
+    "subtype": "collection",
+    "entries": [
+      { "group": "regional_supply_original_SUS_fridge_healthy_vegan", "prob": 100 },
+      { "item": "atlas_saskatoon", "prob": 4 }
+    ]
+  },
+  {
+    "type": "item_group",
+    "id": "restaur_fridge-CA-AB",
+    "subtype": "distribution",
+    "entries": [ { "group": "regional_supply_original_restaur_fridge", "prob": 60 }, { "item": "atlas_saskatoon", "prob": 3 } ]
+  },
+  {
+    "type": "item_group",
+    "id": "snacks-CA-AB",
+    "subtype": "distribution",
+    "entries": [
+      { "group": "regional_supply_original_snacks", "prob": 60 },
+      { "item": "atlas_berry_fruit_leather", "prob": 3, "container-item": "bag_plastic_small" }
+    ]
+  },
+  {
+    "type": "item_group",
+    "id": "commercial_sweet_snacks-CA-AB",
+    "subtype": "distribution",
+    "entries": [
+      { "group": "regional_supply_original_commercial_sweet_snacks", "prob": 60 },
+      { "item": "atlas_berry_fruit_leather", "prob": 3, "container-item": "bag_plastic_small" }
+    ]
+  },
+  {
+    "type": "item_group",
     "id": "produce-CA-BC",
     "subtype": "distribution",
     "entries": [
       { "group": "regional_supply_original_produce", "prob": 60 },
       { "item": "blueberries", "prob": 20 },
-      { "item": "cucumber", "prob": 20 }
+      { "item": "cucumber", "prob": 20 },
+      { "item": "atlas_saskatoon", "prob": 4 }
     ]
   },
   {
@@ -354,7 +870,8 @@
     "entries": [
       { "group": "regional_supply_original_fresh_produce", "prob": 60 },
       { "item": "blueberries", "prob": 20 },
-      { "item": "cucumber", "prob": 20 }
+      { "item": "cucumber", "prob": 20 },
+      { "item": "atlas_saskatoon", "prob": 4 }
     ]
   },
   {
@@ -363,7 +880,8 @@
     "subtype": "distribution",
     "entries": [
       { "group": "regional_supply_original_small_crate_of_fruits", "prob": 60 },
-      { "item": "blueberries", "prob": 40, "count": [ 3, 12 ] }
+      { "item": "blueberries", "prob": 40, "count": [ 3, 12 ] },
+      { "item": "atlas_saskatoon", "prob": 3, "count": [ 3, 8 ] }
     ]
   },
   {
@@ -379,7 +897,11 @@
     "type": "item_group",
     "id": "dry_goods-CA-BC",
     "subtype": "distribution",
-    "entries": [ { "group": "regional_supply_original_dry_goods", "prob": 60 }, { "group": "dry_rice_various", "prob": 35 } ]
+    "entries": [
+      { "group": "regional_supply_original_dry_goods", "prob": 60 },
+      { "group": "dry_rice_various", "prob": 35 },
+      { "item": "atlas_berry_fruit_leather", "prob": 3, "container-item": "bag_plastic_small" }
+    ]
   },
   {
     "type": "item_group",
@@ -422,12 +944,74 @@
   },
   {
     "type": "item_group",
+    "id": "commercial_deli-CA-BC",
+    "subtype": "distribution",
+    "entries": [
+      { "group": "regional_supply_original_commercial_deli", "prob": 60 },
+      { "item": "atlas_saskatoon_compote", "prob": 3 }
+    ]
+  },
+  {
+    "type": "item_group",
+    "id": "SUS_fridge_stocked-CA-BC",
+    "subtype": "collection",
+    "entries": [
+      { "group": "regional_supply_original_SUS_fridge_stocked", "prob": 100 },
+      { "item": "atlas_saskatoon", "prob": 4 },
+      { "item": "atlas_saskatoon_compote", "prob": 3 }
+    ]
+  },
+  {
+    "type": "item_group",
+    "id": "SUS_fridge_snacks-CA-BC",
+    "subtype": "collection",
+    "entries": [
+      { "group": "regional_supply_original_SUS_fridge_snacks", "prob": 100 },
+      { "item": "atlas_saskatoon_compote", "prob": 3 }
+    ]
+  },
+  {
+    "type": "item_group",
+    "id": "SUS_fridge_healthy_vegan-CA-BC",
+    "subtype": "collection",
+    "entries": [
+      { "group": "regional_supply_original_SUS_fridge_healthy_vegan", "prob": 100 },
+      { "item": "atlas_saskatoon", "prob": 4 }
+    ]
+  },
+  {
+    "type": "item_group",
+    "id": "restaur_fridge-CA-BC",
+    "subtype": "distribution",
+    "entries": [ { "group": "regional_supply_original_restaur_fridge", "prob": 60 }, { "item": "atlas_saskatoon", "prob": 3 } ]
+  },
+  {
+    "type": "item_group",
+    "id": "snacks-CA-BC",
+    "subtype": "distribution",
+    "entries": [
+      { "group": "regional_supply_original_snacks", "prob": 60 },
+      { "item": "atlas_berry_fruit_leather", "prob": 3, "container-item": "bag_plastic_small" }
+    ]
+  },
+  {
+    "type": "item_group",
+    "id": "commercial_sweet_snacks-CA-BC",
+    "subtype": "distribution",
+    "entries": [
+      { "group": "regional_supply_original_commercial_sweet_snacks", "prob": 60 },
+      { "item": "atlas_berry_fruit_leather", "prob": 3, "container-item": "bag_plastic_small" }
+    ]
+  },
+  {
+    "type": "item_group",
     "id": "produce-CA-MB",
     "subtype": "distribution",
     "entries": [
       { "group": "regional_supply_original_produce", "prob": 60 },
       { "item": "apple", "prob": 20 },
-      { "item": "potato", "prob": 20 }
+      { "item": "potato", "prob": 20 },
+      { "item": "atlas_saskatoon", "prob": 4 }
     ]
   },
   {
@@ -437,7 +1021,8 @@
     "entries": [
       { "group": "regional_supply_original_fresh_produce", "prob": 60 },
       { "item": "apple", "prob": 20 },
-      { "item": "potato", "prob": 20 }
+      { "item": "potato", "prob": 20 },
+      { "item": "atlas_saskatoon", "prob": 4 }
     ]
   },
   {
@@ -446,7 +1031,8 @@
     "subtype": "distribution",
     "entries": [
       { "group": "regional_supply_original_small_crate_of_fruits", "prob": 60 },
-      { "item": "apple", "prob": 40, "count": [ 3, 12 ] }
+      { "item": "apple", "prob": 40, "count": [ 3, 12 ] },
+      { "item": "atlas_saskatoon", "prob": 3, "count": [ 3, 8 ] }
     ]
   },
   {
@@ -462,7 +1048,11 @@
     "type": "item_group",
     "id": "dry_goods-CA-MB",
     "subtype": "distribution",
-    "entries": [ { "group": "regional_supply_original_dry_goods", "prob": 60 }, { "group": "flour_various", "prob": 35 } ]
+    "entries": [
+      { "group": "regional_supply_original_dry_goods", "prob": 60 },
+      { "group": "flour_various", "prob": 35 },
+      { "item": "atlas_berry_fruit_leather", "prob": 3, "container-item": "bag_plastic_small" }
+    ]
   },
   {
     "type": "item_group",
@@ -495,6 +1085,67 @@
     "entries": [
       { "group": "regional_supply_original_commercial_bread_specialty", "prob": 60 },
       { "item": "tortilla_flour", "prob": 40 }
+    ]
+  },
+  {
+    "type": "item_group",
+    "id": "commercial_deli-CA-MB",
+    "subtype": "distribution",
+    "entries": [
+      { "group": "regional_supply_original_commercial_deli", "prob": 60 },
+      { "item": "atlas_saskatoon_compote", "prob": 3 }
+    ]
+  },
+  {
+    "type": "item_group",
+    "id": "SUS_fridge_stocked-CA-MB",
+    "subtype": "collection",
+    "entries": [
+      { "group": "regional_supply_original_SUS_fridge_stocked", "prob": 100 },
+      { "item": "atlas_saskatoon", "prob": 4 },
+      { "item": "atlas_saskatoon_compote", "prob": 3 }
+    ]
+  },
+  {
+    "type": "item_group",
+    "id": "SUS_fridge_snacks-CA-MB",
+    "subtype": "collection",
+    "entries": [
+      { "group": "regional_supply_original_SUS_fridge_snacks", "prob": 100 },
+      { "item": "atlas_saskatoon_compote", "prob": 3 }
+    ]
+  },
+  {
+    "type": "item_group",
+    "id": "SUS_fridge_healthy_vegan-CA-MB",
+    "subtype": "collection",
+    "entries": [
+      { "group": "regional_supply_original_SUS_fridge_healthy_vegan", "prob": 100 },
+      { "item": "atlas_saskatoon", "prob": 4 }
+    ]
+  },
+  {
+    "type": "item_group",
+    "id": "restaur_fridge-CA-MB",
+    "subtype": "distribution",
+    "entries": [ { "group": "regional_supply_original_restaur_fridge", "prob": 60 }, { "item": "atlas_saskatoon", "prob": 3 } ]
+  },
+  {
+    "type": "item_group",
+    "id": "snacks-CA-MB",
+    "subtype": "distribution",
+    "entries": [
+      { "group": "regional_supply_original_snacks", "prob": 60 },
+      { "item": "atlas_berry_fruit_leather", "prob": 3, "container-item": "bag_plastic_small" }
+    ]
+  },
+  {
+    "type": "item_group",
+    "id": "commercial_sweet_snacks-CA-MB",
+    "subtype": "distribution",
+    "entries": [
+      { "group": "regional_supply_original_commercial_sweet_snacks", "prob": 60 },
+      { "item": "atlas_berry_fruit_leather", "prob": 3, "container-item": "bag_plastic_small" }
     ]
   },
   {
@@ -622,7 +1273,11 @@
     "type": "item_group",
     "id": "dry_goods-CA-NL",
     "subtype": "distribution",
-    "entries": [ { "group": "regional_supply_original_dry_goods", "prob": 60 }, { "group": "oatmeal_box_1lb", "prob": 35 } ]
+    "entries": [
+      { "group": "regional_supply_original_dry_goods", "prob": 60 },
+      { "group": "oatmeal_box_1lb", "prob": 35 },
+      { "item": "atlas_berry_fruit_leather", "prob": 3, "container-item": "bag_plastic_small" }
+    ]
   },
   {
     "type": "item_group",
@@ -662,6 +1317,24 @@
     "id": "baked_goods-CA-NL",
     "subtype": "distribution",
     "entries": [ { "group": "regional_supply_original_baked_goods", "prob": 60 }, { "item": "regional_blueberry_grunt", "prob": 12 } ]
+  },
+  {
+    "type": "item_group",
+    "id": "snacks-CA-NL",
+    "subtype": "distribution",
+    "entries": [
+      { "group": "regional_supply_original_snacks", "prob": 60 },
+      { "item": "atlas_berry_fruit_leather", "prob": 3, "container-item": "bag_plastic_small" }
+    ]
+  },
+  {
+    "type": "item_group",
+    "id": "commercial_sweet_snacks-CA-NL",
+    "subtype": "distribution",
+    "entries": [
+      { "group": "regional_supply_original_commercial_sweet_snacks", "prob": 60 },
+      { "item": "atlas_berry_fruit_leather", "prob": 3, "container-item": "bag_plastic_small" }
+    ]
   },
   {
     "type": "item_group",
@@ -788,7 +1461,11 @@
     "type": "item_group",
     "id": "dry_goods-CA-NT",
     "subtype": "distribution",
-    "entries": [ { "group": "regional_supply_original_dry_goods", "prob": 60 }, { "group": "flour_various", "prob": 35 } ]
+    "entries": [
+      { "group": "regional_supply_original_dry_goods", "prob": 60 },
+      { "group": "flour_various", "prob": 35 },
+      { "item": "atlas_berry_fruit_leather", "prob": 3, "container-item": "bag_plastic_small" }
+    ]
   },
   {
     "type": "item_group",
@@ -821,6 +1498,24 @@
     "entries": [
       { "group": "regional_supply_original_commercial_bread_specialty", "prob": 60 },
       { "item": "tortilla_flour", "prob": 40 }
+    ]
+  },
+  {
+    "type": "item_group",
+    "id": "snacks-CA-NT",
+    "subtype": "distribution",
+    "entries": [
+      { "group": "regional_supply_original_snacks", "prob": 60 },
+      { "item": "atlas_berry_fruit_leather", "prob": 3, "container-item": "bag_plastic_small" }
+    ]
+  },
+  {
+    "type": "item_group",
+    "id": "commercial_sweet_snacks-CA-NT",
+    "subtype": "distribution",
+    "entries": [
+      { "group": "regional_supply_original_commercial_sweet_snacks", "prob": 60 },
+      { "item": "atlas_berry_fruit_leather", "prob": 3, "container-item": "bag_plastic_small" }
     ]
   },
   {
@@ -865,7 +1560,11 @@
     "type": "item_group",
     "id": "dry_goods-CA-NU",
     "subtype": "distribution",
-    "entries": [ { "group": "regional_supply_original_dry_goods", "prob": 60 }, { "group": "flour_various", "prob": 35 } ]
+    "entries": [
+      { "group": "regional_supply_original_dry_goods", "prob": 60 },
+      { "group": "flour_various", "prob": 35 },
+      { "item": "atlas_berry_fruit_leather", "prob": 3, "container-item": "bag_plastic_small" }
+    ]
   },
   {
     "type": "item_group",
@@ -898,6 +1597,24 @@
     "entries": [
       { "group": "regional_supply_original_commercial_bread_specialty", "prob": 60 },
       { "item": "tortilla_flour", "prob": 40 }
+    ]
+  },
+  {
+    "type": "item_group",
+    "id": "snacks-CA-NU",
+    "subtype": "distribution",
+    "entries": [
+      { "group": "regional_supply_original_snacks", "prob": 60 },
+      { "item": "atlas_berry_fruit_leather", "prob": 3, "container-item": "bag_plastic_small" }
+    ]
+  },
+  {
+    "type": "item_group",
+    "id": "commercial_sweet_snacks-CA-NU",
+    "subtype": "distribution",
+    "entries": [
+      { "group": "regional_supply_original_commercial_sweet_snacks", "prob": 60 },
+      { "item": "atlas_berry_fruit_leather", "prob": 3, "container-item": "bag_plastic_small" }
     ]
   },
   {
@@ -1150,7 +1867,8 @@
     "entries": [
       { "group": "regional_supply_original_produce", "prob": 60 },
       { "item": "apple", "prob": 20 },
-      { "item": "wheat", "prob": 20 }
+      { "item": "wheat", "prob": 20 },
+      { "item": "atlas_saskatoon", "prob": 4 }
     ]
   },
   {
@@ -1160,7 +1878,8 @@
     "entries": [
       { "group": "regional_supply_original_fresh_produce", "prob": 60 },
       { "item": "apple", "prob": 20 },
-      { "item": "wheat", "prob": 20 }
+      { "item": "wheat", "prob": 20 },
+      { "item": "atlas_saskatoon", "prob": 4 }
     ]
   },
   {
@@ -1169,7 +1888,8 @@
     "subtype": "distribution",
     "entries": [
       { "group": "regional_supply_original_small_crate_of_fruits", "prob": 60 },
-      { "item": "apple", "prob": 40, "count": [ 3, 12 ] }
+      { "item": "apple", "prob": 40, "count": [ 3, 12 ] },
+      { "item": "atlas_saskatoon", "prob": 3, "count": [ 3, 8 ] }
     ]
   },
   {
@@ -1185,7 +1905,11 @@
     "type": "item_group",
     "id": "dry_goods-CA-SK",
     "subtype": "distribution",
-    "entries": [ { "group": "regional_supply_original_dry_goods", "prob": 60 }, { "group": "flour_various", "prob": 35 } ]
+    "entries": [
+      { "group": "regional_supply_original_dry_goods", "prob": 60 },
+      { "group": "flour_various", "prob": 35 },
+      { "item": "atlas_berry_fruit_leather", "prob": 3, "container-item": "bag_plastic_small" }
+    ]
   },
   {
     "type": "item_group",
@@ -1218,6 +1942,67 @@
     "entries": [
       { "group": "regional_supply_original_commercial_bread_specialty", "prob": 60 },
       { "item": "tortilla_flour", "prob": 40 }
+    ]
+  },
+  {
+    "type": "item_group",
+    "id": "commercial_deli-CA-SK",
+    "subtype": "distribution",
+    "entries": [
+      { "group": "regional_supply_original_commercial_deli", "prob": 60 },
+      { "item": "atlas_saskatoon_compote", "prob": 3 }
+    ]
+  },
+  {
+    "type": "item_group",
+    "id": "SUS_fridge_stocked-CA-SK",
+    "subtype": "collection",
+    "entries": [
+      { "group": "regional_supply_original_SUS_fridge_stocked", "prob": 100 },
+      { "item": "atlas_saskatoon", "prob": 4 },
+      { "item": "atlas_saskatoon_compote", "prob": 3 }
+    ]
+  },
+  {
+    "type": "item_group",
+    "id": "SUS_fridge_snacks-CA-SK",
+    "subtype": "collection",
+    "entries": [
+      { "group": "regional_supply_original_SUS_fridge_snacks", "prob": 100 },
+      { "item": "atlas_saskatoon_compote", "prob": 3 }
+    ]
+  },
+  {
+    "type": "item_group",
+    "id": "SUS_fridge_healthy_vegan-CA-SK",
+    "subtype": "collection",
+    "entries": [
+      { "group": "regional_supply_original_SUS_fridge_healthy_vegan", "prob": 100 },
+      { "item": "atlas_saskatoon", "prob": 4 }
+    ]
+  },
+  {
+    "type": "item_group",
+    "id": "restaur_fridge-CA-SK",
+    "subtype": "distribution",
+    "entries": [ { "group": "regional_supply_original_restaur_fridge", "prob": 60 }, { "item": "atlas_saskatoon", "prob": 3 } ]
+  },
+  {
+    "type": "item_group",
+    "id": "snacks-CA-SK",
+    "subtype": "distribution",
+    "entries": [
+      { "group": "regional_supply_original_snacks", "prob": 60 },
+      { "item": "atlas_berry_fruit_leather", "prob": 3, "container-item": "bag_plastic_small" }
+    ]
+  },
+  {
+    "type": "item_group",
+    "id": "commercial_sweet_snacks-CA-SK",
+    "subtype": "distribution",
+    "entries": [
+      { "group": "regional_supply_original_commercial_sweet_snacks", "prob": 60 },
+      { "item": "atlas_berry_fruit_leather", "prob": 3, "container-item": "bag_plastic_small" }
     ]
   },
   {
@@ -1262,7 +2047,11 @@
     "type": "item_group",
     "id": "dry_goods-CA-YT",
     "subtype": "distribution",
-    "entries": [ { "group": "regional_supply_original_dry_goods", "prob": 60 }, { "group": "flour_various", "prob": 35 } ]
+    "entries": [
+      { "group": "regional_supply_original_dry_goods", "prob": 60 },
+      { "group": "flour_various", "prob": 35 },
+      { "item": "atlas_berry_fruit_leather", "prob": 3, "container-item": "bag_plastic_small" }
+    ]
   },
   {
     "type": "item_group",
@@ -1295,6 +2084,24 @@
     "entries": [
       { "group": "regional_supply_original_commercial_bread_specialty", "prob": 60 },
       { "item": "tortilla_flour", "prob": 40 }
+    ]
+  },
+  {
+    "type": "item_group",
+    "id": "snacks-CA-YT",
+    "subtype": "distribution",
+    "entries": [
+      { "group": "regional_supply_original_snacks", "prob": 60 },
+      { "item": "atlas_berry_fruit_leather", "prob": 3, "container-item": "bag_plastic_small" }
+    ]
+  },
+  {
+    "type": "item_group",
+    "id": "commercial_sweet_snacks-CA-YT",
+    "subtype": "distribution",
+    "entries": [
+      { "group": "regional_supply_original_commercial_sweet_snacks", "prob": 60 },
+      { "item": "atlas_berry_fruit_leather", "prob": 3, "container-item": "bag_plastic_small" }
     ]
   },
   {
@@ -1665,7 +2472,8 @@
     "entries": [
       { "group": "regional_supply_original_dry_goods", "prob": 60 },
       { "group": "dry_beans_bag_plastic_full", "prob": 35 },
-      { "item": "regional_sonoran_machaca", "prob": 12 }
+      { "item": "regional_sonoran_machaca", "prob": 12 },
+      { "item": "atlas_pinyon_roasted", "prob": 3, "container-item": "bag_plastic_small" }
     ]
   },
   {
@@ -1702,6 +2510,24 @@
     "entries": [
       { "group": "regional_supply_original_commercial_bread_specialty", "prob": 60 },
       { "item": "tortilla_flour", "prob": 40 }
+    ]
+  },
+  {
+    "type": "item_group",
+    "id": "snacks-MX-CHH",
+    "subtype": "distribution",
+    "entries": [
+      { "group": "regional_supply_original_snacks", "prob": 60 },
+      { "item": "atlas_pinyon_roasted", "prob": 3, "container-item": "bag_plastic_small" }
+    ]
+  },
+  {
+    "type": "item_group",
+    "id": "commercial_snacks_nuts_crackers-MX-CHH",
+    "subtype": "distribution",
+    "entries": [
+      { "group": "regional_supply_original_commercial_snacks_nuts_crackers", "prob": 60 },
+      { "item": "atlas_pinyon_roasted", "prob": 5, "container-item": "bag_plastic_small" }
     ]
   },
   {
@@ -1900,7 +2726,11 @@
     "type": "item_group",
     "id": "dry_goods-MX-COA",
     "subtype": "distribution",
-    "entries": [ { "group": "regional_supply_original_dry_goods", "prob": 60 }, { "group": "dry_beans_bag_plastic_full", "prob": 35 } ]
+    "entries": [
+      { "group": "regional_supply_original_dry_goods", "prob": 60 },
+      { "group": "dry_beans_bag_plastic_full", "prob": 35 },
+      { "item": "atlas_pinyon_roasted", "prob": 3, "container-item": "bag_plastic_small" }
+    ]
   },
   {
     "type": "item_group",
@@ -1936,6 +2766,24 @@
     "entries": [
       { "group": "regional_supply_original_commercial_bread_specialty", "prob": 60 },
       { "item": "tortilla_flour", "prob": 40 }
+    ]
+  },
+  {
+    "type": "item_group",
+    "id": "snacks-MX-COA",
+    "subtype": "distribution",
+    "entries": [
+      { "group": "regional_supply_original_snacks", "prob": 60 },
+      { "item": "atlas_pinyon_roasted", "prob": 3, "container-item": "bag_plastic_small" }
+    ]
+  },
+  {
+    "type": "item_group",
+    "id": "commercial_snacks_nuts_crackers-MX-COA",
+    "subtype": "distribution",
+    "entries": [
+      { "group": "regional_supply_original_commercial_snacks_nuts_crackers", "prob": 60 },
+      { "item": "atlas_pinyon_roasted", "prob": 5, "container-item": "bag_plastic_small" }
     ]
   },
   {
@@ -2066,7 +2914,11 @@
     "type": "item_group",
     "id": "dry_goods-MX-DUR",
     "subtype": "distribution",
-    "entries": [ { "group": "regional_supply_original_dry_goods", "prob": 60 }, { "group": "dry_beans_bag_plastic_full", "prob": 35 } ]
+    "entries": [
+      { "group": "regional_supply_original_dry_goods", "prob": 60 },
+      { "group": "dry_beans_bag_plastic_full", "prob": 35 },
+      { "item": "atlas_pinyon_roasted", "prob": 3, "container-item": "bag_plastic_small" }
+    ]
   },
   {
     "type": "item_group",
@@ -2102,6 +2954,24 @@
     "entries": [
       { "group": "regional_supply_original_commercial_bread_specialty", "prob": 60 },
       { "item": "tortilla_flour", "prob": 40 }
+    ]
+  },
+  {
+    "type": "item_group",
+    "id": "snacks-MX-DUR",
+    "subtype": "distribution",
+    "entries": [
+      { "group": "regional_supply_original_snacks", "prob": 60 },
+      { "item": "atlas_pinyon_roasted", "prob": 3, "container-item": "bag_plastic_small" }
+    ]
+  },
+  {
+    "type": "item_group",
+    "id": "commercial_snacks_nuts_crackers-MX-DUR",
+    "subtype": "distribution",
+    "entries": [
+      { "group": "regional_supply_original_commercial_snacks_nuts_crackers", "prob": 60 },
+      { "item": "atlas_pinyon_roasted", "prob": 5, "container-item": "bag_plastic_small" }
     ]
   },
   {
@@ -2780,7 +3650,11 @@
     "type": "item_group",
     "id": "dry_goods-MX-NLE",
     "subtype": "distribution",
-    "entries": [ { "group": "regional_supply_original_dry_goods", "prob": 60 }, { "group": "dry_beans_bag_plastic_full", "prob": 35 } ]
+    "entries": [
+      { "group": "regional_supply_original_dry_goods", "prob": 60 },
+      { "group": "dry_beans_bag_plastic_full", "prob": 35 },
+      { "item": "atlas_pinyon_roasted", "prob": 3, "container-item": "bag_plastic_small" }
+    ]
   },
   {
     "type": "item_group",
@@ -2816,6 +3690,24 @@
     "entries": [
       { "group": "regional_supply_original_commercial_bread_specialty", "prob": 60 },
       { "item": "tortilla_flour", "prob": 40 }
+    ]
+  },
+  {
+    "type": "item_group",
+    "id": "snacks-MX-NLE",
+    "subtype": "distribution",
+    "entries": [
+      { "group": "regional_supply_original_snacks", "prob": 60 },
+      { "item": "atlas_pinyon_roasted", "prob": 3, "container-item": "bag_plastic_small" }
+    ]
+  },
+  {
+    "type": "item_group",
+    "id": "commercial_snacks_nuts_crackers-MX-NLE",
+    "subtype": "distribution",
+    "entries": [
+      { "group": "regional_supply_original_commercial_snacks_nuts_crackers", "prob": 60 },
+      { "item": "atlas_pinyon_roasted", "prob": 5, "container-item": "bag_plastic_small" }
     ]
   },
   {
@@ -3346,7 +4238,8 @@
     "entries": [
       { "group": "regional_supply_original_dry_goods", "prob": 60 },
       { "group": "dry_beans_bag_plastic_full", "prob": 35 },
-      { "item": "regional_sonoran_machaca", "prob": 12 }
+      { "item": "regional_sonoran_machaca", "prob": 12 },
+      { "item": "atlas_pinyon_roasted", "prob": 3, "container-item": "bag_plastic_small" }
     ]
   },
   {
@@ -3383,6 +4276,24 @@
     "entries": [
       { "group": "regional_supply_original_commercial_bread_specialty", "prob": 60 },
       { "item": "tortilla_flour", "prob": 40 }
+    ]
+  },
+  {
+    "type": "item_group",
+    "id": "snacks-MX-SON",
+    "subtype": "distribution",
+    "entries": [
+      { "group": "regional_supply_original_snacks", "prob": 60 },
+      { "item": "atlas_pinyon_roasted", "prob": 3, "container-item": "bag_plastic_small" }
+    ]
+  },
+  {
+    "type": "item_group",
+    "id": "commercial_snacks_nuts_crackers-MX-SON",
+    "subtype": "distribution",
+    "entries": [
+      { "group": "regional_supply_original_commercial_snacks_nuts_crackers", "prob": 60 },
+      { "item": "atlas_pinyon_roasted", "prob": 5, "container-item": "bag_plastic_small" }
     ]
   },
   {
@@ -3821,7 +4732,11 @@
     "type": "item_group",
     "id": "dry_goods-MX-ZAC",
     "subtype": "distribution",
-    "entries": [ { "group": "regional_supply_original_dry_goods", "prob": 60 }, { "group": "dry_beans_bag_plastic_full", "prob": 35 } ]
+    "entries": [
+      { "group": "regional_supply_original_dry_goods", "prob": 60 },
+      { "group": "dry_beans_bag_plastic_full", "prob": 35 },
+      { "item": "atlas_pinyon_roasted", "prob": 3, "container-item": "bag_plastic_small" }
+    ]
   },
   {
     "type": "item_group",
@@ -3857,6 +4772,24 @@
     "entries": [
       { "group": "regional_supply_original_commercial_bread_specialty", "prob": 60 },
       { "item": "tortilla_flour", "prob": 40 }
+    ]
+  },
+  {
+    "type": "item_group",
+    "id": "snacks-MX-ZAC",
+    "subtype": "distribution",
+    "entries": [
+      { "group": "regional_supply_original_snacks", "prob": 60 },
+      { "item": "atlas_pinyon_roasted", "prob": 3, "container-item": "bag_plastic_small" }
+    ]
+  },
+  {
+    "type": "item_group",
+    "id": "commercial_snacks_nuts_crackers-MX-ZAC",
+    "subtype": "distribution",
+    "entries": [
+      { "group": "regional_supply_original_commercial_snacks_nuts_crackers", "prob": 60 },
+      { "item": "atlas_pinyon_roasted", "prob": 5, "container-item": "bag_plastic_small" }
     ]
   },
   {
@@ -3901,7 +4834,11 @@
     "type": "item_group",
     "id": "dry_goods-US-AK",
     "subtype": "distribution",
-    "entries": [ { "group": "regional_supply_original_dry_goods", "prob": 60 }, { "group": "dry_rice_various", "prob": 35 } ]
+    "entries": [
+      { "group": "regional_supply_original_dry_goods", "prob": 60 },
+      { "group": "dry_rice_various", "prob": 35 },
+      { "item": "atlas_berry_fruit_leather", "prob": 3, "container-item": "bag_plastic_small" }
+    ]
   },
   {
     "type": "item_group",
@@ -3934,6 +4871,24 @@
     "entries": [
       { "group": "regional_supply_original_commercial_bread_specialty", "prob": 60 },
       { "item": "tortilla_flour", "prob": 40 }
+    ]
+  },
+  {
+    "type": "item_group",
+    "id": "snacks-US-AK",
+    "subtype": "distribution",
+    "entries": [
+      { "group": "regional_supply_original_snacks", "prob": 60 },
+      { "item": "atlas_berry_fruit_leather", "prob": 3, "container-item": "bag_plastic_small" }
+    ]
+  },
+  {
+    "type": "item_group",
+    "id": "commercial_sweet_snacks-US-AK",
+    "subtype": "distribution",
+    "entries": [
+      { "group": "regional_supply_original_commercial_sweet_snacks", "prob": 60 },
+      { "item": "atlas_berry_fruit_leather", "prob": 3, "container-item": "bag_plastic_small" }
     ]
   },
   {
@@ -4132,7 +5087,11 @@
     "type": "item_group",
     "id": "dry_goods-US-AZ",
     "subtype": "distribution",
-    "entries": [ { "group": "regional_supply_original_dry_goods", "prob": 60 }, { "group": "dry_beans_bag_plastic_full", "prob": 35 } ]
+    "entries": [
+      { "group": "regional_supply_original_dry_goods", "prob": 60 },
+      { "group": "dry_beans_bag_plastic_full", "prob": 35 },
+      { "item": "atlas_pinyon_roasted", "prob": 3, "container-item": "bag_plastic_small" }
+    ]
   },
   {
     "type": "item_group",
@@ -4168,6 +5127,24 @@
     "entries": [
       { "group": "regional_supply_original_commercial_bread_specialty", "prob": 60 },
       { "item": "tortilla_corn", "prob": 40 }
+    ]
+  },
+  {
+    "type": "item_group",
+    "id": "snacks-US-AZ",
+    "subtype": "distribution",
+    "entries": [
+      { "group": "regional_supply_original_snacks", "prob": 60 },
+      { "item": "atlas_pinyon_roasted", "prob": 3, "container-item": "bag_plastic_small" }
+    ]
+  },
+  {
+    "type": "item_group",
+    "id": "commercial_snacks_nuts_crackers-US-AZ",
+    "subtype": "distribution",
+    "entries": [
+      { "group": "regional_supply_original_commercial_snacks_nuts_crackers", "prob": 60 },
+      { "item": "atlas_pinyon_roasted", "prob": 5, "container-item": "bag_plastic_small" }
     ]
   },
   {
@@ -5024,7 +6001,9 @@
     "entries": [
       { "group": "regional_supply_original_produce", "prob": 60 },
       { "item": "watermelon", "prob": 20 },
-      { "item": "corn", "prob": 20 }
+      { "item": "corn", "prob": 20 },
+      { "item": "atlas_pawpaw", "prob": 1 },
+      { "item": "atlas_persimmon", "prob": 2 }
     ]
   },
   {
@@ -5034,7 +6013,9 @@
     "entries": [
       { "group": "regional_supply_original_fresh_produce", "prob": 60 },
       { "item": "watermelon", "prob": 20 },
-      { "item": "corn", "prob": 20 }
+      { "item": "corn", "prob": 20 },
+      { "item": "atlas_pawpaw", "prob": 1 },
+      { "item": "atlas_persimmon", "prob": 2 }
     ]
   },
   {
@@ -5043,7 +6024,9 @@
     "subtype": "distribution",
     "entries": [
       { "group": "regional_supply_original_small_crate_of_fruits", "prob": 60 },
-      { "item": "watermelon", "prob": 40, "count": [ 3, 12 ] }
+      { "item": "watermelon", "prob": 40, "count": [ 3, 12 ] },
+      { "item": "atlas_pawpaw", "prob": 1, "count": [ 3, 6 ] },
+      { "item": "atlas_persimmon", "prob": 2, "count": [ 3, 8 ] }
     ]
   },
   {
@@ -5091,7 +6074,64 @@
     "subtype": "distribution",
     "entries": [
       { "group": "regional_supply_original_commercial_bread_specialty", "prob": 60 },
-      { "item": "tortilla_flour", "prob": 40 }
+      { "item": "tortilla_flour", "prob": 40 },
+      { "item": "atlas_pawpaw_bread", "prob": 3 }
+    ]
+  },
+  {
+    "type": "item_group",
+    "id": "baked_goods-US-IN",
+    "subtype": "distribution",
+    "entries": [ { "group": "regional_supply_original_baked_goods", "prob": 60 }, { "item": "atlas_pawpaw_bread", "prob": 3 } ]
+  },
+  {
+    "type": "item_group",
+    "id": "commercial_deli-US-IN",
+    "subtype": "distribution",
+    "entries": [
+      { "group": "regional_supply_original_commercial_deli", "prob": 60 },
+      { "item": "atlas_persimmon_pudding", "prob": 2 }
+    ]
+  },
+  {
+    "type": "item_group",
+    "id": "SUS_fridge_stocked-US-IN",
+    "subtype": "collection",
+    "entries": [
+      { "group": "regional_supply_original_SUS_fridge_stocked", "prob": 100 },
+      { "item": "atlas_pawpaw", "prob": 1 },
+      { "item": "atlas_persimmon", "prob": 2 },
+      { "item": "atlas_persimmon_pudding", "prob": 2 }
+    ]
+  },
+  {
+    "type": "item_group",
+    "id": "SUS_fridge_snacks-US-IN",
+    "subtype": "collection",
+    "entries": [
+      { "group": "regional_supply_original_SUS_fridge_snacks", "prob": 100 },
+      { "item": "atlas_pawpaw_bread", "prob": 3 },
+      { "item": "atlas_persimmon_pudding", "prob": 2 }
+    ]
+  },
+  {
+    "type": "item_group",
+    "id": "SUS_fridge_healthy_vegan-US-IN",
+    "subtype": "collection",
+    "entries": [
+      { "group": "regional_supply_original_SUS_fridge_healthy_vegan", "prob": 100 },
+      { "item": "atlas_pawpaw", "prob": 1 },
+      { "item": "atlas_persimmon", "prob": 2 }
+    ]
+  },
+  {
+    "type": "item_group",
+    "id": "restaur_fridge-US-IN",
+    "subtype": "distribution",
+    "entries": [
+      { "group": "regional_supply_original_restaur_fridge", "prob": 60 },
+      { "item": "atlas_pawpaw_pulp", "prob": 2 },
+      { "item": "atlas_persimmon", "prob": 2 }
     ]
   },
   {
@@ -5178,7 +6218,9 @@
     "entries": [
       { "group": "regional_supply_original_produce", "prob": 60 },
       { "item": "apple", "prob": 20 },
-      { "item": "corn", "prob": 20 }
+      { "item": "corn", "prob": 20 },
+      { "item": "atlas_pawpaw", "prob": 1 },
+      { "item": "atlas_persimmon", "prob": 2 }
     ]
   },
   {
@@ -5188,7 +6230,9 @@
     "entries": [
       { "group": "regional_supply_original_fresh_produce", "prob": 60 },
       { "item": "apple", "prob": 20 },
-      { "item": "corn", "prob": 20 }
+      { "item": "corn", "prob": 20 },
+      { "item": "atlas_pawpaw", "prob": 1 },
+      { "item": "atlas_persimmon", "prob": 2 }
     ]
   },
   {
@@ -5197,7 +6241,9 @@
     "subtype": "distribution",
     "entries": [
       { "group": "regional_supply_original_small_crate_of_fruits", "prob": 60 },
-      { "item": "apple", "prob": 40, "count": [ 3, 12 ] }
+      { "item": "apple", "prob": 40, "count": [ 3, 12 ] },
+      { "item": "atlas_pawpaw", "prob": 1, "count": [ 3, 6 ] },
+      { "item": "atlas_persimmon", "prob": 2, "count": [ 3, 8 ] }
     ]
   },
   {
@@ -5245,7 +6291,64 @@
     "subtype": "distribution",
     "entries": [
       { "group": "regional_supply_original_commercial_bread_specialty", "prob": 60 },
-      { "item": "tortilla_flour", "prob": 40 }
+      { "item": "tortilla_flour", "prob": 40 },
+      { "item": "atlas_pawpaw_bread", "prob": 3 }
+    ]
+  },
+  {
+    "type": "item_group",
+    "id": "baked_goods-US-KY",
+    "subtype": "distribution",
+    "entries": [ { "group": "regional_supply_original_baked_goods", "prob": 60 }, { "item": "atlas_pawpaw_bread", "prob": 3 } ]
+  },
+  {
+    "type": "item_group",
+    "id": "commercial_deli-US-KY",
+    "subtype": "distribution",
+    "entries": [
+      { "group": "regional_supply_original_commercial_deli", "prob": 60 },
+      { "item": "atlas_persimmon_pudding", "prob": 2 }
+    ]
+  },
+  {
+    "type": "item_group",
+    "id": "SUS_fridge_stocked-US-KY",
+    "subtype": "collection",
+    "entries": [
+      { "group": "regional_supply_original_SUS_fridge_stocked", "prob": 100 },
+      { "item": "atlas_pawpaw", "prob": 1 },
+      { "item": "atlas_persimmon", "prob": 2 },
+      { "item": "atlas_persimmon_pudding", "prob": 2 }
+    ]
+  },
+  {
+    "type": "item_group",
+    "id": "SUS_fridge_snacks-US-KY",
+    "subtype": "collection",
+    "entries": [
+      { "group": "regional_supply_original_SUS_fridge_snacks", "prob": 100 },
+      { "item": "atlas_pawpaw_bread", "prob": 3 },
+      { "item": "atlas_persimmon_pudding", "prob": 2 }
+    ]
+  },
+  {
+    "type": "item_group",
+    "id": "SUS_fridge_healthy_vegan-US-KY",
+    "subtype": "collection",
+    "entries": [
+      { "group": "regional_supply_original_SUS_fridge_healthy_vegan", "prob": 100 },
+      { "item": "atlas_pawpaw", "prob": 1 },
+      { "item": "atlas_persimmon", "prob": 2 }
+    ]
+  },
+  {
+    "type": "item_group",
+    "id": "restaur_fridge-US-KY",
+    "subtype": "distribution",
+    "entries": [
+      { "group": "regional_supply_original_restaur_fridge", "prob": 60 },
+      { "item": "atlas_pawpaw_pulp", "prob": 2 },
+      { "item": "atlas_persimmon", "prob": 2 }
     ]
   },
   {
@@ -5735,7 +6838,9 @@
     "entries": [
       { "group": "regional_supply_original_produce", "prob": 60 },
       { "item": "peach", "prob": 20 },
-      { "item": "corn", "prob": 20 }
+      { "item": "corn", "prob": 20 },
+      { "item": "atlas_pawpaw", "prob": 1 },
+      { "item": "atlas_persimmon", "prob": 2 }
     ]
   },
   {
@@ -5745,7 +6850,9 @@
     "entries": [
       { "group": "regional_supply_original_fresh_produce", "prob": 60 },
       { "item": "peach", "prob": 20 },
-      { "item": "corn", "prob": 20 }
+      { "item": "corn", "prob": 20 },
+      { "item": "atlas_pawpaw", "prob": 1 },
+      { "item": "atlas_persimmon", "prob": 2 }
     ]
   },
   {
@@ -5754,7 +6861,9 @@
     "subtype": "distribution",
     "entries": [
       { "group": "regional_supply_original_small_crate_of_fruits", "prob": 60 },
-      { "item": "peach", "prob": 40, "count": [ 3, 12 ] }
+      { "item": "peach", "prob": 40, "count": [ 3, 12 ] },
+      { "item": "atlas_pawpaw", "prob": 1, "count": [ 3, 6 ] },
+      { "item": "atlas_persimmon", "prob": 2, "count": [ 3, 8 ] }
     ]
   },
   {
@@ -5804,6 +6913,51 @@
       { "group": "regional_supply_original_commercial_bread_specialty", "prob": 60 },
       { "item": "tortilla_flour", "prob": 40 }
     ]
+  },
+  {
+    "type": "item_group",
+    "id": "commercial_deli-US-MO",
+    "subtype": "distribution",
+    "entries": [
+      { "group": "regional_supply_original_commercial_deli", "prob": 60 },
+      { "item": "atlas_persimmon_pudding", "prob": 2 }
+    ]
+  },
+  {
+    "type": "item_group",
+    "id": "SUS_fridge_stocked-US-MO",
+    "subtype": "collection",
+    "entries": [
+      { "group": "regional_supply_original_SUS_fridge_stocked", "prob": 100 },
+      { "item": "atlas_pawpaw", "prob": 1 },
+      { "item": "atlas_persimmon", "prob": 2 },
+      { "item": "atlas_persimmon_pudding", "prob": 2 }
+    ]
+  },
+  {
+    "type": "item_group",
+    "id": "SUS_fridge_snacks-US-MO",
+    "subtype": "collection",
+    "entries": [
+      { "group": "regional_supply_original_SUS_fridge_snacks", "prob": 100 },
+      { "item": "atlas_persimmon_pudding", "prob": 2 }
+    ]
+  },
+  {
+    "type": "item_group",
+    "id": "SUS_fridge_healthy_vegan-US-MO",
+    "subtype": "collection",
+    "entries": [
+      { "group": "regional_supply_original_SUS_fridge_healthy_vegan", "prob": 100 },
+      { "item": "atlas_pawpaw", "prob": 1 },
+      { "item": "atlas_persimmon", "prob": 2 }
+    ]
+  },
+  {
+    "type": "item_group",
+    "id": "restaur_fridge-US-MO",
+    "subtype": "distribution",
+    "entries": [ { "group": "regional_supply_original_restaur_fridge", "prob": 60 }, { "item": "atlas_persimmon", "prob": 2 } ]
   },
   {
     "type": "item_group",
@@ -5966,7 +7120,8 @@
     "entries": [
       { "group": "regional_supply_original_produce", "prob": 60 },
       { "item": "blueberries", "prob": 20 },
-      { "item": "cabbage", "prob": 20 }
+      { "item": "cabbage", "prob": 20 },
+      { "item": "atlas_persimmon", "prob": 2 }
     ]
   },
   {
@@ -5976,7 +7131,8 @@
     "entries": [
       { "group": "regional_supply_original_fresh_produce", "prob": 60 },
       { "item": "blueberries", "prob": 20 },
-      { "item": "cabbage", "prob": 20 }
+      { "item": "cabbage", "prob": 20 },
+      { "item": "atlas_persimmon", "prob": 2 }
     ]
   },
   {
@@ -5985,7 +7141,8 @@
     "subtype": "distribution",
     "entries": [
       { "group": "regional_supply_original_small_crate_of_fruits", "prob": 60 },
-      { "item": "blueberries", "prob": 40, "count": [ 3, 12 ] }
+      { "item": "blueberries", "prob": 40, "count": [ 3, 12 ] },
+      { "item": "atlas_persimmon", "prob": 2, "count": [ 3, 8 ] }
     ]
   },
   {
@@ -6035,6 +7192,49 @@
       { "group": "regional_supply_original_commercial_bread_specialty", "prob": 60 },
       { "item": "tortilla_flour", "prob": 40 }
     ]
+  },
+  {
+    "type": "item_group",
+    "id": "commercial_deli-US-NC",
+    "subtype": "distribution",
+    "entries": [
+      { "group": "regional_supply_original_commercial_deli", "prob": 60 },
+      { "item": "atlas_persimmon_pudding", "prob": 2 }
+    ]
+  },
+  {
+    "type": "item_group",
+    "id": "SUS_fridge_stocked-US-NC",
+    "subtype": "collection",
+    "entries": [
+      { "group": "regional_supply_original_SUS_fridge_stocked", "prob": 100 },
+      { "item": "atlas_persimmon", "prob": 2 },
+      { "item": "atlas_persimmon_pudding", "prob": 2 }
+    ]
+  },
+  {
+    "type": "item_group",
+    "id": "SUS_fridge_snacks-US-NC",
+    "subtype": "collection",
+    "entries": [
+      { "group": "regional_supply_original_SUS_fridge_snacks", "prob": 100 },
+      { "item": "atlas_persimmon_pudding", "prob": 2 }
+    ]
+  },
+  {
+    "type": "item_group",
+    "id": "SUS_fridge_healthy_vegan-US-NC",
+    "subtype": "collection",
+    "entries": [
+      { "group": "regional_supply_original_SUS_fridge_healthy_vegan", "prob": 100 },
+      { "item": "atlas_persimmon", "prob": 2 }
+    ]
+  },
+  {
+    "type": "item_group",
+    "id": "restaur_fridge-US-NC",
+    "subtype": "distribution",
+    "entries": [ { "group": "regional_supply_original_restaur_fridge", "prob": 60 }, { "item": "atlas_persimmon", "prob": 2 } ]
   },
   {
     "type": "item_group",
@@ -6386,7 +7586,11 @@
     "type": "item_group",
     "id": "dry_goods-US-NM",
     "subtype": "distribution",
-    "entries": [ { "group": "regional_supply_original_dry_goods", "prob": 60 }, { "group": "dry_beans_bag_plastic_full", "prob": 35 } ]
+    "entries": [
+      { "group": "regional_supply_original_dry_goods", "prob": 60 },
+      { "group": "dry_beans_bag_plastic_full", "prob": 35 },
+      { "item": "atlas_pinyon_roasted", "prob": 3, "container-item": "bag_plastic_small" }
+    ]
   },
   {
     "type": "item_group",
@@ -6431,6 +7635,24 @@
     "entries": [
       { "group": "regional_supply_original_commercial_deli", "prob": 60 },
       { "item": "regional_green_chile_stew", "prob": 12 }
+    ]
+  },
+  {
+    "type": "item_group",
+    "id": "snacks-US-NM",
+    "subtype": "distribution",
+    "entries": [
+      { "group": "regional_supply_original_snacks", "prob": 60 },
+      { "item": "atlas_pinyon_roasted", "prob": 3, "container-item": "bag_plastic_small" }
+    ]
+  },
+  {
+    "type": "item_group",
+    "id": "commercial_snacks_nuts_crackers-US-NM",
+    "subtype": "distribution",
+    "entries": [
+      { "group": "regional_supply_original_commercial_snacks_nuts_crackers", "prob": 60 },
+      { "item": "atlas_pinyon_roasted", "prob": 5, "container-item": "bag_plastic_small" }
     ]
   },
   {
@@ -6597,7 +7819,8 @@
     "entries": [
       { "group": "regional_supply_original_produce", "prob": 60 },
       { "item": "apple", "prob": 20 },
-      { "item": "corn", "prob": 20 }
+      { "item": "corn", "prob": 20 },
+      { "item": "atlas_pawpaw", "prob": 1 }
     ]
   },
   {
@@ -6607,7 +7830,8 @@
     "entries": [
       { "group": "regional_supply_original_fresh_produce", "prob": 60 },
       { "item": "apple", "prob": 20 },
-      { "item": "corn", "prob": 20 }
+      { "item": "corn", "prob": 20 },
+      { "item": "atlas_pawpaw", "prob": 1 }
     ]
   },
   {
@@ -6616,7 +7840,8 @@
     "subtype": "distribution",
     "entries": [
       { "group": "regional_supply_original_small_crate_of_fruits", "prob": 60 },
-      { "item": "apple", "prob": 40, "count": [ 3, 12 ] }
+      { "item": "apple", "prob": 40, "count": [ 3, 12 ] },
+      { "item": "atlas_pawpaw", "prob": 1, "count": [ 3, 6 ] }
     ]
   },
   {
@@ -6664,8 +7889,39 @@
     "subtype": "distribution",
     "entries": [
       { "group": "regional_supply_original_commercial_bread_specialty", "prob": 60 },
-      { "item": "tortilla_flour", "prob": 40 }
+      { "item": "tortilla_flour", "prob": 40 },
+      { "item": "atlas_pawpaw_bread", "prob": 3 }
     ]
+  },
+  {
+    "type": "item_group",
+    "id": "baked_goods-US-OH",
+    "subtype": "distribution",
+    "entries": [ { "group": "regional_supply_original_baked_goods", "prob": 60 }, { "item": "atlas_pawpaw_bread", "prob": 3 } ]
+  },
+  {
+    "type": "item_group",
+    "id": "SUS_fridge_stocked-US-OH",
+    "subtype": "collection",
+    "entries": [ { "group": "regional_supply_original_SUS_fridge_stocked", "prob": 100 }, { "item": "atlas_pawpaw", "prob": 1 } ]
+  },
+  {
+    "type": "item_group",
+    "id": "SUS_fridge_snacks-US-OH",
+    "subtype": "collection",
+    "entries": [ { "group": "regional_supply_original_SUS_fridge_snacks", "prob": 100 }, { "item": "atlas_pawpaw_bread", "prob": 3 } ]
+  },
+  {
+    "type": "item_group",
+    "id": "SUS_fridge_healthy_vegan-US-OH",
+    "subtype": "collection",
+    "entries": [ { "group": "regional_supply_original_SUS_fridge_healthy_vegan", "prob": 100 }, { "item": "atlas_pawpaw", "prob": 1 } ]
+  },
+  {
+    "type": "item_group",
+    "id": "restaur_fridge-US-OH",
+    "subtype": "distribution",
+    "entries": [ { "group": "regional_supply_original_restaur_fridge", "prob": 60 }, { "item": "atlas_pawpaw_pulp", "prob": 2 } ]
   },
   {
     "type": "item_group",
@@ -7136,7 +8392,8 @@
     "entries": [
       { "group": "regional_supply_original_produce", "prob": 60 },
       { "item": "strawberries", "prob": 20 },
-      { "item": "tomato", "prob": 20 }
+      { "item": "tomato", "prob": 20 },
+      { "item": "atlas_persimmon", "prob": 2 }
     ]
   },
   {
@@ -7146,7 +8403,8 @@
     "entries": [
       { "group": "regional_supply_original_fresh_produce", "prob": 60 },
       { "item": "strawberries", "prob": 20 },
-      { "item": "tomato", "prob": 20 }
+      { "item": "tomato", "prob": 20 },
+      { "item": "atlas_persimmon", "prob": 2 }
     ]
   },
   {
@@ -7155,7 +8413,8 @@
     "subtype": "distribution",
     "entries": [
       { "group": "regional_supply_original_small_crate_of_fruits", "prob": 60 },
-      { "item": "strawberries", "prob": 40, "count": [ 3, 12 ] }
+      { "item": "strawberries", "prob": 40, "count": [ 3, 12 ] },
+      { "item": "atlas_persimmon", "prob": 2, "count": [ 3, 8 ] }
     ]
   },
   {
@@ -7208,6 +8467,49 @@
   },
   {
     "type": "item_group",
+    "id": "commercial_deli-US-TN",
+    "subtype": "distribution",
+    "entries": [
+      { "group": "regional_supply_original_commercial_deli", "prob": 60 },
+      { "item": "atlas_persimmon_pudding", "prob": 2 }
+    ]
+  },
+  {
+    "type": "item_group",
+    "id": "SUS_fridge_stocked-US-TN",
+    "subtype": "collection",
+    "entries": [
+      { "group": "regional_supply_original_SUS_fridge_stocked", "prob": 100 },
+      { "item": "atlas_persimmon", "prob": 2 },
+      { "item": "atlas_persimmon_pudding", "prob": 2 }
+    ]
+  },
+  {
+    "type": "item_group",
+    "id": "SUS_fridge_snacks-US-TN",
+    "subtype": "collection",
+    "entries": [
+      { "group": "regional_supply_original_SUS_fridge_snacks", "prob": 100 },
+      { "item": "atlas_persimmon_pudding", "prob": 2 }
+    ]
+  },
+  {
+    "type": "item_group",
+    "id": "SUS_fridge_healthy_vegan-US-TN",
+    "subtype": "collection",
+    "entries": [
+      { "group": "regional_supply_original_SUS_fridge_healthy_vegan", "prob": 100 },
+      { "item": "atlas_persimmon", "prob": 2 }
+    ]
+  },
+  {
+    "type": "item_group",
+    "id": "restaur_fridge-US-TN",
+    "subtype": "distribution",
+    "entries": [ { "group": "regional_supply_original_restaur_fridge", "prob": 60 }, { "item": "atlas_persimmon", "prob": 2 } ]
+  },
+  {
+    "type": "item_group",
     "id": "produce-US-TX",
     "subtype": "distribution",
     "entries": [
@@ -7248,7 +8550,11 @@
     "type": "item_group",
     "id": "dry_goods-US-TX",
     "subtype": "distribution",
-    "entries": [ { "group": "regional_supply_original_dry_goods", "prob": 60 }, { "group": "dry_beans_bag_plastic_full", "prob": 35 } ]
+    "entries": [
+      { "group": "regional_supply_original_dry_goods", "prob": 60 },
+      { "group": "dry_beans_bag_plastic_full", "prob": 35 },
+      { "item": "atlas_pinyon_roasted", "prob": 3, "container-item": "bag_plastic_small" }
+    ]
   },
   {
     "type": "item_group",
@@ -7284,6 +8590,24 @@
     "entries": [
       { "group": "regional_supply_original_commercial_bread_specialty", "prob": 60 },
       { "item": "tortilla_flour", "prob": 40 }
+    ]
+  },
+  {
+    "type": "item_group",
+    "id": "snacks-US-TX",
+    "subtype": "distribution",
+    "entries": [
+      { "group": "regional_supply_original_snacks", "prob": 60 },
+      { "item": "atlas_pinyon_roasted", "prob": 3, "container-item": "bag_plastic_small" }
+    ]
+  },
+  {
+    "type": "item_group",
+    "id": "commercial_snacks_nuts_crackers-US-TX",
+    "subtype": "distribution",
+    "entries": [
+      { "group": "regional_supply_original_commercial_snacks_nuts_crackers", "prob": 60 },
+      { "item": "atlas_pinyon_roasted", "prob": 5, "container-item": "bag_plastic_small" }
     ]
   },
   {
@@ -7373,7 +8697,8 @@
     "entries": [
       { "group": "regional_supply_original_produce", "prob": 60 },
       { "item": "apple", "prob": 20 },
-      { "item": "tomato", "prob": 20 }
+      { "item": "tomato", "prob": 20 },
+      { "item": "atlas_persimmon", "prob": 2 }
     ]
   },
   {
@@ -7383,7 +8708,8 @@
     "entries": [
       { "group": "regional_supply_original_fresh_produce", "prob": 60 },
       { "item": "apple", "prob": 20 },
-      { "item": "tomato", "prob": 20 }
+      { "item": "tomato", "prob": 20 },
+      { "item": "atlas_persimmon", "prob": 2 }
     ]
   },
   {
@@ -7392,7 +8718,8 @@
     "subtype": "distribution",
     "entries": [
       { "group": "regional_supply_original_small_crate_of_fruits", "prob": 60 },
-      { "item": "apple", "prob": 40, "count": [ 3, 12 ] }
+      { "item": "apple", "prob": 40, "count": [ 3, 12 ] },
+      { "item": "atlas_persimmon", "prob": 2, "count": [ 3, 8 ] }
     ]
   },
   {
@@ -7441,6 +8768,21 @@
     "entries": [
       { "group": "regional_supply_original_commercial_bread_specialty", "prob": 60 },
       { "item": "tortilla_flour", "prob": 40 }
+    ]
+  },
+  {
+    "type": "item_group",
+    "id": "SUS_fridge_stocked-US-VA",
+    "subtype": "collection",
+    "entries": [ { "group": "regional_supply_original_SUS_fridge_stocked", "prob": 100 }, { "item": "atlas_persimmon", "prob": 2 } ]
+  },
+  {
+    "type": "item_group",
+    "id": "SUS_fridge_healthy_vegan-US-VA",
+    "subtype": "collection",
+    "entries": [
+      { "group": "regional_supply_original_SUS_fridge_healthy_vegan", "prob": 100 },
+      { "item": "atlas_persimmon", "prob": 2 }
     ]
   },
   {
@@ -7681,7 +9023,8 @@
     "entries": [
       { "group": "regional_supply_original_produce", "prob": 60 },
       { "item": "apple", "prob": 20 },
-      { "item": "potato", "prob": 20 }
+      { "item": "potato", "prob": 20 },
+      { "item": "atlas_pawpaw", "prob": 1 }
     ]
   },
   {
@@ -7691,7 +9034,8 @@
     "entries": [
       { "group": "regional_supply_original_fresh_produce", "prob": 60 },
       { "item": "apple", "prob": 20 },
-      { "item": "potato", "prob": 20 }
+      { "item": "potato", "prob": 20 },
+      { "item": "atlas_pawpaw", "prob": 1 }
     ]
   },
   {
@@ -7700,7 +9044,8 @@
     "subtype": "distribution",
     "entries": [
       { "group": "regional_supply_original_small_crate_of_fruits", "prob": 60 },
-      { "item": "apple", "prob": 40, "count": [ 3, 12 ] }
+      { "item": "apple", "prob": 40, "count": [ 3, 12 ] },
+      { "item": "atlas_pawpaw", "prob": 1, "count": [ 3, 6 ] }
     ]
   },
   {
@@ -7748,8 +9093,39 @@
     "subtype": "distribution",
     "entries": [
       { "group": "regional_supply_original_commercial_bread_specialty", "prob": 60 },
-      { "item": "tortilla_flour", "prob": 40 }
+      { "item": "tortilla_flour", "prob": 40 },
+      { "item": "atlas_pawpaw_bread", "prob": 3 }
     ]
+  },
+  {
+    "type": "item_group",
+    "id": "baked_goods-US-WV",
+    "subtype": "distribution",
+    "entries": [ { "group": "regional_supply_original_baked_goods", "prob": 60 }, { "item": "atlas_pawpaw_bread", "prob": 3 } ]
+  },
+  {
+    "type": "item_group",
+    "id": "SUS_fridge_stocked-US-WV",
+    "subtype": "collection",
+    "entries": [ { "group": "regional_supply_original_SUS_fridge_stocked", "prob": 100 }, { "item": "atlas_pawpaw", "prob": 1 } ]
+  },
+  {
+    "type": "item_group",
+    "id": "SUS_fridge_snacks-US-WV",
+    "subtype": "collection",
+    "entries": [ { "group": "regional_supply_original_SUS_fridge_snacks", "prob": 100 }, { "item": "atlas_pawpaw_bread", "prob": 3 } ]
+  },
+  {
+    "type": "item_group",
+    "id": "SUS_fridge_healthy_vegan-US-WV",
+    "subtype": "collection",
+    "entries": [ { "group": "regional_supply_original_SUS_fridge_healthy_vegan", "prob": 100 }, { "item": "atlas_pawpaw", "prob": 1 } ]
+  },
+  {
+    "type": "item_group",
+    "id": "restaur_fridge-US-WV",
+    "subtype": "distribution",
+    "entries": [ { "group": "regional_supply_original_restaur_fridge", "prob": 60 }, { "item": "atlas_pawpaw_pulp", "prob": 2 } ]
   },
   {
     "type": "item_group",

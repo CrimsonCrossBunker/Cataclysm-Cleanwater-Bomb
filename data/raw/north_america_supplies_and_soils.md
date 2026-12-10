@@ -37,6 +37,15 @@ Regenerate the three item group files with
 `python tools/generate_regional_supplies.py`. The existing group IDs are
 the fallbacks for classic worlds and when a regional group cannot be loaded.
 
+`regional_dishes` accepts either the existing list of jurisdiction codes
+(weight 12) or an object with `jurisdictions`, `prob`, and ordinary item-group
+entry fields such as `count` and `container-item`. The object form lets uncommon
+local fruit and packaged snacks use lower weights. Collection groups retain
+their original collection at 100 percent and roll the local additions
+independently, preserving a refrigerator's existing contents. Distribution
+groups retain the original distribution with weight 60. The foraging additions
+and sources are described in [north_america_habitats.md](north_america_habitats.md).
+
 The shipped `north_america.soils` grid samples the
 [USDA Global Soil Regions map](https://services.arcgis.com/BG6nSlhZSAWtExvp/arcgis/rest/services/USDA_Global_Soil_Regions/FeatureServer/0)
 at quarter-degree cell centres. Mapped classes are grouped into eleven

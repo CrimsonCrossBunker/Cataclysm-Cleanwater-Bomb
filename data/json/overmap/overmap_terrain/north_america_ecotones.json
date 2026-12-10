@@ -1,0 +1,44 @@
+[
+  {
+    "type": "overmap_terrain",
+    "id": "na_biome_aspen_parkland",
+    "copy-from": "field",
+    "looks_like": "forest",
+    "name": "aspen parkland",
+    "sym": "f",
+    "color": "light_green"
+  },
+  {
+    "type": "overmap_terrain",
+    "id": "na_biome_longleaf_savanna",
+    "copy-from": "field",
+    "looks_like": "forest",
+    "name": "longleaf pine savanna",
+    "sym": "f",
+    "color": "green"
+  },
+  {
+    "type": "overmap_terrain",
+    "id": "na_biome_inland_larch",
+    "copy-from": "forest",
+    "looks_like": "forest",
+    "name": "inland larch mixed forest",
+    "mapgen": [ { "builtin": "forest" } ]
+  },
+  {
+    "type": "overmap_terrain",
+    "id": "na_biome_madrean_pinyon",
+    "copy-from": "forest",
+    "looks_like": "forest",
+    "name": "Madrean pinyon-juniper woodland",
+    "mapgen": [ { "builtin": "forest" } ]
+  },
+  {
+    "type": "overmap_terrain",
+    "id": "na_biome_eastern_mesic",
+    "copy-from": "forest",
+    "looks_like": "forest",
+    "name": "eastern mesic fruit woodland",
+    "mapgen": [ { "builtin": "forest" } ]
+  }
+]

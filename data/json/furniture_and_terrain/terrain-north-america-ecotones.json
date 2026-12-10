@@ -1,0 +1,142 @@
+[
+  {
+    "type": "terrain",
+    "id": "t_tree_quaking_aspen",
+    "copy-from": "t_north_america_tree",
+    "looks_like": "t_tree_birch",
+    "name": "quaking aspen",
+    "description": "A pale-barked Populus tremuloides with flattened leaf stalks that let its leaves tremble in a light breeze.  Aspens often form groves of connected stems."
+  },
+  {
+    "type": "terrain",
+    "id": "t_tree_western_larch",
+    "copy-from": "t_north_america_tree",
+    "looks_like": "t_tree_tamarack",
+    "name": "western larch",
+    "description": "Larix occidentalis, a tall inland mountain conifer with thick furrowed bark.  Its soft needles turn golden and fall each autumn."
+  },
+  {
+    "type": "terrain",
+    "id": "t_tree_alligator_juniper",
+    "copy-from": "t_north_america_conifer",
+    "looks_like": "t_tree_juniper",
+    "name": "alligator juniper",
+    "description": "Juniperus deppeana, an evergreen of the southwestern and Mexican highlands.  Its bark is divided into rough rectangular plates."
+  },
+  {
+    "type": "terrain",
+    "id": "t_shrub_wiregrass",
+    "copy-from": "t_grass_tall",
+    "looks_like": "t_grass_tall",
+    "name": "wiregrass tussock",
+    "description": "A dense tuft of wiry Aristida grass beneath the open pine canopy.  Frequent surface fires help maintain this grassy savanna."
+  },
+  {
+    "type": "terrain",
+    "id": "t_shrub_serviceberry",
+    "copy-from": "t_north_america_shrub",
+    "looks_like": "t_shrub_blueberry",
+    "name": "Saskatoon serviceberry",
+    "description": "Amelanchier alnifolia, a shrub with rounded leaves and clusters of purple fruit in early summer.",
+    "transforms_into": "t_shrub_serviceberry_harvested",
+    "examine_action": "harvest_ter_nectar",
+    "fruit_climate": {
+      "harvest": "atlas_serviceberry_harvest",
+      "growth": {
+        "base_c": 5,
+        "optimum_c": 22,
+        "min_c": -4,
+        "max_c": 36,
+        "degree_days": 700,
+        "water_mm": 160,
+        "growing_days": 95,
+        "water_peak": 0.5
+      },
+      "bearing_days": 30
+    }
+  },
+  {
+    "type": "terrain",
+    "id": "t_shrub_serviceberry_harvested",
+    "copy-from": "t_shrub_serviceberry",
+    "looks_like": "t_shrub_blueberry_harvested",
+    "extend": { "flags": [ "HARVESTED" ] },
+    "transforms_into": "t_shrub_serviceberry",
+    "examine_action": "harvested_plant"
+  },
+  {
+    "type": "terrain",
+    "id": "t_tree_pawpaw",
+    "copy-from": "t_north_america_tree",
+    "looks_like": "t_tree_apple",
+    "name": "pawpaw tree",
+    "description": "Asimina triloba, a small understory tree with large drooping leaves.  Its green fruits hold custard-like pulp around large dark seeds.",
+    "transforms_into": "t_tree_pawpaw_harvested",
+    "examine_action": "harvest_ter_nectar",
+    "fruit_climate": {
+      "harvest": "atlas_pawpaw_harvest",
+      "growth": {
+        "base_c": 7,
+        "optimum_c": 25,
+        "min_c": -1,
+        "max_c": 38,
+        "degree_days": 1700,
+        "water_mm": 300,
+        "growing_days": 155,
+        "water_peak": 0.65
+      },
+      "bearing_days": 25
+    }
+  },
+  {
+    "type": "terrain",
+    "id": "t_tree_pawpaw_harvested",
+    "copy-from": "t_tree_pawpaw",
+    "looks_like": "t_tree_apple_harvested",
+    "extend": { "flags": [ "HARVESTED" ] },
+    "transforms_into": "t_tree_pawpaw",
+    "examine_action": "harvested_plant"
+  },
+  {
+    "type": "terrain",
+    "id": "t_tree_american_persimmon",
+    "copy-from": "t_north_america_tree",
+    "looks_like": "t_tree_apple",
+    "name": "American persimmon tree",
+    "description": "Diospyros virginiana, an eastern tree with dark blocky bark.  Its small orange fruits become sweet when fully soft and ripe.",
+    "transforms_into": "t_tree_american_persimmon_harvested",
+    "examine_action": "harvest_ter_nectar",
+    "fruit_climate": {
+      "harvest": "atlas_persimmon_harvest",
+      "growth": {
+        "base_c": 6,
+        "optimum_c": 26,
+        "min_c": -2,
+        "max_c": 40,
+        "degree_days": 1900,
+        "water_mm": 260,
+        "growing_days": 180,
+        "water_peak": 0.65
+      },
+      "bearing_days": 45
+    }
+  },
+  {
+    "type": "terrain",
+    "id": "t_tree_american_persimmon_harvested",
+    "copy-from": "t_tree_american_persimmon",
+    "looks_like": "t_tree_apple_harvested",
+    "extend": { "flags": [ "HARVESTED" ] },
+    "transforms_into": "t_tree_american_persimmon",
+    "examine_action": "harvested_plant"
+  },
+  {
+    "type": "terrain",
+    "id": "t_tree_mexican_pinyon_harvested",
+    "copy-from": "t_tree_mexican_pinyon",
+    "looks_like": "t_tree_pine",
+    "extend": { "flags": [ "HARVESTED" ] },
+    "transforms_into": "t_tree_mexican_pinyon",
+    "examine_action": "harvested_plant"
+  }
+]
