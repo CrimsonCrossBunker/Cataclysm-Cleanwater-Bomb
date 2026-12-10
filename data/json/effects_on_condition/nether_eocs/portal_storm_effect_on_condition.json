@@ -1169,11 +1169,16 @@
   {
     "type": "effect_on_condition",
     "id": "EOC_PORTAL_STORM_DUNGEON_DIMENSION_RETURN",
-    "condition": { "math": [ "u_monsters_nearby('radius': 8) == 0" ] },
+    "condition": {
+      "and": [
+        { "current_dimension": "portal_storm_dungeon_dimension" },
+        { "math": [ "has_var(portal_dungeon_original_loc)" ] },
+        { "math": [ "u_monsters_nearby('radius': 8) == 0" ] }
+      ]
+    },
     "effect": [
       { "u_add_effect": "blind", "duration": 0 },
       { "u_add_effect": "effect_temporary_levitation", "duration": 0 },
-      { "u_teleport": { "global_val": "portal_dungeon_original_loc" } },
       {
         "if": { "mod_is_loaded": "skyisland" },
         "then": [
@@ -1201,10 +1206,16 @@
           "success_message": "The shifting halls warp and fold on themselves and turn inside out, revealing the shape of the world you know."
         }
       },
-      { "clear_dimension": "portal_storm_dungeon_dimension" },
-      { "run_eocs": "EOC_PORTAL_STORM_DUNGEON_DIMENSION_RETURN_REMOVE_ITEM" },
-      { "math": [ "portal_dungeon_level = 0" ] },
-      { "alter_timed_events": "portal_dungeon" }
+      {
+        "if": { "not": { "current_dimension": "portal_storm_dungeon_dimension" } },
+        "then": [
+          { "u_teleport": { "global_val": "portal_dungeon_original_loc" }, "force_safe": true },
+          { "clear_dimension": "portal_storm_dungeon_dimension" },
+          { "run_eocs": "EOC_PORTAL_STORM_DUNGEON_DIMENSION_RETURN_REMOVE_ITEM" },
+          { "math": [ "portal_dungeon_level = 0" ] },
+          { "alter_timed_events": "portal_dungeon" }
+        ]
+      }
     ],
     "false_effect": { "u_message": "You feel a prickle at the edge of your senses.", "type": "bad" }
   },
