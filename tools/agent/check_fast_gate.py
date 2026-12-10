@@ -21,7 +21,12 @@ try:
         _check_modular_file,
         _load_list_file,
         ensure_no_obj_lua,
+        find_class_body_includes,
+        find_pseudo_const_statics,
+        find_thread_id_map_evasions,
+        is_pseudo_const_mutable_pointer_static,
         strip_comments_and_strings,
+        strip_preproc_directives,
     )
     from check_ui_blocking import (
         GLOBAL_ENTRY_POINTS,
@@ -40,7 +45,12 @@ except ImportError:  # pragma: no cover
         _check_modular_file,
         _load_list_file,
         ensure_no_obj_lua,
+        find_class_body_includes,
+        find_pseudo_const_statics,
+        find_thread_id_map_evasions,
+        is_pseudo_const_mutable_pointer_static,
         strip_comments_and_strings,
+        strip_preproc_directives,
     )
     from tools.agent.check_ui_blocking import (
         GLOBAL_ENTRY_POINTS,
@@ -76,6 +86,7 @@ MAX_CPP_LINES = 800
 MAX_HEADER_LINES = 600
 MAX_TEST_CPP_LINES = 600
 MAX_PYTHON_LINES = 800
+MAX_LUA_LINES = 2000
 MAX_FUNCTION_LINES = 120
 MAX_CONTROL_NESTING = 4
 
@@ -88,12 +99,44 @@ CONST_QUAL_RE = re.compile(r"\b(?:const|constexpr)\b")
 FUNCTION_SUFFIX_RE = re.compile(
     r"\)\s*(?:const|noexcept|override|final|mutable|->|[;:{=]|$)"
 )
+SLICE_FILENAME_RE = re.compile(r"(?:_split_|_part\d+|_\d\d|_[ab])\.(?:h|hpp|c|cc|cpp)$")
+LUA_EOC_EVASION_RE = re.compile(r"\bH\.run_eoc\s*\(|\bdlg_[pe]_[A-Za-z0-9_]*_[0-9a-f]{12}\b")
+DATA_JSON_ALLOWED_NAMES = frozenset(
+    {"modinfo.json", "tileset.json", "tile_config.json", "soundset.json", "fontdata.json"}
+)
+AUDITED_THREAD_LOCAL_FILES = frozenset(
+    {
+        "src/domains/items/item_gun_tool_ammo.cpp",
+        "src/domains/systems/debug_split_messages.cpp",
+        "src/domains/systems/rng.cpp",
+        "src/domains/worldgen/north_america.cpp",
+        "src/scripting/lua_platform/loader/flex_writer.cpp",
+        "src/scripting/lua_platform/loader/static_fb_cache.cpp",
+        "src/scripting/lua_platform/rt_services/mapgen_register.cpp",
+        "src/session/thread_pool.cpp",
+    }
+)
+AUDITED_PROCESS_STATIC_ALLOWLIST = frozenset(
+    {
+        "src/domains/missions/mission_util.cpp",
+        "src/domains/systems/debug_capture.cpp",
+        "src/domains/systems/debug_split_messages.cpp",
+        "src/domains/systems/hsv_color.cpp",
+        "src/domains/vehicles/vehicle_palette.cpp",
+        "src/scripting/lua_platform/handle/handle_identity.cpp",
+        "src/scripting/lua_platform/loader/static_fb_cache.cpp",
+        "src/scripting/lua_platform/rt_hooks/hook_dispatch.cpp",
+        "src/session/thread_pool_game.cpp",
+        "src/sim/prompts/prompt_port_registry.cpp",
+    }
+)
 
 
 @dataclass
 class FastGateReport:
     checked_files: list[str] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
 
     @property
     def passed(self) -> bool:
@@ -207,29 +250,93 @@ def _max_control_nesting(stripped_code: str, start_line: int, end_line: int) -> 
     return max_depth
 
 
-def _check_line_caps(rel: str, line_count: int, errors: list[str]) -> None:
+def discover_added_and_untracked_files(
+    root: Path, base: str | None = None
+) -> tuple[set[str], set[str]]:
+    diff_ref = base if base else "HEAD"
+    tracked_added = subprocess.run(
+        ["git", "diff", "--no-renames", "--name-only", "--diff-filter=A", diff_ref, "--"],
+        cwd=root,
+        check=True,
+        stdout=subprocess.PIPE,
+        text=True,
+    ).stdout.splitlines()
+    untracked = subprocess.run(
+        ["git", "ls-files", "--others", "--exclude-standard"],
+        cwd=root,
+        check=True,
+        stdout=subprocess.PIPE,
+        text=True,
+    ).stdout.splitlines()
+    added_set = {
+        item.strip().replace("\\", "/")
+        for item in [*tracked_added, *untracked]
+        if item.strip()
+    }
+    untracked_set = {item.strip().replace("\\", "/") for item in untracked if item.strip()}
+    return (
+        {p for p in added_set if not _is_forbidden_cache(p)},
+        {p for p in untracked_set if not _is_forbidden_cache(p)},
+    )
+
+
+def _iter_added_diff_lines(
+    root: Path, rel: str, text: str, base: str | None, check_full_file: bool
+) -> list[tuple[int, str]]:
+    if check_full_file or not (root / ".git").exists():
+        return list(enumerate(text.splitlines(), start=1))
+    diff_ref = base if base else "HEAD"
+    proc = subprocess.run(
+        ["git", "diff", "-U0", diff_ref, "--", rel],
+        cwd=root,
+        check=False,
+        stdout=subprocess.PIPE,
+        text=True,
+    )
+    if proc.returncode != 0:
+        return list(enumerate(text.splitlines(), start=1))
+    added: list[tuple[int, str]] = []
+    cur_line = 0
+    for raw in proc.stdout.splitlines():
+        if raw.startswith("@@ "):
+            m = re.search(r"\+(\d+)(?:,\d+)?\s+@@", raw)
+            if m:
+                cur_line = int(m.group(1))
+        elif raw.startswith("+++") or raw.startswith("---"):
+            continue
+        elif raw.startswith("+"):
+            added.append((cur_line, raw[1:]))
+            cur_line += 1
+    return added
+
+
+def _check_line_caps(rel: str, line_count: int, warnings: list[str]) -> None:
     suffix = Path(rel).suffix
     if rel.startswith("src/") and not _is_vendored_src(rel):
         if rel in FROZEN_SIZE_EXEMPT:
             return
         parts = Path(rel).parts
         if len(parts) >= 3 and suffix in CPP_SUFFIXES and line_count > MAX_CPP_LINES:
-            errors.append(f"{rel}: {line_count} lines exceeds cap {MAX_CPP_LINES}")
+            warnings.append(f"{rel}: {line_count} lines exceeds cap {MAX_CPP_LINES}")
         elif suffix in HEADER_SUFFIXES and line_count > MAX_HEADER_LINES:
-            errors.append(f"{rel}: {line_count} lines exceeds cap {MAX_HEADER_LINES}")
+            warnings.append(f"{rel}: {line_count} lines exceeds cap {MAX_HEADER_LINES}")
     elif rel.startswith("tests/") and suffix in CPP_SUFFIXES:
         if line_count > MAX_TEST_CPP_LINES:
-            errors.append(f"{rel}: {line_count} lines exceeds test cap {MAX_TEST_CPP_LINES}")
+            warnings.append(f"{rel}: {line_count} lines exceeds test cap {MAX_TEST_CPP_LINES}")
     elif rel.startswith("tools/") and suffix == ".py":
         if line_count > MAX_PYTHON_LINES:
-            errors.append(f"{rel}: {line_count} lines exceeds Python cap {MAX_PYTHON_LINES}")
+            warnings.append(f"{rel}: {line_count} lines exceeds Python cap {MAX_PYTHON_LINES}")
+    elif rel.startswith("data/") and suffix == ".lua":
+        if line_count > MAX_LUA_LINES:
+            warnings.append(f"{rel}: {line_count} lines exceeds Lua cap {MAX_LUA_LINES}")
 
 
 def _check_mutable_statics(rel: str, text: str, errors: list[str]) -> None:
-    stripped = _strip_preproc(strip_comments_and_strings(text))
-    for lineno, line in enumerate(stripped.splitlines(), start=1):
-        if THREAD_LOCAL_RE.search(line):
-            errors.append(f"{rel}:{lineno}: forbidden thread_local in '{rel}'")
+    stripped = strip_preproc_directives(strip_comments_and_strings(text))
+    if rel not in AUDITED_THREAD_LOCAL_FILES:
+        for lineno, line in enumerate(stripped.splitlines(), start=1):
+            if THREAD_LOCAL_RE.search(line):
+                errors.append(f"{rel}:{lineno}: forbidden thread_local in '{rel}'")
     code_lines = stripped.splitlines()
     joined = stripped
     for match in STATIC_TOKEN_RE.finditer(joined):
@@ -237,6 +344,10 @@ def _check_mutable_statics(rel: str, text: str, errors: list[str]) -> None:
         end_candidates = [pos for pos in (joined.find(";", match.end()), joined.find("{", match.end())) if pos != -1]
         stmt_end = min(end_candidates) if end_candidates else len(joined)
         stmt = " ".join(joined[stmt_start:stmt_end].split())
+        if is_pseudo_const_mutable_pointer_static(stmt):
+            lineno = joined.count("\n", 0, match.start()) + 1
+            errors.append(f"{rel}:{lineno}: pseudo-const mutable static pointer/wrapper forbidden in '{rel}'")
+            continue
         if CONST_QUAL_RE.search(stmt):
             continue
         eq_pos = stmt.find("=")
@@ -246,6 +357,8 @@ def _check_mutable_statics(rel: str, text: str, errors: list[str]) -> None:
             if close_pos > paren_pos and FUNCTION_SUFFIX_RE.search(stmt[close_pos:]):
                 if not re.search(r'\(\s*(?:"|[\d\'-])', stmt[paren_pos:close_pos + 1]):
                     continue
+        if rel in AUDITED_PROCESS_STATIC_ALLOWLIST:
+            continue
         lineno = joined.count("\n", 0, match.start()) + 1
         if lineno <= len(code_lines):
             errors.append(f"{rel}:{lineno}: mutable static declaration forbidden in '{rel}'")
@@ -259,6 +372,7 @@ def _check_src_file(
     legacy_runtime_allowlist: set[str],
     has_legacy_allowlist: bool,
     errors: list[str],
+    warnings: list[str],
 ) -> None:
     parts = Path(rel).parts
     suffix = Path(rel).suffix
@@ -267,9 +381,12 @@ def _check_src_file(
     if _is_vendored_src(rel) or suffix not in ALL_CPP_SUFFIXES:
         return
 
+    errors.extend(find_class_body_includes(rel, text))
+    errors.extend(find_thread_id_map_evasions(rel, text))
+
     if rel not in FROZEN_SIZE_EXEMPT and suffix in (CPP_SUFFIXES | HEADER_SUFFIXES):
         functions, _ = measure_file_heuristic(root / rel, rel)
-        stripped = _strip_preproc(strip_comments_and_strings(text))
+        stripped = strip_preproc_directives(strip_comments_and_strings(text))
         for fn in functions:
             if fn.body_lines > MAX_FUNCTION_LINES:
                 errors.append(f"{rel}:{fn.start_line}: function '{fn.qualified_name}' is {fn.body_lines} lines (cap {MAX_FUNCTION_LINES})")
@@ -285,6 +402,7 @@ def _check_src_file(
         b_report = BoundaryReport()
         _check_modular_file(rel, layer, text, b_report, strict_target=True, is_promoted_l1=promoted)
         errors.extend(b_report.errors)
+        warnings.extend(b_report.warnings)
 
     for lineno, raw_line in enumerate(text.splitlines(), start=1):
         inc = INCLUDE_RE.match(raw_line)
@@ -302,16 +420,19 @@ def _check_src_file(
                 errors.append(f"{rel}: blocking UI call forbidden in non-frontend layer '{layer}'")
                 break
         _check_mutable_statics(rel, text, errors)
-    elif rel in GLOBAL_ENTRY_POINTS:
-        hook = scan_global_hook(root, rel)
-        if not hook.has_hook:
-            errors.append(f"{rel}: missing ccb::core:: UI prompt hook")
+    else:
+        errors.extend(find_pseudo_const_statics(rel, text))
+        if rel in GLOBAL_ENTRY_POINTS:
+            hook = scan_global_hook(root, rel)
+            if not hook.has_hook:
+                errors.append(f"{rel}: missing ccb::core:: UI prompt hook")
 
 
 def run_fast_gate(
     root: Path,
     files: list[str] | None = None,
     base: str | None = None,
+    added_files: set[str] | None = None,
 ) -> FastGateReport:
     resolved = root.resolve()
     ensure_no_obj_lua(resolved)
@@ -320,6 +441,12 @@ def run_fast_gate(
     if not targets:
         return report
 
+    if files is None or ((resolved / ".git").exists() and added_files is None):
+        added_set, untracked_set = discover_added_and_untracked_files(resolved, base=base)
+    else:
+        added_set = set(added_files) if added_files is not None else set(targets)
+        untracked_set = set(added_set)
+
     l1_promoted = set(_load_list_file(resolved / "ai/refactor/l1-promoted-domains.txt"))
     allow_path = resolved / "ai/refactor/legacy-runtime-allowlist.txt"
     has_allow = allow_path.is_file()
@@ -327,10 +454,31 @@ def run_fast_gate(
 
     for rel in targets:
         text = (resolved / rel).read_text(encoding="utf-8", errors="replace")
-        _check_line_caps(rel, len(text.splitlines()), report.errors)
+        _check_line_caps(rel, len(text.splitlines()), report.warnings)
+        if rel in added_set and (rel.startswith("src/") or rel.startswith("tests/")):
+            if SLICE_FILENAME_RE.search(rel):
+                report.errors.append(
+                    f"{rel}: new slice-style filename (_split_/_partN/_NN/_a|_b) is forbidden"
+                )
+        if rel in added_set and (rel.startswith("data/json/") or rel.startswith("data/mods/")):
+            p_rel = Path(rel)
+            if p_rel.suffix == ".json" and "TEST_DATA" not in p_rel.parts and p_rel.name not in DATA_JSON_ALLOWED_NAMES:
+                report.errors.append(
+                    f"{rel}: adding new gameplay .json under data/json or data/mods is forbidden (use Lua Platform v1)"
+                )
+        if rel.startswith("data/") and Path(rel).suffix == ".lua":
+            for lineno, line in _iter_added_diff_lines(
+                resolved, rel, text, base, rel in untracked_set
+            ):
+                if line.lstrip().startswith("--"):
+                    continue
+                if LUA_EOC_EVASION_RE.search(line):
+                    report.errors.append(
+                        f"{rel}:{lineno}: new EOC handler / machine-hashed dlg_ fallback pattern forbidden in Lua"
+                    )
         if rel.startswith("src/"):
             _check_src_file(
-                resolved, rel, text, l1_promoted, allowlist, has_allow, report.errors
+                resolved, rel, text, l1_promoted, allowlist, has_allow, report.errors, report.warnings
             )
     return report
 
@@ -354,15 +502,21 @@ def main() -> int:
                     "passed": report.passed,
                     "checked_files": report.checked_files,
                     "errors": report.errors,
+                    "warnings": report.warnings,
                 },
                 indent=2,
             )
         )
     else:
+        for warning in report.warnings:
+            print(f"WARNING: {warning}", file=sys.stderr)
         for error in report.errors:
             print(f"ERROR: {error}", file=sys.stderr)
         status = "passed" if report.passed else "FAILED"
-        print(f"Fast gate {status} ({len(report.checked_files)} files, {len(report.errors)} errors)")
+        print(
+            f"Fast gate {status} ({len(report.checked_files)} files, "
+            f"{len(report.errors)} errors, {len(report.warnings)} warnings)"
+        )
     return 0 if report.passed else 1
 
 

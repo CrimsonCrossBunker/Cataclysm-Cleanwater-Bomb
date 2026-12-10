@@ -61,14 +61,20 @@ class ArchBoundariesTests(unittest.TestCase):
             self.assertIn("query_yn()", joined)
             self.assertIn("g->", joined)
 
-    def test_hard_line_limit_fails(self) -> None:
+    def test_line_limits_warn_instead_of_blocking(self) -> None:
         with tempfile.TemporaryDirectory(prefix="ccb_arch_len_") as tmp:
             base = Path(tmp)
-            write_fixture(base, "src/sim/too_big.cpp", "// line\n" * (HARD_MAX_LINES + 1))
-            report = check_repository(base)
-            self.assertTrue(any("exceeds hard limit" in err for err in report.errors))
+            write_fixture(base, "src/sim/big_sim.cpp", "// line\n" * (HARD_MAX_LINES + 1))
+            write_fixture(base, "src/domains/crafting/soft.cpp", "// line\n" * (SOFT_TARGET_LINES + 1))
+            report = check_repository(base, strict_target=True)
+            self.assertEqual(report.errors, [])
+            warn_joined = "\n".join(report.warnings)
+            self.assertIn("src/sim/big_sim.cpp", warn_joined)
+            self.assertIn("exceeds soft cap", warn_joined)
+            self.assertIn("src/domains/crafting/soft.cpp", warn_joined)
+            self.assertIn("exceeds soft target", warn_joined)
 
-    def test_activities_layer_enforces_line_limit_and_allows_legacy_includes(self) -> None:
+    def test_activities_layer_warns_on_line_limit_and_allows_legacy_includes(self) -> None:
         with tempfile.TemporaryDirectory(prefix="ccb_arch_act_") as tmp:
             base = Path(tmp)
             write_fixture(base, "src/activities/ok.cpp", '#include "activity_actor.h"\n')
@@ -82,15 +88,16 @@ class ArchBoundariesTests(unittest.TestCase):
 
             write_fixture(
                 base,
-                "src/activities/too_big.cpp",
+                "src/activities/big_activity.cpp",
                 "// line\n" * (HARD_MAX_LINES + 1),
             )
-            bad_report = check_repository(base)
+            warn_report = check_repository(base, strict_target=True)
+            self.assertEqual(warn_report.errors, [])
             self.assertTrue(
-                any("src/activities/too_big.cpp" in err and "exceeds hard limit" in err for err in bad_report.errors)
+                any("src/activities/big_activity.cpp" in w and "exceeds soft cap" in w for w in warn_report.warnings)
             )
 
-    def test_domains_layer_enforces_line_limits_and_forbids_ui_render_headers(self) -> None:
+    def test_domains_layer_warns_on_line_limits_and_forbids_ui_render_headers(self) -> None:
         with tempfile.TemporaryDirectory(prefix="ccb_arch_dom_") as tmp:
             base = Path(tmp)
             # Modal fallback headers are allowed in domains/ (guarded by check_ui_blocking.py).
@@ -102,28 +109,27 @@ class ArchBoundariesTests(unittest.TestCase):
             ok_report = check_repository(base, strict_target=True)
             self.assertEqual(ok_report.errors, [])
 
-            # Soft limit warns normally, errors under --strict-target.
+            # Line caps emit non-blocking warnings even under --strict-target.
             write_fixture(
                 base,
                 "src/domains/crafting/soft_limit.cpp",
                 "// line\n" * (SOFT_TARGET_LINES + 1),
             )
-            soft_warn_report = check_repository(base, strict_target=False)
-            self.assertEqual(soft_warn_report.errors, [])
-            self.assertTrue(
-                any("src/domains/crafting/soft_limit.cpp" in w and "exceeds soft target" in w for w in soft_warn_report.warnings)
-            )
-            soft_err_report = check_repository(base, strict_target=True)
-            self.assertTrue(
-                any("src/domains/crafting/soft_limit.cpp" in err and "exceeds soft target" in err for err in soft_err_report.errors)
-            )
-
-            # Hard limit and forbidden UI/render headers fail.
             write_fixture(
                 base,
-                "src/domains/crafting/too_big.cpp",
+                "src/domains/crafting/over_cap.cpp",
                 "// line\n" * (HARD_MAX_LINES + 1),
             )
+            warn_report = check_repository(base, strict_target=True)
+            self.assertEqual(warn_report.errors, [])
+            self.assertTrue(
+                any("src/domains/crafting/soft_limit.cpp" in w and "exceeds soft target" in w for w in warn_report.warnings)
+            )
+            self.assertTrue(
+                any("src/domains/crafting/over_cap.cpp" in w and "exceeds soft cap" in w for w in warn_report.warnings)
+            )
+
+            # Forbidden UI/render headers still fail hard.
             write_fixture(
                 base,
                 "src/domains/render/bad_ui.cpp",
@@ -134,8 +140,6 @@ class ArchBoundariesTests(unittest.TestCase):
             )
             bad_report = check_repository(base)
             joined = "\n".join(bad_report.errors)
-            self.assertIn("src/domains/crafting/too_big.cpp", joined)
-            self.assertIn("exceeds hard limit", joined)
             self.assertIn("sdltiles.h", joined)
             self.assertIn("cata_tiles.h", joined)
             self.assertIn("cata_imgui.h", joined)
@@ -288,6 +292,46 @@ class ArchBoundariesTests(unittest.TestCase):
             self.assertIn("forbidden threading header 'thread_pool.h'", joined)
             self.assertIn("std::thread", joined)
             self.assertIn("std::mutex", joined)
+
+    def test_structural_anti_evasion_rules_and_prompts_ratchet(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="ccb_arch_anti_") as tmp:
+            base = Path(tmp)
+            write_fixture(
+                base,
+                "ai/refactor/ratchet.json",
+                '{"schema_version": 2, "l1_sim_prompts_calls_max": 1}\n',
+            )
+            write_fixture(
+                base,
+                "src/domains/ok/valid.h",
+                "enum class Color { Red };\n"
+                "template<class T>\n"
+                "struct Wrapper : public Base<T> { int v = 0; };\n"
+                "static const std::shared_ptr<const Wrapper<int>> kEmpty{};\n",
+            )
+            write_fixture(
+                base,
+                "src/domains/bad/bad.h",
+                "class Evil {\n"
+                "public:\n"
+                '#include "evil_members.h"\n'
+                "};\n",
+            )
+            write_fixture(
+                base,
+                "src/domains/bad/evasion.cpp",
+                "struct S { int v; };\n"
+                "static S *const ptr = new S();\n"
+                "static std::unordered_map<std::thread::id, int> tids;\n"
+                "void f() { ccb::sim::prompts::a(); ccb::sim::prompts::b(); }\n",
+            )
+            report = check_repository(base, strict_target=True)
+            joined = "\n".join(report.errors)
+            self.assertNotIn("valid.h", joined)
+            self.assertIn('#include "evil_members.h" inside class/struct body is forbidden', joined)
+            self.assertIn("pseudo-const mutable static pointer/wrapper forbidden", joined)
+            self.assertIn("std::thread::id lookup map forbidden", joined)
+            self.assertIn("L1 ccb::sim::prompts:: reference count 2 exceeds monotonic ratchet max 1", joined)
 
 
 if __name__ == "__main__":

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import subprocess
 import sys
 from datetime import date
@@ -382,14 +383,16 @@ def validate_workflow_permissions() -> list[str]:
 def validate_ownership(target: dict) -> list[str]:
     errors: list[str] = []
     tracked = tracked_paths()
-    if any(Path(path).name == "CODEOWNERS" for path in tracked):
-        errors.append("CODEOWNERS must not exist before owners are confirmed")
+    codeowners_paths = [
+        path for path in tracked if Path(path).name == "CODEOWNERS"
+    ]
     ownership = OWNERSHIP_PATH.read_text(encoding="utf-8")
     reviewers = target["entries"][0]["manual_record"][
         "confirmed_reviewers"
     ]
     if not reviewers and "_none recorded_" not in ownership:
         errors.append("OWNERSHIP.md must state that no reviewer is confirmed")
+    confirmed_logins: set[str] = set()
     for reviewer in reviewers:
         login = reviewer.get("login") if isinstance(reviewer, dict) else None
         if not login or f"@{login}" not in ownership:
@@ -397,6 +400,29 @@ def validate_ownership(target: dict) -> list[str]:
                 "confirmed reviewer is absent from OWNERSHIP.md: "
                 f"{login}"
             )
+        else:
+            confirmed_logins.add(login)
+    if codeowners_paths and not confirmed_logins:
+        errors.append("CODEOWNERS must not exist before owners are confirmed")
+    for rel_path in codeowners_paths:
+        content = (ROOT / rel_path).read_text(encoding="utf-8")
+        has_rule = False
+        for lineno, raw_line in enumerate(content.splitlines(), start=1):
+            stripped = raw_line.split("#", 1)[0].strip()
+            if not stripped:
+                continue
+            has_rule = True
+            owners = re.findall(r"@([A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)?)", stripped)
+            if not owners:
+                errors.append(f"{rel_path}:{lineno}: CODEOWNERS rule has no @owner")
+            for handle in owners:
+                if handle not in confirmed_logins:
+                    errors.append(
+                        f"{rel_path}:{lineno}: CODEOWNERS handle '@{handle}' "
+                        "is not a confirmed reviewer"
+                    )
+        if not has_rule:
+            errors.append(f"{rel_path}: CODEOWNERS contains no active rules")
     return errors
 
 

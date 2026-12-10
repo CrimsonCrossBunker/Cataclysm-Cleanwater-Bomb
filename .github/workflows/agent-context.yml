@@ -31,6 +31,8 @@ jobs:
         run: python3 -m pip install --disable-pip-version-check -r tools/agent/requirements.txt
 
       - name: Validate metadata and changed-file fast gate
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           python3 tools/agent/benchmark_context_pack.py --check
           python3 tools/agent/build_context_pack.py \
@@ -39,7 +41,15 @@ jobs:
             --token-limit 2000 \
             --output /tmp/ccb-context-pack.json
           python3 tools/agent/check_project_metadata.py
-          python3 tools/agent/check_fast_gate.py
+          if [ -n "${BASE_SHA:-}" ]; then
+            git fetch --no-tags --depth=1 origin "$BASE_SHA"
+            python3 tools/agent/check_fast_gate.py --base "$BASE_SHA"
+          else
+            python3 tools/agent/check_fast_gate.py
+          fi
+          python3 tools/agent/check_arch_boundaries.py --check --strict-target
+          python3 tools/agent/check_ui_blocking.py --check
+          python3 tools/agent/sync_msvc_vcxproj.py --check
           python3 -m unittest discover -s tools/agent -p 'test_*.py'
           python3 tools/test_generate_builtin_mods.py
 

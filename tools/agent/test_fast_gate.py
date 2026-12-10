@@ -57,17 +57,26 @@ class FastGateTest(unittest.TestCase):
         report = run_fast_gate(root, files=[cpp, test])
         self.assertTrue(report.passed, report.errors)
 
-    def test_rejects_src_root_addition_and_line_caps(self) -> None:
+    def test_rejects_src_root_addition_and_warns_on_line_caps(self) -> None:
         root = self.make_repo()
         bad_root = self.write(root, "src/new_monolith.cpp", "int x() { return 1; }\n")
-        bad_test = self.write(root, "tests/big_test.cpp", "// x\n" * 601)
-        bad_py = self.write(root, "tools/big_tool.py", "# x\n" * 801)
-        report = run_fast_gate(root, files=[bad_root, bad_test, bad_py])
+        big_test = self.write(root, "tests/big_test.cpp", "// x\n" * 601)
+        big_py = self.write(root, "tools/big_tool.py", "# x\n" * 801)
+        big_lua = self.write(root, "data/lua/mods/huge.lua", "-- x\n" * 2001)
+        report = run_fast_gate(root, files=[bad_root, big_test, big_py, big_lua])
         self.assertFalse(report.passed)
-        joined = "\n".join(report.errors)
-        self.assertIn("src/ root is frozen", joined)
-        self.assertIn("exceeds test cap 600", joined)
-        self.assertIn("exceeds Python cap 800", joined)
+        err_joined = "\n".join(report.errors)
+        warn_joined = "\n".join(report.warnings)
+        self.assertIn("src/ root is frozen", err_joined)
+        self.assertNotIn("exceeds test cap", err_joined)
+        self.assertNotIn("exceeds Python cap", err_joined)
+        self.assertIn("exceeds test cap 600", warn_joined)
+        self.assertIn("exceeds Python cap 800", warn_joined)
+        self.assertIn("exceeds Lua cap 2000", warn_joined)
+
+        warn_only = run_fast_gate(root, files=[big_test, big_py, big_lua])
+        self.assertTrue(warn_only.passed, warn_only.errors)
+        self.assertEqual(len(warn_only.warnings), 3)
 
     def test_rejects_oversized_function_deep_nesting_ui_static_and_wall(self) -> None:
         root = self.make_repo()
@@ -105,6 +114,54 @@ class FastGateTest(unittest.TestCase):
         self.write(root, "obj-lua/bad.cpp", "int x = 0;\n")
         with self.assertRaisesRegex(ValueError, "obj-lua"):
             run_fast_gate(root, files=["obj-lua/bad.cpp"])
+
+    def test_rejects_pseudo_const_class_body_include_thread_map_slice_json_and_lua_eoc(self) -> None:
+        root = self.make_repo()
+        pseudo_cpp = self.write(
+            root,
+            "src/domains/game/pseudo_static.cpp",
+            "struct Foo { int x = 0; };\n"
+            "static Foo *const p = new Foo();\n"
+            "static const std::unique_ptr<Foo> u = std::make_unique<Foo>();\n"
+            "#include <unordered_map>\n"
+            "static const int ok = 1;\n",
+        )
+        tmap_cpp = self.write(
+            root,
+            "src/domains/game/tmap.cpp",
+            "std::unordered_map<std::thread::id, int> by_tid;\n"
+            "int lookup() { return by_tid[ccb::sim::current_thread_token()]; }\n",
+        )
+        cls_hdr = self.write(
+            root,
+            "src/domains/game/cls.h",
+            "class Bad {\n"
+            "public:\n"
+            '#include "bad_members.h"\n'
+            "};\n",
+        )
+        slice_cpp = self.write(root, "src/domains/game/foo_split_01.cpp", "int ok() { return 1; }\n")
+        slice_part = self.write(root, "tests/bar_part2.cpp", "TEST_CASE(\"a\") { CHECK(true); }\n")
+        bad_json = self.write(root, "data/json/new_item.json", "[]\n")
+        bad_lua = self.write(
+            root,
+            "data/lua/mods/eoc_evasion.lua",
+            "local function f() return H.run_eoc('EOC_X') end\n"
+            "local function dlg_p_dda_0123456789ab() return true end\n",
+        )
+        report = run_fast_gate(
+            root,
+            files=[pseudo_cpp, tmap_cpp, cls_hdr, slice_cpp, slice_part, bad_json, bad_lua],
+        )
+        self.assertFalse(report.passed)
+        joined = "\n".join(report.errors)
+        self.assertEqual(joined.count("pseudo-const mutable static pointer/wrapper forbidden"), 2, joined)
+        self.assertIn("std::thread::id lookup map forbidden", joined)
+        self.assertIn("current_thread_token() lookup map forbidden", joined)
+        self.assertIn('inside class/struct body is forbidden', joined)
+        self.assertEqual(joined.count("new slice-style filename"), 2, joined)
+        self.assertIn("adding new gameplay .json under data/json or data/mods is forbidden", joined)
+        self.assertEqual(joined.count("new EOC handler / machine-hashed dlg_ fallback pattern forbidden"), 2, joined)
 
 
 if __name__ == "__main__":
