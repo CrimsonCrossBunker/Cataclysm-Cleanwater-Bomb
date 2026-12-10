@@ -18,7 +18,7 @@ MP and replay-reachable simulation paths (`U4_mp_reachable = 0`) MUST use replay
 
 ## 2. Sole Build, Test & Scripting Authorities / 唯一构建、测试与脚本契约
 
-- **Build**: `CMake + Ninja + CMakePresets.json` (`cmake --preset ...`, `cmake --build --preset ...`) is the sole build truth; legacy `Makefile` and `.vcxproj` are deprecated. See `build-scripts/AGENTS.md`.
+- **Build**: `CMake + Ninja + CMakePresets.json` (`cmake --preset ...`, `cmake --build --preset ...`) is the primary local, headless, and Android build truth. Legacy `Makefile` remains active for existing Linux/macOS/MSYS2 CI matrix jobs (`matrix.yml`), and `.vcxproj` stays synced via `python3 tools/agent/sync_msvc_vcxproj.py` for Windows MSVC CI (`msvc-full-features.yml`). See `build-scripts/AGENTS.md`.
 - **3-Tier Test Pyramid** (`ai/test-matrix.yml` & `tests/AGENTS.md`):
   1. Tier 1: `tests/standalone/` (`<3s`, pure `L0`/`L1` + `sim_link_probe`).
   2. Tier 2: `ccb_headless` (`--seed`/`--turns`/`--verify-only`), replay (`--replay-play`), & `.lua` tests.

@@ -1,9 +1,7 @@
 {
   "name": "cdda-vcpkg-dependencies",
   "version-string": "0.J",
-  "dependencies": [
-    { "name": "pdcurses", "version>=": "3.9#4", "platform": "windows" }
-  ],
+  "dependencies": [],
   "features": {
     "sdl3": {
       "description": "Build the SDL3 tiles backend.",

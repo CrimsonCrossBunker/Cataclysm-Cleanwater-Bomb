@@ -73,7 +73,9 @@ struct vehicle_part {
     int ammo_remaining() const { return charges; }
     bool is_leaking() const { return leaking; }
 };
-double to_liter(double value) { return value; }
+namespace units {
+inline double to_liter(double value) { return value; }
+} // namespace units
 double round_up(double value, int) { return std::ceil(value * 10) / 10; }
 const std::string leak_marker = "!";
 template<class... T> std::string str_cat(T... parts) {

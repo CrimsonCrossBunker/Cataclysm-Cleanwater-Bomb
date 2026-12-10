@@ -1,15 +1,14 @@
-name: JSON, EOC, or Mod content / JSON、EOC 或 Mod 内容
-description: Report an actionable data, stable-ID, EOC, map, recipe, item, monster, or bundled-mod issue
-title: "[JSON/Content] "
-labels: ["[JSON]"]
+name: Lua, Data, or Mod content / Lua、数据或 Mod 内容
+description: Report an actionable Lua Platform v1, data, stable-ID, map, recipe, item, monster, or bundled-mod issue
+title: "[Lua/Content] "
+labels: ["[Lua]"]
 body:
   - type: dropdown
     id: content_type
     attributes:
       label: Content type / 内容类型
       options:
-        - Core JSON object
-        - EOC condition or effect
+        - Lua Platform v1 runtime or API
         - Map or mapgen
         - Recipe or construction
         - Item, monster, mutation, or effect
@@ -29,14 +28,14 @@ body:
     id: source
     attributes:
       label: Source path / 源文件路径
-      placeholder: data/json/items/example.json
+      placeholder: data/lua/mods/dda/example.lua
     validations:
       required: true
   - type: textarea
     id: problem
     attributes:
       label: Current data and problem / 当前数据与问题
-      description: For EOCs include talkers, variables, conditions, effects, and context.
+      description: For Lua handlers or mod content, include module path, hook/dialogue context, and inputs.
     validations:
       required: true
   - type: textarea
@@ -55,7 +54,7 @@ body:
     id: validation
     attributes:
       label: Validation run / 已运行验证
-      placeholder: make -j2 json-check
+      placeholder: python3 tools/lua_api/check_platform_contract.py
     validations:
       required: true
   - type: checkboxes

@@ -77,13 +77,12 @@ pull request yourself and decide whether to push once that review passes. /
 
 ## Prepare a development environment
 
-CCB supports several toolchains. Use the instructions matching your target:
+CCB supports several toolchains. Authoritative build and platform setup live in `CCB-Docs`, nested `AGENTS.md` files, and `CMakePresets.json`:
 
-- Linux and general C++: `doc/c++/COMPILING.md`
-- CMake: `doc/c++/COMPILING-CMAKE.md`
-- MSYS2: `doc/c++/COMPILING-MSYS.md`
-- MSVC with vcpkg: `doc/c++/COMPILING-VS-VCPKG.md`
+- Local Linux/macOS/Windows/Headless builds: `CMake + Ninja + CMakePresets.json` (`build-scripts/AGENTS.md` and `CMakePresets.json`)
 - Android: `android/` and `android/AGENTS.md`
+- Legacy Makefile CI matrix & Windows MSVC solution sync: `Makefile`, `.github/workflows/matrix.yml`, `msvc-full-features/`, and `tools/agent/sync_msvc_vcxproj.py`
+- Developer documentation & build guides: <https://crimsoncrossbunker.github.io/CCB-Docs/>
 - Repository routing and validation: `ai/project-map.yml` and `ai/test-matrix.yml`
 
 Prefer the narrowest validation that proves your change. Platform dependencies
@@ -119,53 +118,26 @@ that preserve third-party authorship.
 
 ### C++
 
-Read `src/AGENTS.md`, `doc/c++/CODE_STYLE.md`, and the relevant tests. Trace
-ownership, serialization, registrations, and public names before editing.
+Read `src/AGENTS.md` and the relevant tests. Trace ownership, `WorldRuntime&` state lifetimes, serialization, registrations, and public names before editing. Avoid non-const statics, thread-ID lookup maps, class-body `#include` fragments, and slice filenames (`_split_*`/`_partN`).
 
 Typical checks:
 
 ```sh
-make astyle-check
-make -j2 tests
-./tests/cata_test "<focused test filter>"
+cmake --preset dev-headless && cmake --build out/build/dev-headless
+ctest --test-dir out/build/dev-headless --output-on-failure
+cmake --preset dev-fast && cmake --build out/build/dev-fast
+python3 tools/agent/check_fast_gate.py
 ```
 
-Add a focused deterministic regression test. A successful compilation alone
-does not prove behaviour.
+Add a focused deterministic regression test. A successful compilation alone does not prove behaviour.
 
-### JSON content
+### Content & Data (`require("ccb")`)
 
-Read `data/AGENTS.md` and the nearest mod instructions. Preserve stable IDs or
-provide an explicit migration/obsolete entry. Build the formatter before using
-it and validate actual loading:
-
-```sh
-make -j2 tools/format/json_formatter.cgi
-tools/format/json_formatter.cgi path/to/changed.json
-make -j2 json-check
-```
-
-Format only files you changed. Do not infer a field from prose when the loader,
-factory, schema, validator, or tests say otherwise.
-
-### EOC
-
-Effects on Condition are JSON contracts. Identify every condition/effect,
-talker, variable, context, nesting rule, and value type used by the change.
-Validate formatting and the full JSON load. Add a focused test when a parser or
-runtime edge case is involved.
-
-```sh
-make -j2 tools/format/json_formatter.cgi
-make -j2 json-check
-```
+Effects on Condition (EOC), legacy `game.*` Lua globals, and new gameplay `.json` files under `data/json/` or `data/mods/` are retired; all new content and mod logic target Lua Platform v1. Only `TEST_DATA` fixtures and UI/tileset metadata JSON remain JSON-authored.
 
 ### Lua
 
-All Lua code targets Platform v1, the repository's sole Lua runtime and public
-authoring contract.  Read `data/lua/AGENTS.md`; treat the Platform LuaLS
-declarations, native registrations, generated inventories, and tests as one
-contract. Do not add legacy compatibility surfaces or authored manifests.
+All Lua code targets Platform v1 (`require("ccb")`), the repository's sole Lua runtime and public authoring contract. Read `data/lua/AGENTS.md` and `data/lua/LUA_FIRST_PLATFORM.md`; treat the Platform LuaLS declarations, native registrations, generated inventories, and tests as one contract. Do not add legacy compatibility surfaces, `H.run_eoc(...)`, machine-hashed `dlg_*` shims, or authored manifests.
 
 ```sh
 python3 tools/lua_api/check_luals_declarations.py
@@ -176,13 +148,7 @@ python3 tools/lua_api/check_cmake_contract.py
 python3 -m unittest discover -s tools/lua_api -p 'test_*.py'
 ```
 
-Never hand-edit generated API inventories. Regenerate them with the command in
-`ai/generated-files.yml` and include the generated diff.
-
-During the active Lua-first implementation sprint, do not run the C++ build,
-Catch2, Python checkers, generators, public-contract refresh, ledger/registry
-refresh, or full JSON/EOC audit. Write source and test changes first; run the
-single routed acceptance gate only after the planned source batches are closed.
+Never hand-edit generated API inventories. Regenerate them with the command in `ai/generated-files.yml` and include the generated diff.
 
 ### Mods
 
@@ -202,8 +168,8 @@ cd android
 ```
 
 APK assembly additionally requires a configured Android SDK/NDK. Report the
-variant and ABI used. Android uses SDL3; desktop Linux and Windows use SDL2
-unless an authoritative build configuration says otherwise.
+variant and ABI used. Both Android and desktop builds (Linux, macOS, Windows)
+use SDL3 as the sole tiles and audio backend.
 
 ### Translation
 
@@ -225,11 +191,11 @@ review. Never commit a Transifex token.
 ### Tiles, fonts, and sound
 
 Respect asset licenses and attribution. Keep source assets separate from
-generated packages and do not re-encode unrelated assets. For a Linux SDL2
-tiles and sound build, the repository-supported shape is:
+generated packages and do not re-encode unrelated assets. For a Linux SDL3
+tiles and sound build with CMake, use:
 
 ```sh
-make -j2 RELEASE=1 TILES=1 SOUND=1 SDL3=0
+cmake --preset dev-fast && cmake --build out/build/dev-fast
 ```
 
 Tileset composition, shaders, fonts, and release packages have their own CI
@@ -263,13 +229,15 @@ Use `ai/test-matrix.yml` to select checks. Common entry points include:
 python3 tools/agent/check_project_metadata.py
 python3 -m unittest discover -s tools/agent -p 'test_*.py'
 
-# Python maintenance tools
-make python-check
+# Architectural and structural pre-commit gates
+python3 tools/agent/check_fast_gate.py
+python3 tools/agent/check_arch_boundaries.py --check --strict-target
+python3 tools/agent/check_ui_blocking.py --check
+python3 tools/agent/sync_msvc_vcxproj.py --check
 
-# C++ and JSON
-make astyle-check
-make -j2 tests
-make -j2 json-check
+# C++ / Catch2 (narrow scope per ai/test-matrix.yml)
+cmake --preset dev-headless && cmake --build out/build/dev-headless
+ctest --test-dir out/build/dev-headless --output-on-failure
 
 # Lua public contract
 python3 tools/lua_api/check_luals_declarations.py
@@ -332,8 +300,8 @@ Every PR must describe:
 - generated-reference impact.
 
 Enforcement is path-scoped by `ai/docs-impact.yml`. Governance, build, and
-ordinary JSON content mappings remain advisory. Changes to the public Lua
-contract or the JSON/EOC registration and parsing contracts are required: the
+ordinary data mappings remain advisory. Changes to the public Lua
+contract or registration/serialization contracts are required: the
 four fields must contain a concrete impact statement, a CCB-Docs pull-request
 link, at least one mapped stable document ID, and the generated-reference
 result. Template placeholders such as `None`, `N/A`, and `TBD` do not satisfy a

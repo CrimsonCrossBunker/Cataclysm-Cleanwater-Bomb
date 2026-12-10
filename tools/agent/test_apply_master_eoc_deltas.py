@@ -410,8 +410,10 @@ class RealRepoDeltaTests(unittest.TestCase):
                 (root / rel).parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(src, root / rel)
 
+            # BatchA deltas are already applied on the live repository copy, so
+            # --check returns 0 and subsequent --apply remains idempotent.
             self.assertEqual(
-                _run_quiet(["--check", "--target-root", td]), 1
+                _run_quiet(["--check", "--target-root", td]), 0
             )
             self.assertEqual(
                 _run_quiet(["--apply", "--target-root", td]), 0
