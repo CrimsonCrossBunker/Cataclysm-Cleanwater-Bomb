@@ -82,11 +82,11 @@ TEST_CASE( "lua_platform_task_counter_survives_empty_save_and_exhaustion",
         REQUIRE( before->tasks.empty() );
     }
     SECTION( "exhausted signed id space remains exhausted" ) {
-        before->next_task_id = static_cast<std::uint64_t>(
-                                   std::numeric_limits<std::int64_t>::max() ) + 1;
+        before->next_world_task_id = static_cast<std::uint64_t>(
+                                         std::numeric_limits<std::int64_t>::max() ) + 1;
         exhausted = true;
     }
-    const std::uint64_t expected_next = before->next_task_id;
+    const std::uint64_t expected_next = before->next_world_task_id;
     std::string error;
     REQUIRE( platform::runtime_save( error ) );
     const cata_path saved = isolated_world.folder_path() / "lua_platform_world.json";
@@ -101,7 +101,7 @@ TEST_CASE( "lua_platform_task_counter_survives_empty_save_and_exhaustion",
     const std::shared_ptr<platform::runtime> after = install( new_lua );
     platform::runtime_world_ready( false );
     REQUIRE( after->tasks.empty() );
-    CHECK( after->next_task_id == expected_next );
+    CHECK( after->next_world_task_id == expected_next );
     if( exhausted ) {
         const sol::protected_function_result result = new_lua["ccb"]["tasks"]["after"](
                     100, "tick", new_lua.create_table(), 1, "world" );
@@ -294,7 +294,8 @@ TEST_CASE( "lua_platform_nil_task_payload_preserves_metadata_and_save_scope",
                        get_avatar(), { "avatar", get_avatar().getID().get_value(), 0, 0, 0, {} },
                        owner->handle_runtime(), platform::runtime_world_generation() );
     lua["actor_id"] = get_avatar().getID().get_value();
-    const std::uint64_t next_id = owner->next_task_id;
+    const std::uint64_t next_world_id = owner->next_world_task_id;
+    const std::uint64_t next_character_id = owner->next_character_task_id;
     const sol::protected_function_result rejected = lua.safe_script( R"(
         for _, method in ipairs({"after", "every"}) do
             local create = ccb.tasks[method]
@@ -308,7 +309,8 @@ TEST_CASE( "lua_platform_nil_task_payload_preserves_metadata_and_save_scope",
     )", sol::script_pass_on_error );
     REQUIRE( rejected.valid() );
     CHECK( owner->tasks.empty() );
-    CHECK( owner->next_task_id == next_id );
+    CHECK( owner->next_world_task_id == next_world_id );
+    CHECK( owner->next_character_task_id == next_character_id );
     const sol::protected_function_result scheduled = lua.safe_script( R"(
         for _, method in ipairs({"after", "every"}) do
             local create = ccb.tasks[method]

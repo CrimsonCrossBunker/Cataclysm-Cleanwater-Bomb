@@ -28,6 +28,11 @@ class map_cursor;
 class scoped_crafting_inventory_cache;
 class vehicle_cursor;
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 /**
  * A transient add-only list of item references and temporary pseudo-items, that implements `read_only_visitable`
  * and thus can answer crafting queries (see crafting.cpp and requirement_data::can_make_with_inventory).
@@ -127,6 +132,7 @@ class temp_crafting_inventory : public read_only_visitable
 
         std::map<itype_id, item *> pseudo_items;
         std::map<itype_id, std::set<std::string>> pseudo_source_names;
+        ccb::sim::WorldRuntime *world_ = nullptr;
         mutable scoped_crafting_inventory_cache *active_cache_ = nullptr;
 };
 

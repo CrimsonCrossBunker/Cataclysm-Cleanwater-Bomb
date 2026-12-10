@@ -292,7 +292,8 @@ bool try_merge_overlapping_wreck( map &map_self, vehicle &first_veh, vehicle &ve
 {
     std::unique_ptr<RemovePartHandler> handler_ptr;
     bool did_merge = false;
-    for( const tripoint_abs_ms &map_pos : first_veh.get_points( true ) ) {
+    const std::set<tripoint_abs_ms> first_points = first_veh.get_points( true );
+    for( const tripoint_abs_ms &map_pos : first_points ) {
         std::vector<vehicle_part *> parts_to_move = veh_to_add.get_parts_at( map_pos, "",
             part_status_flag::any );
         if( parts_to_move.empty() ) {
@@ -580,6 +581,9 @@ std::unique_ptr<vehicle> ccb::domains::maps::add_vehicle_to_map( map &map_self,
             const int parts_before_merge = total_veh_parts( *veh_to_add );
             if( try_merge_overlapping_wreck( map_self, *first_veh, *veh_to_add ) ) {
                 ccb::domains::vehicles::collision::smash( *(first_veh),  map_self );
+                ccb::domains::maps::remove_vehicle_from_cache(
+                    map_self, veh_to_add.get(), map_self.min_z(), map_self.max_z() );
+                ccb::domains::maps::rebuild_vehicle_level_caches( map_self );
                 const int parts_after_merge = total_veh_parts( *veh_to_add );
                 if( parts_after_merge == 0 || parts_after_merge >= parts_before_merge ) {
                     return nullptr;

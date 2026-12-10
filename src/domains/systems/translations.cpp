@@ -6,14 +6,17 @@
 #include "domains/systems/path_info.h"
 #include "domains/systems/text_snippets.h"
 #include "domains/systems/translations.h"
-
-// int version/generation that is incremented each time language is changed
-// used to invalidate translation cache
-static int current_language_version = INVALID_LANGUAGE_VERSION + 1;
+#if defined(LOCALIZE)
+#include "domains/systems/translation_manager.h"
+#endif
 
 int detail::get_current_language_version()
 {
-    return current_language_version;
+#if defined(LOCALIZE)
+    return TranslationManager::GetInstance().GetLanguageVersion();
+#else
+    return INVALID_LANGUAGE_VERSION + 1;
+#endif
 }
 
 #if defined(LOCALIZE)
@@ -21,6 +24,7 @@ int detail::get_current_language_version()
 #include "domains/game/init.h"
 #include "domains/systems/options.h"
 #include "domains/systems/system_locale.h"
+#include "domains/systems/translation_gendered.h"
 
 std::string select_language( const options_manager &opts )
 {
@@ -104,9 +108,7 @@ void set_language( const std::string &lang )
     reset_sanity_check_genders();
 
     // increment version to invalidate translation cache
-    do {
-        current_language_version++;
-    } while( current_language_version == INVALID_LANGUAGE_VERSION );
+    TranslationManager::GetInstance().BumpLanguageVersion();
 
 #else
     // Silence unused var warning

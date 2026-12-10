@@ -187,7 +187,7 @@ npc_action npc::method_of_fleeing()
 }
 
 static npc_action choose_separated_follower_needs_action(
-    npc &who, const Character *leader, const map *here, npc_short_term_cache &cache )
+    npc &who, npc_short_term_cache &cache )
 {
     std::vector<std::pair<float, std::string>> choices;
     behavior::character_oracle_t oracle( &who );
@@ -229,22 +229,14 @@ static npc_action choose_separated_follower_needs_action(
             return npc_noop;
         }
     }
-    if( leader && !who.rules.has_flag( ally_rule::hold_the_line ) &&
-        who.rules.engagement != combat_engagement::NO_MOVE &&
-        who.rules.engagement != combat_engagement::FREE_FIRE ) {
-        who.autonomy.reason = _( "Rejoining the team before searching for more supplies." );
-        if( !who.sees( *here, *leader ) ) {
-            return npc_look_for_player;
-        }
-        return leader->body_state().in_vehicle ? npc_follow_embarked : npc_follow_player;
-    }
     return npc_undecided;
 }
 
 npc_action npc::autonomous_needs_action()
 {
     if( !is_player_ally() || attitude != NPCATT_FOLLOW || mind_.activity || in_sleep_state() ||
-        body_state_.in_vehicle || !is_safe() || is_hallucination() ||
+        body_state_.in_vehicle || goto_to_this_pos || !ai_cache.committed_goal.empty() ||
+        !is_safe() || is_hallucination() ||
         sees_dangerous_field( pos_bub() ) || !ai_cache.dangerous_explosives.empty() ) {
         return npc_undecided;
     }
@@ -260,7 +252,7 @@ npc_action npc::autonomous_needs_action()
                           rl_dist( pos_bub(), leader->pos_bub() ) <= 6;
     // Separated followers may care for themselves, but must not start an external scavenging trip.
     if( !together ) {
-        return choose_separated_follower_needs_action( *this, leader, here, ai_cache );
+        return choose_separated_follower_needs_action( *this, ai_cache );
     }
     behavior::character_oracle_t oracle( this );
     std::vector<std::pair<float, std::string>> choices;

@@ -44,7 +44,7 @@
 #include "domains/worldgen/weather_split_internal.h"
 #include "domains/worldgen/weather_type.h"
 
-static const activity_id ACT_WAIT( "ACT_WAIT" );
+static const activity_id ACT_ADD_VARIABLE_COMPLETE( "ACT_ADD_VARIABLE_COMPLETE" );
 static const furn_str_id furn_f_plant_harvest( "f_plant_harvest" );
 static const furn_str_id furn_f_plant_seed( "f_plant_seed" );
 static const furn_str_id furn_f_plant_seedling( "f_plant_seedling" );
@@ -116,7 +116,7 @@ TEST_CASE( "crop_rain_recharges_soil_before_irrigation", "[farming][weather][wat
 {
     crop_water_fixture crop;
     scoped_weather_override rain( weather_rain );
-    REQUIRE_FALSE( crop.here.is_roofed( crop.plot ) );
+    REQUIRE_FALSE( ccb::domains::maps::is_roofed( crop.here, crop.plot ) );
     iexamine::set_plant_water( crop.seed(), 80 );
 
     SECTION( "outdoor_field" ) {
@@ -129,7 +129,7 @@ TEST_CASE( "crop_rain_recharges_soil_before_irrigation", "[farming][weather][wat
 
     SECTION( "roof_blocks_rain" ) {
         crop.here.ter_set( crop.plot + tripoint::above, ter_t_flat_roof );
-        REQUIRE( crop.here.is_roofed( crop.plot ) );
+        REQUIRE( ccb::domains::maps::is_roofed( crop.here, crop.plot ) );
         calendar::turn += 1_days;
         ccb::domains::maps::grow_plant( crop.here, crop.plot );
         CHECK( crop.status().soil_moisture_mm == 0 );
@@ -446,7 +446,7 @@ TEST_CASE( "crop_growth_callbacks_revalidate_watering_and_fertilizing_reach",
     CHECK( iexamine::get_plant_water( crop.seed() ) == ( !fertilizing && !out_of_reach ? 50 : 0 ) );
     CHECK( iexamine::is_plant_fertilized( crop.seed() ) == ( fertilizing && !out_of_reach ) );
     if( replace_activity ) {
-        CHECK( who.mind().activity.id() == ACT_WAIT );
+        CHECK( who.mind().activity.id() == ACT_ADD_VARIABLE_COMPLETE );
         CHECK( who.mind().activity.moves_left == 300 );
     } else {
         CHECK_FALSE( who.mind().activity );

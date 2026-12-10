@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "legacy_frontends/avatar.h"
 #include "cata_catch.h"
 #include "domains/creatures/creature_tracker.h"
 #include "domains/map/line.h"

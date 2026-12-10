@@ -38,9 +38,6 @@ using ccb::internal::widget_split::json_flag_W_DYNAMIC_HEIGHT;
 using ccb::internal::widget_split::json_flag_W_NO_PADDING;
 using ccb::internal::widget_split::set_height_for_widget;
 
-namespace
-{
-
 int widget_custom_draw_multiline( const std::string &widget_string, const catacurses::window &w,
                                   const int margin, const int width, int row_num )
 {
@@ -55,6 +52,9 @@ int widget_custom_draw_multiline( const std::string &widget_string, const catacu
     row_num++;
     return row_num;
 }
+
+namespace
+{
 
 int custom_draw_func( const draw_args &args )
 {

@@ -20,6 +20,7 @@
 #include "domains/items/fault.h"
 #include "item.h"
 #include "domains/items/item_location.h"
+#include "domains/items/item_reload.h"
 #include "domains/items/item_repair.h"
 #include "domains/items/item_source.h"
 #include "domains/items/itype.h"
@@ -445,7 +446,7 @@ TEST_CASE( "motor_repair_material_check_reports_shortages", "[item][repair][repa
             const auto *actor = dynamic_cast<const repair_item_actor *>(
                                     itype_welding_kit->get_use( "repair_metal" )->get_actor_ptr() );
             REQUIRE( actor );
-            const int count = std::max<int>( 1, std::ceil( motor.base_volume() *
+            const int count = std::max<int>( 1, std::ceil( ccb::domains::items::base_volume( motor ) *
                                              actor->cost_scaling / 250_ml ) );
             REQUIRE( count == 12 );
             const auto materials = actor->get_valid_repair_materials( motor );
@@ -499,7 +500,7 @@ TEST_CASE( "charge_counted_repair_materials_respect_cleanliness",
     const std::set<itype_id> materials = actor->get_valid_repair_materials( target );
     REQUIRE( materials.size() == 1 );
     REQUIRE( item::count_by_charges( *materials.begin() ) );
-    const int count = std::max<int>( 1, std::ceil( target.base_volume() *
+    const int count = std::max<int>( 1, std::ceil( ccb::domains::items::base_volume( target ) *
                                      actor->cost_scaling / 250_ml ) );
     if( sufficient ) {
         item material( *materials.begin(), calendar::turn, count );

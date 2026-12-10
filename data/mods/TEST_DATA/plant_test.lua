@@ -115,17 +115,14 @@ ccb.runtime.handler("test_climate_grow", function(payload)
     local dest_x = tonumber(read_test_global("test_climate_dest_x"))
     local dest_y = tonumber(read_test_global("test_climate_dest_y"))
     if dest_x and dest_y and payload.position then
-        services.relocation.teleport_character(payload.character, {
-            coordinate_space = "abs_ms",
-            x = dest_x,
-            y = dest_y,
-            z = payload.position.z,
-        }, { force = true })
+        services.relocation.set_position(payload.character,
+            services.coords.tripoint_abs_ms(dest_x, dest_y, payload.position.z))
     end
     if read_test_global("test_climate_replace") == "1" then
-        local act_id = services.types.id("activity", "ACT_WAIT")
-        services.activities.assign_timed(
+        local act_id = services.types.id("activity", "ACT_ADD_VARIABLE_COMPLETE")
+        local res = services.activities.assign_timed(
             payload.character, act_id, services.time.duration_from_turns(3))
+        assert(res and res.ok, "expected timed replacement activity assignment to succeed")
     end
 end, 1)
 

@@ -106,11 +106,12 @@ std::shared_ptr<item_handle_identity_state> item_identity_for( item &value )
 }
 
 std::shared_ptr<camp_handle_identity_state> camp_identity_for(
-    basecamp &value, const bool activate )
+    basecamp &value, const bool activate,
+    const ccb::sim::WorldRuntime *const fallback_world )
 {
     const std::uint64_t stable_id = value.platform_id();
     const std::shared_ptr<world_handle_identity_state> world_owner =
-        identity_state_owner_for( value.world() );
+        identity_state_owner_for( value.world() != nullptr ? value.world() : fallback_world );
     world_handle_identity_state &reg =
         world_owner ? *world_owner : worldless_handle_identities();
     ccb::sim::OpaqueLock lock( reg.mutex );
@@ -140,11 +141,12 @@ std::shared_ptr<camp_handle_identity_state> camp_identity_for(
 }
 
 std::shared_ptr<camp_handle_identity_state> camp_identity_for_retirement(
-    const basecamp &value )
+    const basecamp &value,
+    const ccb::sim::WorldRuntime *const fallback_world )
 {
     const std::uint64_t stable_id = value.platform_id();
     const std::shared_ptr<world_handle_identity_state> world_owner =
-        identity_state_owner_for( value.world() );
+        identity_state_owner_for( value.world() != nullptr ? value.world() : fallback_world );
     world_handle_identity_state &reg =
         world_owner ? *world_owner : worldless_handle_identities();
     ccb::sim::OpaqueLock lock( reg.mutex );
@@ -372,7 +374,7 @@ game_handle game_handle::from_camp(
     result.runtime_generation_ = runtime.generation_;
     result.world_generation_ = world_generation;
     result.camp_ = value.get_safe_reference();
-    result.camp_identity_ = camp_identity_for( value, true );
+    result.camp_identity_ = camp_identity_for( value, true, runtime.world_runtime() );
     result.camp_identity_generation_ = result.camp_identity_->generation;
     result.locator_.scope = "camp";
     result.locator_.stable_id = static_cast<std::int64_t>( value.platform_id() );

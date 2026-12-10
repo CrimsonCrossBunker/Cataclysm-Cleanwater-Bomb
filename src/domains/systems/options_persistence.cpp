@@ -129,7 +129,7 @@ const options_manager::Page &options_manager::find_page( const std::string &id )
 
 const options_manager::Group &options_manager::find_group( const std::string &id ) const
 {
-    static Group null_group;
+    static const Group null_group;
     for( const Group &g : groups_ ) {
         if( g.id_ == id ) {
             return g;
@@ -221,6 +221,9 @@ void options_manager::serialize( JsonOut &json ) const
             const auto iter = options.find( it.data );
             if( iter != options.end() ) {
                 const options_manager::cOpt &opt = iter->second;
+                if( opt.hide == COPT_ALWAYS_HIDE ) {
+                    continue;
+                }
 
                 json.start_object();
 

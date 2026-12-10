@@ -26,6 +26,8 @@
 #include "legacy_frontends/legacy_world_globals.h"
 #include "domains/map/lightmap.h"
 #include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
+#include "domains/map/map_vision_ops.h"
 #include "map_helpers_tests.h"
 #include "options_helpers.h"
 #include "legacy_frontends/output.h"
@@ -98,6 +100,7 @@ struct policy_fixture {
         if( !available_ ) {
             return;
         }
+        clear_map_without_vision();
         clear_avatar();
         g->place_player( player_pos );
         build_test_map( ter_t_grass.id() );
@@ -120,7 +123,7 @@ struct policy_fixture {
     static void refresh_caches() {
         map &here = get_map();
         here.invalidate_map_cache( 0 );
-        here.build_map_cache( 0 );
+        ccb::domains::maps::build_map_cache( here, 0 );
         here.invalidate_visibility_cache();
         here.update_visibility_cache( 0 );
     }

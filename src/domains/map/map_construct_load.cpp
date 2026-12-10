@@ -251,7 +251,9 @@ void map::load( const tripoint_abs_sm &w, const bool update_vehicle,
             cache.reset();
         }
         for( auto &cache : cache_state_.pathfinding_caches ) {
-            cache->dirty = true;
+            if( cache ) {
+                cache->dirty = true;
+            }
         }
         cache_state_.max_populated_zlev.reset();
         cache_state_.vertical_origin = next_origin;

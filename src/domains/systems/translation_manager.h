@@ -23,6 +23,8 @@ class TranslationManager
         std::unordered_set<std::string> GetAvailableLanguages();
         void SetLanguage( const std::string &language_code );
         std::string GetCurrentLanguage() const;
+        int GetLanguageVersion() const;
+        void BumpLanguageVersion();
         void LoadDocuments( const std::vector<std::string> &files );
 
         const char *Translate( const std::string &message ) const;

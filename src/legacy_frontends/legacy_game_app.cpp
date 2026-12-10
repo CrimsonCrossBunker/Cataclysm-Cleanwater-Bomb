@@ -17,6 +17,8 @@
 #include "domains/game/sim_world.h"
 #include "domains/game/sim_world_bootstrap.h"
 #include "domains/game/world_ops.h"
+#include "domains/map/mapbuffer.h"
+#include "domains/systems/overmapbuffer.h"
 #include "domains/systems/event_bus.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "legacy_frontends/uistate.h"
@@ -98,6 +100,18 @@ game::~game()
     cata::lua_platform::unmount_lua_script_hook_registry( world_runtime_ptr.get() );
     if( debug_menu::debug_capture::is_initialized() ) {
         debug_menu::debug_capture::instance().on_game_shutdown();
+    }
+    // Tear down map and static buffer vehicles/submaps before world_runtime_ptr is destroyed.
+    if( world_runtime_ptr ) {
+        if( world_runtime_ptr->sim_world() != nullptr ) {
+            world_runtime_ptr->sim_world()->m = map();
+        }
+        if( world_runtime_ptr->submaps() != nullptr ) {
+            world_runtime_ptr->submaps()->clear();
+        }
+        if( world_runtime_ptr->overmaps() != nullptr ) {
+            world_runtime_ptr->overmaps()->clear();
+        }
     }
 }
 

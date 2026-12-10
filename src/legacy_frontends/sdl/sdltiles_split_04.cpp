@@ -301,6 +301,10 @@ recovery_drain_planner::action recovery_drain_planner::begin()
     state_ = renderer_recovery_state::recovering;
     abort_latch_ = true;
     current_claimed_ = renderer_recovery_severity::none;
+    entry_epoch_implied_ = renderer_recovery_severity::none;
+    restart_severity_pending_ = renderer_recovery_severity::none;
+    recipe_pause_aborted_ = false;
+    resize_fast_path_ = false;
     return { action_kind::load_entry_epoch, renderer_recovery_severity::none, 0, 0 };
 }
 

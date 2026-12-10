@@ -4,6 +4,7 @@
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_utility.h"
 #include "domains/character/character.h"
+#include "domains/character/char_movement_ops.h"
 #include "domains/creatures/creature.h"
 #include "domains/creatures/creature_render_view.h"
 #include "domains/character/effect.h"
@@ -13,6 +14,7 @@
 #include "domains/map/map.h"
 #include "domains/systems/magic_enchantment.h"
 #include "domains/map/map_helpers.h"
+#include "domains/map/map_vision_ops.h"
 #include "map_helpers_tests.h"
 #include "player_helpers.h"
 #include "domains/systems/rng.h"
@@ -76,11 +78,11 @@ TEST_CASE( "creature_view_freezes_visibility_mount_and_copied_appearance",
     monster &mon = spawn_test_monster( "mon_zombie", { 52, 50, 0 } );
     mon.facing = FacingDirection::LEFT;
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here, 0, true );
     here.invalidate_visibility_cache();
     here.update_visibility_cache( 0 );
-    here.build_map_cache( 0, true );
-    you.recalc_sight_limits();
+    ccb::domains::maps::build_map_cache( here, 0, true );
+    ccb::domains::character::recalc_sight_limits( you );
     REQUIRE( you.sees( here, mon ) );
     SECTION( "normal body and overlays survive actor changes" ) {
         const auto view = capture_creature_render_view( here, you, &mon, mon.pos_bub(), false );
@@ -153,11 +155,11 @@ TEST_CASE( "creature_view_keeps_special_vision_conditions_lazy", "[tiles][semant
     you.setpos( here, { 50, 50, 0 } );
     monster &mon = spawn_test_monster( "mon_zombie", { 52, 50, 0 } );
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here, 0, true );
     here.invalidate_visibility_cache();
     here.update_visibility_cache( 0 );
-    here.build_map_cache( 0, true );
-    you.recalc_sight_limits();
+    ccb::domains::maps::build_map_cache( here, 0, true );
+    ccb::domains::character::recalc_sight_limits( you );
     REQUIRE_FALSE( get_avatar().cant_see( mon.pos_bub() ) );
     int conditions = 0;
     int descriptions = 0;

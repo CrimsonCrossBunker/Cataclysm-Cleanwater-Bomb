@@ -42,6 +42,7 @@
 #include "game.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "domains/map/map_helpers.h"
+#include "player_helpers.h"
 #include "scripting/lua_platform/lua_platform_sol.h"
 
 namespace cata::lua_platform

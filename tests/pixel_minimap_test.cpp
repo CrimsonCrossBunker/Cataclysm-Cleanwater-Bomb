@@ -10,6 +10,7 @@
 #include "game.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "domains/map/map.h"
+#include "domains/map/map_vision_ops.h"
 #include "map_helpers_tests.h"
 #include "legacy_frontends/sdl/pixel_minimap.h"
 #include "player_helpers.h"
@@ -55,7 +56,7 @@ struct minimap_probe_fixture {
         set_time_to_day();
         map &here = get_map();
         here.invalidate_map_cache( 0 );
-        here.build_map_cache( 0, true );
+        ccb::domains::maps::build_map_cache( here, 0, true );
         // set_time_to_day refreshes the visibility cache before the map
         // cache is built, so on a fresh map it is BLANK everywhere but the
         // player tile and the minimap skips those tiles.

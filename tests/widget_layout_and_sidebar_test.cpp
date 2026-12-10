@@ -1,4 +1,5 @@
 #include "widget_test_helpers.h"
+#include "domains/character/char_progression_social_ops.h"
 
 using namespace widget_test_helpers;
 
@@ -406,7 +407,7 @@ TEST_CASE( "widget_label_width_aligns_translated_movement_grid",
     avatar &ava = get_avatar();
     clear_avatar();
     ccb::domains::character::movecounter( ava ) = 0;
-    ava.set_focus( 100 );
+    ccb::domains::character::set_focus( ava, 100 );
     ava.set_speed_base( 100 );
 
     widget movement = widget_ll_movement_layout.obj();

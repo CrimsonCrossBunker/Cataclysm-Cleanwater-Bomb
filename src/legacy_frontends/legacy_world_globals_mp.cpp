@@ -75,6 +75,10 @@ void runtime_world_ready( bool new_game, const std::function<void()> &finish_nat
 {
     runtime_world_ready( new_game, g != nullptr ? &g->runtime() : nullptr, finish_native_load );
 }
+bool runtime_save( std::string &error )
+{
+    return runtime_save( g != nullptr ? &g->runtime() : nullptr, error );
+}
 game_handle_runtime_owner_ptr make_game_handle_runtime_owner()
 {
     return make_game_handle_runtime_owner( g != nullptr ? &g->runtime() : nullptr );

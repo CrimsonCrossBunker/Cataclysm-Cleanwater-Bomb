@@ -462,7 +462,9 @@ class WorldRuntime
         }
 
     private:
-        // Declared first so SimWorld outlives services_, regions_, and logs during teardown.
+        // Declared before sim_world_ so domain_slots_mutex_ outlives SimWorld vehicles/maps on teardown.
+        mutable std::unique_ptr<OpaqueMutex> domain_slots_mutex_;
+        // Declared before services_, regions_, and logs during teardown.
         std::shared_ptr<SimWorld> sim_world_;
         WorldRuntimeServices services_;
         SimulationRegionRegistry regions_;
@@ -486,7 +488,6 @@ class WorldRuntime
         mutable OvermapUiSettings overmap_ui_;
         mutable ActivityUiSettings activity_ui_;
         mutable RuntimeTransientState transient_state_;
-        mutable std::unique_ptr<OpaqueMutex> domain_slots_mutex_;
         mutable std::vector<DestroyHook> destroy_hooks_;
         mutable std::array < std::shared_ptr<void>,
                 static_cast<std::size_t>( WorldDomainSlot::count ) > domain_slots_;

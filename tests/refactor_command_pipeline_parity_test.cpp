@@ -3,13 +3,16 @@
 #include <vector>
 
 #include "avatar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
+#include "domains/systems/cata_scope_helpers.h"
 #include "domains/systems/coordinates.h"
 #include "game.h"
 #include "item.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "domains/map/map.h"
 #include "domains/map/map_helpers.h"
+#include "map_helpers_tests.h"
 #include "player_helpers.h"
 #include "protocol/command.h"
 #include "protocol/play_commands.h"
@@ -66,6 +69,8 @@ void reset_parity_arena( avatar &you, map &here )
 {
     clear_map_without_vision();
     clear_avatar();
+    const restore_on_out_of_scope<time_point> restore_turn( calendar::turn );
+    set_time_to_day();
     const tripoint_bub_ms center( 60, 60, 0 );
     for( int dx = -3; dx <= 3; ++dx ) {
         for( int dy = -3; dy <= 3; ++dy ) {
@@ -183,6 +188,8 @@ TEST_CASE( "craft_command_armed_actor_replay_preserves_components_before_choices
 
     clear_map_without_vision();
     clear_avatar();
+    const restore_on_out_of_scope<time_point> restore_turn( calendar::turn );
+    set_time_to_day();
     const tripoint_bub_ms center( 60, 60, 0 );
     for( int dx = -2; dx <= 2; ++dx ) {
         for( int dy = -2; dy <= 2; ++dy ) {

@@ -125,6 +125,7 @@ temp_crafting_inventory::temp_crafting_inventory( const temp_crafting_inventory 
     items_loc = v.items_loc;
     map_crafter_faction = v.map_crafter_faction;
     max_empty_liq_cont = v.max_empty_liq_cont;
+    world_ = v.world_;
 }
 
 temp_crafting_inventory &temp_crafting_inventory::operator=( const temp_crafting_inventory &v )
@@ -140,6 +141,7 @@ temp_crafting_inventory &temp_crafting_inventory::operator=( const temp_crafting
     items_loc = v.items_loc;
     map_crafter_faction = v.map_crafter_faction;
     max_empty_liq_cont = v.max_empty_liq_cont;
+    world_ = v.world_;
     return *this;
 }
 
@@ -304,7 +306,7 @@ void temp_crafting_inventory::form_from_map( const tripoint_bub_ms &origin, int 
         const Character *pl,
         bool clear_path )
 {
-    ccb::sim::WorldRuntime *const wr = pl != nullptr ? pl->world() : nullptr;
+    ccb::sim::WorldRuntime *const wr = pl != nullptr ? pl->world() : world_;
     cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
     map &here = wr->current_map();
     temp_crafting_inventory::form_from_map( &here, origin, range, pl, clear_path );
@@ -411,6 +413,7 @@ void temp_crafting_inventory::form_from_map( map &m, std::vector<tripoint_bub_ms
         const Character *pl )
 {
     clear();
+    world_ = m.world();
     if( pl ) {
         const faction *owner = pl->get_faction();
         map_crafter_faction = owner ? owner->id : faction_id::NULL_ID();

@@ -278,6 +278,27 @@ void runtime_world_ready( bool new_game, ccb::sim::WorldRuntime *world,
     runtime_process_tasks();
 }
 
+void resume_world_ready_for_tests( ccb::sim::WorldRuntime *const world )
+{
+    const std::vector<std::shared_ptr<runtime>> &runtimes = detail::active_runtime_values();
+    if( runtimes.empty() ) {
+        return;
+    }
+    ccb::sim::WorldRuntime *target_world = world;
+    for( const std::shared_ptr<runtime> &owner : runtimes ) {
+        if( !owner ) {
+            continue;
+        }
+        if( target_world == nullptr && owner->world_runtime != nullptr ) {
+            target_world = owner->world_runtime;
+        }
+        owner->world_is_ready = true;
+    }
+    if( target_world != nullptr ) {
+        detail::start_runtime_event_bridge( target_world );
+    }
+}
+
 void runtime_before_save()
 {
     cata::lua_platform::retire_trade_quote_registry();
@@ -295,6 +316,14 @@ bool runtime_save( ccb::sim::WorldRuntime *world, std::string &error )
         error.clear();
         return true;
     }
+    if( world == nullptr ) {
+        for( const std::shared_ptr<runtime> &owner : detail::active_runtime_values() ) {
+            if( owner && owner->world_runtime != nullptr ) {
+                world = owner->world_runtime;
+                break;
+            }
+        }
+    }
     try {
         const cata_path character_path = character_state_path( world );
         if( world != nullptr && !character_path.empty() ) {
@@ -309,11 +338,6 @@ bool runtime_save( ccb::sim::WorldRuntime *world, std::string &error )
         error = exception.what();
         return false;
     }
-}
-
-bool runtime_save( std::string &error )
-{
-    return runtime_save( nullptr, error );
 }
 
 void runtime_after_save( bool success, std::string_view error )

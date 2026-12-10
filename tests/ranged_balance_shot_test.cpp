@@ -12,6 +12,7 @@
 #include "domains/map/point.h"
 #include "domains/systems/coordinates.h"
 #include "domains/systems/type_id.h"
+#include "legacy_frontends/game.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "map_helpers_tests.h"
 #include "player_helpers.h"

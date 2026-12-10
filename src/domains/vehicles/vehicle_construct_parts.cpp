@@ -327,6 +327,12 @@ int ccb::domains::vehicles::topology::install_part( vehicle &veh_self,  map &her
     vp_installed.mount_level = dp.z();
     vp_installed.precalc[0].z() = projected_z;
     vp_installed.precalc[1].z() = projected_z;
+    vp_installed.has_fake = false;
+    vp_installed.fake_part_at = -1;
+    vp_installed.is_fake = false;
+    vp_installed.is_active_fake = false;
+    vp_installed.fake_part_to = -1;
+    vp_installed.fake_protrusion_on = -1;
     const int vp_installed_index = veh_self.parts.size() - 1;
     veh_self.refresh( );
     veh_self.coeff_air_changed = true;
@@ -453,7 +459,8 @@ bool ccb::domains::vehicles::topology::remove_part( vehicle &veh_self,  vehicle_
 
     release_removed_part_cargo_and_engines( veh_self, vp, vpi, part_loc, handler );
     vp.removed = true;
-    if( vp.has_fake && vp.fake_part_at < static_cast<int>( veh_self.parts.size() ) ) {
+    if( vp.has_fake && vp.fake_part_at >= 0 &&
+        vp.fake_part_at < static_cast<int>( veh_self.parts.size() ) ) {
         veh_self.parts[vp.fake_part_at].removed = true;
     }
     const int vp_idx = veh_self.index_of_part( &vp, true );
@@ -527,14 +534,14 @@ void ccb::domains::vehicles::topology::remove_fake_parts( vehicle &veh_self,  ma
         return;
     }
     for( const int fake_index : veh_self.fake_parts ) {
-        if( fake_index >= veh_self.part_count() ) {
+        if( fake_index < 0 || fake_index >= veh_self.part_count() ) {
             debugmsg( "tried to remove fake part at %d but only %zu parts!", fake_index,
                       veh_self.parts.size() );
             continue;
         }
         vehicle_part &part_fake = veh_self.parts.at( fake_index );
         int real_index = part_fake.fake_part_to;
-        if( real_index >= veh_self.part_count() ) {
+        if( real_index < 0 || real_index >= veh_self.part_count() ) {
             debugmsg( "tried to remove fake part at %d with real at %d but only %zu parts!",
                       fake_index, real_index, veh_self.parts.size() );
         } else {

@@ -25,6 +25,7 @@
 
 #include "avatar.h"
 #include "cata_catch.h"
+#include "game.h"
 #include "item.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "player_helpers.h"
@@ -32,6 +33,7 @@
 static const efftype_id effect_stunned( "stunned" );
 
 static const itype_id itype_backpack( "backpack" );
+static const itype_id itype_hammer( "hammer" );
 static const itype_id itype_rock( "rock" );
 
 static const mtype_id mon_zombie( "mon_zombie" );
@@ -120,7 +122,10 @@ TEST_CASE( "frozen_monster_dormancy_and_shatter_actor_roundtrip",
 {
     clear_avatar();
     avatar &u = get_avatar();
+    item hammer( itype_hammer );
+    u.wield( hammer );
     monster z( mon_zombie );
+    z.bind_world( &g->runtime() );
     CHECK_FALSE( z.is_weather_frozen() );
     CHECK( shatter_frozen_activity_actor::estimated_moves( u, z ) == 0 );
 

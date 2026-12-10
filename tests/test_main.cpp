@@ -75,6 +75,7 @@
 #include "domains/character/char_progression_social_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
     #include "scripting/lua_platform/lua_platform_loader.h"
+    #include "scripting/lua_platform/lua_platform_runtime.h"
 #endif
 
 #if defined(TILES)
@@ -197,6 +198,7 @@ static void init_global_game_state( const std::vector<mod_id> &mods,
     g->bind_local_player_control();
 
     get_map() = map();
+    get_map().bind_world( &g->runtime() );
 
     overmap_special_batch empty_specials( point_abs_om{} );
     overmap_buffer.create_custom_overmap( point_abs_om{}, empty_specials );
@@ -324,9 +326,11 @@ struct CataListener : Catch::TestEventListenerBase {
                                        "core_content" ) != testInfo.tags.end();
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
         if( game_initialized && platform_catalog_dirty && ( !platform_test || core_content_test ) ) {
-            cata::lua_platform::shutdown();
+            cata::lua_platform::clear_active_runtimes();
+            cata::lua_platform::release_baseline_session_for_tests();
             g->reset_game_state();
             get_map() = map();
+            get_map().bind_world( &g->runtime() );
             MAPBUFFER.clear();
             overmap_buffer.clear();
             g->load_core_data();
@@ -421,6 +425,7 @@ struct CataListener : Catch::TestEventListenerBase {
         }
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
         cata::lua_platform::restore_baseline_session_for_tests();
+        cata::lua_platform::resume_world_ready_for_tests( &g->runtime() );
 #endif
         if( world_generator && world_generator->current_world ) {
             get_options().set_world_options( &world_generator->current_world->WORLD_OPTIONS );
@@ -504,6 +509,7 @@ int main( int argc, const char *argv[] )
             Json::globally_report_unvisited_members( false );
             // Destroy the game before function-local Lua registries are torn down.
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
+            cata::lua_platform::clear_active_runtimes();
             cata::lua_platform::release_baseline_session_for_tests();
 #endif
             g.reset();

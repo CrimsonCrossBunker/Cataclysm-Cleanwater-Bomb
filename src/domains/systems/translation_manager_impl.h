@@ -25,11 +25,20 @@ class TranslationManager::Impl
         std::string ConstructContextualQuery( const char *context, const char *message ) const;
         void Reset();
         std::string current_language_code;
+        int language_version = 1;
     public:
         Impl();
         std::unordered_set<std::string> GetAvailableLanguages();
         void SetLanguage( const std::string &language_code );
         std::string GetCurrentLanguage() const;
+        int GetLanguageVersion() const {
+            return language_version;
+        }
+        void BumpLanguageVersion() {
+            do {
+                ++language_version;
+            } while( language_version == 0 );
+        }
         void LoadDocuments( const std::vector<std::string> &files );
 
         const char *Translate( const std::string &message ) const;

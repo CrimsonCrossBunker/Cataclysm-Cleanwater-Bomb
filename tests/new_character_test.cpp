@@ -37,58 +37,6 @@ static const trait_id trait_TAIL_FLUFFY( "TAIL_FLUFFY" );
 static const trait_id trait_VEGETARIAN( "VEGETARIAN" );
 static const trait_id trait_WOOLALLERGY( "WOOLALLERGY" );
 
-static std::ostream &operator<<( std::ostream &s, const std::vector<trait_id> &v )
-{
-    for( const auto &e : v ) {
-        s << e.c_str() << " ";
-    }
-    return s;
-}
-
-static std::vector<trait_id> next_subset( const std::vector<trait_id> &set )
-{
-    // Doing it this way conveniently returns a vector containing solely set[foo] before
-    // it returns any other vectors with set[foo] in it
-    static unsigned bitset = 0;
-    std::vector<trait_id> ret;
-
-    ++bitset;
-    // Check each bit position for a match
-    for( size_t idx = 0; idx < set.size(); idx++ ) {
-        if( bitset & ( 1 << idx ) ) {
-            ret.push_back( set[idx] );
-        }
-    }
-    return ret;
-}
-
-static bool try_set_traits( const std::vector<trait_id> &traits )
-{
-    avatar &player_character = get_avatar();
-    ccb::domains::character::clear_mutations( player_character );
-    ccb::domains::character::add_traits( player_character ); // mandatory prof/scen traits
-    std::vector<trait_id> oked_traits;
-    for( const trait_id &tr : traits ) {
-        if( ccb::domains::character::has_conflicting_trait( player_character,  tr ) ||
-            !get_scenario()->traitquery( tr ) ) {
-            return false;
-        } else if( !player_character.has_trait( tr ) ) {
-            oked_traits.push_back( tr );
-        }
-    }
-    ccb::domains::character::set_mutations( player_character,  oked_traits );
-    return true;
-}
-
-static int get_item_count( const std::set<const item *> &items )
-{
-    int sum = 0;
-    for( const item *it : items ) {
-        sum += it->count();
-    }
-    return sum;
-}
-
 namespace
 {
 

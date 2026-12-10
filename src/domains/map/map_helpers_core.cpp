@@ -89,6 +89,15 @@ void clear_npcs_impl( ccb::sim::WorldRuntime &wr )
         }
     }
     ccb::domains::game::cleanup_dead( wr );
+    if( wr.overmaps() != nullptr ) {
+        // Retire any NPCs parked outside load_npcs()'s radius around the player.
+        for( const auto &remaining : wr.overmaps()->get_overmap_npcs() ) {
+            if( remaining ) {
+                ccb::domains::game::remove_npc_follower( wr, remaining->getID() );
+            }
+        }
+        wr.overmaps()->clear_npcs();
+    }
 }
 
 void clear_fields_impl( map &here, const int zlevel )

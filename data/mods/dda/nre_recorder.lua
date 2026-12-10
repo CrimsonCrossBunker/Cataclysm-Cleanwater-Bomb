@@ -43,9 +43,20 @@ for _, options in ipairs {
     ccb.content.add(printout)
 end
 
+local function has_recorder_item(character, item_id)
+    local result = services.inventory.has_items(character, id("item", item_id), 0, 1)
+    if not result.ok then
+        if result.error and (result.error.code == "dead" or result.error.code == "destroyed") then
+            return false
+        end
+        error(result.error and result.error.message or "services.inventory.has_items failed")
+    end
+    return result.value == true
+end
+
 function M.has_recorder(character)
-    return state.checked(services.inventory.has_items(character, id("item", "nre_recorder"), 0, 1))
-        or state.checked(services.inventory.has_items(character, id("item", "robofac_mobile_weather_station"), 0, 1))
+    return has_recorder_item(character, "nre_recorder")
+        or has_recorder_item(character, "robofac_mobile_weather_station")
 end
 
 function M.capture(character)
@@ -142,12 +153,11 @@ local significant = {
 }
 
 ccb.runtime.handler("nre_anomaly_kill", function(event)
+    if not significant[event.data.victim_type] then return end
     local character = event.actors.killer
     if not character or not M.has_recorder(character) then return end
-    if significant[event.data.victim_type] then
-        travel.set(character, "generic_nre_anomaly", travel.number(character, "generic_nre_anomaly") + 1)
-        state.message(character, services.translate("The NRE recorder emits a sharp beep!"), "info")
-    end
+    travel.set(character, "generic_nre_anomaly", travel.number(character, "generic_nre_anomaly") + 1)
+    state.message(character, services.translate("The NRE recorder emits a sharp beep!"), "info")
 end)
 ccb.runtime.on("game:character_kills_monster", "nre_anomaly_kill")
 

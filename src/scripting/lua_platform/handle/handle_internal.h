@@ -43,8 +43,12 @@ struct vehicle_handle_identity_state {
 namespace handle_detail
 {
 std::shared_ptr<item_handle_identity_state> item_identity_for( item &value );
-std::shared_ptr<camp_handle_identity_state> camp_identity_for( basecamp &value, bool create );
-std::shared_ptr<camp_handle_identity_state> camp_identity_for_retirement( const basecamp &value );
+std::shared_ptr<camp_handle_identity_state> camp_identity_for(
+    basecamp &value, bool create,
+    const ccb::sim::WorldRuntime *fallback_world = nullptr );
+std::shared_ptr<camp_handle_identity_state> camp_identity_for_retirement(
+    const basecamp &value,
+    const ccb::sim::WorldRuntime *fallback_world = nullptr );
 std::shared_ptr<vehicle_handle_identity_state> vehicle_identity_for( vehicle &value );
 game_handle_error stale_npc_identity_error();
 game_handle_error stale_camp_identity_error();

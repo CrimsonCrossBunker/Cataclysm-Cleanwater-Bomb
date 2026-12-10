@@ -299,7 +299,7 @@ struct reload_fixture {
 };
 
 class reload_events : public event_subscriber
-inline {
+{
     public:
         using event_subscriber::notify;
 
@@ -321,14 +321,14 @@ inline {
 };
 
 inline void assign_authoritative_activity( Character &who, const activity_actor &actor )
-inline {
+{
     player_activity activity( actor );
     activity.set_execution( activity_execution::authoritative );
     who.assign_activity( activity );
 }
 
 inline void save_activity( Character &who )
-inline {
+{
     REQUIRE( who.mind().activity );
     const auto type = who.mind().activity.id();
     const auto execution = who.mind().activity.execution();
@@ -351,21 +351,21 @@ inline {
 }
 
 inline void save_reload_activity( Character &who )
-inline {
+{
     save_activity( who );
     REQUIRE( cata_mp::owns_inventory_activity( who ) );
 }
 
 inline item_location loose_ammo( Character &who, int quantity )
-inline {
+{
     return get_map().add_item_or_charges_ret_loc( who.pos_bub(),
             item( itype_id( "556" ), calendar::turn, quantity ) );
 }
 
 inline std::string start_unload( reload_fixture &fixture, Character &who,
-inline                           const item_location &root, const unload_selection &selection,
-inline                           const std::vector<unload_liquid_choice> &liquids = {} )
-inline {
+                           const item_location &root, const unload_selection &selection,
+                           const std::vector<unload_liquid_choice> &liquids = {} )
+{
     const auto intent = cata_mp::make_unload_intent( who, root, selection, liquids );
     return fixture.run( who, fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", "unload" );
@@ -374,8 +374,8 @@ inline {
 }
 
 inline std::string insert_request( reload_fixture &fixture, Character &who,
-inline                             const item_location &destination, const drop_locations &items )
-inline {
+                             const item_location &destination, const drop_locations &items )
+{
     const insert_selection selection = capture_insert_selection( who, destination, items, true );
     return fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", "insert" );
@@ -384,7 +384,7 @@ inline {
 }
 
 inline int container_quantity( const item_location &container, const itype_id &type )
-inline {
+{
     int total = 0;
     for( const item *inside : container->all_items_top( pocket_type::CONTAINER ) ) {
         if( inside->typeId() == type ) {
@@ -411,7 +411,7 @@ struct consumption_fixture : reload_fixture {
 };
 
 class consumption_events : public event_subscriber
-inline {
+{
     public:
         using event_subscriber::notify;
 
@@ -427,7 +427,7 @@ inline {
 };
 
 inline item_location drinking_source( Character &who )
-inline {
+{
     item bottle( itype_id( "bottle_plastic" ) );
     REQUIRE( bottle.put_in( item( itype_id( "water_clean" ), calendar::turn, 2 ),
                             pocket_type::CONTAINER ).success() );
@@ -437,8 +437,8 @@ inline {
 }
 
 inline std::string consume_request( reload_fixture &fixture, Character &who,
-inline                              const item_location &source, bool consequences = false )
-inline {
+                              const item_location &source, bool consequences = false )
+{
     return fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", "consume" );
         out.member( "source", capture_item_source( who, source ) );
@@ -452,7 +452,7 @@ struct consumption_completion {
 };
 
 inline consumption_completion finish_consumption( Character &who, reload_fixture *fixture = nullptr )
-inline {
+{
     REQUIRE( who.mind().activity.id() == activity_id( "ACT_CONSUME" ) );
     consumption_completion result;
     // Player-controlled bodies advance time-based activities once per world turn.
@@ -471,7 +471,7 @@ inline {
 }
 
 inline std::string needs_state( const Character &who )
-inline {
+{
     std::ostringstream text;
     JsonOut out( text );
     ccb::domains::character::store_needs_state( who,  out );
@@ -479,8 +479,8 @@ inline {
 }
 
 inline std::string firstaid_request( reload_fixture &fixture, Character &healer, Character &patient,
-inline                               const item_location &source, const std::string &part = "arm_l" )
-inline {
+                               const item_location &source, const std::string &part = "arm_l" )
+{
     return fixture.request( healer, "start", [&]( JsonOut & out ) {
         out.member( "kind", "firstaid" );
         out.member( "source", cata_mp::capture_item_source( healer, source ) );
@@ -493,7 +493,7 @@ inline {
 }
 
 inline std::string practice_state( const Character &who )
-inline {
+{
     std::ostringstream text;
     JsonOut out( text );
     ccb::domains::character::store_practice_state( who,  out );
@@ -501,7 +501,7 @@ inline {
 }
 
 inline unsigned int prepare_targeted_bionic( Character &who, const bionic_id &id )
-inline {
+{
     who.add_bionic( bionic_id( "bio_power_storage" ) );
     const unsigned int uid = who.add_bionic( id );
     ccb::domains::character::set_max_power_level( who,  200_kJ );
@@ -510,7 +510,7 @@ inline {
     return uid;
 }
 inline void prepare_bionic_target( map &here, const tripoint_bub_ms &target, const bionic_id &id )
-inline {
+{
     if( id == bionic_id( "bio_lockpick" ) ) {
         here.ter_set( target, ter_str_id( "t_door_locked" ) );
     } else if( id == bionic_id( "bio_lighter" ) ) {
@@ -522,8 +522,8 @@ inline {
     }
 }
 inline std::string bionic_request( reload_fixture &fixture, Character &who, unsigned int uid,
-inline                             const bionic_id &id, const tripoint_abs_ms &target )
-inline {
+                             const bionic_id &id, const tripoint_abs_ms &target )
+{
     return fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", "bionic_activation" );
         out.member( "bionic_uid", uid );
@@ -533,8 +533,8 @@ inline {
 }
 
 inline std::string bionic_switch_request( reload_fixture &fixture, Character &who, unsigned int uid,
-inline                                    const bionic_id &id, bool enabled )
-inline {
+                                    const bionic_id &id, bool enabled )
+{
     return fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", enabled ? "bionic_activation" : "bionic_deactivation" );
         out.member( "bionic_uid", uid );
@@ -543,7 +543,7 @@ inline {
 }
 
 inline cata_mp::remote_player_session &bind_feedback_player( npc &actor, char id, uint64_t peer )
-inline {
+{
     auto &recipient = make_test_remote( g->multiplayer_session(), peer );
     recipient.connected = true;
     recipient.credentials.id = player_id( std::string( 32, id ) );
@@ -555,8 +555,8 @@ inline {
 }
 
 inline std::string martial_choice_request( reload_fixture &fixture, Character &who,
-inline                                     const martial_style_choice &choice )
-inline {
+                                     const martial_style_choice &choice )
+{
     return fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", "martial_style" );
         out.member( "martial_style", choice );
@@ -564,8 +564,8 @@ inline {
 }
 
 inline std::string cqb_choice_request( reload_fixture &fixture, Character &who, unsigned int uid,
-inline                                 const martial_style_choice &choice )
-inline {
+                                 const martial_style_choice &choice )
+{
     return fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", "bionic_activation" );
         out.member( "bionic_uid", uid );
@@ -575,14 +575,14 @@ inline {
 }
 
 inline void add_magnet_test_item( map &here, const tripoint_bub_ms &position )
-inline {
+{
     item pipe( itype_id( "pipe" ) );
     pipe.set_var( "ccb_magnet_test", 1 );
     here.add_item( position, std::move( pipe ) );
 }
 
 inline int count_magnet_test_items( map &here, const tripoint_bub_ms &origin )
-inline {
+{
     int count = 0;
     for( const tripoint_bub_ms &p : here.points_in_radius( origin, 12 ) ) {
         for( const item &entry : here.i_at( p ) ) {
@@ -595,7 +595,7 @@ inline {
 }
 
 inline item_location extraction_corpse( Character &who, int charges )
-inline {
+{
     item corpse = item::make_corpse( mtype_id( "mon_zombie" ), calendar::turn );
     corpse.set_var( "remaining_water", charges );
     ccb::domains::items::set_item_temperature( corpse,  units::from_celsius( 20 ) );
@@ -603,8 +603,8 @@ inline {
 }
 
 inline std::string water_start_request( reload_fixture &fixture, Character &who, unsigned int uid,
-inline                                  const item_source &corpse )
-inline {
+                                  const item_source &corpse )
+{
     return fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", "bionic_activation" );
         out.member( "bionic_uid", uid );
@@ -614,8 +614,8 @@ inline {
 }
 
 inline std::string water_choice_request( reload_fixture &fixture, Character &who,
-inline                                   const unload_liquid_choice &choice )
-inline {
+                                   const unload_liquid_choice &choice )
+{
     return fixture.request( who, "choose", [&]( JsonOut & out ) {
         out.member( "liquid", choice );
         out.member( "allow_consequences", true );
@@ -635,8 +635,8 @@ struct vehicle_control_fixture : reload_fixture {
 };
 
 inline vehicle &owned_test_vehicle( Character &who, const tripoint_bub_ms &position,
-inline                              const std::string &prototype = "car" )
-inline {
+                              const std::string &prototype = "car" )
+{
     map &here = get_map();
     vehicle *target = here.add_vehicle( vproto_id( prototype ), position, 0_degrees, 100,
                                         veh_spawn_status::UNDAMAGED );
@@ -653,8 +653,8 @@ inline {
 }
 
 inline vehicle_control_selection control_choice( const Character &who, const vehicle &target,
-inline         const std::string &action )
-inline {
+         const std::string &action )
+{
     vehicle_control_selection choice;
     choice.vehicle_id = target.uid().get_value();
     choice.position = who.pos_abs();
@@ -663,7 +663,7 @@ inline {
 }
 
 inline vehicle &owned_foldable_vehicle( Character &who, const tripoint_bub_ms &position )
-inline {
+{
     map &here = get_map();
     vehicle *target = here.add_vehicle( vproto_id( "none" ), position, 0_degrees, 0,
                                         veh_spawn_status::UNDAMAGED, false );
@@ -677,8 +677,8 @@ inline {
 }
 
 inline std::string control_request( reload_fixture &fixture, Character &who,
-inline                              const vehicle_control_selection &choice )
-inline {
+                              const vehicle_control_selection &choice )
+{
     return fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", "vehicle_control" );
         out.member( "vehicle_control", choice );
@@ -686,20 +686,22 @@ inline {
 }
 
 inline vehicle &owned_autopilot_vehicle( Character &who )
-inline {
+{
     map &here = get_map();
     vehicle &target = owned_test_vehicle( who, tripoint_bub_ms( 60, 60, 0 ) );
     const auto at = here.veh_at( who.pos_bub() );
     REQUIRE( at );
-    if( target.avail_part_with_feature( at->mount_pos(), "CTRL_ELECTRONIC" ) < 0 ) {
-        REQUIRE( ccb::domains::vehicles::topology::install_part( target,  here, at->mount_pos(), vpart_id( "controls_electronic" ) ) >= 0 );
+    const std::optional<vpart_reference> ctrl = at->avail_part_with_feature( "CONTROLS" );
+    const point_rel_ms mount = ctrl ? ctrl->mount_pos() : at->mount_pos();
+    if( !at->avail_part_with_feature( "CTRL_ELECTRONIC" ) ) {
+        REQUIRE( ccb::domains::vehicles::topology::install_part( target,  here, mount, vpart_id( "controls_electronic" ) ) >= 0 );
     }
-    REQUIRE( ccb::domains::vehicles::topology::install_part( target,  here, at->mount_pos(), vpart_id( "programmable_autopilot" ) ) >= 0 );
+    REQUIRE( ccb::domains::vehicles::topology::install_part( target,  here, mount, vpart_id( "programmable_autopilot" ) ) >= 0 );
     return target;
 }
 
 inline item_location remote_controller( Character &who )
-inline {
+{
     item controller( itype_id( "remotevehcontrol" ) );
     item battery( itype_id( "light_battery_cell" ) );
     battery.ammo_set( itype_id( "battery" ), 100 );
@@ -711,7 +713,7 @@ inline {
 }
 
 inline vehicle &radio_vehicle( Character &who, bool advanced = true )
-inline {
+{
     map &here = get_map();
     vehicle &target = owned_test_vehicle( who, tripoint_bub_ms( 60, 60, 0 ) );
     if( empty( target.get_avail_parts( advanced ? "REMOTE_CONTROLS" : "CTRL_ELECTRONIC" ) ) ) {
@@ -724,8 +726,8 @@ inline {
 }
 
 inline std::string radio_request( reload_fixture &fixture, Character &who, const std::string &action,
-inline                            std::optional<int64_t> uid = std::nullopt )
-inline {
+                            std::optional<int64_t> uid = std::nullopt )
+{
     return fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", "item_use" );
         out.member( "source", capture_item_source( who, who.get_wielded_item() ) );
@@ -738,7 +740,7 @@ inline {
 }
 
 inline void arrange_security_prompt( Character &who, item &controller, vehicle &target )
-inline {
+{
     map &here = get_map();
     if( !ccb::domains::vehicles::interaction::has_security_working( target,  here ) ) {
         REQUIRE( ccb::domains::vehicles::topology::install_part( target,  here, point_rel_ms::zero, vpart_id( "vehicle_alarm" ) ) >= 0 );
@@ -752,8 +754,8 @@ inline {
     bool found = false;
     for( int attempt = 0; attempt < 100 && !found; ++attempt ) {
         selected = rng_get_engine();
-        REQUIRE( ccb::domains::items::activation_success( controller ) );
-        const int roll = dice( 12, who.get_int() ) - 50;
+        REQUIRE( ccb::domains::items::activation_success( controller, who.world() ) );
+        const int roll = dice( who.world(), 12, who.get_int() ) - 50;
         found = roll >= 0 && roll < 20;
     }
     REQUIRE( found );
@@ -761,8 +763,8 @@ inline {
 }
 
 inline std::string bionic_radio_request( reload_fixture &fixture, Character &who, unsigned int uid,
-inline                                   const std::string &action, int64_t vehicle_id )
-inline {
+                                   const std::string &action, int64_t vehicle_id )
+{
     return fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", "bionic_activation" );
         out.member( "bionic_uid", uid );
@@ -773,7 +775,7 @@ inline {
 }
 
 inline item_location toy_radio_controller( Character &who )
-inline {
+{
     item controller( itype_id( "radiocontrol" ), calendar::turn_zero );
     item battery( itype_id( "light_battery_cell" ), calendar::turn_zero );
     battery.ammo_set( itype_id( "battery" ), 100 );
@@ -784,7 +786,7 @@ inline {
 }
 
 inline item_location toy_car( map &here, const tripoint_bub_ms &position )
-inline {
+{
     item car( itype_id( "radio_car_on" ), calendar::turn_zero );
     car.active = true;
     item battery( itype_id( "medium_battery_cell" ), calendar::turn_zero );
@@ -796,7 +798,7 @@ inline {
 }
 
 inline std::string toy_radio_request( reload_fixture &fixture, Character &who, int choice )
-inline {
+{
     return fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", "item_use" );
         out.member( "source", capture_item_source( who, who.get_wielded_item() ) );
@@ -808,8 +810,8 @@ inline {
 }
 
 inline std::string toy_drive_request( reload_fixture &fixture, Character &who,
-inline                                const radio_car_binding &binding, const point_rel_ms &direction )
-inline {
+                                const radio_car_binding &binding, const point_rel_ms &direction )
+{
     return fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", "radio_car_drive" );
         out.member( "car", binding.car );
@@ -819,7 +821,7 @@ inline {
 }
 
 inline vehicle &electronic_vehicle( Character &who )
-inline {
+{
     vehicle &target = radio_vehicle( who, false );
     who.setpos( get_map(), target.get_avail_parts( "CTRL_ELECTRONIC" ).begin()->pos_bub( get_map() ) );
     who.set_moves( 100 );
@@ -827,7 +829,7 @@ inline {
 }
 
 inline point_rel_ms next_electronic_mount( const vehicle &target )
-inline {
+{
     point_rel_ms front = point_rel_ms::zero;
     for( const vpart_reference &part : target.get_all_parts() ) {
         if( !part.part().removed && part.mount_pos().x() > front.x() ) {
@@ -838,15 +840,15 @@ inline {
 }
 
 inline vehicle_control_selection electronic_choice( Character &who, vehicle &target,
-inline         const std::string &system, bool enabled, int64_t part = 0 )
-inline {
+         const std::string &system, bool enabled, int64_t part = 0 )
+{
     auto choice = control_choice( who, target, "electronics" );
     choice.electronics = vehicle_electronics_selection{ system, part, enabled };
     return choice;
 }
 
 inline void require_lights( const vehicle &target, bool enabled )
-inline {
+{
     REQUIRE_FALSE( empty( target.get_avail_parts( "CONE_LIGHT" ) ) );
     for( const vpart_reference &part : target.get_avail_parts( "CONE_LIGHT" ) ) {
         CHECK( part.part().enabled == enabled );
@@ -861,7 +863,7 @@ struct appliance_fixture : vehicle_control_fixture {
 };
 
 inline int install_test_appliance( Character &who, vehicle &target, const std::string &type )
-inline {
+{
     map &here = get_map();
     const point_rel_ms mount = next_electronic_mount( target );
     if( vpart_id( type )->location.str() != "structure" ) {
@@ -881,7 +883,7 @@ inline {
 }
 
 inline void fill_appliance_water( vehicle &target, const itype_id &type = itype_id( "water" ) )
-inline {
+{
     for( const int index : target.fuel_containers ) {
         if( target.part( index ).is_tank() ) {
             target.part( index ).ammo_set( type, 100 );
@@ -892,8 +894,8 @@ inline {
 }
 
 inline vehicle_control_selection appliance_choice( Character &who, vehicle &target, int part,
-inline         bool enabled, bool detergent = false, usage_from from = usage_from::player )
-inline {
+         bool enabled, bool detergent = false, usage_from from = usage_from::player )
+{
     auto choice = control_choice( who, target, "appliance" );
     choice.position = target.abs_part_pos( target.part( part ) );
     choice.appliance = vehicle_appliance_selection{};
@@ -906,7 +908,7 @@ inline {
 }
 
 inline void add_dirty_cargo( vehicle &target, int part, const itype_id &type = itype_id( "tshirt" ) )
-inline {
+{
     item cargo( type, calendar::turn );
     cargo.set_flag( flag_FILTHY );
     ccb::domains::items::set_age( cargo,  30_minutes, calendar::turn );
@@ -914,8 +916,8 @@ inline {
 }
 
 inline int test_water_tank( vehicle &target, const itype_id &type = itype_id( "water_clean" ),
-inline                      int amount = 4 )
-inline {
+                      int amount = 4 )
+{
     for( const vpart_reference &part : target.get_all_parts() ) {
         if( part.part().is_tank() ) {
             part.part().ammo_set( type, amount );
@@ -928,8 +930,8 @@ inline {
 }
 
 inline vehicle_control_selection water_choice( Character &who, vehicle &target, int tool, int tank,
-inline                                         const std::string &operation )
-inline {
+                                         const std::string &operation )
+{
     auto selected = control_choice( who, target, "water" );
     selected.position = target.abs_part_pos( target.part( tool ) );
     selected.water.emplace();
@@ -941,8 +943,8 @@ inline {
 }
 
 inline vehicle_control_selection fill_water_choice( Character &who, vehicle &target, int tool, int tank,
-inline         const item_location &container )
-inline {
+         const item_location &container )
+{
     auto selected = water_choice( who, target, tool, tank, "fill" );
     selected.water->destination.emplace();
     selected.water->destination->kind = LD_ITEM;
@@ -952,8 +954,8 @@ inline {
 }
 
 inline vehicle_control_selection heating_choice( Character &who, vehicle &target,
-inline         const item_location &food, const std::string &tool = "hotplate" )
-inline {
+         const item_location &food, const std::string &tool = "hotplate" )
+{
     REQUIRE( who.wear_item( item( itype_id( "backpack" ) ), false ).has_value() );
     const int part = install_test_appliance( who, target, "veh_tools_kitchen" );
     auto &tools = target.get_tools( target.part( part ) );
@@ -976,8 +978,8 @@ inline {
 }
 
 inline std::pair<std::string, std::string> finish_vehicle_heating( reload_fixture &fixture,
-inline         Character &who )
-inline {
+         Character &who )
+{
     REQUIRE( is_vehicle_heating( who.mind().activity ) );
     for( int turn = 0; who.mind().activity.moves_left > 100 && turn < 2000; ++turn ) {
         who.set_moves( 100 );
@@ -994,7 +996,7 @@ inline {
 }
 
 inline item_location repair_fixture_target( Character &who )
-inline {
+{
     REQUIRE( who.wear_item( item( itype_id( "backpack" ) ), false ).has_value() );
     set_time_to_day();
     REQUIRE( who.fine_detail_vision_mod() <= 1 );
@@ -1011,7 +1013,7 @@ inline {
 }
 
 inline item_location repair_fixture_tool( Character &who )
-inline {
+{
     item tool( itype_id( "test_owned_repair_tool" ) );
     tool.ammo_set( itype_id( "battery" ), 1000 );
     const item_location result = who.i_add( tool );
@@ -1022,8 +1024,8 @@ inline {
 }
 
 inline std::string repair_start_request( reload_fixture &fixture, Character &who,
-inline                                   const item_location &tool )
-inline {
+                                   const item_location &tool )
+{
     return fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", "item_use" );
         out.member( "source", capture_item_source( who, tool ) );
@@ -1034,7 +1036,7 @@ inline {
 }
 
 inline repair_activity_choice repair_choice( Character &who, const item_location &target )
-inline {
+{
     repair_activity_choice result;
     result.target = capture_item_source( who, target );
     result.repeat = static_cast<int>( repair_repeat::ONCE );
@@ -1043,15 +1045,15 @@ inline {
 }
 
 inline std::string repair_choose_request( reload_fixture &fixture, Character &who,
-inline                                    const repair_activity_choice &choice )
-inline {
+                                    const repair_activity_choice &choice )
+{
     return fixture.request( who, "choose", [&]( JsonOut & out ) {
         out.member( "repair_choice", choice );
     } );
 }
 
 inline repair_activity_actor &repair_actor( Character &who )
-inline {
+{
     auto *actor = dynamic_cast<repair_activity_actor *>( who.mind().activity.actor.get() );
     REQUIRE( who.mind().activity );
     REQUIRE( actor );
@@ -1059,8 +1061,8 @@ inline {
 }
 
 inline vehicle_control_selection mounted_repair_choice( Character &who, vehicle &target,
-inline         const itype_id &type = itype_id( "test_owned_repair_tool" ) )
-inline {
+         const itype_id &type = itype_id( "test_owned_repair_tool" ) )
+{
     const int part = install_test_appliance( who, target, "veh_tools_workshop" );
     auto &tools = target.get_tools( target.part( part ) );
     tools.emplace_back( type, calendar::turn, -1, &g->runtime() );
@@ -1080,7 +1082,7 @@ inline {
 }
 
 inline item empty_station_tool()
-inline {
+{
     item tool( itype_id( "welder" ), calendar::turn, -1, &g->runtime() );
     ccb::domains::items::clear_items( tool );
     tool.set_damage( itype::damage_scale );
@@ -1091,7 +1093,7 @@ inline {
 }
 
 inline vehicle_control_selection station_choice( Character &who, vehicle &target, int part )
-inline {
+{
     auto choice = control_choice( who, target, "toolstation" );
     choice.position = target.abs_part_pos( target.part( part ) );
     choice.toolstation.emplace();
@@ -1100,7 +1102,7 @@ inline {
 }
 
 inline vehicle_control_selection instant_tool_choice( Character &who, vehicle &target, int part )
-inline {
+{
     auto choice = control_choice( who, target, "tool_use" );
     choice.position = target.abs_part_pos( target.part( part ) );
     const auto options = vehicle_tool_use_options( target, choice.position );
@@ -1111,7 +1113,7 @@ inline {
 }
 
 inline item_location portable_saw( Character &who )
-inline {
+{
     item saw( itype_id( "reciprocating_saw" ) );
     item battery( itype_id( "heavy_battery_cell" ) );
     battery.ammo_set( itype_id( "battery" ), 100 );
@@ -1122,7 +1124,7 @@ inline {
 }
 
 inline std::string saw_request( reload_fixture &fixture, Character &who, const tripoint_abs_ms &target )
-inline {
+{
     return fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", "item_use" );
         out.member( "source", capture_item_source( who, who.get_wielded_item() ) );
@@ -1133,8 +1135,8 @@ inline {
 }
 
 inline vehicle_control_selection mounted_saw_choice( Character &who, vehicle &car,
-inline         const std::string &type = "reciprocating_saw" )
-inline {
+         const std::string &type = "reciprocating_saw" )
+{
     const int part = install_test_appliance( who, car, "veh_tools_workshop" );
     car.get_tools( car.part( part ) ).emplace_back(
         itype_id( type ), calendar::turn, -1, &g->runtime() );
@@ -1233,7 +1235,7 @@ struct owned_harness_fixture : vehicle_control_fixture {
 };
 
 inline spell &prepare_owned_test_spell( Character &who, const spell_id &id )
-inline {
+{
     if( &who != &get_avatar() && who.pos_abs() == get_avatar().pos_abs() ) {
         get_avatar().setpos( get_map(), who.pos_bub() + tripoint( 5, 0, 0 ) );
     }
@@ -1249,7 +1251,7 @@ inline {
 }
 
 inline void finish_owned_casting_time( reload_fixture &fixture, Character &who )
-inline {
+{
     REQUIRE( who.mind().activity.id() == activity_id( "ACT_SPELLCASTING" ) );
     who.set_moves( std::max( 100, who.mind().activity.moves_left + 100 ) );
     fixture.run( who, fixture.request( who, "step" ) );
@@ -1260,7 +1262,7 @@ inline {
 }
 
 inline item_location equip_cutting_tool( Character &who, bool torch )
-inline {
+{
     if( torch ) {
         REQUIRE( who.wear_item( item( itype_id( "test_goggles_welding" ) ), false ) );
     }
@@ -1274,8 +1276,8 @@ inline {
 }
 
 inline std::string cutting_request( reload_fixture &fixture, Character &who,
-inline                              const item_location &tool, bool torch, const tripoint_abs_ms &target )
-inline {
+                              const item_location &tool, bool torch, const tripoint_abs_ms &target )
+{
     return fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", "item_use" );
         out.member( "source", capture_item_source( who, tool ) );
@@ -1287,7 +1289,7 @@ inline {
 
 // Count native framework scans without relying on timings or test-only engine hooks.
 class counted_zone_scan : public multi_mop_activity_actor
-inline {
+{
     public:
         std::shared_ptr<int> scans = std::make_shared<int>( 0 );
         std::unordered_set<tripoint_abs_ms> multi_activity_locations( Character & ) override {
@@ -1300,8 +1302,8 @@ inline {
 };
 
 inline std::string fire_request( reload_fixture &fixture, Character &who, const item_location &tool,
-inline                           const tripoint_bub_ms &target, const item_location &tinder = item_location() )
-inline {
+                           const tripoint_bub_ms &target, const item_location &tinder = item_location() )
+{
     return fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", "item_use" );
         out.member( "source", capture_item_source( who, tool ) );
@@ -1317,8 +1319,8 @@ inline {
 }
 
 inline std::string salvage_request( reload_fixture &fixture, Character &who, const item_location &tool,
-inline                              const salvage_selection &selection )
-inline {
+                              const salvage_selection &selection )
+{
     return fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", "item_use" );
         out.member( "source", capture_item_source( who, tool ) );
@@ -1330,8 +1332,8 @@ inline {
 }
 
 inline int salvage_count( Character *who, map &here, const tripoint_bub_ms &position,
-inline                    const itype_id &type )
-inline {
+                    const itype_id &type )
+{
     int count = 0;
     if( who ) {
         who->visit_items( [&]( item * it, item * ) {
@@ -1367,7 +1369,7 @@ struct powered_salvage_tool {
 };
 
 inline salvage_selection select_salvage( Character &who, const item_location &target )
-inline {
+{
     salvage_selection selection;
     selection.target = capture_item_source( who, target );
     selection.type = target->typeId();
@@ -1375,8 +1377,8 @@ inline {
 }
 
 inline std::string salvage_batch_request( reload_fixture &fixture, Character &who,
-inline                                    const item_location &tool, const std::vector<salvage_selection> &targets )
-inline {
+                                    const item_location &tool, const std::vector<salvage_selection> &targets )
+{
     return fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", "item_use" );
         out.member( "source", capture_item_source( who, tool ) );
@@ -1388,8 +1390,8 @@ inline {
 }
 
 inline butchery_selection select_butchery( Character &who, const item_location &corpse,
-inline                                     butcher_type action = butcher_type::DISMEMBER )
-inline {
+                                     butcher_type action = butcher_type::DISMEMBER )
+{
     butchery_selection selection;
     selection.corpse = capture_item_source( who, corpse );
     selection.type = ccb::domains::items::get_mtype( *(corpse) )->id;
@@ -1398,8 +1400,8 @@ inline {
 }
 
 inline std::string butchery_request( reload_fixture &fixture, Character &who,
-inline                               const std::vector<butchery_selection> &corpses )
-inline {
+                               const std::vector<butchery_selection> &corpses )
+{
     return fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", "butcher" );
         out.member( "corpses", corpses );
@@ -1407,8 +1409,8 @@ inline {
 }
 
 inline std::string disassembly_request( reload_fixture &fixture, Character &who,
-inline                                  const std::vector<disassembly_selection> &selected, bool recursive = false )
-inline {
+                                  const std::vector<disassembly_selection> &selected, bool recursive = false )
+{
     return fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", "disassemble" );
         out.member( "disassembly", selected );
@@ -1417,15 +1419,15 @@ inline {
 }
 
 inline item_location disassembly_original( Character &who )
-inline {
+{
     map &here = get_map();
     return item_location( map_cursor( get_map(), who.pos_abs() ),
                           &here.add_item( who.pos_bub(), item( itype_id( "test_rag_bundle" ) ) ) );
 }
 
 inline item_location prepare_disassembly_work( reload_fixture &fixture, Character &who,
-inline                                         const item_location &original )
-inline {
+                                         const item_location &original )
+{
     fixture.run( who, disassembly_request( fixture, who, { capture_disassembly( who, original, 1 ) } ) );
     REQUIRE( who.mind().activity );
     disassembly_preparation choice;
@@ -1443,15 +1445,15 @@ inline {
 }
 
 inline item_location chopping_tool( Character &who )
-inline {
+{
     who.set_wielded_item( item( itype_id( "ax" ) ) );
     who.set_moves( 1000 );
     return who.get_wielded_item();
 }
 
 inline std::string chopping_request( reload_fixture &fixture, Character &who,
-inline                               const item_location &tool, bool tree, const tripoint_bub_ms &position )
-inline {
+                               const item_location &tool, bool tree, const tripoint_bub_ms &position )
+{
     return fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", "item_use" );
         out.member( "source", capture_item_source( who, tool ) );
@@ -1462,8 +1464,8 @@ inline {
 }
 
 inline std::string plank_request( reload_fixture &fixture, Character &who, const item_location &tool,
-inline                            const lumber_selection &selection )
-inline {
+                            const lumber_selection &selection )
+{
     return fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", "item_use" );
         out.member( "source", capture_item_source( who, tool ) );
@@ -1475,14 +1477,14 @@ inline {
 }
 
 inline item_location plank_log( Character &who )
-inline {
+{
     item &log = get_map().add_item_or_charges( who.pos_bub(), item( itype_id( "log" ) ) );
     return item_location( map_cursor( get_map(), who.pos_abs() ), &log );
 }
 
 inline std::string smash_request( reload_fixture &fixture, Character &who,
-inline                            const tripoint_abs_ms &origin, const tripoint_abs_ms &target )
-inline {
+                            const tripoint_abs_ms &origin, const tripoint_abs_ms &target )
+{
     map &here = get_map();
     const tripoint_bub_ms position = here.get_bub( target );
     return fixture.request( who, "start", [&]( JsonOut & out ) {
@@ -1497,8 +1499,8 @@ inline {
 }
 
 inline std::string vehicle_work_request( reload_fixture &fixture, Character &who,
-inline                                   const vehicle_work_selection &selection )
-inline {
+                                   const vehicle_work_selection &selection )
+{
     return fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", "vehicle_work" );
         out.member( "work", selection );
@@ -1507,8 +1509,8 @@ inline {
 }
 
 inline vehicle *make_unconnected_appliance( Character &who, map &here, const tripoint_bub_ms &pos,
-inline                                      bool wiring = false )
-inline {
+                                      bool wiring = false )
+{
     vehicle *veh = here.add_vehicle( vproto_id( "none" ), pos, 0_degrees, 0,
                                      veh_spawn_status::UNDAMAGED );
     REQUIRE( veh );
@@ -1523,14 +1525,14 @@ inline {
 }
 
 inline vehicle_cable_endpoint cable_part_endpoint( const vehicle &veh )
-inline {
+{
     return { veh.abs_part_pos( 0 ), veh.uid().get_value(),
              veh.part( 0 ).get_base().uid().get_value(), veh.get_owner() };
 }
 
 inline std::string cable_use_request( reload_fixture &fixture, Character &who, const itype_id &cord,
-inline                                const item_source &source, const cable_link_selection &choice )
-inline {
+                                const item_source &source, const cable_link_selection &choice )
+{
     return fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", "item_use" );
         out.member( "source", source );

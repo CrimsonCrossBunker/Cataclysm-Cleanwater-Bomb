@@ -802,21 +802,21 @@ TEST_CASE( "ascii_map_memory_survives_simulation_and_decoration_updates",
         // An immediate screenshot or route frame can draw before map-memory maintenance.
         memorize_ascii();
         REQUIRE( ccb::domains::character::get_memorized_tile( you, abs_p ).symbol == grass_symbol );
-        REQUIRE_FALSE( here.memory_cache_ter_is_dirty( p ) );
-        REQUIRE( here.memory_cache_dec_is_dirty( p ) );
+        REQUIRE_FALSE( ccb::domains::maps::memory_cache_ter_is_dirty( here, p ) );
+        REQUIRE( ccb::domains::maps::memory_cache_dec_is_dirty( here, p ) );
 
         INFO( "after first draw: symbol=" << static_cast<int>( ccb::domains::character::get_memorized_tile( you, abs_p ).symbol )
-              << " ter_dirty=" << here.memory_cache_ter_is_dirty( p )
-              << " dec_dirty=" << here.memory_cache_dec_is_dirty( p ) );
-        here.update_map_memory( you );
+              << " ter_dirty=" << ccb::domains::maps::memory_cache_ter_is_dirty( here, p )
+              << " dec_dirty=" << ccb::domains::maps::memory_cache_dec_is_dirty( here, p ) );
+        ccb::domains::maps::update_map_memory( here, you );
         INFO( "after simulation: symbol=" << static_cast<int>( ccb::domains::character::get_memorized_tile( you, abs_p ).symbol )
-              << " ter_dirty=" << here.memory_cache_ter_is_dirty( p )
-              << " dec_dirty=" << here.memory_cache_dec_is_dirty( p ) );
+              << " ter_dirty=" << ccb::domains::maps::memory_cache_ter_is_dirty( here, p )
+              << " dec_dirty=" << ccb::domains::maps::memory_cache_dec_is_dirty( here, p ) );
         check_grass_memory();
         memorize_ascii();
         INFO( "after second draw: symbol=" << static_cast<int>( ccb::domains::character::get_memorized_tile( you, abs_p ).symbol )
-              << " ter_dirty=" << here.memory_cache_ter_is_dirty( p )
-              << " dec_dirty=" << here.memory_cache_dec_is_dirty( p ) );
+              << " ter_dirty=" << ccb::domains::maps::memory_cache_ter_is_dirty( here, p )
+              << " dec_dirty=" << ccb::domains::maps::memory_cache_dec_is_dirty( here, p ) );
         check_grass_memory();
     }
 #endif

@@ -3,6 +3,7 @@
 #include "activities/player_activity.h"
 #include "domains/character/bodypart.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 #include "domains/character/character_id.h"
 #include "domains/creatures/monster_uid.h"
 #include "domains/creatures/pet_slot.h"
@@ -39,6 +40,7 @@
 #include "domains/map/map.h"
 #include "domains/map/map_helpers.h"
 #include "domains/npc/npc.h"
+#include "game.h"
 #include "item.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "map_helpers_tests.h"
@@ -178,7 +180,7 @@ TEST_CASE( "horse_marker_observation_preserves_the_tamers_identity",
     clear_creatures();
     avatar &observer = get_avatar();
     npc owner;
-    owner.setID( character_id( 700201 ) );
+    ccb::domains::character::setID( owner, character_id( 700201 ) );
     REQUIRE( owner.getID() != observer.getID() );
     restore_on_out_of_scope restore_markers( overmap_buffer.global_state.tracked_pets );
     overmap_buffer.global_state.tracked_pets.clear();
@@ -209,6 +211,8 @@ TEST_CASE( "same_named_horses_keep_separate_overmap_markers", "[monster][overmap
     overmap_buffer.global_state.tracked_pets.clear();
     monster first( mon_horse );
     monster second( mon_horse );
+    first.bind_world( &g->runtime() );
+    second.bind_world( &g->runtime() );
     first.friendly = -1;
     second.friendly = -1;
     first.unique_name = "Comet";
@@ -328,6 +332,7 @@ TEST_CASE( "animal_cargo_activity_moves_one_item_per_turn_and_can_be_cancelled",
     CHECK( horse.get_pet_storage()->all_items_top( pocket_type::CONTAINER ).size() == 1 );
 
     JsonValue data = json_loader::from_string( saved.str() );
+    data.bind_world( &g->runtime() );
     const std::unique_ptr<activity_actor> restored =
         pet_inventory_ui::transfer_activity_actor::deserialize( data );
     REQUIRE( restored );
@@ -400,6 +405,7 @@ TEST_CASE( "animal_cargo_resume_rechecks_reach_after_partial_completion",
     rider.cancel_activity();
     horse.setpos( rider.pos_abs() + tripoint::below );
     JsonValue data = json_loader::from_string( saved.str() );
+    data.bind_world( &g->runtime() );
     const std::unique_ptr<activity_actor> restored =
         pet_inventory_ui::transfer_activity_actor::deserialize( data );
     REQUIRE( restored );

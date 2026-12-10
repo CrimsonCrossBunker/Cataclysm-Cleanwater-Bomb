@@ -278,7 +278,7 @@ TEST_CASE( "atlas_highways_reserve_multiple_overmap_columns", "[north_america][w
                 ++width;
             }
         }
-        CHECK( width == lanes / 2 );
+        CHECK( static_cast<unsigned int>( width ) == lanes / 2 );
     }
 }
 

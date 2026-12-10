@@ -34,11 +34,13 @@
 #include "activities/activity_actor_definitions.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_utility.h"
+#include "domains/npc/faction.h"
 #include "domains/systems/filesystem.h"
 #include "domains/npc/npc.h"
 #include "domains/systems/overmapbuffer.h"
 #include "domains/systems/path_info.h"
 #include "domains/character/player_control.h"
+#include "domains/character/player_session_state.h"
 #include "player_helpers.h"
 #include "domains/vehicles/vehicle.h"
 #include "domains/vehicles/vpart_position.h"
@@ -1008,6 +1010,11 @@ TEST_CASE( "mp_world_reset_clears_bindings_before_character_ids_are_reused",
         // also discards the old overmaps. Do not reload test NPCs retaining
         // pointers to factions from that closed world in the next test.
         clear_overmaps();
+        g->sim_world().faction_manager_ptr->create_if_needed();
+        ccb::domains::character::setID( get_avatar(), g->assign_npc_id(), true );
+        clear_avatar();
+        ccb::domains::character::ensure_player_id( get_avatar() );
+        g->bind_local_player_control();
     } );
     const restore_on_out_of_scope restore_rng( rng_get_engine() );
     clear_map_without_vision();
@@ -1121,6 +1128,11 @@ TEST_CASE( "mp_deferred_host_intent_survives_setup_but_not_world_exit",
     const restore_on_out_of_scope restore_rng( rng_get_engine() );
     const on_out_of_scope cleanup( []() {
         cata_mp::mp_on_world_exit();
+        g->sim_world().faction_manager_ptr->create_if_needed();
+        ccb::domains::character::setID( get_avatar(), g->assign_npc_id(), true );
+        clear_avatar();
+        ccb::domains::character::ensure_player_id( get_avatar() );
+        g->bind_local_player_control();
     } );
     REQUIRE( cata_mp::mp_request_host_session( 0, "", "test" ) );
     g->reset_game_state();

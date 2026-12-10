@@ -17,6 +17,7 @@
 #include "domains/game/world_ops.h"
 #include "domains/systems/enums.h"
 #include "domains/map/map_scale_constants.h"
+#include "domains/map/map_destruction_ops.h"
 #include "domains/map/mapdata.h"
 #include "domains/systems/messages.h"
 #include "domains/map/point.h"
@@ -111,7 +112,9 @@ static bool tile_blocks_vehicle( const map &here, const tripoint_bub_ms &pos,
     // Bashable non-flat terrain/furniture causes collision (bushes, open
     // windows, fences). NOCOLLIDE excluded (e.g. railroad tracks).
     if( here.is_bashable_ter_furn( pos, false ) &&
-        !here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_NOCOLLIDE, pos ) ) {
+        !here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_NOCOLLIDE, pos ) &&
+        !( here.has_flag_ter( ter_furn_flag::TFLAG_RAIL, pos ) &&
+           !ccb::domains::maps::is_bashable_furn( here, pos ) ) ) {
         return true;
     }
 

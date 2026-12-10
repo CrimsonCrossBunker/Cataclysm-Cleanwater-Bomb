@@ -390,6 +390,9 @@ void npc::load( const JsonObject &data )
         platform_identity_generation_ = loaded_platform_identity_generation;
         reserve_platform_npc_identity_generation( platform_identity_generation_ );
     }
+    if( data.world() == nullptr && world() != nullptr ) {
+        data.bind_world( world() );
+    }
     data.read( "may_activity_occupancy_after_end_items_loc",
                inventory_.may_activity_occupancy_after_end_items_loc );
 }

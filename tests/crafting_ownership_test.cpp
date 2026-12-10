@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "legacy_frontends/avatar.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "domains/systems/calendar.h"
 #include "cata_catch.h"
 #include "domains/systems/cata_utility.h"

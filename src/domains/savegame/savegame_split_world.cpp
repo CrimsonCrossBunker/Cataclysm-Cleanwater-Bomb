@@ -287,8 +287,7 @@ static void unserialize_weather( weather_manager &weather, const JsonObject &w )
     w.read( "lightning", weather.lightning_active );
     w.read( "weather_id", weather.weather_id );
     w.read( "next_weather", weather.nextweather );
-    float read_temperature;
-    w.read( "temperature", read_temperature );
+    const float read_temperature = w.get_float( "temperature" );
     weather.temperature = units::from_fahrenheit( read_temperature );
     w.read( "winddirection", weather.winddirection );
     w.read( "windspeed", weather.windspeed );

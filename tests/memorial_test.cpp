@@ -20,6 +20,7 @@
 #include "domains/systems/filesystem.h"
 #include "game.h"
 #include "legacy_frontends/legacy_world_globals.h"
+#include "domains/map/map_helpers.h"
 #include "map_helpers_tests.h"
 #include "domains/systems/memorial_logger.h"
 #include "domains/creatures/monster.h"
@@ -99,6 +100,7 @@ TEST_CASE( "memorials", "[memorial]" )
 {
     memorial_logger &m = get_memorial();
     m.clear();
+    clear_map_without_vision();
     clear_avatar();
     get_stats().clear();
     get_achievements().clear();

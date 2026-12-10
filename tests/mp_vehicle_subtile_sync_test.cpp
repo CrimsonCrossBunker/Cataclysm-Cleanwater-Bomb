@@ -7,7 +7,9 @@
 
 #include "avatar.h"
 #include "domains/character/character.h"
-#include "domains/game/game.h"
+#include "domains/character/player_control.h"
+#include "domains/character/player_session_state.h"
+#include "legacy_frontends/game.h"
 #include "domains/map/map.h"
 #include "domains/map/map_helpers.h"
 #include "domains/systems/cata_scope_helpers.h"
@@ -24,7 +26,9 @@
 #include "domains/vehicles/vpart_range.h"
 #include "item.h"
 #include "legacy_frontends/legacy_world_globals.h"
+#include "map_helpers_tests.h"
 #include "mp_test_helpers.h"
+#include "domains/npc/npc.h"
 #include "player_helpers.h"
 #include "session/multiplayer/mp_gamestate.h"
 #include "session/multiplayer/mp_world_session.h"
@@ -48,6 +52,20 @@ vehicle &spawn_subtile_test_vehicle( map &here, const tripoint_bub_ms &pos )
     veh->grid_scale = 8;
     veh->ensure_uid();
     return *veh;
+}
+
+cata_mp::remote_player_session &bind_subtile_test_peer( cata_mp::world_session &session )
+{
+    const cata_mp::player_id pid( std::string( 32, '7' ) );
+    cata_mp::remote_player_session &peer = make_test_remote( session );
+    peer.credentials.id = pid;
+    npc &actor = spawn_npc( { 58, 60 }, "test_talker" );
+    actor.set_value( "mp_proxy", std::string( "1" ) );
+    actor.set_value( "mp_player_id", pid.str() );
+    peer.actor.bind_player( actor, pid, g->npc_lifetimes(),
+                            g->player_controls().claim( pid, actor ) );
+    peer.connected = true;
+    return peer;
 }
 
 } // namespace
@@ -75,11 +93,14 @@ TEST_CASE( "mp_subtile_cargo_sync_preserves_distinct_compartments_on_same_tile",
            "[multiplayer][vehicles][subtile][cargo]" )
 {
     clear_avatar();
+    ccb::domains::character::ensure_player_id( get_avatar() );
     clear_map_without_vision();
     auto &session = g->multiplayer_session();
     session.reset();
     const on_out_of_scope cleanup( [&]() {
         session.reset();
+        clear_npcs();
+        clear_vehicles();
         clear_map_without_vision();
         clear_avatar();
     } );
@@ -99,16 +120,15 @@ TEST_CASE( "mp_subtile_cargo_sync_preserves_distinct_compartments_on_same_tile",
     ccb::domains::vehicles::topology::precalc_mounts( veh, 0, veh.face.dir(), point_rel_ms::zero );
     veh.rebuild_world_tile_parts();
 
-    const tripoint_abs_ms abs_a = here.get_abs( veh.part_pos_bub( here, cargo_a ) );
-    const tripoint_abs_ms abs_b = here.get_abs( veh.part_pos_bub( here, cargo_b ) );
+    const tripoint_abs_ms abs_a = here.get_abs( veh.bub_part_pos( here, cargo_a ) );
+    const tripoint_abs_ms abs_b = here.get_abs( veh.bub_part_pos( here, cargo_b ) );
     REQUIRE( abs_a == abs_b );
 
     REQUIRE( veh.add_item( here, veh.part( cargo_a ), item( itype_id( "chocolate" ) ) ).has_value() );
     REQUIRE( veh.add_item( here, veh.part( cargo_b ), item( itype_id( "screwdriver" ) ) ).has_value() );
 
-    session.admission = cata_mp::host_admission::create();
-    cata_mp::remote_player_session &peer = make_test_remote( session );
-    peer.connected = true;
+    session.host_mode = true;
+    cata_mp::remote_player_session &peer = bind_subtile_test_peer( session );
 
     const std::string initial_payload = cata_mp::serialize_remote_player_state( peer );
     CHECK( peer.replication.host_veh_cargo_baseline.size() == 2 );
@@ -163,11 +183,14 @@ TEST_CASE( "mp_vehicle_lock_and_part_lock_round_trip",
            "[multiplayer][vehicles][locks]" )
 {
     clear_avatar();
+    ccb::domains::character::ensure_player_id( get_avatar() );
     clear_map_without_vision();
     auto &session = g->multiplayer_session();
     session.reset();
     const on_out_of_scope cleanup( [&]() {
         session.reset();
+        clear_npcs();
+        clear_vehicles();
         clear_map_without_vision();
         clear_avatar();
     } );
@@ -186,9 +209,8 @@ TEST_CASE( "mp_vehicle_lock_and_part_lock_round_trip",
     veh.is_locked = true;
     veh.part( door_idx ).locked = true;
 
-    session.admission = cata_mp::host_admission::create();
-    cata_mp::remote_player_session &peer = make_test_remote( session );
-    peer.connected = true;
+    session.host_mode = true;
+    cata_mp::remote_player_session &peer = bind_subtile_test_peer( session );
 
     const std::string initial_payload = cata_mp::serialize_remote_player_state( peer );
     veh.is_locked = false;

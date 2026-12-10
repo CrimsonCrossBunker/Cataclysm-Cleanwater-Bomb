@@ -11,7 +11,7 @@
 #include "activities/fill_liquid_activity.h"
 #include "activities/repair_item_activity.h"
 #include "activities/travel_activity.h"
-#include "avatar.h"
+#include "legacy_frontends/avatar.h"
 #include "domains/camp/basecamp.h"
 #include "domains/systems/calendar.h"
 #include "cata_catch.h"
@@ -52,6 +52,7 @@
 #include "activities/player_activity.h"
 #include "domains/character/player_control.h"
 #include "player_helpers.h"
+#include "domains/worldgen/plant_climate.h"
 #include "domains/items/pocket_type.h"
 #include "domains/map/point.h"
 #include "activities/repair_activity.h"
@@ -93,6 +94,16 @@ struct isolated_save_world {
     WORLD *world = nullptr;
 
     time_point old_turn = calendar::turn;
+    bool old_eternal_season = calendar::eternal_season( &g->runtime() );
+    time_duration old_season_length = calendar::season_length( &g->runtime() );
+    time_point old_start_of_cataclysm = calendar::start_of_cataclysm_for( &g->runtime() );
+    time_point old_start_of_game = calendar::start_of_game_for( &g->runtime() );
+    season_type old_initial_season = calendar::initial_season_for( &g->runtime() );
+    unsigned int old_seed = g->get_seed();
+    bool old_north_america = g->sim_world().north_america_world;
+    std::optional<point_abs_ms> old_climate_origin = get_weather().climate_origin;
+    std::optional<units::temperature> old_forced_temp = get_weather().forced_temperature;
+    overmap_global_state old_overmap_state = overmap_buffer.global_state;
     restore_on_out_of_scope<time_point> restore_turn{ calendar::turn };
     restore_on_out_of_scope<cata_default_random_engine> restore_rng{ rng_get_engine() };
     restore_on_out_of_scope<quit_status> restore_quit{ g->sim_world().uquit };
@@ -164,19 +175,42 @@ struct isolated_save_world {
         world_generator->last_character_name = old_last_character;
 
         calendar::turn = old_turn;
+        g->reset_game_state();
+        calendar::set_eternal_season( g->runtime(), old_eternal_season );
+        calendar::set_season_length( g->runtime(), to_days<int>( old_season_length ) );
+        calendar::set_start_of_cataclysm( g->runtime(), old_start_of_cataclysm );
+        calendar::set_start_of_game( g->runtime(), old_start_of_game );
+        calendar::set_initial_season( g->runtime(), old_initial_season );
+        g->set_seed( old_seed );
+        g->sim_world().north_america_world = old_north_america;
         overmap_buffer.clear();
         MAPBUFFER.clear();
+        overmap_buffer.global_state = old_overmap_state;
+        overmap_buffer.init_region_layout();
         get_map() = map();
+        get_map().bind_world( &g->runtime() );
         overmap_special_batch empty_specials( point_abs_om{} );
         overmap_buffer.create_custom_overmap( point_abs_om{}, empty_specials );
         map &restored_map = get_map();
-        restored_map.load( tripoint_abs_sm( restored_map.get_abs_sub() ), false );
+        restored_map.load( tripoint_abs_sm::zero, false );
+        g->sim_world().faction_manager_ptr->create_if_needed();
+        get_avatar() = avatar();
+        get_avatar().bind_world( &g->runtime() );
+        ccb::legacy_frontends::create_avatar( get_avatar(), character_type::NOW );
+        ccb::domains::character::setID( get_avatar(), g->assign_npc_id(), false );
         clear_avatar();
+        ccb::domains::character::ensure_player_id( get_avatar() );
+        g->bind_local_player_control();
         clear_map_without_vision();
         g->reset_light_level();
+        get_weather().climate_origin = old_climate_origin;
+        get_weather().forced_temperature = old_forced_temp;
         get_weather().weather_id = WEATHER_CLEAR;
         get_weather().weather_override = WEATHER_NULL;
+        get_weather().clear_temp_cache();
+        get_weather().update_solar_location();
         get_weather().update_weather();
+        clear_plant_climate_cache( &g->runtime() );
         ccb::domains::maps::build_map_cache( get_map(), 0, false );
         ccb::domains::character::recalc_sight_limits( get_avatar() );
         clear_npcs();

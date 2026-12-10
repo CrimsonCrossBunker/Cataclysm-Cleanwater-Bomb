@@ -16,6 +16,7 @@
 #include "domains/systems/units.h"
 #include "domains/vehicles/veh_type.h"
 #include "domains/vehicles/vehicle.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
 
 #include <algorithm>
 #include <functional>
@@ -30,6 +31,7 @@
 #include "domains/map/map.h"
 #include "domains/map/map_helpers.h"
 #include "item.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "legacy_frontends/input/input_context.h"
 #include "player_helpers.h"
 
@@ -89,8 +91,10 @@ static void add_rig( map &here, const tripoint_bub_ms &pos, bool appliance )
     vehicle *veh = here.add_vehicle( vehicle_prototype_none, pos, 0_degrees, 0,
                                      veh_spawn_status::UNDAMAGED );
     REQUIRE( veh != nullptr );
-    REQUIRE( veh->install_part( here, point_rel_ms::zero, vpart_frame ) != -1 );
-    REQUIRE( veh->install_part( here, point_rel_ms::zero, vpart_test_vp_reserve_qual ) != -1 );
+    REQUIRE( ccb::domains::vehicles::topology::install_part( *veh, here, point_rel_ms::zero,
+             vpart_frame ) != -1 );
+    REQUIRE( ccb::domains::vehicles::topology::install_part( *veh, here, point_rel_ms::zero,
+             vpart_test_vp_reserve_qual ) != -1 );
     if( appliance ) {
         veh->add_tag( "APPLIANCE" );
     }

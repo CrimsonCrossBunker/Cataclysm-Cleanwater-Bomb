@@ -7,6 +7,7 @@
 
 #include "avatar.h"
 #include "cata_catch.h"
+#include "domains/character/char_movement_ops.h"
 #include "domains/character/player_session_state.h"
 #include "domains/systems/cata_path.h"
 #include "domains/systems/cata_scope_helpers.h"
@@ -20,6 +21,7 @@
 #include "legacy_frontends/legacy_world_globals.h"
 #include "domains/map/map.h"
 #include "domains/map/map_helpers.h"
+#include "domains/map/map_vision_ops.h"
 #include "map_helpers_tests.h"
 #include "domains/map/map_memory.h"
 #include "domains/systems/options.h"
@@ -69,7 +71,7 @@ TEST_CASE( "complete_renderer_consumes_values_across_projection_and_resource_lif
         const tripoint_bub_ms center( 50, 50, 0 );
         you.setpos( here, center );
         set_time_to_day();
-        you.recalc_sight_limits();
+        ccb::domains::character::recalc_sight_limits( you );
         software_render_fixture fixture;
         REQUIRE( fixture.available() );
         REQUIRE( renderer_recovery_test_support::install_character_preview_targets() );
@@ -88,7 +90,7 @@ TEST_CASE( "complete_renderer_consumes_values_across_projection_and_resource_lif
         tilecontext->set_draw_scale( 16 );
         REQUIRE( tilecontext->is_isometric() == iso );
         here.invalidate_map_cache( 0 );
-        here.build_map_cache( 0, true );
+        ccb::domains::maps::build_map_cache( here, 0, true );
         here.invalidate_visibility_cache();
         here.update_visibility_cache( 0 );
         const auto plain = draw_boundary_pixels( center );
@@ -143,7 +145,7 @@ TEST_CASE( "complete_renderer_consumes_values_across_projection_and_resource_lif
         const tripoint_abs_ms absolute = here.get_abs( hidden );
         here.ter_set( hidden, ter_id( "t_floor" ) );
         here.invalidate_map_cache( 0 );
-        here.build_map_cache( 0, true );
+        ccb::domains::maps::build_map_cache( here, 0, true );
         here.invalidate_visibility_cache();
         here.update_visibility_cache( 0 );
         REQUIRE_FALSE( you.sees( here, hidden ) );
@@ -228,7 +230,7 @@ TEST_CASE( "renderer_mixed_cache_keeps_worker_indices_and_preview_counts",
     const tripoint_bub_ms center( 50, 50, 0 );
     you.setpos( here, center );
     set_time_to_day();
-    you.recalc_sight_limits();
+    ccb::domains::character::recalc_sight_limits( you );
     software_render_fixture fixture;
     REQUIRE( fixture.available() );
     on_out_of_scope release_context( [] { tilecontext.reset(); } );
@@ -239,7 +241,7 @@ TEST_CASE( "renderer_mixed_cache_keeps_worker_indices_and_preview_counts",
     const std::string id = "boundary_worker_indices";
     TILESETS[id] = cata_path( cata_path::root_path::base, "tests/data/render-boundary/ortho" );
     here.invalidate_map_cache( 0 );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here, 0, true );
     here.invalidate_visibility_cache();
     here.update_visibility_cache( 0 );
     std::array<std::uint32_t, 4096> serial{};

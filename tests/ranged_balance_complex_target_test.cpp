@@ -290,7 +290,7 @@ TEST_CASE( "Default_anatomy_body_part_hit_chances", "[targeting_graph][anatomy][
     // But it does make this test a little slow (few seconds)
     const int total_hits = 1000000;
     for( int i = 0; i < total_hits; ++i ) {
-        auto it = hits.emplace( tested->select_body_part_projectile_attack( 0, 1, rng_float( 0, 1 ) ),
+        auto it = hits.emplace( tested->select_body_part_projectile_attack( 0, 1, rng_float( 0.0, 1.0 ) ),
                                 0.f ).first;
         ++it->second;
     }

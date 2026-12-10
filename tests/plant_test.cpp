@@ -249,7 +249,7 @@ TEST_CASE( "plant_lifecycle_eocs", "[plant][lua_platform]" )
 
     SECTION( "on_plant fires when seed is planted" ) {
         here.ter_set( plot, ter_t_dirtmound );
-        u.i_add( item( itype_test_seed_eoc ) );
+        u.i_add( item( itype_test_seed_eoc, calendar::turn ) );
 
         iexamine::plant_seed( u, plot, itype_test_seed_eoc );
         process_activity( u );
@@ -259,7 +259,7 @@ TEST_CASE( "plant_lifecycle_eocs", "[plant][lua_platform]" )
 
     SECTION( "on_grow and on_mature fire as plant advances stages" ) {
         // Manually set up a test plant to exercise furniture-level EOC hooks.
-        here.add_item( plot, item( itype_test_seed_eoc ) );
+        here.add_item( plot, item( itype_test_seed_eoc, calendar::turn ) );
         here.furn_set( plot, furn_test_f_plant_seed );
 
         calendar::turn += 1_hours;
@@ -276,7 +276,7 @@ TEST_CASE( "plant_lifecycle_eocs", "[plant][lua_platform]" )
     }
 
     SECTION( "on_harvest fires and reports plant_count" ) {
-        here.add_item( plot, item( itype_test_seed_eoc ) );
+        here.add_item( plot, item( itype_test_seed_eoc, calendar::turn ) );
         here.furn_set( plot, furn_test_f_plant_harvest );
 
         iexamine::harvest_plant( u, plot, false );
@@ -288,7 +288,7 @@ TEST_CASE( "plant_lifecycle_eocs", "[plant][lua_platform]" )
     }
 
     SECTION( "on_overgrow fires when plant becomes overgrown" ) {
-        here.add_item( plot, item( itype_test_seed_eoc ) );
+        here.add_item( plot, item( itype_test_seed_eoc, calendar::turn ) );
         here.furn_set( plot, furn_test_f_plant_seed );
 
         calendar::turn += 1_hours;

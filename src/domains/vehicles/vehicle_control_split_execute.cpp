@@ -280,6 +280,10 @@ void smash_vehicle_alarm( Character &player_character, map &here, vehicle &targe
         if( vp.info().has_flag( "SECURITY" ) && !vp.is_broken() ) {
             idx_security = p;
             idx_controls = target.part_with_feature( vp.mount, "CONTROLS", true );
+            if( idx_controls < 0 && target.is_subtile() ) {
+                const auto subtile_ctrl = vpart_position( target, p ).part_with_feature( "CONTROLS", true );
+                idx_controls = subtile_ctrl ? subtile_ctrl->part_index() : -1;
+            }
             break;
         }
     }
@@ -543,11 +547,10 @@ void board_operator_at_seat( Character &who, map &here )
     }
     if( seat->vehicle().is_subtile() ) {
         const std::optional<vpart_reference> ctrl = seat->avail_part_with_feature( "CONTROLS" );
-        const int board_part = ctrl
-                               ? seat->vehicle().part_with_feature( ctrl->mount_pos3(), VPFLAG_BOARDABLE, true )
-                               : -1;
-        if( board_part >= 0 ) {
-            ccb::domains::maps::board_vehicle_part( here, seat->vehicle(), board_part, &who );
+        const std::optional<vpart_reference> board_part =
+            ctrl ? ctrl->part_with_feature( VPFLAG_BOARDABLE, true ) : std::nullopt;
+        if( board_part ) {
+            ccb::domains::maps::board_vehicle_part( here, seat->vehicle(), board_part->part_index(), &who );
             return;
         }
     }

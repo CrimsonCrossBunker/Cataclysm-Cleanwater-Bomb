@@ -5,8 +5,10 @@
 #include "avatar.h"
 #include "domains/systems/calendar.h"
 #include "cata_catch.h"
+#include "domains/systems/cata_scope_helpers.h"
 #include "domains/systems/coordinates.h"
 #include "domains/systems/debug.h"
+#include "domains/combat/explosion.h"
 #include "domains/map/field_type.h"
 #include "item.h"
 #include "domains/items/item_components.h"
@@ -36,6 +38,11 @@ static const itype_id itype_test_rock_cheese( "test_rock_cheese" );
 
 TEST_CASE( "countdown_action_triggering", "[item]" )
 {
+    const on_out_of_scope cleanup_explosions( []() {
+        explosion_handler::process_explosions();
+        clear_map_without_vision();
+        clear_avatar();
+    } );
     item grenade( itype_grenade_act );
     grenade.active = true;
 

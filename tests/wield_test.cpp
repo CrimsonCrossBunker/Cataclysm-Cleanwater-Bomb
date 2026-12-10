@@ -29,6 +29,7 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_mutations_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/items/item_reload.h"
 
 static const itype_id itype_aspirin( "aspirin" );
 static const itype_id itype_backpack( "backpack" );
@@ -87,7 +88,7 @@ TEST_CASE( "wool_gloves_preserve_two_handed_wielding", "[wield]" )
     avatar &guy = get_avatar();
     const item tool{ itype_hammer_sledge };
     REQUIRE( itype_hammer_sledge.is_valid() );
-    REQUIRE( tool.is_two_handed( guy ) );
+    REQUIRE( ccb::domains::items::is_two_handed( tool, guy ) );
     // Wounded but usable hands must not become a missing arm just from gloves.
     for( const bodypart_id hand : {
              bodypart_id( "hand_l" ), bodypart_id( "hand_r" )

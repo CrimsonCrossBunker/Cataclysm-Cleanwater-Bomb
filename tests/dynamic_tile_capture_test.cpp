@@ -14,6 +14,7 @@
 #include "legacy_frontends/legacy_world_globals.h"
 #include "domains/map/map.h"
 #include "domains/map/map_helpers.h"
+#include "domains/map/map_world_ops.h"
 #include "domains/map/mapdata.h"
 #include "domains/systems/rng.h"
 #include "domains/map/submap.h"
@@ -52,9 +53,9 @@ static std::vector<field_render_view> legacy_field_views( map &here, const tripo
         field_render_view view;
         view.id = id.id().str();
         view.intensity = intensity;
-        map::get_tile_values( id.to_i(), adjacent, view.subtile, view.rotation, 0 );
-        map::get_tile_values( primary.to_i(), adjacent, view.context_subtile,
-                              view.context_rotation, 0 );
+        ccb::domains::maps::get_tile_values( id.to_i(), adjacent, view.subtile, view.rotation, 0 );
+        ccb::domains::maps::get_tile_values( primary.to_i(), adjacent, view.context_subtile,
+                                             view.context_rotation, 0 );
         result.push_back( view );
     };
     if( overridden ) {

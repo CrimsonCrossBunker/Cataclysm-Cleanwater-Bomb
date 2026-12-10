@@ -41,8 +41,10 @@
 #include "domains/character/player_session_state.h"
 #include "domains/items/inventory.h"
 #include "item.h"
+#include "domains/items/item_combat_ops.h"
 #include "domains/items/item_group.h"
 #include "domains/items/item_location.h"
+#include "domains/items/item_thermal_ops.h"
 #include "domains/items/itype.h"
 #include "domains/systems/list.h" // IWYU pragma: keep
 #include "legacy_frontends/legacy_world_globals.h"
@@ -3072,6 +3074,7 @@ TEST_CASE( "npc_shopkeeper_sleep_wake_return", "[npc][needs]" )
 {
     clear_map_without_vision();
     clear_avatar();
+    const restore_on_out_of_scope<time_point> restore_turn( calendar::turn );
     calendar::turn = calendar::turn_zero + 1_hours;
     map &here = get_map();
     // Move player underground so they don't interact with NPC at all
@@ -3092,6 +3095,7 @@ TEST_CASE( "npc_shopkeeper_sleep_wake_return", "[npc][needs]" )
         const tripoint_bub_ms bed_pos = guy.pos_bub() + tripoint( 3, 0, 0 );
         here.ter_set( bed_pos, ter_t_floor );
         here.furn_set( bed_pos, furn_f_bed );
+        ccb::domains::maps::build_map_cache( here, 0 );
 
         guy.set_sleepiness( 800 );
         guy.set_hunger( 0 );
@@ -3425,6 +3429,7 @@ TEST_CASE( "schedule_reconciliation_no_npc_food", "[npc][schedule]" )
         const tripoint_bub_ms bed_pos = guy.pos_bub() + tripoint( 3, 0, 0 );
         here.ter_set( bed_pos, ter_t_floor );
         here.furn_set( bed_pos, furn_f_bed );
+        ccb::domains::maps::build_map_cache( here, 0 );
 
         // On-shift: NPC should stay at post.
         for( int i = 0; i < 5; ++i ) {
@@ -4444,7 +4449,8 @@ TEST_CASE( "follower_pulps_only_corpses_the_activity_accepts", "[npc][pulp]" )
         place_corpse( mon_zombie_acidic );
         const auto unpulped = [&here, &pile]( const mtype & type ) {
             for( const item &it : here.i_at( pile ) ) {
-                if( it.can_revive() && it.get_corpse_mon() == &type ) {
+                if( ccb::domains::items::can_revive( it ) &&
+                    ccb::domains::items::get_corpse_mon( it ) == &type ) {
                     return true;
                 }
             }
@@ -4604,6 +4610,7 @@ TEST_CASE( "goto_order_beats_generic_follow", "[npc][behavior]" )
 
 TEST_CASE( "follow_close_beats_fetching_item", "[npc][behavior]" )
 {
+    set_time_to_day();
     clear_map_without_vision();
     clear_avatar();
     map &here = get_map();
@@ -5554,7 +5561,7 @@ TEST_CASE( "npc_food_executor_contract", "[npc][needs][forage]" )
         guy.rules.clear_flag( ally_rule::allow_pick_up );
 
         const tripoint_bub_ms adj = guy.pos_bub() + point::east;
-        here.add_item_or_charges( adj, item( itype_sandwich_cheese_grilled ) );
+        here.add_item_or_charges( adj, item( itype_sandwich_cheese_grilled, calendar::turn ) );
         ccb::domains::maps::build_map_cache( here,  0 );
 
         const int kcal_before = guy.get_stored_kcal();

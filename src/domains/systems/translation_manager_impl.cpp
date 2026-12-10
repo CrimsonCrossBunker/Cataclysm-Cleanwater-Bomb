@@ -234,4 +234,14 @@ const char *TranslationManager::Impl::TranslatePluralWithContext( const char *co
     }
 }
 
+int TranslationManager::GetLanguageVersion() const
+{
+    return impl->GetLanguageVersion();
+}
+
+void TranslationManager::BumpLanguageVersion()
+{
+    impl->BumpLanguageVersion();
+}
+
 #endif // defined(LOCALIZE)

@@ -1033,6 +1033,7 @@ static const tile_predicate ter_set_flat_roof_above = ter_set( ter_t_flat_roof, 
 static bool spawn_moncam( map_test_case::tile tile )
 {
     monster *const slime = g->place_critter_at( mon_test_camera, tile.p );
+    REQUIRE( slime != nullptr );
     REQUIRE( slime->type->vision_day == 6 );
     slime->friendly = -1;
     return true;

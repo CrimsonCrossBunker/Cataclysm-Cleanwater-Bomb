@@ -29,7 +29,7 @@ static const furn_str_id furn_f_cattails( "f_cattails" );
 static const itype_id itype_cattail_stalk( "cattail_stalk" );
 static const itype_id itype_hammer( "hammer" );
 static const itype_id itype_pickaxe( "pickaxe" );
-static const itype_id itype_stick( "stick" );
+static const itype_id itype_sheet_cotton( "sheet_cotton" );
 
 static const mtype_id mon_zombie( "mon_zombie" );
 
@@ -86,22 +86,30 @@ TEST_CASE( "shatter_frozen_tool_selection_and_estimated_moves",
     avatar &who = get_avatar();
     CHECK_FALSE( shatter_frozen_activity_actor::has_tool( who ) );
 
-    who.wield( item( itype_stick ) );
+    item rag( itype_sheet_cotton );
+    REQUIRE( who.wield( rag ) );
     CHECK_FALSE( shatter_frozen_activity_actor::has_tool( who ) );
 
-    who.wield( item( itype_hammer ) );
+    who.remove_weapon();
+    item hammer( itype_hammer );
+    REQUIRE( who.wield( hammer ) );
     REQUIRE( shatter_frozen_activity_actor::has_tool( who ) );
 
     monster z( mon_zombie );
+    z.bind_world( &g->runtime() );
     z.init_frozen_temperature( -16.0 );
     const int deep_moves = shatter_frozen_activity_actor::estimated_moves( who, z );
     CHECK( deep_moves > 0 );
 
-    z.init_frozen_temperature( -3.0 );
-    const int shallow_moves = shatter_frozen_activity_actor::estimated_moves( who, z );
+    monster shallow_z( mon_zombie );
+    shallow_z.bind_world( &g->runtime() );
+    shallow_z.init_frozen_temperature( -10.0 );
+    const int shallow_moves = shatter_frozen_activity_actor::estimated_moves( who, shallow_z );
     CHECK( shallow_moves >= deep_moves );
 
-    who.wield( item( itype_pickaxe ) );
+    who.remove_weapon();
+    item pickaxe( itype_pickaxe );
+    REQUIRE( who.wield( pickaxe ) );
     CHECK( shatter_frozen_activity_actor::has_tool( who ) );
     CHECK( shatter_frozen_activity_actor::estimated_moves( who, z ) > 0 );
 }

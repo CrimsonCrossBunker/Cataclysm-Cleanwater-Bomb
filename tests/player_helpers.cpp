@@ -130,6 +130,9 @@ void clear_character( Character &dummy, bool skip_nutrition )
     dummy.identity().prof = profession::generic();
     dummy.identity().hobbies.clear();
     dummy.progression()._skills->clear();
+    for( const Skill &sk : Skill::skills ) {
+        dummy.progression()._skills->get_skill_level_object( sk.ident() );
+    }
     *dummy.progression().martial_arts_data = character_martial_arts();
     dummy.clear_morale();
     dummy.mind().activity.set_to_null();
@@ -189,6 +192,7 @@ void clear_character( Character &dummy, bool skip_nutrition )
     dummy.clear_values();
     dummy.progression().magic = pimpl<known_magic>();
     ccb::domains::character::forget_all_recipes( dummy );
+    dummy.progression().valid_autolearn_skills->clear();
     ccb::domains::character::set_focus( dummy,  ccb::domains::character::calc_focus_equilibrium( dummy ) );
 
     // Final stored_kcal sync after all attribute resets.

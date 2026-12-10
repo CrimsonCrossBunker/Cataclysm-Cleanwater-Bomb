@@ -244,6 +244,7 @@ std::optional<int> invoke_use_handler( std::string_view mod_id,
 void runtime_world_load_started();
 void runtime_world_ready( bool new_game, ccb::sim::WorldRuntime *world,
                           const std::function<void()> &finish_native_load = {} );
+void resume_world_ready_for_tests( ccb::sim::WorldRuntime *world );
 // STEP3-LEGACY-WRAPPER (LF-ONLY)
 void runtime_world_ready( bool new_game, const std::function<void()> &finish_native_load = {} );
 void runtime_before_save();

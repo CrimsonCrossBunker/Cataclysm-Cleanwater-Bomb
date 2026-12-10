@@ -90,9 +90,9 @@ bool SeededRandomSource::chance_x_in_y( const double x, const double y )
 }
 
 WorldRuntime::WorldRuntime( WorldRuntimeServices services, const std::uint64_t seed ) :
+    domain_slots_mutex_( std::make_unique<OpaqueMutex>() ),
     services_( services ), default_rng_( seed ),
     sim_rng_engine_( seed != 0 ? static_cast<SimRandomEngine::result_type>( seed ) : 1U ),
-    domain_slots_mutex_( std::make_unique<OpaqueMutex>() ),
     instance_id_( next_world_runtime_id.fetch_add( 1, std::memory_order_relaxed ) )
 {
 }

@@ -220,6 +220,12 @@ void transfer_split_vehicle_parts( vehicle &veh_self, vehicle &new_vehicle,
         transferred.mount_level -= deck_origin;
         transferred.precalc[0].z() = veh_self.abs_part_pos( mov_part ).z() - new_vehicle.pos_abs().z();
         transferred.precalc[1].z() = transferred.precalc[0].z();
+        transferred.has_fake = false;
+        transferred.fake_part_at = -1;
+        transferred.is_fake = false;
+        transferred.is_active_fake = false;
+        transferred.fake_part_to = -1;
+        transferred.fake_protrusion_on = -1;
 
         // remove labels associated with the mov_part
         const auto iter = veh_self.labels.find( label( vp_mov.mount_pos3() ) );
@@ -439,7 +445,7 @@ void rebuild_vehicle_fake_parts( vehicle &veh, bool remove_fakes )
         if( edge_info.is_edge_mount() ) {
             // get a copy of the real part and install it as an inactive fake part
             vehicle_part &part_real = veh.parts.at( real_index );
-            if( part_real.has_fake &&
+            if( part_real.has_fake && part_real.fake_part_at >= 0 &&
                 static_cast<size_t>( part_real.fake_part_at ) < veh.parts.size() ) {
                 veh.relative_parts[ veh.parts[ part_real.fake_part_at ].mount ].push_back(
                     part_real.fake_part_at );

@@ -174,7 +174,7 @@ class item_location::impl
                 if( ref_.item_uid > 0 ) {
                     i = unpack_by_uid( ref_.item_uid );
                 }
-                if( !i && ref_.item_uid <= 0 ) {
+                if( !i && ref_.item_uid == 0 ) {
                     // Legacy save or vehicle base item (no valid uid): use index
                     i = unpack( idx );
                 }

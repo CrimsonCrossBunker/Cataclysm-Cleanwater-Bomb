@@ -1204,6 +1204,7 @@ TEST_CASE( "legacy_active_technique_cooldowns_migrate_to_martial_arts",
     const time_duration expected = std::max( 0_seconds,
                                    std::max( current_duration, legacy_duration ) - 3_seconds );
     avatar restored;
+    restored.bind_world( &g->runtime() );
     restored.deserialize( json_loader::from_string( saved ).get_object() );
     CHECK( ccb::domains::character::technique_cooldown_remaining( restored,
             test_manual_cooldown_strike ) == expected );
@@ -1213,6 +1214,7 @@ TEST_CASE( "legacy_active_technique_cooldowns_migrate_to_martial_arts",
     const JsonObject upgraded_data = json_loader::from_string( upgraded.str() ).get_object();
     CHECK_FALSE( upgraded_data.has_member( "technique_cooldowns" ) );
     avatar round_tripped;
+    round_tripped.bind_world( &g->runtime() );
     round_tripped.deserialize( upgraded_data );
     CHECK( ccb::domains::character::technique_cooldown_remaining( round_tripped,
             test_manual_cooldown_strike ) == expected );

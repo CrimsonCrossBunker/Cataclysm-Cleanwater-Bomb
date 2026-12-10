@@ -541,9 +541,10 @@ vehicle *place_vehicle_nearby(
     // The large airship spans more than one overmap tile. A 24x24 tinymap
     // treats the rest of its footprint as blocked, so every placement fails.
     int radius = 0;
+    const int scale = std::max( 1, id->blueprint->grid_scale );
     for( const vpart_reference &part : id->blueprint->get_all_parts() ) {
-        radius = std::max( { radius, std::abs( part.part().mount.x() ),
-                             std::abs( part.part().mount.y() ) } );
+        radius = std::max( { radius, divide_round_up( std::abs( part.part().mount.x() ), scale ),
+                             divide_round_up( std::abs( part.part().mount.y() ), scale ) } );
     }
     const int map_size = 2 * divide_round_up( radius + 1, SEEX );
     if( map_size > MAPSIZE ) {

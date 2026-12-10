@@ -10,11 +10,14 @@
 #include "domains/map/map.h"
 #include "domains/map/map_helpers.h"
 #include "domains/map/map_memory.h"
+#include "domains/map/map_pathfinding_ops.h"
+#include "domains/map/map_vehicle_ops.h"
 #include "player_helpers.h"
 #include "domains/systems/rng.h"
 #include "legacy_frontends/sdl/tile_layer_capture.h"
 #include "domains/systems/type_id.h"
 #include "domains/vehicles/vehicle.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
 #include "domains/vehicles/vpart_position.h"
 
 static const vpart_id vpart_aisle( "aisle" );
@@ -230,19 +233,21 @@ TEST_CASE( "vehicle_ladder_visuals_follow_real_cache_lifecycle",
     here.ter_set( below, ter_id( "t_open_air" ) );
     here.furn_set( top, furn_id( "f_null" ) );
     here.furn_set( below, furn_id( "f_null" ) );
-    CHECK_FALSE( here.vehicle_ladder_furniture_at( below ) );
-    CHECK_FALSE( here.vehicle_ladder_furniture_at( tripoint_bub_ms( 0, 0, 2 ) ) );
+    CHECK_FALSE( ccb::domains::maps::vehicle_ladder_furniture_at( here, below ) );
+    CHECK_FALSE( ccb::domains::maps::vehicle_ladder_furniture_at( here, tripoint_bub_ms( 0, 0, 2 ) ) );
     vehicle *veh = here.add_vehicle( vehicle_prototype_test_turret_rig, top, 0_degrees,
                                      0, veh_spawn_status::PRISTINE, false, true );
     REQUIRE( veh );
-    REQUIRE( veh->install_part( here, point_rel_ms::zero, vpart_aisle ) >= 0 );
-    REQUIRE( veh->install_part( here, point_rel_ms::zero, vpart_ladder_3 ) >= 0 );
+    REQUIRE( ccb::domains::vehicles::topology::install_part(
+                 *veh, here, point_rel_ms::zero, vpart_aisle ) >= 0 );
+    REQUIRE( ccb::domains::vehicles::topology::install_part(
+                 *veh, here, point_rel_ms::zero, vpart_ladder_3 ) >= 0 );
     veh->refresh();
-    here.add_vehicle_to_cache( veh );
-    const auto visual = here.vehicle_ladder_furniture_at( below );
+    ccb::domains::maps::add_vehicle_to_cache( here, veh );
+    const auto visual = ccb::domains::maps::vehicle_ladder_furniture_at( here, below );
     REQUIRE( visual );
     CHECK( *visual == furn_id( "f_rope_up" ) );
-    CHECK_FALSE( here.vehicle_ladder_furniture_at( top ) );
+    CHECK_FALSE( ccb::domains::maps::vehicle_ladder_furniture_at( here, top ) );
     tile_render_info::sprite cached{ lit_level::LOW, {} };
     const tile_layer_capture_input input{ below, lit_level::LOW, {}, cached, true, false };
     const auto layer = capture_furniture_layer( here, you, input, {} );
@@ -251,12 +256,12 @@ TEST_CASE( "vehicle_ladder_visuals_follow_real_cache_lifecycle",
     CHECK( layer->position == below );
     here.ter_set( below, ter_id( "t_floor" ) );
     here.furn_set( below, furn_id( "f_chair" ) );
-    CHECK_FALSE( here.vehicle_ladder_furniture_at( below ) );
+    CHECK_FALSE( ccb::domains::maps::vehicle_ladder_furniture_at( here, below ) );
     here.furn_set( below, furn_id( "f_null" ) );
     here.ter_set( below, ter_id( "t_open_air" ) );
-    CHECK( here.vehicle_ladder_furniture_at( below ) == visual );
+    CHECK( ccb::domains::maps::vehicle_ladder_furniture_at( here, below ) == visual );
     here.destroy_vehicle( veh );
-    CHECK_FALSE( here.vehicle_ladder_furniture_at( below ) );
+    CHECK_FALSE( ccb::domains::maps::vehicle_ladder_furniture_at( here, below ) );
     CHECK_FALSE( capture_furniture_layer( here, you, input, {} ) );
     CHECK( layer->id == "f_rope_up" );
 }

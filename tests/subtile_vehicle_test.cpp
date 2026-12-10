@@ -68,7 +68,7 @@ vehicle &build_road_chassis( map &here, const tripoint_bub_ms &pos, const std::s
     REQUIRE( ccb::domains::vehicles::topology::install_part( veh, here, point_rel_ms( 6, 0 ), vpart_id( engine_id ) ) >= 0 );
     if( !transmission_id.empty() ) {
         REQUIRE( ccb::domains::vehicles::topology::install_part(
-                     veh, here, point_rel_ms::zero, vpart_id( transmission_id ) ) >= 0 );
+                     veh, here, point_rel_ms( 6, 0 ), vpart_id( transmission_id ) ) >= 0 );
     }
     REQUIRE( ccb::domains::vehicles::topology::install_part( veh, here, point_rel_ms( 6, -4 ), steer_hub_id ) >= 0 );
     REQUIRE( ccb::domains::vehicles::topology::install_part( veh, here, point_rel_ms( 6, -4 ), wheel_id ) >= 0 );
@@ -100,15 +100,24 @@ TEST_CASE( "subtile_vehicle_prototypes_and_geometry_bounds", "[vehicle][subtile]
     map &here = get_map();
 
     const vproto_id car_proto( "car" );
+    const vproto_id police_proto( "policecar" );
     const vproto_id police_old_proto( "policecar_old" );
     REQUIRE( car_proto.is_valid() );
+    REQUIRE( police_proto.is_valid() );
     REQUIRE( police_old_proto.is_valid() );
     CHECK( car_proto->grid_scale == 8 );
     CHECK( car_proto->target_curb_mass > 0_gram );
     CHECK( police_old_proto->grid_scale == 8 );
     CHECK( police_old_proto->drive_layout == "RWD" );
-    CHECK( police_old_proto->front_tire == vpart_id( "wheel_235_55r17_all_season" ) );
-    CHECK( police_old_proto->replace_parts.empty() );
+    CHECK( police_old_proto->front_tire == "wheel_235_55r17_all_season" );
+    CHECK( std::any_of( police_proto->parts.begin(), police_proto->parts.end(),
+    []( const vehicle_prototype::part_def & part ) {
+        return part.part == vpart_id( "transmission_us_at4" );
+    } ) );
+    CHECK( std::none_of( police_proto->parts.begin(), police_proto->parts.end(),
+    []( const vehicle_prototype::part_def & part ) {
+        return part.part == vpart_id( "transmission_us_at6" );
+    } ) );
 
     vehicle &a = spawn_blank_subtile_vehicle( here, tripoint_bub_ms( 60, 60, 0 ), 8 );
     install_and_sync( a, here, point_rel_ms::zero, "frame" );
@@ -119,14 +128,14 @@ TEST_CASE( "subtile_vehicle_prototypes_and_geometry_bounds", "[vehicle][subtile]
 
     const ccb::domains::vehicles::subtile::part_subtile_box box =
         ccb::domains::vehicles::subtile::local_part_box( a, a.part( 1 ) );
-    CHECK( box.cx == Approx( 6.0 / 8.0 ) );
-    CHECK( box.hx > 0.0 );
+    CHECK( ( box.min_x + box.max_x ) * 0.5 == Approx( 6.0 / 8.0 ) );
+    CHECK( ( box.max_x - box.min_x ) * 0.5 > 0.0 );
     CHECK( a.subtile_overlaps_point( a.pos_abs() + tripoint_rel_ms( 1, 0, 0 ),
                                      tripoint_rel_ms( 1, 0, 0 ), 1 ) );
 
     vehicle &b = spawn_blank_subtile_vehicle( here, tripoint_bub_ms( 64, 60, 0 ), 8 );
     install_and_sync( b, here, point_rel_ms::zero, "frame" );
-    CHECK_FALSE( a.subtile_overlaps_vehicle( b, tripoint_rel_ms::zero, tripoint_rel_ms::zero ) );
+    CHECK_FALSE( a.subtile_overlaps_vehicle( b, tripoint_rel_ms::zero, here ) );
 }
 
 TEST_CASE( "subtile_drivetrain_transmission_and_tire_contracts", "[vehicle][drivetrain][powertrain]" )
@@ -149,9 +158,9 @@ TEST_CASE( "subtile_drivetrain_transmission_and_tire_contracts", "[vehicle][driv
     const vpart_id at4( "transmission_us_at4" );
     REQUIRE( mt5->transmission_info );
     REQUIRE( at4->transmission_info );
-    CHECK( mt5->transmission_info->parsed_type() == vpslot_transmission::transmission_type::manual );
+    CHECK( mt5->transmission_info->parsed_type() == transmission_type::manual );
     CHECK( mt5->transmission_info->ratios.size() == 5 );
-    CHECK( at4->transmission_info->parsed_type() == vpslot_transmission::transmission_type::automatic );
+    CHECK( at4->transmission_info->parsed_type() == transmission_type::automatic );
     CHECK( at4->transmission_info->ratios.size() == 4 );
 
     vehicle &car = build_road_chassis( here, tripoint_bub_ms( 55, 55, 0 ), "engine_v6",
@@ -199,8 +208,11 @@ TEST_CASE( "subtile_ballast_aerodynamic_drag_and_hardness", "[vehicle][armor][su
                                 veh, here, point_rel_ms::zero, vpart_id( "frame" ) );
     const int rear_frame = ccb::domains::vehicles::topology::install_part(
                                veh, here, point_rel_ms( -6, 0 ), vpart_id( "frame" ) );
+    const int fwd_frame = ccb::domains::vehicles::topology::install_part(
+                              veh, here, point_rel_ms( 6, 0 ), vpart_id( "frame" ) );
     REQUIRE( front_frame >= 0 );
     REQUIRE( rear_frame >= 0 );
+    REQUIRE( fwd_frame >= 0 );
     ccb::domains::vehicles::topology::precalc_mounts( veh, 0, veh.face.dir(), point_rel_ms::zero );
     veh.refresh();
 
@@ -218,7 +230,7 @@ TEST_CASE( "subtile_ballast_aerodynamic_drag_and_hardness", "[vehicle][armor][su
     REQUIRE( ccb::domains::vehicles::topology::install_part(
                  veh, here, point_rel_ms::zero, vpart_id( "halfboard" ) ) >= 0 );
     REQUIRE( ccb::domains::vehicles::topology::install_part(
-                 veh, here, point_rel_ms::zero, vpart_id( "windshield" ) ) >= 0 );
+                 veh, here, point_rel_ms( 6, 0 ), vpart_id( "windshield" ) ) >= 0 );
     const int door_idx = ccb::domains::vehicles::topology::install_part(
                              veh, here, point_rel_ms( -6, 0 ), vpart_id( "door" ) );
     REQUIRE( door_idx >= 0 );
@@ -234,7 +246,8 @@ TEST_CASE( "subtile_ballast_aerodynamic_drag_and_hardness", "[vehicle][armor][su
     veh.mod_hp( veh.part( front_frame ), -veh.part( front_frame ).hp() );
     CHECK( veh.effective_part_hardness( front_frame ) >= 1 );
 
-    REQUIRE( ccb::domains::vehicles::topology::remove_part( veh, veh.part( rear_frame ) ) );
+    ccb::domains::vehicles::topology::remove_part( veh, veh.part( rear_frame ) );
+    REQUIRE( veh.part( rear_frame ).removed );
     ccb::domains::vehicles::topology::do_remove_part_actual( veh, &here );
     CHECK( veh.current_chassis_ballast() < full_ballast );
 }
@@ -257,6 +270,8 @@ TEST_CASE( "vehicle_electronic_locks_hood_isolation_and_glazing", "[vehicle][sec
                  veh, here, point_rel_ms::zero, vpart_id( "frame" ) ) >= 0 );
     REQUIRE( ccb::domains::vehicles::topology::install_part(
                  veh, here, point_rel_ms( 6, 0 ), vpart_id( "frame" ) ) >= 0 );
+    REQUIRE( ccb::domains::vehicles::topology::install_part(
+                 veh, here, point_rel_ms( 12, 0 ), vpart_id( "frame" ) ) >= 0 );
     const int door_idx = ccb::domains::vehicles::topology::install_part(
                              veh, here, point_rel_ms::zero, vpart_id( "door" ) );
     REQUIRE( door_idx >= 0 );
@@ -265,7 +280,7 @@ TEST_CASE( "vehicle_electronic_locks_hood_isolation_and_glazing", "[vehicle][sec
     const int glass_idx = ccb::domains::vehicles::topology::install_part(
                               veh, here, point_rel_ms( 6, 0 ), vpart_id( "windshield" ) );
     const int hood_idx = ccb::domains::vehicles::topology::install_part(
-                             veh, here, point_rel_ms( 6, 0 ), hood_id );
+                             veh, here, point_rel_ms( 12, 0 ), hood_id );
     REQUIRE( glass_idx >= 0 );
     REQUIRE( hood_idx >= 0 );
     ccb::domains::vehicles::topology::precalc_mounts( veh, 0, veh.face.dir(), point_rel_ms::zero );
@@ -284,13 +299,14 @@ TEST_CASE( "vehicle_electronic_locks_hood_isolation_and_glazing", "[vehicle][sec
     CHECK( veh.has_locked_electronic_part_at( here, door_pos ) );
     CHECK( veh.is_part_locked_or_covered( door_idx, &you ) );
 
-    item wrong_key( itype_id( "car_key_fob" ), calendar::start_of_cataclysm( here.world() ) );
+    you.wear_item( item( itype_id( "backpack" ) ), false );
+    item wrong_key( itype_id( "car_key_fob" ), calendar::start_of_cataclysm_for( here.world() ) );
     wrong_key.set_var( "vehicle_lock_id", "999999999" );
     you.i_add( wrong_key );
     CHECK_FALSE( veh.try_unlock_with_key( you, &door_pos ) );
     CHECK( veh.part( door_idx ).locked );
 
-    item paired_key( itype_id( "car_key_fob" ), calendar::start_of_cataclysm( here.world() ) );
+    item paired_key( itype_id( "car_key_fob" ), calendar::start_of_cataclysm_for( here.world() ) );
     paired_key.set_var( "vehicle_lock_id", std::to_string( veh.lock_key_id ) );
     you.i_add( paired_key );
     CHECK( veh.try_unlock_with_key( you, &door_pos ) );

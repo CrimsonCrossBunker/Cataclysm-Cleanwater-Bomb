@@ -777,8 +777,10 @@ TEST_CASE( "remote_driving_feedback_and_sinking_do_not_depend_on_the_host",
         CHECK( target.cruise_velocity > 0 );
     }
     SECTION( "broken driving controls stop accepting input" ) {
-        const int controls = target.avail_part_with_feature( here.veh_at( who.pos_bub() )->part_index(),
-            VPFLAG_CONTROLS );
+        const std::optional<vpart_reference> ctrl =
+            here.veh_at( who.pos_bub() ).avail_part_with_feature( VPFLAG_CONTROLS );
+        REQUIRE( ctrl );
+        const int controls = ctrl->part_index();
         REQUIRE( controls >= 0 );
         target.set_hp( target.part( controls ), 0, false );
         const auto before = rng_get_engine();
@@ -869,8 +871,10 @@ TEST_CASE( "owned_hotwire_cancels_lost_tools_controls_and_replaced_vehicles",
         who.setpos( here, tripoint_bub_ms( 80, 80, 0 ) );
     }
     SECTION( "controls destroyed" ) {
-        const int controls = target.avail_part_with_feature( here.veh_at( who.pos_bub() )->part_index(),
-            VPFLAG_CONTROLS );
+        const std::optional<vpart_reference> ctrl =
+            here.veh_at( who.pos_bub() ).avail_part_with_feature( VPFLAG_CONTROLS );
+        REQUIRE( ctrl );
+        const int controls = ctrl->part_index();
         REQUIRE( controls >= 0 );
         target.set_hp( target.part( controls ), 0, false );
     }
@@ -1010,8 +1014,10 @@ TEST_CASE( "vehicle_alarm_operations_use_the_actual_operator",
     npc &who = fixture.remote();
     auto &recipient = bind_feedback_player( who, 'a', 701 );
     vehicle &target = owned_test_vehicle( who, tripoint_bub_ms( 60, 60, 0 ) );
-    const int controls = target.avail_part_with_feature( here.veh_at( who.pos_bub() )->part_index(),
-        VPFLAG_CONTROLS );
+    const std::optional<vpart_reference> ctrl =
+        here.veh_at( who.pos_bub() ).avail_part_with_feature( VPFLAG_CONTROLS );
+    REQUIRE( ctrl );
+    const int controls = ctrl->part_index();
     REQUIRE( controls >= 0 );
     if( !ccb::domains::vehicles::interaction::has_security_working( target,  here ) ) {
         REQUIRE( ccb::domains::vehicles::topology::install_part( target,  here, target.part( controls ).mount,

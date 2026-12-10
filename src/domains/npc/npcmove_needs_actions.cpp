@@ -75,6 +75,11 @@ npc::need_result npc::execute_go_to_sleep()
     const tripoint_bub_ms target_bub = here.get_bub( plan.target );
     const Character &player_character = rt->player();
 
+    if( !low_danger ) {
+        plan.last_result = need_result::deferred;
+        return need_result::deferred;
+    }
+
     // At target: perform the sleep action.
     if( pos_bub() == target_bub ) {
         autonomous_announce( "sleep", _( "I need to rest here for a while." ) );
@@ -108,10 +113,6 @@ npc::need_result npc::execute_go_to_sleep()
     }
 
     // Not at target: move toward it.
-    if( !low_danger && square_dist( pos_bub(), target_bub ) > 1 ) {
-        plan.last_result = need_result::deferred;
-        return need_result::deferred;
-    }
     if( move_to_and_verify( target_bub, true ) ) {
         plan.last_result = need_result::progressed;
         plan.no_progress_turns = 0;
@@ -128,6 +129,43 @@ npc::need_result npc::execute_go_to_sleep()
     }
     plan.last_result = need_result::blocked;
     return need_result::blocked;
+}
+
+static std::optional<npc::need_result> execute_eat_plan_step( npc &who, map &here,
+        const bool low_danger, const npc::consume_filter cf, npc::need_plan &plan,
+        std::set<tripoint_abs_ms> &failed, const tripoint_bub_ms &target_bub )
+{
+    using need_source = npc_short_term_cache::need_source;
+    if( plan.source_kind == need_source::ground_item ) {
+        if( square_dist( who.pos_bub(), target_bub ) <= 1 ) {
+            for( npc::scored_item &c : who.find_nearby_food( cf ) ) {
+                if( here.get_abs( c.loc.pos_bub( here ) ) == plan.target &&
+                    who.consume_food_at( c.loc ) ) {
+                    plan.clear();
+                    failed.clear();
+                    return npc::need_result::satisfied;
+                }
+            }
+        } else if( low_danger && who.move_to_and_verify( target_bub, true ) ) {
+            plan.last_result = npc::need_result::progressed;
+            plan.no_progress_turns = 0;
+            return npc::need_result::progressed;
+        }
+    } else if( plan.source_kind == need_source::harvestable ) {
+        if( square_dist( who.pos_bub(), target_bub ) <= 1 ) {
+            ccb::domains::maps::examine( here, who, target_bub );
+            if( who.mind().activity ) {
+                plan.last_result = npc::need_result::progressed;
+                plan.no_progress_turns = 0;
+                return npc::need_result::progressed;
+            }
+        } else if( low_danger && who.move_to_and_verify( target_bub, true ) ) {
+            plan.last_result = npc::need_result::progressed;
+            plan.no_progress_turns = 0;
+            return npc::need_result::progressed;
+        }
+    }
+    return std::nullopt;
 }
 
 npc::need_result npc::execute_eat_food()
@@ -220,34 +258,9 @@ npc::need_result npc::execute_eat_food()
     // 4. Execute based on source kind.
     const tripoint_bub_ms target_bub = here.get_bub( plan.target );
 
-    if( plan.source_kind == need_source::ground_item ) {
-        if( square_dist( pos_bub(), target_bub ) <= 1 ) {
-            for( scored_item &c : find_nearby_food( cf ) ) {
-                if( here.get_abs( c.loc.pos_bub( here ) ) == plan.target &&
-                    consume_food_at( c.loc ) ) {
-                    plan.clear();
-                    failed.clear();
-                    return need_result::satisfied;
-                }
-            }
-        } else if( low_danger && move_to_and_verify( target_bub, true ) ) {
-            plan.last_result = need_result::progressed;
-            plan.no_progress_turns = 0;
-            return need_result::progressed;
-        }
-    } else if( plan.source_kind == need_source::harvestable ) {
-        if( square_dist( pos_bub(), target_bub ) <= 1 ) {
-            ccb::domains::maps::examine( here,  *this, target_bub );
-            if( mind_.activity ) {
-                plan.last_result = need_result::progressed;
-                plan.no_progress_turns = 0;
-                return need_result::progressed;
-            }
-        } else if( low_danger && move_to_and_verify( target_bub, true ) ) {
-            plan.last_result = need_result::progressed;
-            plan.no_progress_turns = 0;
-            return need_result::progressed;
-        }
+    if( const std::optional<need_result> step_result = execute_eat_plan_step(
+                *this, here, low_danger, cf, plan, failed, target_bub ) ) {
+        return *step_result;
     }
 
     // 5. No progress this turn.

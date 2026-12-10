@@ -86,17 +86,17 @@ std::optional<bool> vehicle_utility_control_accessible(
     }
     if( action == "harness" ) {
         return position.z() == who.pos_abs().z() && rl_dist( who.pos_abs(), position ) <= 1 &&
-               target.avail_part_with_feature( at->mount_pos3(), "ANIMAL_CTRL" ) >= 0;
+               at->avail_part_with_feature( "ANIMAL_CTRL" ).has_value();
     }
     if( action == "turret_direct" ) {
         return position == who.pos_abs() &&
-               target.avail_part_with_feature( at->mount_pos3(), "TURRET" ) >= 0;
+               at->avail_part_with_feature( "TURRET" ).has_value();
     }
     if( action == "turret" ) {
         return !target.is_locked && target.has_part( "TURRET" ) &&
                ( remote_source || resolve_remote_vehicle( who, here ) == &target ||
                  ( position.z() == who.pos_abs().z() && rl_dist( who.pos_abs(), position ) <= 1 &&
-                   target.avail_part_with_feature( at->mount_pos3(), "CONTROLS" ) >= 0 ) );
+                   at->avail_part_with_feature( "CONTROLS" ).has_value() ) );
     }
     if( action == "tool_use" ) {
         return who.pos_abs().z() == position.z() && rl_dist( who.pos_abs(), position ) <= 1 &&
@@ -131,18 +131,18 @@ bool vehicle_direct_control_accessible( const Character &who, map &here, const v
         ( taking && who.pos_abs() != position ) ) {
         return false;
     }
-    const bool controls = target.avail_part_with_feature( at->mount_pos3(), "CONTROLS" ) >= 0;
-    const bool reins = target.avail_part_with_feature( at->mount_pos3(), "CONTROL_ANIMAL" ) >= 0 &&
+    const bool controls = at->avail_part_with_feature( "CONTROLS" ).has_value();
+    const bool reins = at->avail_part_with_feature( "CONTROL_ANIMAL" ).has_value() &&
                        ccb::domains::vehicles::fuel::has_engine_type( target, itype_id( "animal" ), false ) &&
                        ccb::domains::vehicles::fuel::get_harnessed_animal( target, here );
     if( electronics ? ( !target.is_appliance() &&
-                        target.avail_part_with_feature( at->mount_pos3(), "CTRL_ELECTRONIC" ) < 0 &&
-                        target.avail_part_with_feature( at->mount_pos3(), "REMOTE_CONTROLS" ) < 0 ) :
+                        !at->avail_part_with_feature( "CTRL_ELECTRONIC" ).has_value() &&
+                        !at->avail_part_with_feature( "REMOTE_CONTROLS" ).has_value() ) :
         ( !controls && ( security || !reins ) ) ) {
         return false;
     }
     if( ccb::internal::vehicle_control_split::autopilot_action( action ) && action != "autopilot_stop" &&
-        target.avail_part_with_feature( at->mount_pos3(), "CTRL_ELECTRONIC" ) < 0 ) {
+        !at->avail_part_with_feature( "CTRL_ELECTRONIC" ).has_value() ) {
         return false;
     }
     return true;
@@ -201,7 +201,7 @@ bool vehicle_control_accessible( const Character &who, map &here, const vehicle 
     if( action == "horn" ) {
         return !remote_source && position.z() == who.pos_abs().z() &&
                rl_dist( who.pos_abs(), position ) <= 1 &&
-               target.avail_part_with_feature( at->mount_pos(), "CONTROLS" ) >= 0 &&
+               at->avail_part_with_feature( "CONTROLS" ).has_value() &&
                target.has_part( "HORN" );
     }
     const bool releasing = action == "release";

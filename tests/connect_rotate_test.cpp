@@ -11,6 +11,7 @@
 #include "legacy_frontends/legacy_world_globals.h"
 #include "domains/map/map.h"
 #include "domains/map/map_helpers.h"
+#include "domains/map/map_world_ops.h"
 #include "domains/map/mapdata.h"
 #include "player_helpers.h"
 #include "domains/map/point.h"
@@ -26,8 +27,8 @@ class cata_tiles_test_helper
         static void get_connect_values( const tripoint &p, int &subtile, int &rotation,
                                         const std::bitset<NUM_TERCONN> &connect_group,
                                         const std::bitset<NUM_TERCONN> &rotate_to_group ) {
-            map::get_connect_values( tripoint_bub_ms( p ), subtile, rotation, connect_group,
-                                     rotate_to_group, {} );
+            ccb::domains::maps::get_connect_values( tripoint_bub_ms( p ), subtile, rotation,
+                                                     connect_group, rotate_to_group, {} );
         }
 };
 

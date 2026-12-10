@@ -70,8 +70,10 @@ TEST_CASE( "solid_fuel_bunker_part_details_show_actual_volume", "[vehicle][fuel]
     vehicle *veh = here.add_vehicle( vehicle_prototype_none, tripoint_bub_ms( 60, 60, 0 ),
                                      0_degrees, 0, veh_spawn_status::UNDAMAGED );
     REQUIRE( veh != nullptr );
-    REQUIRE( veh->install_part( here, point_rel_ms::zero, vpart_frame ) >= 0 );
-    const int bunker = veh->install_part( here, point_rel_ms::zero, vpart_fuel_bunker );
+    REQUIRE( ccb::domains::vehicles::topology::install_part(
+                 *veh, here, point_rel_ms::zero, vpart_frame ) >= 0 );
+    const int bunker = ccb::domains::vehicles::topology::install_part(
+                           *veh, here, point_rel_ms::zero, vpart_fuel_bunker );
     REQUIRE( bunker >= 0 );
     const int full = veh->part( bunker ).ammo_set( fuel );
     REQUIRE( full > 0 );

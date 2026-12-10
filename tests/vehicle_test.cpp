@@ -30,6 +30,7 @@
 #include "domains/map/level_cache.h"
 #include "domains/map/map.h"
 #include "domains/map/map_helpers.h"
+#include "domains/map/map_vision_ops.h"
 #include "map_helpers_tests.h"
 #include "domains/map/map_scale_constants.h"
 #include "legacy_frontends/output.h"
@@ -1455,7 +1456,7 @@ TEST_CASE( "vehicle_overlays_survive_independent_floor_rebuilds", "[vehicle][cac
     vehicle *veh = here.add_vehicle( vehicle_prototype_test_van, tripoint_bub_ms( 60, 60, 0 ),
                                      0_degrees, 0, veh_spawn_status::UNDAMAGED );
     REQUIRE( veh );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here, 0, true );
     const auto check = [&]() {
         for( const vpart_reference &part : veh->get_all_parts() ) {
             if( part.has_feature( VPFLAG_BOARDABLE ) && !part.part().is_broken() ) {
@@ -1469,17 +1470,17 @@ TEST_CASE( "vehicle_overlays_survive_independent_floor_rebuilds", "[vehicle][cac
         }
     };
     check();
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here, 0, true );
     check();
     here.set_floor_cache_dirty( 0 );
     here.set_floor_cache_dirty( 1 );
     ccb::domains::maps::build_floor_caches( here );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here, 0, true );
     check();
     const auto revision = veh->map_cache_revision;
     veh->refresh();
     CHECK( veh->map_cache_revision > revision );
-    here.build_map_cache( 0, true );
+    ccb::domains::maps::build_map_cache( here, 0, true );
     check();
 }
 

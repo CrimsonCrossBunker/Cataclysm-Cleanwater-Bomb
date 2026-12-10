@@ -18,6 +18,7 @@
 #include "domains/items/item_group.h"
 #include "domains/items/item_location.h"
 #include "domains/items/item_pocket.h"
+#include "domains/items/itype.h"
 #include "domains/systems/json.h"
 #include "domains/systems/json_loader.h"
 #include "legacy_frontends/legacy_world_globals.h"

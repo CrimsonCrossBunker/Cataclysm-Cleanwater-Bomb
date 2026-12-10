@@ -35,6 +35,7 @@
 #include "avatar.h"
 #include "cata_catch.h"
 #include "domains/game/worldfactory.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "domains/map/map.h"
 #include "domains/map/map_helpers.h"
 #include "item.h"
@@ -312,7 +313,7 @@ TEST_CASE( "wild_charge_survives_saving_and_hits_with_the_mount_instead_of_the_w
     CHECK( target.get_hp() < 500 );
     CHECK( target.has_effect( effect_downed ) );
     CHECK( target.has_effect( effect_stunned ) );
-    CHECK( melee::get_stats().attack_count == 0 );
+    CHECK( melee::combat_stats().attack_count == 0 );
     CHECK( player.pos_bub() == start + tripoint( 3, 0, 0 ) );
     ccb::domains::character::forced_dismount( player );
 }
