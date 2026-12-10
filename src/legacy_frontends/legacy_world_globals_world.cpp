@@ -15,6 +15,7 @@
 #include "domains/systems/color.h"
 #include "domains/systems/coordinates.h"
 #include "domains/systems/display.h"
+#include "domains/systems/safemode_ui.h"
 #include "domains/game/world_ops.h"
 #include "domains/map/map_vision_ops.h"
 #include "domains/map/map_world_ops.h"
@@ -525,3 +526,13 @@ std::vector<unsigned> chart_roads( point_abs_omt origin, int width, int height, 
     return chart_roads( g != nullptr ? &g->runtime() : nullptr, origin, width, height, stride );
 }
 } // namespace north_america
+
+// STEP3-LEGACY-WRAPPER (LF-ONLY): main_menu, action_dispatch/toggles, surroundings_menu
+safemode &get_safemode()
+{
+    if( g != nullptr ) {
+        return get_safemode( g->runtime() );
+    }
+    static safemode menu_fallback;
+    return menu_fallback;
+}

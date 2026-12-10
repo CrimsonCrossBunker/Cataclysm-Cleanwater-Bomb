@@ -205,11 +205,12 @@ void ignore_enemy_or_laser_safe_mode( ccb::sim::WorldRuntime &wr )
 bool try_whitelist_last_seen_enemy( ccb::sim::WorldRuntime &wr )
 {
     ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
-    if( sw.safe_mode == SAFE_MODE_STOP && !get_safemode().empty() ) {
-        get_safemode().add_rule( get_safemode().lastmon_whitelist, Creature::Attitude::ANY, 0,
-                                 rule_state::WHITELISTED );
+    safemode &sm = get_safemode( wr );
+    if( sw.safe_mode == SAFE_MODE_STOP && !sm.empty() ) {
+        sm.add_rule( sm.lastmon_whitelist, Creature::Attitude::ANY, 0,
+                     rule_state::WHITELISTED );
         ccb::sim::messages::push( &wr, m_info, _( "Creature whitelisted: %s" ),
-                                  get_safemode().lastmon_whitelist );
+                                  sm.lastmon_whitelist );
         set_safe_mode( wr, SAFE_MODE_ON );
         sw.mostseen = 0;
         return true;

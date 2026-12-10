@@ -19,11 +19,16 @@
 #include "domains/systems/path_info.h"
 #include "domains/systems/translations.h"
 #include "domains/game/worldfactory.h"
+#include "sim/world/world_runtime.h"
 
-safemode &get_safemode()
+safemode &get_safemode( const ccb::sim::WorldRuntime &world )
 {
-    static safemode *const single_instance = new safemode();
-    return *single_instance;
+    std::shared_ptr<void> slot = world.get_or_init_cache_slot(
+                                     ccb::sim::WorldDomainSlot::safemode,
+    []() -> std::shared_ptr<void> {
+        return std::make_shared<safemode>();
+    } );
+    return *static_cast<safemode *>( slot.get() );
 }
 
 std::string safemode::npc_type_name()

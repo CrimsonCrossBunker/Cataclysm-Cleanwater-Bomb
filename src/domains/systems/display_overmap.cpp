@@ -63,7 +63,7 @@ disp_overmap_cache::disp_overmap_cache()
 namespace
 {
 struct OvermapWidgetCacheSlot {
-    disp_overmap_cache cache;
+    std::unique_ptr<disp_overmap_cache> cache;
     std::uint64_t epoch = 0;
 };
 
@@ -71,16 +71,18 @@ std::atomic<std::uint64_t> overmap_cache_epoch{ 1 };
 
 disp_overmap_cache &world_overmap_cache( const ccb::sim::WorldRuntime &wr )
 {
-    std::shared_ptr<void> &slot = wr.display_overmap_cache_slot();
     std::shared_ptr<OvermapWidgetCacheSlot> entry =
-        std::static_pointer_cast<OvermapWidgetCacheSlot>( slot );
+        std::static_pointer_cast<OvermapWidgetCacheSlot>(
+            wr.get_or_init_cache_slot( ccb::sim::WorldDomainSlot::display_overmap_cache,
+    []() -> std::shared_ptr<void> {
+        return std::make_shared<OvermapWidgetCacheSlot>();
+    } ) );
     const std::uint64_t current_epoch = overmap_cache_epoch.load( std::memory_order_acquire );
-    if( !entry || entry->epoch != current_epoch ) {
-        entry = std::make_shared<OvermapWidgetCacheSlot>();
+    if( !entry->cache || entry->epoch != current_epoch ) {
+        entry->cache = std::make_unique<disp_overmap_cache>();
         entry->epoch = current_epoch;
-        slot = entry;
     }
-    return entry->cache;
+    return *entry->cache;
 }
 } // namespace
 

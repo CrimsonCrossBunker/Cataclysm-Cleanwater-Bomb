@@ -278,15 +278,37 @@ class platform_event_bridge : public event_subscriber
         ccb::sim::WorldRuntime *world_ = nullptr;
 };
 
-struct event_bridge_registry {
+struct event_bridge_slot {
     ccb::sim::OpaqueMutex mutex;
-    std::unordered_map<ccb::sim::WorldRuntime *, std::unique_ptr<platform_event_bridge>> by_world;
+    std::unique_ptr<platform_event_bridge> subscriber;
+
+    void reset() {
+        std::unique_ptr<platform_event_bridge> retired;
+        {
+            ccb::sim::OpaqueLock lock( mutex );
+            retired = std::move( subscriber );
+        }
+        // Destroy event_subscriber outside the slot mutex so bus
+        // unsubscription cannot trigger lock inversion.
+        retired.reset();
+    }
+
+    ~event_bridge_slot() {
+        reset();
+    }
 };
 
-event_bridge_registry &event_bridges()
+struct active_event_bridge_registry {
+    ccb::sim::OpaqueMutex mutex;
+    // Keyed by monotonic WorldRuntime::instance_id() so allocator reuse never
+    // aliases a destroyed world's event bridge entry.
+    std::unordered_map<std::uint64_t, std::weak_ptr<event_bridge_slot>> by_instance_id;
+};
+
+active_event_bridge_registry &event_bridges()
 {
-    static event_bridge_registry *const instance = new event_bridge_registry();
-    return *instance;
+    static active_event_bridge_registry instance;
+    return instance;
 }
 } // namespace
 
@@ -295,36 +317,61 @@ void start_runtime_event_bridge( ccb::sim::WorldRuntime *world )
     if( world == nullptr || world->events() == nullptr ) {
         return;
     }
-    ccb::sim::OpaqueLock lock( event_bridges().mutex );
-    if( event_bridges().by_world.find( world ) != event_bridges().by_world.end() ) {
-        return;
+    const std::uint64_t world_id = world->instance_id();
+    std::shared_ptr<event_bridge_slot> slot = std::static_pointer_cast<event_bridge_slot>(
+                world->domain_slot( ccb::sim::WorldDomainSlot::lua_event_bridge ) );
+    if( !slot ) {
+        slot = std::make_shared<event_bridge_slot>();
+        world->set_domain_slot( ccb::sim::WorldDomainSlot::lua_event_bridge, slot );
+        world->register_destroy_hook( []( const std::uint64_t destroyed_id ) {
+            ccb::sim::OpaqueLock lock( event_bridges().mutex );
+            event_bridges().by_instance_id.erase( destroyed_id );
+        } );
     }
-    std::unique_ptr<platform_event_bridge> created =
-        std::make_unique<platform_event_bridge>( world );
-    world->events()->subscribe( created.get() );
-    event_bridges().by_world.emplace( world, std::move( created ) );
+    {
+        ccb::sim::OpaqueLock slot_lock( slot->mutex );
+        if( !slot->subscriber ) {
+            std::unique_ptr<platform_event_bridge> created =
+                std::make_unique<platform_event_bridge>( world );
+            world->events()->subscribe( created.get() );
+            slot->subscriber = std::move( created );
+        }
+    }
+    ccb::sim::OpaqueLock reg_lock( event_bridges().mutex );
+    event_bridges().by_instance_id[world_id] = slot;
 }
 
 void stop_runtime_event_bridge( ccb::sim::WorldRuntime *const world )
 {
-    // Destroy event_subscriber handles outside the registry mutex so bus
-    // unsubscription cannot trigger lock inversion.
-    std::vector<std::unique_ptr<platform_event_bridge>> retired;
+    if( world != nullptr ) {
+        const std::uint64_t world_id = world->instance_id();
+        std::shared_ptr<event_bridge_slot> slot = std::static_pointer_cast<event_bridge_slot>(
+                    world->domain_slot( ccb::sim::WorldDomainSlot::lua_event_bridge ) );
+        {
+            ccb::sim::OpaqueLock lock( event_bridges().mutex );
+            event_bridges().by_instance_id.erase( world_id );
+        }
+        if( slot ) {
+            slot->reset();
+            world->set_domain_slot( ccb::sim::WorldDomainSlot::lua_event_bridge, nullptr );
+        }
+        return;
+    }
+    std::vector<std::shared_ptr<event_bridge_slot>> retired;
     {
         ccb::sim::OpaqueLock lock( event_bridges().mutex );
-        if( world != nullptr ) {
-            const auto found = event_bridges().by_world.find( world );
-            if( found != event_bridges().by_world.end() ) {
-                retired.push_back( std::move( found->second ) );
-                event_bridges().by_world.erase( found );
+        retired.reserve( event_bridges().by_instance_id.size() );
+        for( auto &[instance_id, weak_slot] : event_bridges().by_instance_id ) {
+            static_cast<void>( instance_id );
+            if( std::shared_ptr<event_bridge_slot> slot = weak_slot.lock() ) {
+                retired.push_back( std::move( slot ) );
             }
-        } else {
-            retired.reserve( event_bridges().by_world.size() );
-            for( auto &[rt, bridge] : event_bridges().by_world ) {
-                static_cast<void>( rt );
-                retired.push_back( std::move( bridge ) );
-            }
-            event_bridges().by_world.clear();
+        }
+        event_bridges().by_instance_id.clear();
+    }
+    for( const std::shared_ptr<event_bridge_slot> &slot : retired ) {
+        if( slot ) {
+            slot->reset();
         }
     }
 }

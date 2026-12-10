@@ -64,9 +64,10 @@ std::array<disp_bodygraph_cache, 5> *world_bodygraph_cache( const Character &u )
     if( wr == nullptr ) {
         return nullptr;
     }
-    std::shared_ptr<void> &slot = wr->display_bodygraph_cache_slot();
-    if( !slot ) {
-        slot = std::make_shared<std::array<disp_bodygraph_cache, 5>>(
+    std::shared_ptr<void> slot = wr->get_or_init_cache_slot(
+                                     ccb::sim::WorldDomainSlot::display_bodygraph_cache,
+    []() -> std::shared_ptr<void> {
+        return std::make_shared<std::array<disp_bodygraph_cache, 5>>(
         std::array<disp_bodygraph_cache, 5> { {
                 disp_bodygraph_cache( bodygraph_var::hp ),
                 disp_bodygraph_cache( bodygraph_var::temp ),
@@ -75,7 +76,7 @@ std::array<disp_bodygraph_cache, 5> *world_bodygraph_cache( const Character &u )
                 disp_bodygraph_cache( bodygraph_var::wet )
             }
         } );
-    }
+    } );
     return static_cast<std::array<disp_bodygraph_cache, 5> *>( slot.get() );
 }
 } // namespace

@@ -65,16 +65,17 @@ namespace
 
 int query_leader_choice_method( ccb::sim::WorldRuntime *const rt )
 {
-    const std::vector<ccb::protocol::ChoiceOption> method_opts = {
-        { "autocratic", _( "autocratic" ), true },
-        { "sortition", _( "sortition" ), true },
-        { "democratic", _( "democratic" ), true }
-    };
+    std::vector<ccb::protocol::ChoiceOption> method_opts;
+    method_opts.reserve( 3 );
+    method_opts.push_back( { "autocratic", _( "autocratic" ), true } );
+    method_opts.push_back( { "sortition", _( "sortition" ), true } );
+    method_opts.push_back( { "democratic", _( "democratic" ), true } );
     const ccb::protocol::ChoiceAnswer *const method_ans = ccb::sim::ChoiceSession::query_active(
                 rt,
                 ccb::protocol::ChoiceSpec::select_one(
                     "basecamp::choose_new_leader::method",
-                    _( "Choose how the new leader will be determined." ), method_opts ) );
+                    _( "Choose how the new leader will be determined." ),
+                    std::move( method_opts ) ) );
     if( method_ans == nullptr ) {
         return -2;
     }

@@ -626,9 +626,9 @@ struct ordered_mission_phase {
 
 static std::vector<ordered_mission_phase> &staged_mission_actions_store()
 {
-    static std::vector<ordered_mission_phase> *const storage =
-        new std::vector<ordered_mission_phase>();
-    return *storage;
+    // Process-wide factory load-time staging buffer cleared by clear_staged_mission_actions().
+    static std::vector<ordered_mission_phase> storage;
+    return storage;
 }
 
 std::size_t ccb::domains::registries::stage_mission_actions( talk_effect_t actions,

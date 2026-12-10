@@ -26,8 +26,10 @@ struct vehicle_palette_registry {
 
 vehicle_palette_registry &vehicle_color_palettes()
 {
-    static vehicle_palette_registry *const instance = new vehicle_palette_registry();
-    return *instance;
+    // Process-level read-only game-data dictionary populated at load and cleared
+    // in DynamicDataLoader::unload_data() via VehiclePalette::reset().
+    static vehicle_palette_registry instance;
+    return instance;
 }
 } // namespace
 

@@ -873,11 +873,7 @@ void initialize_default_paths()
 #else
     // Set default file paths
 #if defined(PREFIX)
-    if( dir_exist( std::string( PREFIX ) + "/share/cataclysm-dda" ) ) {
-        PATH_INFO::init_base_path( std::string( PREFIX ) );
-    } else {
-        PATH_INFO::init_base_path( "" );
-    }
+    PATH_INFO::init_base_path( std::string( PREFIX ) );
 #else
     PATH_INFO::init_base_path( "" );
 #endif

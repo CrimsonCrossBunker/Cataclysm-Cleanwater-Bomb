@@ -26,10 +26,11 @@ static bool can_craft_recipe( const recipe *r, const temp_crafting_inventory &cr
                    crafter, crafting_inv,
                    r->get_component_filter(), 1, craft_flags::stop_on_failure );
     }
-    std::shared_ptr<void> &slot = wr->can_craft_cache_slot();
-    if( !slot ) {
-        slot = std::make_shared<CanCraftRecipeCache>();
-    }
+    std::shared_ptr<void> slot = wr->get_or_init_cache_slot(
+                                     ccb::sim::WorldDomainSlot::can_craft_cache,
+    []() -> std::shared_ptr<void> {
+        return std::make_shared<CanCraftRecipeCache>();
+    } );
     CanCraftRecipeCache &cache = *static_cast<CanCraftRecipeCache *>( slot.get() );
     const uint64_t reservation_generation = get_craft_reservations( wr ).generation();
     if( cache.valid_turn != now ||

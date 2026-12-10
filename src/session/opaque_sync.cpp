@@ -395,22 +395,6 @@ void OpaqueUniqueLock::swap( OpaqueUniqueLock &other ) noexcept
     std::swap( owns_, other.owns_ );
 }
 
-void parallel_for_indices( const int count, const std::function<void( int )> &fn )
-{
-    if( count <= 0 || !fn ) {
-        return;
-    }
-    parallel_for( 0, count, fn );
-}
-
-void parallel_for_compute_indices( const int count, const std::function<void( int )> &fn )
-{
-    if( count <= 0 || !fn ) {
-        return;
-    }
-    parallel_for_compute( 0, count, fn );
-}
-
 unsigned int hardware_concurrency_hint() noexcept
 {
     return std::thread::hardware_concurrency();

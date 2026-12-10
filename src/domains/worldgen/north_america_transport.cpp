@@ -74,10 +74,11 @@ TransportWorldCache *get_transport_cache( const ccb::sim::WorldRuntime *const wo
     if( world == nullptr ) {
         return nullptr;
     }
-    std::shared_ptr<void> &slot = world->domain_slot( ccb::sim::WorldDomainSlot::na_transport );
-    if( !slot ) {
-        slot = std::make_shared<TransportWorldCache>();
-    }
+    std::shared_ptr<void> slot = world->get_or_init_cache_slot(
+                                     ccb::sim::WorldDomainSlot::na_transport,
+    []() -> std::shared_ptr<void> {
+        return std::make_shared<TransportWorldCache>();
+    } );
     return static_cast<TransportWorldCache *>( slot.get() );
 }
 

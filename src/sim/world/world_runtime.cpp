@@ -8,6 +8,11 @@
 namespace ccb::sim
 {
 
+namespace
+{
+std::atomic<std::uint64_t> next_world_runtime_id{ 1 };
+} // namespace
+
 TurnClock::TurnClock( const std::int64_t initial_turn ) noexcept : turn_( initial_turn )
 {
 }
@@ -86,8 +91,48 @@ bool SeededRandomSource::chance_x_in_y( const double x, const double y )
 
 WorldRuntime::WorldRuntime( WorldRuntimeServices services, const std::uint64_t seed ) :
     services_( services ), default_rng_( seed ),
-    sim_rng_engine_( seed != 0 ? static_cast<SimRandomEngine::result_type>( seed ) : 1U )
+    sim_rng_engine_( seed != 0 ? static_cast<SimRandomEngine::result_type>( seed ) : 1U ),
+    domain_slots_mutex_( std::make_unique<OpaqueMutex>() ),
+    instance_id_( next_world_runtime_id.fetch_add( 1, std::memory_order_relaxed ) )
 {
+}
+
+WorldRuntime::~WorldRuntime()
+{
+    std::vector<DestroyHook> hooks;
+    if( domain_slots_mutex_ ) {
+        OpaqueLock lock( *domain_slots_mutex_ );
+        hooks.swap( destroy_hooks_ );
+    } else {
+        hooks.swap( destroy_hooks_ );
+    }
+    for( auto it = hooks.rbegin(); it != hooks.rend(); ++it ) {
+        if( *it ) {
+            ( *it )( instance_id_ );
+        }
+    }
+    std::array < std::shared_ptr<void>,
+        static_cast<std::size_t>( WorldDomainSlot::count ) > released_slots;
+    if( domain_slots_mutex_ ) {
+        OpaqueLock lock( *domain_slots_mutex_ );
+        released_slots.swap( domain_slots_ );
+    } else {
+        released_slots.swap( domain_slots_ );
+    }
+    released_slots.fill( nullptr );
+}
+
+void WorldRuntime::register_destroy_hook( DestroyHook hook ) const
+{
+    if( !hook ) {
+        return;
+    }
+    if( domain_slots_mutex_ ) {
+        OpaqueLock lock( *domain_slots_mutex_ );
+        destroy_hooks_.push_back( std::move( hook ) );
+    } else {
+        destroy_hooks_.push_back( std::move( hook ) );
+    }
 }
 
 WorldRuntime WorldRuntime::create_standalone(
@@ -253,11 +298,72 @@ void WorldRuntime::reset_uids() noexcept
     next_construction_uid_.store( 1, std::memory_order_relaxed );
 }
 
-std::shared_ptr<void> &WorldRuntime::domain_slot( const WorldDomainSlot slot ) const noexcept
+std::shared_ptr<void> WorldRuntime::domain_slot( const WorldDomainSlot slot ) const noexcept
 {
     const std::size_t index = static_cast<std::size_t>( slot );
     if( index >= domain_slots_.size() ) {
         std::abort();
+    }
+    if( domain_slots_mutex_ ) {
+        OpaqueLock lock( *domain_slots_mutex_ );
+        return domain_slots_[index];
+    }
+    return domain_slots_[index];
+}
+
+std::shared_ptr<void> &WorldRuntime::domain_slot( const WorldDomainSlot slot ) noexcept
+{
+    const std::size_t index = static_cast<std::size_t>( slot );
+    if( index >= domain_slots_.size() ) {
+        std::abort();
+    }
+    return domain_slots_[index];
+}
+
+void WorldRuntime::set_domain_slot( const WorldDomainSlot slot,
+                                    std::shared_ptr<void> value ) noexcept
+{
+    const std::size_t index = static_cast<std::size_t>( slot );
+    if( index >= domain_slots_.size() ) {
+        std::abort();
+    }
+    std::shared_ptr<void> displaced;
+    if( domain_slots_mutex_ ) {
+        OpaqueLock lock( *domain_slots_mutex_ );
+        displaced = std::move( domain_slots_[index] );
+        domain_slots_[index] = std::move( value );
+    } else {
+        displaced = std::move( domain_slots_[index] );
+        domain_slots_[index] = std::move( value );
+    }
+}
+
+std::shared_ptr<void> WorldRuntime::get_or_init_cache_slot(
+    const WorldDomainSlot slot,
+    const std::function<std::shared_ptr<void>()> &factory ) const
+{
+    const std::size_t index = static_cast<std::size_t>( slot );
+    if( index >= domain_slots_.size() ) {
+        std::abort();
+    }
+    if( domain_slots_mutex_ ) {
+        OpaqueLock lock( *domain_slots_mutex_ );
+        if( domain_slots_[index] ) {
+            return domain_slots_[index];
+        }
+    } else if( domain_slots_[index] ) {
+        return domain_slots_[index];
+    }
+    std::shared_ptr<void> created = factory ? factory() : std::shared_ptr<void> {};
+    if( domain_slots_mutex_ ) {
+        OpaqueLock lock( *domain_slots_mutex_ );
+        if( !domain_slots_[index] ) {
+            domain_slots_[index] = std::move( created );
+        }
+        return domain_slots_[index];
+    }
+    if( !domain_slots_[index] ) {
+        domain_slots_[index] = std::move( created );
     }
     return domain_slots_[index];
 }

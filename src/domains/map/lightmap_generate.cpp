@@ -62,12 +62,12 @@ struct LightColorCache {
 
 static LightColorCache &get_light_color_cache( const ccb::sim::WorldRuntime &wr )
 {
-    std::shared_ptr<void> &slot = wr.lightmap_cache_slot();
-    std::shared_ptr<LightColorCache> cache = std::static_pointer_cast<LightColorCache>( slot );
-    if( !cache ) {
-        cache = std::make_shared<LightColorCache>();
-        slot = cache;
-    }
+    std::shared_ptr<LightColorCache> cache =
+        std::static_pointer_cast<LightColorCache>(
+            wr.get_or_init_cache_slot( ccb::sim::WorldDomainSlot::lightmap_cache,
+    []() -> std::shared_ptr<void> {
+        return std::make_shared<LightColorCache>();
+    } ) );
     return *cache;
 }
 

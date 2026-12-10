@@ -77,17 +77,6 @@ map &map::operator=( map && ) = default;
 
 namespace
 {
-struct cache_pool_state {
-    ccb::sim::OpaqueMutex mutex;
-    std::list<std::unique_ptr<level_cache>> free_caches;
-};
-
-cache_pool_state &cache_pool()
-{
-    static cache_pool_state *const instance = new cache_pool_state();
-    return *instance;
-}
-
 template<typename WalkFn>
 void reconcile_grid_submap_items( map &m, const int mapsize,
                                   const int zmin, const int zmax, WalkFn &&walk_recursive )
@@ -157,27 +146,13 @@ ccb::domains::maps::MapCacheState &ccb::domains::maps::MapCacheState::operator=(
 
 void ccb::domains::maps::MapCacheState::level_cache_free::operator()( level_cache *cache ) const
 {
-    ccb::sim::OpaqueLock lock( cache_pool().mutex );
-    cache_pool().free_caches.emplace_back( cache );
+    delete cache;
 }
 
 std::unique_ptr<level_cache, ccb::domains::maps::MapCacheState::level_cache_free>
 ccb::domains::maps::MapCacheState::alloc_cache()
 {
-    std::unique_ptr<level_cache, level_cache_free> cache;
-    {
-        ccb::sim::OpaqueLock lock( cache_pool().mutex );
-        if( !cache_pool().free_caches.empty() ) {
-            cache.reset( cache_pool().free_caches.front().release() );
-            cache_pool().free_caches.pop_front();
-        }
-    }
-    if( cache ) {
-        cache->clear();
-    } else {
-        cache.reset( new level_cache{} );
-    }
-    return cache;
+    return std::unique_ptr<level_cache, level_cache_free>( new level_cache{} );
 }
 
 cata::colony<item> &ccb::domains::maps::MapCacheState::oob_items() const

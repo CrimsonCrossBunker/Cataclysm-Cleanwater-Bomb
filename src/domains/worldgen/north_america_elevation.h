@@ -89,8 +89,6 @@ enum class terrain;
 namespace detail
 {
 terrain water_kind_at( const ccb::sim::WorldRuntime *world, point_abs_omt position );
-std::shared_ptr<void> acquire_world_slot( const ccb::sim::WorldRuntime *world, int slot_index,
-        std::shared_ptr<void>( *create )() );
 } // namespace detail
 } // namespace north_america
 

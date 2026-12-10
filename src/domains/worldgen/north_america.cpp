@@ -423,45 +423,24 @@ const std::unordered_map<std::string, regional_loot_table> &regional_loot_tables
     return tables;
 }
 
-struct regional_loot_registry {
-    ccb::sim::OpaqueMutex mutex;
-    std::unordered_map<std::uint64_t, const regional_loot_table *> by_thread;
-};
-
-regional_loot_registry &loot_registry()
+namespace
 {
-    return []() -> regional_loot_registry & {
-        // Thread-indexed handle table for active scoped_regional_loot guards; entries hold only const table pointers.
-        struct Holder {
-            regional_loot_registry reg;
-        };
-        static const std::unique_ptr<Holder> holder = std::make_unique<Holder>();
-        return holder->reg;
-    }();
+const regional_loot_table *&thread_regional_loot_table() noexcept
+{
+    // Audited thread_local pointer for scoped_regional_loot guards; holds only const table pointers.
+    thread_local const regional_loot_table *active_table = nullptr;
+    return active_table;
 }
+} // namespace
 
 const regional_loot_table *current_regional_loot_table()
 {
-    regional_loot_registry &reg = loot_registry();
-    const std::uint64_t tid = ccb::sim::current_thread_token();
-    ccb::sim::OpaqueLock lock( reg.mutex );
-    const auto it = reg.by_thread.find( tid );
-    return it != reg.by_thread.end() ? it->second : nullptr;
+    return thread_regional_loot_table();
 }
 
 const regional_loot_table *swap_regional_loot_table( const regional_loot_table *next )
 {
-    regional_loot_registry &reg = loot_registry();
-    const std::uint64_t tid = ccb::sim::current_thread_token();
-    ccb::sim::OpaqueLock lock( reg.mutex );
-    const auto it = reg.by_thread.find( tid );
-    const regional_loot_table *const prev = it != reg.by_thread.end() ? it->second : nullptr;
-    if( next != nullptr ) {
-        reg.by_thread[tid] = next;
-    } else if( it != reg.by_thread.end() ) {
-        reg.by_thread.erase( it );
-    }
-    return prev;
+    return std::exchange( thread_regional_loot_table(), next );
 }
 
 const item_group_id *lookup_regional_item_group( const item_group_id &base,

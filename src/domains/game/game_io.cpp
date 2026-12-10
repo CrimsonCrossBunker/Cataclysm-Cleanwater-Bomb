@@ -219,7 +219,7 @@ void load_static_data( ccb::sim::WorldRuntime &wr )
 
     get_auto_pickup().load_global();
     get_auto_notes_settings().load( false, &wr );
-    get_safemode().load_global();
+    get_safemode( wr ).load_global();
 }
 
 namespace

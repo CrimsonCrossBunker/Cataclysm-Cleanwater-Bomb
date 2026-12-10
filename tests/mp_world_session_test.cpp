@@ -840,8 +840,7 @@ TEST_CASE( "mp_native_dispatch_rejoins_the_same_persistent_actor",
     cata_mp::process_mp_events();
     CHECK( only_test_remote( session ).connected );
     CHECK( only_test_remote( session ).admission.peer_id() == 202 );
-    only_test_remote( session ).replication.host_veh_cargo_baseline[tripoint_abs_ms( 1, 2,
-            0 )] = "old cargo";
+    only_test_remote( session ).replication.host_veh_cargo_baseline[{ 1, 0, 10 }] = "old cargo";
     only_test_remote( session ).replication.last_vehicle_step_payload = "old stationary vehicles";
     only_test_remote( session ).turn.pending_partner_push = true;
     ccb::sim::MessageSpec stale_spec;

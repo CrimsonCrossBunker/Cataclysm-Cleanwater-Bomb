@@ -255,7 +255,7 @@ void prepare_starting_map_and_player(
 
     //Reset character safe mode/pickup rules
     get_auto_pickup().clear_character_rules();
-    get_safemode().clear_character_rules();
+    get_safemode( wr ).clear_character_rules();
     get_auto_notes_settings().clear();
     get_auto_notes_settings().default_initialize();
 }
@@ -449,7 +449,7 @@ bool start_game( ccb::sim::WorldRuntime &wr )
     sw.safe_mode = options_manager::get_option<bool>( wr.options(),
         "SAFEMODEDEFAULTSTATE" ) ? SAFE_MODE_ON : SAFE_MODE_OFF;
     sw.mostseen = 0; // ...and mostseen is 0, we haven't seen any monsters yet.
-    get_safemode().load_global();
+    get_safemode( wr ).load_global();
 
     init_autosave( wr );
     //Needs to be explicitly reset so a previously loaded world state doesn't leak into the new game

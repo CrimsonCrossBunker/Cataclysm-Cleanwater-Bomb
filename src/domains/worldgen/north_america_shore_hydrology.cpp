@@ -83,10 +83,14 @@ struct shore_world_cache {
 
 std::shared_ptr<shore_world_cache> get_shore_cache( const ccb::sim::WorldRuntime *world )
 {
+    if( world == nullptr ) {
+        return nullptr;
+    }
     return std::static_pointer_cast<shore_world_cache>(
-        detail::acquire_world_slot( world, 3, []() -> std::shared_ptr<void> {
-            return std::make_shared<shore_world_cache>();
-        } ) );
+               world->get_or_init_cache_slot( ccb::sim::WorldDomainSlot::na_shore_hydrology,
+    []() -> std::shared_ptr<void> {
+        return std::make_shared<shore_world_cache>();
+    } ) );
 }
 
 std::array<bool, 4> saved_submaps( const mapgendata &dat )

@@ -139,6 +139,106 @@ static const mtype_id mon_manhack( "mon_manhack" );
 static const trait_id trait_PROF_CHURL( "PROF_CHURL" );
 static const trap_str_id tr_thick_ice( "tr_thick_ice" );
 
+namespace
+{
+
+std::string describe_multiple_spotted_monsters(
+    const Character &u,
+    const std::vector<shared_ptr_fast<monster>> &new_seen_mon,
+    safemode &sm,
+    nc_color mon_color,
+    nc_color dir_color )
+{
+    int min_dist = INT_MAX;
+    int max_dist = 0;
+    std::unordered_map<std::string, std::vector<const monster *>> mons_by_name;
+    for( const shared_ptr_fast<monster> &mon : new_seen_mon ) {
+        min_dist = std::min( min_dist, rl_dist( u.pos_bub(), mon->pos_bub() ) );
+        max_dist = std::max( min_dist, rl_dist( u.pos_bub(), mon->pos_bub() ) );
+        mons_by_name[mon->name()].push_back( mon.get() );
+    }
+    const std::vector<const monster *> &most_frequent_mon = std::max_element( mons_by_name.begin(),
+    mons_by_name.end(), []( const auto & a, const auto & b ) {
+        return a.second.size() < b.second.size();
+    } )->second;
+
+    const monster *const mon = most_frequent_mon.back();
+    const std::string most_frequent_mon_text = colorize( most_frequent_mon.size() > 1 ?
+        string_format( "%d %s",
+                       most_frequent_mon.size(), mon->name( most_frequent_mon.size() ) ) : mon->name(), mon_color );
+
+    const std::string dist_text = min_dist == max_dist ?
+                                  //~ %d: Distance to all monsters ("7")
+                                  string_format( _( "%d tiles" ), max_dist ) :
+                                  //~ %d, %d: Minimum and Maximum distance to the monsters ("5"; "20")
+                                  string_format( _( "%d-%d tiles" ), min_dist, max_dist );
+
+    std::set<direction> most_frequent_mon_dirs;
+    std::transform( most_frequent_mon.begin(), most_frequent_mon.end(),
+                    std::inserter( most_frequent_mon_dirs,
+    most_frequent_mon_dirs.begin() ), [&]( const monster * const m_ptr ) {
+        return direction_from( u.pos_bub(), m_ptr->pos_bub() );
+    } );
+    std::string dir_text;
+    if( most_frequent_mon_dirs.size() == 1 ) {
+        //~ %s: Cardinal/ordinal direction ("east")
+        dir_text = string_format( _( "to the %s" ),
+                                  colorize( direction_name( *most_frequent_mon_dirs.begin() ), dir_color ) );
+    } else if( most_frequent_mon_dirs.size() == 2 ) {
+        //~ %s, %s: Cardinal/ordinal directions ("east"; "southwest")
+        dir_text = string_format( _( "to the %s and %s" ),
+                                  colorize( direction_name( *most_frequent_mon_dirs.begin() ), dir_color ),
+                                  colorize( direction_name( *std::next( most_frequent_mon_dirs.begin() ) ), dir_color ) );
+    } else {
+        dir_text = colorize( _( "in various directions" ), dir_color );
+    }
+
+    const size_t other_mon_count = new_seen_mon.size() - most_frequent_mon.size();
+    std::string other_mon_text;
+    if( other_mon_count > 0 ) {
+        //~ %s: Description of other monster count ("4 others"), %d: How many other monsters there are
+        other_mon_text = string_format( _( " and %s" ),
+                                        colorize( string_format( n_gettext( _( "%d other" ), _( "%d others" ),
+                                            other_mon_count ), other_mon_count ), mon_color ) );
+    }
+
+    sm.lastmon_whitelist = mon->name();
+    //~ %1$s: Description of primary monster spotted ("3 fat zombies")
+    //~ %2$s: Description of how far away the monsters are ("7 tiles" or "5-20 tiles")
+    //~ %3$s: Description of where the primary monster is ("to the east and south")
+    //~ %4$s: Description of any other monsters spotted (" and 4 others")
+    return string_format( _( "%1$s %2$s %3$s%4$s" ), most_frequent_mon_text,
+                          dist_text, dir_text, other_mon_text );
+}
+
+bool field_entry_is_dangerous_at( const Character &who, const field_entry &entry,
+                                  bool in_vehicle, bool veh_inside )
+{
+    if( entry.field_effects().empty() ) {
+        // if the field is dangerous but has no effects apparently this
+        // means effects are hardcoded in map_field.cpp so we should warn
+        return true;
+    }
+    for( const field_effect &fe : entry.field_effects() ) {
+        if( fe.immune_in_vehicle && in_vehicle ) { // NOLINT(bugprone-branch-clone)
+            continue;
+        }
+        if( fe.immune_inside_vehicle && veh_inside ) {
+            continue;
+        }
+        if( fe.immune_outside_vehicle && !veh_inside ) {
+            continue;
+        }
+        if( who.is_immune_effect( fe.id ) || who.check_immunity_data( fe.immunity_data ) ) {
+            continue;
+        }
+        return true;
+    }
+    return false;
+}
+
+} // namespace
+
 namespace ccb::domains::game
 {
 
@@ -182,7 +282,8 @@ bool check_safe_mode_allowed( ccb::sim::WorldRuntime &wr, bool repeat_safe_mode_
     if( new_seen_mon.empty() ) {
         // naming consistent with code in game::mon_info
         spotted_creature_text = colorize( _( "a survivor" ), mon_color );
-        get_safemode().lastmon_whitelist = get_safemode().npc_type_name();
+        safemode &sm = get_safemode( wr );
+        sm.lastmon_whitelist = sm.npc_type_name();
     } else if( new_seen_mon.size() == 1 ) {
         const shared_ptr_fast<monster> &mon = new_seen_mon.back();
         const std::string dist_text = string_format( _( "%d tiles" ), rl_dist( sw.u.pos_bub(),
@@ -197,80 +298,14 @@ bool check_safe_mode_allowed( ccb::sim::WorldRuntime &wr, bool repeat_safe_mode_
                                                colorize( mon->name(), mon_color ),
                                                dist_text,
                                                dir_text );
-        get_safemode().lastmon_whitelist = mon->name();
+        get_safemode( wr ).lastmon_whitelist = mon->name();
     } else {
-        // We've got multiple monsters to inform about.
-        // Find the range of distances.
-        int min_dist = INT_MAX;
-        int max_dist = 0;
-        // Find the most frequent type to call out by name.
-        std::unordered_map<std::string, std::vector<const monster *>> mons_by_name;
-        for( const shared_ptr_fast<monster> &mon : new_seen_mon ) {
-            min_dist = std::min( min_dist, rl_dist( sw.u.pos_bub(), mon->pos_bub() ) );
-            max_dist = std::max( min_dist, rl_dist( sw.u.pos_bub(), mon->pos_bub() ) );
-            mons_by_name[mon->name()].push_back( mon.get() );
-        }
-        const std::vector<const monster *> &most_frequent_mon = std::max_element( mons_by_name.begin(),
-        mons_by_name.end(), []( const auto & a, const auto & b ) {
-            return a.second.size() < b.second.size();
-        } )->second;
-
-        const monster *const mon = most_frequent_mon.back();
-        const std::string most_frequent_mon_text = colorize( most_frequent_mon.size() > 1 ?
-            string_format( "%d %s",
-                           most_frequent_mon.size(), mon->name( most_frequent_mon.size() ) ) : mon->name(), mon_color );
-
-        const std::string dist_text = min_dist == max_dist ?
-                                      //~ %d: Distance to all monsters ("7")
-                                      string_format( _( "%d tiles" ), max_dist ) :
-                                      //~ %d, %d: Minimum and Maximum distance to the monsters ("5"; "20")
-                                      string_format( _( "%d-%d tiles" ), min_dist, max_dist );
-
-        // If they're all in one or two directions, let's call that out.
-        // Otherwise, we can say they're in "various directions", so it's clear they aren't clustered.
-        std::set<direction> most_frequent_mon_dirs;
-        std::transform( most_frequent_mon.begin(), most_frequent_mon.end(),
-                        std::inserter( most_frequent_mon_dirs,
-        most_frequent_mon_dirs.begin() ), [&]( const monster * const mon ) {
-            return direction_from( sw.u.pos_bub(), mon->pos_bub() );
-        } );
-        std::string dir_text;
-        if( most_frequent_mon_dirs.size() == 1 ) {
-            //~ %s: Cardinal/ordinal direction ("east")
-            dir_text = string_format( _( "to the %s" ),
-                                      colorize( direction_name( *most_frequent_mon_dirs.begin() ), dir_color ) );
-        } else if( most_frequent_mon_dirs.size() == 2 ) {
-            //~ %s, %s: Cardinal/ordinal directions ("east"; "southwest")
-            dir_text = string_format( _( "to the %s and %s" ),
-                                      colorize( direction_name( *most_frequent_mon_dirs.begin() ), dir_color ),
-                                      colorize( direction_name( *std::next( most_frequent_mon_dirs.begin() ) ), dir_color ) );
-        } else {
-            dir_text = colorize( _( "in various directions" ), dir_color );
-        }
-
-        // Finally, let's mention that there are other monsters around that we didn't name explicitly.
-        const size_t other_mon_count = new_seen_mon.size() - most_frequent_mon.size();
-        std::string other_mon_text;
-        if( other_mon_count > 0 ) {
-            //~ %s: Description of other monster count ("4 others"), %d: How many other monsters there are
-            other_mon_text = string_format( _( " and %s" ),
-                                            colorize( string_format( n_gettext( _( "%d other" ),  _( "%d others" ),
-                                                other_mon_count ), other_mon_count ), mon_color ) );
-        }
-
-        //~ %1$s: Description of primary monster spotted ("3 fat zombies")
-        //~ %2$s: Description of how far away the monsters are ("7 tiles" or "5-20 tiles")
-        //~ %3$s: Description of where the primary monster is ("to the east and south")
-        //~ %4$s: Description of any other monsters spotted (" and 4 others")
-        spotted_creature_text = string_format( _( "%1$s %2$s %3$s%4$s" ),  most_frequent_mon_text,
-                                               dist_text,
-                                               dir_text,
-                                               other_mon_text );
-        get_safemode().lastmon_whitelist = mon->name();
+        spotted_creature_text = describe_multiple_spotted_monsters(
+            sw.u, new_seen_mon, get_safemode( wr ), mon_color, dir_color );
     }
 
     std::string whitelist;
-    if( !get_safemode().empty() ) {
+    if( !get_safemode( wr ).empty() ) {
         whitelist = string_format( _( ", or %s to whitelist the monster" ),
                                    press_x( ACTION_WHITELIST_ENEMY ) );
     }
@@ -428,38 +463,11 @@ std::vector<std::string> get_dangerous_tile( const ccb::sim::WorldRuntime &wr,
         }
 
         const bool has_field_here = fields_here.find_field( e.first ) != nullptr;
-        const bool empty_effects = e.second.field_effects().empty();
-
-        // if the field is dangerous but has no effects apparently this
-        // means effects are hardcoded in map_field.cpp so we should...
-        bool danger_dest = empty_effects; // ... warn if effects are empty
-        bool danger_here = has_field_here && empty_effects;
-        for( const field_effect &fe : e.second.field_effects() ) {
-            if( !danger_dest ) {
-                danger_dest = true;
-                if( fe.immune_in_vehicle && veh_dest ) { // NOLINT(bugprone-branch-clone)
-                    danger_dest = false;
-                } else if( fe.immune_inside_vehicle && veh_dest_inside ) {
-                    danger_dest = false;
-                } else if( fe.immune_outside_vehicle && !veh_dest_inside ) {
-                    danger_dest = false;
-                } else if( who.is_immune_effect( fe.id ) || who.check_immunity_data( fe.immunity_data ) ) {
-                    danger_dest = false;
-                }
-            }
-            if( has_field_here && !danger_here ) {
-                danger_here = true;
-                if( fe.immune_in_vehicle && veh_here ) { // NOLINT(bugprone-branch-clone)
-                    danger_here = false;
-                } else if( fe.immune_inside_vehicle && veh_here_inside ) {
-                    danger_here = false;
-                } else if( fe.immune_outside_vehicle && !veh_here_inside ) {
-                    danger_here = false;
-                } else if( who.is_immune_effect( fe.id ) || who.check_immunity_data( fe.immunity_data ) ) {
-                    danger_here = false;
-                }
-            }
-        }
+        const bool danger_dest = field_entry_is_dangerous_at(
+                                     who, e.second, static_cast<bool>( veh_dest ), veh_dest_inside );
+        const bool danger_here = has_field_here &&
+                                 field_entry_is_dangerous_at(
+                                     who, e.second, static_cast<bool>( veh_here ), veh_here_inside );
 
         // don't warn if already in a field of the same type
         if( !danger_dest || danger_here ) {

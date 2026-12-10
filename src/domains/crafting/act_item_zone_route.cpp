@@ -174,10 +174,11 @@ zone_route_cache &world_zone_route_cache( const ccb::sim::WorldRuntime *const wo
         zone_route_cache &fallback )
 {
     if( world != nullptr ) {
-        std::shared_ptr<void> &slot = world->zone_route_cache_slot();
-        if( !slot ) {
-            slot = std::make_shared<zone_route_cache>();
-        }
+        std::shared_ptr<void> slot = world->get_or_init_cache_slot(
+                                         ccb::sim::WorldDomainSlot::zone_route_cache,
+        []() -> std::shared_ptr<void> {
+            return std::make_shared<zone_route_cache>();
+        } );
         return *std::static_pointer_cast<zone_route_cache>( slot );
     }
     return fallback;

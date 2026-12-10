@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <locale>
 #include <memory>
 #include <optional>
 #include <set>
@@ -58,6 +59,14 @@
 namespace cata_mp
 {
 using namespace ccb::internal::mp_split;
+
+std::string format_json_double( const double value )
+{
+    std::ostringstream out;
+    out.imbue( std::locale::classic() );
+    out << value;
+    return out.str();
+}
 
 namespace
 {
@@ -280,6 +289,7 @@ std::string serialize_vehicle_parts( remote_player_session &recipient, const veh
         parts_json += "{\"i\":" + std::to_string( pidx )
                       + ",\"open\":" + ( vp.open ? "true" : "false" )
                       + ",\"enabled\":" + ( vp.enabled ? "true" : "false" )
+                      + ",\"locked\":" + ( vp.locked ? "true" : "false" )
                       + ",\"hp\":" + std::to_string( vp.hp() );
         // Fuel stores: sync current fuel type and amount.
         if( vp.is_fuel_store( false ) && !vp.ammo_current().is_null() ) {
@@ -309,8 +319,10 @@ std::string serialize_vehicle_cargo( remote_player_session &recipient, map &vmap
     // parts whose items actually changed since the last broadcast.
     std::string cargo_json = "[";
     bool cfirst = true;
+    const int64_t veh_uid = v.uid().get_value();
     for( const vpart_reference &vpr : v.get_any_parts( VPFLAG_CARGO ) ) {
         const tripoint_abs_ms vp_abs = vmap.get_abs( vpr.pos_bub( vmap ) );
+        const int part_idx = static_cast<int>( vpr.part_index() );
         const int64_t part_uid = vpr.part().get_base().uid().get_value();
         std::string items_sig = std::to_string( part_uid ) + ':';
         std::string items_json = "[";
@@ -325,7 +337,8 @@ std::string serialize_vehicle_cargo( remote_player_session &recipient, map &vmap
             items_json += item_json;
         }
         items_json += "]";
-        auto &baseline = recipient.replication.host_veh_cargo_baseline[vp_abs];
+        const mp_veh_cargo_key cargo_key{ veh_uid, part_idx, part_uid };
+        auto &baseline = recipient.replication.host_veh_cargo_baseline[cargo_key];
         if( baseline == items_sig ) {
             continue; // no change since last broadcast
         }
@@ -342,6 +355,7 @@ std::string serialize_vehicle_cargo( remote_player_session &recipient, map &vmap
         cargo_json += "{\"x\":" + std::to_string( vp_abs.x() )
                       + ",\"y\":" + std::to_string( vp_abs.y() )
                       + ",\"z\":" + std::to_string( vp_abs.z() )
+                      + ",\"part_idx\":" + std::to_string( part_idx )
                       + ",\"part\":" + std::to_string( part_uid )
                       + ",\"items\":" + items_json + "}";
     }
@@ -368,6 +382,7 @@ std::string serialize_vehicles_state( const ccb::sim::WorldRuntime &rt,
         v->ensure_uid();
         const uint32_t nid = rt.multiplayer_session()->replication.entity_ids.assign( *v );
         alive_now.insert( nid );
+        recipient.replication.server_veh_nid_uids[nid] = v->uid().get_value();
 
         const tripoint_abs_ms vabs = v->pos_abs();
         const int face_deg     = static_cast<int>( std::lround( to_degrees( v->face.dir() ) ) );
@@ -402,7 +417,9 @@ std::string serialize_vehicles_state( const ccb::sim::WorldRuntime &rt,
                          + ",\"cruise\":" + std::to_string( v->cruise_velocity )
                          + ",\"gear\":" + std::to_string( v->transmission_gear )
                          + ",\"manual_shift\":" + ( v->is_manual_transmission() ? "true" : "false" )
-                         + ",\"engine_load\":" + std::to_string( v->engine_load )
+                         + ",\"engine_load\":" + format_json_double( v->engine_load )
+                         + ",\"is_locked\":" + ( v->is_locked ? "true" : "false" )
+                         + ",\"has_elock\":" + ( v->has_electronic_lock ? "true" : "false" )
                          + ",\"last_shift\":" + std::to_string( to_turn<int>( v->last_transmission_shift ) );
         vehicles_json += R"(,"name":")";
         vehicles_json += vname_escaped;
@@ -434,6 +451,17 @@ std::string serialize_vehicles_state( const ccb::sim::WorldRuntime &rt,
         removed_vehicles_json += std::to_string( old_nid );
         recipient.replication.client_known_veh_nids.erase( old_nid );
         recipient.replication.server_veh_parts.erase( old_nid );
+        const auto uid_it = recipient.replication.server_veh_nid_uids.find( old_nid );
+        if( uid_it != recipient.replication.server_veh_nid_uids.end() ) {
+            const int64_t removed_uid = uid_it->second;
+            for( auto bit = recipient.replication.host_veh_cargo_baseline.begin();
+                 bit != recipient.replication.host_veh_cargo_baseline.end(); ) {
+                bit = ( bit->first.veh_uid == removed_uid )
+                      ? recipient.replication.host_veh_cargo_baseline.erase( bit )
+                      : std::next( bit );
+            }
+            recipient.replication.server_veh_nid_uids.erase( uid_it );
+        }
         mp_log( "[cdda-mp] HOST-VEH-REMOVED: nid=" + std::to_string( old_nid ) );
     }
     removed_vehicles_json += ']';

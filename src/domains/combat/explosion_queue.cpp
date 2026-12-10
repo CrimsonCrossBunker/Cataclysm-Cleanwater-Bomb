@@ -78,13 +78,12 @@ ExplosionQueueState *try_explosion_state( const ccb::sim::WorldRuntime *const rt
 
 ExplosionQueueState &explosion_state( const ccb::sim::WorldRuntime &rt )
 {
-    std::shared_ptr<void> &slot = rt.explosions_slot();
     std::shared_ptr<ExplosionQueueState> state =
-        std::static_pointer_cast<ExplosionQueueState>( slot );
-    if( !state ) {
-        state = std::make_shared<ExplosionQueueState>();
-        slot = state;
-    }
+        std::static_pointer_cast<ExplosionQueueState>(
+            rt.get_or_init_cache_slot( ccb::sim::WorldDomainSlot::explosions,
+    []() -> std::shared_ptr<void> {
+        return std::make_shared<ExplosionQueueState>();
+    } ) );
     return *state;
 }
 

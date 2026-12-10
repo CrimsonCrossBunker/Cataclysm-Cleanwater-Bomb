@@ -215,13 +215,11 @@ std::shared_ptr<ccb::domains::vehicles::power_grid::PowerGraphState> get_or_crea
     if( world == nullptr ) {
         return nullptr;
     }
-    std::shared_ptr<void> &slot = world->domain_slot( ccb::sim::WorldDomainSlot::vehicle_power_graph );
-    auto state = std::static_pointer_cast<ccb::domains::vehicles::power_grid::PowerGraphState>( slot );
-    if( !state ) {
-        state = std::make_shared<ccb::domains::vehicles::power_grid::PowerGraphState>();
-        slot = state;
-    }
-    return state;
+    return std::static_pointer_cast<ccb::domains::vehicles::power_grid::PowerGraphState>(
+               world->get_or_init_cache_slot( ccb::sim::WorldDomainSlot::vehicle_power_graph,
+    []() -> std::shared_ptr<void> {
+        return std::make_shared<ccb::domains::vehicles::power_grid::PowerGraphState>();
+    } ) );
 }
 
 } // namespace

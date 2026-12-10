@@ -52,10 +52,11 @@ namespace ccb::domains::character
 
 WorldUiSessionState &world_ui_session( const ccb::sim::WorldRuntime &wr )
 {
-    std::shared_ptr<void> &slot = wr.ui_session_slot();
-    if( !slot ) {
-        slot = std::make_shared<WorldUiSessionState>();
-    }
+    std::shared_ptr<void> slot = wr.get_or_init_cache_slot(
+                                     ccb::sim::WorldDomainSlot::ui_session,
+    []() -> std::shared_ptr<void> {
+        return std::make_shared<WorldUiSessionState>();
+    } );
     return *static_cast<WorldUiSessionState *>( slot.get() );
 }
 

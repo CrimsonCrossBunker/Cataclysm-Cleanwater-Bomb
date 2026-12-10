@@ -78,6 +78,7 @@ std::string serialize_remote_player_state( const ccb::sim::WorldRuntime &rt,
         const std::vector<tripoint_abs_ms> &changed_tiles = {} );
 std::string serialize_remote_player_state( remote_player_session &recipient,
         const std::vector<tripoint_abs_ms> &changed_tiles = {} );
+std::string format_json_double( double value );
 
 // True if `id` belongs to the MP partner's proxy NPC — works on either side.
 // (host: matches the client's proxy; client: matches the host's proxy.)

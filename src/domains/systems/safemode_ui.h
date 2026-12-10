@@ -134,6 +134,7 @@ class safemode
         void deserialize( const JsonArray &ja );
 };
 
+safemode &get_safemode( const ccb::sim::WorldRuntime &world );
 safemode &get_safemode();
 
 #endif // CATA_SRC_SAFEMODE_UI_H

@@ -7,10 +7,12 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <random>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "core/world_services_fwd.h"
 #include "sim/scripting/script_hook_registry.h"
@@ -18,6 +20,7 @@
 #include "sim/world/command_dispatcher.h"
 #include "sim/world/content_database.h"
 #include "sim/world/message_sink.h"
+#include "sim/world/opaque_sync.h"
 #include "sim/world/sim_config.h"
 #include "sim/world/simulation_region.h"
 #include "sim/world/turn_scheduler.h"
@@ -41,9 +44,15 @@ enum class WorldDomainSlot : std::size_t {
     zone_route_cache,
     vehicle_power_graph,
     crop_climate,
-    na_elevation,
+    na_elevation_dem,
+    na_elevation_surface,
+    na_elevation_hydrology,
+    na_shore_hydrology,
     na_transport,
     map_null_computer,
+    lua_handle_identity,
+    lua_event_bridge,
+    safemode,
     count
 };
 
@@ -54,7 +63,15 @@ enum class WorldDomainSlot : std::size_t {
 class WorldRuntime
 {
     public:
+        using DestroyHook = std::function<void( std::uint64_t )>;
+
         WorldRuntime( WorldRuntimeServices services, std::uint64_t seed = 1 );
+        ~WorldRuntime();
+
+        std::uint64_t instance_id() const noexcept {
+            return instance_id_;
+        }
+        void register_destroy_hook( DestroyHook hook ) const;
 
         static WorldRuntime create_standalone(
             const ContentDatabase &content, const SimConfig &config, std::uint64_t seed = 1 );
@@ -370,39 +387,77 @@ class WorldRuntime
             return transient_state_;
         }
 
-        std::shared_ptr<void> &domain_slot( WorldDomainSlot slot ) const noexcept;
+        std::shared_ptr<void> domain_slot( WorldDomainSlot slot ) const noexcept;
+        std::shared_ptr<void> &domain_slot( WorldDomainSlot slot ) noexcept;
+        void set_domain_slot( WorldDomainSlot slot, std::shared_ptr<void> value ) noexcept;
+        std::shared_ptr<void> get_or_init_cache_slot(
+            WorldDomainSlot slot,
+            const std::function<std::shared_ptr<void>()> &factory ) const;
 
-        std::shared_ptr<void> &craft_reservations_slot() const noexcept {
+        std::shared_ptr<void> &craft_reservations_slot() noexcept {
             return domain_slot( WorldDomainSlot::craft_reservations );
         }
-        std::shared_ptr<void> &sounds_slot() const noexcept {
+        std::shared_ptr<void> craft_reservations_slot() const noexcept {
+            return domain_slot( WorldDomainSlot::craft_reservations );
+        }
+        std::shared_ptr<void> &sounds_slot() noexcept {
             return domain_slot( WorldDomainSlot::sounds );
         }
-        std::shared_ptr<void> &explosions_slot() const noexcept {
+        std::shared_ptr<void> sounds_slot() const noexcept {
+            return domain_slot( WorldDomainSlot::sounds );
+        }
+        std::shared_ptr<void> &explosions_slot() noexcept {
             return domain_slot( WorldDomainSlot::explosions );
         }
-        std::shared_ptr<void> &recipe_search_cache_slot() const noexcept {
+        std::shared_ptr<void> explosions_slot() const noexcept {
+            return domain_slot( WorldDomainSlot::explosions );
+        }
+        std::shared_ptr<void> &recipe_search_cache_slot() noexcept {
             return domain_slot( WorldDomainSlot::recipe_search_cache );
         }
-        std::shared_ptr<void> &can_craft_cache_slot() const noexcept {
+        std::shared_ptr<void> recipe_search_cache_slot() const noexcept {
+            return domain_slot( WorldDomainSlot::recipe_search_cache );
+        }
+        std::shared_ptr<void> &can_craft_cache_slot() noexcept {
             return domain_slot( WorldDomainSlot::can_craft_cache );
         }
-        std::shared_ptr<void> &lightmap_cache_slot() const noexcept {
+        std::shared_ptr<void> can_craft_cache_slot() const noexcept {
+            return domain_slot( WorldDomainSlot::can_craft_cache );
+        }
+        std::shared_ptr<void> &lightmap_cache_slot() noexcept {
             return domain_slot( WorldDomainSlot::lightmap_cache );
         }
-        std::shared_ptr<void> &goes_bad_cache_slot() const noexcept {
+        std::shared_ptr<void> lightmap_cache_slot() const noexcept {
+            return domain_slot( WorldDomainSlot::lightmap_cache );
+        }
+        std::shared_ptr<void> &goes_bad_cache_slot() noexcept {
             return domain_slot( WorldDomainSlot::goes_bad_cache );
         }
-        std::shared_ptr<void> &ui_session_slot() const noexcept {
+        std::shared_ptr<void> goes_bad_cache_slot() const noexcept {
+            return domain_slot( WorldDomainSlot::goes_bad_cache );
+        }
+        std::shared_ptr<void> &ui_session_slot() noexcept {
             return domain_slot( WorldDomainSlot::ui_session );
         }
-        std::shared_ptr<void> &display_overmap_cache_slot() const noexcept {
+        std::shared_ptr<void> ui_session_slot() const noexcept {
+            return domain_slot( WorldDomainSlot::ui_session );
+        }
+        std::shared_ptr<void> &display_overmap_cache_slot() noexcept {
             return domain_slot( WorldDomainSlot::display_overmap_cache );
         }
-        std::shared_ptr<void> &display_bodygraph_cache_slot() const noexcept {
+        std::shared_ptr<void> display_overmap_cache_slot() const noexcept {
+            return domain_slot( WorldDomainSlot::display_overmap_cache );
+        }
+        std::shared_ptr<void> &display_bodygraph_cache_slot() noexcept {
             return domain_slot( WorldDomainSlot::display_bodygraph_cache );
         }
-        std::shared_ptr<void> &zone_route_cache_slot() const noexcept {
+        std::shared_ptr<void> display_bodygraph_cache_slot() const noexcept {
+            return domain_slot( WorldDomainSlot::display_bodygraph_cache );
+        }
+        std::shared_ptr<void> &zone_route_cache_slot() noexcept {
+            return domain_slot( WorldDomainSlot::zone_route_cache );
+        }
+        std::shared_ptr<void> zone_route_cache_slot() const noexcept {
             return domain_slot( WorldDomainSlot::zone_route_cache );
         }
 
@@ -431,11 +486,14 @@ class WorldRuntime
         mutable OvermapUiSettings overmap_ui_;
         mutable ActivityUiSettings activity_ui_;
         mutable RuntimeTransientState transient_state_;
+        mutable std::unique_ptr<OpaqueMutex> domain_slots_mutex_;
+        mutable std::vector<DestroyHook> destroy_hooks_;
         mutable std::array < std::shared_ptr<void>,
                 static_cast<std::size_t>( WorldDomainSlot::count ) > domain_slots_;
         ChoiceSession *choice_session_ = nullptr;
         mutable std::chrono::steady_clock::time_point activity_interrupt_poll_time_ =
             std::chrono::steady_clock::now();
+        std::uint64_t instance_id_ = 0;
         std::uint64_t owner_thread_token_ = 0;
         int user_action_counter_ = 0;
 };

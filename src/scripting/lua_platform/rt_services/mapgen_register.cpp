@@ -25,48 +25,29 @@ namespace cata::lua_platform::rt_services_detail
 
 namespace
 {
-struct mapgen_write_depth_registry {
-    std::mutex mutex;
-    std::unordered_map<std::thread::id, std::size_t> by_thread;
-};
-
-mapgen_write_depth_registry &write_depth_registry()
+std::size_t &thread_write_depth() noexcept
 {
-    static mapgen_write_depth_registry registry;
-    return registry;
+    thread_local std::size_t depth = 0;
+    return depth;
 }
 } // namespace
 
 void enter_platform_mapgen_callback_write()
 {
-    mapgen_write_depth_registry &reg = write_depth_registry();
-    std::lock_guard<std::mutex> lock( reg.mutex );
-    ++reg.by_thread[std::this_thread::get_id()];
+    ++thread_write_depth();
 }
 
 void leave_platform_mapgen_callback_write() noexcept
 {
-    try {
-        mapgen_write_depth_registry &reg = write_depth_registry();
-        std::lock_guard<std::mutex> lock( reg.mutex );
-        const auto it = reg.by_thread.find( std::this_thread::get_id() );
-        if( it != reg.by_thread.end() ) {
-            if( it->second > 1 ) {
-                --it->second;
-            } else {
-                reg.by_thread.erase( it );
-            }
-        }
-    } catch( ... ) {
+    std::size_t &depth = thread_write_depth();
+    if( depth > 0 ) {
+        --depth;
     }
 }
 
 std::size_t current_platform_mapgen_callback_write_depth()
 {
-    mapgen_write_depth_registry &reg = write_depth_registry();
-    std::lock_guard<std::mutex> lock( reg.mutex );
-    const auto it = reg.by_thread.find( std::this_thread::get_id() );
-    return it != reg.by_thread.end() ? it->second : 0;
+    return thread_write_depth();
 }
 
 void validate_platform_mapgen_descriptor_keys(

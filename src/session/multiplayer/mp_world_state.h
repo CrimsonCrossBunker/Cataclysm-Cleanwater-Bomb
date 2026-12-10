@@ -6,6 +6,7 @@
 #include <array>
 #include <climits>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <map>
 #include <optional>
@@ -74,6 +75,26 @@ struct replicated_vehicle_part_identity {
     }
 };
 
+struct mp_veh_cargo_key {
+    int64_t veh_uid = 0;
+    int part_index = -1;
+    int64_t part_uid = 0;
+
+    bool operator==( const mp_veh_cargo_key &other ) const noexcept {
+        return veh_uid == other.veh_uid && part_index == other.part_index &&
+               part_uid == other.part_uid;
+    }
+};
+
+struct mp_veh_cargo_key_hash {
+    std::size_t operator()( const mp_veh_cargo_key &k ) const noexcept {
+        std::size_t h = std::hash<int64_t>{}( k.veh_uid );
+        h ^= std::hash<int>{}( k.part_index ) + 0x9e3779b9U + ( h << 6 ) + ( h >> 2 );
+        h ^= std::hash<int64_t>{}( k.part_uid ) + 0x9e3779b9U + ( h << 6 ) + ( h >> 2 );
+        return h;
+    }
+};
+
 struct host_replication_baselines {
     std::unordered_map<std::string, std::string> player_appearance;
     std::unordered_map<int, std::string> npc_appearance;
@@ -86,6 +107,7 @@ struct host_replication_baselines {
     // a fresh snapshot. Ordinary charge updates preserve the existing item UID.
     std::unordered_set<uint32_t> client_known_veh_nids{};
     std::unordered_map<uint32_t, std::vector<replicated_vehicle_part_identity>> server_veh_parts{};
+    std::unordered_map<uint32_t, int64_t> server_veh_nid_uids{};
     // Server: nids broadcast in the most recent state packet.  Diffed against the
     // current iteration to detect vehicles that have disappeared (folded, fully
     // destroyed, driven out of bubble) so we can emit a "removed_vehicles" entry
@@ -115,7 +137,7 @@ struct host_replication_baselines {
     // Server→client vehicle cargo baseline.  Same keying as the client direction —
     // without this the client can't see items the host drops into trunks/seats/etc.,
     // and its stale snapshot would then overwrite the host on the next client drop.
-    std::unordered_map<tripoint_abs_ms, std::string> host_veh_cargo_baseline{};
+    std::unordered_map<mp_veh_cargo_key, std::string, mp_veh_cargo_key_hash> host_veh_cargo_baseline{};
     std::string last_vehicle_step_payload{};
     // ---------------------------------------------------------------------------
     // Overmap streaming (host -> client)

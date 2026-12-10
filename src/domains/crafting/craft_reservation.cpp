@@ -640,14 +640,14 @@ const craft_reservation_index *try_get_craft_reservations(
 
 craft_reservation_index &get_craft_reservations( const ccb::sim::WorldRuntime &world )
 {
-    std::shared_ptr<void> &slot = world.craft_reservations_slot();
     std::shared_ptr<craft_reservation_index> idx =
-        std::static_pointer_cast<craft_reservation_index>( slot );
-    if( !idx ) {
-        idx = std::make_shared<craft_reservation_index>();
-        idx->bind_world( &world );
-        slot = idx;
-    }
+        std::static_pointer_cast<craft_reservation_index>(
+            world.get_or_init_cache_slot( ccb::sim::WorldDomainSlot::craft_reservations,
+    [&world]() -> std::shared_ptr<void> {
+        auto created = std::make_shared<craft_reservation_index>();
+        created->bind_world( &world );
+        return created;
+    } ) );
     return *idx;
 }
 

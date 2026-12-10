@@ -10,24 +10,6 @@ namespace ccb::sim::prompts
 namespace
 {
 
-struct PromptPortRegistryTable {
-    IScriptedPromptDriver *scripted_driver = nullptr;
-    ICombatPromptPort *combat = nullptr;
-    IMovementPromptPort *movement = nullptr;
-    IItemPromptPort *item = nullptr;
-    IIexaminePromptPort *iexamine = nullptr;
-    IDialoguePromptPort *dialogue = nullptr;
-    IGameplayPromptPort *gameplay = nullptr;
-    IGameplayBridgePort *gameplay_bridge = nullptr;
-    ICampMissionPromptPort *camp_mission = nullptr;
-    IScriptingPromptPort *scripting = nullptr;
-    IInventoryPromptPort *inventory = nullptr;
-    IVehicleMapPromptPort *vehicle_map = nullptr;
-    ISessionPromptPort *session = nullptr;
-};
-
-PromptPortRegistryTable ports;
-
 ScriptedPromptDecision build_cancel_decision()
 {
     ScriptedPromptDecision dec;
@@ -180,172 +162,206 @@ ScriptedPromptDecision ScriptedPromptQueueDriver::handle_prompt( const ScriptedP
     return dec;
 }
 
-ScopedScriptedPromptDriver::ScopedScriptedPromptDriver( IScriptedPromptDriver *driver ) noexcept
-    : prev_( ports.scripted_driver )
+PromptPortRegistryTable &prompt_port_registry() noexcept
 {
-    ports.scripted_driver = driver;
+    static PromptPortRegistryTable registry;
+    return registry;
+}
+
+PromptPortRegistryTable current_prompt_ports() noexcept
+{
+    return prompt_port_registry();
+}
+
+void register_prompt_ports( const PromptPortRegistryTable &table ) noexcept
+{
+    prompt_port_registry() = table;
+}
+
+void reset_prompt_ports() noexcept
+{
+    prompt_port_registry() = PromptPortRegistryTable{};
+}
+
+ScopedPromptPorts::ScopedPromptPorts( const PromptPortRegistryTable &next ) noexcept
+    : prev_( prompt_port_registry() )
+{
+    prompt_port_registry() = next;
+}
+
+ScopedPromptPorts::~ScopedPromptPorts() noexcept
+{
+    prompt_port_registry() = prev_;
+}
+
+ScopedScriptedPromptDriver::ScopedScriptedPromptDriver( IScriptedPromptDriver *driver ) noexcept
+    : prev_( prompt_port_registry().scripted_driver )
+{
+    prompt_port_registry().scripted_driver = driver;
 }
 
 ScopedScriptedPromptDriver::~ScopedScriptedPromptDriver() noexcept
 {
-    ports.scripted_driver = prev_;
+    prompt_port_registry().scripted_driver = prev_;
 }
 
 IScriptedPromptDriver *active_scripted_prompt_driver() noexcept
 {
-    return ports.scripted_driver;
+    return prompt_port_registry().scripted_driver;
 }
 
 void register_combat_prompt_port( ICombatPromptPort *port ) noexcept
 {
-    ports.combat = port;
+    prompt_port_registry().combat = port;
 }
 
 ICombatPromptPort *combat_prompt_port() noexcept
 {
-    return ports.combat;
+    return prompt_port_registry().combat;
 }
 
 void register_movement_prompt_port( IMovementPromptPort *port ) noexcept
 {
-    ports.movement = port;
+    prompt_port_registry().movement = port;
 }
 
 IMovementPromptPort *movement_prompt_port() noexcept
 {
-    return ports.movement;
+    return prompt_port_registry().movement;
 }
 
 void register_item_prompt_port( IItemPromptPort *port ) noexcept
 {
-    ports.item = port;
+    prompt_port_registry().item = port;
 }
 
 IItemPromptPort *item_prompt_port() noexcept
 {
-    return ports.item;
+    return prompt_port_registry().item;
 }
 
 void register_iexamine_prompt_port( IIexaminePromptPort *port ) noexcept
 {
-    ports.iexamine = port;
+    prompt_port_registry().iexamine = port;
 }
 
 IIexaminePromptPort *iexamine_prompt_port() noexcept
 {
-    return ports.iexamine;
+    return prompt_port_registry().iexamine;
 }
 
 void register_dialogue_prompt_port( IDialoguePromptPort *port ) noexcept
 {
-    ports.dialogue = port;
+    prompt_port_registry().dialogue = port;
 }
 
 IDialoguePromptPort *dialogue_prompt_port() noexcept
 {
-    return ports.dialogue;
+    return prompt_port_registry().dialogue;
 }
 
 void register_gameplay_prompt_port( IGameplayPromptPort *port ) noexcept
 {
-    ports.gameplay = port;
+    prompt_port_registry().gameplay = port;
 }
 
 IGameplayPromptPort *gameplay_prompt_port() noexcept
 {
-    return ports.gameplay;
+    return prompt_port_registry().gameplay;
 }
 
 void register_gameplay_bridge_port( IGameplayBridgePort *port ) noexcept
 {
-    ports.gameplay_bridge = port;
+    prompt_port_registry().gameplay_bridge = port;
 }
 
 IGameplayBridgePort *gameplay_bridge_port() noexcept
 {
-    return ports.gameplay_bridge;
+    return prompt_port_registry().gameplay_bridge;
 }
 
 void register_camp_mission_prompt_port( ICampMissionPromptPort *port ) noexcept
 {
-    ports.camp_mission = port;
+    prompt_port_registry().camp_mission = port;
 }
 
 ICampMissionPromptPort *camp_mission_prompt_port() noexcept
 {
-    return ports.camp_mission;
+    return prompt_port_registry().camp_mission;
 }
 
 void register_scripting_prompt_port( IScriptingPromptPort *port ) noexcept
 {
-    ports.scripting = port;
+    prompt_port_registry().scripting = port;
 }
 
 IScriptingPromptPort *scripting_prompt_port() noexcept
 {
-    return ports.scripting;
+    return prompt_port_registry().scripting;
 }
 
 void register_inventory_prompt_port( IInventoryPromptPort *port ) noexcept
 {
-    ports.inventory = port;
+    prompt_port_registry().inventory = port;
 }
 
 IInventoryPromptPort *inventory_prompt_port() noexcept
 {
-    return ports.inventory;
+    return prompt_port_registry().inventory;
 }
 
 void register_vehicle_map_prompt_port( IVehicleMapPromptPort *port ) noexcept
 {
-    ports.vehicle_map = port;
+    prompt_port_registry().vehicle_map = port;
 }
 
 IVehicleMapPromptPort *vehicle_map_prompt_port() noexcept
 {
-    return ports.vehicle_map;
+    return prompt_port_registry().vehicle_map;
 }
 
 void register_session_prompt_port( ISessionPromptPort *port ) noexcept
 {
-    ports.session = port;
+    prompt_port_registry().session = port;
 }
 
 ISessionPromptPort *session_prompt_port() noexcept
 {
-    return ports.session;
+    return prompt_port_registry().session;
 }
 
 void reset_all_prompt_ports() noexcept
 {
-    ports.combat = nullptr;
-    ports.movement = nullptr;
-    ports.item = nullptr;
-    ports.iexamine = nullptr;
-    ports.dialogue = nullptr;
-    ports.gameplay = nullptr;
-    ports.gameplay_bridge = nullptr;
-    ports.camp_mission = nullptr;
-    ports.scripting = nullptr;
-    ports.inventory = nullptr;
-    ports.vehicle_map = nullptr;
-    ports.session = nullptr;
+    PromptPortRegistryTable &reg = prompt_port_registry();
+    reg.combat = nullptr;
+    reg.movement = nullptr;
+    reg.item = nullptr;
+    reg.iexamine = nullptr;
+    reg.dialogue = nullptr;
+    reg.gameplay = nullptr;
+    reg.gameplay_bridge = nullptr;
+    reg.camp_mission = nullptr;
+    reg.scripting = nullptr;
+    reg.inventory = nullptr;
+    reg.vehicle_map = nullptr;
+    reg.session = nullptr;
 }
 
 bool has_interactive_prompt_ports() noexcept
 {
-    return ports.combat != nullptr ||
-           ports.movement != nullptr ||
-           ports.item != nullptr ||
-           ports.iexamine != nullptr ||
-           ports.dialogue != nullptr ||
-           ports.gameplay != nullptr ||
-           ports.gameplay_bridge != nullptr ||
-           ports.camp_mission != nullptr ||
-           ports.scripting != nullptr ||
-           ports.inventory != nullptr ||
-           ports.vehicle_map != nullptr ||
-           ports.session != nullptr;
+    const PromptPortRegistryTable &reg = prompt_port_registry();
+    return reg.combat != nullptr ||
+           reg.movement != nullptr ||
+           reg.item != nullptr ||
+           reg.iexamine != nullptr ||
+           reg.dialogue != nullptr ||
+           reg.gameplay != nullptr ||
+           reg.gameplay_bridge != nullptr ||
+           reg.camp_mission != nullptr ||
+           reg.scripting != nullptr ||
+           reg.inventory != nullptr ||
+           reg.vehicle_map != nullptr ||
+           reg.session != nullptr;
 }
 
 namespace detail

@@ -18,6 +18,40 @@
 namespace ccb::sim::prompts
 {
 
+struct PromptPortRegistryTable {
+    IScriptedPromptDriver *scripted_driver = nullptr;
+    ICombatPromptPort *combat = nullptr;
+    IMovementPromptPort *movement = nullptr;
+    IItemPromptPort *item = nullptr;
+    IIexaminePromptPort *iexamine = nullptr;
+    IDialoguePromptPort *dialogue = nullptr;
+    IGameplayPromptPort *gameplay = nullptr;
+    IGameplayBridgePort *gameplay_bridge = nullptr;
+    ICampMissionPromptPort *camp_mission = nullptr;
+    IScriptingPromptPort *scripting = nullptr;
+    IInventoryPromptPort *inventory = nullptr;
+    IVehicleMapPromptPort *vehicle_map = nullptr;
+    ISessionPromptPort *session = nullptr;
+};
+
+PromptPortRegistryTable &prompt_port_registry() noexcept;
+PromptPortRegistryTable current_prompt_ports() noexcept;
+void register_prompt_ports( const PromptPortRegistryTable &table ) noexcept;
+void reset_prompt_ports() noexcept;
+
+class ScopedPromptPorts
+{
+    public:
+        explicit ScopedPromptPorts( const PromptPortRegistryTable &next ) noexcept;
+        ~ScopedPromptPorts() noexcept;
+
+        ScopedPromptPorts( const ScopedPromptPorts & ) = delete;
+        ScopedPromptPorts &operator=( const ScopedPromptPorts & ) = delete;
+
+    private:
+        PromptPortRegistryTable prev_;
+};
+
 void register_combat_prompt_port( ICombatPromptPort *port ) noexcept;
 ICombatPromptPort *combat_prompt_port() noexcept;
 

@@ -182,7 +182,9 @@ void host_broadcast_vehicle_step( ccb::sim::WorldRuntime &rt )
                          + ",\"cruise\":" + std::to_string( v->cruise_velocity )
                          + ",\"gear\":" + std::to_string( v->transmission_gear )
                          + ",\"manual_shift\":" + ( v->is_manual_transmission() ? "true" : "false" )
-                         + ",\"engine_load\":" + std::to_string( v->engine_load )
+                         + ",\"engine_load\":" + format_json_double( v->engine_load )
+                         + ",\"is_locked\":" + ( v->is_locked ? "true" : "false" )
+                         + ",\"has_elock\":" + ( v->has_electronic_lock ? "true" : "false" )
                          + ",\"last_shift\":" + std::to_string( to_turn<int>( v->last_transmission_shift ) ) + "}";
     }
     vehicles_json += "]";

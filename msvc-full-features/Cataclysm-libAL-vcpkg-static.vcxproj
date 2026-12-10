@@ -259,7 +259,6 @@
     <ClInclude Include="..\src\domains\character\character_attire_split_internal.h" />
     <ClInclude Include="..\src\domains\character\character_body_split_internal.h" />
     <ClInclude Include="..\src\domains\character\character_components.h" />
-    <ClInclude Include="..\src\domains\character\character_hdr_members.h" />
     <ClInclude Include="..\src\domains\character\character_id.h" />
     <ClInclude Include="..\src\domains\character\character_internal.h" />
     <ClInclude Include="..\src\domains\character\character_martial_arts.h" />
@@ -377,7 +376,6 @@
     <ClInclude Include="..\src\domains\creatures\creature_capabilities.h" />
     <ClInclude Include="..\src\domains\creatures\creature_hdr_hooks.h" />
     <ClInclude Include="..\src\domains\creatures\creature_hdr_inl.h" />
-    <ClInclude Include="..\src\domains\creatures\creature_hdr_members.h" />
     <ClInclude Include="..\src\domains\creatures\creature_hdr_types.h" />
     <ClInclude Include="..\src\domains\creatures\creature_internal.h" />
     <ClInclude Include="..\src\domains\creatures\creature_reachability_filter.h" />
@@ -403,7 +401,6 @@
     <ClInclude Include="..\src\domains\creatures\monster.h" />
     <ClInclude Include="..\src\domains\creatures\monster_destination_plan.h" />
     <ClInclude Include="..\src\domains\creatures\monster_goal_policy.h" />
-    <ClInclude Include="..\src\domains\creatures\monster_hdr_members.h" />
     <ClInclude Include="..\src\domains\creatures\monster_local_cache.h" />
     <ClInclude Include="..\src\domains\creatures\monster_movement_plan.h" />
     <ClInclude Include="..\src\domains\creatures\monster_oracle.h" />
@@ -649,7 +646,6 @@
     <ClInclude Include="..\src\domains\npc\npc_class.h" />
     <ClInclude Include="..\src\domains\npc\npc_decision_category.h" />
     <ClInclude Include="..\src\domains\npc\npc_favor.h" />
-    <ClInclude Include="..\src\domains\npc\npc_hdr_ai_members.h" />
     <ClInclude Include="..\src\domains\npc\npc_hdr_cache.h" />
     <ClInclude Include="..\src\domains\npc\npc_hdr_class.h" />
     <ClInclude Include="..\src\domains\npc\npc_hdr_inl.h" />
@@ -807,7 +803,6 @@
     <ClInclude Include="..\src\domains\systems\output_text.h" />
     <ClInclude Include="..\src\domains\systems\overlay_ordering.h" />
     <ClInclude Include="..\src\domains\systems\overmapbuffer.h" />
-    <ClInclude Include="..\src\domains\systems\overmapbuffer_hdr_members.h" />
     <ClInclude Include="..\src\domains\systems\overmapbuffer_split_internal.h" />
     <ClInclude Include="..\src\domains\systems\overmapbuffer_types_state.h" />
     <ClInclude Include="..\src\domains\systems\past_achievements_info.h" />
@@ -959,13 +954,11 @@
     <ClInclude Include="..\src\domains\worldgen\omdata_hdr_oter.h" />
     <ClInclude Include="..\src\domains\worldgen\omdata_hdr_specials.h" />
     <ClInclude Include="..\src\domains\worldgen\overmap.h" />
-    <ClInclude Include="..\src\domains\worldgen\overmap_atlas_ops.h" />
     <ClInclude Include="..\src\domains\worldgen\overmap_city_internal.h" />
     <ClInclude Include="..\src\domains\worldgen\overmap_connection.h" />
     <ClInclude Include="..\src\domains\worldgen\overmap_connections_internal.h" />
     <ClInclude Include="..\src\domains\worldgen\overmap_debug.h" />
     <ClInclude Include="..\src\domains\worldgen\overmap_hdr_display.h" />
-    <ClInclude Include="..\src\domains\worldgen\overmap_hdr_gen_members.h" />
     <ClInclude Include="..\src\domains\worldgen\overmap_hdr_types.h" />
     <ClInclude Include="..\src\domains\worldgen\overmap_highway_split_internal.h" />
     <ClInclude Include="..\src\domains\worldgen\overmap_internal.h" />

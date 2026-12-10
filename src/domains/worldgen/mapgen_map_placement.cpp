@@ -623,7 +623,7 @@ computer *map::add_computer( const tripoint_bub_ms &p, const std::string &name, 
         debugmsg( "Tried to add computer at (%d,%d) but the submap is not loaded", l.x(), l.y() );
         if( world() != nullptr ) {
             auto slot_comp = std::make_shared<computer>( name, security, *this, p );
-            world()->domain_slot( ccb::sim::WorldDomainSlot::map_null_computer ) = slot_comp;
+            world()->set_domain_slot( ccb::sim::WorldDomainSlot::map_null_computer, slot_comp );
             return slot_comp.get();
         }
         detached_null_computer.emplace( name, security, *this, p );

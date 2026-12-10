@@ -323,6 +323,12 @@ void sync_vehicle_transmission( vehicle *found, const JsonObject &vo )
     found->engine_load = std::clamp(
                              vo.get_float( "engine_load", static_cast<double>( found->engine_load ) ),
                              0.0, 1.0 );
+    if( vo.has_bool( "is_locked" ) ) {
+        found->is_locked = vo.get_bool( "is_locked", found->is_locked );
+    }
+    if( vo.has_bool( "has_elock" ) ) {
+        found->has_electronic_lock = vo.get_bool( "has_elock", found->has_electronic_lock );
+    }
     if( vo.has_int( "last_shift" ) ) {
         found->last_transmission_shift = time_point::from_turn( vo.get_int( "last_shift" ) );
     }
@@ -351,9 +357,11 @@ void sync_vehicle_parts( map &m, vehicle *found, const JsonObject &vo,
         vehicle_part &vp = part.part();
         const bool new_open    = po.get_bool( "open",    vp.open );
         const bool new_enabled = po.get_bool( "enabled", vp.enabled );
-        if( vp.open != new_open || vp.enabled != new_enabled ) {
+        const bool new_locked  = po.get_bool( "locked",  vp.locked );
+        if( vp.open != new_open || vp.enabled != new_enabled || vp.locked != new_locked ) {
             vp.open    = new_open;
             vp.enabled = new_enabled;
+            vp.locked  = new_locked;
             parts_changed = true;
         }
         // HP: server is authoritative; apply if it differs from local value.
@@ -396,9 +404,31 @@ void sync_vehicle_parts( map &m, vehicle *found, const JsonObject &vo,
     }
 }
 
+vehicle_part *find_target_cargo_part( map &m, vehicle &found, int64_t part_uid, int part_idx,
+                                      const tripoint_abs_ms &position )
+{
+    vehicle_part *target_part = nullptr;
+    for( const vpart_reference &vpr : found.get_any_parts( VPFLAG_CARGO ) ) {
+        if( part_uid > 0 && vpr.part().get_base().uid().get_value() == part_uid ) {
+            target_part = &vpr.part();
+            if( part_idx < 0 || static_cast<int>( vpr.part_index() ) == part_idx ) {
+                return target_part;
+            }
+            continue;
+        }
+        if( part_uid <= 0 && part_idx >= 0 && static_cast<int>( vpr.part_index() ) == part_idx ) {
+            return &vpr.part();
+        }
+        if( part_uid <= 0 && part_idx < 0 && m.get_abs( vpr.pos_bub( m ) ) == position ) {
+            return &vpr.part();
+        }
+    }
+    return target_part;
+}
+
 void sync_vehicle_cargo( map &m, vehicle *found, const JsonObject &vo )
 {
-    if( !vo.has_array( "cargo" ) ) {
+    if( !vo.has_array( "cargo" ) || found == nullptr ) {
         return;
     }
     for( const JsonValue &entry : vo.get_array( "cargo" ) ) {
@@ -408,10 +438,10 @@ void sync_vehicle_cargo( map &m, vehicle *found, const JsonObject &vo )
         if( !m.inbounds( position ) ) {
             continue;
         }
-        const auto at = m.veh_at( m.get_bub( position ) ).cargo();
         const int64_t part_uid = cargo.has_member( "part" ) ? cargo.get_int64( "part" ) : 0;
-        if( !at || &at->vehicle() != found ||
-            ( part_uid > 0 && at->part().get_base().uid().get_value() != part_uid ) ) {
+        const int part_idx = cargo.has_member( "part_idx" ) ? cargo.get_int( "part_idx" ) : -1;
+        vehicle_part *target_part = find_target_cargo_part( m, *found, part_uid, part_idx, position );
+        if( target_part == nullptr ) {
             continue;
         }
         std::vector<item> contents;
@@ -424,7 +454,7 @@ void sync_vehicle_cargo( map &m, vehicle *found, const JsonObject &vo )
                 contents.emplace_back( std::move( restored ) );
             }
         }
-        found->restore_cargo( m, at->part(), std::move( contents ) );
+        found->restore_cargo( m, *target_part, std::move( contents ) );
     }
 }
 

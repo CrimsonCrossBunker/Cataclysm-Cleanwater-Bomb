@@ -101,7 +101,7 @@ void finalize_loaded_world_entities( ccb::sim::WorldRuntime &wr, map &here )
     ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
     get_auto_pickup().load_character( &wr ); // Load character auto pickup rules
     get_auto_notes_settings().load( true, &wr ); // Load character auto notes settings
-    get_safemode().load_character( &wr ); // Load character safemode rules
+    get_safemode( wr ).load_character( &wr ); // Load character safemode rules
     wr.zones()->load_zones(); // Load character world zones
     if( wr.services().load_session_ui_state != nullptr ) {
         wr.services().load_session_ui_state( wr );
@@ -272,7 +272,7 @@ bool run_save_component_writes( ccb::sim::WorldRuntime &wr,
         !save_maps( wr ) ||
         !get_auto_pickup().save_character( &wr ) ||
         !get_auto_notes_settings().save( true, &wr ) ||
-        !get_safemode().save_character( &wr ) ||
+        !get_safemode( wr ).save_character( &wr ) ||
         !wr.zones()->save_zones() ||
         ( wr.services().save_session_ui_state != nullptr &&
           !wr.services().save_session_ui_state( wr ) ) ) {

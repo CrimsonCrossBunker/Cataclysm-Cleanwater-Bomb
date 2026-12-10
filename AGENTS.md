@@ -14,6 +14,7 @@ Read the nearest nested `AGENTS.md` before changing files; nested files add loca
 
 Dependencies flow strictly downward (`L3 -> L2 -> L1 -> L0`).
 Never allow `g->`, `get_map()`, `get_avatar()`, blocking `uilist`/`popup`, `std::thread`, or UI headers inside `L0`/`L1`.
+MP and replay-reachable simulation paths (`U4_mp_reachable = 0`) MUST use replayable `ChoiceSpec`; legacy singleplayer complex menus (`ccb::sim::prompts::*`) are a strictly monotonically decreasing transition bridge ratcheted in `ai/refactor/ratchet.json` until removed by the unified UI effort.
 
 ## 2. Sole Build, Test & Scripting Authorities / 唯一构建、测试与脚本契约
 

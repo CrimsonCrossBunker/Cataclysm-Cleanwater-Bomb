@@ -31,8 +31,8 @@ Never pile new cases onto an oversized file or function; keep `src/` modular and
 ## 4. Zero-UI, Zero-Global & Upstream Port Rules / 零 UI、零全局与移植铁律
 
 - **Zero-UI in `L0`/`L1`** (`U1=U2=U3=U5=0`): Never call `uilist`, `popup`, `query_yn*`, `get_input_event`, `catacurses::*`, or `try_headless_*` probes, and never include `SDL3/`/`imgui/`/`legacy_frontends` headers in `L0`/`L1`.
-- **Non-blocking choices**: Emit `ChoiceSpec` via `ChoiceSession` + `CommandDispatcher` (`CommandResult::need_choice` / `ChoiceAnswer`).
-- **Zero mutable globals**: No mutable `static` or `thread_local` globals across `L0–L2`; no `g->`, `get_map()`, `get_avatar()`, or `std::thread`/`std::mutex` in `L0/L1`. All simulation state lives in `WorldRuntime`.
+- **Non-blocking choices**: Emit `ChoiceSpec` via `ChoiceSession` + `CommandDispatcher` (`CommandResult::need_choice` / `ChoiceAnswer`). All MP & replay-reachable paths (`U4_mp_reachable = 0`) MUST use `ChoiceSpec`; legacy singleplayer complex menus (`ccb::sim::prompts::*`) are a ratcheted, monotonically decreasing transition bridge tracked in `ai/refactor/ratchet.json` (only permitted to decrease until zeroed in the unified UI initiative).
+- **Zero mutable globals & controlled L1 concurrency**: No mutable `static` globals (or `thread::id` lookup maps) in `L0–L2`; no `g->`, `get_map()`, `get_avatar()`, raw `<thread>`/`<mutex>`/`std::thread`/`std::mutex` in `L0/L1`. All simulation state lives in `WorldRuntime`; controlled multi-threaded `L1` concurrency (`mapbuffer`, `worldgen`, `WorldRuntime` domain caches) uses `OpaqueMutex`/`OpaqueLock` (`src/sim/world/opaque_sync.h`, backed by `src/session/opaque_sync.cpp`) strictly along explicit lock boundaries.
 - **Upstream ports**: Never merge multi-thousand-line upstream diffs whole; split into `<800L` domain files first, convert modal UI to `ChoiceSpec`, replace globals with `WorldRuntime&`, and preserve attribution.
 
 ## 5. Pre-Commit Gates & Style / 提交前门禁与格式

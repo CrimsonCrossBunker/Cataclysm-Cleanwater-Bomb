@@ -63,10 +63,14 @@ struct hydrology_world_cache {
 
 std::shared_ptr<hydrology_world_cache> get_hydro_cache( const ccb::sim::WorldRuntime *world )
 {
-    std::shared_ptr<void> raw = detail::acquire_world_slot( world, 2, []() -> std::shared_ptr<void> {
+    if( world == nullptr ) {
+        return nullptr;
+    }
+    return std::static_pointer_cast<hydrology_world_cache>(
+               world->get_or_init_cache_slot( ccb::sim::WorldDomainSlot::na_elevation_hydrology,
+    []() -> std::shared_ptr<void> {
         return std::make_shared<hydrology_world_cache>();
-    } );
-    return std::static_pointer_cast<hydrology_world_cache>( raw );
+    } ) );
 }
 
 template<typename CacheMemberFn>

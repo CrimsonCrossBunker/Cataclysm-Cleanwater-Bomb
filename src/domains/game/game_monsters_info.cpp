@@ -322,6 +322,43 @@ int mon_info_direction_index( const tripoint_bub_ms &view, const tripoint_bub_ms
     return 8;
 }
 
+bool should_ignore_safemode_monster( ccb::sim::WorldRuntime &wr, const ccb::sim::SimWorld &world,
+                                   monster &critter, int mon_dist,
+                                   const time_duration &sm_ignored_turns )
+{
+    if( critter.ignoring <= 0 ) {
+        return false;
+    }
+    bool passmon = false;
+    if( world.safe_mode != SAFE_MODE_ON ) {
+        critter.ignoring = 0;
+    } else if( ( sm_ignored_turns == time_duration() ||
+                 ( critter.lastseen_turn &&
+                   *critter.lastseen_turn > calendar::now( wr ) - sm_ignored_turns ) ) &&
+               ( mon_dist > critter.ignoring / 2 || mon_dist < 6 ) ) {
+        passmon = true;
+    }
+    critter.lastseen_turn = calendar::now( wr );
+    return passmon;
+}
+
+void maybe_trigger_mycus_defender_adrenaline( ccb::sim::SimWorld &world, const monster &critter )
+{
+    if( !world.u.has_trait( trait_M_DEFENDER ) || !critter.type->in_species( species_PLANT ) ) {
+        return;
+    }
+    ccb::sim::messages::push( critter.world(), m_warning,
+                              _( "We have detected a %s - an enemy of the Mycus!" ), critter.name() );
+    if( !world.u.has_effect( effect_adrenaline_mycus ) ) {
+        world.u.add_effect( effect_adrenaline_mycus, 30_minutes );
+    } else if( world.u.get_effect_int( effect_adrenaline_mycus ) == 1 ) {
+        // Triffids present.  We ain't got TIME to adrenaline comedown!
+        world.u.add_effect( effect_adrenaline_mycus, 15_minutes );
+        world.u.mod_pain( 3 ); // Does take it out of you, though
+        ccb::sim::messages::push( critter.world(), m_info, _( "Our fibers strain with renewed wrath!" ) );
+    }
+}
+
 void process_visible_creature_info( ccb::sim::WorldRuntime &wr, const map &here,
                                     const tripoint_bub_ms &pos,
                                     Creature *c, int index, int iProxyDist,
@@ -332,7 +369,8 @@ void process_visible_creature_info( ccb::sim::WorldRuntime &wr, const map &here,
     monster *m = dynamic_cast<monster *>( c );
     npc *p = dynamic_cast<npc *>( c );
     bool need_processing = false;
-    const bool safemode_empty = get_safemode().empty();
+    safemode &sm = get_safemode( wr );
+    const bool safemode_empty = sm.empty();
 
     if( m != nullptr ) {
         //Safemode monster check
@@ -341,7 +379,7 @@ void process_visible_creature_info( ccb::sim::WorldRuntime &wr, const map &here,
         const monster_attitude matt = critter.attitude( &world.u );
         const int mon_dist = rl_dist( pos, critter.pos_bub( here ) );
         if( !safemode_empty ) {
-            need_processing = get_safemode().check_monster(
+            need_processing = sm.check_monster(
                                   critter.name(),
                                   critter.attitude_to( world.u ),
                                   mon_dist,
@@ -356,21 +394,8 @@ void process_visible_creature_info( ccb::sim::WorldRuntime &wr, const map &here,
             }
 
             if( !safemode_empty || mon_dist <= iProxyDist ) {
-                bool passmon = false;
                 mon_visible.has_dangerous_creature_in_proximity = true;
-                if( critter.ignoring > 0 ) {
-                    if( world.safe_mode != SAFE_MODE_ON ) {
-                        critter.ignoring = 0;
-                    } else if( ( sm_ignored_turns == time_duration() ||
-                                 ( critter.lastseen_turn &&
-                                   *critter.lastseen_turn > calendar::now( here.world() ) - sm_ignored_turns ) ) &&
-                               ( mon_dist > critter.ignoring / 2 || mon_dist < 6 ) ) {
-                        passmon = true;
-                    }
-                    critter.lastseen_turn = calendar::now( here.world() );
-                }
-
-                if( !passmon ) {
+                if( !should_ignore_safemode_monster( wr, world, critter, mon_dist, sm_ignored_turns ) ) {
                     newseen++;
                     mon_visible.new_seen_mon.push_back( ccb::domains::game::shared_from( wr, critter ) );
                 }
@@ -391,8 +416,8 @@ void process_visible_creature_info( ccb::sim::WorldRuntime &wr, const map &here,
         //Safe mode NPC check
         const int npc_dist = rl_dist( world.u.pos_abs(), p->pos_abs() );
         if( !safemode_empty ) {
-            need_processing = get_safemode().check_monster(
-                                  get_safemode().npc_type_name(),
+            need_processing = sm.check_monster(
+                                  sm.npc_type_name(),
                                   p->attitude_to( world.u ),
                                   npc_dist,
                                   world.u.body_state().controlling_vehicle ) == rule_state::BLACKLISTED;
@@ -421,18 +446,7 @@ void apply_mon_info_safemode_alerts( ccb::sim::WorldRuntime &wr,
                 ccb::domains::game::cancel_activity_or_ignore_query(
                     wr, distraction_type::hostile_spotted_far,
                     string_format( _( "%s spotted!" ), critter.name() ) );
-                if( world.u.has_trait( trait_M_DEFENDER ) && critter.type->in_species( species_PLANT ) ) {
-                    ccb::sim::messages::push( critter.world(),  m_warning,
-                                              _( "We have detected a %s - an enemy of the Mycus!" ), critter.name() );
-                    if( !world.u.has_effect( effect_adrenaline_mycus ) ) {
-                        world.u.add_effect( effect_adrenaline_mycus, 30_minutes );
-                    } else if( world.u.get_effect_int( effect_adrenaline_mycus ) == 1 ) {
-                        // Triffids present.  We ain't got TIME to adrenaline comedown!
-                        world.u.add_effect( effect_adrenaline_mycus, 15_minutes );
-                        world.u.mod_pain( 3 ); // Does take it out of you, though
-                        ccb::sim::messages::push( critter.world(),  m_info, _( "Our fibers strain with renewed wrath!" ) );
-                    }
-                }
+                maybe_trigger_mycus_defender_adrenaline( world, critter );
             } else {
                 //Hostile NPC
                 ccb::domains::game::cancel_activity_or_ignore_query(

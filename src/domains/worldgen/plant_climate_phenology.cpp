@@ -397,10 +397,11 @@ crop_climate_world_state *try_slot_state( const ccb::sim::WorldRuntime *world )
     if( world == nullptr ) {
         return nullptr;
     }
-    std::shared_ptr<void> &slot = world->domain_slot( ccb::sim::WorldDomainSlot::crop_climate );
-    if( !slot ) {
-        slot = std::make_shared<crop_climate_world_state>();
-    }
+    std::shared_ptr<void> slot = world->get_or_init_cache_slot(
+                                     ccb::sim::WorldDomainSlot::crop_climate,
+    []() -> std::shared_ptr<void> {
+        return std::make_shared<crop_climate_world_state>();
+    } );
     return static_cast<crop_climate_world_state *>( slot.get() );
 }
 

@@ -23,6 +23,7 @@ namespace debug_menu
 namespace
 {
 std::atomic<bool> capture_initialized{ false };
+std::atomic<bool> capture_destroyed{ false };
 
 class event_capture_sub : public event_subscriber
 {
@@ -201,19 +202,16 @@ void debug_capture::flush_trace_file()
 
 debug_capture &debug_capture::instance()
 {
-    // Deliberately leaked, process-lifetime singleton. A function-local static
-    // would run its destructor during the atexit chain, racing ~game and other
-    // static destructors that may still touch capture (e.g. a log from another
-    // static dtor). Leaking sidesteps the teardown-order hazard entirely; the
-    // OS reclaims at exit, and buffered output is flushed by on_game_shutdown()
-    // and the auto-flush batch.
-    static debug_capture *const inst = new debug_capture();
-    return *inst;
+    // Process-lifetime debug logging facility. Protected by capture_destroyed
+    // so late shutdown calls after static teardown become safe no-ops.
+    static debug_capture inst;
+    return inst;
 }
 
 bool debug_capture::is_initialized()
 {
-    return capture_initialized.load( std::memory_order_acquire );
+    return capture_initialized.load( std::memory_order_acquire ) &&
+           !capture_destroyed.load( std::memory_order_acquire );
 }
 
 debug_capture::debug_capture() : p( std::make_unique<impl>() )
@@ -221,9 +219,11 @@ debug_capture::debug_capture() : p( std::make_unique<impl>() )
     capture_initialized.store( true, std::memory_order_release );
 }
 
-// Defined out-of-line so unique_ptr<impl> sees a complete impl. The instance()
-// singleton is leaked, so this is never invoked at runtime.
-debug_capture::~debug_capture() = default;
+// Defined out-of-line so unique_ptr<impl> sees a complete impl.
+debug_capture::~debug_capture()
+{
+    capture_destroyed.store( true, std::memory_order_release );
+}
 
 capture_settings &debug_capture::settings()
 {

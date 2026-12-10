@@ -287,12 +287,6 @@ if (NOT MSVC)
     if (HAVE_ARRAY_BOUNDS)
         set(CATA_WARNINGS "${CATA_WARNINGS} -Wno-error=array-bounds")
     endif ()
-    # GCC 16 -Wfree-nonheap-object: false positives on STL initializer_list
-    # vector deallocation under -O2 / -O3 inlining.
-    check_cxx_compiler_flag(-Wfree-nonheap-object HAVE_FREE_NONHEAP_OBJECT)
-    if (HAVE_FREE_NONHEAP_OBJECT)
-        set(CATA_WARNINGS "${CATA_WARNINGS} -Wno-error=free-nonheap-object")
-    endif ()
     if (NOT "${CMAKE_SYSTEM_NAME}" MATCHES "Windows")
         set(CATA_WARNINGS "${CATA_WARNINGS} -Wredundant-decls")
     endif ()

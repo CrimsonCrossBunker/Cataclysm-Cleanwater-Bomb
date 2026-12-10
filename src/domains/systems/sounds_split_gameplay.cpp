@@ -168,8 +168,9 @@ void report_heard_sound_to_player( Character *you, const map &here, const tripoi
     if( !sound.ambient && ( pos != you->pos_bub() ) && !here.pl_sees( pos, distance_to_sound ) ) {
         if( ( wr != nullptr ? wr->distractions().distraction_noise : true ) &&
             !you->mind().activity.is_distraction_ignored( distraction_type::noise ) &&
-            !get_safemode().is_sound_safe( sound.description, distance_to_sound,
-                                           you->body_state().controlling_vehicle ) ) {
+            ( wr == nullptr ||
+              !get_safemode( *wr ).is_sound_safe( sound.description, distance_to_sound,
+                      you->body_state().controlling_vehicle ) ) ) {
             const std::string query = string_format( _( "Heard %s!" ),
                                       trim_trailing_punctuations( description ) );
             if( wr != nullptr ) {

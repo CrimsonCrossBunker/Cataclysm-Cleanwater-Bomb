@@ -53,25 +53,6 @@ constexpr double samples_per_degree = 30.0;
 constexpr double tropopause_m = 11000.0;
 constexpr double lapse_rate = 0.0065;
 
-struct na_world_slots {
-    ccb::sim::OpaqueMutex slot_mutex;
-    std::array<std::shared_ptr<void>, 4> slots{};
-};
-
-na_world_slots *get_world_slots( const ccb::sim::WorldRuntime *world )
-{
-    if( world == nullptr ) {
-        return nullptr;
-    }
-    std::shared_ptr<void> &slot = world->domain_slot( ccb::sim::WorldDomainSlot::na_elevation );
-    auto state = std::static_pointer_cast<na_world_slots>( slot );
-    if( !state ) {
-        state = std::make_shared<na_world_slots>();
-        slot = state;
-    }
-    return state.get();
-}
-
 struct dem_world_cache {
     ccb::sim::OpaqueMutex mutex;
     lru_cache<point, int> land_lru;
@@ -79,10 +60,14 @@ struct dem_world_cache {
 
 std::shared_ptr<dem_world_cache> get_dem_cache( const ccb::sim::WorldRuntime *world )
 {
-    std::shared_ptr<void> raw = detail::acquire_world_slot( world, 0, []() -> std::shared_ptr<void> {
+    if( world == nullptr ) {
+        return nullptr;
+    }
+    return std::static_pointer_cast<dem_world_cache>(
+               world->get_or_init_cache_slot( ccb::sim::WorldDomainSlot::na_elevation_dem,
+    []() -> std::shared_ptr<void> {
         return std::make_shared<dem_world_cache>();
-    } );
-    return std::static_pointer_cast<dem_world_cache>( raw );
+    } ) );
 }
 
 bool read_compressed_grid( std::istream &input, std::vector<std::uint8_t> &bytes )
@@ -297,27 +282,6 @@ std::optional<double> interpolate_grid( regional_climate::coordinates location, 
 }
 
 } // namespace
-
-namespace detail
-{
-std::shared_ptr<void> acquire_world_slot( const ccb::sim::WorldRuntime *world, int slot_index,
-        std::shared_ptr<void>( *create )() )
-{
-    if( world == nullptr || slot_index < 0 || slot_index >= 4 ) {
-        return nullptr;
-    }
-    na_world_slots *const container = get_world_slots( world );
-    if( container == nullptr ) {
-        return nullptr;
-    }
-    ccb::sim::OpaqueLock lock( container->slot_mutex );
-    std::shared_ptr<void> &entry = container->slots[slot_index];
-    if( !entry && create != nullptr ) {
-        entry = create();
-    }
-    return entry;
-}
-} // namespace detail
 
 bool is_dirt_road_omt( const oter_id &omt )
 {

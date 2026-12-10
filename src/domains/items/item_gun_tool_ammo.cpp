@@ -72,17 +72,6 @@ static const mtype_id pseudo_debug_mon( "pseudo_debug_mon" );
 
 namespace
 {
-struct null_item_storage {
-    ccb::sim::OpaqueMutex mutex;
-    item instance;
-};
-
-null_item_storage &null_item_state()
-{
-    static null_item_storage *const instance = new null_item_storage();
-    return *instance;
-}
-
 itype_id select_best_fitting_magazine(
     const item &weapon, const std::set<itype_id> &mags, const ammotype &ammo_type,
     const itype_id &ammo, const int qty, const ccb::sim::WorldRuntime *const world )
@@ -120,11 +109,10 @@ itype_id select_best_fitting_magazine(
 
 item &null_item_reference()
 {
-    null_item_storage &storage = null_item_state();
-    ccb::sim::OpaqueLock lock( storage.mutex );
+    thread_local item instance;
     // Reset in case a caller mutated the returned dummy item.
-    storage.instance = item();
-    return storage.instance;
+    instance = item();
+    return instance;
 }
 
 namespace

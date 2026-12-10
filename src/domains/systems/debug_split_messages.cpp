@@ -238,24 +238,18 @@ void replay_buffered_debugmsg_prompts()
 
 namespace
 {
-struct debug_error_source_registry {
-    ccb::sim::OpaqueMutex mutex;
-    std::unordered_map<std::uint64_t, std::vector<std::string>> by_thread;
-};
-
-debug_error_source_registry &error_source_registry()
+std::vector<std::string> &thread_debug_error_sources()
 {
-    static debug_error_source_registry registry;
-    return registry;
+    // Audited thread_local stack for active scoped_debug_error_source frames.
+    thread_local std::vector<std::string> sources;
+    return sources;
 }
 } // namespace
 
 scoped_debug_error_source::scoped_debug_error_source( std::string source )
 {
     if( !source.empty() ) {
-        debug_error_source_registry &reg = error_source_registry();
-        ccb::sim::OpaqueLock lock( reg.mutex );
-        reg.by_thread[ccb::sim::current_thread_token()].push_back( std::move( source ) );
+        thread_debug_error_sources().push_back( std::move( source ) );
         active_ = true;
     }
 }
@@ -263,29 +257,20 @@ scoped_debug_error_source::scoped_debug_error_source( std::string source )
 scoped_debug_error_source::~scoped_debug_error_source()
 {
     if( active_ ) {
-        debug_error_source_registry &reg = error_source_registry();
-        ccb::sim::OpaqueLock lock( reg.mutex );
-        const auto it = reg.by_thread.find( ccb::sim::current_thread_token() );
-        if( it != reg.by_thread.end() ) {
-            if( !it->second.empty() ) {
-                it->second.pop_back();
-            }
-            if( it->second.empty() ) {
-                reg.by_thread.erase( it );
-            }
+        std::vector<std::string> &sources = thread_debug_error_sources();
+        if( !sources.empty() ) {
+            sources.pop_back();
         }
     }
 }
 
 std::string add_debug_error_source( const std::string &text )
 {
-    debug_error_source_registry &reg = error_source_registry();
-    ccb::sim::OpaqueLock lock( reg.mutex );
-    const auto it = reg.by_thread.find( ccb::sim::current_thread_token() );
-    if( it == reg.by_thread.end() || it->second.empty() ) {
+    const std::vector<std::string> &sources = thread_debug_error_sources();
+    if( sources.empty() ) {
         return text;
     }
-    return text + "\n\n" + it->second.back();
+    return text + "\n\n" + sources.back();
 }
 
 static std::atomic<std::uint64_t> total_debugmsg_count{ 0 };

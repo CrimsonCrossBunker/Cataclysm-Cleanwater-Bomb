@@ -3,10 +3,9 @@
 #include <cstdint>
 #include <initializer_list>
 #include <limits>
-#include <mutex>
 #include <stdexcept>
-#include <thread>
-#include <unordered_map>
+#include <string>
+#include <utility>
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -17,36 +16,21 @@ namespace cata::lua_platform::loader_detail
 
 namespace
 {
-struct ordered_mod_id_registry {
-    std::mutex mutex;
-    std::unordered_map<std::thread::id, std::string> by_thread;
-};
-
-ordered_mod_id_registry &ordered_mod_registry()
+std::string &thread_ordered_mod_id()
 {
-    static ordered_mod_id_registry registry;
-    return registry;
+    thread_local std::string active_id;
+    return active_id;
 }
 } // namespace
 
 std::string active_ordered_mod_id()
 {
-    ordered_mod_id_registry &reg = ordered_mod_registry();
-    std::lock_guard<std::mutex> lock( reg.mutex );
-    const auto it = reg.by_thread.find( std::this_thread::get_id() );
-    return it != reg.by_thread.end() ? it->second : std::string();
+    return thread_ordered_mod_id();
 }
 
 void set_active_ordered_mod_id( std::string id )
 {
-    ordered_mod_id_registry &reg = ordered_mod_registry();
-    const std::thread::id tid = std::this_thread::get_id();
-    std::lock_guard<std::mutex> lock( reg.mutex );
-    if( id.empty() ) {
-        reg.by_thread.erase( tid );
-    } else {
-        reg.by_thread.insert_or_assign( tid, std::move( id ) );
-    }
+    thread_ordered_mod_id() = std::move( id );
 }
 
 JsonObject empty_native_object()

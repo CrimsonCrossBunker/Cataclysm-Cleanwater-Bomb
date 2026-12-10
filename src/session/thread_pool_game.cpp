@@ -1,4 +1,5 @@
 #include "session/thread_pool.h"
+#include "sim/world/opaque_sync.h"
 
 #include <algorithm>
 #include <chrono>
@@ -74,3 +75,24 @@ cata_thread_pool &get_thread_pool()
     }
     return *get_compute_pool();
 }
+
+namespace ccb::sim
+{
+
+void parallel_for_indices( const int count, const std::function<void( int )> &fn )
+{
+    if( count <= 0 || !fn ) {
+        return;
+    }
+    parallel_for( 0, count, fn );
+}
+
+void parallel_for_compute_indices( const int count, const std::function<void( int )> &fn )
+{
+    if( count <= 0 || !fn ) {
+        return;
+    }
+    parallel_for_compute( 0, count, fn );
+}
+
+} // namespace ccb::sim

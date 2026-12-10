@@ -149,8 +149,11 @@ add_executable(domain_script_port_test
     "${CCB_ROOT}/src/sim/world/message_sink.cpp"
     "${CCB_ROOT}/src/sim/scripting/domain_script_port.cpp"
     "${CCB_ROOT}/src/sim/scripting/domain_script_port_ext.cpp"
-    "${CCB_ROOT}/src/sim/scripting/script_hook_registry.cpp")
+    "${CCB_ROOT}/src/sim/scripting/script_hook_registry.cpp"
+    "${CCB_ROOT}/src/session/opaque_sync.cpp"
+    "${CCB_ROOT}/src/session/thread_pool.cpp")
 target_include_directories(domain_script_port_test PRIVATE "${CCB_ROOT}/src")
+target_link_libraries(domain_script_port_test PRIVATE Threads::Threads)
 add_test(NAME domain_script_port COMMAND domain_script_port_test)
 
 add_executable(sim_world_act_test
@@ -226,8 +229,11 @@ add_executable(world_runtime_test
     "${CCB_ROOT}/src/sim/world/sim_config.cpp"
     "${CCB_ROOT}/src/sim/world/world_mutation_log.cpp"
     "${CCB_ROOT}/src/sim/world/message_sink.cpp"
-    "${CCB_ROOT}/src/sim/scripting/script_hook_registry.cpp")
+    "${CCB_ROOT}/src/sim/scripting/script_hook_registry.cpp"
+    "${CCB_ROOT}/src/session/opaque_sync.cpp"
+    "${CCB_ROOT}/src/session/thread_pool.cpp")
 target_include_directories(world_runtime_test PRIVATE "${CCB_ROOT}/src")
+target_link_libraries(world_runtime_test PRIVATE Threads::Threads)
 add_test(NAME world_runtime COMMAND world_runtime_test)
 
 add_executable(command_framework_test
@@ -245,8 +251,11 @@ add_executable(command_framework_test
     "${CCB_ROOT}/src/sim/world/sim_config.cpp"
     "${CCB_ROOT}/src/sim/world/world_mutation_log.cpp"
     "${CCB_ROOT}/src/sim/world/message_sink.cpp"
-    "${CCB_ROOT}/src/sim/scripting/script_hook_registry.cpp")
+    "${CCB_ROOT}/src/sim/scripting/script_hook_registry.cpp"
+    "${CCB_ROOT}/src/session/opaque_sync.cpp"
+    "${CCB_ROOT}/src/session/thread_pool.cpp")
 target_include_directories(command_framework_test PRIVATE "${CCB_ROOT}/src")
+target_link_libraries(command_framework_test PRIVATE Threads::Threads)
 add_test(NAME command_framework COMMAND command_framework_test)
 
 add_executable(world_mutation_log_test
@@ -301,9 +310,12 @@ add_executable(sim_link_probe_test
     sim_link_probe_test.cpp
     ${CCB_STANDALONE_CORE_SOURCES}
     ${CCB_STANDALONE_PROTOCOL_SOURCES}
-    ${CCB_STANDALONE_SIM_SOURCES})
+    ${CCB_STANDALONE_SIM_SOURCES}
+    "${CCB_ROOT}/src/session/opaque_sync.cpp"
+    "${CCB_ROOT}/src/session/thread_pool.cpp")
 target_include_directories(sim_link_probe_test PRIVATE "${CCB_ROOT}/src")
 target_compile_definitions(sim_link_probe_test PRIVATE CCB_DISABLE_SNMALLOC=1)
+target_link_libraries(sim_link_probe_test PRIVATE Threads::Threads)
 add_test(NAME sim_link_probe COMMAND sim_link_probe_test)
 
 # Phase 7 full-SIM probe switch (domains + activities + root SIM, zero legacy_frontends).
@@ -319,10 +331,13 @@ if(CCB_STANDALONE_FULL_SIM_PROBE)
         ${CCB_STANDALONE_CORE_SOURCES}
         ${CCB_STANDALONE_PROTOCOL_SOURCES}
         ${CCB_STANDALONE_SIM_SOURCES}
-        ${CCB_STANDALONE_DOMAIN_SOURCES})
+        ${CCB_STANDALONE_DOMAIN_SOURCES}
+        "${CCB_ROOT}/src/session/opaque_sync.cpp"
+        "${CCB_ROOT}/src/session/thread_pool.cpp")
     target_include_directories(sim_full_link_probe PRIVATE "${CCB_ROOT}/src")
     target_include_directories(sim_full_link_probe SYSTEM PRIVATE "${CCB_ROOT}/src/third-party")
     target_compile_definitions(sim_full_link_probe PRIVATE CCB_DISABLE_SNMALLOC=1)
+    target_link_libraries(sim_full_link_probe PRIVATE Threads::Threads)
 endif()
 
 add_executable(world_runtime_isolation_test
@@ -342,8 +357,11 @@ add_executable(world_runtime_isolation_test
     "${CCB_ROOT}/src/sim/world/message_sink.cpp"
     "${CCB_ROOT}/src/sim/scripting/domain_script_port.cpp"
     "${CCB_ROOT}/src/sim/scripting/domain_script_port_ext.cpp"
-    "${CCB_ROOT}/src/sim/scripting/script_hook_registry.cpp")
+    "${CCB_ROOT}/src/sim/scripting/script_hook_registry.cpp"
+    "${CCB_ROOT}/src/session/opaque_sync.cpp"
+    "${CCB_ROOT}/src/session/thread_pool.cpp")
 target_include_directories(world_runtime_isolation_test PRIVATE "${CCB_ROOT}/src")
+target_link_libraries(world_runtime_isolation_test PRIVATE Threads::Threads)
 add_test(NAME world_runtime_isolation COMMAND world_runtime_isolation_test)
 
 add_executable(component_codec_test
@@ -374,6 +392,9 @@ add_executable(stage5b_isolation_test
     "${CCB_ROOT}/src/sim/world/message_sink.cpp"
     "${CCB_ROOT}/src/sim/scripting/domain_script_port.cpp"
     "${CCB_ROOT}/src/sim/scripting/domain_script_port_ext.cpp"
-    "${CCB_ROOT}/src/sim/scripting/script_hook_registry.cpp")
+    "${CCB_ROOT}/src/sim/scripting/script_hook_registry.cpp"
+    "${CCB_ROOT}/src/session/opaque_sync.cpp"
+    "${CCB_ROOT}/src/session/thread_pool.cpp")
 target_include_directories(stage5b_isolation_test PRIVATE "${CCB_ROOT}/src")
+target_link_libraries(stage5b_isolation_test PRIVATE Threads::Threads)
 add_test(NAME stage5b_isolation COMMAND stage5b_isolation_test)

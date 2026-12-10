@@ -5,7 +5,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdint>
-#include <unordered_map>
+#include <optional>
 
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_assert.h"
@@ -48,18 +48,7 @@ bool ratio( const WorldRuntime *const world, const double x, const double y )
 
 namespace
 {
-struct visual_rng_registry {
-    ccb::sim::OpaqueMutex mutex;
-    std::unordered_map<std::uint64_t, std::mt19937> by_thread;
-};
-
 std::atomic<std::chrono::high_resolution_clock::rep> g_first_rng_seed{ 0 };
-
-visual_rng_registry &visual_rng_map()
-{
-    static visual_rng_registry *const instance = new visual_rng_registry();
-    return *instance;
-}
 } // namespace
 
 int rng_visual( int lo, int hi )
@@ -67,15 +56,9 @@ int rng_visual( int lo, int hi )
     if( lo > hi ) {
         std::swap( lo, hi );
     }
-    visual_rng_registry &reg = visual_rng_map();
-    ccb::sim::OpaqueLock lock( reg.mutex );
-    const std::uint64_t tid = ccb::sim::current_thread_token();
-    auto it = reg.by_thread.find( tid );
-    if( it == reg.by_thread.end() ) {
-        it = reg.by_thread.emplace( tid, std::mt19937( static_cast<unsigned int>(
-                                        std::chrono::steady_clock::now().time_since_epoch().count() ) ) ).first;
-    }
-    return std::uniform_int_distribution<int>( lo, hi )( it->second );
+    thread_local std::mt19937 gen( static_cast<unsigned int>(
+                                       std::chrono::steady_clock::now().time_since_epoch().count() ) );
+    return std::uniform_int_distribution<int>( lo, hi )( gen );
 }
 
 double rng_float( const ccb::sim::WorldRuntime *const world, double lo, double hi )
@@ -249,41 +232,16 @@ cata_default_random_engine::result_type rng_get_first_seed()
 
 namespace
 {
-struct worker_rng_registry {
-    ccb::sim::OpaqueMutex mutex;
-    std::atomic<std::size_t> count{ 0 };
-    std::unordered_map<std::uint64_t, cata_default_random_engine> by_thread;
-};
-
-struct detached_fallback_registry {
-    ccb::sim::OpaqueMutex mutex;
-    std::unique_ptr<cata_default_random_engine> engine;
-};
-
-worker_rng_registry &worker_rng_map()
+std::optional<cata_default_random_engine> &thread_worker_rng_slot()
 {
-    static worker_rng_registry *const instance = new worker_rng_registry();
-    return *instance;
-}
-
-detached_fallback_registry &detached_fallback_map()
-{
-    static detached_fallback_registry *const instance = new detached_fallback_registry();
-    return *instance;
+    thread_local std::optional<cata_default_random_engine> engine_opt;
+    return engine_opt;
 }
 } // namespace
 
 void rng_set_worker_seed( unsigned int seed )
 {
-    worker_rng_registry &reg = worker_rng_map();
-    ccb::sim::OpaqueLock lock( reg.mutex );
-    const std::uint64_t tid = ccb::sim::current_thread_token();
-    const auto [it, inserted] = reg.by_thread.emplace( tid, cata_default_random_engine( seed ) );
-    if( !inserted ) {
-        it->second.seed( seed );
-    } else {
-        reg.count.fetch_add( 1, std::memory_order_release );
-    }
+    thread_worker_rng_slot().emplace( seed );
 }
 
 cata_default_random_engine &ccb::sim::random::engine( const WorldRuntime *const world )
@@ -291,21 +249,12 @@ cata_default_random_engine &ccb::sim::random::engine( const WorldRuntime *const 
     if( world != nullptr ) {
         return world->rng_engine();
     }
-    worker_rng_registry &reg = worker_rng_map();
-    if( reg.count.load( std::memory_order_acquire ) > 0 ) {
-        ccb::sim::OpaqueLock lock( reg.mutex );
-        const auto it = reg.by_thread.find( ccb::sim::current_thread_token() );
-        if( it != reg.by_thread.end() ) {
-            return it->second;
-        }
+    if( std::optional<cata_default_random_engine> &worker = thread_worker_rng_slot();
+        worker.has_value() ) {
+        return *worker;
     }
-    detached_fallback_registry &fallback = detached_fallback_map();
-    ccb::sim::OpaqueLock lock( fallback.mutex );
-    if( !fallback.engine ) {
-        fallback.engine = std::make_unique<cata_default_random_engine>(
-                              rng_get_first_seed() );
-    }
-    return *fallback.engine;
+    thread_local cata_default_random_engine detached_fallback( rng_get_first_seed() );
+    return detached_fallback;
 }
 
 void ccb::sim::random::seed( const WorldRuntime *const world, const unsigned int s )

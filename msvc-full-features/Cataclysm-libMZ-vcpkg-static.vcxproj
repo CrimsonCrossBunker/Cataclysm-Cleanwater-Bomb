@@ -311,8 +311,6 @@
     <ClInclude Include="..\src\legacy_frontends\sdl\cata_shader.h" />
     <ClInclude Include="..\src\legacy_frontends\sdl\cata_tiles.h" />
     <ClInclude Include="..\src\legacy_frontends\sdl\cata_tiles_distant.h" />
-    <ClInclude Include="..\src\legacy_frontends\sdl\cata_tiles_hdr_anim.h" />
-    <ClInclude Include="..\src\legacy_frontends\sdl\cata_tiles_hdr_members.h" />
     <ClInclude Include="..\src\legacy_frontends\sdl\cata_tiles_hdr_tileset.h" />
     <ClInclude Include="..\src\legacy_frontends\sdl\cata_tiles_hdr_types.h" />
     <ClInclude Include="..\src\legacy_frontends\sdl\cata_tiles_snow_water.h" />

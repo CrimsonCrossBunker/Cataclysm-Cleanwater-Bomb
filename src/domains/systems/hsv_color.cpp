@@ -31,8 +31,10 @@ struct named_color_registry {
 
 named_color_registry &color_registry()
 {
-    static named_color_registry *const instance = new named_color_registry();
-    return *instance;
+    // Process-level game-data dictionary cleared in DynamicDataLoader::unload_data()
+    // via RGBColor::unload_names().
+    static named_color_registry instance;
+    return instance;
 }
 } // namespace
 

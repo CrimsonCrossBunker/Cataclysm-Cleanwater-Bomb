@@ -92,10 +92,11 @@ namespace ccb::internal::sounds_split
 
 SoundWorldState &ensure_sound_state( const ccb::sim::WorldRuntime &world )
 {
-    std::shared_ptr<void> &slot = world.sounds_slot();
-    if( !slot ) {
-        slot = std::make_shared<SoundWorldState>();
-    }
+    std::shared_ptr<void> slot = world.get_or_init_cache_slot(
+                                     ccb::sim::WorldDomainSlot::sounds,
+    []() -> std::shared_ptr<void> {
+        return std::make_shared<SoundWorldState>();
+    } );
     return *static_cast<SoundWorldState *>( slot.get() );
 }
 

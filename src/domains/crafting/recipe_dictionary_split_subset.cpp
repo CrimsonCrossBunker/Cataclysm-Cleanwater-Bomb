@@ -165,12 +165,12 @@ static std::string cached_item_info( const itype_id &item_type, const time_point
         const item result( item_type );
         return ccb::domains::items::info( result, true, nullptr );
     }
-    std::shared_ptr<void> &slot = wr->recipe_search_cache_slot();
-    std::shared_ptr<recipe_info_cache> cache = std::static_pointer_cast<recipe_info_cache>( slot );
-    if( !cache ) {
-        cache = std::make_shared<recipe_info_cache>();
-        slot = cache;
-    }
+    std::shared_ptr<recipe_info_cache> cache =
+        std::static_pointer_cast<recipe_info_cache>(
+            wr->get_or_init_cache_slot( ccb::sim::WorldDomainSlot::recipe_search_cache,
+    []() -> std::shared_ptr<void> {
+        return std::make_shared<recipe_info_cache>();
+    } ) );
     if( cache->valid_turn != now ) {
         cache->valid_turn = now;
         cache->items.clear();
