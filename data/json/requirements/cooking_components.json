@@ -73,6 +73,7 @@
       [
         [ "peanut_shelled", 1 ],
         [ "pine_nuts", 2 ],
+        [ "atlas_pinyon_roasted", 2 ],
         [ "pecan_shelled", 1 ],
         [ "pecan_roasted", 1 ],
         [ "cashews", 1 ],
@@ -1149,6 +1150,9 @@
         [ "saguaro_fruit", 2 ],
         [ "atlas_cloudberry", 1 ],
         [ "atlas_lingonberry", 1 ],
+        [ "atlas_saskatoon", 1 ],
+        [ "atlas_persimmon", 3 ],
+        [ "atlas_pawpaw_pulp", 1 ],
         [ "rose_hips_cut", 1 ],
         [ "wintergreen_berry", 4 ],
         [ "mayapple", 2 ],
@@ -1184,6 +1188,8 @@
         [ "dry_fruit", 1 ],
         [ "can_peach", 1 ],
         [ "juice_pulp", 2 ],
+        [ "atlas_saskatoon_compote", 1 ],
+        [ "atlas_berry_fruit_leather", 1 ],
         [ "rehydrated_fruit", 1 ],
         [ "rhubarb", 2 ]
       ]
@@ -1200,6 +1206,8 @@
         [ "apple_canned", 1 ],
         [ "apple_sugar", 1 ],
         [ "dry_fruit", 1 ],
+        [ "atlas_saskatoon_compote", 1 ],
+        [ "atlas_berry_fruit_leather", 1 ],
         [ "can_peach", 1 ],
         [ "rehydrated_fruit", 1 ],
         [ "rhubarb", 2 ]

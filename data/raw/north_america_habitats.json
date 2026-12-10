@@ -480,6 +480,135 @@
       "water_percent": 25,
       "plants": [ [ "t_tree_bald_cypress", 5, "tree" ], [ "t_shrub_sawgrass", 27, "shrub" ], [ "t_shrub_wax_myrtle", 2, "shrub" ] ],
       "ground": [ [ "t_grass_tall", 12 ], [ "t_moss", 4 ], [ "t_dirt", 3 ] ]
+    },
+    {
+      "overmap": "na_biome_aspen_parkland",
+      "base": "field",
+      "regions": [ "5.2", "5.3", "9.1", "9.2" ],
+      "bounds": [ -120, 47.8, -94.5, 56.8 ],
+      "elevation_m": [ 150, 1200 ],
+      "transition_km": 8,
+      "groves": [ [ -118.3, 55.6, 100 ] ],
+      "corridor": [  ],
+      "tree_percent": 13,
+      "shrub_percent": 17,
+      "plants": [
+        [ "t_tree_quaking_aspen", 28, "tree" ],
+        [ "t_tree_paper_birch", 4, "tree" ],
+        [ "t_shrub_serviceberry", 12, "shrub" ],
+        [ "t_shrub_snowberry", 5, "shrub" ]
+      ],
+      "ground": [ [ "t_grass_tall", 7 ], [ "t_grass", 5 ], [ "t_dirt", 1 ] ]
+    },
+    {
+      "overmap": "na_biome_aspen_parkland",
+      "base": "field",
+      "regions": [ "5.2", "5.3", "9.1", "9.2" ],
+      "bounds": [ -115.5, 47.8, -94.5, 55 ],
+      "elevation_m": [ 150, 1200 ],
+      "transition_km": 8,
+      "groves": [  ],
+      "corridor": [
+        [ -113.5, 53.5 ],
+        [ -110.8, 53.2 ],
+        [ -106.7, 52.1 ],
+        [ -102.5, 51.2 ],
+        [ -99.9, 50 ],
+        [ -96.7, 48.7 ]
+      ],
+      "corridor_width_km": 80,
+      "tree_percent": 13,
+      "shrub_percent": 17,
+      "plants": [
+        [ "t_tree_quaking_aspen", 28, "tree" ],
+        [ "t_tree_paper_birch", 4, "tree" ],
+        [ "t_shrub_serviceberry", 12, "shrub" ],
+        [ "t_shrub_snowberry", 5, "shrub" ]
+      ],
+      "ground": [ [ "t_grass_tall", 7 ], [ "t_grass", 5 ], [ "t_dirt", 1 ] ]
+    },
+    {
+      "overmap": "na_biome_longleaf_savanna",
+      "base": "field",
+      "regions": [ "8.3", "8.5", "9.5" ],
+      "bounds": [ -95, 28, -75.3, 36.5 ],
+      "elevation_m": [ -10, 250 ],
+      "transition_m": 35,
+      "transition_km": 5,
+      "groves": [  ],
+      "corridor": [  ],
+      "tree_percent": 9,
+      "shrub_percent": 26,
+      "plants": [
+        [ "t_tree_longleaf_pine", 30, "tree" ],
+        [ "t_tree_southern_live_oak", 3, "tree" ],
+        [ "t_shrub_wiregrass", 25, "shrub" ],
+        [ "t_shrub_wax_myrtle", 3, "shrub" ]
+      ],
+      "ground": [ [ "t_grass_tall", 8 ], [ "t_grass", 5 ], [ "t_sand", 2 ] ]
+    },
+    {
+      "overmap": "na_biome_inland_larch",
+      "base": "forest",
+      "regions": [ "6.1", "6.2", "7.1" ],
+      "bounds": [ -121.5, 44.5, -112.5, 50.5 ],
+      "elevation_m": [ 450, 2000 ],
+      "transition_m": 150,
+      "transition_km": 5,
+      "groves": [  ],
+      "corridor": [  ],
+      "tree_percent": 23,
+      "shrub_percent": 14,
+      "plants": [
+        [ "t_tree_western_larch", 25, "tree" ],
+        [ "t_tree_douglas_fir", 18, "tree" ],
+        [ "t_tree_ponderosa_pine", 8, "tree" ],
+        [ "t_shrub_serviceberry", 9, "shrub" ],
+        [ "t_shrub_snowberry", 7, "shrub" ]
+      ],
+      "ground": [ [ "t_grass", 6 ], [ "t_dirt", 3 ], [ "t_moss", 1 ] ]
+    },
+    {
+      "overmap": "na_biome_madrean_pinyon",
+      "base": "forest",
+      "regions": [ "12.1", "12.2", "13.1", "13.2", "13.3" ],
+      "bounds": [ -110.8, 22, -98, 32.5 ],
+      "elevation_m": [ 1400, 2600 ],
+      "transition_m": 140,
+      "transition_km": 5,
+      "groves": [  ],
+      "corridor": [  ],
+      "tree_percent": 14,
+      "shrub_percent": 12,
+      "rock_percent": 9,
+      "plants": [
+        [ "t_tree_mexican_pinyon", 22, "tree" ],
+        [ "t_tree_alligator_juniper", 17, "tree" ],
+        [ "t_tree_netleaf_oak", 8, "tree" ],
+        [ "t_shrub_prickly_pear", 6, "shrub" ]
+      ],
+      "ground": [ [ "t_grass_dead", 5 ], [ "t_dirt", 5 ], [ "t_rock_floor", 2 ] ]
+    },
+    {
+      "overmap": "na_biome_eastern_mesic",
+      "base": "forest",
+      "regions": [ "8.1", "8.3", "8.4" ],
+      "bounds": [ -90.5, 34.5, -76, 40.5 ],
+      "elevation_m": [ 40, 800 ],
+      "transition_m": 80,
+      "transition_km": 5,
+      "groves": [ [ -84.5, 38, 150 ], [ -82, 38.5, 100 ], [ -86.5, 38.5, 120 ] ],
+      "corridor": [  ],
+      "tree_percent": 22,
+      "shrub_percent": 8,
+      "plants": [
+        [ "t_tree_pawpaw", 12, "tree" ],
+        [ "t_tree_american_persimmon", 7, "tree" ],
+        [ "t_tree_shagbark_hickory", 14, "tree" ],
+        [ "t_tree_red_maple", 12, "tree" ],
+        [ "t_shrub_snowberry", 5, "shrub" ]
+      ],
+      "ground": [ [ "t_grass", 5 ], [ "t_dirt", 4 ], [ "t_fern", 2 ] ]
     }
   ]
 }

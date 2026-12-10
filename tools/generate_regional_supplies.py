@@ -47,21 +47,34 @@ def store_groups(policy, existing):
             ],
         }
         for stem, dishes in policy["regional_dishes"].items():
-            local_dishes = [
-                item(dish, 12)
-                for dish, codes in dishes.items()
-                if code in codes
-            ]
+            local_dishes = []
+            for dish, placement in dishes.items():
+                if isinstance(placement, list):
+                    codes, probability, fields = placement, 12, {}
+                else:
+                    codes = placement["jurisdictions"]
+                    probability = placement.get("prob", 12)
+                    fields = {
+                        key: value for key, value in placement.items()
+                        if key not in {"jurisdictions", "prob"}
+                    }
+                if code in codes:
+                    local_dishes.append(item(dish, probability, **fields))
             if local_dishes:
                 regional_additions.setdefault(stem, []).extend(local_dishes)
         for stem, additions in regional_additions.items():
             destination = apparel if stem == "coats_unisex" else food
+            subtype = existing[stem].get("subtype", "distribution")
+            # A local snack supplements a stocked fridge, rather than replacing
+            # its entire collection of food with one item.
             destination.append(group(
                 f"{stem}-{code}",
                 [
-                    reference(f"regional_supply_original_{stem}", 60),
+                    reference(f"regional_supply_original_{stem}",
+                              100 if subtype == "collection" else 60),
                     *additions,
                 ],
+                subtype,
             ))
     return food, apparel
 

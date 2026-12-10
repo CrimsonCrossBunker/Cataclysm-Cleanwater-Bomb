@@ -16,13 +16,21 @@
     "commercial_bread_specialty",
     "baked_goods",
     "commercial_deli",
+    "snacks",
+    "commercial_sweet_snacks",
+    "commercial_snacks_nuts_crackers",
+    "SUS_fridge_stocked",
+    "SUS_fridge_snacks",
+    "SUS_fridge_healthy_vegan",
+    "restaur_fridge",
     "coats_unisex"
   ],
   "regional_dishes": {
     "baked_goods": {
       "regional_nanaimo_bar": [ "CA-BC" ],
       "regional_blueberry_grunt": [ "CA-NS", "CA-NB", "CA-PE", "CA-NL" ],
-      "regional_upper_peninsula_pasty": [ "US-MI" ]
+      "regional_upper_peninsula_pasty": [ "US-MI" ],
+      "atlas_pawpaw_bread": { "jurisdictions": [ "US-KY", "US-OH", "US-IN", "US-WV" ], "prob": 3 }
     },
     "commercial_deli": {
       "regional_tourtiere": [ "CA-QC" ],
@@ -30,9 +38,87 @@
       "regional_birria": [ "MX-JAL", "MX-NAY", "MX-COL" ],
       "regional_chicken_mole_poblano": [ "MX-PUE" ],
       "regional_green_chile_stew": [ "US-NM" ],
-      "regional_louisiana_gumbo": [ "US-LA" ]
+      "regional_louisiana_gumbo": [ "US-LA" ],
+      "atlas_persimmon_pudding": { "jurisdictions": [ "US-IN", "US-KY", "US-MO", "US-TN", "US-NC" ], "prob": 2 },
+      "atlas_saskatoon_compote": { "jurisdictions": [ "CA-AB", "CA-SK", "CA-MB", "CA-BC" ], "prob": 3 }
     },
-    "dry_goods": { "regional_sonoran_machaca": [ "MX-SON", "MX-CHH" ] }
+    "produce": {
+      "atlas_saskatoon": { "jurisdictions": [ "CA-AB", "CA-SK", "CA-MB", "CA-BC" ], "prob": 4 },
+      "atlas_pawpaw": { "jurisdictions": [ "US-KY", "US-OH", "US-IN", "US-WV", "US-MO" ], "prob": 1 },
+      "atlas_persimmon": { "jurisdictions": [ "US-IN", "US-KY", "US-MO", "US-TN", "US-NC", "US-VA" ], "prob": 2 }
+    },
+    "fresh_produce": {
+      "atlas_saskatoon": { "jurisdictions": [ "CA-AB", "CA-SK", "CA-MB", "CA-BC" ], "prob": 4 },
+      "atlas_pawpaw": { "jurisdictions": [ "US-KY", "US-OH", "US-IN", "US-WV", "US-MO" ], "prob": 1 },
+      "atlas_persimmon": { "jurisdictions": [ "US-IN", "US-KY", "US-MO", "US-TN", "US-NC", "US-VA" ], "prob": 2 }
+    },
+    "small_crate_of_fruits": {
+      "atlas_saskatoon": { "jurisdictions": [ "CA-AB", "CA-SK", "CA-MB", "CA-BC" ], "prob": 3, "count": [ 3, 8 ] },
+      "atlas_pawpaw": { "jurisdictions": [ "US-KY", "US-OH", "US-IN", "US-WV", "US-MO" ], "prob": 1, "count": [ 3, 6 ] },
+      "atlas_persimmon": { "jurisdictions": [ "US-IN", "US-KY", "US-MO", "US-TN", "US-NC", "US-VA" ], "prob": 2, "count": [ 3, 8 ] }
+    },
+    "SUS_fridge_stocked": {
+      "atlas_saskatoon": { "jurisdictions": [ "CA-AB", "CA-SK", "CA-MB", "CA-BC" ], "prob": 4 },
+      "atlas_pawpaw": { "jurisdictions": [ "US-KY", "US-OH", "US-IN", "US-WV", "US-MO" ], "prob": 1 },
+      "atlas_persimmon": { "jurisdictions": [ "US-IN", "US-KY", "US-MO", "US-TN", "US-NC", "US-VA" ], "prob": 2 },
+      "atlas_saskatoon_compote": { "jurisdictions": [ "CA-AB", "CA-SK", "CA-MB", "CA-BC" ], "prob": 3 },
+      "atlas_persimmon_pudding": { "jurisdictions": [ "US-IN", "US-KY", "US-MO", "US-TN", "US-NC" ], "prob": 2 }
+    },
+    "SUS_fridge_snacks": {
+      "atlas_pawpaw_bread": { "jurisdictions": [ "US-KY", "US-OH", "US-IN", "US-WV" ], "prob": 3 },
+      "atlas_persimmon_pudding": { "jurisdictions": [ "US-IN", "US-KY", "US-MO", "US-TN", "US-NC" ], "prob": 2 },
+      "atlas_saskatoon_compote": { "jurisdictions": [ "CA-AB", "CA-SK", "CA-MB", "CA-BC" ], "prob": 3 }
+    },
+    "SUS_fridge_healthy_vegan": {
+      "atlas_saskatoon": { "jurisdictions": [ "CA-AB", "CA-SK", "CA-MB", "CA-BC" ], "prob": 4 },
+      "atlas_pawpaw": { "jurisdictions": [ "US-KY", "US-OH", "US-IN", "US-WV", "US-MO" ], "prob": 1 },
+      "atlas_persimmon": { "jurisdictions": [ "US-IN", "US-KY", "US-MO", "US-TN", "US-NC", "US-VA" ], "prob": 2 }
+    },
+    "restaur_fridge": {
+      "atlas_pawpaw_pulp": { "jurisdictions": [ "US-KY", "US-OH", "US-IN", "US-WV" ], "prob": 2 },
+      "atlas_saskatoon": { "jurisdictions": [ "CA-AB", "CA-SK", "CA-MB", "CA-BC" ], "prob": 3 },
+      "atlas_persimmon": { "jurisdictions": [ "US-IN", "US-KY", "US-MO", "US-TN", "US-NC" ], "prob": 2 }
+    },
+    "commercial_bread_specialty": { "atlas_pawpaw_bread": { "jurisdictions": [ "US-KY", "US-OH", "US-IN", "US-WV" ], "prob": 3 } },
+    "snacks": {
+      "atlas_berry_fruit_leather": {
+        "jurisdictions": [ "CA-AB", "CA-SK", "CA-MB", "CA-BC", "CA-NT", "CA-YT", "CA-NL", "CA-NU", "US-AK" ],
+        "prob": 3,
+        "container-item": "bag_plastic_small"
+      },
+      "atlas_pinyon_roasted": {
+        "jurisdictions": [ "US-NM", "US-AZ", "US-TX", "MX-CHH", "MX-SON", "MX-COA", "MX-DUR", "MX-ZAC", "MX-NLE" ],
+        "prob": 3,
+        "container-item": "bag_plastic_small"
+      }
+    },
+    "commercial_sweet_snacks": {
+      "atlas_berry_fruit_leather": {
+        "jurisdictions": [ "CA-AB", "CA-SK", "CA-MB", "CA-BC", "CA-NT", "CA-YT", "CA-NL", "CA-NU", "US-AK" ],
+        "prob": 3,
+        "container-item": "bag_plastic_small"
+      }
+    },
+    "commercial_snacks_nuts_crackers": {
+      "atlas_pinyon_roasted": {
+        "jurisdictions": [ "US-NM", "US-AZ", "US-TX", "MX-CHH", "MX-SON", "MX-COA", "MX-DUR", "MX-ZAC", "MX-NLE" ],
+        "prob": 5,
+        "container-item": "bag_plastic_small"
+      }
+    },
+    "dry_goods": {
+      "regional_sonoran_machaca": [ "MX-SON", "MX-CHH" ],
+      "atlas_berry_fruit_leather": {
+        "jurisdictions": [ "CA-AB", "CA-SK", "CA-MB", "CA-BC", "CA-NT", "CA-YT", "CA-NL", "CA-NU", "US-AK" ],
+        "prob": 3,
+        "container-item": "bag_plastic_small"
+      },
+      "atlas_pinyon_roasted": {
+        "jurisdictions": [ "US-NM", "US-AZ", "US-TX", "MX-CHH", "MX-SON", "MX-COA", "MX-DUR", "MX-ZAC", "MX-NLE" ],
+        "prob": 3,
+        "container-item": "bag_plastic_small"
+      }
+    }
   },
   "atlas_map_groups": [
     "roadmap_stock"

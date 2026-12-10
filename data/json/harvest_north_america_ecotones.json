@@ -1,0 +1,22 @@
+[
+  {
+    "type": "harvest",
+    "id": "atlas_serviceberry_harvest",
+    "entries": [ { "drop": "atlas_saskatoon", "base_num": [ 2, 5 ] } ]
+  },
+  {
+    "type": "harvest",
+    "id": "atlas_pawpaw_harvest",
+    "entries": [ { "drop": "atlas_pawpaw", "base_num": [ 2, 5 ] } ]
+  },
+  {
+    "type": "harvest",
+    "id": "atlas_persimmon_harvest",
+    "entries": [ { "drop": "atlas_persimmon", "base_num": [ 3, 7 ] } ]
+  },
+  {
+    "type": "harvest",
+    "id": "atlas_pinyon_harvest",
+    "entries": [ { "drop": "pine_nuts", "base_num": [ 2, 6 ] } ]
+  }
+]
