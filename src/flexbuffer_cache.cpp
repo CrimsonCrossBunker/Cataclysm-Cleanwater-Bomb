@@ -472,7 +472,15 @@ std::shared_ptr<parsed_flexbuffer> flexbuffer_cache::parse( std::filesystem::pat
     }
     const char *json_text = reinterpret_cast<const char *>( json_source->base() ) + offset;
 
-    std::vector<uint8_t> fb = parse_json_to_flexbuffer_( json_text, json_source_path_string.c_str() );
+    // ParseFlexBuffer() takes a C string with no length parameter and relies on a '\0'
+    // terminator, which a read-only mmap view does not provide. The OS only zero-fills the
+    // unused tail of the last mapped page, so a file whose size is an exact multiple of the
+    // page size (4096 on Windows/x86) has no readable terminator and the parser runs off the
+    // end of the mapping, crashing in flatbuffers::Parser::Next. Copying into a std::string
+    // guarantees the terminator; the copy happens once per parsed file, not per read.
+    std::string json_source_copy( json_text, json_source->len() - offset );
+    std::vector<uint8_t> fb = parse_json_to_flexbuffer_( json_source_copy.c_str(),
+                                                         json_source_path_string.c_str() );
 
     auto storage = std::make_shared<flexbuffer_vector_storage>( std::move( fb ) );
 
