@@ -8,58 +8,58 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("What've you got for trade?"),
             next_topic = "TALK_EXODII_MERCHANT_DoneTrade",
-            when = predicates.handler("w16b_p_dda_f87ec3601d53"),
+            when = predicates.handler("dlg_cond_shared_condition_xe_you_are_fair_folk"),
             actions = { "start_trade" },
         },
         {
             text = ccb.content.text("Can you do something for me?"),
             next_topic = "TALK_EXODII_MERCHANT_DoSomething",
-            when = predicates.handler("w16b_p_dda_037554c6f987"),
+            when = predicates.handler("dlg_cond_exodii_merchant_new_condition_xe_you_are_fair_folk"),
         },
         {
             text = ccb.content.text("I'm here to talk about a job."),
             next_topic = "TALK_EXODII_MERCHANT_TalkJob",
-            when = predicates.handler("w16b_p_dda_a76cf81eed9a"),
+            when = predicates.handler("dlg_cond_exodii_merchant_new_condition_xe_you_are_fair_folk_4"),
         },
         {
             text = ccb.content.text("I don't understand a word you're saying."),
             next_topic = "TALK_EXODII_MERCHANT_Dialect",
-            when = predicates.handler("w16b_p_dda_f87ec3601d53"),
+            when = predicates.handler("dlg_cond_shared_condition_xe_you_are_fair_folk"),
         },
         {
             text = ccb.content.text("Are you some kind of robot?"),
             next_topic = "TALK_EXODII_MERCHANT_Robot",
-            when = predicates.handler("w16b_p_dda_f87ec3601d53"),
+            when = predicates.handler("dlg_cond_shared_condition_xe_you_are_fair_folk"),
         },
         {
             text = ccb.content.text("[INT 9] You're called Exodii?  Does that mean you were driven out of your home?"),
             next_topic = "TALK_EXODII_MERCHANT_Exodus",
-            when = predicates.handler("w16b_p_dda_c2e678cb6658"),
+            when = predicates.handler("dlg_cond_exodii_merchant_new_condition_xe_you_are_fair_folk_6"),
         },
         {
             text = ccb.content.text("What are you doing here?"),
             next_topic = "TALK_EXODII_MERCHANT_Purpose",
-            when = predicates.handler("w16b_p_dda_a76cf81eed9a"),
+            when = predicates.handler("dlg_cond_exodii_merchant_new_condition_xe_you_are_fair_folk_4"),
         },
         {
             text = ccb.content.text("What kind of place is this?"),
             next_topic = "TALK_EXODII_MERCHANT_Base",
-            when = predicates.handler("w16b_p_dda_f87ec3601d53"),
+            when = predicates.handler("dlg_cond_shared_condition_xe_you_are_fair_folk"),
         },
         {
             text = ccb.content.text("[PER 6] Some of this tech looks… weird."),
             next_topic = "TALK_EXODII_MERCHANT_Tech",
-            when = predicates.handler("w16b_p_dda_dc51ec3d87da"),
+            when = predicates.handler("dlg_cond_exodii_merchant_new_condition_xe_you_are_fair_folk_7"),
         },
         {
             text = ccb.content.text("What's with those weird metal zombies I've been seeing?  They resemble some of the robots around here."),
             next_topic = "TALK_EXODII_MERCHANT_Zomborgs",
-            when = predicates.handler("w16b_p_dda_de1e55061561"),
+            when = predicates.handler("dlg_cond_exodii_merchant_new_condition_xe_you_are_fair_folk_8"),
         },
         {
             text = ccb.content.text("I'd feel strange saying this to anyone else, but I think I may have found a place with similar tech to yours in… well… what you might call an \"otherworld\"."),
             next_topic = "TALK_EXODII_MERCHANT_String_Dimension_Exodii",
-            when = predicates.handler("w16b_p_dda_5b9226edb420"),
+            when = predicates.handler("dlg_cond_exodii_merchant_new_condition_xe_you_are_fair_folk_3"),
         },
         {
             text = ccb.content.text("Actually, I was wondering were I might get more of these CBMs.  Anything I can do to help make or find them?"),
@@ -74,38 +74,38 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("I think there's something wrong with that labyrinth teleporter computer.  It's giving some error when I try to use it."),
             next_topic = "TALK_EXODII_MERCHANT_netherum_labyrinth_exodii_wrist_computer",
-            when = predicates.handler("w16b_p_dda_f3d7c0356e2f"),
+            when = predicates.handler("dlg_cond_exodii_merchant_new_labyrinth_access_points"),
         },
         {
             text = ccb.content.text("You wanted to ask me some questions earlier, and I think I was rude about it.  What did you want to ask?"),
             next_topic = "TALK_EXODII_MERCHANT_Talk_Intro1b",
-            when = predicates.handler("w16b_p_dda_aef38dda53d8"),
+            when = predicates.handler("dlg_cond_exodii_merchant_new_condition_xe_you_are_fair_folk_5"),
         },
         {
             text = ccb.content.text("Can we continue our conversation about your arrival in this world?"),
             next_topic = "TALK_EXODII_MERCHANT_Talk_Intro2a",
-            when = predicates.handler("w16b_p_dda_1710f68df35f"),
+            when = predicates.handler("dlg_cond_exodii_merchant_new_condition_xe_you_are_fair_folk_2"),
         },
         {
             text = ccb.content.text("So, now that I'm a cyborg, could I get a full bionic body like yours?"),
             next_topic = "TALK_EXODII_MERCHANT_Cyberframe_trust_no",
-            when = predicates.handler("w16b_p_dda_7d64cdd41d7f"),
+            when = predicates.handler("dlg_cond_exodii_merchant_new_faction_2"),
         },
         {
             text = ccb.content.text("So, I'm ready for the next step.  How do I get a full bionic body like yours?"),
             next_topic = "TALK_EXODII_MERCHANT_Cyberframe_trust_yes",
-            when = predicates.handler("w16b_p_dda_3aac3d7c917f"),
+            when = predicates.handler("dlg_cond_exodii_merchant_new_faction"),
         },
         {
             text = ccb.content.text("I'm ready to become a true cyborg."),
             next_topic = "TALK_EXODII_MERCHANT_Exodize_Cyberframe",
             when = predicates.any_equal({ "yes", { scope = "speaker", key = "Rubik_promised_cyberframe" } }),
-            actions = { actions.clear_actor_value("speaker", "Rubik_promised_cyberframe"), actions.handler("w16b_a_dda_6232d39e724f") },
+            actions = { actions.clear_actor_value("speaker", "Rubik_promised_cyberframe"), actions.handler("dlg_act_exodii_merchant_new_overmap_special_exodii_base_furniture") },
         },
         {
             text = ccb.content.text("Any chance I can buy some riot armor?  I need five complete sets."),
             next_topic = "TALK_EXODII_MERCHANT_You_Buy_Riot_Gear",
-            when = predicates.handler("w16b_p_dda_de8b9088eb74"),
+            when = predicates.handler("dlg_cond_exodii_merchant_new_condition_xe_you_are_fair_folk_npc_faction"),
         },
         {
             text = ccb.content.text("Remember that riot gear you gave me?"),
@@ -118,10 +118,10 @@ ccb.content.define_dialogue_topic {
 ccb.content.define_dialogue_topic {
     id = "TALK_EXODII_MERCHANT",
     line = {
-        when = predicates.handler("w16b_p_dda_1e86b617dd38"),
+        when = predicates.handler("dlg_cond_shared_line_condition_xe_you_are_fair_folk"),
         yes = ccb.content.text("&Before you stands a towering mass of metal, at least seven feet high, with a large reflective glass plate in the center of its torso.  It turns as you enter the room, and moves to raise its hand before it suddenly freezes.  A gravelly voice resonates from unseen speakers in the steel frame.  \"The Good Folk, an I'm ken.\"  There is a pause, and then before you can speak its tone changes and it repeats in a sing-song voice, \"Fire we hath, but nor drop o' milk, nor taste o' meat, nor crumb o' bread.  A fine wander to ye.\"  Then it turns around and very obviously begins ignoring you."),
         no = {
-            when = predicates.handler("w16b_p_dda_f8ac3175f0cf"),
+            when = predicates.handler("dlg_cond_exodii_merchant_no_condition_exodii_merchant_hates_hub_cyborgs"),
             yes = ccb.content.text("&The towering mass of metal rests its hands on its exotic rifle, albeit rather naturally and calmly.  After a brief pause, a hefty finger gently toggles a safety switch on the side of the firearm: *click*."),
             no = {
                 when = predicates.has_effect("speaker", "u_exodii_interaction_timer_short"),
@@ -148,79 +148,79 @@ ccb.content.define_dialogue_topic {
     },
     on_enter = {
         { when = predicates.negate(predicates.has_effect("speaker", "u_exodii_interaction_timer_short")), actions = { actions.add_effect("speaker", "u_exodii_interaction_timer_short", { turns = 108000 }), actions.adjust_faction_trust(1) } },
-        { when = predicates.negate(predicates.any_equal({ "yes", { scope = "speaker", key = "general_meeting_u_met_Rubik" } })), once = "first_meeting_effects", actions = { actions.handler("w16b_a_dda_fb6c2131bf11") } },
-        { when = predicates.handler("w16b_p_dda_e40c0706bcf4"), actions = { actions.handler("w16b_a_dda_5874f511da07"), actions.adjust_faction_trust(1) } },
+        { when = predicates.negate(predicates.any_equal({ "yes", { scope = "speaker", key = "general_meeting_u_met_Rubik" } })), once = "first_meeting_effects", actions = { actions.handler("dlg_act_exodii_merchant_on_enter_2") } },
+        { when = predicates.handler("dlg_cond_exodii_merchant_on_enter_npc_faction_trust"), actions = { actions.handler("dlg_act_exodii_merchant_on_enter"), actions.adjust_faction_trust(1) } },
         { when = predicates.negate(predicates.has_effect("speaker", "u_exodii_interaction_timer_long")), actions = { actions.add_effect("speaker", "u_exodii_interaction_timer_long", { turns = 604800 }), actions.adjust_faction_trust(1) } },
     },
     replies = {
         {
             text = ccb.content.text("What's going on?"),
             next_topic = "TALK_EXODII_MERCHANT_Hates_Hub_Cyborgs",
-            when = predicates.handler("w16b_p_dda_8a0ddf33a30b"),
+            when = predicates.handler("dlg_cond_exodii_merchant_bio_robofac_xmarm_bio_robofac_xmleg_bio"),
         },
         {
             text = ccb.content.text("Who are you?  What is this place?"),
             next_topic = "TALK_EXODII_MERCHANT_New",
-            when = predicates.handler("w16b_p_dda_439c117de034"),
+            when = predicates.handler("dlg_cond_exodii_merchant_condition_xe_you_are_fair_folk_bio_robofac_3"),
             actions = { actions.set_actor_value("speaker", "general_meeting_u_met_Rubik", "yes") },
         },
         {
             text = ccb.content.text("This all looks vaguely familiar to me.  Who are you?  What is this place?"),
             next_topic = "TALK_EXODII_MERCHANT_New_NL_Interface",
-            when = predicates.handler("w16b_p_dda_b8a61b70c35e"),
+            when = predicates.handler("dlg_cond_exodii_merchant_condition_xe_you_are_fair_folk_bio_robofac_6"),
             actions = { actions.set_actor_value("speaker", "general_meeting_u_met_Rubik", "yes") },
         },
         {
             text = ccb.content.text("What've you got for trade?"),
             next_topic = "TALK_EXODII_MERCHANT_DoneTrade",
-            when = predicates.handler("w16b_p_dda_49b3fd9b74fd"),
+            when = predicates.handler("dlg_cond_exodii_merchant_condition_xe_you_are_fair_folk_bio_robofac_4"),
             actions = { "start_trade" },
         },
         {
             text = ccb.content.text("Actually, I wanted to talk."),
             next_topic = "TALK_EXODII_MERCHANT_Talk",
-            when = predicates.handler("w16b_p_dda_49b3fd9b74fd"),
+            when = predicates.handler("dlg_cond_exodii_merchant_condition_xe_you_are_fair_folk_bio_robofac_4"),
         },
         {
             text = ccb.content.text("Can you do something for me?"),
             next_topic = "TALK_EXODII_MERCHANT_DoSomething",
-            when = predicates.handler("w16b_p_dda_49b3fd9b74fd"),
+            when = predicates.handler("dlg_cond_exodii_merchant_condition_xe_you_are_fair_folk_bio_robofac_4"),
         },
         {
             text = ccb.content.text("I'm here to talk about a job."),
             next_topic = "TALK_EXODII_MERCHANT_TalkJob",
-            when = predicates.handler("w16b_p_dda_49b3fd9b74fd"),
+            when = predicates.handler("dlg_cond_exodii_merchant_condition_xe_you_are_fair_folk_bio_robofac_4"),
         },
         {
             text = ccb.content.text("Hell no, I'm out of here."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("w16b_p_dda_3f1f3df96845"),
+            when = predicates.handler("dlg_cond_exodii_merchant_condition_xe_you_are_fair_folk_bio_robofac_2"),
         },
         {
             text = ccb.content.text("What?"),
             next_topic = "TALK_EXODII_MERCHANT_Wont_Talk_To_Fair_Folk",
-            when = predicates.handler("w16b_p_dda_1e86b617dd38"),
+            when = predicates.handler("dlg_cond_shared_line_condition_xe_you_are_fair_folk"),
             actions = { actions.set_first_topic("TALK_EXODII_MERCHANT_Wont_Talk_To_Fair_Folk") },
         },
         {
             text = ccb.content.text("Just popping in to say hi.  See you later, alligator."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("w16b_p_dda_49b3fd9b74fd"),
+            when = predicates.handler("dlg_cond_exodii_merchant_condition_xe_you_are_fair_folk_bio_robofac_4"),
         },
         {
             text = ccb.content.text("How is my buddy doing?"),
             next_topic = "TALK_EXODII_MERCHANT_Experiment_Cyborg_Rescue_Ongoing",
-            when = predicates.handler("w16b_p_dda_26458169301f"),
+            when = predicates.handler("dlg_cond_exodii_merchant_condition_xe_you_are_fair_folk_bio_robofac"),
         },
         {
             text = ccb.content.text("How is my buddy doing?"),
             next_topic = "TALK_EXODII_MERCHANT_Experiment_Cyborg_Rescue_Complete",
-            when = predicates.handler("w16b_p_dda_49b6a452e65e"),
+            when = predicates.handler("dlg_cond_exodii_merchant_condition_xe_you_are_fair_folk_bio_robofac_5"),
         },
         {
             text = ccb.content.text("Fast, can you help this lad?"),
             next_topic = "TALK_EXODII_MERCHANT_Experiment_Cyborg_Rescue",
-            when = predicates.handler("w16b_p_dda_c54f80cbe79c"),
+            when = predicates.handler("dlg_cond_exodii_merchant_condition_xe_you_are_fair_folk_bio_robofac_7"),
         },
     },
 }
@@ -274,7 +274,7 @@ ccb.content.define_dialogue_topic {
         },
     },
     on_enter = {
-        { when = predicates.handler("dlg_p_dda_da66e2d84e95"), actions = { actions.handler("dlg_a_dda_88ab5cdd0752"), actions.adjust_faction_trust(1) } },
+        { when = predicates.handler("dlg_cond_exodii_merchant_donetrade_on_enter_npc_faction_trust"), actions = { actions.handler("dlg_act_exodii_merchant_donetrade_on_enter"), actions.adjust_faction_trust(1) } },
     },
     replies = {
         {
@@ -521,43 +521,43 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("I paid a visit to the bunker."),
             next_topic = "TALK_EXODII_MERCHANT_mission_1_complete",
             when = predicates.all({ predicates.any_equal({ "yes", { scope = "speaker", key = "mission_completed_u_scouted_bunker" } }) }),
-            actions = { actions.clear_actor_value("speaker", "mission_completed_u_scouted_bunker"), actions.handler("dlg_a_dda_e3d719172842") },
+            actions = { actions.clear_actor_value("speaker", "mission_completed_u_scouted_bunker"), actions.handler("dlg_act_exodii_merchant_exodii_knows_hub01") },
         },
         {
             text = ccb.content.text("I found the warehouse."),
             next_topic = "TALK_EXODII_MERCHANT_mission_2_complete",
             when = predicates.all({ predicates.any_equal({ "yes", { scope = "speaker", key = "mission_completed_u_found_warehouse" } }) }),
-            actions = { actions.clear_actor_value("speaker", "mission_completed_u_found_warehouse"), actions.handler("dlg_a_dda_ca47b5501c73") },
+            actions = { actions.clear_actor_value("speaker", "mission_completed_u_found_warehouse"), actions.handler("dlg_act_exodii_merchant_talkjob_warehouse_was_found") },
         },
         {
             text = ccb.content.text("I found the missing Exodii.  I'm sorry to say that they're dead, but I recovered their head."),
             next_topic = "TALK_EXODII_MERCHANT_mission_3_complete",
             when = predicates.all({ predicates.has_inventory("speaker", "exodii_chop_shop_head", 1), predicates.has_mission("EXODII_MISSION_CHOP_SHOP") }),
-            actions = { actions.handler("dlg_a_dda_d1be8bff804a"), actions.finish_mission("EXODII_MISSION_CHOP_SHOP", { success = true }) },
+            actions = { actions.handler("dlg_act_exodii_merchant_talkjob"), actions.finish_mission("EXODII_MISSION_CHOP_SHOP", { success = true }) },
         },
         {
             text = ccb.content.text("So, we seem to be done with the negotiations.  Let's talk payment."),
             next_topic = "TALK_EXODII_MERCHANT_mission_4_complete",
-            when = predicates.handler("dlg_p_dda_103fd2568028"),
+            when = predicates.handler("dlg_cond_exodii_merchant_talkjob_exodii_fm_annoyed_exodii_fm"),
             actions = { actions.finish_mission("EXODII_MISSION_MEET_FREE_MERCHANTS", { success = true }) },
         },
         {
             text = ccb.content.text("Well, the deal went through.  I did my best, Rubik."),
             next_topic = "TALK_EXODII_MERCHANT_mission_4_complete_partial",
-            when = predicates.handler("dlg_p_dda_5246ac7028f5"),
+            when = predicates.handler("dlg_cond_exodii_merchant_talkjob_exodii_fm_annoyed_exodii_fm_2"),
             actions = { actions.finish_mission("EXODII_MISSION_MEET_FREE_MERCHANTS", { success = true }) },
         },
         {
             text = ccb.content.text("Those negotiations didn't go so well, did they?"),
             next_topic = "TALK_EXODII_MERCHANT_mission_4_complete_failed",
-            when = predicates.handler("dlg_p_dda_9ea6d88123e8"),
+            when = predicates.handler("dlg_cond_exodii_merchant_talkjob_exodii_fm_negotiation_failed"),
             actions = { actions.finish_mission("EXODII_MISSION_MEET_FREE_MERCHANTS", { success = true }), actions.adjust_faction_trust(-10) },
         },
         {
             text = ccb.content.text("I managed to find a computer in that other-Exodii place we talked about.  Here's the data."),
             next_topic = "TALK_EXODII_MERCHANT_String_Dimension_Exodii_Mission_Complete",
             when = predicates.all({ predicates.has_inventory("speaker", "exodii_usb_stick_full", 1), predicates.has_mission("EXODII_MISSION_STRING_DIMENSION_EXODII") }),
-            actions = { actions.handler("dlg_a_dda_cac82ea89c70"), actions.finish_mission("EXODII_MISSION_STRING_DIMENSION_EXODII", { success = true }) },
+            actions = { actions.handler("dlg_act_exodii_merchant_talkjob_exodii_merchant_string_dimension_exodii"), actions.finish_mission("EXODII_MISSION_STRING_DIMENSION_EXODII", { success = true }) },
         },
         {
             text = ccb.content.text("<end_talking_nevermind>  <done_conversation_section>"),
@@ -590,31 +590,31 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("Of course, it is time for us to talk."),
             next_topic = "TALK_DONE",
             when = predicates.any_equal({ "yank_out_all_bionics_from_prototype", { scope = "speaker", key = "dialogue_exodii_cybor_rescue_ongoing_current_type" } }),
-            actions = { actions.set_actor_value("speaker", "dialogue_exodii_cybor_rescue_ongoing", "no"), actions.set_actor_value("speaker", "dialogue_exodii_cybor_rescue_ongoing_current_type", "none"), actions.handler("dlg_a_dda_fa45b3adc710") },
+            actions = { actions.set_actor_value("speaker", "dialogue_exodii_cybor_rescue_ongoing", "no"), actions.set_actor_value("speaker", "dialogue_exodii_cybor_rescue_ongoing_current_type", "none"), actions.handler("dlg_act_exodii_merchant_experiment_cyborg_rescue_complete_5") },
         },
         {
             text = ccb.content.text("Of course, it is time for us to talk."),
             next_topic = "TALK_DONE",
             when = predicates.any_equal({ "repair_and_rescue_prototype", { scope = "speaker", key = "dialogue_exodii_cybor_rescue_ongoing_current_type" } }),
-            actions = { actions.set_actor_value("speaker", "dialogue_exodii_cybor_rescue_ongoing", "no"), actions.set_actor_value("speaker", "dialogue_exodii_cybor_rescue_ongoing_current_type", "none"), actions.handler("dlg_a_dda_441dbf0d2d0d") },
+            actions = { actions.set_actor_value("speaker", "dialogue_exodii_cybor_rescue_ongoing", "no"), actions.set_actor_value("speaker", "dialogue_exodii_cybor_rescue_ongoing_current_type", "none"), actions.handler("dlg_act_exodii_merchant_experiment_cyborg_rescue_complete_2") },
         },
         {
             text = ccb.content.text("Of course, it is time for us to talk."),
             next_topic = "TALK_DONE",
             when = predicates.any_equal({ "reverse_cybernization_prototype", { scope = "speaker", key = "dialogue_exodii_cybor_rescue_ongoing_current_type" } }),
-            actions = { actions.set_actor_value("speaker", "dialogue_exodii_cybor_rescue_ongoing", "no"), actions.set_actor_value("speaker", "dialogue_exodii_cybor_rescue_ongoing_current_type", "none"), actions.handler("dlg_a_dda_ba9865e060b2") },
+            actions = { actions.set_actor_value("speaker", "dialogue_exodii_cybor_rescue_ongoing", "no"), actions.set_actor_value("speaker", "dialogue_exodii_cybor_rescue_ongoing_current_type", "none"), actions.handler("dlg_act_exodii_merchant_experiment_cyborg_rescue_complete_3") },
         },
         {
             text = ccb.content.text("Let's see what I get."),
             next_topic = "TALK_DONE",
             when = predicates.any_equal({ "pull_out_from_rotten_cyborg", { scope = "speaker", key = "dialogue_exodii_cybor_rescue_ongoing_current_type" } }),
-            actions = { actions.set_actor_value("speaker", "dialogue_exodii_cybor_rescue_ongoing", "no"), actions.set_actor_value("speaker", "dialogue_exodii_cybor_rescue_ongoing_current_type", "none"), actions.handler("dlg_a_dda_32d0bdeebb48") },
+            actions = { actions.set_actor_value("speaker", "dialogue_exodii_cybor_rescue_ongoing", "no"), actions.set_actor_value("speaker", "dialogue_exodii_cybor_rescue_ongoing_current_type", "none"), actions.handler("dlg_act_exodii_merchant_experiment_cyborg_rescue_complete") },
         },
         {
             text = ccb.content.text("It is time to put this body to rest."),
             next_topic = "TALK_DONE",
             when = predicates.any_equal({ "dress_up_rotten_cyborg", { scope = "speaker", key = "dialogue_exodii_cybor_rescue_ongoing_current_type" } }),
-            actions = { actions.set_actor_value("speaker", "dialogue_exodii_cybor_rescue_ongoing", "no"), actions.set_actor_value("speaker", "dialogue_exodii_cybor_rescue_ongoing_current_type", "none"), actions.handler("dlg_a_dda_c0c90eb7d35f") },
+            actions = { actions.set_actor_value("speaker", "dialogue_exodii_cybor_rescue_ongoing", "no"), actions.set_actor_value("speaker", "dialogue_exodii_cybor_rescue_ongoing_current_type", "none"), actions.handler("dlg_act_exodii_merchant_experiment_cyborg_rescue_complete_4") },
         },
         {
             text = ccb.content.text("<end_talking_nevermind>  <done_conversation_section>"),
@@ -657,26 +657,26 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("[$300] Take everything from him and if there is something useful, put it aside for me."),
             next_topic = "TALK_EXODII_MERCHANT_Talk",
-            when = predicates.handler("dlg_p_dda_a88b1d9a27dc"),
-            actions = { actions.handler("dlg_a_dda_2172f5c1c7c0"), actions.set_actor_value("speaker", "dialogue_exodii_cybor_rescue_ongoing", "yes"), actions.handler("dlg_a_dda_822f4d122b5f"), actions.set_actor_value("speaker", "dialogue_exodii_cybor_rescue_ongoing_current_type", "yank_out_all_bionics_from_prototype") },
+            when = predicates.handler("dlg_cond_exodii_merchant_experiment_prototype_cyborg_rescue_exodii"),
+            actions = { actions.handler("dlg_act_exodii_merchant_experiment_prototype_cyborg_rescue_exodii_2"), actions.set_actor_value("speaker", "dialogue_exodii_cybor_rescue_ongoing", "yes"), actions.handler("dlg_act_exodii_merchant_experiment_exodii_merchant_talk"), actions.set_actor_value("speaker", "dialogue_exodii_cybor_rescue_ongoing_current_type", "yank_out_all_bionics_from_prototype") },
         },
         {
             text = ccb.content.text("[200$] Just remove broken bits so they can control themselves."),
             next_topic = "TALK_EXODII_MERCHANT_Talk",
-            when = predicates.handler("dlg_p_dda_e1b6dba94f89"),
-            actions = { actions.handler("dlg_a_dda_04c92d015381"), actions.set_actor_value("speaker", "dialogue_exodii_cybor_rescue_ongoing", "yes"), actions.handler("dlg_a_dda_822f4d122b5f"), actions.set_actor_value("speaker", "dialogue_exodii_cybor_rescue_ongoing_current_type", "repair_and_rescue_prototype") },
+            when = predicates.handler("dlg_cond_exodii_merchant_experiment_exodii_merchant_talk"),
+            actions = { actions.handler("dlg_act_exodii_merchant_experiment_prototype_cyborg_rescue_exodii"), actions.set_actor_value("speaker", "dialogue_exodii_cybor_rescue_ongoing", "yes"), actions.handler("dlg_act_exodii_merchant_experiment_exodii_merchant_talk"), actions.set_actor_value("speaker", "dialogue_exodii_cybor_rescue_ongoing_current_type", "repair_and_rescue_prototype") },
         },
         {
             text = ccb.content.text("[95$] Pull everything out, you can keep what works.  Just bring my buddy back."),
             next_topic = "TALK_EXODII_MERCHANT_Talk",
-            when = predicates.handler("dlg_p_dda_bf2e523c29cd"),
-            actions = { actions.handler("dlg_a_dda_f11832a75b0b"), actions.set_actor_value("speaker", "dialogue_exodii_cybor_rescue_ongoing", "yes"), actions.handler("dlg_a_dda_822f4d122b5f"), actions.set_actor_value("speaker", "dialogue_exodii_cybor_rescue_ongoing_current_type", "reverse_cybernization_prototype") },
+            when = predicates.handler("dlg_cond_exodii_merchant_experiment_prototype_cyborg_rescue_exodii_2"),
+            actions = { actions.handler("dlg_act_exodii_merchant_experiment_prototype_cyborg_rescue_exodii_3"), actions.set_actor_value("speaker", "dialogue_exodii_cybor_rescue_ongoing", "yes"), actions.handler("dlg_act_exodii_merchant_experiment_exodii_merchant_talk"), actions.set_actor_value("speaker", "dialogue_exodii_cybor_rescue_ongoing_current_type", "reverse_cybernization_prototype") },
         },
         {
             text = ccb.content.text("They are all yours.  [Adds 200$]"),
             next_topic = "TALK_DONE",
             when = predicates.has_inventory("speaker", "bot_prototype_cyborg", 1),
-            actions = { actions.handler("dlg_a_dda_fbd68f46e57c") },
+            actions = { actions.handler("dlg_act_exodii_merchant_experiment_prototype_cyborg_rescue") },
         },
         {
             text = ccb.content.text("Actually, forget it's not my problem."),
@@ -692,20 +692,20 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("[200$] Pull out CBM if he can't use it, I can."),
             next_topic = "TALK_EXODII_MERCHANT_Talk",
-            when = predicates.handler("dlg_p_dda_e1b6dba94f89"),
-            actions = { actions.handler("dlg_a_dda_53c8e22fd393"), actions.set_actor_value("speaker", "dialogue_exodii_cybor_rescue_ongoing", "yes"), actions.handler("dlg_a_dda_822f4d122b5f"), actions.set_actor_value("speaker", "dialogue_exodii_cybor_rescue_ongoing_current_type", "pull_out_from_rotten_cyborg") },
+            when = predicates.handler("dlg_cond_exodii_merchant_experiment_exodii_merchant_talk"),
+            actions = { actions.handler("dlg_act_exodii_merchant_experiment_broken_cyborg_rescue_exodii_merchant"), actions.set_actor_value("speaker", "dialogue_exodii_cybor_rescue_ongoing", "yes"), actions.handler("dlg_act_exodii_merchant_experiment_exodii_merchant_talk"), actions.set_actor_value("speaker", "dialogue_exodii_cybor_rescue_ongoing_current_type", "pull_out_from_rotten_cyborg") },
         },
         {
             text = ccb.content.text("[25$] Pull everything out, you can keep what works.  He deserves a burial."),
             next_topic = "TALK_EXODII_MERCHANT_Talk",
-            when = predicates.handler("dlg_p_dda_3e621d135700"),
-            actions = { actions.handler("dlg_a_dda_d71efea66826"), actions.set_actor_value("speaker", "dialogue_exodii_cybor_rescue_ongoing", "yes"), actions.handler("dlg_a_dda_822f4d122b5f"), actions.set_actor_value("speaker", "dialogue_exodii_cybor_rescue_ongoing_current_type", "dress_up_rotten_cyborg") },
+            when = predicates.handler("dlg_cond_exodii_merchant_experiment_broken_cyborg_rescue_exodii"),
+            actions = { actions.handler("dlg_act_exodii_merchant_experiment_broken_cyborg_rescue_exodii_2"), actions.set_actor_value("speaker", "dialogue_exodii_cybor_rescue_ongoing", "yes"), actions.handler("dlg_act_exodii_merchant_experiment_exodii_merchant_talk"), actions.set_actor_value("speaker", "dialogue_exodii_cybor_rescue_ongoing_current_type", "dress_up_rotten_cyborg") },
         },
         {
             text = ccb.content.text("They are all yours.  [Adds 150$]"),
             next_topic = "TALK_DONE",
             when = predicates.has_inventory("speaker", "bot_prototype_cyborg", 1),
-            actions = { actions.handler("dlg_a_dda_99d373d5ee50") },
+            actions = { actions.handler("dlg_act_exodii_merchant_experiment_broken_cyborg_rescue") },
         },
         {
             text = ccb.content.text("Actually, forget it's not my problem."),
@@ -886,7 +886,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("[INT 7] Sounds like you mean a fusilly is a gun, and a mobbing is a car?"),
             next_topic = "TALK_EXODII_MERCHANT_Talk_Intro6",
             when = predicates.minimum_attribute("speaker", "intelligence", 7),
-            actions = { actions.set_actor_value("speaker", "dictionary_known_fussily", "yes"), actions.handler("dlg_a_dda_f3ca9f11fc01") },
+            actions = { actions.set_actor_value("speaker", "dictionary_known_fussily", "yes"), actions.handler("dlg_act_exodii_merchant_talk_intro5_exodii_merchant_talk_intro6") },
         },
         {
             text = ccb.content.text("<done_conversation_section>"),
@@ -1110,7 +1110,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("<fcl_exodii_cyborg_question>"),
             false_text = ccb.content.text("[INT 9] So you're a cyborg of some kind?  That's awesome.  How do I become a cyborg?"),
-            text_when = predicates.handler("dlg_p_dda_d292f701cba7"),
+            text_when = predicates.handler("dlg_cond_shared_text_when_catalegacy_future"),
             next_topic = "TALK_EXODII_MERCHANT_Exodize",
             when = predicates.all({ predicates.minimum_attribute("speaker", "intelligence", 9), predicates.negate(predicates.any({ predicates.has_mission("RUBIK_ANUS_FETICK"), predicates.any_equal({ "yes", { scope = "speaker", key = "mission_completed_anusfetick" } }), predicates.has_trait("speaker", "CBM_Interface"), predicates.has_trait("speaker", "NL_CBM_Interface") })) }),
             actions = { actions.set_actor_value("speaker", "knowledge_exodization_u_knows_exodiilore", "yes") },
@@ -1373,22 +1373,22 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("[Pop-an-Work: Escoltin' sommat of curiosity]"),
             next_topic = "TALK_EXODII_MERCHANT_mission_1_intro",
-            when = predicates.handler("dlg_p_dda_814187ad8ba4"),
+            when = predicates.handler("dlg_cond_exodii_merchant_jobs_exodii_knows_hub01"),
         },
         {
             text = ccb.content.text("[Pop-an-Work: A pop-an-squeak]"),
             next_topic = "TALK_EXODII_MERCHANT_mission_2_intro",
-            when = predicates.handler("dlg_p_dda_589f4090ddc0"),
+            when = predicates.handler("dlg_cond_exodii_merchant_jobs_warehouse_was_found_exodii_knows_hub01"),
         },
         {
             text = ccb.content.text("[Pop-an-Work: Escolt, held fast]"),
             next_topic = "TALK_EXODII_MERCHANT_mission_3_intro",
-            when = predicates.handler("dlg_p_dda_ba181616e62b"),
+            when = predicates.handler("dlg_cond_exodii_merchant_jobs_warehouse_was_found_exodii_knows_hub01_2"),
         },
         {
             text = ccb.content.text("[Pop-an-Work: Free Merchants]"),
             next_topic = "TALK_EXODII_MERCHANT_mission_4_intro",
-            when = predicates.handler("dlg_p_dda_2e2b48a542d0"),
+            when = predicates.handler("dlg_cond_exodii_merchant_jobs_warehouse_was_found_exodii_knows_u_double"),
         },
         {
             text = ccb.content.text("I'm not interested in anything right now.  <end_talking_bye>"),
@@ -1630,7 +1630,7 @@ ccb.content.define_dialogue_topic {
     id = "TALK_EXODII_MERCHANT_Talk_CataclysmTimelineTough",
     line = ccb.content.text("Fine an' fine.  Rubik'll clarion for ye when ye stand o'er the garried trick o' Anubine hisself."),
     on_enter = {
-        { actions = { actions.handler("dlg_a_dda_d62a3b691c5f") } },
+        { actions = { actions.handler("dlg_act_exodii_merchant_on_enter_exodii_merchant_cyberframe_trust_no") } },
     },
     replies = {
         {
@@ -1999,7 +1999,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Thanks Rubik, I'll be back with your payment soon."),
             next_topic = "TALK_EXODII_MERCHANT_Talk",
-            actions = { actions.handler("dlg_a_dda_93f3ca32d409"), actions.assign_mission("MISSION_EXODII_PAY_BACK_RIOT_GEAR"), actions.set_actor_value("interlocutor", "npc_dialogue_exodii_npc_bought_riot_gear", "yes") },
+            actions = { actions.handler("dlg_act_exodii_merchant_you_buy_riot_gear_on_credit"), actions.assign_mission("MISSION_EXODII_PAY_BACK_RIOT_GEAR"), actions.set_actor_value("interlocutor", "npc_dialogue_exodii_npc_bought_riot_gear", "yes") },
         },
         {
             text = ccb.content.text("<done_conversation_section>"),
@@ -2019,7 +2019,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Two minutes?  Ah, shit."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_dda_26a76d0c6d1d") },
+            actions = { actions.handler("dlg_act_exodii_merchant_timer_exodii_hates_you") },
         },
     },
 }
@@ -2031,7 +2031,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("I'll buy it."),
             next_topic = "TALK_EXODII_MERCHANT_Talk",
-            actions = { actions.handler("w16b_a_dda_3bad465bd877") },
+            actions = { actions.handler("dlg_act_exodii_merchant_you_buy_riot_gear_exodii_merchant_talk") },
         },
         {
             text = ccb.content.text("Any chance I can buy gear this on layaway?"),
@@ -2055,7 +2055,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Here's the money to pay off that debt."),
             next_topic = "TALK_EXODII_MERCHANT_Talk",
-            actions = { actions.handler("w16b_a_dda_3bad465bd877") },
+            actions = { actions.handler("dlg_act_exodii_merchant_you_buy_riot_gear_exodii_merchant_talk") },
         },
         {
             text = ccb.content.text("<done_conversation_section>"),
@@ -2075,7 +2075,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Two minutes to get out of here?  Ah, shit."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_dda_26a76d0c6d1d") },
+            actions = { actions.handler("dlg_act_exodii_merchant_timer_exodii_hates_you") },
         },
     },
 }

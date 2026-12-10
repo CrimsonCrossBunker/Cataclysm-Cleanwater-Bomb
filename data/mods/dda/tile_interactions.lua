@@ -83,11 +83,11 @@ ccb.runtime.handler("examine_f_exodii_locator_antenna", function(ctx)
     if number_value(actor, "rebooted_locator") == 1 then
         message(ctx, ccb.services.translate("The locator is already active"), "neutral", false)
     end
-    if (not (has_item(actor, "warehouse_rebooter")) and number_value(actor, "rebooted_locator") == 0) then
+    if not (has_item(actor, "warehouse_rebooter")) and number_value(actor, "rebooted_locator") == 0 then
         message(ctx, ccb.services.translate("You don't have anything that could reactivate this device"), "neutral",
             false)
     end
-    if (has_item(actor, "warehouse_rebooter") and number_value(actor, "rebooted_locator") == 0) then
+    if has_item(actor, "warehouse_rebooter") and number_value(actor, "rebooted_locator") == 0 then
         message(ctx,
             ccb.services.translate("You plug the rebooter in the locator.\n<color_light_green>The locator reactivates.</color>"), "neutral", false)
         checked(services.inventory.consume_by_type(actor, id("item", "warehouse_rebooter"), 1, 0))
@@ -127,8 +127,8 @@ ccb.runtime.handler("examine_t_nl_obelisk_0", function(ctx)
         message(ctx, ccb.services.translate("You already know the Thief's Pass.  The obelisk is inert."), "neutral",
             false)
     end
-    if ("yes" == string_value(actor, "ls_had_a_passcode") and not (checked(services.mutations.has(actor, id("mutation",
-        "LS_Passcode_0"))))) then
+    if "yes" == string_value(actor, "ls_had_a_passcode") and not (checked(services.mutations.has(actor, id("mutation",
+        "LS_Passcode_0")))) then
         message(ctx,
             ccb.services.translate("You see a tall, olive green, metallic pillar covered in swirling patterns.  As you focus on it, you feel a burning sensation on your skin.  You have learned the Thief's Passcode."), "neutral", true)
         checked(services.mutations.replace(actor, id("mutation", "LS_Passcode_0")))
@@ -147,8 +147,8 @@ ccb.runtime.handler("examine_t_nl_obelisk_1", function(ctx)
         message(ctx, ccb.services.translate("You already know the Circle of Wings Passcode.  The obelisk is inert."),
             "neutral", false)
     end
-    if ("yes" == string_value(actor, "ls_had_a_passcode") and not (checked(services.mutations.has(actor, id("mutation",
-        "LS_Passcode_1"))))) then
+    if "yes" == string_value(actor, "ls_had_a_passcode") and not (checked(services.mutations.has(actor, id("mutation",
+        "LS_Passcode_1")))) then
         message(ctx,
             ccb.services.translate("You see a squat, angry-looking, indigo metallic pillar covered carved in relief with the image of flying birds.  As you focus on it, you feel a burning sensation on your skin.  You have learned the Circle of Wings Passcode."), "neutral", true)
         checked(services.mutations.replace(actor, id("mutation", "LS_Passcode_1")))
@@ -167,8 +167,8 @@ ccb.runtime.handler("examine_t_nl_obelisk_2", function(ctx)
         message(ctx, ccb.services.translate("You already know the Hard Nails Passcode.  The obelisk is inert."),
             "neutral", false)
     end
-    if ("yes" == string_value(actor, "ls_had_a_passcode") and not (checked(services.mutations.has(actor, id("mutation",
-        "LS_Passcode_2"))))) then
+    if "yes" == string_value(actor, "ls_had_a_passcode") and not (checked(services.mutations.has(actor, id("mutation",
+        "LS_Passcode_2")))) then
         message(ctx,
             ccb.services.translate("You see a thick, powerful, gold-burnished pillar covered in what look like deep fingernail scratches.  As you focus on it, you feel a burning sensation on your skin.  You have learned the Hard Nails Passcode."), "neutral", true)
         checked(services.mutations.replace(actor, id("mutation", "LS_Passcode_2")))
@@ -187,8 +187,8 @@ ccb.runtime.handler("examine_t_nl_obelisk_3", function(ctx)
         message(ctx, ccb.services.translate("You already know the Laughing Man Passcode.  The obelisk is inert."),
             "neutral", false)
     end
-    if ("yes" == string_value(actor, "ls_had_a_passcode") and not (checked(services.mutations.has(actor, id("mutation",
-        "LS_Passcode_3"))))) then
+    if "yes" == string_value(actor, "ls_had_a_passcode") and not (checked(services.mutations.has(actor, id("mutation",
+        "LS_Passcode_3")))) then
         message(ctx,
             ccb.services.translate("You see a beautiful pillar the color of roses or blood, absolutely perfect in its proportions.  As your eyes are drawn to it, you feel a burning sensation on your skin.  You have learned the Laughing Man Passcode."), "neutral", true)
         checked(services.mutations.replace(actor, id("mutation", "LS_Passcode_3")))

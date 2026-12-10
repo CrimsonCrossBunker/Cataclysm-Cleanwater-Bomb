@@ -10,12 +10,12 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Default (100 exp)"),
             next_topic = "TALK_PERK_MENU_WELCOME_EXP_INCREMENT",
-            actions = { actions.handler("dlg_a_bombasticperks_faf98775bee5") },
+            actions = { actions.handler("dlg_act_perk_menu_welcome_first_level_perk_menu_welcome_exp_increment_2") },
         },
         {
             text = ccb.content.text("Custom Value"),
             next_topic = "TALK_PERK_MENU_WELCOME_EXP_INCREMENT",
-            actions = { actions.handler("dlg_a_bombasticperks_74a2a4e87416") },
+            actions = { actions.handler("dlg_act_perk_menu_welcome_first_level_perk_menu_welcome_exp_increment") },
         },
         {
             text = ccb.content.text("Back"),
@@ -31,12 +31,12 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Default (300 XP)"),
             next_topic = "TALK_PERK_MENU_WELCOME_REQUIREMENTS",
-            actions = { actions.handler("dlg_a_bombasticperks_a9b50a016adf") },
+            actions = { actions.handler("dlg_act_perk_menu_4") },
         },
         {
             text = ccb.content.text("Custom Value"),
             next_topic = "TALK_PERK_MENU_WELCOME_REQUIREMENTS",
-            actions = { actions.handler("dlg_a_bombasticperks_4294d34cab8d") },
+            actions = { actions.handler("dlg_act_perk_menu_welcome_exp_increment_perk_menu_welcome_requirements") },
         },
         {
             text = ccb.content.text("Back"),
@@ -52,12 +52,12 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Prerequisites (default)"),
             next_topic = "TALK_PERK_MENU_WELCOME_PLAYSTYLE",
-            actions = { actions.handler("dlg_a_bombasticperks_3d3d57b35045"), actions.set_actor_value("speaker", "dialogue_perks_prereq_note", "Perks will have requirements.") },
+            actions = { actions.handler("dlg_act_perk_menu_2"), actions.set_actor_value("speaker", "dialogue_perks_prereq_note", "Perks will have requirements.") },
         },
         {
             text = ccb.content.text("No Prerequisites"),
             next_topic = "TALK_PERK_MENU_WELCOME_PLAYSTYLE",
-            actions = { actions.handler("dlg_a_bombasticperks_6da35b6693a4"), actions.set_actor_value("speaker", "dialogue_perks_prereq_note", "Perks will not have requirements.") },
+            actions = { actions.handler("dlg_act_perk_menu_3"), actions.set_actor_value("speaker", "dialogue_perks_prereq_note", "Perks will not have requirements.") },
         },
         {
             text = ccb.content.text("Back"),
@@ -73,17 +73,17 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Default (6 lifestyle perks unlocks one playstyle perk)"),
             next_topic = "TALK_PERK_MENU_WELCOME_CONFIRM",
-            actions = { actions.handler("dlg_a_bombasticperks_01b6c388a2e6"), actions.set_actor_value("speaker", "dialogue_perks_playstyle_note", "I will gain 1 playstyle perk option per 6 lifestyle perks.") },
+            actions = { actions.handler("dlg_act_perk_menu_welcome_playstyle_perk_menu_welcome_confirm"), actions.set_actor_value("speaker", "dialogue_perks_playstyle_note", "I will gain 1 playstyle perk option per 6 lifestyle perks.") },
         },
         {
             text = ccb.content.text("Enabled, Custom Cost"),
             next_topic = "TALK_PERK_MENU_WELCOME_CONFIRM",
-            actions = { actions.handler("dlg_a_bombasticperks_c2566afa7fc4"), actions.set_actor_value("speaker", "dialogue_perks_playstyle_note", "I will gain 1 playstyle perk for a custom amount of lifestyle perks.") },
+            actions = { actions.handler("dlg_act_perk_menu_welcome_playstyle_perk_menu_welcome_confirm_3"), actions.set_actor_value("speaker", "dialogue_perks_playstyle_note", "I will gain 1 playstyle perk for a custom amount of lifestyle perks.") },
         },
         {
             text = ccb.content.text("Disabled"),
             next_topic = "TALK_PERK_MENU_WELCOME_CONFIRM",
-            actions = { actions.handler("dlg_a_bombasticperks_8509fcf26aa1"), actions.set_actor_value("speaker", "dialogue_perks_playstyle_note", "I cannot select playstyle perks.") },
+            actions = { actions.handler("dlg_act_perk_menu_welcome_playstyle_perk_menu_welcome_confirm_2"), actions.set_actor_value("speaker", "dialogue_perks_playstyle_note", "I cannot select playstyle perks.") },
         },
         {
             text = ccb.content.text("Back"),
@@ -99,7 +99,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Confirm"),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("dlg_a_bombasticperks_7a20bb3492bf"), actions.replace_mutation("speaker", "perk_perk_menu") },
+            actions = { actions.handler("dlg_act_perk_menu_welcome_confirm"), actions.replace_mutation("speaker", "perk_perk_menu") },
         },
         {
             text = ccb.content.text("Back"),
@@ -115,7 +115,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Use Default Settings"),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_bombasticperks_8173186b74c6") },
+            actions = { actions.handler("dlg_act_perk_menu_welcome_give_perk_menu") },
         },
         {
             text = ccb.content.text("Customize Settings"),

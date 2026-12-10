@@ -159,7 +159,7 @@ ccb.content.define_dialogue_topic {
     line = {
         joined = {
             {
-            when = predicates.handler("dlg_p_dda_defb5ab5fdd2"),
+            when = predicates.handler("dlg_cond_refugee_line"),
             yes = ccb.content.text("Well, I'm stuck in a dank shitty brick building with two dozen strangers, the world's dead"),
             no = ccb.content.text("You want the sarcastic version, or the really sarcastic version?  I'm stuck in a dank shitty brick building with two dozen strangers, the world's dead"),
         },
@@ -228,7 +228,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("I'd like it if my hair didn't grow out anymore.  Can you help me with that?"),
             next_topic = "TALK_DONE",
             when = predicates.has_trait("speaker", "natural_hair_growth"),
-            actions = { actions.handler("dlg_a_dda_d8cf71f883be") },
+            actions = { actions.handler("dlg_act_refugee_vanessa_haircut_2") },
         },
         {
             text = ccb.content.text("Could you fix it to where I can grow my facial hair out, please?"),
@@ -240,7 +240,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("I'd like it if my facial hair didn't grow out anymore.  Can you help me with that?"),
             next_topic = "TALK_DONE",
             when = predicates.has_trait("speaker", "natural_beard_growth"),
-            actions = { actions.handler("dlg_a_dda_c4a0ea5c8862") },
+            actions = { actions.handler("dlg_act_refugee_vanessa_haircut") },
         },
         {
             text = ccb.content.text("That's a bit rich for my blood.  <done_conversation_section>"),

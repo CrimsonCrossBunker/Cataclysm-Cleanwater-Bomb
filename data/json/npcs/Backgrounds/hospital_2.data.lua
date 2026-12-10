@@ -117,10 +117,10 @@ ccb.content.define_dialogue_topic {
         },
         {
             text = ccb.content.text("Any chance you could point the way to that cabin for me?"),
-            when = predicates.handler("w16b_p_dda_f49cb36318c1"),
+            when = predicates.handler("dlg_cond_bgss_hospital_2_story4"),
             trial = { kind = "persuade", difficulty = 40, modifiers = { { score = "TRUST", scale = 5 }, { score = "VALUE", scale = 2 }, { score = "ANGER", scale = -6 } } },
-            success = { next_topic = "BGSS_HOSPITAL_2_CABINSUCCESS", actions = { actions.handler("w16b_a_dda_bff2189d5b26") } },
-            failure = { next_topic = "BGSS_HOSPITAL_2_CABINFAILURE", actions = { actions.handler("w16b_a_dda_e1e3d10f9e00"), actions.set_actor_value("speaker", "general_BGSS_hospital_2_asked_about_quest", "yes") }, opinion = { trust = -1 } },
+            success = { next_topic = "BGSS_HOSPITAL_2_CABINSUCCESS", actions = { actions.handler("dlg_act_bgss_hospital_2_story4_success_hospital_2_make_mission") } },
+            failure = { next_topic = "BGSS_HOSPITAL_2_CABINFAILURE", actions = { actions.handler("dlg_act_bgss_hospital_2_story4_failure_bgss_hospital_2_cabinfailure"), actions.set_actor_value("speaker", "general_BGSS_hospital_2_asked_about_quest", "yes") }, opinion = { trust = -1 } },
         },
         {
             text = ccb.content.text("Thanks for telling me all that.  <done_conversation_section>"),

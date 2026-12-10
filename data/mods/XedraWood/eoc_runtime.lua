@@ -4,7 +4,7 @@ local H = {}
 local E = { run = {}, cond = {}, dyn_cond = {}, H = H }
 require("ccb_runtime_helpers").attach(H, E)
 
-require("eoc_handlers_01")(E, H)
+require("eoc_wilderness_magic")(E, H)
 
 -- Generic EOC runtime handlers for cross-mod & scheduled calls
 for eid, fn in pairs(E.run) do
@@ -79,7 +79,7 @@ ccb.runtime.handler("eoc_glob:EOC_XEDRAWOOD_LIZARDFOLK_HAVE_NO_HAIR_GLOBAL_NPCS"
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(services.characters.avatar(), nil, {})
     H.run_eoc("EOC_XEDRAWOOD_LIZARDFOLK_HAVE_NO_HAIR_GLOBAL_NPCS", ctx)
-    local t = math.max(1, math.floor(60))
+    local t = math.max(1, 60)
     ccb.tasks.after(t, "eoc_glob:EOC_XEDRAWOOD_LIZARDFOLK_HAVE_NO_HAIR_GLOBAL_NPCS", {})
 end)
 ccb.runtime.handler("eoc_glob:EOC_XEDRAWOOD_HOLLOW_ONES_RESET_RELATIONS", function(_)
@@ -88,7 +88,7 @@ ccb.runtime.handler("eoc_glob:EOC_XEDRAWOOD_HOLLOW_ONES_RESET_RELATIONS", functi
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(services.characters.avatar(), nil, {})
     H.run_eoc("EOC_XEDRAWOOD_HOLLOW_ONES_RESET_RELATIONS", ctx)
-    local t = math.max(1, math.floor((function() local a, b = math.floor(86400), math.floor(172800); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)()))
+    local t = math.max(1, H.rand_int(86400, 172800))
     ccb.tasks.after(t, "eoc_glob:EOC_XEDRAWOOD_HOLLOW_ONES_RESET_RELATIONS", {})
 end)
 ccb.runtime.handler("eoc_glob:EOC_SWAMP_TRAVEL_GHOST_LIGHT_SPAWN", function(_)
@@ -97,7 +97,7 @@ ccb.runtime.handler("eoc_glob:EOC_SWAMP_TRAVEL_GHOST_LIGHT_SPAWN", function(_)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(services.characters.avatar(), nil, {})
     H.run_eoc("EOC_SWAMP_TRAVEL_GHOST_LIGHT_SPAWN", ctx)
-    local t = math.max(1, math.floor((function() local a, b = math.floor(900), math.floor(10800); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)()))
+    local t = math.max(1, H.rand_int(900, 10800))
     ccb.tasks.after(t, "eoc_glob:EOC_SWAMP_TRAVEL_GHOST_LIGHT_SPAWN", {})
 end)
 ccb.runtime.handler("eoc_glob:EOC_XedraWood_RandEnc_remove", function(_)
@@ -106,7 +106,7 @@ ccb.runtime.handler("eoc_glob:EOC_XedraWood_RandEnc_remove", function(_)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(services.characters.avatar(), nil, {})
     H.run_eoc("EOC_XedraWood_RandEnc_remove", ctx)
-    local t = math.max(1, math.floor(200))
+    local t = math.max(1, 200)
     ccb.tasks.after(t, "eoc_glob:EOC_XedraWood_RandEnc_remove", {})
 end)
 ccb.runtime.handler("eoc_glob:EOC_XEDRAWOOD_LIZARDFOLK_HUNTING_PARTY_SWAMP_RANDENC", function(_)
@@ -115,7 +115,7 @@ ccb.runtime.handler("eoc_glob:EOC_XEDRAWOOD_LIZARDFOLK_HUNTING_PARTY_SWAMP_RANDE
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(services.characters.avatar(), nil, {})
     H.run_eoc("EOC_XEDRAWOOD_LIZARDFOLK_HUNTING_PARTY_SWAMP_RANDENC", ctx)
-    local t = math.max(1, math.floor(21600))
+    local t = math.max(1, 21600)
     ccb.tasks.after(t, "eoc_glob:EOC_XEDRAWOOD_LIZARDFOLK_HUNTING_PARTY_SWAMP_RANDENC", {})
 end)
 ccb.runtime.handler("eoc_glob:_init_all", function(_)

@@ -35,7 +35,7 @@ ccb.content.define_npc_class {
 ccb.content.define_dialogue_topic {
     id = "TALK_ROBOFAC_SCIENTIST_GARAGE",
     line = {
-        when = predicates.handler("dlg_p_dda_2e6ab3005522"),
+        when = predicates.handler("dlg_cond_shared_line_npc_faction_trust"),
         yes = ccb.content.text("Ah, it's you.  Good to see you.  What can I do for you?  Here to collect on the bounty?"),
         no = {
             when = predicates.any_equal({ "yes", { scope = "speaker", key = "dialogue_robofac_scientist_garage_first_meet" } }),
@@ -89,26 +89,26 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("[1 HGC] I've brought you one of those workers."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_d5a685558a07"),
-            actions = { actions.handler("dlg_a_dda_4c91eb166453") },
+            when = predicates.handler("dlg_cond_robofac_scientist_garage_sell_exodii_4"),
+            actions = { actions.handler("dlg_act_robofac_scientist_garage_sell_exodii_robofac_exodii_cbm_2") },
         },
         {
             text = ccb.content.text("[2 HGC] I've brought you one of those quadrupeds."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_4c42079ffa99"),
-            actions = { actions.handler("dlg_a_dda_f7a1fbc5f069") },
+            when = predicates.handler("dlg_cond_robofac_scientist_garage_sell_exodii_2"),
+            actions = { actions.handler("dlg_act_robofac_scientist_garage_sell_exodii_robofac_exodii_cbm_4") },
         },
         {
             text = ccb.content.text("[2 HGC] I've brought you one of those turrets."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_c7eeecf43eb7"),
-            actions = { actions.handler("dlg_a_dda_6d2f64f6260e") },
+            when = predicates.handler("dlg_cond_robofac_scientist_garage_sell_exodii_3"),
+            actions = { actions.handler("dlg_act_robofac_scientist_garage_sell_exodii_robofac_exodii_cbm_3") },
         },
         {
             text = ccb.content.text("[4 HGC] I found this strange balloon robot."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_4004e2d04b14"),
-            actions = { actions.handler("dlg_a_dda_49ea36d673a8") },
+            when = predicates.handler("dlg_cond_robofac_scientist_garage_sell_exodii"),
+            actions = { actions.handler("dlg_act_robofac_scientist_garage_sell_exodii_robofac_exodii_cbm") },
         },
         {
             text = ccb.content.text("Nevermind.  Let's talk about something else."),
@@ -128,7 +128,7 @@ ccb.content.define_dialogue_topic {
         yes = {
             when = predicates.any_equal({ "yes", { scope = "speaker", key = "dialogue_intercom_completed_robofac_intercom_3" } }),
             yes = {
-                when = predicates.handler("dlg_p_dda_a5d50abe7c2d"),
+                when = predicates.handler("dlg_cond_robofac_scientist_garage_research_progress_yes_robofac_exodii"),
                 yes = ccb.content.text("R&D is going well.  Maybe we'll have new products ready sometime soon."),
                 no = ccb.content.text("Research is ongoing.  Nothing new to report."),
             },

@@ -446,7 +446,7 @@ ccb.content.define_furniture {
     connects_to = "COUNTER",
     max_volume = "350 L",
     builtin_examine = "workbench",
-    workbench = { multiplier = 1.1, mass = 200000, volume = "75L" },
+    workbench = { multiplier = 1.1, mass = "200 kg", volume = "75L" },
     close = "f_cupboard",
 }
 
@@ -469,6 +469,6 @@ ccb.content.define_furniture {
     connects_to = "COUNTER",
     max_volume = "350 L",
     builtin_examine = "workbench",
-    workbench = { multiplier = 1.1, mass = 200000, volume = "75L" },
+    workbench = { multiplier = 1.1, mass = "200 kg", volume = "75L" },
     open = "f_cupboard_o",
 }

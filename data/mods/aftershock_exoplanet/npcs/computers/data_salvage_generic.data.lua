@@ -15,7 +15,7 @@ ccb.content.define_dialogue_topic {
     replies = {
         {
             text = ccb.content.text("Attempt system recovery."),
-            trial = { kind = "condition", when = predicates.handler("dlg_p_aftershock_exoplanet_3453aafa2375") },
+            trial = { kind = "condition", when = predicates.handler("dlg_cond_computer_generic_salvage_locked_trial") },
             success = { next_topic = "COMPUTER_GENERIC_SALVAGE_SUCCESS" },
             failure = { next_topic = "COMPUTER_GENERIC_SALVAGE_FAIL" },
         },
@@ -37,17 +37,17 @@ ccb.content.define_dialogue_topic {
     replies = {
         {
             text = ccb.content.text("Extract data from the disc."),
-            when = predicates.handler("w16b_p_aftershock_exoplanet_dd3204339ab9"),
+            when = predicates.handler("dlg_cond_computer_generic_salvage_success_condition_can_data_salvage"),
             show_always = true,
             show_reason = "Requires powered personal computer with archiving software.",
-            trial = { kind = "condition", when = predicates.handler("w16b_p_aftershock_exoplanet_9c96fef38faa") },
+            trial = { kind = "condition", when = predicates.handler("dlg_cond_computer_generic_salvage_success_trial") },
             success = { next_topic = "COMPUTER_GENERIC_SALVAGE_COPIED" },
             failure = { next_topic = "COMPUTER_GENERIC_SALVAGE_FAIL" },
         },
         {
             text = ccb.content.text("Shut down the computer."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_aftershock_exoplanet_a78b9e659073") },
+            actions = { actions.handler("dlg_act_computer_generic_salvage_computer_generic_salvage_fail") },
         },
     },
 }
@@ -64,7 +64,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("[…]"),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_aftershock_exoplanet_a78b9e659073") },
+            actions = { actions.handler("dlg_act_computer_generic_salvage_computer_generic_salvage_fail") },
         },
     },
 }
@@ -78,15 +78,15 @@ ccb.content.define_dialogue_topic {
         },
     },
     on_enter = {
-        { actions = { actions.handler("w16b_a_aftershock_exoplanet_2e02c6732904") } },
+        { actions = { actions.handler("dlg_act_computer_generic_salvage_copied_on_enter_computer_salvageable") } },
     },
     replies = {
         {
             text = ccb.content.text("Copy the archived data."),
             false_text = ccb.content.text("This archive contains no new information."),
-            text_when = predicates.handler("w16b_p_aftershock_exoplanet_cf103714d71e"),
+            text_when = predicates.handler("dlg_cond_computer_generic_salvage_copied_text_when_computer_salvageable"),
             next_topic = "COMPUTER_GENERIC_SALVAGE_FAIL",
-            actions = { actions.handler("w16b_a_aftershock_exoplanet_596ab37fe21f") },
+            actions = { actions.handler("dlg_act_computer_generic_salvage_copied_computer_salvageable_data") },
         },
     },
 }

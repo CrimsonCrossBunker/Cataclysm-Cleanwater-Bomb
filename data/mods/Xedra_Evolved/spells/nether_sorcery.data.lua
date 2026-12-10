@@ -147,5 +147,5 @@ ccb.content.define_spell {
     difficulty = 50,
     max_level = 15,
     base_casting_time = 300,
-    impact_handler = "w16b_sp_imp_xedra_evolved_acf6a43ea403",
+    impact_handler = "spell_impact_xe_nether_sorcery_summon_kreck_pack",
 }

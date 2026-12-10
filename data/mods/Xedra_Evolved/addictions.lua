@@ -45,7 +45,7 @@ local services = ccb.services
 local E = require("eoc_runtime")
 local H = E.H
 
-ccb.runtime.handler("w16b_addict_xedra_evolved_a89f2e757f98", function(payload)
+ccb.runtime.handler("addict_blood_addiction", function(payload)
     local ctx = E.H.ctx_new(payload and payload.character or nil, nil, {})
     return E.H.run_eoc("EOC_BLOOD_ADDICTION", ctx) == true
 end, 1)
@@ -56,11 +56,11 @@ do
         type_name = "blood_hunger",
         description = "You suffer from a quite unnatural thirst for the blood of your fellow man.  Unfortunately, the supply has shrunk by about 99% from a few months ago.",
     }
-    definition:tick_policy("w16b_addict_xedra_evolved_a89f2e757f98")
+    definition:tick_policy("addict_blood_addiction")
     content.add(definition)
 end
 
-ccb.runtime.handler("w16b_addict_xedra_evolved_6dba634799b7", function(payload)
+ccb.runtime.handler("addict_faewild_addiction", function(payload)
     local ctx = E.H.ctx_new(payload and payload.character or nil, nil, {})
     return E.H.run_eoc("EOC_FAEWILD_ADDICTION", ctx) == true
 end, 1)
@@ -72,7 +72,7 @@ do
         description = "You consumed faewild until it has left its mark upon you.  You have become elf addled.",
         -- Upstream Xedra Evolved addictions.json referenced undefined morale_craving_faewild.
     }
-    definition:tick_policy("w16b_addict_xedra_evolved_6dba634799b7")
+    definition:tick_policy("addict_faewild_addiction")
     content.add(definition)
 end
 -- WAVE16B_END

@@ -3,7 +3,7 @@ local content = ccb.content
 
 -- Lore serum combat enchantments.
 ccb.runtime.handler("body_enchantment_active_inline_ench_learning_serum_main_2", function(ctx)
-    return (((ctx.character_inputs.nearby_monsters["monsters_1"] + ctx.character_inputs.nearby_characters["characters_1"]) > 0))
+    return ((ctx.character_inputs.nearby_monsters["monsters_1"] + ctx.character_inputs.nearby_characters["characters_1"]) > 0)
 end)
 
 content.add(content.Enchantment {

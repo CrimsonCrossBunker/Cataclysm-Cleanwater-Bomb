@@ -64,13 +64,13 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("I figured you might be looking for some help…"),
             next_topic = "TALK_RANCH_FOREMAN",
-            actions = { actions.handler("dlg_a_dda_057883a7b153") },
+            actions = { actions.handler("dlg_act_ranch_foreman") },
         },
         {
             text = ccb.content.text("Hey, are you looking for workers here?  I know a couple people back at the refugee center that might be willing to come."),
             next_topic = "TALK_RANCH_FOREMAN_Nunez",
             when = predicates.all({ predicates.has_mission("MISSION_TACOMA_Nunez"), predicates.any_equal({ "phase_1", { scope = "speaker", key = "recruit_general_Nunez_Tacoma" } }) }),
-            actions = { actions.handler("dlg_a_dda_18ae4cdcf60d") },
+            actions = { actions.handler("dlg_act_ranch_foreman_ranch_foreman_nunez") },
         },
         {
             text = ccb.content.text("Hey, are you looking for workers here?"),
@@ -91,7 +91,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Thanks."),
             next_topic = "TALK_RANCH_FOREMAN",
-            actions = { actions.handler("dlg_a_dda_0d12bbe84a7a"), actions.add_effect("speaker", "has_prospectus", { permanent = true }) },
+            actions = { actions.handler("dlg_act_ranch_foreman_prospectus"), actions.add_effect("speaker", "has_prospectus", { permanent = true }) },
         },
     },
 }
@@ -204,7 +204,7 @@ ccb.content.define_dialogue_topic {
     id = "TALK_RANCH_FOREMAN_Bartender_done",
     line = ccb.content.text("Ever since you got the bartender set up, our liquor business has been running so much better!  As thanks for your efforts, I wanted to reward you with a portion of recent profits."),
     on_enter = {
-        { actions = { actions.handler("dlg_a_dda_74a06dbaf8f4"), actions.clear_actor_value("speaker", "mission_flag_Bartender_rewarded") } },
+        { actions = { actions.handler("dlg_act_ranch_foreman_bartender_done_on_enter"), actions.clear_actor_value("speaker", "mission_flag_Bartender_rewarded") } },
     },
     replies = {
         {
@@ -218,7 +218,7 @@ ccb.content.define_dialogue_topic {
     id = "TALK_RANCH_FOREMAN_Doctor_done",
     line = ccb.content.text("I heard you helped jumpstart our local medical services.  With that basic need covered, everyone has been able to focus on their work a lot more, so to thank you for your efforts, I wanted to reward you."),
     on_enter = {
-        { actions = { actions.handler("dlg_a_dda_b97e0f4a1de0"), actions.clear_actor_value("speaker", "mission_flag_Doctor_rewarded") } },
+        { actions = { actions.handler("dlg_act_ranch_foreman_doctor_done_on_enter"), actions.clear_actor_value("speaker", "mission_flag_Doctor_rewarded") } },
     },
     replies = {
         {

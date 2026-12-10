@@ -40,7 +40,7 @@ ccb.content.define_dialogue_topic {
     id = "TALK_BALTHAZAR_ROBOTS_WEAK",
     line = ccb.content.text("This bunker has a control center for the local bots so I made them only attack when attacked first."),
     on_enter = {
-        { once = "knows_control_center", actions = { actions.handler("dlg_a_dda_219009214fa4") } },
+        { once = "knows_control_center", actions = { actions.handler("dlg_act_balthazar_on_enter") } },
     },
     replies = {
         {
@@ -91,7 +91,7 @@ ccb.content.define_dialogue_topic {
     id = "TALK_BALTHAZAR_ROBOTS_STRONG",
     line = ccb.content.text("I got a control center.  Anything else or will you hear me out now?"),
     on_enter = {
-        { once = "knows_control_center", actions = { actions.handler("dlg_a_dda_219009214fa4") } },
+        { once = "knows_control_center", actions = { actions.handler("dlg_act_balthazar_on_enter") } },
     },
     replies = {
         {

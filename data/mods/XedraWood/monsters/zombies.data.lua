@@ -222,7 +222,7 @@ ccb.content.define_monster {
                     effects = {
                         { id = "downed", duration = 3 },
                     },
-                    when = "w16b_mon_when_xedrawood_84a1eb067238",
+                    when = "mon_when_zombie_attacks_zombie_drag_down_effect_grabbed_body_part_2",
                 },
                 {
                     kind = "melee",
@@ -249,7 +249,7 @@ ccb.content.define_monster {
                     self_effects_always = {
                         { id = "downed", duration = 3 },
                     },
-                    when = "w16b_mon_when_xedrawood_7daef6dfe148",
+                    when = "mon_when_zombie_attacks_zombie_pile_on_effect_grabbed_body_part_2",
                 },
             },
         },

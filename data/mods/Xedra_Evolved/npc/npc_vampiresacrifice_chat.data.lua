@@ -9,8 +9,8 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Can you tell me how much do you like me?"),
             next_topic = "TALK_FRIEND_FOLLOWER_SACRIFICE_MISSION",
-            when = predicates.handler("dlg_p_xedra_evolved_f7e025645017"),
-            actions = { actions.handler("dlg_a_xedra_evolved_f3e3449167a9") },
+            when = predicates.handler("dlg_cond_friend_friend_follower_sacrifice_mission"),
+            actions = { actions.handler("dlg_act_friend_npc_randomize_book_find_mission") },
         },
     },
 }
@@ -22,7 +22,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Can you tell me how much do you like me?"),
             next_topic = "TALK_FRIEND_FOLLOWER_SACRIFICE_MISSION_2",
-            when = predicates.handler("dlg_p_xedra_evolved_0ed2fb4e6714"),
+            when = predicates.handler("dlg_cond_friend_friend_follower_sacrifice_mission_2"),
         },
     },
 }
@@ -34,7 +34,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Can you tell me how much do you like me?"),
             next_topic = "TALK_FRIEND_FOLLOWER_SACRIFICE",
-            when = predicates.handler("dlg_p_xedra_evolved_6ccc3d78c9e3"),
+            when = predicates.handler("dlg_cond_friend_friend_follower_sacrifice"),
         },
     },
 }
@@ -46,7 +46,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Can you tell me how much do you like me?"),
             next_topic = "TALK_FRIEND_FOLLOWER_NOT_SACRIFICE",
-            when = predicates.handler("dlg_p_xedra_evolved_fe36e8fba264"),
+            when = predicates.handler("dlg_cond_friend_friend_follower_not_sacrifice"),
         },
     },
 }
@@ -69,16 +69,16 @@ ccb.content.define_dialogue_topic {
 ccb.content.define_dialogue_topic {
     id = "TALK_FRIEND_FOLLOWER_SACRIFICE_MISSION",
     line = {
-        when = predicates.handler("dlg_p_xedra_evolved_a9d361425c82"),
+        when = predicates.handler("dlg_cond_friend_follower_sacrifice_mission_line_npc_randomize_book_find"),
         yes = ccb.content.text("I would love it if you could find my favorite book.  Could you help me find it?  It's an anthology of stories titled 'Apocalypse Now'.  I know it's weird to want to read a book about apocalypses during one, but it gives me hope we'll come out the other side of this one too."),
         no = {
-            when = predicates.handler("dlg_p_xedra_evolved_3602997c83c2"),
+            when = predicates.handler("dlg_cond_friend_follower_sacrifice_mission_no_npc_randomize_book_find_2"),
             yes = ccb.content.text("I would love it if you could find my favorite book.  Could you help me find it?  It's Brave New World by Aldous Huxley.  It really spoke to me before the end and even more now."),
             no = {
-                when = predicates.handler("dlg_p_xedra_evolved_a2107f3d14c6"),
+                when = predicates.handler("dlg_cond_friend_follower_sacrifice_mission_no_npc_randomize_book_find_3"),
                 yes = ccb.content.text("I would love it if you could find my favorite book.  Could you help me find it?  It's All Things Weird, by Felicity Powell.  It gives a great sense of humor to the end of the world!"),
                 no = {
-                    when = predicates.handler("dlg_p_xedra_evolved_079cda004454"),
+                    when = predicates.handler("dlg_cond_friend_follower_sacrifice_mission_no_npc_randomize_book_find"),
                     yes = ccb.content.text("PLEASE REPORT THIS ON GITHUB.  A RNG OF 1-3 PICKED A HIGHER NUMBER."),
                     no = ccb.content.text("ERROR: couldn't pick a mission for the book search."),
                 },
@@ -89,21 +89,21 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("I will find that book for you."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_xedra_evolved_a9d361425c82"),
+            when = predicates.handler("dlg_cond_friend_follower_sacrifice_mission_line_npc_randomize_book_find"),
             actions = { actions.assign_mission("mission_best_friend_bookhunt1") },
             switch = true,
         },
         {
             text = ccb.content.text("I will find that book for you."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_xedra_evolved_3602997c83c2"),
+            when = predicates.handler("dlg_cond_friend_follower_sacrifice_mission_no_npc_randomize_book_find_2"),
             actions = { actions.assign_mission("mission_best_friend_bookhunt2") },
             switch = true,
         },
         {
             text = ccb.content.text("I will find that book for you."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_xedra_evolved_a2107f3d14c6"),
+            when = predicates.handler("dlg_cond_friend_follower_sacrifice_mission_no_npc_randomize_book_find_3"),
             actions = { actions.assign_mission("mission_best_friend_bookhunt3") },
             switch = true,
         },
@@ -117,16 +117,16 @@ ccb.content.define_dialogue_topic {
 ccb.content.define_dialogue_topic {
     id = "TALK_FRIEND_FOLLOWER_SACRIFICE_MISSION_2",
     line = {
-        when = predicates.handler("dlg_p_xedra_evolved_d5491a924f31"),
+        when = predicates.handler("dlg_cond_friend_follower_sacrifice_mission_2_line_npc_randomize_game"),
         yes = ccb.content.text("I would love it if you could find my favorite game.  Could you help me find it?  It's a board game called Pathogen.  At least the diseases in this game can be beaten."),
         no = {
-            when = predicates.handler("dlg_p_xedra_evolved_d7f5e506e1e2"),
+            when = predicates.handler("dlg_cond_friend_follower_sacrifice_mission_2_no_npc_randomize_game_2"),
             yes = ccb.content.text("I would love it if you could find my favorite game.  Could you help me find it?  It's a board game called Steam Gears.  Alternate history is so much better than real history."),
             no = {
-                when = predicates.handler("dlg_p_xedra_evolved_766b0181e6cf"),
+                when = predicates.handler("dlg_cond_friend_follower_sacrifice_mission_2_no_npc_randomize_game_find"),
                 yes = ccb.content.text("I would love it if you could find my favorite game.  Could you help me find it?  It's a board game called Terraforming Mercury.  I guess terraforming anywhere is a pipe dream now."),
                 no = {
-                    when = predicates.handler("dlg_p_xedra_evolved_df132bd89a85"),
+                    when = predicates.handler("dlg_cond_friend_follower_sacrifice_mission_2_no_npc_randomize_game_3"),
                     yes = ccb.content.text("PLEASE REPORT THIS ON GITHUB.  A RNG OF 0-3 PICKED A HIGHER NUMBER."),
                     no = ccb.content.text("ERROR: couldn't pick a mission for the game search."),
                 },

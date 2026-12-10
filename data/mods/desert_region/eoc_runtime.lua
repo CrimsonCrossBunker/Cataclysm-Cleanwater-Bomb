@@ -4,7 +4,7 @@ local H = {}
 local E = { run = {}, cond = {}, dyn_cond = {}, H = H }
 require("ccb_runtime_helpers").attach(H, E)
 
-require("eoc_handlers_01")(E, H)
+require("eoc_desert_weather")(E, H)
 
 -- Generic EOC runtime handlers for cross-mod & scheduled calls
 for eid, fn in pairs(E.run) do
@@ -33,7 +33,7 @@ ccb.runtime.handler("eoc_glob:EOC_DUST_STORM_WARN_OR_CAUSE_RECURRING", function(
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(services.characters.avatar(), nil, {})
     H.run_eoc("EOC_DUST_STORM_WARN_OR_CAUSE_RECURRING", ctx)
-    local t = math.max(1, math.floor((function() local a, b = math.floor((((H.global_var_num("ds_min_woc")) ~= 0) and (H.global_var_num("ds_min_woc")) or 86400)), math.floor((((H.global_var_num("ds_max_woc")) ~= 0) and (H.global_var_num("ds_max_woc")) or 172800)); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)()))
+    local t = math.max(1, H.rand_int(((H.global_var_num("ds_min_woc")) ~= 0) and (H.global_var_num("ds_min_woc")) or 86400, ((H.global_var_num("ds_max_woc")) ~= 0) and (H.global_var_num("ds_max_woc")) or 172800))
     ccb.tasks.after(t, "eoc_glob:EOC_DUST_STORM_WARN_OR_CAUSE_RECURRING", {})
 end)
 ccb.runtime.handler("eoc_glob:EOC_DUST_EARLY_MESSAGES", function(_)
@@ -41,9 +41,9 @@ ccb.runtime.handler("eoc_glob:EOC_DUST_EARLY_MESSAGES", function(_)
     local dr = services.variables.get_global(dk)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(services.characters.avatar(), nil, {})
-    if ((not (((services.weather.current().weather and services.weather.current().weather.value) == "early_dust_storm")))) then services.variables.set_global(dk, 1); return end
+    if not ((services.weather.current().weather and services.weather.current().weather.value) == "early_dust_storm") then services.variables.set_global(dk, 1); return end
     H.run_eoc("EOC_DUST_EARLY_MESSAGES", ctx)
-    local t = math.max(1, math.floor((function() local a, b = math.floor(120), math.floor(300); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)()))
+    local t = math.max(1, H.rand_int(120, 300))
     ccb.tasks.after(t, "eoc_glob:EOC_DUST_EARLY_MESSAGES", {})
 end)
 ccb.runtime.handler("eoc_glob:EOC_DUST_WIND", function(_)
@@ -51,9 +51,9 @@ ccb.runtime.handler("eoc_glob:EOC_DUST_WIND", function(_)
     local dr = services.variables.get_global(dk)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(services.characters.avatar(), nil, {})
-    if ((not (((services.weather.current().weather and services.weather.current().weather.value) == "early_dust_storm")))) then services.variables.set_global(dk, 1); return end
+    if not ((services.weather.current().weather and services.weather.current().weather.value) == "early_dust_storm") then services.variables.set_global(dk, 1); return end
     H.run_eoc("EOC_DUST_WIND", ctx)
-    local t = math.max(1, math.floor((function() local a, b = math.floor(10), math.floor(30); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)()))
+    local t = math.max(1, H.rand_int(10, 30))
     ccb.tasks.after(t, "eoc_glob:EOC_DUST_WIND", {})
 end)
 ccb.runtime.handler("eoc_glob:EOC_DUST_SMOKE", function(_)
@@ -61,9 +61,9 @@ ccb.runtime.handler("eoc_glob:EOC_DUST_SMOKE", function(_)
     local dr = services.variables.get_global(dk)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(services.characters.avatar(), nil, {})
-    if ((not (((services.weather.current().weather and services.weather.current().weather.value) == "dust_storm")))) then services.variables.set_global(dk, 1); return end
+    if not ((services.weather.current().weather and services.weather.current().weather.value) == "dust_storm") then services.variables.set_global(dk, 1); return end
     H.run_eoc("EOC_DUST_SMOKE", ctx)
-    local t = math.max(1, math.floor((function() local a, b = math.floor(10), math.floor(30); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)()))
+    local t = math.max(1, H.rand_int(10, 30))
     ccb.tasks.after(t, "eoc_glob:EOC_DUST_SMOKE", {})
 end)
 ccb.runtime.handler("eoc_glob:EOC_DUST_WIND_STRONG", function(_)
@@ -71,9 +71,9 @@ ccb.runtime.handler("eoc_glob:EOC_DUST_WIND_STRONG", function(_)
     local dr = services.variables.get_global(dk)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(services.characters.avatar(), nil, {})
-    if ((not (((services.weather.current().weather and services.weather.current().weather.value) == "dust_storm")))) then services.variables.set_global(dk, 1); return end
+    if not ((services.weather.current().weather and services.weather.current().weather.value) == "dust_storm") then services.variables.set_global(dk, 1); return end
     H.run_eoc("EOC_DUST_WIND_STRONG", ctx)
-    local t = math.max(1, math.floor((function() local a, b = math.floor(10), math.floor(30); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)()))
+    local t = math.max(1, H.rand_int(10, 30))
     ccb.tasks.after(t, "eoc_glob:EOC_DUST_WIND_STRONG", {})
 end)
 ccb.runtime.handler("eoc_glob:_init_all", function(_)

@@ -17,7 +17,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("[DEDUCTION 2] So does that mean the stories I heard about vampires are true as well?"),
             next_topic = "TALK_EXODII_MERCHANT_VAMPIRE",
-            when = predicates.handler("dlg_p_xedra_evolved_89df39a2ceaa"),
+            when = predicates.handler("dlg_cond_exodii_merchant_talk_exodii_merchant_vampire"),
         },
         {
             text = ccb.content.text("I saw some much larger and more heavily armed and armored cyborgs ."),
@@ -74,7 +74,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("[DEDUCTION 4 or INT 14 ] Would you have any specialized weapons to use against them?"),
             next_topic = "TALK_EXODII_MERCHANT_VAMPIRE_GEAR",
-            when = predicates.handler("dlg_p_xedra_evolved_b3eba08a0db3"),
+            when = predicates.handler("dlg_cond_exodii_merchant_vampire_exodii_merchant_vampire_gear"),
             actions = { actions.set_actor_value("speaker", "rubik_vampire_weapons", "banger_and_smash") },
         },
     },

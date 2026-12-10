@@ -201,17 +201,17 @@ ccb.content.define_spell {
     teachable = false,
     flags = { "VERBAL", "SOMATIC", "NO_HANDS" },
     valid_targets = { "self" },
-    min_duration = { handler = "w16b_sp_stat_xedra_evolved_5e9db48053e2", fallback = 0 },
-    max_duration = { handler = "w16b_sp_stat_xedra_evolved_5e9db48053e2", fallback = 0 },
+    min_duration = { handler = "spell_stat_homullus_self_deception_spell_min_duration", fallback = 0 },
+    max_duration = { handler = "spell_stat_homullus_self_deception_spell_min_duration", fallback = 0 },
     base_energy_cost = 300,
     final_energy_cost = 150,
     energy_increment = -8,
     difficulty = 4,
-    max_level = { handler = "w16b_sp_stat_xedra_evolved_893d5f083442", fallback = 0 },
+    max_level = { handler = "spell_stat_shared_max_level_5", fallback = 0 },
     base_casting_time = 30000,
     final_casting_time = 6000,
     casting_time_increment = -1000,
-    impact_handler = "w16b_sp_imp_xedra_evolved_9896546d4949",
+    impact_handler = "spell_impact_homullus_self_deception_spell",
 }
 
 ccb.content.define_spell {
@@ -224,19 +224,19 @@ ccb.content.define_spell {
     teachable = false,
     flags = { "VERBAL", "SOMATIC", "NO_HANDS", "IGNORE_WALLS" },
     valid_targets = { "hostile", "ally" },
-    min_aoe = { handler = "w16b_sp_stat_xedra_evolved_456fa5a56711", fallback = 0 },
-    max_aoe = { handler = "w16b_sp_stat_xedra_evolved_456fa5a56711", fallback = 0 },
-    min_duration = { handler = "w16b_sp_stat_xedra_evolved_9f2fc69a8194", fallback = 0 },
-    max_duration = { handler = "w16b_sp_stat_xedra_evolved_9f2fc69a8194", fallback = 0 },
+    min_aoe = { handler = "spell_stat_homullus_invisible_to_humans_spell_min_aoe", fallback = 0 },
+    max_aoe = { handler = "spell_stat_homullus_invisible_to_humans_spell_min_aoe", fallback = 0 },
+    min_duration = { handler = "spell_stat_homullus_invisible_to_humans_spell_min_duration", fallback = 0 },
+    max_duration = { handler = "spell_stat_homullus_invisible_to_humans_spell_min_duration", fallback = 0 },
     base_energy_cost = 400,
     final_energy_cost = 200,
     energy_increment = -10,
     difficulty = 6,
-    max_level = { handler = "w16b_sp_stat_xedra_evolved_50b7e7fe4803", fallback = 0 },
+    max_level = { handler = "spell_stat_shared_max_level_2", fallback = 0 },
     base_casting_time = 250,
     final_casting_time = 75,
     casting_time_increment = -5,
-    impact_handler = "w16b_sp_imp_xedra_evolved_a0aaea09eb85",
+    impact_handler = "spell_impact_homullus_invisible_to_humans_spell",
     extra_spells = {
         { spell = "homullus_invisible_to_humans_spell_self", self = true },
     },
@@ -257,11 +257,11 @@ ccb.content.define_spell {
     final_energy_cost = 350,
     energy_increment = -4,
     difficulty = 8,
-    max_level = { handler = "w16b_sp_stat_xedra_evolved_50b7e7fe4803", fallback = 0 },
+    max_level = { handler = "spell_stat_shared_max_level_2", fallback = 0 },
     base_casting_time = 180000,
     final_casting_time = 100,
     casting_time_increment = -6000,
-    impact_handler = "w16b_sp_imp_xedra_evolved_f08c90e773f1",
+    impact_handler = "spell_impact_homullus_cultivate_goblin_fruit_homullus_goblin_fruit",
 }
 
 ccb.content.define_spell {
@@ -277,9 +277,9 @@ ccb.content.define_spell {
     valid_targets = { "self" },
     base_energy_cost = 1500,
     difficulty = 8,
-    max_level = { handler = "w16b_sp_stat_xedra_evolved_893d5f083442", fallback = 0 },
+    max_level = { handler = "spell_stat_shared_max_level_5", fallback = 0 },
     base_casting_time = 6000,
-    impact_handler = "w16b_sp_imp_xedra_evolved_1a1a611332c1",
+    impact_handler = "spell_impact_homullus_road_translocate_spell_homullus_all_roads",
 }
 
 ccb.content.define_spell {
@@ -296,6 +296,6 @@ ccb.content.define_spell {
     base_energy_cost = 0,
     difficulty = 1,
     max_level = 1,
-    base_casting_time = { handler = "w16b_sp_stat_xedra_evolved_21cae7f17e26", fallback = 0 },
-    impact_handler = "w16b_sp_imp_xedra_evolved_4040f06490c4",
+    base_casting_time = { handler = "spell_stat_homullus_road_translocate_attune_base_casting_time", fallback = 0 },
+    impact_handler = "spell_impact_homullus_road_translocate_attune_homullus_all_roads",
 }

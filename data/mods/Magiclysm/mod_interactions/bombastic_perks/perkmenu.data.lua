@@ -55,8 +55,8 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Select Perk."),
             next_topic = "TALK_PERK_MENU_MAIN",
-            when = predicates.handler("dlg_p_magiclysm_5418beee4326"),
-            actions = { actions.replace_mutation("speaker", "perk_caster_level_up_animist"), actions.handler("dlg_a_magiclysm_35c28be1f42d") },
+            when = predicates.handler("dlg_cond_perk_menu_caster_level_up_perk_menu_main"),
+            actions = { actions.replace_mutation("speaker", "perk_caster_level_up_animist"), actions.handler("dlg_act_perk_menu_caster_level_up_perk_menu_main") },
             failure_topic = "TALK_PERK_MENU_FAIL",
         },
         {
@@ -77,8 +77,8 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Select Perk."),
             next_topic = "TALK_PERK_MENU_MAIN",
-            when = predicates.handler("dlg_p_magiclysm_5418beee4326"),
-            actions = { actions.replace_mutation("speaker", "perk_caster_level_up_magus"), actions.handler("dlg_a_magiclysm_35c28be1f42d") },
+            when = predicates.handler("dlg_cond_perk_menu_caster_level_up_perk_menu_main"),
+            actions = { actions.replace_mutation("speaker", "perk_caster_level_up_magus"), actions.handler("dlg_act_perk_menu_caster_level_up_perk_menu_main") },
             failure_topic = "TALK_PERK_MENU_FAIL",
         },
         {
@@ -99,8 +99,8 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Select Perk."),
             next_topic = "TALK_PERK_MENU_MAIN",
-            when = predicates.handler("dlg_p_magiclysm_5418beee4326"),
-            actions = { actions.replace_mutation("speaker", "perk_caster_level_up_stormshaper"), actions.handler("dlg_a_magiclysm_35c28be1f42d") },
+            when = predicates.handler("dlg_cond_perk_menu_caster_level_up_perk_menu_main"),
+            actions = { actions.replace_mutation("speaker", "perk_caster_level_up_stormshaper"), actions.handler("dlg_act_perk_menu_caster_level_up_perk_menu_main") },
             failure_topic = "TALK_PERK_MENU_FAIL",
         },
         {
@@ -121,8 +121,8 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Select Perk."),
             next_topic = "TALK_PERK_MENU_MAIN",
-            when = predicates.handler("dlg_p_magiclysm_5418beee4326"),
-            actions = { actions.replace_mutation("speaker", "perk_caster_level_up_kelvinist"), actions.handler("dlg_a_magiclysm_35c28be1f42d") },
+            when = predicates.handler("dlg_cond_perk_menu_caster_level_up_perk_menu_main"),
+            actions = { actions.replace_mutation("speaker", "perk_caster_level_up_kelvinist"), actions.handler("dlg_act_perk_menu_caster_level_up_perk_menu_main") },
             failure_topic = "TALK_PERK_MENU_FAIL",
         },
         {
@@ -143,8 +143,8 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Select Perk."),
             next_topic = "TALK_PERK_MENU_MAIN",
-            when = predicates.handler("dlg_p_magiclysm_5418beee4326"),
-            actions = { actions.replace_mutation("speaker", "perk_caster_level_up_earthshaper"), actions.handler("dlg_a_magiclysm_35c28be1f42d") },
+            when = predicates.handler("dlg_cond_perk_menu_caster_level_up_perk_menu_main"),
+            actions = { actions.replace_mutation("speaker", "perk_caster_level_up_earthshaper"), actions.handler("dlg_act_perk_menu_caster_level_up_perk_menu_main") },
             failure_topic = "TALK_PERK_MENU_FAIL",
         },
         {
@@ -165,8 +165,8 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Select Perk."),
             next_topic = "TALK_PERK_MENU_MAIN",
-            when = predicates.handler("dlg_p_magiclysm_5418beee4326"),
-            actions = { actions.replace_mutation("speaker", "perk_caster_level_up_technomancer"), actions.handler("dlg_a_magiclysm_35c28be1f42d") },
+            when = predicates.handler("dlg_cond_perk_menu_caster_level_up_perk_menu_main"),
+            actions = { actions.replace_mutation("speaker", "perk_caster_level_up_technomancer"), actions.handler("dlg_act_perk_menu_caster_level_up_perk_menu_main") },
             failure_topic = "TALK_PERK_MENU_FAIL",
         },
         {
@@ -187,8 +187,8 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Select Perk."),
             next_topic = "TALK_PERK_MENU_MAIN",
-            when = predicates.handler("dlg_p_magiclysm_5418beee4326"),
-            actions = { actions.replace_mutation("speaker", "perk_caster_level_up_druid"), actions.handler("dlg_a_magiclysm_35c28be1f42d") },
+            when = predicates.handler("dlg_cond_perk_menu_caster_level_up_perk_menu_main"),
+            actions = { actions.replace_mutation("speaker", "perk_caster_level_up_druid"), actions.handler("dlg_act_perk_menu_caster_level_up_perk_menu_main") },
             failure_topic = "TALK_PERK_MENU_FAIL",
         },
         {
@@ -209,8 +209,8 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Select Perk."),
             next_topic = "TALK_PERK_MENU_MAIN",
-            when = predicates.handler("dlg_p_magiclysm_5418beee4326"),
-            actions = { actions.replace_mutation("speaker", "perk_caster_level_up_biomancer"), actions.handler("dlg_a_magiclysm_35c28be1f42d") },
+            when = predicates.handler("dlg_cond_perk_menu_caster_level_up_perk_menu_main"),
+            actions = { actions.replace_mutation("speaker", "perk_caster_level_up_biomancer"), actions.handler("dlg_act_perk_menu_caster_level_up_perk_menu_main") },
             failure_topic = "TALK_PERK_MENU_FAIL",
         },
         {
@@ -232,7 +232,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("Gain [<trait_name:perk_portal_storm_mutator_mana>]"),
             next_topic = "TALK_PERK_MENU_SELECT_PLAYSTYLE",
             when = predicates.negate(predicates.has_trait("speaker", "perk_portal_storm_mutator_mana")),
-            actions = { actions.set_string({ scope = "conversation", key = "trait_name" }, { "<trait_name:perk_portal_storm_mutator_mana>" }), actions.set_string({ scope = "conversation", key = "trait_description" }, { "<trait_description:perk_portal_storm_mutator_mana>" }), actions.set_string({ scope = "conversation", key = "trait_id" }, { "perk_portal_storm_mutator_mana" }), actions.set_translated_string({ scope = "conversation", key = "trait_requirement_description" }, { "No requirements" }), actions.handler("dlg_a_magiclysm_0a74c5591bcc") },
+            actions = { actions.set_string({ scope = "conversation", key = "trait_name" }, { "<trait_name:perk_portal_storm_mutator_mana>" }), actions.set_string({ scope = "conversation", key = "trait_description" }, { "<trait_description:perk_portal_storm_mutator_mana>" }), actions.set_string({ scope = "conversation", key = "trait_id" }, { "perk_portal_storm_mutator_mana" }), actions.set_translated_string({ scope = "conversation", key = "trait_requirement_description" }, { "No requirements" }), actions.handler("dlg_act_perk_menu_playstyle_stormwrought_perk_menu_select_playstyle_2") },
         },
     },
 }

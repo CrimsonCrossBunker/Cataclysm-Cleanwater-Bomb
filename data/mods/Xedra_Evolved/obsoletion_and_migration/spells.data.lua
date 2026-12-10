@@ -258,7 +258,7 @@ ccb.content.define_spell {
     description = ccb.content.text_without_extraction("The spell that provides the effects when your Solar Repast is active.  It's a bug if you have it directly."),
     flags = { "SILENT", "NO_EXPLOSION_SFX" },
     valid_targets = { "self" },
-    impact_handler = "w16b_sp_imp_xedra_evolved_1348e34c2030",
+    impact_handler = "spell_impact_arvore_sun_foods_on_spell_sun_foods_on_kcal",
 }
 
 ccb.content.define_spell {
@@ -269,7 +269,7 @@ ccb.content.define_spell {
     description = ccb.content.text_without_extraction("This is the actual spell that reduces thirst for tree form."),
     flags = { "SILENT" },
     valid_targets = { "self" },
-    impact_handler = "w16b_sp_imp_xedra_evolved_ef9596a4e732",
+    impact_handler = "spell_impact_arvore_reduce_thirst_spell_arvore_tree_reduce_thirst_dep",
 }
 
 ccb.content.define_spell {
@@ -281,15 +281,15 @@ ccb.content.define_spell {
     description = "Like the flitting wind or the flexible willow, the spell allows you to avoid attacks much more easily.  It has <color_yellow>reduced effects</color> away from your natural environment (indoors for Sylph, non-natural terrain for Arvore).",
     flags = { "SOMATIC", "VERBAL", "NO_EXPLOSION_SFX", "RANDOM_DURATION" },
     valid_targets = { "self" },
-    min_duration = { handler = "w16b_sp_stat_xedra_evolved_fed723c45139", fallback = 0 },
-    max_duration = { handler = "w16b_sp_stat_xedra_evolved_e502b1ba6b1c", fallback = 0 },
+    min_duration = { handler = "spell_stat_paraclesian_spell_dodge_bonus_min_duration", fallback = 0 },
+    max_duration = { handler = "spell_stat_paraclesian_spell_dodge_bonus_max_duration", fallback = 0 },
     base_energy_cost = 600,
     final_energy_cost = 400,
     energy_increment = -12,
     difficulty = 5,
     max_level = 25,
     base_casting_time = 150,
-    impact_handler = "w16b_sp_imp_xedra_evolved_9e42b885713b",
+    impact_handler = "spell_impact_paraclesian_spell_dodge_bonus_apply_paraclesian_dodge_bonus",
 }
 
 ccb.content.define_spell {
@@ -319,7 +319,7 @@ ccb.content.define_spell {
     flags = { "NO_HANDS", "SILENT", "NO_FAIL" },
     valid_targets = { "self" },
     base_casting_time = 75,
-    impact_handler = "w16b_sp_imp_xedra_evolved_752047f0d526",
+    impact_handler = "spell_impact_vampire_bat_form_fly_upward_vampire_bat_form_ascend",
 }
 
 ccb.content.define_spell {
@@ -345,7 +345,7 @@ ccb.content.define_spell {
     base_casting_time = 1,
     final_casting_time = 1,
     casting_time_increment = -1,
-    impact_handler = "w16b_sp_imp_xedra_evolved_734537dfef35",
+    impact_handler = "spell_impact_shared_migrate_spell",
 }
 
 ccb.content.define_spell {
@@ -371,7 +371,7 @@ ccb.content.define_spell {
     base_casting_time = 1,
     final_casting_time = 1,
     casting_time_increment = -1,
-    impact_handler = "w16b_sp_imp_xedra_evolved_734537dfef35",
+    impact_handler = "spell_impact_shared_migrate_spell",
     learned_spells = {
         { spell = "summon_death_ray", level = 20 },
     },
@@ -392,7 +392,7 @@ ccb.content.define_spell {
     base_energy_cost = 1,
     difficulty = 7,
     base_casting_time = 1,
-    impact_handler = "w16b_sp_imp_xedra_evolved_734537dfef35",
+    impact_handler = "spell_impact_shared_migrate_spell",
 }
 
 ccb.content.define_spell {
@@ -418,7 +418,7 @@ ccb.content.define_spell {
     base_casting_time = 1,
     final_casting_time = 1,
     casting_time_increment = -1,
-    impact_handler = "w16b_sp_imp_xedra_evolved_734537dfef35",
+    impact_handler = "spell_impact_shared_migrate_spell",
 }
 
 ccb.content.define_spell {
@@ -441,7 +441,7 @@ ccb.content.define_spell {
     base_casting_time = 1,
     final_casting_time = 1,
     casting_time_increment = -1,
-    impact_handler = "w16b_sp_imp_xedra_evolved_734537dfef35",
+    impact_handler = "spell_impact_shared_migrate_spell",
 }
 
 ccb.content.define_spell {
@@ -464,7 +464,7 @@ ccb.content.define_spell {
     base_casting_time = 1,
     final_casting_time = 1,
     casting_time_increment = -1,
-    impact_handler = "w16b_sp_imp_xedra_evolved_734537dfef35",
+    impact_handler = "spell_impact_shared_migrate_spell",
 }
 
 ccb.content.define_spell {
@@ -487,7 +487,7 @@ ccb.content.define_spell {
     base_casting_time = 1,
     final_casting_time = 1,
     casting_time_increment = -1,
-    impact_handler = "w16b_sp_imp_xedra_evolved_734537dfef35",
+    impact_handler = "spell_impact_shared_migrate_spell",
 }
 
 ccb.content.define_spell {
@@ -510,7 +510,7 @@ ccb.content.define_spell {
     base_casting_time = 1,
     final_casting_time = 1,
     casting_time_increment = -1,
-    impact_handler = "w16b_sp_imp_xedra_evolved_734537dfef35",
+    impact_handler = "spell_impact_shared_migrate_spell",
 }
 
 ccb.content.define_spell {
@@ -536,7 +536,7 @@ ccb.content.define_spell {
     base_casting_time = 1,
     final_casting_time = 1,
     casting_time_increment = -1,
-    impact_handler = "w16b_sp_imp_xedra_evolved_734537dfef35",
+    impact_handler = "spell_impact_shared_migrate_spell",
 }
 
 ccb.content.define_spell {
@@ -557,7 +557,7 @@ ccb.content.define_spell {
     difficulty = 3,
     base_casting_time = 1,
     final_casting_time = 1,
-    impact_handler = "w16b_sp_imp_xedra_evolved_734537dfef35",
+    impact_handler = "spell_impact_shared_migrate_spell",
 }
 
 ccb.content.define_spell {
@@ -572,7 +572,7 @@ ccb.content.define_spell {
     energy_source = "STAMINA",
     base_energy_cost = 1,
     base_casting_time = 1,
-    impact_handler = "w16b_sp_imp_xedra_evolved_734537dfef35",
+    impact_handler = "spell_impact_shared_migrate_spell",
 }
 
 ccb.content.define_spell {
@@ -594,7 +594,7 @@ ccb.content.define_spell {
     base_casting_time = 1,
     final_casting_time = 1,
     casting_time_increment = -1,
-    impact_handler = "w16b_sp_imp_xedra_evolved_734537dfef35",
+    impact_handler = "spell_impact_shared_migrate_spell",
 }
 
 ccb.content.define_spell {
@@ -616,7 +616,7 @@ ccb.content.define_spell {
     base_casting_time = 6000,
     final_casting_time = 1000,
     casting_time_increment = -350,
-    impact_handler = "w16b_sp_imp_xedra_evolved_f1bd31a2c36a",
+    impact_handler = "spell_impact_arvore_forest_mapping_spell_gain_commune_oaks",
 }
 
 ccb.content.define_spell {
@@ -632,5 +632,5 @@ ccb.content.define_spell {
     base_energy_cost = 0,
     difficulty = 0,
     base_casting_time = 500,
-    impact_handler = "w16b_sp_imp_xedra_evolved_78bd91677051",
+    impact_handler = "spell_impact_consume_human_blood",
 }

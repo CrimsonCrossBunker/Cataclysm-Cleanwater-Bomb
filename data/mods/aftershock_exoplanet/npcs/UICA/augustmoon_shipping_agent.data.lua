@@ -47,7 +47,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("That's why I'm here"),
             false_text = ccb.content.text("Alright, let see about passage planetside."),
-            text_when = predicates.handler("dlg_p_aftershock_exoplanet_38b9f0150908"),
+            text_when = predicates.handler("dlg_cond_augustmoon_shipping_chief_text_when_know_spaceport"),
             next_topic = "TALK_AUGUSTMOON_LANDING",
         },
         {
@@ -58,7 +58,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("I'm interested in that starting kit."),
             next_topic = "TALK_AUGUSTMOON_KIT",
-            when = predicates.handler("dlg_p_aftershock_exoplanet_ea5c55dbd47a"),
+            when = predicates.handler("dlg_cond_augustmoon_shipping_chief_know_spaceport"),
         },
         {
             text = ccb.content.text("Not right now."),
@@ -74,7 +74,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("I'm ready, book me in the next ship down."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_aftershock_exoplanet_824101549704") },
+            actions = { actions.handler("dlg_act_augustmoon_landing") },
         },
         {
             text = ccb.content.text("I need to settle a few things first"),
@@ -90,7 +90,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("I'll take it."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_aftershock_exoplanet_b5399379ef32") },
+            actions = { actions.handler("dlg_act_augustmoon_kit") },
         },
         {
             text = ccb.content.text("Let me think about it."),

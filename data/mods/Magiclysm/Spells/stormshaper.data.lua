@@ -1245,7 +1245,7 @@ ccb.content.define_spell {
     description = ccb.content.text_without_extraction("Grants the caster some post-threshold Batrachian mutations if they aren't already a frog mutant."),
     flags = { "TRANSFORMATION_SPELL", "NO_EXPLOSION_SFX" },
     valid_targets = { "self" },
-    impact_handler = "w16b_sp_imp_magiclysm_78cfe1e30897",
+    impact_handler = "spell_impact_stormshaper_cloak_frog_transform_gain_cloak_of_frog",
 }
 
 ccb.content.define_spell {

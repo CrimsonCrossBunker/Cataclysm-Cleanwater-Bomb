@@ -860,7 +860,7 @@ ccb.content.define_monster {
         outcome = {
             corpse = "NO_CORPSE",
             message = "The %s turns to stone.",
-            on_death = "w16b_mon_die_magiclysm_7750a01550f3",
+            on_death = "mon_die_troll_stone_outcome_rock_troll_turn_to_stone",
         },
     },
     inheritance = {
@@ -1121,7 +1121,7 @@ ccb.content.define_monster {
             npc_hit = "%1$s antennae touch <npcname>",
             npc_miss = "%1$s antennae bend toward <npcname>, but they dodge!",
             npc_no_damage = "%1$s antennae touch <npcname>",
-            when = "w16b_mon_when_magiclysm_1569edf3b3ec",
+            when = "mon_when_rust_monster_aggressive_attacks_rust_monster_kill_iron_golem",
         },
         {
             kind = "melee",
@@ -1139,7 +1139,7 @@ ccb.content.define_monster {
             npc_hit = "%1$s antennae touch <npcname>",
             npc_miss = "%1$s antennae bend toward <npcname>, but they dodge!",
             npc_no_damage = "%1$s antennae touch <npcname>",
-            on_hit = "w16b_mon_hit_magiclysm_0943fa32b485",
+            on_hit = "mon_hit_rust_monster_aggressive_attacks_rest_monster_rusting_rust",
         },
     },
 }

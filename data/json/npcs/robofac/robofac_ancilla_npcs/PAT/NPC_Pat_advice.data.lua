@@ -199,12 +199,12 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Any news on that warehouse?"),
             next_topic = "TALK_ROBOFAC_MERC_PAT_ADVICE_EXODII_MISSION_WAREHOUSE_NO_FOUND",
-            when = predicates.handler("dlg_p_dda_1b302d251b08"),
+            when = predicates.handler("dlg_cond_robofac_merc_pat_advice_robofac_pat_exodii_warehouse_robofac"),
         },
         {
             text = ccb.content.text("Any news on that warehouse?"),
             next_topic = "TALK_ROBOFAC_MERC_PAT_ADVICE_EXODII_MISSION_WAREHOUSE_YES_FOUND",
-            when = predicates.handler("dlg_p_dda_8149944efd8f"),
+            when = predicates.handler("dlg_cond_robofac_merc_pat_advice_robofac_pat_exodii_warehouse_robofac_2"),
         },
         {
             text = ccb.content.text("Get a load of this… I met this pizza-guy…"),
@@ -348,7 +348,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("Thanks a lot."),
             next_topic = "TALK_ROBOFAC_MERC_PAT_ADVICE",
             when = predicates.negate(predicates.any_equal({ "yes", { scope = "speaker", key = "robofac_pat_chatting_on_radio" } })),
-            actions = { actions.handler("dlg_a_dda_faece938f91c"), actions.set_actor_value("speaker", "robofac_pat_gave_electronics_books", "yes") },
+            actions = { actions.handler("dlg_act_pat_advice_mission_robofac_intercom_robot_sm_1_robofac_merc_pat"), actions.set_actor_value("speaker", "robofac_pat_gave_electronics_books", "yes") },
         },
     },
 }
@@ -556,7 +556,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("[take the grenade] Thanks, Pat.  I'll put it to good use?"),
             next_topic = "TALK_ROBOFAC_MERC_PAT_ADVICE",
             when = predicates.negate(predicates.any_equal({ "yes", { scope = "speaker", key = "robofac_pat_chatting_on_radio" } })),
-            actions = { actions.set_actor_value("speaker", "robofac_pat_gave_grenade", "yes"), actions.handler("dlg_a_dda_4d9369728ac2") },
+            actions = { actions.set_actor_value("speaker", "robofac_pat_gave_grenade", "yes"), actions.handler("dlg_act_robofac_merc_pat_advice_mission_old_guard_rep_1") },
         },
     },
 }
@@ -635,7 +635,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Absolutely.  I'll check in next week.  And I'll think about telling the intercom."),
             next_topic = "TALK_ROBOFAC_MERC_PAT_ADVICE",
-            actions = { actions.assign_mission("MISSION_ROBOFAC_PAT_EXODII_WAREHOUSE"), actions.set_actor_value("speaker", "robofac_pat_looking_for_exodii_warehouse", "yes"), actions.handler("dlg_a_dda_0a0865d35a87") },
+            actions = { actions.assign_mission("MISSION_ROBOFAC_PAT_EXODII_WAREHOUSE"), actions.set_actor_value("speaker", "robofac_pat_looking_for_exodii_warehouse", "yes"), actions.handler("dlg_act_robofac_merc_pat_advice_exodii_mission_warehouse_robofac_timer") },
         },
         {
             text = ccb.content.text("No, I've got this for now.  If I change my mind, I'll let you know."),

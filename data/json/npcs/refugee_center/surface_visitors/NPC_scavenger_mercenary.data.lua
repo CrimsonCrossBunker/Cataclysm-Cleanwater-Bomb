@@ -110,7 +110,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("[750 merch] You have a deal."),
             next_topic = "TALK_SCAVENGER_MERC_HIRE_SUCCESS",
             when = predicates.has_inventory("speaker", "FMCNote", 750),
-            actions = { actions.handler("dlg_a_dda_fe6648a62eb4") },
+            actions = { actions.handler("dlg_act_scavenger_merc_hire_scavenger_merc_hire_success") },
         },
     },
 }

@@ -960,7 +960,7 @@ ccb.content.define_spell {
     flags = { "NO_LEGS", "SILENT", "NO_EXPLOSION_SFX" },
     valid_targets = { "self" },
     base_casting_time = 30000,
-    impact_handler = "w16b_sp_imp_magiclysm_7f2fbf5cba0d",
+    impact_handler = "spell_impact_mana_leech_unlock",
 }
 
 ccb.content.define_spell {
@@ -972,7 +972,7 @@ ccb.content.define_spell {
     valid_targets = { "self" },
     base_energy_cost = 0,
     base_casting_time = 0,
-    impact_handler = "w16b_sp_imp_magiclysm_bd7abc88e736",
+    impact_handler = "spell_impact_mag_open_beetle_ball_large_stag_beetle_selector",
 }
 
 ccb.content.define_spell {
@@ -1004,7 +1004,7 @@ ccb.content.define_spell {
     description = ccb.content.text_without_extraction("Travel to the forge marking your return point in the process."),
     valid_targets = { "self" },
     base_casting_time = 30000,
-    impact_handler = "w16b_sp_imp_magiclysm_c6964f19fa6f",
+    impact_handler = "spell_impact_forge_teleport",
 }
 
 ccb.content.define_spell {
@@ -1014,5 +1014,5 @@ ccb.content.define_spell {
     description = ccb.content.text_without_extraction("Travel back to your saved forge return point."),
     valid_targets = { "self" },
     base_casting_time = 30000,
-    impact_handler = "w16b_sp_imp_magiclysm_5b9cd920bb87",
+    impact_handler = "spell_impact_forge_return_teleport",
 }

@@ -82,7 +82,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("Oh well.  Thanks anyway.  I'll go ask around."),
             next_topic = "TALK_DONE",
             when = predicates.any_equal({ "no", { scope = "interlocutor", key = "exodii_mission_wh_correct" } }),
-            actions = { actions.handler("dlg_a_dda_399f0cdb5f50") },
+            actions = { actions.handler("dlg_act_shared_exodii_mission_wh_chance") },
         },
     },
 }
@@ -186,7 +186,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("You should come with me instead."),
             false_text = ccb.content.text("You should definitely come with me instead."),
-            text_when = predicates.handler("dlg_p_dda_5a268b8b89b9"),
+            text_when = predicates.handler("dlg_cond_caravan_refugee_b_text_when"),
             trial = { kind = "skill_check", difficulty = 3, skill = "speech" },
             success = { next_topic = "TALK_CARAVAN_REFUGEE_B1_Join_Yes" },
             failure = { next_topic = "TALK_CARAVAN_REFUGEE_B1_Join_No" },
@@ -209,7 +209,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("You should come with me instead."),
             false_text = ccb.content.text("You should definitely come with me instead."),
-            text_when = predicates.handler("dlg_p_dda_5a268b8b89b9"),
+            text_when = predicates.handler("dlg_cond_caravan_refugee_b_text_when"),
             trial = { kind = "skill_check", difficulty = 3, skill = "speech" },
             success = { next_topic = "TALK_CARAVAN_REFUGEE_B1_Join_Yes" },
             failure = { next_topic = "TALK_CARAVAN_REFUGEE_B1_Join_No" },
@@ -233,7 +233,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("You should come with me instead."),
             false_text = ccb.content.text("You should definitely come with me instead."),
-            text_when = predicates.handler("dlg_p_dda_5a268b8b89b9"),
+            text_when = predicates.handler("dlg_cond_caravan_refugee_b_text_when"),
             trial = { kind = "skill_check", difficulty = 3, skill = "speech" },
             success = { next_topic = "TALK_CARAVAN_REFUGEE_B1_Join_Yes" },
             failure = { next_topic = "TALK_CARAVAN_REFUGEE_B1_Join_No" },
@@ -333,7 +333,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("I don't mean any harm.  I'm looking for a specific, strange building.  I wonder if you've heard anything about it?"),
             next_topic = "TALK_CARAVAN_REFUGEES_EXODII_MISSION_WAREHOUSE",
             when = predicates.all({ predicates.has_mission("EXODII_MISSION_WAREHOUSE"), predicates.negate(predicates.any_equal({ "yes", { scope = "interlocutor", key = "asked_about_exodii_warehouse_mission" } })) }),
-            actions = { actions.handler("w16b_a_dda_9812bef589e2") },
+            actions = { actions.handler("dlg_act_shared_exodii_mission_wh_directions_chance") },
         },
         {
             text = ccb.content.text("I don't have time for zombie bait like you."),

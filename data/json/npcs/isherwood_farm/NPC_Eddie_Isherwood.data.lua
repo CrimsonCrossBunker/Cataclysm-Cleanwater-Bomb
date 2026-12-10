@@ -143,12 +143,12 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("<color_green>[Social 3]</color> I swear, I'm not here to cause trouble.  I just volunteer with those guys to help travelers, things like that.  I don't speak for them."),
             next_topic = "TALK_ISHERWOOD_EDDIE_MarshalOff_Convince",
-            when = predicates.handler("dlg_p_dda_35ada2d8d64b"),
+            when = predicates.handler("dlg_cond_isherwood_eddie_sawmarshal_isherwood_eddie_marshaloff_convince"),
         },
         {
             text = ccb.content.text("<color_yellow>[Social <3]</color> I took it off man, what more do you want from me?"),
             next_topic = "TALK_ISHERWOOD_EDDIE_MarshalOff_GoAway",
-            when = predicates.handler("dlg_p_dda_76314c46821c"),
+            when = predicates.handler("dlg_cond_isherwood_eddie_sawmarshal_isherwood_eddie_marshaloff_goaway"),
         },
         {
             text = ccb.content.text("Fine, I'm gone."),

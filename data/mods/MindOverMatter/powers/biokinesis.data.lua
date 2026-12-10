@@ -146,7 +146,7 @@ ccb.content.define_spell {
     flags = { "PSIONIC", "NO_FAIL", "SILENT", "NO_HANDS", "NO_LEGS" },
     valid_targets = { "self" },
     max_level = 1,
-    impact_handler = "w16b_sp_imp_mindovermatter_fe6eedf8668c",
+    impact_handler = "spell_impact_biokin_sealed_remove_climate_biokin_remove_climate_control",
 }
 
 ccb.content.define_spell {
@@ -160,7 +160,7 @@ ccb.content.define_spell {
     flags = { "PSIONIC", "NO_FAIL", "SILENT", "NO_HANDS", "NO_LEGS" },
     valid_targets = { "self" },
     max_level = 1,
-    impact_handler = "w16b_sp_imp_mindovermatter_7e651010c67e",
+    impact_handler = "spell_impact_biokin_sealed_remove_breathe_skin_biokin_remove_breathe",
 }
 
 ccb.content.define_spell {
@@ -175,13 +175,13 @@ ccb.content.define_spell {
     teachable = false,
     flags = { "PSIONIC", "SILENT", "NO_HANDS", "NO_LEGS", "RANDOM_DURATION", "NO_EXPLOSION_SFX" },
     valid_targets = { "self" },
-    min_duration = { handler = "w16b_sp_stat_mindovermatter_9a9450ede651", fallback = 0 },
-    max_duration = { handler = "w16b_sp_stat_mindovermatter_7d366bca3af3", fallback = 0 },
-    base_energy_cost = { handler = "w16b_sp_stat_mindovermatter_06fa2233c523", fallback = 0 },
+    min_duration = { handler = "spell_stat_biokin_metabolism_enhance_min_duration", fallback = 0 },
+    max_duration = { handler = "spell_stat_biokin_metabolism_enhance_max_duration", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_biokin_metabolism_enhance_base_energy_cost_effect_biokin", fallback = 0 },
     difficulty = 7,
-    max_level = { handler = "w16b_sp_stat_mindovermatter_25c4b941fcc5", fallback = 0 },
-    base_casting_time = { handler = "w16b_sp_stat_mindovermatter_3290dd2e2a01", fallback = 0 },
-    impact_handler = "w16b_sp_imp_mindovermatter_f59392c9bdb5",
+    max_level = { handler = "spell_stat_biokin_max_level", fallback = 0 },
+    base_casting_time = { handler = "spell_stat_biokin_metabolism_enhance_base_casting_time_effect_biokin", fallback = 0 },
+    impact_handler = "spell_impact_biokin_metabolism_enhance_biokin_metabolism_enhance",
 }
 
 ccb.content.define_spell {
@@ -198,9 +198,9 @@ ccb.content.define_spell {
     valid_targets = { "self" },
     base_energy_cost = 8000,
     difficulty = 8,
-    max_level = { handler = "w16b_sp_stat_mindovermatter_25c4b941fcc5", fallback = 0 },
+    max_level = { handler = "spell_stat_biokin_max_level", fallback = 0 },
     base_casting_time = 500,
-    impact_handler = "w16b_sp_imp_mindovermatter_9b2b596f1160",
+    impact_handler = "spell_impact_biokin_vitaminosis",
 }
 
 ccb.content.define_spell {
@@ -215,13 +215,13 @@ ccb.content.define_spell {
     teachable = false,
     flags = { "PSIONIC", "SILENT", "NO_HANDS", "NO_LEGS", "RANDOM_DURATION", "NO_EXPLOSION_SFX" },
     valid_targets = { "self" },
-    min_duration = { handler = "w16b_sp_stat_mindovermatter_aa52d5a8f206", fallback = 0 },
-    max_duration = { handler = "w16b_sp_stat_mindovermatter_4b4677477402", fallback = 0 },
-    base_energy_cost = { handler = "w16b_sp_stat_mindovermatter_641eac20280e", fallback = 0 },
+    min_duration = { handler = "spell_stat_biokin_guided_evolution_min_duration", fallback = 0 },
+    max_duration = { handler = "spell_stat_biokin_guided_evolution_max_duration", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_biokin_guided_evolution_base_energy_cost_effect_biokin", fallback = 0 },
     difficulty = 8,
-    max_level = { handler = "w16b_sp_stat_mindovermatter_25c4b941fcc5", fallback = 0 },
-    base_casting_time = { handler = "w16b_sp_stat_mindovermatter_2fd6647c3350", fallback = 0 },
-    impact_handler = "w16b_sp_imp_mindovermatter_b58838f0d802",
+    max_level = { handler = "spell_stat_biokin_max_level", fallback = 0 },
+    base_casting_time = { handler = "spell_stat_biokin_guided_evolution_base_casting_time_effect_biokin", fallback = 0 },
+    impact_handler = "spell_impact_biokin_guided_evolution_biokin_guided_evolution_initiate",
 }
 
 ccb.content.define_spell {
@@ -237,14 +237,14 @@ ccb.content.define_spell {
     teachable = false,
     flags = { "PSIONIC", "SILENT", "NO_HANDS", "NO_LEGS", "RANDOM_DURATION", "NO_EXPLOSION_SFX" },
     valid_targets = { "self" },
-    min_duration = { handler = "w16b_sp_stat_mindovermatter_fdd088c11139", fallback = 0 },
-    max_duration = { handler = "w16b_sp_stat_mindovermatter_2c5d1de484a9", fallback = 0 },
-    base_energy_cost = { handler = "w16b_sp_stat_mindovermatter_ff798c4e26f3", fallback = 0 },
+    min_duration = { handler = "spell_stat_biokin_combat_dance_min_duration", fallback = 0 },
+    max_duration = { handler = "spell_stat_biokin_combat_dance_max_duration", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_biokin_combat_dance_base_energy_cost_effect_biokin_combat", fallback = 0 },
     difficulty = 8,
-    max_level = { handler = "w16b_sp_stat_mindovermatter_25c4b941fcc5", fallback = 0 },
-    base_casting_time = { handler = "w16b_sp_stat_mindovermatter_2d2695c26960", fallback = 0 },
-    caster_when = "w16b_sp_cast_mindovermatter_2033b726001c",
-    impact_handler = "w16b_sp_imp_mindovermatter_87d33dcd0df6",
+    max_level = { handler = "spell_stat_biokin_max_level", fallback = 0 },
+    base_casting_time = { handler = "spell_stat_biokin_combat_dance_base_casting_time_effect_biokin_combat", fallback = 0 },
+    caster_when = "spell_cast_biokin_bio_exodii_cyberframe_1b_bio_exodii_cyberframe_1a",
+    impact_handler = "spell_impact_biokin_combat_dance_biokin_combat_dance_initiate",
 }
 
 ccb.content.define_spell {
@@ -260,14 +260,14 @@ ccb.content.define_spell {
     teachable = false,
     flags = { "PSIONIC", "SILENT", "NO_HANDS", "NO_LEGS", "RANDOM_DURATION", "NO_EXPLOSION_SFX" },
     valid_targets = { "self" },
-    min_duration = { handler = "w16b_sp_stat_mindovermatter_fcd7bc731bcb", fallback = 0 },
-    max_duration = { handler = "w16b_sp_stat_mindovermatter_45bbfc2250a3", fallback = 0 },
-    base_energy_cost = { handler = "w16b_sp_stat_mindovermatter_74b13aa82ae8", fallback = 0 },
+    min_duration = { handler = "spell_stat_biokin_perfected_motion_min_duration", fallback = 0 },
+    max_duration = { handler = "spell_stat_biokin_perfected_motion_max_duration", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_biokin_perfected_motion_base_energy_cost_effect_biokin", fallback = 0 },
     difficulty = 9,
-    max_level = { handler = "w16b_sp_stat_mindovermatter_25c4b941fcc5", fallback = 0 },
-    base_casting_time = { handler = "w16b_sp_stat_mindovermatter_64c199f182e2", fallback = 0 },
-    caster_when = "w16b_sp_cast_mindovermatter_2033b726001c",
-    impact_handler = "w16b_sp_imp_mindovermatter_66eeb7b988d6",
+    max_level = { handler = "spell_stat_biokin_max_level", fallback = 0 },
+    base_casting_time = { handler = "spell_stat_biokin_perfected_motion_base_casting_time_effect_biokin", fallback = 0 },
+    caster_when = "spell_cast_biokin_bio_exodii_cyberframe_1b_bio_exodii_cyberframe_1a",
+    impact_handler = "spell_impact_biokin_perfected_motion_biokin_perfected_motion_initiate",
 }
 
 ccb.content.define_spell {
@@ -283,14 +283,14 @@ ccb.content.define_spell {
     teachable = false,
     flags = { "PSIONIC", "SILENT", "NO_HANDS", "NO_LEGS", "RANDOM_DURATION", "NO_EXPLOSION_SFX" },
     valid_targets = { "self" },
-    min_duration = { handler = "w16b_sp_stat_mindovermatter_d763c0a73cc1", fallback = 0 },
-    max_duration = { handler = "w16b_sp_stat_mindovermatter_193865a68ef1", fallback = 0 },
-    base_energy_cost = { handler = "w16b_sp_stat_mindovermatter_1b4f21206ffd", fallback = 0 },
+    min_duration = { handler = "spell_stat_biokin_physical_enhance_min_duration", fallback = 0 },
+    max_duration = { handler = "spell_stat_biokin_physical_enhance_max_duration", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_biokin_physical_enhance_base_energy_cost_effect_biokin", fallback = 0 },
     difficulty = 2,
-    max_level = { handler = "w16b_sp_stat_mindovermatter_25c4b941fcc5", fallback = 0 },
-    base_casting_time = { handler = "w16b_sp_stat_mindovermatter_2d45d5f4b86f", fallback = 0 },
-    caster_when = "w16b_sp_cast_mindovermatter_2033b726001c",
-    impact_handler = "w16b_sp_imp_mindovermatter_e029219a25d3",
+    max_level = { handler = "spell_stat_biokin_max_level", fallback = 0 },
+    base_casting_time = { handler = "spell_stat_biokin_physical_enhance_base_casting_time_effect_biokin", fallback = 0 },
+    caster_when = "spell_cast_biokin_bio_exodii_cyberframe_1b_bio_exodii_cyberframe_1a",
+    impact_handler = "spell_impact_biokin_physical_enhance_biokin_physical_enhance_initiate",
 }
 
 ccb.content.define_spell {
@@ -305,13 +305,13 @@ ccb.content.define_spell {
     teachable = false,
     flags = { "PSIONIC", "SILENT", "NO_HANDS", "NO_LEGS", "RANDOM_DURATION", "NO_EXPLOSION_SFX" },
     valid_targets = { "self" },
-    min_duration = { handler = "w16b_sp_stat_mindovermatter_63545557799f", fallback = 0 },
-    max_duration = { handler = "w16b_sp_stat_mindovermatter_05df380c841e", fallback = 0 },
-    base_energy_cost = { handler = "w16b_sp_stat_mindovermatter_a5d16b6d05dd", fallback = 0 },
+    min_duration = { handler = "spell_stat_biokin_overcome_pain_min_duration", fallback = 0 },
+    max_duration = { handler = "spell_stat_biokin_overcome_pain_max_duration", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_biokin_overcome_pain_base_energy_cost_effect_biokin_overcome", fallback = 0 },
     difficulty = 1,
-    max_level = { handler = "w16b_sp_stat_mindovermatter_25c4b941fcc5", fallback = 0 },
-    base_casting_time = { handler = "w16b_sp_stat_mindovermatter_d4e87fc07772", fallback = 0 },
-    impact_handler = "w16b_sp_imp_mindovermatter_b172f97575c7",
+    max_level = { handler = "spell_stat_biokin_max_level", fallback = 0 },
+    base_casting_time = { handler = "spell_stat_biokin_overcome_pain_base_casting_time_effect_biokin", fallback = 0 },
+    impact_handler = "spell_impact_biokin_overcome_pain_biokin_pain_initiate",
 }
 
 ccb.content.define_spell {
@@ -326,13 +326,13 @@ ccb.content.define_spell {
     teachable = false,
     flags = { "PSIONIC", "SILENT", "NO_HANDS", "NO_LEGS", "RANDOM_DURATION", "NO_EXPLOSION_SFX" },
     valid_targets = { "self" },
-    min_duration = { handler = "w16b_sp_stat_mindovermatter_c676461cee3d", fallback = 0 },
-    max_duration = { handler = "w16b_sp_stat_mindovermatter_ca9fc27b30d2", fallback = 0 },
-    base_energy_cost = { handler = "w16b_sp_stat_mindovermatter_9324e1a535c5", fallback = 0 },
+    min_duration = { handler = "spell_stat_biokin_breathe_skin_min_duration", fallback = 0 },
+    max_duration = { handler = "spell_stat_biokin_breathe_skin_max_duration", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_biokin_breathe_skin_base_energy_cost_effect_biokin_breathe", fallback = 0 },
     difficulty = 2,
-    max_level = { handler = "w16b_sp_stat_mindovermatter_25c4b941fcc5", fallback = 0 },
-    base_casting_time = { handler = "w16b_sp_stat_mindovermatter_9845c50f3abf", fallback = 0 },
-    impact_handler = "w16b_sp_imp_mindovermatter_7812f93d7ec6",
+    max_level = { handler = "spell_stat_biokin_max_level", fallback = 0 },
+    base_casting_time = { handler = "spell_stat_biokin_breathe_skin_base_casting_time_effect_biokin_breathe", fallback = 0 },
+    impact_handler = "spell_impact_biokin_breathe_skin_biokin_breathe_skin_initiate",
 }
 
 ccb.content.define_spell {
@@ -351,11 +351,11 @@ ccb.content.define_spell {
     final_energy_cost = 2000,
     energy_increment = -115,
     difficulty = 4,
-    max_level = { handler = "w16b_sp_stat_mindovermatter_25c4b941fcc5", fallback = 0 },
+    max_level = { handler = "spell_stat_biokin_max_level", fallback = 0 },
     base_casting_time = 360000,
     final_casting_time = 90000,
     casting_time_increment = -2500,
-    impact_handler = "w16b_sp_imp_mindovermatter_991e6bce81b1",
+    impact_handler = "spell_impact_biokin_change_appearance",
 }
 
 ccb.content.define_spell {
@@ -371,14 +371,14 @@ ccb.content.define_spell {
     teachable = false,
     flags = { "PSIONIC", "SILENT", "NO_HANDS", "NO_LEGS", "RANDOM_DURATION", "NO_EXPLOSION_SFX" },
     valid_targets = { "self" },
-    min_duration = { handler = "w16b_sp_stat_mindovermatter_cbdc2bd1d1f7", fallback = 0 },
-    max_duration = { handler = "w16b_sp_stat_mindovermatter_f7e43a50bb3b", fallback = 0 },
-    base_energy_cost = { handler = "w16b_sp_stat_mindovermatter_e14f661a265b", fallback = 0 },
+    min_duration = { handler = "spell_stat_biokin_armor_skin_min_duration", fallback = 0 },
+    max_duration = { handler = "spell_stat_biokin_armor_skin_max_duration", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_biokin_armor_skin_base_energy_cost_effect_biokin_armor_skin", fallback = 0 },
     difficulty = 4,
-    max_level = { handler = "w16b_sp_stat_mindovermatter_25c4b941fcc5", fallback = 0 },
-    base_casting_time = { handler = "w16b_sp_stat_mindovermatter_04e2f0c2fff0", fallback = 0 },
-    caster_when = "w16b_sp_cast_mindovermatter_2033b726001c",
-    impact_handler = "w16b_sp_imp_mindovermatter_82cbe867c4bd",
+    max_level = { handler = "spell_stat_biokin_max_level", fallback = 0 },
+    base_casting_time = { handler = "spell_stat_biokin_armor_skin_base_casting_time_effect_biokin_armor_skin", fallback = 0 },
+    caster_when = "spell_cast_biokin_bio_exodii_cyberframe_1b_bio_exodii_cyberframe_1a",
+    impact_handler = "spell_impact_biokin_armor_skin_biokin_hardened_skin_initiate",
 }
 
 ccb.content.define_spell {
@@ -397,11 +397,11 @@ ccb.content.define_spell {
     final_energy_cost = 1800,
     energy_increment = -165,
     difficulty = 4,
-    max_level = { handler = "w16b_sp_stat_mindovermatter_25c4b941fcc5", fallback = 0 },
+    max_level = { handler = "spell_stat_biokin_max_level", fallback = 0 },
     base_casting_time = 100,
     final_casting_time = 35,
     casting_time_increment = -5.5,
-    impact_handler = "w16b_sp_imp_mindovermatter_c7a100794fc5",
+    impact_handler = "spell_impact_biokin_adrenaline_biokin_adrenaline_trigger",
 }
 
 ccb.content.define_spell {
@@ -416,13 +416,13 @@ ccb.content.define_spell {
     teachable = false,
     flags = { "PSIONIC", "SILENT", "NO_HANDS", "NO_LEGS", "RANDOM_DURATION", "NO_EXPLOSION_SFX" },
     valid_targets = { "self" },
-    min_duration = { handler = "w16b_sp_stat_mindovermatter_813a4ab997a0", fallback = 0 },
-    max_duration = { handler = "w16b_sp_stat_mindovermatter_0f4e1e6d9d85", fallback = 0 },
-    base_energy_cost = { handler = "w16b_sp_stat_mindovermatter_911de75eec29", fallback = 0 },
+    min_duration = { handler = "spell_stat_biokin_climate_control_min_duration", fallback = 0 },
+    max_duration = { handler = "spell_stat_biokin_climate_control_max_duration", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_biokin_climate_control_base_energy_cost_effect_biokin", fallback = 0 },
     difficulty = 4,
-    max_level = { handler = "w16b_sp_stat_mindovermatter_25c4b941fcc5", fallback = 0 },
-    base_casting_time = { handler = "w16b_sp_stat_mindovermatter_0b1e8813092f", fallback = 0 },
-    impact_handler = "w16b_sp_imp_mindovermatter_1168d6320e6d",
+    max_level = { handler = "spell_stat_biokin_max_level", fallback = 0 },
+    base_casting_time = { handler = "spell_stat_biokin_climate_control_base_casting_time_effect_biokin", fallback = 0 },
+    impact_handler = "spell_impact_biokin_climate_control_biokin_climate_control_initiate",
 }
 
 ccb.content.define_spell {
@@ -439,14 +439,14 @@ ccb.content.define_spell {
     flags = { "PSIONIC", "SILENT", "NO_HANDS", "NO_LEGS", "NO_EXPLOSION_SFX", "RANDOM_DURATION" },
     valid_targets = { "self" },
     min_damage = 1,
-    min_duration = { handler = "w16b_sp_stat_mindovermatter_93762a80e124", fallback = 0 },
-    max_duration = { handler = "w16b_sp_stat_mindovermatter_b9d4244fba48", fallback = 0 },
-    base_energy_cost = { handler = "w16b_sp_stat_mindovermatter_8c0cca8b8b7c", fallback = 0 },
+    min_duration = { handler = "spell_stat_biokin_enhance_mobility_min_duration", fallback = 0 },
+    max_duration = { handler = "spell_stat_biokin_enhance_mobility_max_duration", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_biokin_enhance_mobility_base_energy_cost_effect_biokin", fallback = 0 },
     difficulty = 5,
-    max_level = { handler = "w16b_sp_stat_mindovermatter_25c4b941fcc5", fallback = 0 },
-    base_casting_time = { handler = "w16b_sp_stat_mindovermatter_22e6fbee47ee", fallback = 0 },
-    caster_when = "w16b_sp_cast_mindovermatter_2033b726001c",
-    impact_handler = "w16b_sp_imp_mindovermatter_0305f477d552",
+    max_level = { handler = "spell_stat_biokin_max_level", fallback = 0 },
+    base_casting_time = { handler = "spell_stat_biokin_enhance_mobility_base_casting_time_effect_biokin", fallback = 0 },
+    caster_when = "spell_cast_biokin_bio_exodii_cyberframe_1b_bio_exodii_cyberframe_1a",
+    impact_handler = "spell_impact_biokin_enhance_mobility_biokin_enhance_mobility_initiate",
 }
 
 ccb.content.define_spell {
@@ -462,14 +462,14 @@ ccb.content.define_spell {
     teachable = false,
     flags = { "PSIONIC", "SILENT", "NO_HANDS", "NO_LEGS", "RANDOM_DURATION", "NO_EXPLOSION_SFX" },
     valid_targets = { "self" },
-    min_duration = { handler = "w16b_sp_stat_mindovermatter_9e803e372c0f", fallback = 0 },
-    max_duration = { handler = "w16b_sp_stat_mindovermatter_0b65df3eeb45", fallback = 0 },
-    base_energy_cost = { handler = "w16b_sp_stat_mindovermatter_669fd6c5359e", fallback = 0 },
+    min_duration = { handler = "spell_stat_biokin_hammerhand_min_duration", fallback = 0 },
+    max_duration = { handler = "spell_stat_biokin_hammerhand_max_duration", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_biokin_hammerhand_base_energy_cost_effect_biokin_hammerhand", fallback = 0 },
     difficulty = 5,
-    max_level = { handler = "w16b_sp_stat_mindovermatter_25c4b941fcc5", fallback = 0 },
-    base_casting_time = { handler = "w16b_sp_stat_mindovermatter_9caef85e0f69", fallback = 0 },
-    caster_when = "w16b_sp_cast_mindovermatter_2033b726001c",
-    impact_handler = "w16b_sp_imp_mindovermatter_e45d861f4dbc",
+    max_level = { handler = "spell_stat_biokin_max_level", fallback = 0 },
+    base_casting_time = { handler = "spell_stat_biokin_hammerhand_base_casting_time_effect_biokin_hammerhand", fallback = 0 },
+    caster_when = "spell_cast_biokin_bio_exodii_cyberframe_1b_bio_exodii_cyberframe_1a",
+    impact_handler = "spell_impact_biokin_hammerhand_biokin_hammerhand_initiate",
 }
 
 ccb.content.define_spell {
@@ -485,12 +485,12 @@ ccb.content.define_spell {
     teachable = false,
     flags = { "PSIONIC", "SILENT", "NO_HANDS", "NO_LEGS", "RANDOM_DURATION", "NO_EXPLOSION_SFX" },
     valid_targets = { "self" },
-    min_duration = { handler = "w16b_sp_stat_mindovermatter_d35ae49463f2", fallback = 0 },
-    max_duration = { handler = "w16b_sp_stat_mindovermatter_62eb7773d409", fallback = 0 },
-    base_energy_cost = { handler = "w16b_sp_stat_mindovermatter_2429b8417015", fallback = 0 },
+    min_duration = { handler = "spell_stat_biokin_reflex_enhance_min_duration", fallback = 0 },
+    max_duration = { handler = "spell_stat_biokin_reflex_enhance_max_duration", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_biokin_reflex_enhance_base_energy_cost_effect_biokin_reflex", fallback = 0 },
     difficulty = 6,
-    max_level = { handler = "w16b_sp_stat_mindovermatter_25c4b941fcc5", fallback = 0 },
-    base_casting_time = { handler = "w16b_sp_stat_mindovermatter_16719f85c7a1", fallback = 0 },
-    caster_when = "w16b_sp_cast_mindovermatter_2033b726001c",
-    impact_handler = "w16b_sp_imp_mindovermatter_724d9637e52e",
+    max_level = { handler = "spell_stat_biokin_max_level", fallback = 0 },
+    base_casting_time = { handler = "spell_stat_biokin_reflex_enhance_base_casting_time_effect_biokin_reflex", fallback = 0 },
+    caster_when = "spell_cast_biokin_bio_exodii_cyberframe_1b_bio_exodii_cyberframe_1a",
+    impact_handler = "spell_impact_biokin_reflex_enhance_biokin_reflex_enhance_initiate",
 }

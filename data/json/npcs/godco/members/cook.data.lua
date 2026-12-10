@@ -8,7 +8,7 @@ ccb.content.define_dialogue_topic {
         when = predicates.any_equal({ "yes", { scope = "speaker", key = "dialogue_godco_godco_notalk_to_u" } }),
         yes = ccb.content.text("Could you be on your way, please?  We don't take kindly to sinners like you."),
         no = {
-            when = predicates.handler("dlg_p_dda_3ae720d7aecb"),
+            when = predicates.handler("dlg_cond_godco_no"),
             yes = ccb.content.text("Could you be on your way, please?  I'm rather busy."),
             no = {
                 when = predicates.any_equal({ "yes", { scope = "interlocutor", key = "general_meeting_u_met_godco_chef" } }),
@@ -39,22 +39,22 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("I wanted to talk."),
             next_topic = "TALK_GODCO_chef_idle_chat",
-            when = predicates.handler("dlg_p_dda_9aeef99033a0"),
+            when = predicates.handler("dlg_cond_godco_chef_godco_chef_idle_chat"),
         },
         {
             text = ccb.content.text("Could I have some food?"),
             next_topic = "TALK_GODCO_chef_get_food",
-            when = predicates.handler("dlg_p_dda_b9e1e88d4a2b"),
+            when = predicates.handler("dlg_cond_godco_chef_godco_chef_get_food"),
         },
         {
             text = ccb.content.text("I heard the joinees could get some food here."),
             next_topic = "TALK_GODCO_chef_get_food_joinee",
-            when = predicates.handler("dlg_p_dda_0a0c74d1dca5"),
+            when = predicates.handler("dlg_cond_godco_chef_godco_chef_get_food_joinee"),
         },
         {
             text = ccb.content.text("Can I do anything for you?"),
             next_topic = "TALK_MISSION_LIST",
-            when = predicates.handler("dlg_p_dda_4cb2c3f2db3c"),
+            when = predicates.handler("dlg_cond_godco_chef_mission_list"),
         },
         {
             text = ccb.content.text("Just saying hello.  Keep safe."),
@@ -82,7 +82,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("What's your story?"),
             next_topic = "TALK_GODCO_chef_past",
-            when = predicates.handler("dlg_p_dda_f98058ef3692"),
+            when = predicates.handler("dlg_cond_godco_no_2"),
         },
         {
             text = ccb.content.text("How are you holding up?"),
@@ -91,17 +91,17 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Is there any way I could join the community?"),
             next_topic = "TALK_GODCO_chef_join",
-            when = predicates.handler("dlg_p_dda_f98058ef3692"),
+            when = predicates.handler("dlg_cond_godco_no_2"),
         },
         {
             text = ccb.content.text("Could you tell me about Katherine?"),
             next_topic = "TALK_GODCO_chef_katherine",
-            when = predicates.handler("dlg_p_dda_1e018699ec48"),
+            when = predicates.handler("dlg_cond_godco_chef_idle_chat"),
         },
         {
             text = ccb.content.text("Could you tell me about Jeremiah?"),
             next_topic = "TALK_GODCO_chef_jeremiah",
-            when = predicates.handler("dlg_p_dda_1e018699ec48"),
+            when = predicates.handler("dlg_cond_godco_chef_idle_chat"),
         },
         {
             text = ccb.content.text("I've changed my mind, forget about it."),
@@ -176,7 +176,7 @@ ccb.content.define_dialogue_topic {
     id = "TALK_GODCO_chef_get_food_joinee",
     line = ccb.content.text("They can, but we're limited on the portions for now.  Hope you enjoy it, and come back tomorrow for another."),
     on_enter = {
-        { actions = { actions.handler("dlg_a_dda_d450420170b3"), actions.add_effect("interlocutor", "u_got_meal", { turns = 43200 }) } },
+        { actions = { actions.handler("dlg_act_godco_chef_get_food_joinee_on_enter"), actions.add_effect("interlocutor", "u_got_meal", { turns = 43200 }) } },
     },
     replies = {
         {

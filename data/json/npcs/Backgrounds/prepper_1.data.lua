@@ -73,10 +73,10 @@ ccb.content.define_dialogue_topic {
         },
         {
             text = ccb.content.text("I could go check out that shelter for you if you like.  Bring back any supplies you left behind?"),
-            when = predicates.handler("w16b_p_dda_72804463a175"),
+            when = predicates.handler("dlg_cond_bgss_prepper_1_lmoe"),
             trial = { kind = "persuade", difficulty = 10, modifiers = { { score = "TRUST", scale = 2 }, { score = "VALUE", scale = 2 }, { score = "ANGER", scale = -6 } } },
-            success = { next_topic = "BGSS_PREPPER_1_SHELTERSUCCESS", actions = { actions.handler("w16b_a_dda_7f8ee2dc5183") } },
-            failure = { next_topic = "BGSS_PREPPER_1_SHELTERFAILURE", actions = { actions.handler("w16b_a_dda_4bccdb13b4fc"), actions.set_actor_value("speaker", "general_BGSS_prepper_1_asked_about_quest", "yes") }, opinion = { trust = -2 } },
+            success = { next_topic = "BGSS_PREPPER_1_SHELTERSUCCESS", actions = { actions.handler("dlg_act_bgss_prepper_1_lmoe_success_prepper_1_make_mission") } },
+            failure = { next_topic = "BGSS_PREPPER_1_SHELTERFAILURE", actions = { actions.handler("dlg_act_bgss_prepper_1_lmoe_failure_bgss_prepper_1_shelterfailure"), actions.set_actor_value("speaker", "general_BGSS_prepper_1_asked_about_quest", "yes") }, opinion = { trust = -2 } },
         },
         {
             text = ccb.content.text("I know this might seem weird but… your shelter wasn't on the way out of town, was it?  A hole in the ground, surrounded by trees?  Full of supplies with a sign out front that says 'I'm gonna shoot you'?"),
@@ -319,7 +319,7 @@ ccb.content.define_dialogue_topic {
     line = {
         choices = {
             {
-            when = predicates.handler("dlg_p_dda_baba7b359c8f"),
+            when = predicates.handler("dlg_cond_bgss_prepper_1_found_lmoe2_be_choices"),
             yes = ccb.content.gendered_line("The door was open?  Was there anyone inside?  Why would you assume I was dead?", { "interlocutor", "speaker" }),
             no = ccb.content.gendered_line("That's pretty presumptive of you, considering it hasn't been that long since shit went down.  What made you assume I was dead?", { "interlocutor", "speaker" }),
         },
@@ -350,7 +350,7 @@ ccb.content.define_dialogue_topic {
     line = {
         choices = {
             {
-            when = predicates.handler("dlg_p_dda_baba7b359c8f"),
+            when = predicates.handler("dlg_cond_bgss_prepper_1_found_lmoe2_be_choices"),
             yes = ccb.content.gendered_line("Well, that's one way to say 'fuck you'!  I know it's been a while since shit went down, but I didn't lock that door and put up that sign for no reason!  How would you feel if I came and stole all the stuff that YOU locked away for safe keeping?!", { "interlocutor" }),
             no = ccb.content.gendered_line("Well, that's one way to say 'fuck you'!  How…  Why…  I was still trying to get back there, surviving and struggling just like you!  How would you feel if I came and stole all YOUR stuff right when you needed it most?!", { "interlocutor" }),
         },
@@ -491,7 +491,7 @@ ccb.content.define_dialogue_topic {
     line = {
         choices = {
             {
-            when = predicates.handler("dlg_p_dda_6e953b181395"),
+            when = predicates.handler("dlg_cond_bgss_prepper_1_found_lmoe_choices"),
             yes = ccb.content.gendered_line("&<npc_name> sighs and pauses for a moment.\n\n\"It's been so long now.  I barely even remember what I was doing.  There was so much confusion and violence in those last days.  My family didn't understand the threat, even though I tried to tell them.  I know what you think I am, but look what's happened!  The dead are walking, the sky is cracking open, and…  well, I can't even talk about it.  Isn't it obvious something bigger is going on?\"", { "interlocutor" }),
             no = ccb.content.text("&<npc_name> sighs and pauses for a moment.\n\n\"Listen…  I know what you think I am, but the threats are real.  The dead are walking, strange hellspawn crawling out of…  well, I can't even talk about it.  Whatever demonic, technological abomination, bio-weapon the communists unleashed on the world is definitely out of their control.  Look around you!  Isn't it obvious something bigger is going on?\""),
         },
@@ -510,7 +510,7 @@ ccb.content.define_dialogue_topic {
     line = {
         choices = {
             {
-            when = predicates.handler("dlg_p_dda_6e953b181395"),
+            when = predicates.handler("dlg_cond_bgss_prepper_1_found_lmoe_choices"),
             yes = ccb.content.gendered_line("I thought I knew at one point.  There were so many signs of manipulation and control.  I thought maybe they were trying to discredit the protests, but when the violence broke out it seemed to be everywhere.  There was footage on the news of people fighting, destroying property, eating animals and… each other in the street.  I thought at some point they were going to sweep in and seize control, but it just never happened.", { "interlocutor" }),
             no = ccb.content.text("It's an invasion.  Or, at least, I think that's what they were trying to do at first.  Sudden bouts of violence, sending agitators to riots, doing false flags with covert and overt agents alike…  When they couldn't get what they wanted, they went full 'scorched earth'.  They decided to destroy everything instead."),
         },
@@ -529,7 +529,7 @@ ccb.content.define_dialogue_topic {
     line = {
         choices = {
             {
-            when = predicates.handler("dlg_p_dda_6e953b181395"),
+            when = predicates.handler("dlg_cond_bgss_prepper_1_found_lmoe_choices"),
             yes = ccb.content.text("The government.  Whoever was left, really.  I don't know…  I'm starting to think that maybe some of those folks were right…  Maybe this is some kind of punishment for humanity.  Maybe some god decided they'd had enough of us.  Or maybe there's no answer.  I can't explain some of the things I've seen."),
             no = ccb.content.gendered_line("You know, the elites.  The ones who have always had control will continue having control, no matter what it costs.  If it means destroying everything to be king of the ashes, they'll do it.  I used to think it was China, for sure, but I'm not so sure anymore.  I figured they would probably be here by now, putting on their crown.  Maybe they're still waiting to make their move…", { "interlocutor" }),
         },

@@ -8,7 +8,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("What's your story?"),
             next_topic = "TALK_GODCO_Katherine_Story",
-            when = predicates.handler("dlg_p_dda_f98058ef3692"),
+            when = predicates.handler("dlg_cond_godco_no_2"),
         },
         {
             text = ccb.content.text("How are things here?"),
@@ -17,37 +17,37 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Can you tell me about Arturo?"),
             next_topic = "TALK_GODCO_Katherine_Arturo",
-            when = predicates.handler("dlg_p_dda_8a1122999849"),
+            when = predicates.handler("dlg_cond_godco_2"),
         },
         {
             text = ccb.content.text("Can you tell me about Corrie?"),
             next_topic = "TALK_GODCO_Katherine_Corrie",
-            when = predicates.handler("dlg_p_dda_8a1122999849"),
+            when = predicates.handler("dlg_cond_godco_2"),
         },
         {
             text = ccb.content.text("Can you tell me about Jane?"),
             next_topic = "TALK_GODCO_Katherine_Jane",
-            when = predicates.handler("dlg_p_dda_8a1122999849"),
+            when = predicates.handler("dlg_cond_godco_2"),
         },
         {
             text = ccb.content.text("Can you tell me about Sonia?"),
             next_topic = "TALK_GODCO_Katherine_Sonia",
-            when = predicates.handler("dlg_p_dda_8a1122999849"),
+            when = predicates.handler("dlg_cond_godco_2"),
         },
         {
             text = ccb.content.text("Can you tell me about Zachary?"),
             next_topic = "TALK_GODCO_Katherine_Zachary",
-            when = predicates.handler("dlg_p_dda_8a1122999849"),
+            when = predicates.handler("dlg_cond_godco_2"),
         },
         {
             text = ccb.content.text("Can you tell me about Simon?"),
             next_topic = "TALK_GODCO_Katherine_Simon",
-            when = predicates.handler("dlg_p_dda_8a1122999849"),
+            when = predicates.handler("dlg_cond_godco_2"),
         },
         {
             text = ccb.content.text("Can you tell me about Jeremiah?"),
             next_topic = "TALK_GODCO_Katherine_Jeremiah",
-            when = predicates.handler("dlg_p_dda_8a1122999849"),
+            when = predicates.handler("dlg_cond_godco_2"),
         },
         {
             text = ccb.content.text("<done_conversation_section>"),
@@ -66,7 +66,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("What's your story?"),
             next_topic = "TALK_GODCO_Katherine_Story",
-            when = predicates.handler("dlg_p_dda_f98058ef3692"),
+            when = predicates.handler("dlg_cond_godco_no_2"),
         },
         {
             text = ccb.content.text("What did you do before <the_cataclysm>?"),
@@ -75,7 +75,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("You don't seem to like the joinees very much.  Why is that?"),
             next_topic = "TALK_GODCO_Katherine_Joinee_Opinion",
-            when = predicates.handler("dlg_p_dda_f98058ef3692"),
+            when = predicates.handler("dlg_cond_godco_no_2"),
         },
         {
             text = ccb.content.text("Do you know where I could find some work?"),
@@ -94,7 +94,7 @@ ccb.content.define_dialogue_topic {
         when = predicates.any_equal({ "yes", { scope = "speaker", key = "dialogue_godco_godco_notalk_to_u" } }),
         yes = ccb.content.gendered_line("Oh well, yet another sinner.  Don't talk to me.", { "speaker" }),
         no = {
-            when = predicates.handler("dlg_p_dda_3ae720d7aecb"),
+            when = predicates.handler("dlg_cond_godco_no"),
             yes = ccb.content.text("Please go away, I'm not in the mood to talk right now."),
             no = {
                 when = predicates.any_equal({ "yes", { scope = "interlocutor", key = "general_meeting_u_met_godco_katherine" } }),
@@ -112,7 +112,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Hi, Katherine.  How's it going?"),
             next_topic = "TALK_GODCO_Katherine_2a",
-            when = predicates.handler("dlg_p_dda_de17284a0857"),
+            when = predicates.handler("dlg_cond_godco_katherine_1_godco_katherine_2a"),
         },
         {
             text = ccb.content.text("Nice to meet you, Katherine."),
@@ -123,22 +123,22 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("You sure, I've got plenty of time."),
             next_topic = "TALK_GODCO_Katherine_Angry",
-            when = predicates.handler("dlg_p_dda_a5ec6d0947e2"),
+            when = predicates.handler("dlg_cond_godco_godco_katherine_angry"),
         },
         {
             text = ccb.content.text("<end_talking_leave>"),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_b39f59d33e4f"),
+            when = predicates.handler("dlg_cond_godco_3"),
         },
         {
             text = ccb.content.text("Okay, I'll see you later."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_a5ec6d0947e2"),
+            when = predicates.handler("dlg_cond_godco_godco_katherine_angry"),
         },
         {
             text = ccb.content.text("Alright, fuck you then."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_5ebd062782a3"),
+            when = predicates.handler("dlg_cond_godco"),
         },
     },
 }
@@ -362,7 +362,7 @@ ccb.content.define_dialogue_topic {
     id = "TALK_GODCO_Katherine_Angry_Pressed",
     line = ccb.content.text("&Katherine scowls with anger at you.  \"This is the exact <freaking> reason I don't want to talk to you, now go away!\""),
     on_enter = {
-        { actions = { actions.handler("dlg_a_dda_f8bf9c2ba3b5") } },
+        { actions = { actions.handler("dlg_act_godco_katherine_angry_pressed_on_enter") } },
     },
     replies = {
         {

@@ -9,7 +9,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("What's with those clusters of weird plants I've seen around?"),
             next_topic = "TALK_EXODII_MERCHANT_alien_flora",
-            when = predicates.handler("dlg_p_mindovermatter_62abf232ddd6"),
+            when = predicates.handler("dlg_cond_exodii_merchant_talk_exodii_merchant_alien_flora"),
         },
     },
 }
@@ -105,12 +105,12 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("[Premonition] *Check for anything amiss*"),
             next_topic = "TALK_EXODII_MERCHANT_danger_sense",
-            when = predicates.handler("dlg_p_mindovermatter_222d75bf80b0"),
+            when = predicates.handler("dlg_cond_shared_6"),
         },
         {
             text = ccb.content.text("[Sense Hostility] *Determine if <npc_name> is a threat*"),
             next_topic = "TALK_EXODII_MERCHANT_sense_hostility",
-            when = predicates.handler("dlg_p_mindovermatter_5b3ce0810487"),
+            when = predicates.handler("dlg_cond_shared_7"),
         },
     },
 }
@@ -134,7 +134,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("[Telepathy] *Read <npc_name>'s mind*"),
             next_topic = "TALK_EXODII_MERCHANT_scan",
-            when = predicates.handler("dlg_p_mindovermatter_c24efe0eb6fd"),
+            when = predicates.handler("dlg_cond_exodii_merchant_new_exodii_merchant_scan"),
         },
     },
 }
@@ -150,7 +150,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("[Telepathy] *Go deeper*."),
             next_topic = "TALK_EXODII_MERCHANT_deep_scan",
-            when = predicates.handler("dlg_p_mindovermatter_ed589545a0d1"),
+            when = predicates.handler("dlg_cond_exodii_merchant_scan_exodii_merchant_deep_scan"),
         },
     },
 }
@@ -162,7 +162,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("*Withdraw from Rubik's mind*."),
             next_topic = "TALK_EXODII_MERCHANT_Post_Scan",
-            actions = { actions.handler("dlg_a_mindovermatter_df936e254f08") },
+            actions = { actions.handler("dlg_act_exodii_merchant_deep_scan_achievement_mom_read_rubiks_mind") },
         },
     },
 }

@@ -260,7 +260,7 @@ ccb.content.define_monster {
     },
     pathing = { avoid_traps = true, avoid_sharp = true },
     attacks = {
-        { id = "grab", when = "w16b_mon_when_xedra_evolved_86ee7d016ae2" },
+        { id = "grab", when = "mon_when_xe_troll_attacks_grab_effect_disarmed_body_part" },
         {
             kind = "melee",
             id = "troll_weapon_club",
@@ -278,8 +278,8 @@ ccb.content.define_monster {
             npc_hit = "%1$s hits <npcname>'s %2$s with an enormous club!",
             npc_miss = "%1$s tries to hit <npcname>, but they dodge!",
             npc_no_damage = "%1$s hits <npcname>'s %2$s without penetrating their armor.",
-            when = "w16b_mon_when_xedra_evolved_e2df8222962f",
-            on_hit = "w16b_mon_hit_xedra_evolved_2524c4537484",
+            when = "mon_when_xe_troll_attacks_troll_weapon_club_is_disarmed",
+            on_hit = "mon_hit_xe_troll_attacks_troll_weapon_club_xe_troll_hits_you_with_giant",
         },
         {
             kind = "melee",
@@ -299,7 +299,7 @@ ccb.content.define_monster {
             npc_hit = "%1$s takes a powerful swing at <npcname>!",
             npc_miss = "%s takes a powerful swing at <npcname>, who dodges it!",
             npc_no_damage = "%s takes a swing at <npcname>, but they appear unharmed.",
-            when = "w16b_mon_when_xedra_evolved_e2df8222962f",
+            when = "mon_when_xe_troll_attacks_troll_weapon_club_is_disarmed",
         },
         {
             kind = "melee",
@@ -319,7 +319,7 @@ ccb.content.define_monster {
             npc_hit = "%1$s takes a powerful swing at <npcname>!",
             npc_miss = "%s takes a powerful swing at <npcname>, who dodges it!",
             npc_no_damage = "%s takes a swing at <npcname>, but they appear unharmed.",
-            when = "w16b_mon_when_xedra_evolved_d4cd0bcead05",
+            when = "mon_when_xe_troll_attacks_troll_smash_without_weapon_is_disarmed",
         },
         { reference = "EAT_FOOD", cooldown = 120 },
     },
@@ -352,7 +352,7 @@ ccb.content.define_monster {
         xe_cold_iron_stab_damage = 0,
     },
     attacks = {
-        { id = "grab", when = "w16b_mon_when_xedra_evolved_86ee7d016ae2" },
+        { id = "grab", when = "mon_when_xe_troll_attacks_grab_effect_disarmed_body_part" },
         {
             kind = "melee",
             id = "troll_weapon_warhammer",
@@ -369,8 +369,8 @@ ccb.content.define_monster {
             npc_hit = "%1$s hits <npcname>'s %2$s with a gigantic hammer!",
             npc_miss = "%1$s tries to hit <npcname>, but they dodge!",
             npc_no_damage = "%1$s hits <npcname>'s %2$s without penetrating their armor.",
-            when = "w16b_mon_when_xedra_evolved_e2df8222962f",
-            on_hit = "w16b_mon_hit_xedra_evolved_2524c4537484",
+            when = "mon_when_xe_troll_attacks_troll_weapon_club_is_disarmed",
+            on_hit = "mon_hit_xe_troll_attacks_troll_weapon_club_xe_troll_hits_you_with_giant",
         },
         {
             kind = "melee",
@@ -390,7 +390,7 @@ ccb.content.define_monster {
             npc_hit = "%1$s takes a powerful swing at <npcname>!",
             npc_miss = "%s takes a powerful swing at <npcname>, who dodges it!",
             npc_no_damage = "%s takes a swing at <npcname>, but they appear unharmed.",
-            when = "w16b_mon_when_xedra_evolved_e2df8222962f",
+            when = "mon_when_xe_troll_attacks_troll_weapon_club_is_disarmed",
         },
         {
             kind = "melee",
@@ -410,7 +410,7 @@ ccb.content.define_monster {
             npc_hit = "%1$s takes a powerful swing at <npcname>!",
             npc_miss = "%s takes a powerful swing at <npcname>, who dodges it!",
             npc_no_damage = "%s takes a swing at <npcname>, but they appear unharmed.",
-            when = "w16b_mon_when_xedra_evolved_d4cd0bcead05",
+            when = "mon_when_xe_troll_attacks_troll_smash_without_weapon_is_disarmed",
         },
         { reference = "EAT_FOOD", cooldown = 120 },
     },
@@ -492,7 +492,7 @@ ccb.content.define_monster {
             cooldown = 20,
             spell = { id = "punishing_summer_heat_monster" },
             casting_message = "%1$s gestures and there is a brief burst of light.",
-            when = "w16b_mon_when_xedra_evolved_6dbf109294e6",
+            when = "mon_when_march_lord_summer_attacks_xe_punishing_summer_heat",
         },
         {
             kind = "spell",
@@ -500,7 +500,7 @@ ccb.content.define_monster {
             cooldown = 50,
             spell = { id = "fire_in_the_blood_monster", min_level = 0 },
             casting_message = "%1$s gestures and heat-haze shimmers around them for a moment.",
-            when = "w16b_mon_when_xedra_evolved_d9e93a3f55a3",
+            when = "mon_when_march_lord_summer_attacks_xe_fire_in_the_blood_monster_effect",
         },
     },
     death = { drops = "changeling_lord_summer_death_drops" },
@@ -1216,7 +1216,7 @@ ccb.content.define_monster {
             cooldown = 1,
             spell = { id = "mon_xe_strange_brownie_open_conversation" },
             casting_message = "%1$s looks at you in shock.",
-            when = "w16b_mon_when_xedra_evolved_faca5845ba63",
+            when = "mon_when_xe_strange_event_brownie_attacks_xe_strange_brownie_open",
         },
     },
     inheritance = {

@@ -18,7 +18,7 @@ ccb.runtime.handler("progression_enchantment_inline_ench_effect_clair_better_sen
 end)
 
 ccb.runtime.handler("progression_enchantment_active_inline_ench_effect_clair_better_senses_0", function(ctx)
-    return not ((ctx.character_inputs.effects["hallu"] or ctx.character_inputs.effects["datura"] or ctx.character_inputs.effects["taint"] or ctx.character_inputs.effects["hallucination_attacks"] or ctx.character_inputs.effects["visuals"] or ctx.character_inputs.effects["fearparalyze"]))
+    return not (ctx.character_inputs.effects["hallu"] or ctx.character_inputs.effects["datura"] or ctx.character_inputs.effects["taint"] or ctx.character_inputs.effects["hallucination_attacks"] or ctx.character_inputs.effects["visuals"] or ctx.character_inputs.effects["fearparalyze"])
 end)
 
 content.add(content.Enchantment {

@@ -422,13 +422,13 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("[5 merch] Five merch for someone sounds fair to me."),
             next_topic = "TALK_FREE_MERCHANTS_MERCHANT_BorisCleanup1",
             when = predicates.has_inventory("speaker", "FMCNote", 5),
-            actions = { actions.handler("dlg_a_dda_1771a2e9be11"), actions.set_actor_value("interlocutor", "mission_Boris_mission_1_cleanup_asked", "yes"), actions.handler("dlg_a_dda_0a12ed09c118") },
+            actions = { actions.handler("dlg_act_shared_on_enter_free_merchants_merchant_boriscleanup1"), actions.set_actor_value("interlocutor", "mission_Boris_mission_1_cleanup_asked", "yes"), actions.handler("dlg_act_free_merchants_merchant_boriscleanup_free_merchants_merchant") },
         },
         {
             text = ccb.content.text("[10 merch] How about ten merch to do it?"),
             next_topic = "TALK_FREE_MERCHANTS_MERCHANT_BorisCleanup2",
             when = predicates.has_inventory("speaker", "FMCNote", 10),
-            actions = { actions.handler("dlg_a_dda_b041becec6c3"), actions.set_actor_value("interlocutor", "mission_Boris_mission_1_cleanup_asked", "yes"), actions.handler("dlg_a_dda_73da091850f1") },
+            actions = { actions.handler("dlg_act_free_merchants_merchant_boriscleanup_free_merchants_merchant_3"), actions.set_actor_value("interlocutor", "mission_Boris_mission_1_cleanup_asked", "yes"), actions.handler("dlg_act_free_merchants_merchant_boriscleanup_free_merchants_merchant_2") },
         },
         {
             text = ccb.content.text("Thanks for the advice.  Maybe I'll come back with some more merch."),

@@ -41,7 +41,7 @@ end)
 
 ccb.runtime.handler("inline_enchantment_not_can_drop_weapon", function(ctx)
     local inputs = ctx.character_inputs
-    return not ((inputs.armed and not inputs.wielded_flags.NO_UNWIELD))
+    return not (inputs.armed and not inputs.wielded_flags.NO_UNWIELD)
 end)
 
 ccb.runtime.handler("inline_enchantment_move_mode_run", function(ctx)

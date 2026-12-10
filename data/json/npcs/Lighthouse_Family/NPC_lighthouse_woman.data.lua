@@ -29,7 +29,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("We're here."),
             next_topic = "TALK_lighthouse_woman_safe",
-            when = predicates.handler("dlg_p_dda_f7417ddd0af4"),
+            when = predicates.handler("dlg_cond_lighthouse"),
             actions = { "mission_success", "clear_mission", "stop_following", actions.set_first_topic("TALK_lighthouse_woman_safe"), actions.set_actor_value("speaker", "flag_safe_lighthouse_woman", "yes") },
         },
         {

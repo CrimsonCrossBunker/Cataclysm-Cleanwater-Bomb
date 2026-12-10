@@ -42,12 +42,12 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Give me that now, and I'll go in peace."),
             next_topic = "NC_ROBOFAC_SCIENTIST_CHOP_SHOP_EXODII_2",
-            actions = { actions.handler("dlg_a_dda_26eafe050b55"), actions.set_actor_value("speaker", "dialogue_got_exodii_chop_shop_head", "yes") },
+            actions = { actions.handler("dlg_act_nc_robofac_scientist_chop_shop_exodii_1_nc_robofac_scientist"), actions.set_actor_value("speaker", "dialogue_got_exodii_chop_shop_head", "yes") },
         },
         {
             text = ccb.content.text("[Move to attack]"),
             next_topic = "TALK_DONE",
-            actions = { "hostile", actions.handler("dlg_a_dda_243d28d9cb71") },
+            actions = { "hostile", actions.handler("dlg_act_nc_robofac_scientist_chop_shop_exodii_1") },
         },
     },
 }
@@ -63,7 +63,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("[Move to attack]"),
             next_topic = "TALK_DONE",
-            actions = { "hostile", actions.handler("dlg_a_dda_685ad03514ae") },
+            actions = { "hostile", actions.handler("dlg_act_nc_robofac_scientist_chop_shop_exodii_2") },
         },
     },
 }
@@ -79,7 +79,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("[Move to attack]"),
             next_topic = "TALK_DONE",
-            actions = { "hostile", actions.handler("dlg_a_dda_638146741a89") },
+            actions = { "hostile", actions.handler("dlg_act_nc_robofac_scientist_chop_shop_kill_orders_1") },
         },
     },
 }
@@ -95,7 +95,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("[Move to attack]"),
             next_topic = "TALK_DONE",
-            actions = { "hostile", actions.handler("dlg_a_dda_fcae718a6085") },
+            actions = { "hostile", actions.handler("dlg_act_nc_robofac_scientist_chop_shop_kill_orders_2") },
         },
     },
 }
@@ -108,7 +108,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("I'm here for the alien - the robot you abducted.  Where is it?"),
             next_topic = "NC_ROBOFAC_SCIENTIST_CHOP_SHOP_EXODII_1",
             when = predicates.all({ predicates.has_mission("EXODII_MISSION_CHOP_SHOP"), predicates.negate(predicates.any_equal({ "yes", { scope = "speaker", key = "dialogue_got_exodii_chop_shop_head" } })) }),
-            actions = { actions.handler("w16b_a_dda_a31f883c77dc") },
+            actions = { actions.handler("dlg_act_nc_robofac_scientist_chop_shop_timer_robofac_chop_shop_reported") },
         },
         {
             text = ccb.content.text("Your program has been shut down by the Hub 01 IRB.  Anything to say for yourself?"),
@@ -122,12 +122,12 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("[Move to attack]"),
             next_topic = "TALK_DONE",
-            actions = { "hostile", actions.handler("w16b_a_dda_26bbdddd7140") },
+            actions = { "hostile", actions.handler("dlg_act_nc_robofac_scientist_chop_shop_timer_robofac_chop_shop") },
         },
         {
             text = ccb.content.text("I don't want any trouble.  I'm leaving."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_dda_55aff17d03e3") },
+            actions = { actions.handler("dlg_act_nc_robofac_scientist_chop_shop_timer_robofac_chop_shop_hates_you") },
         },
     },
 }
@@ -140,7 +140,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("I'm here for the alien - the robot you abducted.  Where is it?"),
             next_topic = "NC_ROBOFAC_SCIENTIST_CHOP_SHOP_EXODII_1",
             when = predicates.all({ predicates.has_mission("EXODII_MISSION_CHOP_SHOP"), predicates.negate(predicates.any_equal({ "yes", { scope = "speaker", key = "dialogue_got_exodii_chop_shop_head" } })) }),
-            actions = { actions.handler("w16b_a_dda_a31f883c77dc") },
+            actions = { actions.handler("dlg_act_nc_robofac_scientist_chop_shop_timer_robofac_chop_shop_reported") },
         },
         {
             text = ccb.content.text("The intercom sent me.  Your program has been shut down by the IRB.  Anything to say for yourself?"),
@@ -150,12 +150,12 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("[Move to attack]"),
             next_topic = "TALK_DONE",
-            actions = { "hostile", actions.handler("w16b_a_dda_7ba43a77c10e") },
+            actions = { "hostile", actions.handler("dlg_act_nc_robofac_scientist_chop_shop_questions_timer_robofac_chop") },
         },
         {
             text = ccb.content.text("I don't want any trouble.  I'm leaving."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_dda_55aff17d03e3") },
+            actions = { actions.handler("dlg_act_nc_robofac_scientist_chop_shop_timer_robofac_chop_shop_hates_you") },
         },
     },
 }

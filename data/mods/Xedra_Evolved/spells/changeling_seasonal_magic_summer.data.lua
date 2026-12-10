@@ -193,13 +193,13 @@ ccb.content.define_spell {
     teachable = false,
     flags = { "VERBAL", "RANDOM_DURATION", "NO_LEGS" },
     valid_targets = { "self" },
-    min_duration = { handler = "w16b_sp_stat_xedra_evolved_2dbfc47dae9c", fallback = 0 },
-    max_duration = { handler = "w16b_sp_stat_xedra_evolved_eb6344bad394", fallback = 0 },
-    base_energy_cost = { handler = "w16b_sp_stat_xedra_evolved_851113ff483d", fallback = 0 },
+    min_duration = { handler = "spell_stat_changeling_summer_create_thunderstorm_spell_min_duration", fallback = 0 },
+    max_duration = { handler = "spell_stat_changeling_summer_create_thunderstorm_spell_max_duration", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_changeling_summer_create_thunderstorm_spell_base_energy_cost", fallback = 0 },
     difficulty = 7,
     max_level = 1,
-    base_casting_time = { handler = "w16b_sp_stat_xedra_evolved_7c98fb1d682a", fallback = 0 },
-    impact_handler = "w16b_sp_imp_xedra_evolved_594eb6ea5cc4",
+    base_casting_time = { handler = "spell_stat_changeling_summer_create_thunderstorm_spell_base_casting_time", fallback = 0 },
+    impact_handler = "spell_impact_changeling_summer_create_thunderstorm_spell_changeling",
 }
 
 ccb.content.define_spell {
@@ -217,11 +217,11 @@ ccb.content.define_spell {
     valid_targets = { "hostile" },
     min_range = 3,
     max_range = 3,
-    base_energy_cost = { handler = "w16b_sp_stat_xedra_evolved_1b990761fe8d", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_changeling_summer_ring_of_flames_spell_base_energy_cost", fallback = 0 },
     difficulty = 8,
     max_level = 1,
     base_casting_time = 50,
-    impact_handler = "w16b_sp_imp_xedra_evolved_b227bd14d612",
+    impact_handler = "spell_impact_changeling_summer_ring_of_flames_spell_changeling_summer",
 }
 
 ccb.content.define_spell {
@@ -238,14 +238,14 @@ ccb.content.define_spell {
     teachable = false,
     flags = { "NO_HANDS", "RANDOM_DURATION", "NO_LEGS" },
     valid_targets = { "self" },
-    min_duration = { handler = "w16b_sp_stat_xedra_evolved_47de0db99828", fallback = 0 },
-    max_duration = { handler = "w16b_sp_stat_xedra_evolved_1f63e26bc2b2", fallback = 0 },
-    base_energy_cost = { handler = "w16b_sp_stat_xedra_evolved_3d991f01fe84", fallback = 0 },
+    min_duration = { handler = "spell_stat_changeling_summer_combat_prowess_powerful_buff_spell_min", fallback = 0 },
+    max_duration = { handler = "spell_stat_changeling_summer_combat_prowess_powerful_buff_spell_max", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_changeling_summer_combat_prowess_powerful_buff_spell_base", fallback = 0 },
     difficulty = 9,
     max_level = 1,
     base_casting_time = 75,
-    caster_when = "w16b_sp_cast_xedra_evolved_70838356a4cd",
-    impact_handler = "w16b_sp_imp_xedra_evolved_f7d5c1e1d6cd",
+    caster_when = "spell_cast_changeling_summer_combat_prowess_powerful_buff_spell_effect",
+    impact_handler = "spell_impact_changeling_summer_combat_prowess_powerful_buff_spell",
 }
 
 ccb.content.define_spell {
@@ -261,13 +261,13 @@ ccb.content.define_spell {
     teachable = false,
     flags = { "VERBAL", "RANDOM_DURATION", "NO_LEGS" },
     valid_targets = { "self" },
-    min_duration = { handler = "w16b_sp_stat_xedra_evolved_1008bfb61065", fallback = 0 },
-    max_duration = { handler = "w16b_sp_stat_xedra_evolved_1d5e638a15e7", fallback = 0 },
-    base_energy_cost = { handler = "w16b_sp_stat_xedra_evolved_ee9b6bac1d49", fallback = 0 },
+    min_duration = { handler = "spell_stat_changeling_summer_powerful_sunlight_spell_min_duration", fallback = 0 },
+    max_duration = { handler = "spell_stat_changeling_summer_powerful_sunlight_spell_max_duration", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_changeling_summer_powerful_sunlight_spell_base_energy_cost", fallback = 0 },
     difficulty = 10,
     max_level = 1,
     base_casting_time = 50,
-    impact_handler = "w16b_sp_imp_xedra_evolved_f3593668a126",
+    impact_handler = "spell_impact_changeling_summer_powerful_sunlight_spell_changeling",
 }
 
 ccb.content.define_spell {
@@ -285,7 +285,7 @@ ccb.content.define_spell {
     min_aoe = 45,
     max_aoe = 45,
     max_level = 1,
-    impact_handler = "w16b_sp_imp_xedra_evolved_66fefa940647",
+    impact_handler = "spell_impact_changeling_summer_powerful_sunlight_spell_aura_effects",
 }
 
 -- NO_I18N
@@ -473,13 +473,13 @@ ccb.content.define_spell {
     teachable = false,
     flags = { "SOMATIC", "RANDOM_DURATION", "NO_LEGS" },
     valid_targets = { "self" },
-    min_duration = { handler = "w16b_sp_stat_xedra_evolved_9c75ea804734", fallback = 0 },
-    max_duration = { handler = "w16b_sp_stat_xedra_evolved_6d66fbd980a0", fallback = 0 },
-    base_energy_cost = { handler = "w16b_sp_stat_xedra_evolved_6b013178b6ac", fallback = 0 },
+    min_duration = { handler = "spell_stat_changeling_summer_light_spell_min_duration_global_what_is", fallback = 0 },
+    max_duration = { handler = "spell_stat_changeling_summer_light_spell_max_duration_global_what_is", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_changeling_summer_light_spell_base_energy_cost_effect", fallback = 0 },
     difficulty = 1,
     max_level = 1,
     base_casting_time = 50,
-    impact_handler = "w16b_sp_imp_xedra_evolved_cfce310e1c29",
+    impact_handler = "spell_impact_changeling_summer_light_spell_changeling_summer_light",
 }
 
 ccb.content.define_spell {
@@ -494,11 +494,11 @@ ccb.content.define_spell {
     teachable = false,
     flags = { "SOMATIC", "NO_LEGS" },
     valid_targets = { "self" },
-    base_energy_cost = { handler = "w16b_sp_stat_xedra_evolved_e47270fa528f", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_changeling_summer_light_fire_spell_base_energy_cost", fallback = 0 },
     difficulty = 1,
     max_level = 1,
     base_casting_time = 50,
-    impact_handler = "w16b_sp_imp_xedra_evolved_d030dd9fd114",
+    impact_handler = "spell_impact_changeling_summer_light_fire_spell_changeling_summer_light",
 }
 
 ccb.content.define_spell {
@@ -513,13 +513,13 @@ ccb.content.define_spell {
     teachable = false,
     flags = { "VERBAL", "RANDOM_DURATION", "NO_LEGS" },
     valid_targets = { "self", "ally" },
-    min_duration = { handler = "w16b_sp_stat_xedra_evolved_6f9b0311050f", fallback = 0 },
-    max_duration = { handler = "w16b_sp_stat_xedra_evolved_4e7d4e5d2076", fallback = 0 },
-    base_energy_cost = { handler = "w16b_sp_stat_xedra_evolved_ae25104a188c", fallback = 0 },
+    min_duration = { handler = "spell_stat_changeling_summer_sun_glasses_spell_min_duration", fallback = 0 },
+    max_duration = { handler = "spell_stat_changeling_summer_sun_glasses_spell_max_duration", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_changeling_summer_sun_glasses_spell_base_energy_cost", fallback = 0 },
     difficulty = 2,
     max_level = 1,
     base_casting_time = 100,
-    impact_handler = "w16b_sp_imp_xedra_evolved_12d6c984e8e2",
+    impact_handler = "spell_impact_changeling_summer_sun_glasses_spell_changeling_summer_sun",
 }
 
 ccb.content.define_spell {
@@ -537,14 +537,14 @@ ccb.content.define_spell {
     valid_targets = { "hostile", "ally" },
     min_range = 1,
     max_range = 1,
-    min_duration = { handler = "w16b_sp_stat_xedra_evolved_ede27e06372d", fallback = 0 },
-    max_duration = { handler = "w16b_sp_stat_xedra_evolved_422d85409f6d", fallback = 0 },
-    base_energy_cost = { handler = "w16b_sp_stat_xedra_evolved_181ac64db5e5", fallback = 0 },
+    min_duration = { handler = "spell_stat_changeling_summer_absorb_strength_spell_min_duration", fallback = 0 },
+    max_duration = { handler = "spell_stat_changeling_summer_absorb_strength_spell_max_duration", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_changeling_summer_absorb_strength_spell_base_energy_cost", fallback = 0 },
     difficulty = 4,
     max_level = 1,
     base_casting_time = 75,
-    caster_when = "w16b_sp_cast_xedra_evolved_670fb0b40e8e",
-    impact_handler = "w16b_sp_imp_xedra_evolved_0a2236ba8e44",
+    caster_when = "spell_cast_changeling_summer_absorb_strength_spell",
+    impact_handler = "spell_impact_changeling_summer_absorb_strength_spell_changeling_summer",
 }
 
 ccb.content.define_spell {
@@ -559,9 +559,9 @@ ccb.content.define_spell {
     teachable = false,
     flags = { "SOMATIC", "VERBAL", "NO_LEGS" },
     valid_targets = { "self" },
-    base_energy_cost = { handler = "w16b_sp_stat_xedra_evolved_5bf9ce959028", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_changeling_summer_run_for_long_periods_spell_base_energy_cost", fallback = 0 },
     difficulty = 5,
     max_level = 1,
     base_casting_time = 100,
-    impact_handler = "w16b_sp_imp_xedra_evolved_afff9adfa438",
+    impact_handler = "spell_impact_changeling_summer_run_for_long_periods_spell",
 }

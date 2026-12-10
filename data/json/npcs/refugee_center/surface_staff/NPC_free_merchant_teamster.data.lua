@@ -71,19 +71,19 @@ ccb.content.define_dialogue_topic {
 ccb.content.define_dialogue_topic {
     id = "TALK_FREE_MERCHANT_TEAMSTER_DIRECTIONS",
     line = {
-        when = predicates.handler("dlg_p_dda_93de4f1e1331"),
+        when = predicates.handler("dlg_cond_shared_line_npc_randomize_dialogue_direction"),
         yes = ccb.content.text("No, sorry.  Nothin' much worth notin' out there these days, just the odd scattered survivor and they usually don't want random visitors."),
         no = {
-            when = predicates.handler("dlg_p_dda_2fad9a32b6ea"),
+            when = predicates.handler("dlg_cond_shared_no_npc_randomize_dialogue_direction"),
             yes = ccb.content.text("Matter of fact, yeah.  Ran into a bunch of farmers.  They don't want much to do with our caravans, but someone like you they might be OK with."),
             no = {
-                when = predicates.handler("dlg_p_dda_ffef735f5e6b"),
+                when = predicates.handler("dlg_cond_shared_no_npc_randomize_dialogue_direction_3"),
                 yes = ccb.content.gendered_line("There's been rumors.  Folks talkin' about some kind of secret lab, out in the wilds, with survivors in it.  I haven't seen it myself, mind you.", { "interlocutor" }),
                 no = {
-                    when = predicates.handler("dlg_p_dda_c854bbaab2c0"),
+                    when = predicates.handler("dlg_cond_shared_no_npc_randomize_dialogue_direction_2"),
                     yes = ccb.content.text("Well, a few of my caravans have come back now talkin' about this giant metal castle on top of a rock, in the middle of nowhere.  They ain't been crazy enough to check it out, but you could if you want."),
                     no = {
-                        when = predicates.handler("dlg_p_dda_aea23a04550e"),
+                        when = predicates.handler("dlg_cond_free_merchant_teamster_directions_no_npc_randomize_dialogue"),
                         yes = ccb.content.text("A few of my people have come back now talkin' about some yuppie trying to start a bank that uses bullets for money.  Silly idea but the lad lives on a homestead with a woman who wouldn't let my guys leave without a full belly."),
                         no = ccb.content.text("ERROR: out of bounds on randomize_directions."),
                     },
@@ -95,28 +95,28 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("How do I get to that farm?"),
             next_topic = "TALK_FREE_MERCHANT_TEAMSTER_DIRECTIONS_2",
-            when = predicates.handler("dlg_p_dda_a1b66fb7c4f1"),
+            when = predicates.handler("dlg_cond_free_merchant_teamster_directions_npc_randomize_dialogue_3"),
             actions = { actions.assign_mission("directions_isherwood") },
             switch = true,
         },
         {
             text = ccb.content.text("How do I get to that lab?"),
             next_topic = "TALK_FREE_MERCHANT_TEAMSTER_DIRECTIONS_2",
-            when = predicates.handler("dlg_p_dda_873376a17718"),
+            when = predicates.handler("dlg_cond_free_merchant_teamster_directions_npc_randomize_dialogue_2"),
             actions = { actions.assign_mission("directions_hub01") },
             switch = true,
         },
         {
             text = ccb.content.text("How do I get to that castle?"),
             next_topic = "TALK_FREE_MERCHANT_TEAMSTER_DIRECTIONS_2",
-            when = predicates.handler("dlg_p_dda_a2718e906bff"),
+            when = predicates.handler("dlg_cond_free_merchant_teamster_directions_npc_randomize_dialogue_4"),
             actions = { actions.assign_mission("directions_exodii") },
             switch = true,
         },
         {
             text = ccb.content.text("Where was that?"),
             next_topic = "TALK_FREE_MERCHANT_TEAMSTER_DIRECTIONS_2",
-            when = predicates.handler("dlg_p_dda_09f33bbde74b"),
+            when = predicates.handler("dlg_cond_free_merchant_teamster_directions_npc_randomize_dialogue"),
             actions = { actions.assign_mission("directions_artisans") },
             switch = true,
         },
@@ -168,7 +168,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("Oh well.  Thanks anyway.  I'll go ask around."),
             next_topic = "TALK_DONE",
             when = predicates.any_equal({ "no", { scope = "interlocutor", key = "exodii_mission_wh_correct" } }),
-            actions = { actions.handler("dlg_a_dda_399f0cdb5f50") },
+            actions = { actions.handler("dlg_act_shared_exodii_mission_wh_chance") },
         },
     },
 }
@@ -209,7 +209,7 @@ ccb.content.define_dialogue_topic {
     id = "TALK_FREE_MERCHANT_TEAMSTER_Boris_Mission_1",
     line = ccb.content.gendered_line("Yeah, I'll help out.  I've pretty much been waiting for someone to ask, the mess is in my way but I've been too busy to organize it myself.  Boris is the one to talk to, you say?  I'll let him know.", { "interlocutor" }),
     on_enter = {
-        { actions = { actions.set_actor_value("interlocutor", "mission_Boris_mission_1_cleanup_asked", "yes"), actions.handler("dlg_a_dda_1771a2e9be11") } },
+        { actions = { actions.set_actor_value("interlocutor", "mission_Boris_mission_1_cleanup_asked", "yes"), actions.handler("dlg_act_shared_on_enter_free_merchants_merchant_boriscleanup1") } },
     },
     replies = {
         {
@@ -377,7 +377,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Glad to help."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("dlg_a_dda_8224d2ff1410"), actions.clear_actor_value("speaker", "general_trade_u_think_suspicious_price"), actions.handler("dlg_a_dda_9d4a5a864597"), actions.transfer_items("godcotrader_accounting_records_dirty") },
+            actions = { actions.handler("dlg_act_free_merchant_teamster_godco_trader_mission_success_freemerch"), actions.clear_actor_value("speaker", "general_trade_u_think_suspicious_price"), actions.handler("dlg_act_free_merchant_on_enter"), actions.transfer_items("godcotrader_accounting_records_dirty") },
         },
     },
 }
@@ -505,8 +505,8 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("So, have your caravans seen anything interesting out there in the wasteland?"),
             next_topic = "TALK_FREE_MERCHANT_TEAMSTER_DIRECTIONS",
-            when = predicates.handler("w16b_p_dda_8fcd96d5462f"),
-            actions = { actions.handler("w16b_a_dda_6f156aa98a67") },
+            when = predicates.handler("dlg_cond_free_merchant_teamster_chat_free_merchant_teamster_directions"),
+            actions = { actions.handler("dlg_act_free_merchant_teamster_chat_npc_randomize_dialogue_direction") },
             switch = true,
         },
         {
@@ -519,22 +519,22 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("I'm looking for a specific, strange building.  I wonder if you've heard anything about it?"),
             next_topic = "TALK_FREE_MERCHANT_TEAMSTER_EXODII_MISSION_WAREHOUSE",
             when = predicates.all({ predicates.has_mission("EXODII_MISSION_WAREHOUSE"), predicates.negate(predicates.any_equal({ "yes", { scope = "interlocutor", key = "asked_about_exodii_warehouse_mission" } })) }),
-            actions = { actions.handler("w16b_a_dda_9812bef589e2") },
+            actions = { actions.handler("dlg_act_shared_exodii_mission_wh_directions_chance") },
         },
         {
             text = ccb.content.text("Do you know anything about a trader near the Church Community, claims to be from here?"),
             next_topic = "TALK_FREE_MERCHANT_TEAMSTER_Godco_Trader",
-            when = predicates.handler("w16b_p_dda_eab15290189e"),
+            when = predicates.handler("dlg_cond_free_merchant_teamster_chat_godco_freemerch_representative_3"),
         },
         {
             text = ccb.content.text("I think I've got the evidence you were looking for."),
             next_topic = "TALK_FREE_MERCHANT_TEAMSTER_Godco_Trader_Mission_Success",
-            when = predicates.handler("w16b_p_dda_62e742a59346"),
+            when = predicates.handler("dlg_cond_free_merchant_teamster_chat_godco_freemerch_representative"),
         },
         {
             text = ccb.content.text("I think I've got the evidence you were looking for."),
             next_topic = "TALK_FREE_MERCHANT_TEAMSTER_Godco_Trader_Mission_Fail",
-            when = predicates.handler("w16b_p_dda_9a64a4490965"),
+            when = predicates.handler("dlg_cond_free_merchant_teamster_chat_godco_freemerch_representative_2"),
         },
         {
             text = ccb.content.text("I wanted to tell you about a potential new trading partner I met recently."),

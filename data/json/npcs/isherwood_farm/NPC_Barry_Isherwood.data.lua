@@ -78,13 +78,13 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("Okay then, your family's outside.  Let me go get them."),
             next_topic = "TALK_DONE",
             when = predicates.has_mission("MISSION_ISHERWOOD_CHRIS_1"),
-            actions = { actions.set_actor_value("speaker", "general_meeting_barry_following", "yes"), actions.handler("dlg_a_dda_ae8215ae9312"), actions.set_first_topic("TALK_ISHERWOOD_BARRY") },
+            actions = { actions.set_actor_value("speaker", "general_meeting_barry_following", "yes"), actions.handler("dlg_act_isherwood_barry"), actions.set_first_topic("TALK_ISHERWOOD_BARRY") },
         },
         {
             text = ccb.content.text("Let's go."),
             next_topic = "TALK_DONE",
             when = predicates.negate(predicates.has_mission("MISSION_ISHERWOOD_CHRIS_1")),
-            actions = { "follow_only", actions.set_actor_value("speaker", "general_meeting_barry_following", "yes"), actions.handler("dlg_a_dda_ae8215ae9312"), actions.set_first_topic("TALK_ISHERWOOD_BARRY"), actions.assign_mission("MISSION_ISHERWOOD_BARRY_RETURN_TO_FARM") },
+            actions = { "follow_only", actions.set_actor_value("speaker", "general_meeting_barry_following", "yes"), actions.handler("dlg_act_isherwood_barry"), actions.set_first_topic("TALK_ISHERWOOD_BARRY"), actions.assign_mission("MISSION_ISHERWOOD_BARRY_RETURN_TO_FARM") },
         },
         {
             text = ccb.content.text("Hang on.  I've got questions."),
@@ -104,14 +104,14 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Yeah, they did, I'll go get them."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_25f8b6ccfbd6"),
-            actions = { actions.set_actor_value("speaker", "general_meeting_barry_following", "yes"), actions.handler("dlg_a_dda_ae8215ae9312"), actions.set_first_topic("TALK_ISHERWOOD_BARRY") },
+            when = predicates.handler("dlg_cond_isherwood_barry_isherwood_family_coming"),
+            actions = { actions.set_actor_value("speaker", "general_meeting_barry_following", "yes"), actions.handler("dlg_act_isherwood_barry"), actions.set_first_topic("TALK_ISHERWOOD_BARRY") },
         },
         {
             text = ccb.content.text("Yeah, Chris did, we're taking you home."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_79ff390b1048"),
-            actions = { "follow_only", actions.set_actor_value("speaker", "general_meeting_barry_following", "yes"), actions.handler("dlg_a_dda_ae8215ae9312"), actions.set_first_topic("TALK_ISHERWOOD_BARRY"), actions.assign_mission("MISSION_ISHERWOOD_BARRY_RETURN_TO_FARM") },
+            when = predicates.handler("dlg_cond_isherwood_barry_id_isherwood_family_coming"),
+            actions = { "follow_only", actions.set_actor_value("speaker", "general_meeting_barry_following", "yes"), actions.handler("dlg_act_isherwood_barry"), actions.set_first_topic("TALK_ISHERWOOD_BARRY"), actions.assign_mission("MISSION_ISHERWOOD_BARRY_RETURN_TO_FARM") },
         },
         {
             text = ccb.content.text("Hang on.  I've got questions."),
@@ -131,26 +131,26 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Okay, me too, let's go."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_79ff390b1048"),
-            actions = { "follow_only", actions.set_actor_value("speaker", "general_meeting_barry_following", "yes"), actions.handler("dlg_a_dda_ae8215ae9312"), actions.set_first_topic("TALK_ISHERWOOD_BARRY"), actions.assign_mission("MISSION_ISHERWOOD_BARRY_RETURN_TO_FARM") },
+            when = predicates.handler("dlg_cond_isherwood_barry_id_isherwood_family_coming"),
+            actions = { "follow_only", actions.set_actor_value("speaker", "general_meeting_barry_following", "yes"), actions.handler("dlg_act_isherwood_barry"), actions.set_first_topic("TALK_ISHERWOOD_BARRY"), actions.assign_mission("MISSION_ISHERWOOD_BARRY_RETURN_TO_FARM") },
         },
         {
             text = ccb.content.text("All right, we're leaving, but you better not test me again."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_79ff390b1048"),
-            actions = { "follow_only", actions.set_actor_value("speaker", "general_meeting_barry_following", "yes"), actions.handler("dlg_a_dda_ae8215ae9312"), actions.set_first_topic("TALK_ISHERWOOD_BARRY"), actions.assign_mission("MISSION_ISHERWOOD_BARRY_RETURN_TO_FARM") },
+            when = predicates.handler("dlg_cond_isherwood_barry_id_isherwood_family_coming"),
+            actions = { "follow_only", actions.set_actor_value("speaker", "general_meeting_barry_following", "yes"), actions.handler("dlg_act_isherwood_barry"), actions.set_first_topic("TALK_ISHERWOOD_BARRY"), actions.assign_mission("MISSION_ISHERWOOD_BARRY_RETURN_TO_FARM") },
         },
         {
             text = ccb.content.text("Okay, me too.  I'll go get your family."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_25f8b6ccfbd6"),
-            actions = { actions.set_actor_value("speaker", "general_meeting_barry_following", "yes"), actions.handler("dlg_a_dda_ae8215ae9312"), actions.set_first_topic("TALK_ISHERWOOD_BARRY") },
+            when = predicates.handler("dlg_cond_isherwood_barry_isherwood_family_coming"),
+            actions = { actions.set_actor_value("speaker", "general_meeting_barry_following", "yes"), actions.handler("dlg_act_isherwood_barry"), actions.set_first_topic("TALK_ISHERWOOD_BARRY") },
         },
         {
             text = ccb.content.text("All right, we're leaving, but you better not test me again.  I'll be back with your family."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_25f8b6ccfbd6"),
-            actions = { actions.set_actor_value("speaker", "general_meeting_barry_following", "yes"), actions.handler("dlg_a_dda_ae8215ae9312"), actions.set_first_topic("TALK_ISHERWOOD_BARRY") },
+            when = predicates.handler("dlg_cond_isherwood_barry_isherwood_family_coming"),
+            actions = { actions.set_actor_value("speaker", "general_meeting_barry_following", "yes"), actions.handler("dlg_act_isherwood_barry"), actions.set_first_topic("TALK_ISHERWOOD_BARRY") },
         },
         {
             text = ccb.content.text("Pff.  If you're gonna treat me like that, you can stay here."),
@@ -172,14 +172,14 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("That shouldn't take long, your family's outside waiting.  I'll be back with them."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_25f8b6ccfbd6"),
-            actions = { actions.set_actor_value("speaker", "general_meeting_barry_following", "yes"), actions.handler("dlg_a_dda_ae8215ae9312"), actions.set_first_topic("TALK_ISHERWOOD_BARRY") },
+            when = predicates.handler("dlg_cond_isherwood_barry_isherwood_family_coming"),
+            actions = { actions.set_actor_value("speaker", "general_meeting_barry_following", "yes"), actions.handler("dlg_act_isherwood_barry"), actions.set_first_topic("TALK_ISHERWOOD_BARRY") },
         },
         {
             text = ccb.content.text("That shouldn't take long, I brought some of your family with me.  Let's get you home."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_645e47120623"),
-            actions = { "follow_only", actions.set_actor_value("speaker", "general_meeting_barry_following", "yes"), actions.handler("dlg_a_dda_ae8215ae9312"), actions.set_first_topic("TALK_ISHERWOOD_BARRY"), actions.assign_mission("MISSION_ISHERWOOD_BARRY_RETURN_TO_FARM") },
+            when = predicates.handler("dlg_cond_isherwood_barry_escaping_isherwood_family_coming_isherwood"),
+            actions = { "follow_only", actions.set_actor_value("speaker", "general_meeting_barry_following", "yes"), actions.handler("dlg_act_isherwood_barry"), actions.set_first_topic("TALK_ISHERWOOD_BARRY"), actions.assign_mission("MISSION_ISHERWOOD_BARRY_RETURN_TO_FARM") },
         },
     },
 }
@@ -191,7 +191,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Okay, sounds good to me.  <lets_go>"),
             next_topic = "TALK_DONE",
-            actions = { "follow_only", actions.set_actor_value("speaker", "general_meeting_barry_following", "yes"), actions.handler("dlg_a_dda_ae8215ae9312"), actions.set_first_topic("TALK_ISHERWOOD_BARRY") },
+            actions = { "follow_only", actions.set_actor_value("speaker", "general_meeting_barry_following", "yes"), actions.handler("dlg_act_isherwood_barry"), actions.set_first_topic("TALK_ISHERWOOD_BARRY") },
         },
     },
 }
@@ -202,42 +202,42 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Sorry about the Luke Skywalker joke."),
             next_topic = "TALK_ISHERWOOD_BARRY_Skywalker",
-            when = predicates.handler("dlg_p_dda_83412419eedf"),
+            when = predicates.handler("dlg_cond_isherwood_barry_isherwood_barry_skywalker"),
         },
         {
             text = ccb.content.text("Hey buddy, feel like talking about what you saw in that tower?"),
             next_topic = "TALK_ISHERWOOD_BARRY_TOWER_no",
-            when = predicates.handler("dlg_p_dda_61f35a916aef"),
+            when = predicates.handler("dlg_cond_isherwood_barry_isherwood_barry_tower_no"),
         },
         {
             text = ccb.content.text("Hey buddy, feel like talking about what you saw in that tower?"),
             next_topic = "TALK_ISHERWOOD_BARRY_TOWER_fresh1",
-            when = predicates.handler("dlg_p_dda_fce8b3e8f29e"),
+            when = predicates.handler("dlg_cond_isherwood_barry_isherwood_barry_tower_fresh1"),
         },
         {
             text = ccb.content.text("What farm were you going to tell me about earlier?"),
             next_topic = "TALK_ISHERWOOD_BARRY_TOWER_farm",
-            when = predicates.handler("dlg_p_dda_40f45cad35d8"),
+            when = predicates.handler("dlg_cond_isherwood_barry_isherwood_barry_return_to_farm"),
         },
         {
             text = ccb.content.text("I've thought about it some more, and I'd like to have the directions to your farm."),
             next_topic = "TALK_ISHERWOOD_BARRY_TOWER_farm_directions",
-            when = predicates.handler("dlg_p_dda_90081a4518b7"),
+            when = predicates.handler("dlg_cond_isherwood_barry_isherwood_barry_return_to_farm_2"),
         },
         {
             text = ccb.content.text("Maybe let's talk about you a little bit.  What's your role in this family?"),
             next_topic = "TALK_ISHERWOOD_BARRY_TOWER_family1",
-            when = predicates.handler("dlg_p_dda_72f3f2dcc42f"),
+            when = predicates.handler("dlg_cond_isherwood_barry_barry_ptsd_freakouts"),
         },
         {
             text = ccb.content.text("<end_talking_leave>"),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_a3533956124c"),
+            when = predicates.handler("dlg_cond_isherwood_barry"),
         },
         {
             text = ccb.content.text("<lets_go>"),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_ed841dee1cbd"),
+            when = predicates.handler("dlg_cond_isherwood_barry_2"),
         },
     },
 }
@@ -245,16 +245,16 @@ ccb.content.define_dialogue_topic {
 ccb.content.define_dialogue_topic {
     id = "TALK_ISHERWOOD_BARRY",
     line = {
-        when = predicates.handler("dlg_p_dda_f09586a92822"),
+        when = predicates.handler("dlg_cond_isherwood_barry_line"),
         yes = ccb.content.text("Come on, let's get out of here while we still can.  I don't want to spend any longer around here than we need to."),
         no = {
-            when = predicates.handler("dlg_p_dda_a1724e70f34f"),
+            when = predicates.handler("dlg_cond_isherwood_barry_no_3"),
             yes = ccb.content.text("Come on, let's get out of here while we still can.  I don't want to spend any longer around here than we need to."),
             no = {
-                when = predicates.handler("dlg_p_dda_8ea3f4781fac"),
+                when = predicates.handler("dlg_cond_isherwood_barry_no_2"),
                 yes = ccb.content.text("Come on, let's get out of here while we still can.  I don't want to spend any longer around here than we need to."),
                 no = {
-                    when = predicates.handler("dlg_p_dda_2ca4afb3a151"),
+                    when = predicates.handler("dlg_cond_isherwood_barry_no"),
                     yes = ccb.content.text("Come on, let's get out of here while we still can.  I don't want to spend any longer around here than we need to."),
                     no = {
                         joined = {
@@ -322,7 +322,7 @@ ccb.content.define_dialogue_topic {
     id = "TALK_ISHERWOOD_BARRY_TOWER_fresh2",
     line = ccb.content.text("*shivers, though the room is warm, and moves his mouth wordlessly for a few seconds.  \"It's hard to remember details.  The air in that place messes with your brain, makes it all feel like some kind of dream.  Makes it so you can't fight back.  Not that I could have anyway.\"  He stares into space for a moment, then swallows hard.  \"They cut into me, over and over.  I don't think they took anything out.  They just opened me up, poked around.  I was awake for all of it, as awake as for anything else.  Sometimes I felt pain, other times they did something to me so I could feel it but it didn't hurt.  There were big, pale ones that did the cutting.\"  His voice gets increasingly detached as he speaks, and his shaking grows worse.  You're not sure it would be wise for him to go further."),
     on_enter = {
-        { once = "barry_PTSD1", actions = { actions.handler("dlg_a_dda_0f0f5ab4b53f") } },
+        { once = "barry_PTSD1", actions = { actions.handler("dlg_act_isherwood_barry_tower_fresh2_on_enter_barry_ptsd_freakouts") } },
     },
     replies = {
         {

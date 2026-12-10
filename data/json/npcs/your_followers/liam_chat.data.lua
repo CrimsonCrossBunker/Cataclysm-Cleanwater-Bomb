@@ -876,7 +876,7 @@ ccb.content.define_dialogue_topic {
 ccb.content.define_dialogue_topic {
     id = "TALK_Liam_Opinions_MISSION_FREE_MERCHANTS_HUB_DELIVERY_1",
     line = {
-        when = predicates.handler("dlg_p_dda_9183061634b4"),
+        when = predicates.handler("dlg_cond_liam_opinions_line"),
         yes = ccb.content.text("I'm thinking this kinda sounds like that intercom and their vague-yet-menacing government agency.\"  He pauses.  \"That might be a deep cut, if you never listened to Night Vale.  Anyway, I bet that's where we're going."),
         no = ccb.content.text("I'm thinking this sounds *awesome*, and also possibly we're gonna die.  At least we'll die investigating a vague-yet-menacing government agency.\"  He pauses.  \"That might be a deep cut, if you never listened to Night Vale."),
     },
@@ -1012,7 +1012,7 @@ ccb.content.define_dialogue_topic {
     line = {
         when = predicates.any_equal({ "yes", { scope = "speaker", key = "dialogue_intercom_u_discovered_robofac_intercom" } }),
         yes = {
-            when = predicates.handler("dlg_p_dda_9183061634b4"),
+            when = predicates.handler("dlg_cond_liam_opinions_line"),
             yes = ccb.content.text("Is that just that Hub place, with the intercom?  Not that it's not cool, but it's nothing new to us.  Woah… we've really seen some shit, haven't we."),
             no = ccb.content.text("It sounds to me like this might be that intercom we found out in that weird building?  I'm just guessing.  We should go confirm."),
         },
@@ -1270,7 +1270,7 @@ ccb.content.define_dialogue_topic {
     id = "TALK_Liam_Opinions_MISSION_REFUGEE_Boris_CLEANUP",
     line = ccb.content.text("I guess I get why the one Boris guy can't do it but I don't quite see why we have to go around asking everyone for him.  He lives here!  Anyway, you know I'm okay with getting my hands dirty, if you want to go offer to help him out I'll get busy with a scrubby.  I've cleaned worse things out of the Foodplace washroom.  Hell, I've cleaned worse things out of the back of my van when I was running for Amazon.\"  He gets a thousand-yard-stare for a moment.  \"Let's not discuss this any more."),
     on_enter = {
-        { actions = { actions.set_actor_value("interlocutor", "mission_Boris_mission_1_cleanup_asked", "yes"), actions.handler("dlg_a_dda_ec2c95793aea") } },
+        { actions = { actions.set_actor_value("interlocutor", "mission_Boris_mission_1_cleanup_asked", "yes"), actions.handler("dlg_act_liam_opinions_mission_refugee_boris_cleanup_on_enter") } },
     },
     replies = {
         {
@@ -2224,12 +2224,12 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Do you think you know enough to handle the technical side?"),
             next_topic = "TALK_Liam_Opinions_MISSION_ROBOFAC_INTERCOM_ROBOT_SM_1_Skills_hasskills",
-            when = predicates.handler("dlg_p_dda_68153d1aa270"),
+            when = predicates.handler("dlg_cond_liam_opinions_mission_robofac_intercom_robot_sm_1_liam"),
         },
         {
             text = ccb.content.text("Do you think you know enough to handle the technical side?"),
             next_topic = "TALK_Liam_Opinions_MISSION_ROBOFAC_INTERCOM_ROBOT_SM_1_Skills_noskills",
-            when = predicates.handler("dlg_p_dda_a8b242afed9f"),
+            when = predicates.handler("dlg_cond_liam_opinions_mission_robofac_intercom_robot_sm_1_liam_2"),
         },
         {
             text = ccb.content.text("Yeah.  I'd like your opinion on something else."),

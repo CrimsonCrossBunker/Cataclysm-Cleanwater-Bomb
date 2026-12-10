@@ -17,7 +17,7 @@ ccb.content.define_monster {
         outcome = {
             corpse = "NO_CORPSE",
             message = "The %s stiffens and falls apart into fragments.",
-            on_death = "w16b_mon_die_xedra_evolved_90651120d48a",
+            on_death = "mon_die_kreck_outcome_xe_kreck_death",
         },
     },
 }
@@ -29,7 +29,7 @@ ccb.content.define_monster {
         outcome = {
             corpse = "NO_CORPSE",
             message = "The %s bubbles and steams as it melts into protoplasmic ooze.",
-            on_death = "w16b_mon_die_xedra_evolved_10e4860dc65e",
+            on_death = "mon_die_shoggoth_outcome_xe_shoggoth_death",
         },
     },
     inheritance = {

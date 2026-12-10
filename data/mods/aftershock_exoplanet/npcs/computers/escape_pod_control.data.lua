@@ -17,7 +17,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Continue."),
             next_topic = "ESPOD_CONTROL_CONTINUE",
-            actions = { actions.handler("dlg_a_aftershock_exoplanet_946f9b1b3869") },
+            actions = { actions.handler("dlg_act_espod_control_ready_espod_control_continue") },
         },
     },
 }

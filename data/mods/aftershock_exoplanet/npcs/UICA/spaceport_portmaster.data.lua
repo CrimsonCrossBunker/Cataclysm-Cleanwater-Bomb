@@ -30,7 +30,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("I'm ready, book me in the next ship."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_aftershock_exoplanet_bc31ed04dad3") },
+            actions = { actions.handler("dlg_act_spaceport_portmaster_up") },
         },
         {
             text = ccb.content.text("I need to settle a few things first"),

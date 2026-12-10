@@ -211,7 +211,7 @@ ccb.content.define_dialogue_topic {
 ccb.content.define_dialogue_topic {
     id = "TALK_REFUGEE_Pablo_Situation",
     line = {
-        when = predicates.handler("dlg_p_dda_defb5ab5fdd2"),
+        when = predicates.handler("dlg_cond_refugee_line"),
         yes = ccb.content.text("It's pretty tough here.  People have made so much effort to make things better, and the group is kind of coming together, but I just don't feel like I could ever belong, you know?  I need somewhere with a sky, and a little privacy."),
         no = ccb.content.text("It's pretty tough here.  We're packed into too small a location with too many people.  Everyone is dealing with their own trauma.  Rhy is trying to help out, but she can't be a proper counselor in these circumstances.  I don't know how we're going to survive for long.  As for me, I wish I could be anywhere but here.  I need to see the sky again, or I'm going to go insane."),
     },
@@ -225,7 +225,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("I've got a secure base.  You and your wife could come with me."),
             next_topic = "TALK_REFUGEE_Pablo_Recruit",
-            when = predicates.handler("dlg_p_dda_451497940a38"),
+            when = predicates.handler("dlg_cond_refugee"),
             actions = { actions.set_actor_value("speaker", "recruit_general_Pablo_ask_recruit", "yes") },
         },
     },
@@ -240,7 +240,7 @@ ccb.content.define_dialogue_topic {
     id = "TALK_REFUGEE_Pablo_Tacoma2",
     line = ccb.content.text("This is amazing news!  Thank you so much!  I've talked to some of the traders who have been there and I really think I can help, mostly with the manual labor but also with the bookkeeping end.  It sounds so much better than this place.  Thanks, my friend!  We'll get packing, and see if we can get a place on the next caravan out.  It'll be a little while I'm sure, but at least our child won't be born in captivity."),
     on_enter = {
-        { actions = { actions.finish_mission("MISSION_TACOMA_Nunez", { success = true }), actions.handler("w16b_a_dda_346a0ec563b7"), actions.clear_actor_value("speaker", "tacoma_nunez_trailer_arrive") } },
+        { actions = { actions.finish_mission("MISSION_TACOMA_Nunez", { success = true }), actions.handler("dlg_act_refugee_pablo_tacoma2_on_enter_travel_time_timer_nunez_travel"), actions.clear_actor_value("speaker", "tacoma_nunez_trailer_arrive") } },
     },
 }
 

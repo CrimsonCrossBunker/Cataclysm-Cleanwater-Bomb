@@ -13,22 +13,22 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("[350 merch, 1.2mm] I'd prefer to just have chainmail."),
             next_topic = "TALK_BLACKSMITH_FABRICATE_TYPE",
-            actions = { actions.handler("dlg_a_dda_db2166a6ab20") },
+            actions = { actions.handler("dlg_act_blacksmith_fabricate_blacksmith_fabricate_type_4") },
         },
         {
             text = ccb.content.text("[400 merch, 2mm] I like to stay light."),
             next_topic = "TALK_BLACKSMITH_FABRICATE_TYPE",
-            actions = { actions.handler("dlg_a_dda_97b074dc81c4") },
+            actions = { actions.handler("dlg_act_blacksmith_fabricate_blacksmith_fabricate_type_3") },
         },
         {
             text = ccb.content.text("[500 merch, 4mm] A middle ground would be good."),
             next_topic = "TALK_BLACKSMITH_FABRICATE_TYPE",
-            actions = { actions.handler("dlg_a_dda_3786795f0a8c") },
+            actions = { actions.handler("dlg_act_blacksmith_fabricate_blacksmith_fabricate_type_2") },
         },
         {
             text = ccb.content.text("[600 merch, 6mm] Never skimp on protection."),
             next_topic = "TALK_BLACKSMITH_FABRICATE_TYPE",
-            actions = { actions.handler("dlg_a_dda_0cd5a7b2ebaa") },
+            actions = { actions.handler("dlg_act_blacksmith_fabricate_blacksmith_fabricate_type") },
         },
     },
 }
@@ -49,18 +49,18 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("[3 weeks, great protection] High steel sounds great."),
             next_topic = "TALK_BLACKSMITH_FABRICATE_MEASUREMENTS",
-            actions = { actions.handler("dlg_a_dda_bde9f93a7629") },
+            actions = { actions.handler("dlg_act_blacksmith_fabricate_type_blacksmith_fabricate_measurements_2") },
         },
         {
             text = ccb.content.text("[4 weeks, exceptional protection] I'll wait for the best you can do."),
             next_topic = "TALK_BLACKSMITH_FABRICATE_MEASUREMENTS",
-            actions = { actions.handler("dlg_a_dda_ca27ab412f95") },
+            actions = { actions.handler("dlg_act_blacksmith_fabricate_type_blacksmith_fabricate_measurements_3") },
         },
         {
             text = ccb.content.text("[5 weeks, CBM-integrated protection] I'd like nomad armor."),
             next_topic = "TALK_BLACKSMITH_FABRICATE_MEASUREMENTS",
             when = predicates.any_equal({ "yes", { scope = "speaker", key = "dialogue_artisans_blacksmith_has_exodii_items" } }),
-            actions = { actions.handler("dlg_a_dda_316a3462afa6") },
+            actions = { actions.handler("dlg_act_blacksmith_fabricate_type_blacksmith_fabricate_measurements") },
         },
         {
             text = ccb.content.text("Forget it."),
@@ -72,10 +72,10 @@ ccb.content.define_dialogue_topic {
 ccb.content.define_dialogue_topic {
     id = "TALK_BLACKSMITH_FABRICATE_MEASUREMENTS",
     line = {
-        when = predicates.handler("dlg_p_dda_b9a36d7530d8"),
+        when = predicates.handler("dlg_cond_blacksmith_fabricate_measurements_line"),
         yes = ccb.content.text("Alright, so it'll be <u_val:number_artisans_blacksmith_thickness>mm armor made of the best high steel a woman can scavenge.  If you're good with that, I'll take the merch up front and we can start taking some very invasive measurements."),
         no = {
-            when = predicates.handler("dlg_p_dda_b595ec4ab494"),
+            when = predicates.handler("dlg_cond_blacksmith_fabricate_measurements_no"),
             yes = ccb.content.text("Alright, so it'll be <u_val:number_artisans_blacksmith_thickness>mm armor made with some of the best fabrication techniques the world has ever seen.  If you're good with that, I'll take the merch up front and we can start taking some very invasive measurements."),
             no = ccb.content.text("Alright, so it'll be <u_val:number_artisans_blacksmith_thickness>mm armor made with some of the best fabrication techniques the world has ever seen, as well as help from some extradimensional friends.  I'd be lying if I said I wasn't excited.  If you're good with that, I'll take the merch up front and we can start taking some very invasive measurements."),
         },
@@ -84,8 +84,8 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("[<u_val:number_artisans_blacksmith_armor_cost> merch] Sounds good.  See you in <u_val:number_artisans_blacksmith_wait> weeks."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_4d44d70c6ce3"),
-            actions = { actions.handler("dlg_a_dda_5861f17f7748"), actions.set_actor_value("speaker", "dialogue_artisans_u_current_project", "armor"), actions.set_actor_value("speaker", "dialogue_artisans_blacksmith_crafting", "yes"), actions.handler("dlg_a_dda_40a7125572e6") },
+            when = predicates.handler("dlg_cond_blacksmith_fabricate_measurements"),
+            actions = { actions.handler("dlg_act_blacksmith_fabricate_measurements_2"), actions.set_actor_value("speaker", "dialogue_artisans_u_current_project", "armor"), actions.set_actor_value("speaker", "dialogue_artisans_blacksmith_crafting", "yes"), actions.handler("dlg_act_blacksmith_fabricate_measurements") },
             switch = true,
         },
         {
@@ -103,7 +103,7 @@ ccb.content.define_dialogue_topic {
 ccb.content.define_dialogue_topic {
     id = "TALK_BLACKSMITH_ARMOR_READY",
     line = {
-        when = predicates.handler("dlg_p_dda_409771bcffe0"),
+        when = predicates.handler("dlg_cond_blacksmith_armor_ready_line_blacksmith_services"),
         yes = ccb.content.text("It's all done!  Sorry for the long wait; hopefully it's worth it.  If you need it refitted, let me know."),
         no = ccb.content.text("Still working on it."),
     },
@@ -111,8 +111,8 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Thanks."),
             next_topic = "TALK_BLACKSMITH_SERVICES",
-            when = predicates.handler("dlg_p_dda_409771bcffe0"),
-            actions = { actions.set_actor_value("speaker", "dialogue_artisans_blacksmith_crafting", "no"), actions.set_actor_value("speaker", "dialogue_artisans_u_current_project", "none"), actions.handler("dlg_a_dda_eea221b4f115"), actions.clear_actor_value("speaker", "number_artisans_blacksmith_wait"), actions.clear_actor_value("speaker", "number_artisans_blacksmith_thickness"), actions.clear_actor_value("speaker", "number_artisans_blacksmith_armor_cost"), actions.clear_actor_value("speaker", "timer_artisans_u_waiting_on_armor") },
+            when = predicates.handler("dlg_cond_blacksmith_armor_ready_line_blacksmith_services"),
+            actions = { actions.set_actor_value("speaker", "dialogue_artisans_blacksmith_crafting", "no"), actions.set_actor_value("speaker", "dialogue_artisans_u_current_project", "none"), actions.handler("dlg_act_blacksmith_armor_ready_blacksmith_services"), actions.clear_actor_value("speaker", "number_artisans_blacksmith_wait"), actions.clear_actor_value("speaker", "number_artisans_blacksmith_thickness"), actions.clear_actor_value("speaker", "number_artisans_blacksmith_armor_cost"), actions.clear_actor_value("speaker", "timer_artisans_u_waiting_on_armor") },
             switch = true,
         },
         {
@@ -138,7 +138,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("I have some right now.  [Hand over a CBM interface wire kit and an external climate control kit.]"),
             next_topic = "TALK_BLACKSMITH_PROTOTYPE_EXODII_ITEMS_READY",
             when = predicates.all({ predicates.has_item("speaker", "exodii_ac_kit"), predicates.has_item("speaker", "exodii_wire_kit") }),
-            actions = { actions.set_actor_value("speaker", "dialogue_artisans_blacksmith_has_exodii_items", "yes"), actions.handler("dlg_a_dda_30d1c7bc6287") },
+            actions = { actions.set_actor_value("speaker", "dialogue_artisans_blacksmith_has_exodii_items", "yes"), actions.handler("dlg_act_blacksmith_prototype_exodii_blacksmith_prototype_exodii_items") },
         },
         {
             text = ccb.content.text("I'll try and find some."),
@@ -155,7 +155,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("Here you go.  [Hand over a CBM interface wire kit and an external climate control kit.]"),
             next_topic = "TALK_BLACKSMITH_PROTOTYPE_EXODII_ITEMS_READY",
             when = predicates.all({ predicates.has_item("speaker", "exodii_ac_kit"), predicates.has_item("speaker", "exodii_wire_kit") }),
-            actions = { actions.set_actor_value("speaker", "dialogue_artisans_blacksmith_has_exodii_items", "yes"), actions.handler("dlg_a_dda_30d1c7bc6287") },
+            actions = { actions.set_actor_value("speaker", "dialogue_artisans_blacksmith_has_exodii_items", "yes"), actions.handler("dlg_act_blacksmith_prototype_exodii_blacksmith_prototype_exodii_items") },
         },
         {
             text = ccb.content.text("Not right now."),

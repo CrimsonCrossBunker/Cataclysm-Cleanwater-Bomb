@@ -464,7 +464,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("I'll remember that, Pat."),
             next_topic = "TALK_ROBOFAC_MERC_PAT",
-            actions = { actions.handler("dlg_a_dda_b35540f5ff02") },
+            actions = { actions.handler("dlg_act_robofac_merc_pat_poi_lost_signal_string_dimension_robofac_pat") },
         },
     },
 }
@@ -476,7 +476,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("[shrug at Pat]"),
             next_topic = "TALK_ROBOFAC_MERC_PAT",
-            actions = { actions.handler("dlg_a_dda_8772355d2832") },
+            actions = { actions.handler("dlg_act_robofac_merc_pat_poi_lost_signal_labyrinth_robofac_pat_lost") },
         },
     },
 }
@@ -488,7 +488,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("[shrug at Pat]"),
             next_topic = "TALK_ROBOFAC_MERC_PAT",
-            actions = { actions.handler("dlg_a_dda_c75ba8b85585") },
+            actions = { actions.handler("dlg_act_robofac_merc_pat_poi_lost_signal_radiosphere_robofac_pat_lost") },
         },
     },
 }
@@ -500,7 +500,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("[shrug at Pat]"),
             next_topic = "TALK_ROBOFAC_MERC_PAT",
-            actions = { actions.handler("dlg_a_dda_f8ae05bc885e") },
+            actions = { actions.handler("dlg_act_robofac_merc_pat_poi_lost_signal_cabin_reverb_robofac_pat_lost") },
         },
     },
 }
@@ -512,7 +512,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("[shrug at Pat]"),
             next_topic = "TALK_ROBOFAC_MERC_PAT",
-            actions = { actions.handler("dlg_a_dda_f376975a2e26") },
+            actions = { actions.handler("dlg_act_robofac_merc_pat_poi_lost_signal_spider_dimension_robofac_pat") },
         },
     },
 }
@@ -524,7 +524,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("[shrug at Pat]"),
             next_topic = "TALK_ROBOFAC_MERC_PAT",
-            actions = { actions.handler("dlg_a_dda_42d5089e8159") },
+            actions = { actions.handler("dlg_act_robofac_merc_pat_poi_lost_signal_portal_storm_dungeon_robofac") },
         },
     },
 }
@@ -536,7 +536,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Not sure, Pat.  But I'll let you know if I learn anything."),
             next_topic = "TALK_ROBOFAC_MERC_PAT",
-            actions = { actions.handler("dlg_a_dda_c2b615800f06") },
+            actions = { actions.handler("dlg_act_robofac_merc_pat_poi_lost_signal_highlands_robofac_pat_lost") },
         },
     },
 }

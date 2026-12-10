@@ -83,12 +83,12 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("A man made structure."),
             next_topic = "TALK_FORGE_LORD_DIVINER_MAN_MADE",
-            when = predicates.handler("dlg_p_magiclysm_941728746d69"),
+            when = predicates.handler("dlg_cond_forge_diviner_find_what_innawood_2"),
         },
         {
             text = ccb.content.text("A man made structure."),
             next_topic = "TALK_FORGE_LORD_DIVINER_MAN_MADE_INNAWOOD",
-            when = predicates.handler("dlg_p_magiclysm_7c2159134cc6"),
+            when = predicates.handler("dlg_cond_forge_diviner_find_what_innawood"),
         },
         {
             text = ccb.content.text("A geological formation."),
@@ -257,7 +257,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("It's a deal."),
             next_topic = "TALK_DONE",
             when = predicates.has_item("speaker", "denarius"),
-            actions = { actions.assign_mission("MISSION_FORGE_DIVINER_ANTS"), actions.handler("dlg_a_magiclysm_cad85f26d6fa") },
+            actions = { actions.assign_mission("MISSION_FORGE_DIVINER_ANTS"), actions.handler("dlg_act_forge_lord_diviner") },
         },
         {
             text = ccb.content.text("I can't afford that right now."),
@@ -283,7 +283,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("It's a deal."),
             next_topic = "TALK_DONE",
             when = predicates.has_item("speaker", "denarius"),
-            actions = { actions.assign_mission("MISSION_FORGE_DIVINER_ACID_ANTS"), actions.handler("dlg_a_magiclysm_cad85f26d6fa") },
+            actions = { actions.assign_mission("MISSION_FORGE_DIVINER_ACID_ANTS"), actions.handler("dlg_act_forge_lord_diviner") },
         },
         {
             text = ccb.content.text("I can't afford that right now."),
@@ -309,7 +309,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("Sure, why not."),
             next_topic = "TALK_DONE",
             when = predicates.has_item("speaker", "denarius"),
-            actions = { actions.assign_mission("MISSION_FORGE_DIVINER_DERMATIK"), actions.handler("dlg_a_magiclysm_cad85f26d6fa") },
+            actions = { actions.assign_mission("MISSION_FORGE_DIVINER_DERMATIK"), actions.handler("dlg_act_forge_lord_diviner") },
         },
         {
             text = ccb.content.text("I can't afford that right now."),
@@ -356,7 +356,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("It's a deal."),
             next_topic = "TALK_DONE",
             when = predicates.has_item("speaker", "denarius"),
-            actions = { actions.assign_mission("MISSION_FORGE_DIVINER_SPIDER_WEB"), actions.handler("dlg_a_magiclysm_cad85f26d6fa") },
+            actions = { actions.assign_mission("MISSION_FORGE_DIVINER_SPIDER_WEB"), actions.handler("dlg_act_forge_lord_diviner") },
         },
         {
             text = ccb.content.text("I can't afford that right now."),
@@ -382,7 +382,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("It's a deal."),
             next_topic = "TALK_DONE",
             when = predicates.has_item("speaker", "denarius"),
-            actions = { actions.assign_mission("MISSION_FORGE_DIVINER_SPIDER_PIT"), actions.handler("dlg_a_magiclysm_cad85f26d6fa") },
+            actions = { actions.assign_mission("MISSION_FORGE_DIVINER_SPIDER_PIT"), actions.handler("dlg_act_forge_lord_diviner") },
         },
         {
             text = ccb.content.text("I can't afford that right now."),
@@ -408,7 +408,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("It's a deal."),
             next_topic = "TALK_DONE",
             when = predicates.has_item("speaker", "denarius"),
-            actions = { actions.assign_mission("MISSION_FORGE_DIVINER_SPIDER_DEMON"), actions.handler("dlg_a_magiclysm_cad85f26d6fa") },
+            actions = { actions.assign_mission("MISSION_FORGE_DIVINER_SPIDER_DEMON"), actions.handler("dlg_act_forge_lord_diviner") },
         },
         {
             text = ccb.content.text("I can't afford that right now."),
@@ -452,7 +452,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("It's a deal."),
             next_topic = "TALK_DONE",
             when = predicates.has_item("speaker", "denarius"),
-            actions = { actions.assign_mission("MISSION_FORGE_DIVINER_FUNGAL_BLOOM"), actions.handler("dlg_a_magiclysm_cad85f26d6fa") },
+            actions = { actions.assign_mission("MISSION_FORGE_DIVINER_FUNGAL_BLOOM"), actions.handler("dlg_act_forge_lord_diviner") },
         },
         {
             text = ccb.content.text("I can't afford that right now."),
@@ -478,7 +478,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("It's a deal."),
             next_topic = "TALK_DONE",
             when = predicates.has_item("speaker", "denarius"),
-            actions = { actions.assign_mission("MISSION_FORGE_DIVINER_FUNGAL_TOWER"), actions.handler("dlg_a_magiclysm_cad85f26d6fa") },
+            actions = { actions.assign_mission("MISSION_FORGE_DIVINER_FUNGAL_TOWER"), actions.handler("dlg_act_forge_lord_diviner") },
         },
         {
             text = ccb.content.text("I can't afford that right now."),
@@ -504,7 +504,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("It's a deal."),
             next_topic = "TALK_DONE",
             when = predicates.has_item("speaker", "denarius"),
-            actions = { actions.assign_mission("MISSION_FORGE_DIVINER_FUNGAL_FLOWERS"), actions.handler("dlg_a_magiclysm_cad85f26d6fa") },
+            actions = { actions.assign_mission("MISSION_FORGE_DIVINER_FUNGAL_FLOWERS"), actions.handler("dlg_act_forge_lord_diviner") },
         },
         {
             text = ccb.content.text("I can't afford that right now."),
@@ -547,7 +547,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("Uh, sure.  Thanks?  It's a deal."),
             next_topic = "TALK_DONE",
             when = predicates.has_item("speaker", "denarius"),
-            actions = { actions.assign_mission("MISSION_FORGE_DIVINER_MI_GO_ENCAMPMENT"), actions.handler("dlg_a_magiclysm_cad85f26d6fa") },
+            actions = { actions.assign_mission("MISSION_FORGE_DIVINER_MI_GO_ENCAMPMENT"), actions.handler("dlg_act_forge_lord_diviner") },
         },
         {
             text = ccb.content.text("I can't afford that right now."),
@@ -573,7 +573,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("It's a deal."),
             next_topic = "TALK_DONE",
             when = predicates.has_item("speaker", "denarius"),
-            actions = { actions.assign_mission("MISSION_FORGE_DIVINER_MI_GO_TOWER"), actions.handler("dlg_a_magiclysm_cad85f26d6fa") },
+            actions = { actions.assign_mission("MISSION_FORGE_DIVINER_MI_GO_TOWER"), actions.handler("dlg_act_forge_lord_diviner") },
         },
         {
             text = ccb.content.text("I can't afford that right now."),
@@ -599,7 +599,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("It's a deal."),
             next_topic = "TALK_DONE",
             when = predicates.has_item("speaker", "denarius"),
-            actions = { actions.assign_mission("MISSION_FORGE_DIVINER_MI_GO_TOWER"), actions.handler("dlg_a_magiclysm_cad85f26d6fa") },
+            actions = { actions.assign_mission("MISSION_FORGE_DIVINER_MI_GO_TOWER"), actions.handler("dlg_act_forge_lord_diviner") },
         },
         {
             text = ccb.content.text("I can't afford that right now."),
@@ -625,7 +625,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("It's a deal."),
             next_topic = "TALK_DONE",
             when = predicates.has_item("speaker", "denarius"),
-            actions = { actions.assign_mission("MISSION_FORGE_DIVINER_KRAKEN"), actions.handler("dlg_a_magiclysm_cad85f26d6fa") },
+            actions = { actions.assign_mission("MISSION_FORGE_DIVINER_KRAKEN"), actions.handler("dlg_act_forge_lord_diviner") },
         },
         {
             text = ccb.content.text("I can't afford that right now."),
@@ -651,7 +651,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("It's a deal."),
             next_topic = "TALK_DONE",
             when = predicates.has_item("speaker", "denarius"),
-            actions = { actions.assign_mission("MISSION_FORGE_DIVINER_SLIME"), actions.handler("dlg_a_magiclysm_cad85f26d6fa") },
+            actions = { actions.assign_mission("MISSION_FORGE_DIVINER_SLIME"), actions.handler("dlg_act_forge_lord_diviner") },
         },
         {
             text = ccb.content.text("I can't afford that right now."),
@@ -694,7 +694,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("It's a deal."),
             next_topic = "TALK_DONE",
             when = predicates.has_item("speaker", "denarius"),
-            actions = { actions.assign_mission("MISSION_FORGE_DIVINER_GOBLIN_ENCAMPMENT"), actions.handler("dlg_a_magiclysm_cad85f26d6fa") },
+            actions = { actions.assign_mission("MISSION_FORGE_DIVINER_GOBLIN_ENCAMPMENT"), actions.handler("dlg_act_forge_lord_diviner") },
         },
         {
             text = ccb.content.text("I can't afford that right now."),
@@ -720,7 +720,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("It's a deal."),
             next_topic = "TALK_DONE",
             when = predicates.has_item("speaker", "denarius"),
-            actions = { actions.assign_mission("MISSION_FORGE_DIVINER_GOBLIN_OUTPOST"), actions.handler("dlg_a_magiclysm_cad85f26d6fa") },
+            actions = { actions.assign_mission("MISSION_FORGE_DIVINER_GOBLIN_OUTPOST"), actions.handler("dlg_act_forge_lord_diviner") },
         },
         {
             text = ccb.content.text("I can't afford that right now."),
@@ -746,7 +746,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("It's a deal."),
             next_topic = "TALK_DONE",
             when = predicates.has_item("speaker", "denarius"),
-            actions = { actions.assign_mission("MISSION_FORGE_DIVINER_SWAMP_DRAGON"), actions.handler("dlg_a_magiclysm_cad85f26d6fa") },
+            actions = { actions.assign_mission("MISSION_FORGE_DIVINER_SWAMP_DRAGON"), actions.handler("dlg_act_forge_lord_diviner") },
         },
         {
             text = ccb.content.text("I can't afford that right now."),
@@ -772,7 +772,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("It's a deal."),
             next_topic = "TALK_DONE",
             when = predicates.has_item("speaker", "denarius"),
-            actions = { actions.assign_mission("MISSION_FORGE_DIVINER_BALROG"), actions.handler("dlg_a_magiclysm_cad85f26d6fa") },
+            actions = { actions.assign_mission("MISSION_FORGE_DIVINER_BALROG"), actions.handler("dlg_act_forge_lord_diviner") },
         },
         {
             text = ccb.content.text("I can't afford that right now."),
@@ -818,7 +818,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("It's a deal."),
             next_topic = "TALK_DONE",
             when = predicates.has_item("speaker", "denarius"),
-            actions = { actions.assign_mission("MISSION_FORGE_DIVINER_LAB"), actions.handler("dlg_a_magiclysm_cad85f26d6fa") },
+            actions = { actions.assign_mission("MISSION_FORGE_DIVINER_LAB"), actions.handler("dlg_act_forge_lord_diviner") },
         },
         {
             text = ccb.content.text("I can't afford that right now."),
@@ -844,7 +844,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("It's a deal."),
             next_topic = "TALK_DONE",
             when = predicates.has_item("speaker", "denarius"),
-            actions = { actions.assign_mission("MISSION_FORGE_DIVINER_LAB_NETHER"), actions.handler("dlg_a_magiclysm_cad85f26d6fa") },
+            actions = { actions.assign_mission("MISSION_FORGE_DIVINER_LAB_NETHER"), actions.handler("dlg_act_forge_lord_diviner") },
         },
         {
             text = ccb.content.text("I can't afford that right now."),
@@ -870,7 +870,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("It's a deal."),
             next_topic = "TALK_DONE",
             when = predicates.has_item("speaker", "denarius"),
-            actions = { actions.assign_mission("MISSION_FORGE_DIVINER_EXODII"), actions.handler("dlg_a_magiclysm_cad85f26d6fa") },
+            actions = { actions.assign_mission("MISSION_FORGE_DIVINER_EXODII"), actions.handler("dlg_act_forge_lord_diviner") },
         },
         {
             text = ccb.content.text("I can't afford that right now."),
@@ -896,7 +896,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("It's a deal."),
             next_topic = "TALK_DONE",
             when = predicates.has_item("speaker", "denarius"),
-            actions = { actions.assign_mission("MISSION_FORGE_DIVINER_TEMPLE"), actions.handler("dlg_a_magiclysm_cad85f26d6fa") },
+            actions = { actions.assign_mission("MISSION_FORGE_DIVINER_TEMPLE"), actions.handler("dlg_act_forge_lord_diviner") },
         },
         {
             text = ccb.content.text("I can't afford that right now."),
@@ -922,7 +922,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("It's a deal."),
             next_topic = "TALK_DONE",
             when = predicates.has_item("speaker", "denarius"),
-            actions = { actions.assign_mission("MISSION_FORGE_DIVINER_ATTUNEMENT"), actions.handler("dlg_a_magiclysm_cad85f26d6fa") },
+            actions = { actions.assign_mission("MISSION_FORGE_DIVINER_ATTUNEMENT"), actions.handler("dlg_act_forge_lord_diviner") },
         },
         {
             text = ccb.content.text("I can't afford that right now."),
@@ -948,7 +948,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("It's a deal."),
             next_topic = "TALK_DONE",
             when = predicates.has_item("speaker", "denarius"),
-            actions = { actions.assign_mission("MISSION_FORGE_DIVINER_ACADEMY"), actions.handler("dlg_a_magiclysm_cad85f26d6fa") },
+            actions = { actions.assign_mission("MISSION_FORGE_DIVINER_ACADEMY"), actions.handler("dlg_act_forge_lord_diviner") },
         },
         {
             text = ccb.content.text("I can't afford that right now."),
@@ -974,7 +974,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("It's a deal."),
             next_topic = "TALK_DONE",
             when = predicates.has_item("speaker", "denarius"),
-            actions = { actions.handler("dlg_a_magiclysm_b142e0f93d05") },
+            actions = { actions.handler("dlg_act_forge_lord_diviner_tower_mission_forge_diviner_tower1_forge") },
         },
         {
             text = ccb.content.text("I can't afford that right now."),
@@ -1000,7 +1000,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("I could use a nice walk."),
             next_topic = "TALK_DONE",
             when = predicates.has_item("speaker", "denarius"),
-            actions = { actions.assign_mission("MISSION_FORGE_DIVINER_DRUID_TOWER"), actions.handler("dlg_a_magiclysm_cad85f26d6fa") },
+            actions = { actions.assign_mission("MISSION_FORGE_DIVINER_DRUID_TOWER"), actions.handler("dlg_act_forge_lord_diviner") },
         },
         {
             text = ccb.content.text("I can't afford that right now."),
@@ -1026,7 +1026,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("It's a deal."),
             next_topic = "TALK_DONE",
             when = predicates.has_item("speaker", "denarius"),
-            actions = { actions.assign_mission("MISSION_FORGE_DIVINER_RIVER"), actions.handler("dlg_a_magiclysm_cad85f26d6fa") },
+            actions = { actions.assign_mission("MISSION_FORGE_DIVINER_RIVER"), actions.handler("dlg_act_forge_lord_diviner") },
         },
         {
             text = ccb.content.text("I can't afford that right now."),
@@ -1052,7 +1052,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("It's a deal."),
             next_topic = "TALK_DONE",
             when = predicates.has_item("speaker", "denarius"),
-            actions = { actions.assign_mission("MISSION_FORGE_DIVINER_CLAY"), actions.handler("dlg_a_magiclysm_cad85f26d6fa") },
+            actions = { actions.assign_mission("MISSION_FORGE_DIVINER_CLAY"), actions.handler("dlg_act_forge_lord_diviner") },
         },
         {
             text = ccb.content.text("I can't afford that right now."),
@@ -1078,7 +1078,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("It's a deal."),
             next_topic = "TALK_DONE",
             when = predicates.has_item("speaker", "denarius"),
-            actions = { actions.assign_mission("MISSION_FORGE_DIVINER_SAND"), actions.handler("dlg_a_magiclysm_cad85f26d6fa") },
+            actions = { actions.assign_mission("MISSION_FORGE_DIVINER_SAND"), actions.handler("dlg_act_forge_lord_diviner") },
         },
         {
             text = ccb.content.text("I can't afford that right now."),
@@ -1104,7 +1104,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("It's a deal."),
             next_topic = "TALK_DONE",
             when = predicates.has_item("speaker", "denarius"),
-            actions = { actions.assign_mission("MISSION_FORGE_DIVINER_SPRING"), actions.handler("dlg_a_magiclysm_cad85f26d6fa") },
+            actions = { actions.assign_mission("MISSION_FORGE_DIVINER_SPRING"), actions.handler("dlg_act_forge_lord_diviner") },
         },
         {
             text = ccb.content.text("I can't afford that right now."),
@@ -1129,14 +1129,14 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("It's a deal."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_magiclysm_280f5b89c85b"),
-            actions = { actions.assign_mission("MISSION_FORGE_DIVINER_CAVE"), actions.handler("dlg_a_magiclysm_cad85f26d6fa") },
+            when = predicates.handler("dlg_cond_forge_lord_diviner_cave_innawood"),
+            actions = { actions.assign_mission("MISSION_FORGE_DIVINER_CAVE"), actions.handler("dlg_act_forge_lord_diviner") },
         },
         {
             text = ccb.content.text("It's a deal."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_magiclysm_627fa3dba5e2"),
-            actions = { actions.assign_mission("MISSION_FORGE_DIVINER_CAVE_INNAWOOD"), actions.handler("dlg_a_magiclysm_cad85f26d6fa") },
+            when = predicates.handler("dlg_cond_forge_lord_diviner_cave_innawood_2"),
+            actions = { actions.assign_mission("MISSION_FORGE_DIVINER_CAVE_INNAWOOD"), actions.handler("dlg_act_forge_lord_diviner") },
         },
         {
             text = ccb.content.text("I can't afford that right now."),
@@ -1162,7 +1162,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("It's a deal."),
             next_topic = "TALK_DONE",
             when = predicates.has_item("speaker", "denarius"),
-            actions = { actions.assign_mission("MISSION_FORGE_DIVINER_MAGIC_PLANT"), actions.handler("dlg_a_magiclysm_cad85f26d6fa") },
+            actions = { actions.assign_mission("MISSION_FORGE_DIVINER_MAGIC_PLANT"), actions.handler("dlg_act_forge_lord_diviner") },
         },
         {
             text = ccb.content.text("I can't afford that right now."),
@@ -1218,7 +1218,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("It's a deal."),
             next_topic = "TALK_DONE",
             when = predicates.has_item("speaker", "denarius"),
-            actions = { actions.assign_mission("MISSION_FORGE_DIVINER_LOVECRAFTIAN"), actions.handler("dlg_a_magiclysm_cad85f26d6fa") },
+            actions = { actions.assign_mission("MISSION_FORGE_DIVINER_LOVECRAFTIAN"), actions.handler("dlg_act_forge_lord_diviner") },
         },
         {
             text = ccb.content.text("I can't afford that right now."),

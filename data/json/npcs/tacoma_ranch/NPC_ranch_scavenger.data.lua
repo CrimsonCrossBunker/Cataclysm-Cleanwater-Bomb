@@ -69,7 +69,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Tell me more about the scavenging runs."),
             next_topic = "TALK_RANCH_SCAVENGER_1",
-            actions = { actions.handler("dlg_a_dda_cae9c6cdf218") },
+            actions = { actions.handler("dlg_act_ranch_scavenger_1_hire") },
         },
         {
             text = ccb.content.text("What kind of tasks do you have for me?"),
@@ -89,7 +89,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Tell me more about the scavenging runs."),
             next_topic = "TALK_RANCH_SCAVENGER_1",
-            actions = { actions.handler("dlg_a_dda_7c9def81e689") },
+            actions = { actions.handler("dlg_act_ranch_scavenger_anesthetic_for_doctor_ranch_scavenger_1") },
         },
         {
             text = ccb.content.text("Not right now."),

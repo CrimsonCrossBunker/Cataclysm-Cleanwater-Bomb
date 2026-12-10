@@ -64,7 +64,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("[100 merch] I'd like to become a member of the co-op."),
             next_topic = "TALK_BLACKSMITH_BOUGHT_COOP",
             when = predicates.all({ predicates.has_inventory("speaker", "FMCNote", 100), predicates.any_equal({ "yes", { scope = "speaker", key = "dialogue_artisans_blacksmith_can_buy_coop" } }) }),
-            actions = { actions.transfer_items("FMCNote", 100), actions.handler("dlg_a_dda_b93f2c539aff"), actions.set_actor_value("speaker", "dialogue_artisans_blacksmith_can_buy_coop", "no") },
+            actions = { actions.transfer_items("FMCNote", 100), actions.handler("dlg_act_blacksmith_services_blacksmith_bought_coop"), actions.set_actor_value("speaker", "dialogue_artisans_blacksmith_can_buy_coop", "no") },
         },
         {
             text = ccb.content.text("About those contracts…"),
@@ -288,7 +288,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("[100 merch] Yeah, I can do that."),
             next_topic = "TALK_BLACKSMITH_BOUGHT_COOP",
             when = predicates.has_inventory("speaker", "FMCNote", 100),
-            actions = { actions.transfer_items("FMCNote", 100), actions.handler("dlg_a_dda_5c74191e029c"), actions.set_actor_value("speaker", "dialogue_artisans_blacksmith_can_buy_coop", "no") },
+            actions = { actions.transfer_items("FMCNote", 100), actions.handler("dlg_act_blacksmith_coop_about_blacksmith_bought_coop"), actions.set_actor_value("speaker", "dialogue_artisans_blacksmith_can_buy_coop", "no") },
         },
         {
             text = ccb.content.text("Alright."),
@@ -412,7 +412,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Well, how about 100 merch for every 70 pounds of metal…"),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("dlg_a_dda_01edabb98966") },
+            actions = { actions.handler("dlg_act_shared") },
         },
     },
 }

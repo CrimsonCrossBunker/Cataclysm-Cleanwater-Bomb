@@ -1284,7 +1284,7 @@ ccb.runtime.handler("wave14a_xedra_evolved_stat_225", function(payload)
 end)
 
 ccb.runtime.handler("wave14a_xedra_evolved_stat_226", function(payload)
-    return (math.min(((2 + (char_spell_count(payload.speaker, "CHANGELING_SEASONAL_MAGIC_AUTUMN") * 0.4)) + (char_skill(payload.speaker, "gramarye") * 0.7)), 13) * (((get_global_var_num("global_what_is_the_season") == 1)) and (0.5) or (1)))
+    return (math.min(((2 + (char_spell_count(payload.speaker, "CHANGELING_SEASONAL_MAGIC_AUTUMN") * 0.4)) + (char_skill(payload.speaker, "gramarye") * 0.7)), 13) * ((get_global_var_num("global_what_is_the_season") == 1) and (0.5) or (1)))
 end)
 
 ccb.runtime.handler("wave14a_xedra_evolved_stat_227", function(payload)
@@ -1308,19 +1308,19 @@ ccb.runtime.handler("wave14a_xedra_evolved_stat_231", function(payload)
 end)
 
 ccb.runtime.handler("wave14a_xedra_evolved_stat_232", function(payload)
-    return (((15 + (char_spell_count(payload.speaker, "CHANGELING_SEASONAL_MAGIC_AUTUMN") * 1.6)) + (char_skill(payload.speaker, "gramarye") * 3)) * (((get_global_var_num("global_what_is_the_season") == 1)) and (0.6) or (1)))
+    return (((15 + (char_spell_count(payload.speaker, "CHANGELING_SEASONAL_MAGIC_AUTUMN") * 1.6)) + (char_skill(payload.speaker, "gramarye") * 3)) * ((get_global_var_num("global_what_is_the_season") == 1) and (0.6) or (1)))
 end)
 
 ccb.runtime.handler("wave14a_xedra_evolved_stat_233", function(payload)
-    return (((40 + (char_spell_count(payload.speaker, "CHANGELING_SEASONAL_MAGIC_AUTUMN") * 3.2)) + (char_skill(payload.speaker, "gramarye") * 7.5)) * (((get_global_var_num("global_what_is_the_season") == 1)) and (0.4) or (1)))
+    return (((40 + (char_spell_count(payload.speaker, "CHANGELING_SEASONAL_MAGIC_AUTUMN") * 3.2)) + (char_skill(payload.speaker, "gramarye") * 7.5)) * ((get_global_var_num("global_what_is_the_season") == 1) and (0.4) or (1)))
 end)
 
 ccb.runtime.handler("wave14a_xedra_evolved_stat_234", function(payload)
-    return (math.min(((4 + (char_spell_count(payload.speaker, "CHANGELING_SEASONAL_MAGIC_AUTUMN") * 0.21)) + (char_skill(payload.speaker, "gramarye") * 0.65)), 15) * (((get_global_var_num("global_what_is_the_season") == 1)) and (0.4) or (1)))
+    return (math.min(((4 + (char_spell_count(payload.speaker, "CHANGELING_SEASONAL_MAGIC_AUTUMN") * 0.21)) + (char_skill(payload.speaker, "gramarye") * 0.65)), 15) * ((get_global_var_num("global_what_is_the_season") == 1) and (0.4) or (1)))
 end)
 
 ccb.runtime.handler("wave14a_xedra_evolved_stat_235", function(payload)
-    return (math.min(((7 + (char_spell_count(payload.speaker, "CHANGELING_SEASONAL_MAGIC_AUTUMN") * 0.45)) + (char_skill(payload.speaker, "gramarye") * 0.96)), 30) * (((get_global_var_num("global_what_is_the_season") == 1)) and (0.4) or (1)))
+    return (math.min(((7 + (char_spell_count(payload.speaker, "CHANGELING_SEASONAL_MAGIC_AUTUMN") * 0.45)) + (char_skill(payload.speaker, "gramarye") * 0.96)), 30) * ((get_global_var_num("global_what_is_the_season") == 1) and (0.4) or (1)))
 end)
 
 ccb.runtime.handler("wave14a_xedra_evolved_stat_236", function(payload)
@@ -1352,11 +1352,11 @@ ccb.runtime.handler("wave14a_xedra_evolved_stat_241", function(payload)
 end)
 
 ccb.runtime.handler("wave14a_xedra_evolved_stat_242", function(payload)
-    return (((1905 + (char_spell_count(payload.speaker, "CHANGELING_SEASONAL_MAGIC_AUTUMN") * 209)) + (char_skill(payload.speaker, "gramarye") * 684)) * (((get_global_var_num("global_what_is_the_season") == 3)) and (3) or (1)))
+    return (((1905 + (char_spell_count(payload.speaker, "CHANGELING_SEASONAL_MAGIC_AUTUMN") * 209)) + (char_skill(payload.speaker, "gramarye") * 684)) * ((get_global_var_num("global_what_is_the_season") == 3) and (3) or (1)))
 end)
 
 ccb.runtime.handler("wave14a_xedra_evolved_stat_243", function(payload)
-    return (((5690 + (char_spell_count(payload.speaker, "CHANGELING_SEASONAL_MAGIC_AUTUMN") * 581)) + (char_skill(payload.speaker, "gramarye") * 1185)) * (((get_global_var_num("global_what_is_the_season") == 3)) and (3) or (1)))
+    return (((5690 + (char_spell_count(payload.speaker, "CHANGELING_SEASONAL_MAGIC_AUTUMN") * 581)) + (char_skill(payload.speaker, "gramarye") * 1185)) * ((get_global_var_num("global_what_is_the_season") == 3) and (3) or (1)))
 end)
 
 ccb.runtime.handler("wave14a_xedra_evolved_stat_244", function(payload)
@@ -1392,11 +1392,11 @@ ccb.runtime.handler("wave14a_xedra_evolved_stat_251", function(payload)
 end)
 
 ccb.runtime.handler("wave14a_xedra_evolved_stat_252", function(payload)
-    return (math.min(((4 + (char_spell_count(payload.speaker, "CHANGELING_SEASONAL_MAGIC_AUTUMN") * 0.4)) + (char_skill(payload.speaker, "gramarye") * 1)), 25) * (((get_global_var_num("global_what_is_the_season") == 1)) and (0.5) or (1)))
+    return (math.min(((4 + (char_spell_count(payload.speaker, "CHANGELING_SEASONAL_MAGIC_AUTUMN") * 0.4)) + (char_skill(payload.speaker, "gramarye") * 1)), 25) * ((get_global_var_num("global_what_is_the_season") == 1) and (0.5) or (1)))
 end)
 
 ccb.runtime.handler("wave14a_xedra_evolved_stat_253", function(payload)
-    return (math.min(((2 + (char_spell_count(payload.speaker, "CHANGELING_SEASONAL_MAGIC_AUTUMN") * 0.4)) + (char_skill(payload.speaker, "gramarye") * 1)), 20) * (((get_global_var_num("global_what_is_the_season") == 1)) and (0.5) or (1)))
+    return (math.min(((2 + (char_spell_count(payload.speaker, "CHANGELING_SEASONAL_MAGIC_AUTUMN") * 0.4)) + (char_skill(payload.speaker, "gramarye") * 1)), 20) * ((get_global_var_num("global_what_is_the_season") == 1) and (0.5) or (1)))
 end)
 
 ccb.runtime.handler("wave14a_xedra_evolved_stat_254", function(payload)
@@ -1408,11 +1408,11 @@ ccb.runtime.handler("wave14a_xedra_evolved_stat_255", function(payload)
 end)
 
 ccb.runtime.handler("wave14a_xedra_evolved_stat_256", function(payload)
-    return (((13 + (char_spell_count(payload.speaker, "CHANGELING_SEASONAL_MAGIC_AUTUMN") * 1)) + (char_skill(payload.speaker, "gramarye") * 2)) * (((get_global_var_num("global_what_is_the_season") == 1)) and (0.4) or (1)))
+    return (((13 + (char_spell_count(payload.speaker, "CHANGELING_SEASONAL_MAGIC_AUTUMN") * 1)) + (char_skill(payload.speaker, "gramarye") * 2)) * ((get_global_var_num("global_what_is_the_season") == 1) and (0.4) or (1)))
 end)
 
 ccb.runtime.handler("wave14a_xedra_evolved_stat_257", function(payload)
-    return (((24 + (char_spell_count(payload.speaker, "CHANGELING_SEASONAL_MAGIC_AUTUMN") * 1.8)) + (char_skill(payload.speaker, "gramarye") * 3)) * (((get_global_var_num("global_what_is_the_season") == 1)) and (0.4) or (1)))
+    return (((24 + (char_spell_count(payload.speaker, "CHANGELING_SEASONAL_MAGIC_AUTUMN") * 1.8)) + (char_skill(payload.speaker, "gramarye") * 3)) * ((get_global_var_num("global_what_is_the_season") == 1) and (0.4) or (1)))
 end)
 
 ccb.runtime.handler("wave14a_xedra_evolved_stat_258", function(payload)
@@ -1420,7 +1420,7 @@ ccb.runtime.handler("wave14a_xedra_evolved_stat_258", function(payload)
 end)
 
 ccb.runtime.handler("wave14a_xedra_evolved_stat_259", function(payload)
-    return (((1 + (char_spell_count(payload.speaker, "CHANGELING_SEASONAL_MAGIC_AUTUMN") * 0.1)) + (char_skill(payload.speaker, "gramarye") * 0.3333)) * (((get_global_var_num("global_what_is_the_season") == 1)) and (0.4) or (1)))
+    return (((1 + (char_spell_count(payload.speaker, "CHANGELING_SEASONAL_MAGIC_AUTUMN") * 0.1)) + (char_skill(payload.speaker, "gramarye") * 0.3333)) * ((get_global_var_num("global_what_is_the_season") == 1) and (0.4) or (1)))
 end)
 
 ccb.runtime.handler("wave14a_xedra_evolved_stat_260", function(payload)
@@ -1440,11 +1440,11 @@ ccb.runtime.handler("wave14a_xedra_evolved_stat_263", function(payload)
 end)
 
 ccb.runtime.handler("wave14a_xedra_evolved_stat_264", function(payload)
-    return (math.min(((2 + (char_spell_count(payload.speaker, "CHANGELING_SEASONAL_MAGIC_SPRING") * 0.25)) + (char_skill(payload.speaker, "gramarye") * 0.5)), 15) * (((get_global_var_num("global_what_is_the_season") == 3)) and (0.5) or (1)))
+    return (math.min(((2 + (char_spell_count(payload.speaker, "CHANGELING_SEASONAL_MAGIC_SPRING") * 0.25)) + (char_skill(payload.speaker, "gramarye") * 0.5)), 15) * ((get_global_var_num("global_what_is_the_season") == 3) and (0.5) or (1)))
 end)
 
 ccb.runtime.handler("wave14a_xedra_evolved_stat_265", function(payload)
-    return (math.max(((150 - (char_spell_count(payload.speaker, "CHANGELING_SEASONAL_MAGIC_SPRING") * 3)) - (char_skill(payload.speaker, "gramarye") * 4)), 50) * (((get_global_var_num("global_what_is_the_season") == 3)) and (4) or (1)))
+    return (math.max(((150 - (char_spell_count(payload.speaker, "CHANGELING_SEASONAL_MAGIC_SPRING") * 3)) - (char_skill(payload.speaker, "gramarye") * 4)), 50) * ((get_global_var_num("global_what_is_the_season") == 3) and (4) or (1)))
 end)
 
 ccb.runtime.handler("wave14a_xedra_evolved_stat_266", function(payload)
@@ -1460,7 +1460,7 @@ ccb.runtime.handler("wave14a_xedra_evolved_stat_268", function(payload)
 end)
 
 ccb.runtime.handler("wave14a_xedra_evolved_stat_269", function(payload)
-    return (math.max(((1000 - (char_spell_count(payload.speaker, "CHANGELING_SEASONAL_MAGIC_SPRING") * 8)) - (char_skill(payload.speaker, "gramarye") * 10)), 500) * (((get_global_var_num("global_what_is_the_season") == 4)) and (10000) or (1)))
+    return (math.max(((1000 - (char_spell_count(payload.speaker, "CHANGELING_SEASONAL_MAGIC_SPRING") * 8)) - (char_skill(payload.speaker, "gramarye") * 10)), 500) * ((get_global_var_num("global_what_is_the_season") == 4) and (10000) or (1)))
 end)
 
 ccb.runtime.handler("wave14a_xedra_evolved_stat_270", function(payload)
@@ -1468,11 +1468,11 @@ ccb.runtime.handler("wave14a_xedra_evolved_stat_270", function(payload)
 end)
 
 ccb.runtime.handler("wave14a_xedra_evolved_stat_271", function(payload)
-    return (((90854 + (char_spell_count(payload.speaker, "CHANGELING_SEASONAL_MAGIC_SPRING") * 18625)) + (char_skill(payload.speaker, "gramarye") * 38543)) * (((get_global_var_num("global_what_is_the_season") == 3)) and (0.3) or (1)))
+    return (((90854 + (char_spell_count(payload.speaker, "CHANGELING_SEASONAL_MAGIC_SPRING") * 18625)) + (char_skill(payload.speaker, "gramarye") * 38543)) * ((get_global_var_num("global_what_is_the_season") == 3) and (0.3) or (1)))
 end)
 
 ccb.runtime.handler("wave14a_xedra_evolved_stat_272", function(payload)
-    return (((244800 + (char_spell_count(payload.speaker, "CHANGELING_SEASONAL_MAGIC_SPRING") * 41835)) + (char_skill(payload.speaker, "gramarye") * 98515)) * (((get_global_var_num("global_what_is_the_season") == 3)) and (0.2) or (1)))
+    return (((244800 + (char_spell_count(payload.speaker, "CHANGELING_SEASONAL_MAGIC_SPRING") * 41835)) + (char_skill(payload.speaker, "gramarye") * 98515)) * ((get_global_var_num("global_what_is_the_season") == 3) and (0.2) or (1)))
 end)
 
 ccb.runtime.handler("wave14a_xedra_evolved_stat_273", function(payload)
@@ -1508,11 +1508,11 @@ ccb.runtime.handler("wave14a_xedra_evolved_stat_280", function(payload)
 end)
 
 ccb.runtime.handler("wave14a_xedra_evolved_stat_281", function(payload)
-    return (((creature_effect_intensity(payload.speaker, "effect_changeling_spring_enchanted_butterfly_wings") > (-1))) and (0) or (math.max(((350 - (char_spell_count(payload.speaker, "CHANGELING_SEASONAL_MAGIC_SPRING") * 3)) - (char_skill(payload.speaker, "gramarye") * 6)), 200)))
+    return ((creature_effect_intensity(payload.speaker, "effect_changeling_spring_enchanted_butterfly_wings") > (-1)) and (0) or (math.max(((350 - (char_spell_count(payload.speaker, "CHANGELING_SEASONAL_MAGIC_SPRING") * 3)) - (char_skill(payload.speaker, "gramarye") * 6)), 200)))
 end)
 
 ccb.runtime.handler("wave14a_xedra_evolved_stat_282", function(payload)
-    return (((creature_effect_intensity(payload.speaker, "effect_changeling_spring_enchanted_butterfly_wings") > (-1))) and (0) or (math.max(((350 - (char_spell_count(payload.speaker, "CHANGELING_SEASONAL_MAGIC_SPRING") * 4)) - (char_skill(payload.speaker, "gramarye") * 10)), 150)))
+    return ((creature_effect_intensity(payload.speaker, "effect_changeling_spring_enchanted_butterfly_wings") > (-1)) and (0) or (math.max(((350 - (char_spell_count(payload.speaker, "CHANGELING_SEASONAL_MAGIC_SPRING") * 4)) - (char_skill(payload.speaker, "gramarye") * 10)), 150)))
 end)
 
 ccb.runtime.handler("wave14a_xedra_evolved_stat_283", function(payload)
@@ -1540,7 +1540,7 @@ ccb.runtime.handler("wave14a_xedra_evolved_stat_286", function(payload)
 end)
 
 ccb.runtime.handler("wave14a_xedra_evolved_stat_287", function(payload)
-    return (math.min(((2 + (char_spell_count(payload.speaker, "CHANGELING_SEASONAL_MAGIC_SPRING") * 0.2)) + (char_skill(payload.speaker, "gramarye") * 0.5)), 16) * (((get_global_var_num("global_what_is_the_season") == 3)) and (0.6) or (1)))
+    return (math.min(((2 + (char_spell_count(payload.speaker, "CHANGELING_SEASONAL_MAGIC_SPRING") * 0.2)) + (char_skill(payload.speaker, "gramarye") * 0.5)), 16) * ((get_global_var_num("global_what_is_the_season") == 3) and (0.6) or (1)))
 end)
 
 ccb.runtime.handler("wave14a_xedra_evolved_stat_288", function(payload)
@@ -1552,11 +1552,11 @@ ccb.runtime.handler("wave14a_xedra_evolved_stat_289", function(payload)
 end)
 
 ccb.runtime.handler("wave14a_xedra_evolved_stat_290", function(payload)
-    return (((42 + (char_spell_count(payload.speaker, "CHANGELING_SEASONAL_MAGIC_SPRING") * 1)) + (char_skill(payload.speaker, "gramarye") * 4)) * (((get_global_var_num("global_what_is_the_season") == 3)) and (0.6) or (1)))
+    return (((42 + (char_spell_count(payload.speaker, "CHANGELING_SEASONAL_MAGIC_SPRING") * 1)) + (char_skill(payload.speaker, "gramarye") * 4)) * ((get_global_var_num("global_what_is_the_season") == 3) and (0.6) or (1)))
 end)
 
 ccb.runtime.handler("wave14a_xedra_evolved_stat_291", function(payload)
-    return (((78 + (char_spell_count(payload.speaker, "CHANGELING_SEASONAL_MAGIC_SPRING") * 2.5)) + (char_skill(payload.speaker, "gramarye") * 12)) * (((get_global_var_num("global_what_is_the_season") == 3)) and (0.4) or (1)))
+    return (((78 + (char_spell_count(payload.speaker, "CHANGELING_SEASONAL_MAGIC_SPRING") * 2.5)) + (char_skill(payload.speaker, "gramarye") * 12)) * ((get_global_var_num("global_what_is_the_season") == 3) and (0.4) or (1)))
 end)
 
 ccb.runtime.handler("wave14a_xedra_evolved_stat_292", function(payload)
@@ -1588,7 +1588,7 @@ ccb.runtime.handler("wave14a_xedra_evolved_stat_298", function(payload)
 end)
 
 ccb.runtime.handler("wave14a_xedra_evolved_stat_299", function(payload)
-    return (math.min(((2 + (char_spell_count(payload.speaker, "CHANGELING_SEASONAL_MAGIC_SUMMER") * 0.25)) + (char_skill(payload.speaker, "gramarye") * 0.5)), 12) * (((get_global_var_num("global_what_is_the_season") == 2)) and (1.35) or (1)))
+    return (math.min(((2 + (char_spell_count(payload.speaker, "CHANGELING_SEASONAL_MAGIC_SUMMER") * 0.25)) + (char_skill(payload.speaker, "gramarye") * 0.5)), 12) * ((get_global_var_num("global_what_is_the_season") == 2) and (1.35) or (1)))
 end)
 
 ccb.runtime.handler("wave14a_xedra_evolved_stat_300", function(payload)
@@ -1596,11 +1596,11 @@ ccb.runtime.handler("wave14a_xedra_evolved_stat_300", function(payload)
 end)
 
 ccb.runtime.handler("wave14a_xedra_evolved_stat_301", function(payload)
-    return (((2285 + (char_spell_count(payload.speaker, "CHANGELING_SEASONAL_MAGIC_SUMMER") * 915)) + (char_skill(payload.speaker, "gramarye") * 3045)) * (((get_global_var_num("global_what_is_the_season") == 4)) and (0.6) or (1)))
+    return (((2285 + (char_spell_count(payload.speaker, "CHANGELING_SEASONAL_MAGIC_SUMMER") * 915)) + (char_skill(payload.speaker, "gramarye") * 3045)) * ((get_global_var_num("global_what_is_the_season") == 4) and (0.6) or (1)))
 end)
 
 ccb.runtime.handler("wave14a_xedra_evolved_stat_302", function(payload)
-    return (((6185 + (char_spell_count(payload.speaker, "CHANGELING_SEASONAL_MAGIC_SUMMER") * 2025)) + (char_skill(payload.speaker, "gramarye") * 7185)) * (((get_global_var_num("global_what_is_the_season") == 4)) and (0.4) or (1)))
+    return (((6185 + (char_spell_count(payload.speaker, "CHANGELING_SEASONAL_MAGIC_SUMMER") * 2025)) + (char_skill(payload.speaker, "gramarye") * 7185)) * ((get_global_var_num("global_what_is_the_season") == 4) and (0.4) or (1)))
 end)
 
 ccb.runtime.handler("wave14a_xedra_evolved_stat_303", function(payload)
@@ -1676,11 +1676,11 @@ ccb.runtime.handler("wave14a_xedra_evolved_stat_318", function(payload)
 end)
 
 ccb.runtime.handler("wave14a_xedra_evolved_stat_319", function(payload)
-    return (((5831 + (char_spell_count(payload.speaker, "CHANGELING_SEASONAL_MAGIC_WINTER") * 2882)) + (char_skill(payload.speaker, "gramarye") * 15385)) * (((get_global_var_num("global_what_is_the_season") == 2)) and (0.6) or (1)))
+    return (((5831 + (char_spell_count(payload.speaker, "CHANGELING_SEASONAL_MAGIC_WINTER") * 2882)) + (char_skill(payload.speaker, "gramarye") * 15385)) * ((get_global_var_num("global_what_is_the_season") == 2) and (0.6) or (1)))
 end)
 
 ccb.runtime.handler("wave14a_xedra_evolved_stat_320", function(payload)
-    return (((19850 + (char_spell_count(payload.speaker, "CHANGELING_SEASONAL_MAGIC_WINTER") * 9850)) + (char_skill(payload.speaker, "gramarye") * 35482)) * (((get_global_var_num("global_what_is_the_season") == 2)) and (0.4) or (1)))
+    return (((19850 + (char_spell_count(payload.speaker, "CHANGELING_SEASONAL_MAGIC_WINTER") * 9850)) + (char_skill(payload.speaker, "gramarye") * 35482)) * ((get_global_var_num("global_what_is_the_season") == 2) and (0.4) or (1)))
 end)
 
 ccb.runtime.handler("wave14a_xedra_evolved_stat_321", function(payload)
@@ -1700,11 +1700,11 @@ ccb.runtime.handler("wave14a_xedra_evolved_stat_324", function(payload)
 end)
 
 ccb.runtime.handler("wave14a_xedra_evolved_stat_325", function(payload)
-    return (((2413 + (char_spell_count(payload.speaker, "CHANGELING_SEASONAL_MAGIC_WINTER") * 912)) + (char_skill(payload.speaker, "gramarye") * 3758)) * (((get_global_var_num("global_what_is_the_season") == 2)) and (0.6) or (1)))
+    return (((2413 + (char_spell_count(payload.speaker, "CHANGELING_SEASONAL_MAGIC_WINTER") * 912)) + (char_skill(payload.speaker, "gramarye") * 3758)) * ((get_global_var_num("global_what_is_the_season") == 2) and (0.6) or (1)))
 end)
 
 ccb.runtime.handler("wave14a_xedra_evolved_stat_326", function(payload)
-    return (((5682 + (char_spell_count(payload.speaker, "CHANGELING_SEASONAL_MAGIC_WINTER") * 2782)) + (char_skill(payload.speaker, "gramarye") * 8372)) * (((get_global_var_num("global_what_is_the_season") == 2)) and (0.4) or (1)))
+    return (((5682 + (char_spell_count(payload.speaker, "CHANGELING_SEASONAL_MAGIC_WINTER") * 2782)) + (char_skill(payload.speaker, "gramarye") * 8372)) * ((get_global_var_num("global_what_is_the_season") == 2) and (0.4) or (1)))
 end)
 
 ccb.runtime.handler("wave14a_xedra_evolved_stat_327", function(payload)
@@ -1728,11 +1728,11 @@ ccb.runtime.handler("wave14a_xedra_evolved_cond_10", function(payload)
 end)
 
 ccb.runtime.handler("wave14a_xedra_evolved_stat_331", function(payload)
-    return (((788 + (char_spell_count(payload.speaker, "CHANGELING_SEASONAL_MAGIC_WINTER") * 253)) + (char_skill(payload.speaker, "gramarye") * 672)) * (((get_global_var_num("global_what_is_the_season") == 4)) and (2.4) or (1)))
+    return (((788 + (char_spell_count(payload.speaker, "CHANGELING_SEASONAL_MAGIC_WINTER") * 253)) + (char_skill(payload.speaker, "gramarye") * 672)) * ((get_global_var_num("global_what_is_the_season") == 4) and (2.4) or (1)))
 end)
 
 ccb.runtime.handler("wave14a_xedra_evolved_stat_332", function(payload)
-    return (((1531 + (char_spell_count(payload.speaker, "CHANGELING_SEASONAL_MAGIC_WINTER") * 585)) + (char_skill(payload.speaker, "gramarye") * 1585)) * (((get_global_var_num("global_what_is_the_season") == 4)) and (5.9) or (1)))
+    return (((1531 + (char_spell_count(payload.speaker, "CHANGELING_SEASONAL_MAGIC_WINTER") * 585)) + (char_skill(payload.speaker, "gramarye") * 1585)) * ((get_global_var_num("global_what_is_the_season") == 4) and (5.9) or (1)))
 end)
 
 ccb.runtime.handler("wave14a_xedra_evolved_stat_333", function(payload)
@@ -1740,11 +1740,11 @@ ccb.runtime.handler("wave14a_xedra_evolved_stat_333", function(payload)
 end)
 
 ccb.runtime.handler("wave14a_xedra_evolved_stat_334", function(payload)
-    return (((1733 + (char_spell_count(payload.speaker, "CHANGELING_SEASONAL_MAGIC_WINTER") * 557)) + (char_skill(payload.speaker, "gramarye") * 1680)) * (((get_global_var_num("global_what_is_the_season") == 2)) and (0.6) or (1)))
+    return (((1733 + (char_spell_count(payload.speaker, "CHANGELING_SEASONAL_MAGIC_WINTER") * 557)) + (char_skill(payload.speaker, "gramarye") * 1680)) * ((get_global_var_num("global_what_is_the_season") == 2) and (0.6) or (1)))
 end)
 
 ccb.runtime.handler("wave14a_xedra_evolved_stat_335", function(payload)
-    return (((3368 + (char_spell_count(payload.speaker, "CHANGELING_SEASONAL_MAGIC_WINTER") * 1345)) + (char_skill(payload.speaker, "gramarye") * 3963)) * (((get_global_var_num("global_what_is_the_season") == 2)) and (0.4) or (1)))
+    return (((3368 + (char_spell_count(payload.speaker, "CHANGELING_SEASONAL_MAGIC_WINTER") * 1345)) + (char_skill(payload.speaker, "gramarye") * 3963)) * ((get_global_var_num("global_what_is_the_season") == 2) and (0.4) or (1)))
 end)
 
 ccb.runtime.handler("wave14a_xedra_evolved_stat_336", function(payload)
@@ -1772,11 +1772,11 @@ ccb.runtime.handler("wave14a_xedra_evolved_stat_340", function(payload)
 end)
 
 ccb.runtime.handler("wave14a_xedra_evolved_stat_341", function(payload)
-    return (((282 + (char_spell_count(payload.speaker, "CHANGELING_SEASONAL_MAGIC_WINTER") * 34)) + (char_skill(payload.speaker, "gramarye") * 56)) * (((get_global_var_num("global_what_is_the_season") == 2)) and (0.6) or (1)))
+    return (((282 + (char_spell_count(payload.speaker, "CHANGELING_SEASONAL_MAGIC_WINTER") * 34)) + (char_skill(payload.speaker, "gramarye") * 56)) * ((get_global_var_num("global_what_is_the_season") == 2) and (0.6) or (1)))
 end)
 
 ccb.runtime.handler("wave14a_xedra_evolved_stat_342", function(payload)
-    return (((642 + (char_spell_count(payload.speaker, "CHANGELING_SEASONAL_MAGIC_WINTER") * 82)) + (char_skill(payload.speaker, "gramarye") * 132)) * (((get_global_var_num("global_what_is_the_season") == 2)) and (0.4) or (1)))
+    return (((642 + (char_spell_count(payload.speaker, "CHANGELING_SEASONAL_MAGIC_WINTER") * 82)) + (char_skill(payload.speaker, "gramarye") * 132)) * ((get_global_var_num("global_what_is_the_season") == 2) and (0.4) or (1)))
 end)
 
 ccb.runtime.handler("wave14a_xedra_evolved_stat_343", function(payload)
@@ -1828,11 +1828,11 @@ ccb.runtime.handler("wave14a_xedra_evolved_stat_354", function(payload)
 end)
 
 ccb.runtime.handler("wave14a_xedra_evolved_stat_355", function(payload)
-    return (((5978 + (char_spell_count(payload.speaker, "CHANGELING_SEASONAL_MAGIC_WINTER") * 2684)) + (char_skill(payload.speaker, "gramarye") * 8225)) * (((get_global_var_num("global_what_is_the_season") == 4)) and (1.4) or (1)))
+    return (((5978 + (char_spell_count(payload.speaker, "CHANGELING_SEASONAL_MAGIC_WINTER") * 2684)) + (char_skill(payload.speaker, "gramarye") * 8225)) * ((get_global_var_num("global_what_is_the_season") == 4) and (1.4) or (1)))
 end)
 
 ccb.runtime.handler("wave14a_xedra_evolved_stat_356", function(payload)
-    return (((28028 + (char_spell_count(payload.speaker, "CHANGELING_SEASONAL_MAGIC_WINTER") * 13630)) + (char_skill(payload.speaker, "gramarye") * 30212)) * (((get_global_var_num("global_what_is_the_season") == 4)) and (1.4) or (1)))
+    return (((28028 + (char_spell_count(payload.speaker, "CHANGELING_SEASONAL_MAGIC_WINTER") * 13630)) + (char_skill(payload.speaker, "gramarye") * 30212)) * ((get_global_var_num("global_what_is_the_season") == 4) and (1.4) or (1)))
 end)
 
 ccb.runtime.handler("wave14a_xedra_evolved_stat_357", function(payload)
@@ -2084,11 +2084,11 @@ ccb.runtime.handler("wave14a_xedra_evolved_stat_418", function(payload)
 end)
 
 ccb.runtime.handler("wave14a_xedra_evolved_stat_419", function(payload)
-    return (((((1500 + (char_has_trait(payload.speaker, "THRESH_LILIN") * 1500)) + (char_vitamin(payload.speaker, "lilin_ruach_vitamin") / 0.24)) * (((creature_effect_intensity(payload.speaker, "effect_lilin_attribute_bonuses") > 0)) and (1.25) or (1))) * (((creature_effect_intensity(payload.speaker, "effect_lilin_limb_score_bonuses_at_night") > 0)) and (1.25) or (1))) * 0.7)
+    return (((((1500 + (char_has_trait(payload.speaker, "THRESH_LILIN") * 1500)) + (char_vitamin(payload.speaker, "lilin_ruach_vitamin") / 0.24)) * ((creature_effect_intensity(payload.speaker, "effect_lilin_attribute_bonuses") > 0) and (1.25) or (1))) * ((creature_effect_intensity(payload.speaker, "effect_lilin_limb_score_bonuses_at_night") > 0) and (1.25) or (1))) * 0.7)
 end)
 
 ccb.runtime.handler("wave14a_xedra_evolved_stat_420", function(payload)
-    return (((((1500 + (char_has_trait(payload.speaker, "THRESH_LILIN") * 1500)) + (char_vitamin(payload.speaker, "lilin_ruach_vitamin") / 0.24)) * (((creature_effect_intensity(payload.speaker, "effect_lilin_attribute_bonuses") > 0)) and (1.25) or (1))) * (((creature_effect_intensity(payload.speaker, "effect_lilin_limb_score_bonuses_at_night") > 0)) and (1.25) or (1))) * 1.3)
+    return (((((1500 + (char_has_trait(payload.speaker, "THRESH_LILIN") * 1500)) + (char_vitamin(payload.speaker, "lilin_ruach_vitamin") / 0.24)) * ((creature_effect_intensity(payload.speaker, "effect_lilin_attribute_bonuses") > 0) and (1.25) or (1))) * ((creature_effect_intensity(payload.speaker, "effect_lilin_limb_score_bonuses_at_night") > 0) and (1.25) or (1))) * 1.3)
 end)
 
 ccb.runtime.handler("wave14a_xedra_evolved_stat_421", function(payload)

@@ -8,12 +8,12 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("What's your story?"),
             next_topic = "TALK_GODCO_Tom_Story",
-            when = predicates.handler("dlg_p_dda_f98058ef3692"),
+            when = predicates.handler("dlg_cond_godco_no_2"),
         },
         {
             text = ccb.content.text("Let's talk about your goals."),
             next_topic = "TALK_GODCO_Tom_Goal",
-            when = predicates.handler("dlg_p_dda_f98058ef3692"),
+            when = predicates.handler("dlg_cond_godco_no_2"),
         },
     },
 }
@@ -24,27 +24,27 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Tell me about yourself."),
             next_topic = "TALK_GODCO_Tom_Background",
-            when = predicates.handler("dlg_p_dda_f98058ef3692"),
+            when = predicates.handler("dlg_cond_godco_no_2"),
         },
         {
             text = ccb.content.text("Tell me about your family."),
             next_topic = "TALK_GODCO_Tom_Family",
-            when = predicates.handler("dlg_p_dda_f98058ef3692"),
+            when = predicates.handler("dlg_cond_godco_no_2"),
         },
         {
             text = ccb.content.text("Tell me about the community."),
             next_topic = "TALK_GODCO_Tom_Community",
-            when = predicates.handler("dlg_p_dda_f98058ef3692"),
+            when = predicates.handler("dlg_cond_godco_no_2"),
         },
         {
             text = ccb.content.text("What's your story?"),
             next_topic = "TALK_GODCO_Tom_Story",
-            when = predicates.handler("dlg_p_dda_f98058ef3692"),
+            when = predicates.handler("dlg_cond_godco_no_2"),
         },
         {
             text = ccb.content.text("Let's talk about your goals."),
             next_topic = "TALK_GODCO_Tom_Goal",
-            when = predicates.handler("dlg_p_dda_f98058ef3692"),
+            when = predicates.handler("dlg_cond_godco_no_2"),
         },
     },
 }
@@ -55,7 +55,7 @@ ccb.content.define_dialogue_topic {
         when = predicates.any_equal({ "yes", { scope = "speaker", key = "dialogue_godco_godco_notalk_to_u" } }),
         yes = ccb.content.text("What the hell are you?  Get away from me!"),
         no = {
-            when = predicates.handler("dlg_p_dda_3ae720d7aecb"),
+            when = predicates.handler("dlg_cond_godco_no"),
             yes = ccb.content.text("It's you again <u_name>, you have some nerve coming around after what you've done."),
             no = {
                 when = predicates.any_equal({ "yes", { scope = "interlocutor", key = "general_meeting_u_met_godco_tom" } }),
@@ -74,22 +74,22 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Hi Tom, got a minute?"),
             next_topic = "TALK_GODCO_Tom_2",
-            when = predicates.handler("dlg_p_dda_bff6e448efd8"),
+            when = predicates.handler("dlg_cond_godco_tom_1_godco_tom_2"),
         },
         {
             text = ccb.content.text("Hi Tom, got a minute?"),
             next_topic = "TALK_GODCO_Tom_Angry",
-            when = predicates.handler("dlg_p_dda_21271b12063e"),
+            when = predicates.handler("dlg_cond_godco_tom_1_godco_tom_angry"),
         },
         {
             text = ccb.content.text("Hey, Tom.  <end_talking_leave>"),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_b39f59d33e4f"),
+            when = predicates.handler("dlg_cond_godco_3"),
         },
         {
             text = ccb.content.text("Alright, alright, I'll leave you be."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_a5ec6d0947e2"),
+            when = predicates.handler("dlg_cond_godco_godco_katherine_angry"),
         },
         {
             text = ccb.content.text("Alright, alright, chill out, I'm leaving!"),
@@ -250,17 +250,17 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("What do you think about her love life with Julian in here?"),
             next_topic = "TALK_GODCO_Tom_Olwen_Love0",
-            when = predicates.handler("dlg_p_dda_f99453b5c14d"),
+            when = predicates.handler("dlg_cond_godco_godco_julian_wedding_3"),
         },
         {
             text = ccb.content.text("What do you think about her love life with Julian in here?"),
             next_topic = "TALK_GODCO_Tom_Olwen_Love1",
-            when = predicates.handler("dlg_p_dda_e994ba98f6c9"),
+            when = predicates.handler("dlg_cond_godco_godco_julian_wedding_2"),
         },
         {
             text = ccb.content.text("What do you think about her love life with Julian in here?"),
             next_topic = "TALK_GODCO_Tom_Olwen_Love2",
-            when = predicates.handler("dlg_p_dda_1ef53835301b"),
+            when = predicates.handler("dlg_cond_godco_godco_julian_wedding"),
         },
         {
             text = ccb.content.text("<end_talking_leave>"),

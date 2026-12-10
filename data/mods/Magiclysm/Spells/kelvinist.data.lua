@@ -826,7 +826,7 @@ ccb.content.define_spell {
     difficulty = 1,
     max_level = 15,
     base_casting_time = 750,
-    impact_handler = "w16b_sp_imp_magiclysm_8667424d29d4",
+    impact_handler = "spell_impact_kelvinist_heat_food_kelvinist_heat_food_spell",
     extra_spells = {
         { spell = "eoc_channeling_setup", self = true },
     },
@@ -852,7 +852,7 @@ ccb.content.define_spell {
     difficulty = 15,
     max_level = 25,
     base_casting_time = 500,
-    impact_handler = "w16b_sp_imp_magiclysm_a5cfbc8df903",
+    impact_handler = "spell_impact_kelvinist_set_everyone_on_fire",
     extra_spells = {
         { spell = "eoc_evocation_setup", self = true },
     },

@@ -81,22 +81,22 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("[PRETTY] Remember that nice thing I did for you?  Can you do something nice for me?"),
             next_topic = "TALK_REFUGEE_Alonso_Pretty_Action",
-            when = predicates.handler("dlg_p_dda_78ae1d01ea65"),
+            when = predicates.handler("dlg_cond_refugee_alonso_2_char_age_3"),
         },
         {
             text = ccb.content.text("So about those condoms.  I thought of a good use for them…"),
             next_topic = "TALK_REFUGEE_Alonso_Normal_Action",
-            when = predicates.handler("dlg_p_dda_70c3c5fe68ba"),
+            when = predicates.handler("dlg_cond_refugee_alonso_2_char_age_2"),
         },
         {
             text = ccb.content.text("[UGLY] I'm desperate.  You're my only chance."),
             next_topic = "TALK_REFUGEE_Alonso_Ugly_Action",
-            when = predicates.handler("dlg_p_dda_a48324f18173"),
+            when = predicates.handler("dlg_cond_refugee_alonso_2_char_age_4"),
         },
         {
             text = ccb.content.text("So about those condoms.  I thought of a good use for them…"),
             next_topic = "TALK_REFUGEE_Alonso_Too_Young",
-            when = predicates.handler("dlg_p_dda_4a83d5269f04"),
+            when = predicates.handler("dlg_cond_refugee_alonso_2_char_age"),
         },
     },
 }
@@ -233,7 +233,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("You know what?  You do you.  It's all good."),
             next_topic = "TALK_REFUGEE_Alonso_CalledOut3",
-            actions = { actions.set_actor_value("interlocutor", "general_none_Alonso_accent", "accepted"), actions.handler("dlg_a_dda_e1b9d929b004") },
+            actions = { actions.set_actor_value("interlocutor", "general_none_Alonso_accent", "accepted"), actions.handler("dlg_act_refugee_alonso_calledout2_refugee_alonso_calledout3") },
         },
         {
             text = ccb.content.text("<done_conversation_section>"),
@@ -368,14 +368,14 @@ ccb.content.define_dialogue_topic {
             no = ccb.content.text("My jewel of the New England, I give to you my biggest prize."),
         },
             {
-            when = predicates.handler("dlg_p_dda_e9d71f52da0b"),
+            when = predicates.handler("dlg_cond_shared_joined"),
             yes = ccb.content.text("\"\n\nLiam gives you a sly wink, heads to the door, theatrically produces a sock from - somewhere, you're not sure where - slides it on the doorknob, and leaves the room."),
             no = ccb.content.text("\""),
         },
         },
     },
     on_enter = {
-        { once = "service_provided", actions = { actions.add_effect("speaker", "al_relaxed", { turns = 400 }), actions.handler("dlg_a_dda_13914f18c2f0") } },
+        { once = "service_provided", actions = { actions.add_effect("speaker", "al_relaxed", { turns = 400 }), actions.handler("dlg_act_refugee_alonso_pretty_action_on_enter") } },
     },
     replies = {
         {
@@ -399,14 +399,14 @@ ccb.content.define_dialogue_topic {
             no = ccb.content.text("I give to you what of I got.  And this is Alonso so I mean it's a lot."),
         },
             {
-            when = predicates.handler("dlg_p_dda_e9d71f52da0b"),
+            when = predicates.handler("dlg_cond_shared_joined"),
             yes = ccb.content.text("\"\n\nLiam gives you a sly wink, heads to the door, theatrically produces a sock from - somewhere, you're not sure where - slides it on the doorknob, and leaves the room."),
             no = ccb.content.text("\""),
         },
         },
     },
     on_enter = {
-        { once = "service_provided", actions = { actions.add_effect("speaker", "al_relaxed", { turns = 360 }), actions.handler("dlg_a_dda_4482b3fae01c") } },
+        { once = "service_provided", actions = { actions.add_effect("speaker", "al_relaxed", { turns = 360 }), actions.handler("dlg_act_refugee_alonso_normal_action_on_enter") } },
     },
     replies = {
         {
@@ -430,14 +430,14 @@ ccb.content.define_dialogue_topic {
             no = ccb.content.text("My jewel of the New England, I give to you my biggest prize."),
         },
             {
-            when = predicates.handler("dlg_p_dda_e9d71f52da0b"),
+            when = predicates.handler("dlg_cond_shared_joined"),
             yes = ccb.content.text("\"\n\nAfter shooting Alonso a smile of genuine respect, Liam gives you a sly wink, heads to the door, theatrically produces a sock from - somewhere, you're not sure where - slides it on the doorknob, and leaves the room."),
             no = ccb.content.text("\""),
         },
         },
     },
     on_enter = {
-        { once = "service_provided", actions = { actions.add_effect("speaker", "al_relaxed", { turns = 300 }), actions.handler("dlg_a_dda_725517b225b5") } },
+        { once = "service_provided", actions = { actions.add_effect("speaker", "al_relaxed", { turns = 300 }), actions.handler("dlg_act_refugee_alonso_ugly_action_on_enter") } },
     },
     replies = {
         {

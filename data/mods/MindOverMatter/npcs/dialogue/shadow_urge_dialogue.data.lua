@@ -7,7 +7,7 @@ ccb.content.define_dialogue_topic {
     line = {
         choices = {
             {
-            when = predicates.handler("dlg_p_mindovermatter_e91697b237dd"),
+            when = predicates.handler("dlg_cond_mom_shadow_urge_machine_choices"),
             yes = ccb.content.text("&You sit down and activate the screen, trying to ignore your awkward positioning, and within a few moments are greeted with a login prompt.\n\n\"Project SHADOW URGE.  Enter login credentials.\""),
             no = ccb.content.text("&You poke at the computer, and while it does turn on and you see a login screen for a moment, it's quickly replaced with a popup that reads:\n\n\"No occupant detected.  SHADOW URGE functions unavailable.\""),
         },
@@ -17,17 +17,17 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Input the SHADOW URGE access codes you have."),
             next_topic = "COMP_MOM_SHADOW_URGE_COMPUTER_KNOWN_PASS",
-            when = predicates.handler("dlg_p_mindovermatter_021703ba852f"),
+            when = predicates.handler("dlg_cond_mom_shadow_urge_machine_comp_mom_shadow_urge_computer_known"),
         },
         {
             text = ccb.content.text("Try a random username and password."),
             next_topic = "COMP_MOM_SHADOW_URGE_COMPUTER_RANDOM_PASS",
-            when = predicates.handler("dlg_p_mindovermatter_f86c1b9c97f9"),
+            when = predicates.handler("dlg_cond_mom_shadow_urge_machine_comp_mom_shadow_urge_computer_random"),
         },
         {
             text = ccb.content.text("Better sit down."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_mindovermatter_32f7e13ae876"),
+            when = predicates.handler("dlg_cond_mom_shadow_urge_machine"),
         },
     },
 }
@@ -98,7 +98,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("I…"),
             next_topic = "TALK_DONE",
             when = predicates.any_equal({ "yes", { scope = "speaker", key = "activated_shadow_urge_machine" } }),
-            actions = { actions.handler("dlg_a_mindovermatter_a8520dd3dbfd") },
+            actions = { actions.handler("dlg_act_comp_mom_shadow_urge_computer_improve_strength_fuel_duration") },
         },
         {
             text = ccb.content.text("Fine, fine."),
@@ -120,7 +120,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("I…"),
             next_topic = "TALK_DONE",
             when = predicates.any_equal({ "yes", { scope = "speaker", key = "activated_shadow_urge_machine" } }),
-            actions = { actions.handler("dlg_a_mindovermatter_a13a804dd05f") },
+            actions = { actions.handler("dlg_act_comp_mom_shadow_urge_computer_improve_agility_fuel_duration") },
         },
         {
             text = ccb.content.text("Fine, fine."),
@@ -142,7 +142,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("I…"),
             next_topic = "TALK_DONE",
             when = predicates.any_equal({ "yes", { scope = "speaker", key = "activated_shadow_urge_machine" } }),
-            actions = { actions.handler("dlg_a_mindovermatter_88fa3d64e264") },
+            actions = { actions.handler("dlg_act_comp_mom_shadow_urge_computer_improve_resilience_fuel_duration") },
         },
         {
             text = ccb.content.text("Fine, fine."),
@@ -164,7 +164,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("I…"),
             next_topic = "TALK_DONE",
             when = predicates.any_equal({ "yes", { scope = "speaker", key = "activated_shadow_urge_machine" } }),
-            actions = { actions.handler("dlg_a_mindovermatter_01bb8aa35ac9") },
+            actions = { actions.handler("dlg_act_comp_mom_shadow_urge_computer_improve_recovery_fuel_duration") },
         },
         {
             text = ccb.content.text("Fine, fine."),
@@ -181,7 +181,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Let me see…"),
             next_topic = "COMP_MOM_SHADOW_URGE_COMPUTER_IMPROVE_STRENGTH_FUEL",
-            actions = { actions.handler("w16b_a_mindovermatter_e457d9286bc2") },
+            actions = { actions.handler("dlg_act_comp_mom_shadow_urge_computer_improve_mom_biokinesis") },
         },
         {
             text = ccb.content.text("Well, maybe not now."),
@@ -197,7 +197,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Let me see…"),
             next_topic = "COMP_MOM_SHADOW_URGE_COMPUTER_IMPROVE_AGILITY_FUEL",
-            actions = { actions.handler("w16b_a_mindovermatter_e457d9286bc2") },
+            actions = { actions.handler("dlg_act_comp_mom_shadow_urge_computer_improve_mom_biokinesis") },
         },
         {
             text = ccb.content.text("Well, maybe not now."),
@@ -213,7 +213,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Let me see…"),
             next_topic = "COMP_MOM_SHADOW_URGE_COMPUTER_IMPROVE_RESILIENCE_FUEL",
-            actions = { actions.handler("w16b_a_mindovermatter_c6177b479547") },
+            actions = { actions.handler("dlg_act_comp_mom_shadow_urge_computer_improve_re_mom_biokinesis") },
         },
         {
             text = ccb.content.text("Well, maybe not now."),
@@ -229,7 +229,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Let me see…"),
             next_topic = "COMP_MOM_SHADOW_URGE_COMPUTER_IMPROVE_RECOVERY_FUEL",
-            actions = { actions.handler("w16b_a_mindovermatter_c6177b479547") },
+            actions = { actions.handler("dlg_act_comp_mom_shadow_urge_computer_improve_re_mom_biokinesis") },
         },
         {
             text = ccb.content.text("Well, maybe not now."),

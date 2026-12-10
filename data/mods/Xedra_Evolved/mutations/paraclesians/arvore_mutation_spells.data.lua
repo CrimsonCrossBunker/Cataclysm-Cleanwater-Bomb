@@ -350,14 +350,14 @@ ccb.content.define_spell {
     teachable = false,
     flags = { "SOMATIC", "VERBAL", "NO_LEGS", "NO_HANDS", "NO_EXPLOSION_SFX", "RANDOM_DURATION" },
     valid_targets = { "self" },
-    min_duration = { handler = "w16b_sp_stat_xedra_evolved_283d355316d4", fallback = 0 },
-    max_duration = { handler = "w16b_sp_stat_xedra_evolved_e4ced0bd6438", fallback = 0 },
-    base_energy_cost = { handler = "w16b_sp_stat_xedra_evolved_859cd710c7f1", fallback = 0 },
+    min_duration = { handler = "spell_stat_arvore_commune_with_nature_min_duration", fallback = 0 },
+    max_duration = { handler = "spell_stat_arvore_commune_with_nature_max_duration", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_arvore_commune_with_nature_base_energy_cost", fallback = 0 },
     difficulty = 4,
     max_level = 15,
     base_casting_time = 12000,
-    caster_when = "w16b_sp_cast_xedra_evolved_8241c87a646c",
-    impact_handler = "w16b_sp_imp_xedra_evolved_0841334919b3",
+    caster_when = "spell_cast_arvore_condition_check_arvore_on_natural_terrain_condition",
+    impact_handler = "spell_impact_arvore_commune_with_nature",
     learned_spells = {
         { spell = "arvore_summon_preservation_container", level = 6 },
     },
@@ -380,11 +380,11 @@ ccb.content.define_spell {
     valid_targets = { "self" },
     min_damage = 1,
     max_damage = 1,
-    base_energy_cost = { handler = "w16b_sp_stat_xedra_evolved_c4cd199ec876", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_arvore_cultivate_goblin_fruit_base_energy_cost", fallback = 0 },
     difficulty = 8,
     max_level = 15,
-    base_casting_time = { handler = "w16b_sp_stat_xedra_evolved_908ce5510ca4", fallback = 0 },
-    caster_when = "w16b_sp_cast_xedra_evolved_8241c87a646c",
+    base_casting_time = { handler = "spell_stat_arvore_cultivate_goblin_fruit_base_casting_time", fallback = 0 },
+    caster_when = "spell_cast_arvore_condition_check_arvore_on_natural_terrain_condition",
 }
 
 ccb.content.define_spell {
@@ -398,11 +398,11 @@ ccb.content.define_spell {
     message = "You close your eyes and sing to the trees.",
     teachable = false,
     valid_targets = { "self" },
-    base_energy_cost = { handler = "w16b_sp_stat_xedra_evolved_4a83b5065df0", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_arvore_tree_singing_spell_base_energy_cost", fallback = 0 },
     difficulty = 6,
     max_level = 15,
-    base_casting_time = { handler = "w16b_sp_stat_xedra_evolved_6eedb6276a48", fallback = 0 },
-    impact_handler = "w16b_sp_imp_xedra_evolved_8e5bf92e8428",
+    base_casting_time = { handler = "spell_stat_arvore_tree_singing_spell_base_casting_time", fallback = 0 },
+    impact_handler = "spell_impact_arvore_tree_singing_spell",
     learned_spells = {
         { spell = "arvore_create_living_tent_spell", level = 4 },
         { spell = "arvore_summon_floral_boat", level = 10 },
@@ -424,13 +424,13 @@ ccb.content.define_spell {
     valid_targets = { "self" },
     min_damage = 1,
     max_damage = 1,
-    min_duration = { handler = "w16b_sp_stat_xedra_evolved_ab9f50b05f1e", fallback = 0 },
-    max_duration = { handler = "w16b_sp_stat_xedra_evolved_58d47c2a26e2", fallback = 0 },
-    base_energy_cost = { handler = "w16b_sp_stat_xedra_evolved_2e94e47520a0", fallback = 0 },
+    min_duration = { handler = "spell_stat_arvore_summon_preservation_container_min_duration", fallback = 0 },
+    max_duration = { handler = "spell_stat_arvore_summon_preservation_container_max_duration", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_arvore_summon_preservation_container_base_energy_cost", fallback = 0 },
     difficulty = 4,
     max_level = 15,
-    base_casting_time = { handler = "w16b_sp_stat_xedra_evolved_957a4979cc11", fallback = 0 },
-    caster_when = "w16b_sp_cast_xedra_evolved_8241c87a646c",
+    base_casting_time = { handler = "spell_stat_arvore_summon_preservation_container_base_casting_time", fallback = 0 },
+    caster_when = "spell_cast_arvore_condition_check_arvore_on_natural_terrain_condition",
     learned_spells = {
         { spell = "arvore_create_living_tent_spell", level = 6 },
         { spell = "arvore_summon_floral_boat", level = 12 },
@@ -449,11 +449,11 @@ ccb.content.define_spell {
     teachable = false,
     flags = { "VERBAL", "SOMATIC", "SILENT" },
     valid_targets = { "self" },
-    base_energy_cost = { handler = "w16b_sp_stat_xedra_evolved_24140df8548f", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_arvore_summon_floral_boat_base_energy_cost", fallback = 0 },
     difficulty = 7,
     max_level = 15,
-    base_casting_time = { handler = "w16b_sp_stat_xedra_evolved_0b57e353d466", fallback = 0 },
-    impact_handler = "w16b_sp_imp_xedra_evolved_7502d5d33b31",
+    base_casting_time = { handler = "spell_stat_arvore_summon_floral_boat_base_casting_time", fallback = 0 },
+    impact_handler = "spell_impact_arvore_summon_floral_boat_arvore_summon_floral_boat_check",
 }
 
 ccb.content.define_spell {
@@ -467,11 +467,11 @@ ccb.content.define_spell {
     teachable = false,
     flags = { "SOMATIC", "VERBAL" },
     valid_targets = { "self" },
-    base_energy_cost = { handler = "w16b_sp_stat_xedra_evolved_3819e2a1dfe4", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_arvore_summon_briars_base_energy_cost", fallback = 0 },
     difficulty = 5,
     max_level = 15,
-    base_casting_time = { handler = "w16b_sp_stat_xedra_evolved_c7bada31a841", fallback = 0 },
-    impact_handler = "w16b_sp_imp_xedra_evolved_3c7c13c3001e",
+    base_casting_time = { handler = "spell_stat_arvore_summon_briars_base_casting_time", fallback = 0 },
+    impact_handler = "spell_impact_arvore_summon_briars_arvore_briars_selector",
     learned_spells = {
         { spell = "arvore_roots_spell", level = 8 },
         { spell = "arvore_tree_singing_spell", level = 12 },
@@ -489,11 +489,11 @@ ccb.content.define_spell {
     teachable = false,
     flags = { "SOMATIC", "VERBAL" },
     valid_targets = { "self" },
-    base_energy_cost = { handler = "w16b_sp_stat_xedra_evolved_7cd7b9753ecf", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_arvore_growing_wood_walls_base_energy_cost", fallback = 0 },
     difficulty = 6,
     max_level = 15,
-    base_casting_time = { handler = "w16b_sp_stat_xedra_evolved_96056341a996", fallback = 0 },
-    impact_handler = "w16b_sp_imp_xedra_evolved_608201545035",
+    base_casting_time = { handler = "spell_stat_arvore_growing_wood_walls_base_casting_time", fallback = 0 },
+    impact_handler = "spell_impact_arvore_growing_wood_walls_growing_wood_walls_selector",
     learned_spells = {
         { spell = "arvore_tree_singing_spell", level = 6 },
         { spell = "arvore_create_living_tent_spell", level = 8 },
@@ -514,7 +514,7 @@ ccb.content.define_spell {
     max_range = 4,
     difficulty = 6,
     max_level = 20,
-    impact_handler = "w16b_sp_imp_xedra_evolved_a17a88138be1",
+    impact_handler = "spell_impact_arvore_growing_wood_walls_wall",
 }
 
 ccb.content.define_spell {
@@ -678,13 +678,13 @@ ccb.content.define_spell {
     description = "Like the flitting wind or the flexible willow, the spell allows you to avoid attacks much more easily.  It has <color_yellow>reduced effects</color> when on artificial terrain.",
     flags = { "SOMATIC", "VERBAL", "NO_EXPLOSION_SFX", "RANDOM_DURATION" },
     valid_targets = { "self" },
-    min_duration = { handler = "w16b_sp_stat_xedra_evolved_05b99aacf193", fallback = 0 },
-    max_duration = { handler = "w16b_sp_stat_xedra_evolved_b2ca68b37121", fallback = 0 },
-    base_energy_cost = { handler = "w16b_sp_stat_xedra_evolved_a74029fe7397", fallback = 0 },
+    min_duration = { handler = "spell_stat_paraclesian_spell_dodge_bonus_arvore_min_duration", fallback = 0 },
+    max_duration = { handler = "spell_stat_paraclesian_spell_dodge_bonus_arvore_max_duration", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_paraclesian_spell_dodge_bonus_arvore_base_energy_cost", fallback = 0 },
     difficulty = 5,
     max_level = 15,
     base_casting_time = 150,
-    impact_handler = "w16b_sp_imp_xedra_evolved_9e42b885713b",
+    impact_handler = "spell_impact_paraclesian_spell_dodge_bonus_apply_paraclesian_dodge_bonus",
 }
 
 ccb.content.define_spell {
@@ -702,7 +702,7 @@ ccb.content.define_spell {
     difficulty = 10,
     max_level = 1,
     base_casting_time = 2160000,
-    impact_handler = "w16b_sp_imp_xedra_evolved_8217ac40e875",
+    impact_handler = "spell_impact_arvore_perennial_rebirth_spell_perennial_rebirth_initial",
 }
 
 ccb.content.define_spell {
@@ -715,11 +715,11 @@ ccb.content.define_spell {
     description = "While outdoors and not underground, the Arvore can create a profusion of life around themselves, causing grass to grow through pavement, bushes and flowers to sprout, and trees to grow to full height in moments.",
     flags = { "SOMATIC", "VERBAL" },
     valid_targets = { "self" },
-    base_energy_cost = { handler = "w16b_sp_stat_xedra_evolved_94e4ef5a9a19", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_arvore_overgrowth_spell_base_energy_cost", fallback = 0 },
     difficulty = 8,
     max_level = 15,
-    base_casting_time = { handler = "w16b_sp_stat_xedra_evolved_d89c6c697c52", fallback = 0 },
-    impact_handler = "w16b_sp_imp_xedra_evolved_a5c51766a3d6",
+    base_casting_time = { handler = "spell_stat_arvore_overgrowth_spell_base_casting_time", fallback = 0 },
+    impact_handler = "spell_impact_arvore_overgrowth_spell",
     learned_spells = {
         { spell = "arvore_tree_singing_spell", level = 5 },
         { spell = "arvore_turn_into_tree", level = 9 },
@@ -739,11 +739,11 @@ ccb.content.define_spell {
     teachable = false,
     flags = { "VERBAL", "SOMATIC", "SILENT" },
     valid_targets = { "self" },
-    base_energy_cost = { handler = "w16b_sp_stat_xedra_evolved_35029c045409", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_arvore_traverse_the_wilds_base_energy_cost", fallback = 0 },
     difficulty = 4,
     max_level = 15,
-    base_casting_time = { handler = "w16b_sp_stat_xedra_evolved_9bfbb559fb5d", fallback = 0 },
-    impact_handler = "w16b_sp_imp_xedra_evolved_3ac3cc6867d7",
+    base_casting_time = { handler = "spell_stat_arvore_traverse_the_wilds_base_casting_time", fallback = 0 },
+    impact_handler = "spell_impact_arvore_traverse_the_wilds_arvore_walk_wilds_teleport_check",
 }
 
 ccb.content.define_spell {
@@ -763,7 +763,7 @@ ccb.content.define_spell {
     difficulty = 9,
     max_level = 15,
     base_casting_time = 30000,
-    caster_when = "w16b_sp_cast_xedra_evolved_cdd0a728af55",
+    caster_when = "spell_cast_arvore_forest_translocate_condition_check_arvore_in_the",
 }
 
 ccb.content.define_spell {
@@ -784,8 +784,8 @@ ccb.content.define_spell {
     base_energy_cost = 0,
     difficulty = 1,
     max_level = 1,
-    base_casting_time = { handler = "w16b_sp_stat_xedra_evolved_c7c076278307", fallback = 0 },
-    caster_when = "w16b_sp_cast_xedra_evolved_cdd0a728af55",
+    base_casting_time = { handler = "spell_stat_arvore_forest_translocate_attune_base_casting_time", fallback = 0 },
+    caster_when = "spell_cast_arvore_forest_translocate_condition_check_arvore_in_the",
 }
 
 ccb.content.define_spell {
@@ -802,15 +802,15 @@ ccb.content.define_spell {
     flags = { "VERBAL", "SOMATIC", "SILENT", "RANDOM_DAMAGE" },
     valid_targets = { "hostile" },
     ignored_species = { "NETHER_EMANATION", "ROBOT", "ROBOT_FLYING" },
-    min_range = { handler = "w16b_sp_stat_xedra_evolved_dda03f5a3cdc", fallback = 0 },
-    max_range = { handler = "w16b_sp_stat_xedra_evolved_dda03f5a3cdc", fallback = 0 },
-    base_energy_cost = { handler = "w16b_sp_stat_xedra_evolved_5b18faaa644c", fallback = 0 },
+    min_range = { handler = "spell_stat_arvore_turn_into_tree_min_range", fallback = 0 },
+    max_range = { handler = "spell_stat_arvore_turn_into_tree_min_range", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_arvore_turn_into_tree_base_energy_cost", fallback = 0 },
     difficulty = 10,
     max_level = 15,
-    base_casting_time = { handler = "w16b_sp_stat_xedra_evolved_42ff81ad8f80", fallback = 0 },
-    caster_when = "w16b_sp_cast_xedra_evolved_61884cf7c9cc",
-    target_when = "w16b_sp_targ_xedra_evolved_4ff305b33b0e",
-    impact_handler = "w16b_sp_imp_xedra_evolved_66e97145ea72",
+    base_casting_time = { handler = "spell_stat_arvore_turn_into_tree_base_casting_time", fallback = 0 },
+    caster_when = "spell_cast_arvore_turn_into_tree",
+    target_when = "spell_target_arvore_turn_into_tree",
+    impact_handler = "spell_impact_arvore_turn_into_tree_arvore_verdant_imprisonment",
 }
 
 ccb.content.define_spell {
@@ -824,11 +824,11 @@ ccb.content.define_spell {
     message = "",
     flags = { "SOMATIC", "VERBAL", "RANDOM_DAMAGE", "IGNORE_WALLS" },
     valid_targets = { "hostile", "ally" },
-    min_aoe = { handler = "w16b_sp_stat_xedra_evolved_3926ad69dcab", fallback = 0 },
-    max_aoe = { handler = "w16b_sp_stat_xedra_evolved_3926ad69dcab", fallback = 0 },
-    base_energy_cost = { handler = "w16b_sp_stat_xedra_evolved_0fe7dd7a0022", fallback = 0 },
+    min_aoe = { handler = "spell_stat_arvore_damage_zombies_heal_living_min_aoe", fallback = 0 },
+    max_aoe = { handler = "spell_stat_arvore_damage_zombies_heal_living_min_aoe", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_arvore_damage_zombies_heal_living_base_energy_cost", fallback = 0 },
     difficulty = 10,
     max_level = 15,
-    base_casting_time = { handler = "w16b_sp_stat_xedra_evolved_2f1a0a64fb32", fallback = 0 },
-    impact_handler = "w16b_sp_imp_xedra_evolved_69e22712d184",
+    base_casting_time = { handler = "spell_stat_arvore_damage_zombies_heal_living_base_casting_time", fallback = 0 },
+    impact_handler = "spell_impact_arvore_damage_zombies_heal_living",
 }

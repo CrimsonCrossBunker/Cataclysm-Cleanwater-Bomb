@@ -31,7 +31,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("Download Lab Data"),
             next_topic = "TALK_DONE",
             when = predicates.has_item("speaker", "usb_drive_nano"),
-            actions = { actions.handler("dlg_a_dda_da0c407d533c") },
+            actions = { actions.handler("dlg_act_mission_science_rep_2_computer_download") },
         },
         {
             text = ccb.content.text("Power off."),
@@ -69,7 +69,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("Download Encryption Codes"),
             next_topic = "TALK_DONE",
             when = predicates.has_item("speaker", "usb_drive_nano"),
-            actions = { actions.handler("dlg_a_dda_43677bf6ed9b") },
+            actions = { actions.handler("dlg_act_mission_science_rep_3_computer_download") },
         },
         {
             text = ccb.content.text("Power off."),
@@ -107,7 +107,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("Download Archived Data"),
             next_topic = "TALK_DONE",
             when = predicates.has_item("speaker", "usb_drive_nano"),
-            actions = { actions.handler("dlg_a_dda_381a2ebd1766") },
+            actions = { actions.handler("dlg_act_mission_science_rep_4_computer_download") },
         },
         {
             text = ccb.content.text("Power off."),

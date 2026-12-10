@@ -160,13 +160,13 @@ ccb.content.define_spell {
     flags = { "VERBAL", "SOMATIC", "RANDOM_DURATION", "NO_LEGS" },
     valid_targets = { "ally", "hostile" },
     min_range = 10,
-    min_duration = { handler = "w16b_sp_stat_xedra_evolved_fce668083c0a", fallback = 0 },
-    max_duration = { handler = "w16b_sp_stat_xedra_evolved_0bcd24d5f95b", fallback = 0 },
-    base_energy_cost = { handler = "w16b_sp_stat_xedra_evolved_1d34c24ee23a", fallback = 0 },
+    min_duration = { handler = "spell_stat_changeling_autumn_time_fells_mighty_warrior_min_duration", fallback = 0 },
+    max_duration = { handler = "spell_stat_changeling_autumn_time_fells_mighty_warrior_max_duration", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_changeling_autumn_time_fells_mighty_warrior_base_energy_cost", fallback = 0 },
     difficulty = 9,
     max_level = 1,
     base_casting_time = 175,
-    impact_handler = "w16b_sp_imp_xedra_evolved_7406d58a4c44",
+    impact_handler = "spell_impact_changeling_autumn_time_fells_mighty_warrior",
 }
 
 ccb.content.define_spell {
@@ -431,13 +431,13 @@ ccb.content.define_spell {
     flags = { "SOMATIC", "RANDOM_DURATION", "NO_LEGS", "TOUCH_REQUIRED" },
     valid_targets = { "ally", "hostile" },
     min_range = 1,
-    min_duration = { handler = "w16b_sp_stat_xedra_evolved_7216690527e3", fallback = 0 },
-    max_duration = { handler = "w16b_sp_stat_xedra_evolved_465fa84287e7", fallback = 0 },
-    base_energy_cost = { handler = "w16b_sp_stat_xedra_evolved_43c5affa7659", fallback = 0 },
+    min_duration = { handler = "spell_stat_changeling_autumn_touch_of_frailty_spell_min_duration_global", fallback = 0 },
+    max_duration = { handler = "spell_stat_changeling_autumn_touch_of_frailty_spell_max_duration_global", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_changeling_autumn_touch_of_frailty_spell_base_energy_cost", fallback = 0 },
     difficulty = 1,
     max_level = 1,
     base_casting_time = 50,
-    impact_handler = "w16b_sp_imp_xedra_evolved_45be5bb7ce57",
+    impact_handler = "spell_impact_changeling_autumn_touch_of_frailty_spell",
 }
 
 ccb.content.define_spell {
@@ -451,13 +451,13 @@ ccb.content.define_spell {
     teachable = false,
     flags = { "SOMATIC", "RANDOM_DURATION" },
     valid_targets = { "ally", "hostile" },
-    min_range = { handler = "w16b_sp_stat_xedra_evolved_afc491f16900", fallback = 0 },
-    max_range = { handler = "w16b_sp_stat_xedra_evolved_afc491f16900", fallback = 0 },
-    base_energy_cost = { handler = "w16b_sp_stat_xedra_evolved_521b5b0fe01a", fallback = 0 },
+    min_range = { handler = "spell_stat_changeling_autumn_scare_animals_spell_min_range", fallback = 0 },
+    max_range = { handler = "spell_stat_changeling_autumn_scare_animals_spell_min_range", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_changeling_autumn_scare_animals_spell_base_energy_cost", fallback = 0 },
     difficulty = 2,
     max_level = 1,
     base_casting_time = 50,
-    impact_handler = "w16b_sp_imp_xedra_evolved_8ca23617120a",
+    impact_handler = "spell_impact_changeling_autumn_scare_animals_spell",
 }
 
 ccb.content.define_spell {
@@ -475,7 +475,7 @@ ccb.content.define_spell {
     targeted_species = { "YRAX" },
     min_range = 25,
     max_range = 25,
-    impact_handler = "w16b_sp_imp_xedra_evolved_3f9a2c0943a7",
+    impact_handler = "spell_impact_changeling_autumn_harm_and_stun_robots_spell_set_yrax",
 }
 
 ccb.content.define_spell {
@@ -490,13 +490,13 @@ ccb.content.define_spell {
     teachable = false,
     flags = { "SOMATIC", "VERBAL", "RANDOM_DURATION", "NO_LEGS" },
     valid_targets = { "self" },
-    min_duration = { handler = "w16b_sp_stat_xedra_evolved_61f9ecaaa050", fallback = 0 },
-    max_duration = { handler = "w16b_sp_stat_xedra_evolved_bbb993a88c9d", fallback = 0 },
-    base_energy_cost = { handler = "w16b_sp_stat_xedra_evolved_c713f0360d04", fallback = 0 },
+    min_duration = { handler = "spell_stat_changeling_autumn_call_mists_spell_min_duration_global_what", fallback = 0 },
+    max_duration = { handler = "spell_stat_changeling_autumn_call_mists_spell_max_duration_global_what", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_changeling_autumn_call_mists_spell_base_energy_cost_effect", fallback = 0 },
     difficulty = 4,
     max_level = 1,
-    base_casting_time = { handler = "w16b_sp_stat_xedra_evolved_634799bfcde8", fallback = 0 },
-    impact_handler = "w16b_sp_imp_xedra_evolved_ad0d0dd5b87d",
+    base_casting_time = { handler = "spell_stat_changeling_autumn_call_mists_spell_base_casting_time_effect", fallback = 0 },
+    impact_handler = "spell_impact_changeling_autumn_call_mists_spell_changeling_autumn",
 }
 
 ccb.content.define_spell {
@@ -512,9 +512,9 @@ ccb.content.define_spell {
     flags = { "NO_HANDS", "NO_LEGS" },
     valid_targets = { "hostile" },
     min_range = 8,
-    base_energy_cost = { handler = "w16b_sp_stat_xedra_evolved_7fbdd099e1b3", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_changeling_autumn_freeze_in_place_spell_base_energy_cost", fallback = 0 },
     difficulty = 8,
     max_level = 1,
     base_casting_time = 25,
-    impact_handler = "w16b_sp_imp_xedra_evolved_ac8efbdd54ea",
+    impact_handler = "spell_impact_changeling_autumn_freeze_in_place_spell",
 }

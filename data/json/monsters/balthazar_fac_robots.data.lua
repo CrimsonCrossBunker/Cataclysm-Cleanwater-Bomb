@@ -10,7 +10,7 @@ ccb.content.define_monster {
     starting_ammo = { ["556"] = 60 },
     pathing = { max_distance = 30, avoid_traps = true },
     death = {
-        outcome = { corpse = "BROKEN", on_death = "w16b_mon_die_dda_ff5c065ee8cb" },
+        outcome = { corpse = "BROKEN", on_death = "mon_die_secubot_balthazar_outcome_balthazar_secubot_death" },
     },
 }
 
@@ -23,6 +23,6 @@ ccb.content.define_monster {
     anger_triggers = { "FRIEND_ATTACKED", "FRIEND_DIED", "HURT" },
     starting_ammo = { ["556"] = 1600 },
     death = {
-        outcome = { corpse = "BROKEN", on_death = "w16b_mon_die_dda_2b4325f0fd26" },
+        outcome = { corpse = "BROKEN", on_death = "mon_die_turret_rifle_balthazar_outcome_balthazar_turret_death" },
     },
 }

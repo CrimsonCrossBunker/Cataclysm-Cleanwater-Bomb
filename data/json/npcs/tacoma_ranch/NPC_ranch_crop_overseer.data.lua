@@ -30,7 +30,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("I figured you might be looking for some help…"),
             next_topic = "TALK_RANCH_CROP_OVERSEER",
-            actions = { actions.handler("dlg_a_dda_7768cd91cb4b") },
+            actions = { actions.handler("dlg_act_ranch_crop_overseer") },
         },
         {
             text = ccb.content.text("I'm interested in investing in agriculture…"),
@@ -139,7 +139,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("[350 merch] Seems like a fair price.  I'll take it."),
             next_topic = "TALK_DONE",
             when = predicates.has_inventory("speaker", "FMCNote", 350),
-            actions = { actions.transfer_items("FMCNote", 350), actions.set_actor_value("interlocutor", "dialogue_tacoma_ranch_purchased_field_1", "yes"), actions.update_map("tacoma_commune_crop_overseer_field_1_plant", "ranch_camp_63"), actions.handler("dlg_a_dda_d1786efd3b7e") },
+            actions = { actions.transfer_items("FMCNote", 350), actions.set_actor_value("interlocutor", "dialogue_tacoma_ranch_purchased_field_1", "yes"), actions.update_map("tacoma_commune_crop_overseer_field_1_plant", "ranch_camp_63"), actions.handler("dlg_act_ranch_crop_overseer_purchase_field") },
         },
         {
             text = ccb.content.text("I'm a bit short right now.  <end_talking_later>"),
@@ -191,7 +191,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("[200 merch] Alright, build me a fence."),
             next_topic = "TALK_DONE",
             when = predicates.has_inventory("speaker", "FMCNote", 200),
-            actions = { actions.transfer_items("FMCNote", 200), actions.replace_mutation("interlocutor", "NPC_CONSTRUCTION_LEV_2"), actions.handler("dlg_a_dda_dff7082eac58") },
+            actions = { actions.transfer_items("FMCNote", 200), actions.replace_mutation("interlocutor", "NPC_CONSTRUCTION_LEV_2"), actions.handler("dlg_act_ranch_crop_overseer_upgrade_fence") },
         },
         {
             text = ccb.content.text("I don't have that much right now.  <end_talking_later>"),
@@ -218,7 +218,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("[300 merch] Alright, build me a fence."),
             next_topic = "TALK_DONE",
             when = predicates.has_inventory("speaker", "FMCNote", 300),
-            actions = { actions.transfer_items("FMCNote", 300), actions.set_actor_value("interlocutor", "dialogue_tacoma_ranch_purchased_field_1_fence", "yes"), actions.update_map("tacoma_commune_crop_overseer_field_1_fence", "ranch_camp_63"), actions.handler("dlg_a_dda_dff7082eac58") },
+            actions = { actions.transfer_items("FMCNote", 300), actions.set_actor_value("interlocutor", "dialogue_tacoma_ranch_purchased_field_1_fence", "yes"), actions.update_map("tacoma_commune_crop_overseer_field_1_fence", "ranch_camp_63"), actions.handler("dlg_act_ranch_crop_overseer_upgrade_fence") },
         },
         {
             text = ccb.content.text("I don't have that much right now.  <end_talking_later>"),
@@ -249,13 +249,13 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("[200 merch] Yeah, let's do it."),
             next_topic = "TALK_NONE",
             when = predicates.all({ predicates.has_inventory("speaker", "FMCNote", 200), predicates.has_trait("interlocutor", "NPC_CONSTRUCTION_LEV_2") }),
-            actions = { actions.transfer_items("FMCNote", 200), actions.handler("dlg_a_dda_03a40bed2326"), actions.set_actor_value("interlocutor", "dialogue_tacoma_ranch_purchased_field_1", "yes"), actions.set_actor_value("interlocutor", "dialogue_tacoma_ranch_purchased_field_1_fence", "yes"), actions.update_map("tacoma_commune_crop_overseer_field_1_plant", "ranch_camp_63"), actions.update_map("tacoma_commune_crop_overseer_field_1_fence", "ranch_camp_63") },
+            actions = { actions.transfer_items("FMCNote", 200), actions.handler("dlg_act_ranch_crop_overseer_field_ask_convert_field_none"), actions.set_actor_value("interlocutor", "dialogue_tacoma_ranch_purchased_field_1", "yes"), actions.set_actor_value("interlocutor", "dialogue_tacoma_ranch_purchased_field_1_fence", "yes"), actions.update_map("tacoma_commune_crop_overseer_field_1_plant", "ranch_camp_63"), actions.update_map("tacoma_commune_crop_overseer_field_1_fence", "ranch_camp_63") },
         },
         {
             text = ccb.content.text("[100 merch] Yeah, let's do it."),
             next_topic = "TALK_NONE",
             when = predicates.all({ predicates.has_inventory("speaker", "FMCNote", 100), predicates.has_trait("interlocutor", "NPC_CONSTRUCTION_LEV_1"), predicates.negate(predicates.has_trait("interlocutor", "NPC_CONSTRUCTION_LEV_2")) }),
-            actions = { actions.transfer_items("FMCNote", 100), actions.handler("dlg_a_dda_c4d2591970dd"), actions.set_actor_value("interlocutor", "dialogue_tacoma_ranch_purchased_field_1", "yes"), actions.update_map("tacoma_commune_crop_overseer_field_1_plant", "ranch_camp_63") },
+            actions = { actions.transfer_items("FMCNote", 100), actions.handler("dlg_act_ranch_crop_overseer_field_ask_convert_field_none_2"), actions.set_actor_value("interlocutor", "dialogue_tacoma_ranch_purchased_field_1", "yes"), actions.update_map("tacoma_commune_crop_overseer_field_1_plant", "ranch_camp_63") },
         },
         {
             text = ccb.content.text("<end_talking_later>"),
@@ -275,7 +275,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("[1 merch / plot] I'd like to plant some seeds."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("dlg_a_dda_d4729b31132d") },
+            actions = { actions.handler("dlg_act_ranch_crop_overseer_field_plant_seeds") },
         },
         {
             text = ccb.content.text("<end_talking_nevermind>"),
@@ -295,7 +295,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("[1 merch / plot] I'd like to harvest the field."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("dlg_a_dda_8d92a1464a92") },
+            actions = { actions.handler("dlg_act_ranch_crop_overseer_field_harvest_plants") },
         },
         {
             text = ccb.content.text("<end_talking_nevermind>"),

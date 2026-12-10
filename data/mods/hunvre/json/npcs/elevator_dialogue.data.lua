@@ -23,9 +23,9 @@ ccb.content.define_dialogue_topic {
     replies = {
         {
             text = ccb.content.text("Attempt to call the elevator."),
-            when = predicates.handler("w16b_p_hunvre_371437fadc86"),
+            when = predicates.handler("dlg_cond_elevator_controls_start_elevator_present"),
             trial = { kind = "skill_check", difficulty = 6, skill = "computer" },
-            success = { next_topic = "elevator_controls_call_success", actions = { actions.handler("w16b_a_hunvre_3d9f07542792") } },
+            success = { next_topic = "elevator_controls_call_success", actions = { actions.handler("dlg_act_elevator_controls_start_success_elevator_controls_call") } },
             failure = { next_topic = "elevator_controls_call_fail" },
         },
         {

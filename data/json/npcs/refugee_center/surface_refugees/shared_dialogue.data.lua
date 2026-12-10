@@ -41,7 +41,7 @@ ccb.content.define_dialogue_topic {
         },
     },
     on_enter = {
-        { actions = { actions.set_actor_value("interlocutor", "mission_Boris_mission_1_cleanup_asked", "yes"), actions.handler("dlg_a_dda_1771a2e9be11") } },
+        { actions = { actions.set_actor_value("interlocutor", "mission_Boris_mission_1_cleanup_asked", "yes"), actions.handler("dlg_act_shared_on_enter_free_merchants_merchant_boriscleanup1") } },
     },
     replies = {
         {

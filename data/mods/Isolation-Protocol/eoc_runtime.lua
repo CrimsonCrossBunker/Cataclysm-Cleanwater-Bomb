@@ -4,11 +4,11 @@ local H = {}
 local E = { run = {}, cond = {}, dyn_cond = {}, H = H }
 require("ccb_runtime_helpers").attach(H, E)
 
-H._jm_iso_balthazar_aid = function(ctx, _a0)
-    return math.min(40, (H.global_var_num("iso_balthazar_aid_value") + _a0))
+H._jm_iso_balthazar_aid = function(ctx, arg0)
+    return math.min(40, (H.global_var_num("iso_balthazar_aid_value") + arg0))
 end
 
-require("eoc_handlers_01")(E, H)
+require("eoc_isolation_protocol")(E, H)
 
 -- Generic EOC runtime handlers for cross-mod & scheduled calls
 for eid, fn in pairs(E.run) do
@@ -105,13 +105,13 @@ ccb.runtime.handler("eoc_rec:EOC_ISO_RECORD_MANA_FOR_LAST_SCION", function(paylo
     local dr = services.variables.get(ch, dk)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(ch, nil, {})
-    if ((not ((H.char_has_trait(H.u(ctx), "iso_eldritch_sorcery") == 1)))) then services.variables.set(ch, dk, 1); return end
+    if not (H.char_has_trait(H.u(ctx), "iso_eldritch_sorcery") == 1) then services.variables.set(ch, dk, 1); return end
     H.run_eoc("EOC_ISO_RECORD_MANA_FOR_LAST_SCION", ctx)
 end)
 ccb.runtime.handler("eoc_int:EOC_ISO_RECORD_MANA_FOR_LAST_SCION", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor(1)
+    local t = 1
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -123,13 +123,13 @@ ccb.runtime.handler("eoc_rec:EOC_ISO_LAST_SCION_STORE_SPELL_LEVELS_RECURRING", f
     local dr = services.variables.get(ch, dk)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(ch, nil, {})
-    if ((not ((H.char_has_trait(H.u(ctx), "iso_eldritch_sorcery") == 1)))) then services.variables.set(ch, dk, 1); return end
+    if not (H.char_has_trait(H.u(ctx), "iso_eldritch_sorcery") == 1) then services.variables.set(ch, dk, 1); return end
     H.run_eoc("EOC_ISO_LAST_SCION_STORE_SPELL_LEVELS_RECURRING", ctx)
 end)
 ccb.runtime.handler("eoc_int:EOC_ISO_LAST_SCION_STORE_SPELL_LEVELS_RECURRING", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor(60)
+    local t = 60
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -141,13 +141,13 @@ ccb.runtime.handler("eoc_rec:iso_robolove", function(payload)
     local dr = services.variables.get(ch, dk)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(ch, nil, {})
-    if ((not ((H.char_has_trait(H.u(ctx), "iso_robolove") == 1)))) then services.variables.set(ch, dk, 1); return end
+    if not (H.char_has_trait(H.u(ctx), "iso_robolove") == 1) then services.variables.set(ch, dk, 1); return end
     H.run_eoc("iso_robolove", ctx)
 end)
 ccb.runtime.handler("eoc_int:iso_robolove", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor(20)
+    local t = 20
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -160,7 +160,7 @@ ccb.runtime.handler("eoc_glob:ISO_REGEN_CLOCK", function(_)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(services.characters.avatar(), nil, {})
     H.run_eoc("ISO_REGEN_CLOCK", ctx)
-    local t = math.max(1, math.floor(15))
+    local t = math.max(1, 15)
     ccb.tasks.after(t, "eoc_glob:ISO_REGEN_CLOCK", {})
 end)
 ccb.runtime.handler("eoc_glob:ISO_DANGER_CLOCK", function(_)
@@ -169,7 +169,7 @@ ccb.runtime.handler("eoc_glob:ISO_DANGER_CLOCK", function(_)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(services.characters.avatar(), nil, {})
     H.run_eoc("ISO_DANGER_CLOCK", ctx)
-    local t = math.max(1, math.floor(180))
+    local t = math.max(1, 180)
     ccb.tasks.after(t, "eoc_glob:ISO_DANGER_CLOCK", {})
 end)
 ccb.runtime.handler("eoc_glob:ISO_DANGER_LEVEL_SPAWNER", function(_)
@@ -178,7 +178,7 @@ ccb.runtime.handler("eoc_glob:ISO_DANGER_LEVEL_SPAWNER", function(_)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(services.characters.avatar(), nil, {})
     H.run_eoc("ISO_DANGER_LEVEL_SPAWNER", ctx)
-    local t = math.max(1, math.floor(300))
+    local t = math.max(1, 300)
     ccb.tasks.after(t, "eoc_glob:ISO_DANGER_LEVEL_SPAWNER", {})
 end)
 ccb.runtime.handler("eoc_glob:_init_all", function(_)

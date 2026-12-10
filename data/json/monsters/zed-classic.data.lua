@@ -57,7 +57,7 @@ ccb.content.define_monster {
         { id = "scratch_humanoid" },
     },
     revive_forms = {
-        { monster = "mon_fungal_mound", when = "w16b_rev_dda_8cdff51a3b28" },
+        { monster = "mon_fungal_mound", when = "revive_zombie_revive_forms_fungal_mound_json_flag_fungus" },
     },
     death = { drops = "default_zombie_death_drops" },
 }

@@ -90,12 +90,12 @@ ccb.content.define_spell {
     teachable = false,
     flags = { "SILENT", "NO_HANDS", "NO_LEGS", "RANDOM_DURATION" },
     valid_targets = { "self" },
-    min_duration = { handler = "w16b_sp_stat_xedra_evolved_300bb3476e92", fallback = 0 },
-    max_duration = { handler = "w16b_sp_stat_xedra_evolved_db20dd32dc7f", fallback = 0 },
-    base_energy_cost = { handler = "w16b_sp_stat_xedra_evolved_b3e9da9751d9", fallback = 0 },
+    min_duration = { handler = "spell_stat_xe_werewolf_summon_fog_spell_min_duration", fallback = 0 },
+    max_duration = { handler = "spell_stat_xe_werewolf_summon_fog_spell_max_duration", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_xe_werewolf_summon_fog_spell_base_energy_cost_effect", fallback = 0 },
     difficulty = 8,
     base_casting_time = 250,
-    impact_handler = "w16b_sp_imp_xedra_evolved_5eb52b5006f4",
+    impact_handler = "spell_impact_xe_werewolf_summon_fog_spell",
 }
 
 ccb.content.define_spell {

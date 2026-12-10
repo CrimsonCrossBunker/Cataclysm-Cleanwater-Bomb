@@ -54,7 +54,7 @@ ccb.content.define_spell {
     difficulty = 0,
     max_level = 0,
     base_casting_time = 2160000,
-    impact_handler = "w16b_sp_imp_magiclysm_1770b81c5ed4",
+    impact_handler = "spell_impact_dust_reborn_dust_reborn_initial",
     extra_spells = {
         { spell = "eoc_channeling_setup", self = true },
     },

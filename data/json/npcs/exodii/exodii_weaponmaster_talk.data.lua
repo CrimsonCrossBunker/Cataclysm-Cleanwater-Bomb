@@ -67,7 +67,7 @@ ccb.content.define_dialogue_topic {
 ccb.content.define_dialogue_topic {
     id = "TALK_EXODII_WEAPONMASTER",
     line = {
-        when = predicates.handler("w16b_p_dda_1e86b617dd38"),
+        when = predicates.handler("dlg_cond_shared_line_condition_xe_you_are_fair_folk"),
         yes = {
             choices = {
                 ccb.content.text("&The Weaponmaster seems to be tinkering on something, and completely ignores you as you approach."),
@@ -90,13 +90,13 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("[With a familiar movement, you place a variety of valuables onto the counter, proposing a trade.]"),
             next_topic = "TALK_DONE",
-            when = predicates.handler("w16b_p_dda_f87ec3601d53"),
+            when = predicates.handler("dlg_cond_shared_condition_xe_you_are_fair_folk"),
             actions = { "start_trade" },
         },
         {
             text = ccb.content.text("Hey!"),
             next_topic = "TALK_WEAPONMASTER_EXODII_DO_NOT_SPEAK_TO_FAIR_FOLK",
-            when = predicates.handler("w16b_p_dda_1e86b617dd38"),
+            when = predicates.handler("dlg_cond_shared_line_condition_xe_you_are_fair_folk"),
             actions = { actions.set_first_topic("TALK_WEAPONMASTER_EXODII_DO_NOT_SPEAK_TO_FAIR_FOLK") },
         },
     },
@@ -105,7 +105,7 @@ ccb.content.define_dialogue_topic {
 ccb.content.define_dialogue_topic {
     id = "TALK_WEAPONMASTER_INTRO_4",
     line = {
-        when = predicates.handler("w16b_p_dda_1e86b617dd38"),
+        when = predicates.handler("dlg_cond_shared_line_condition_xe_you_are_fair_folk"),
         yes = ccb.content.text("&Still completely mute, it looks at you more closely, and you can see subtle movements in some of the cameras.  Then, without a word, it turns back to the workbench."),
         no = ccb.content.text("&Still completely mute, it shows you something you had initially missed.  The entire wall behind the workbench is full of various weapons; some as big as modern rifles, a few as large as the machine guns installed on aircraft, and one that looks like a dismantled tank turret.  Melee weapons were not forgotten, from moderately-sized swords and clubs to war hammers twice the height of a human, and what you can describe only as \"boots for mecha\".  Then it points to a sign near you that shows three things: the carved pictograms of coins, some sign you are not familiar with, and a pictogram of a bullet - all things considered, this creature is either a weaponmaster, or a weapon merchant."),
     },
@@ -113,12 +113,12 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Woah.  Can I buy one?"),
             next_topic = "TALK_WEAPONMASTER_INTRO_5",
-            when = predicates.handler("w16b_p_dda_f87ec3601d53"),
+            when = predicates.handler("dlg_cond_shared_condition_xe_you_are_fair_folk"),
         },
         {
             text = ccb.content.text("Hey!"),
             next_topic = "TALK_WEAPONMASTER_EXODII_DO_NOT_SPEAK_TO_FAIR_FOLK",
-            when = predicates.handler("w16b_p_dda_1e86b617dd38"),
+            when = predicates.handler("dlg_cond_shared_line_condition_xe_you_are_fair_folk"),
             actions = { actions.set_first_topic("TALK_WEAPONMASTER_EXODII_DO_NOT_SPEAK_TO_FAIR_FOLK") },
         },
     },

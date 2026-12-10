@@ -193,5 +193,5 @@ ccb.content.define_spell {
     min_range = 1,
     max_range = 1,
     difficulty = -20,
-    impact_handler = "w16b_sp_imp_dda_545341de83e1",
+    impact_handler = "spell_impact_ink_gland_spray_primer_ink_grand_spray",
 }

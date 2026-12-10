@@ -444,13 +444,13 @@ ccb.content.define_spell {
     valid_targets = { "self", "ally" },
     min_range = 1,
     max_range = 1,
-    min_duration = { handler = "w16b_sp_stat_xedra_evolved_4060e70c13f0", fallback = 0 },
-    max_duration = { handler = "w16b_sp_stat_xedra_evolved_333440f02d1c", fallback = 0 },
-    base_energy_cost = { handler = "w16b_sp_stat_xedra_evolved_25e570ae0545", fallback = 0 },
+    min_duration = { handler = "spell_stat_changeling_noble_movement_buffs_spell_min_duration", fallback = 0 },
+    max_duration = { handler = "spell_stat_changeling_noble_movement_buffs_spell_max_duration", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_changeling_noble_movement_buffs_spell_base_energy_cost", fallback = 0 },
     difficulty = 5,
     max_level = 1,
-    base_casting_time = { handler = "w16b_sp_stat_xedra_evolved_2408ef966b25", fallback = 0 },
-    impact_handler = "w16b_sp_imp_xedra_evolved_1bc8366e2510",
+    base_casting_time = { handler = "spell_stat_changeling_noble_movement_buffs_spell_base_casting_time", fallback = 0 },
+    impact_handler = "spell_impact_changeling_noble_movement_buffs_spell",
 }
 
 ccb.content.define_spell {
@@ -464,11 +464,11 @@ ccb.content.define_spell {
     message = "",
     flags = { "NO_FAIL", "SOMATIC" },
     valid_targets = { "self" },
-    base_energy_cost = { handler = "w16b_sp_stat_xedra_evolved_fa5c5ae1eba9", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_changeling_brownie_blink_indoors_spell_base_energy_cost", fallback = 0 },
     difficulty = 7,
     max_level = 1,
-    base_casting_time = { handler = "w16b_sp_stat_xedra_evolved_74e4c203cb15", fallback = 0 },
-    impact_handler = "w16b_sp_imp_xedra_evolved_3505cc4cf8ab",
+    base_casting_time = { handler = "spell_stat_changeling_brownie_blink_indoors_spell_base_casting_time", fallback = 0 },
+    impact_handler = "spell_impact_changeling_brownie_blink_indoors_spell_brownie_indoor_blink",
 }
 
 ccb.content.define_spell {
@@ -481,11 +481,11 @@ ccb.content.define_spell {
     description = "You always know your home and can return to it at need.  When standing in a doorway, you can use this glamour to return to the last place you slept, as long as you spent at least a day at that place previously and as long as you are unobserved.",
     flags = { "NO_FAIL", "SOMATIC" },
     valid_targets = { "self" },
-    base_energy_cost = { handler = "w16b_sp_stat_xedra_evolved_f178781ad04a", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_changeling_teleport_home_spell_base_energy_cost", fallback = 0 },
     difficulty = 9,
     max_level = 1,
-    base_casting_time = { handler = "w16b_sp_stat_xedra_evolved_35803e5a9634", fallback = 0 },
-    impact_handler = "w16b_sp_imp_xedra_evolved_11c2c108258f",
+    base_casting_time = { handler = "spell_stat_changeling_teleport_home_spell_base_casting_time", fallback = 0 },
+    impact_handler = "spell_impact_changeling_teleport_home_spell_brownie_home_teleport",
 }
 
 ccb.content.define_spell {
@@ -499,13 +499,13 @@ ccb.content.define_spell {
     message = "Thick fog billows up around you.",
     flags = { "VERBAL", "RANDOM_DURATION", "NO_FAIL" },
     valid_targets = { "self" },
-    min_duration = { handler = "w16b_sp_stat_xedra_evolved_c6b6236d389e", fallback = 0 },
-    max_duration = { handler = "w16b_sp_stat_xedra_evolved_41048e5026e1", fallback = 0 },
-    base_energy_cost = { handler = "w16b_sp_stat_xedra_evolved_975c5a8b0a7a", fallback = 0 },
+    min_duration = { handler = "spell_stat_selkie_fog_cloak_spell_min_duration", fallback = 0 },
+    max_duration = { handler = "spell_stat_selkie_fog_cloak_spell_max_duration", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_selkie_fog_cloak_spell_base_energy_cost_effect_selkie_fog", fallback = 0 },
     difficulty = 3,
     max_level = 1,
-    base_casting_time = { handler = "w16b_sp_stat_xedra_evolved_29603a6db2ad", fallback = 0 },
-    impact_handler = "w16b_sp_imp_xedra_evolved_873c4c398daf",
+    base_casting_time = { handler = "spell_stat_selkie_fog_cloak_spell_base_casting_time", fallback = 0 },
+    impact_handler = "spell_impact_selkie_fog_cloak_spell",
 }
 
 ccb.content.define_spell {
@@ -519,13 +519,13 @@ ccb.content.define_spell {
     message = "",
     flags = { "VERBAL", "RANDOM_DURATION", "NO_FAIL" },
     valid_targets = { "self" },
-    min_duration = { handler = "w16b_sp_stat_xedra_evolved_2f199a8f2883", fallback = 0 },
-    max_duration = { handler = "w16b_sp_stat_xedra_evolved_e1be160af7b4", fallback = 0 },
-    base_energy_cost = { handler = "w16b_sp_stat_xedra_evolved_504fa0fd0bb3", fallback = 0 },
+    min_duration = { handler = "spell_stat_selkie_change_weather_dense_fog_spell_min_duration", fallback = 0 },
+    max_duration = { handler = "spell_stat_selkie_change_weather_dense_fog_spell_max_duration", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_selkie_change_weather_dense_fog_spell_base_energy_cost", fallback = 0 },
     difficulty = 5,
     max_level = 1,
-    base_casting_time = { handler = "w16b_sp_stat_xedra_evolved_27d5f99e68fe", fallback = 0 },
-    impact_handler = "w16b_sp_imp_xedra_evolved_f87011e2f511",
+    base_casting_time = { handler = "spell_stat_selkie_change_weather_dense_fog_spell_base_casting_time", fallback = 0 },
+    impact_handler = "spell_impact_selkie_change_weather_dense_fog_spell",
 }
 
 ccb.content.define_spell {
@@ -539,13 +539,13 @@ ccb.content.define_spell {
     message = "",
     flags = { "VERBAL", "RANDOM_DURATION", "NO_FAIL" },
     valid_targets = { "self" },
-    min_duration = { handler = "w16b_sp_stat_xedra_evolved_cb1795b06396", fallback = 0 },
-    max_duration = { handler = "w16b_sp_stat_xedra_evolved_56b79f550cd0", fallback = 0 },
-    base_energy_cost = { handler = "w16b_sp_stat_xedra_evolved_0aaecac439b2", fallback = 0 },
+    min_duration = { handler = "spell_stat_selkie_change_weather_rains_min_duration", fallback = 0 },
+    max_duration = { handler = "spell_stat_selkie_change_weather_rains_max_duration", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_selkie_change_weather_rains_spell_base_energy_cost_effect", fallback = 0 },
     difficulty = 6,
     max_level = 1,
-    base_casting_time = { handler = "w16b_sp_stat_xedra_evolved_666ddcb2156f", fallback = 0 },
-    impact_handler = "w16b_sp_imp_xedra_evolved_fffe09fb1bb3",
+    base_casting_time = { handler = "spell_stat_selkie_change_weather_rains_spell_base_casting_time", fallback = 0 },
+    impact_handler = "spell_impact_selkie_change_weather_rains_spell",
 }
 
 ccb.content.define_spell {
@@ -559,13 +559,13 @@ ccb.content.define_spell {
     message = "",
     flags = { "VERBAL", "RANDOM_DURATION", "NO_FAIL" },
     valid_targets = { "self" },
-    min_duration = { handler = "w16b_sp_stat_xedra_evolved_cb1795b06396", fallback = 0 },
-    max_duration = { handler = "w16b_sp_stat_xedra_evolved_56b79f550cd0", fallback = 0 },
-    base_energy_cost = { handler = "w16b_sp_stat_xedra_evolved_f7aeeb0a8f25", fallback = 0 },
+    min_duration = { handler = "spell_stat_selkie_change_weather_rains_min_duration", fallback = 0 },
+    max_duration = { handler = "spell_stat_selkie_change_weather_rains_max_duration", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_selkie_change_weather_rainstorm_spell_base_energy_cost", fallback = 0 },
     difficulty = 7,
     max_level = 1,
-    base_casting_time = { handler = "w16b_sp_stat_xedra_evolved_01ebd2c59535", fallback = 0 },
-    impact_handler = "w16b_sp_imp_xedra_evolved_91f443ad19f3",
+    base_casting_time = { handler = "spell_stat_selkie_change_weather_rainstorm_spell_base_casting_time", fallback = 0 },
+    impact_handler = "spell_impact_selkie_change_weather_rainstorm_spell",
 }
 
 ccb.content.define_spell {
@@ -579,11 +579,11 @@ ccb.content.define_spell {
     message = "",
     flags = { "VERBAL", "RANDOM_DURATION", "NO_FAIL" },
     valid_targets = { "self" },
-    base_energy_cost = { handler = "w16b_sp_stat_xedra_evolved_56f788813221", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_selkie_change_weather_lightningstorm_spell_base_energy_cost", fallback = 0 },
     difficulty = 9,
     max_level = 1,
-    base_casting_time = { handler = "w16b_sp_stat_xedra_evolved_8c0c343f7f5e", fallback = 0 },
-    impact_handler = "w16b_sp_imp_xedra_evolved_669871d769a6",
+    base_casting_time = { handler = "spell_stat_selkie_change_weather_lightningstorm_spell_base_casting_time", fallback = 0 },
+    impact_handler = "spell_impact_selkie_change_weather_lightningstorm_spell",
 }
 
 ccb.content.define_spell {
@@ -597,11 +597,11 @@ ccb.content.define_spell {
     teachable = false,
     flags = { "SOMATIC", "VERBAL", "NO_LEGS", "NO_HANDS" },
     valid_targets = { "self" },
-    base_energy_cost = { handler = "w16b_sp_stat_xedra_evolved_b72540c40c89", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_selkie_cultivate_goblin_fruit_base_energy_cost", fallback = 0 },
     difficulty = 8,
     max_level = 1,
-    base_casting_time = { handler = "w16b_sp_stat_xedra_evolved_841c9b4a10e5", fallback = 0 },
-    impact_handler = "w16b_sp_imp_xedra_evolved_f960e44a362d",
+    base_casting_time = { handler = "spell_stat_selkie_cultivate_goblin_fruit_base_casting_time", fallback = 0 },
+    impact_handler = "spell_impact_selkie_cultivate_goblin_fruit_selkie_goblin_fruit",
 }
 
 ccb.content.define_spell {
@@ -615,11 +615,11 @@ ccb.content.define_spell {
     teachable = false,
     flags = { "SOMATIC", "VERBAL", "NO_LEGS", "NO_HANDS" },
     valid_targets = { "self" },
-    base_energy_cost = { handler = "w16b_sp_stat_xedra_evolved_1fb3808385d9", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_brownie_cultivate_goblin_fruit_base_energy_cost", fallback = 0 },
     difficulty = 8,
     max_level = 1,
-    base_casting_time = { handler = "w16b_sp_stat_xedra_evolved_a284fbeb779e", fallback = 0 },
-    impact_handler = "w16b_sp_imp_xedra_evolved_d9a1e79b9002",
+    base_casting_time = { handler = "spell_stat_brownie_cultivate_goblin_fruit_base_casting_time", fallback = 0 },
+    impact_handler = "spell_impact_brownie_cultivate_goblin_fruit_brownie_goblin_fruit",
 }
 
 ccb.content.define_spell {
@@ -633,11 +633,11 @@ ccb.content.define_spell {
     teachable = false,
     flags = { "SOMATIC", "VERBAL", "NO_LEGS", "NO_HANDS" },
     valid_targets = { "self" },
-    base_energy_cost = { handler = "w16b_sp_stat_xedra_evolved_35ad397a92f2", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_pooka_cultivate_goblin_fruit_base_energy_cost", fallback = 0 },
     difficulty = 8,
     max_level = 1,
-    base_casting_time = { handler = "w16b_sp_stat_xedra_evolved_350a258ee34a", fallback = 0 },
-    impact_handler = "w16b_sp_imp_xedra_evolved_0a4fefc5b9ba",
+    base_casting_time = { handler = "spell_stat_pooka_cultivate_goblin_fruit_base_casting_time", fallback = 0 },
+    impact_handler = "spell_impact_pooka_cultivate_goblin_fruit_pooka_goblin_fruit",
 }
 
 ccb.content.define_spell {
@@ -651,11 +651,11 @@ ccb.content.define_spell {
     teachable = false,
     flags = { "SOMATIC", "VERBAL", "NO_LEGS", "NO_HANDS" },
     valid_targets = { "self" },
-    base_energy_cost = { handler = "w16b_sp_stat_xedra_evolved_95017738dc0b", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_trow_cultivate_goblin_fruit_base_energy_cost", fallback = 0 },
     difficulty = 8,
     max_level = 1,
-    base_casting_time = { handler = "w16b_sp_stat_xedra_evolved_f418d0de549b", fallback = 0 },
-    impact_handler = "w16b_sp_imp_xedra_evolved_3b484f5f6a0e",
+    base_casting_time = { handler = "spell_stat_trow_cultivate_goblin_fruit_base_casting_time", fallback = 0 },
+    impact_handler = "spell_impact_trow_cultivate_goblin_fruit_trow_goblin_fruit",
 }
 
 ccb.content.define_spell {
@@ -669,9 +669,9 @@ ccb.content.define_spell {
     teachable = false,
     flags = { "SOMATIC", "VERBAL", "NO_LEGS", "NO_HANDS" },
     valid_targets = { "self" },
-    base_energy_cost = { handler = "w16b_sp_stat_xedra_evolved_1c875d793fc2", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_noble_cultivate_goblin_fruit_base_energy_cost", fallback = 0 },
     difficulty = 8,
     max_level = 1,
-    base_casting_time = { handler = "w16b_sp_stat_xedra_evolved_d2bd546a6e17", fallback = 0 },
-    impact_handler = "w16b_sp_imp_xedra_evolved_ec0dae2aa495",
+    base_casting_time = { handler = "spell_stat_noble_cultivate_goblin_fruit_base_casting_time", fallback = 0 },
+    impact_handler = "spell_impact_noble_cultivate_goblin_fruit_noble_goblin_fruit",
 }

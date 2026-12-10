@@ -36,5 +36,5 @@ ccb.content.define_spell {
     targeted_monsters = { "mon_gracke" },
     min_range = 6,
     max_range = 6,
-    impact_handler = "w16b_sp_imp_xedra_evolved_5eb3ca580107",
+    impact_handler = "spell_impact_perk_gracken_friendship_aggression_perk_gracken_friendship",
 }

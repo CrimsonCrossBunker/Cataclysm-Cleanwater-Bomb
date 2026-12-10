@@ -9,8 +9,8 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("I'll buy something."),
             next_topic = "TALK_DM_MERCHANT_2",
-            when = predicates.handler("w16b_p_defense_mode_7701335cfe5a"),
-            actions = { actions.handler("w16b_a_defense_mode_93e67421ae14"), "start_trade" },
+            when = predicates.handler("dlg_cond_dm_merchant_trading_allowed"),
+            actions = { actions.handler("dlg_act_dm_merchant_defense_mode_money_add_npc"), "start_trade" },
         },
         {
             text = ccb.content.text("What'll it cost me to get some help around here?"),
@@ -19,7 +19,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("I'd like to hire some help."),
             next_topic = "TALK_DM_MERCHANT_2",
-            actions = { actions.handler("w16b_a_defense_mode_e7361c1a4278") },
+            actions = { actions.handler("dlg_act_dm_merchant_mercenary_contract_defense_mode_money_add_npc") },
         },
         {
             text = ccb.content.text("Nevermind, I don't want anything."),
@@ -35,13 +35,13 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("I'll buy something."),
             next_topic = "TALK_DM_MERCHANT_2",
-            when = predicates.handler("w16b_p_defense_mode_7701335cfe5a"),
-            actions = { actions.handler("w16b_a_defense_mode_93e67421ae14"), "start_trade" },
+            when = predicates.handler("dlg_cond_dm_merchant_trading_allowed"),
+            actions = { actions.handler("dlg_act_dm_merchant_defense_mode_money_add_npc"), "start_trade" },
         },
         {
             text = ccb.content.text("I'd like to hire some help."),
             next_topic = "TALK_DM_MERCHANT_2",
-            actions = { actions.handler("w16b_a_defense_mode_d4141f5f8a77") },
+            actions = { actions.handler("dlg_act_dm_merchant_hire_cost_mercenary_contract_defense_mode_money_add") },
         },
         {
             text = ccb.content.text("Nevermind, I don't want anything."),
@@ -57,8 +57,8 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("I'll buy something."),
             next_topic = "TALK_DM_MERCHANT_2",
-            when = predicates.handler("w16b_p_defense_mode_7701335cfe5a"),
-            actions = { actions.handler("w16b_a_defense_mode_93e67421ae14"), "start_trade" },
+            when = predicates.handler("dlg_cond_dm_merchant_trading_allowed"),
+            actions = { actions.handler("dlg_act_dm_merchant_defense_mode_money_add_npc"), "start_trade" },
         },
         {
             text = ccb.content.text("What'll it cost me to get some help around here?"),
@@ -67,7 +67,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("I'd like to hire some help."),
             next_topic = "TALK_DM_MERCHANT_2",
-            actions = { actions.handler("w16b_a_defense_mode_6c98740d08ea") },
+            actions = { actions.handler("dlg_act_dm_merchant_2_mercenary_contract_defense_mode_money_add_npc") },
         },
         {
             text = ccb.content.text("Nevermind, I don't want anything."),

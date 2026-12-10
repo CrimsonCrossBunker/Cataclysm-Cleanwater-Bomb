@@ -122,7 +122,7 @@ ccb.content.define_dialogue_topic {
     id = "TALK_BALTHAZAR_MEET_REWARD_NEGOTIATE_WEAK_1",
     line = ccb.content.text("W-Wait no, n- no, I- I'll give you all I have.  All I request to keep is some food, a gun, and a bullet for if things get bad."),
     on_enter = {
-        { once = "first_negotiations_solar_balthazar", actions = { actions.handler("dlg_a_dda_ad980b24ebca") } },
+        { once = "first_negotiations_solar_balthazar", actions = { actions.handler("dlg_act_balthazar_meet_reward_negotiate_weak_1_on_enter") } },
     },
     replies = {
         {
@@ -144,7 +144,7 @@ ccb.content.define_dialogue_topic {
     id = "TALK_BALTHAZAR_MEET_REWARD_NEGOTIATE_WEAK_2",
     line = ccb.content.text("I-I-What?  It's all I have, I can't give you more."),
     on_enter = {
-        { once = "second_negotiations_solar_balthazar", actions = { actions.handler("dlg_a_dda_48f3c26bafa2") } },
+        { once = "second_negotiations_solar_balthazar", actions = { actions.handler("dlg_act_balthazar_meet_reward_negotiate_weak_2_on_enter") } },
     },
     replies = {
         {
@@ -154,7 +154,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("So you also don't have anything else in the \"control center\"?"),
             next_topic = "TALK_BALTHAZAR_MEET_REWARD_NEGOTIATE_WEAK_CAUGHT",
-            when = predicates.handler("dlg_p_dda_afc82d95f444"),
+            when = predicates.handler("dlg_cond_balthazar_meet_reward_negotiate_weak_2_balthazar_meet_reward"),
         },
         {
             text = ccb.content.text("Fine."),
@@ -178,7 +178,7 @@ ccb.content.define_dialogue_topic {
     id = "TALK_BALTHAZAR_MEET_ROBOT_WEAK",
     line = ccb.content.text("This bunker has a control center for the local bots so I made them only attack when attacked first."),
     on_enter = {
-        { once = "knows_control_center", actions = { actions.handler("dlg_a_dda_219009214fa4") } },
+        { once = "knows_control_center", actions = { actions.handler("dlg_act_balthazar_on_enter") } },
     },
     replies = {
         {
@@ -188,7 +188,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("So you do have some tech you can give me."),
             next_topic = "TALK_BALTHAZAR_MEET_REWARD_NEGOTIATE_WEAK_CAUGHT",
-            when = predicates.handler("dlg_p_dda_a29af93c992a"),
+            when = predicates.handler("dlg_cond_balthazar_meet_robot_weak_balthazar_meet_reward_negotiate_weak"),
         },
         {
             text = ccb.content.text("Walk away."),
@@ -201,7 +201,7 @@ ccb.content.define_dialogue_topic {
     id = "TALK_BALTHAZAR_MEET_REWARD_NEGOTIATE_WEAK_CAUGHT",
     line = ccb.content.text("Wh- Alright, you got me, I can offer you a bot from the control center as well, but that is truly all I have."),
     on_enter = {
-        { once = "third_negotiations_solar_balthazar", actions = { actions.handler("dlg_a_dda_cfe8d38967d1") } },
+        { once = "third_negotiations_solar_balthazar", actions = { actions.handler("dlg_act_balthazar_meet_reward_negotiate_weak_caught_on_enter") } },
     },
     replies = {
         {

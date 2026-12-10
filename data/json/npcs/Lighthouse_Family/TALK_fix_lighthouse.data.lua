@@ -20,7 +20,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("We're here.  Ready to start?"),
             next_topic = "TALK_ENG_LIGHTHOUSE_2",
-            when = predicates.handler("dlg_p_dda_f0bf0c5e00c6"),
+            when = predicates.handler("dlg_cond_eng_lighthouse_eng_lighthouse_2"),
             actions = { "leave", "assign_guard" },
         },
         {
@@ -52,7 +52,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Start working."),
             next_topic = "TALK_DONE",
-            actions = { actions.set_first_topic("TALK_ENG_LIGHTHOUSE_WORKING"), actions.handler("dlg_a_dda_796e46b31c4a") },
+            actions = { actions.set_first_topic("TALK_ENG_LIGHTHOUSE_WORKING"), actions.handler("dlg_act_eng_lighthouse_2") },
         },
     },
 }
@@ -60,7 +60,7 @@ ccb.content.define_dialogue_topic {
 ccb.content.define_dialogue_topic {
     id = "TALK_ENG_LIGHTHOUSE_WORKING",
     line = {
-        when = predicates.handler("dlg_p_dda_efaaa03c052f"),
+        when = predicates.handler("dlg_cond_eng_lighthouse_working_line"),
         yes = {
             when = predicates.has_trait("interlocutor", "Exp_Eng_Electrical1Fake2"),
             yes = ccb.content.gendered_line("Boss, here's the thing… just don't be mad, please.  I lied that I'm good at this… I thought I could figure it out, but it's far beyond my comprehension.  I'm sorry.", { "interlocutor" }),
@@ -73,7 +73,7 @@ ccb.content.define_dialogue_topic {
         no = ccb.content.text("I'm still working, boss."),
     },
     on_enter = {
-        { when = predicates.handler("dlg_p_dda_cbf4b887e941"), once = "done", actions = { actions.set_actor_value("speaker", "global_safe_space_lighthouse_fixed", "ready") } },
+        { when = predicates.handler("dlg_cond_eng_lighthouse_working_on_enter"), once = "done", actions = { actions.set_actor_value("speaker", "global_safe_space_lighthouse_fixed", "ready") } },
     },
     replies = {
         {
@@ -81,7 +81,7 @@ ccb.content.define_dialogue_topic {
             false_text = ccb.content.text("We're done here.  <end_talking>"),
             text_when = predicates.has_any_trait("interlocutor", { "Exp_Eng_Electrical1Fake2", "Exp_Eng_Electrical0Fake2" }),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_692f1fbb5052"),
+            when = predicates.handler("dlg_cond_eng_lighthouse_working_lighthouse_man_5"),
             actions = { "follow" },
         },
         {

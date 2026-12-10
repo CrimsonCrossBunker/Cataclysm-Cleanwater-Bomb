@@ -89,12 +89,12 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("I talked to Chris about rescuing Barry.  He thinks you might be able to help."),
             next_topic = "TALK_ISHERWOOD_CHRIS_TALKED_TO_LISA",
-            when = predicates.handler("dlg_p_dda_c82f3dfba09e"),
+            when = predicates.handler("dlg_cond_isherwood_lisa_isherwood_chris_1_timer_chris_talked_to_lisa_2"),
         },
         {
             text = ccb.content.text("I talked to Chris about rescuing Barry.  He thinks you might be able to help."),
             next_topic = "TALK_ISHERWOOD_CHRIS_NOT_TALKED_TO_LISA",
-            when = predicates.handler("dlg_p_dda_6ddab87473f0"),
+            when = predicates.handler("dlg_cond_isherwood_lisa_isherwood_chris_1_timer_chris_talked_to_lisa"),
         },
         {
             text = ccb.content.text("<end_talking_leave>"),
@@ -198,7 +198,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Great.  I'll see you there."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("dlg_a_dda_4a6eb839c8e7") },
+            actions = { actions.handler("dlg_act_isherwood_lisa_join_rescue_isherwood_lisa_coming") },
         },
     },
 }

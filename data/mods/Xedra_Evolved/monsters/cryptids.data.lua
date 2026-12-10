@@ -224,7 +224,7 @@ ccb.content.define_monster {
             cooldown = 1,
             spell = { id = "mon_sevenoclock_activate", min_level = 1, hit_self = true },
             casting_message = "%1$s is blotted by shadows for an instant then reemerges, visibly angrier than before.",
-            when = "w16b_mon_when_xedra_evolved_27ee8d032652",
+            when = "mon_when_sevenoclock_passive_attacks_sevenoclock_activate",
         },
         {
             kind = "spell",
@@ -302,7 +302,7 @@ ccb.content.define_monster {
             cooldown = 1,
             spell = { id = "mon_sevenoclock_pacify", min_level = 1, hit_self = true },
             casting_message = "%1$s is blotted by shadows for an instant then reemerges, visibly calmer than before.",
-            when = "w16b_mon_when_xedra_evolved_b641aeb199f2",
+            when = "mon_when_sevenoclock_active_attacks_sevenoclock_pacify",
         },
         {
             kind = "spell",

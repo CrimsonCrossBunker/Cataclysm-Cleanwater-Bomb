@@ -54,7 +54,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("I'd like to ask you a few questions."),
             next_topic = "TALK_FRIEND_CONVERSATION",
-            when = predicates.handler("dlg_p_dda_2c514690302b"),
+            when = predicates.handler("dlg_cond_shared_friend_conversation"),
         },
         {
             text = ccb.content.text("Wanna buy something, maybe sell off what you don't need?"),

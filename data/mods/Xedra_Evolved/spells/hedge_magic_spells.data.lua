@@ -91,8 +91,8 @@ ccb.content.define_spell {
     difficulty = 70,
     max_level = 1,
     base_casting_time = 720000,
-    caster_when = "w16b_sp_cast_xedra_evolved_b33d767f4330",
-    impact_handler = "w16b_sp_imp_xedra_evolved_c561fffe8052",
+    caster_when = "spell_cast_hedge_make_plants_grow",
+    impact_handler = "spell_impact_hedge_make_plants_grow",
 }
 
 ccb.content.define_spell {
@@ -156,7 +156,7 @@ ccb.content.define_spell {
     difficulty = 40,
     max_level = 1,
     base_casting_time = 12000,
-    impact_handler = "w16b_sp_imp_xedra_evolved_3c85b0d9a2cd",
+    impact_handler = "spell_impact_hedge_light_fire",
 }
 
 ccb.content.define_spell {
@@ -178,7 +178,7 @@ ccb.content.define_spell {
     difficulty = 110,
     max_level = 1,
     base_casting_time = 1440000,
-    impact_handler = "w16b_sp_imp_xedra_evolved_936b5ef8f30c",
+    impact_handler = "spell_impact_hedge_see_fae_necklace",
 }
 
 -- NO_I18N
@@ -302,7 +302,7 @@ ccb.content.define_spell {
     difficulty = 80,
     max_level = 1,
     base_casting_time = 150,
-    impact_handler = "w16b_sp_imp_xedra_evolved_8d9034cc5f25",
+    impact_handler = "spell_impact_hedge_stunning_spell",
 }
 
 -- NO_I18N
@@ -388,7 +388,7 @@ ccb.content.define_spell {
     difficulty = 40,
     max_level = 1,
     base_casting_time = 1000,
-    impact_handler = "w16b_sp_imp_xedra_evolved_1192a2a1b45b",
+    impact_handler = "spell_impact_hedge_clairvoyance_cone",
 }
 
 ccb.content.define_spell {
@@ -429,7 +429,7 @@ ccb.content.define_spell {
     difficulty = 70,
     max_level = 1,
     base_casting_time = 350,
-    impact_handler = "w16b_sp_imp_xedra_evolved_611ccb090341",
+    impact_handler = "spell_impact_hedge_hide_in_forest",
 }
 
 -- NO_I18N
@@ -467,7 +467,7 @@ ccb.content.define_spell {
     difficulty = 90,
     max_level = 1,
     base_casting_time = 720000,
-    impact_handler = "w16b_sp_imp_xedra_evolved_f0b87f421398",
+    impact_handler = "spell_impact_hedge_turn_into_bear_hedge_turn_into_bear_spawn_item",
 }
 
 ccb.content.define_spell {
@@ -485,7 +485,7 @@ ccb.content.define_spell {
     difficulty = 70,
     max_level = 1,
     base_casting_time = 6000,
-    impact_handler = "w16b_sp_imp_xedra_evolved_f32d5f8818da",
+    impact_handler = "spell_impact_hedge_walk_on_water",
 }
 
 ccb.content.define_spell {
@@ -503,7 +503,7 @@ ccb.content.define_spell {
     difficulty = 120,
     max_level = 1,
     base_casting_time = 2880000,
-    impact_handler = "w16b_sp_imp_xedra_evolved_5511f6126c72",
+    impact_handler = "spell_impact_hedge_bless_steel_weapon",
 }
 
 ccb.content.define_spell {
@@ -540,7 +540,7 @@ ccb.content.define_spell {
     difficulty = 90,
     max_level = 1,
     base_casting_time = 180000,
-    impact_handler = "w16b_sp_imp_xedra_evolved_f0daa2394cbc",
+    impact_handler = "spell_impact_hedge_astral_projection",
 }
 
 ccb.content.define_spell {
@@ -743,7 +743,7 @@ ccb.content.define_spell {
     message = "",
     flags = { "SOMATIC", "NO_FAIL", "NON_MAGICAL", "SILENT", "NO_HANDS", "NO_LEGS" },
     valid_targets = { "self" },
-    impact_handler = "w16b_sp_imp_xedra_evolved_a4c9f8929e04",
+    impact_handler = "spell_impact_hedge_astral_projection_return_hedge_astral_projection",
 }
 
 ccb.content.define_spell {
@@ -785,7 +785,7 @@ ccb.content.define_spell {
     difficulty = 130,
     max_level = 90,
     base_casting_time = 18000,
-    impact_handler = "w16b_sp_imp_xedra_evolved_0c13f93eb9ec",
+    impact_handler = "spell_impact_hedge_chicken_sacrifice_make_rain",
 }
 
 ccb.content.define_spell {
@@ -806,7 +806,7 @@ ccb.content.define_spell {
     difficulty = 60,
     max_level = 90,
     base_casting_time = 250,
-    impact_handler = "w16b_sp_imp_xedra_evolved_a59dc9e90e2c",
+    impact_handler = "spell_impact_hedge_prevent_wild_animal_attacks",
 }
 
 ccb.content.define_spell {
@@ -825,5 +825,5 @@ ccb.content.define_spell {
     difficulty = 70,
     max_level = 1,
     base_casting_time = 500,
-    impact_handler = "w16b_sp_imp_xedra_evolved_f2d6965926c8",
+    impact_handler = "spell_impact_hedge_scare_shabriri",
 }

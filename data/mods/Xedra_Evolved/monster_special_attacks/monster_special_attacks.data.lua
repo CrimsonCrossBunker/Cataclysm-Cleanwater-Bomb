@@ -225,7 +225,7 @@ ccb.content.define_spell {
     min_range = 1,
     max_range = 1,
     max_level = 10,
-    impact_handler = "w16b_sp_imp_xedra_evolved_f971d7739905",
+    impact_handler = "spell_impact_vampire_suck_vampire_bite",
     extra_spells = {
         { spell = "xe_light_healing", self = true },
     },

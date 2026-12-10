@@ -144,8 +144,8 @@ ccb.content.define_spell {
     base_energy_cost = 25,
     difficulty = 8,
     max_level = 1,
-    base_casting_time = { handler = "w16b_sp_stat_magiclysm_5d46ffb57ea5", fallback = 0 },
-    impact_handler = "w16b_sp_imp_magiclysm_60fd72496d14",
+    base_casting_time = { handler = "spell_stat_burning_trail_base_casting_time_effect_burning_trail", fallback = 0 },
+    impact_handler = "spell_impact_burning_trail_cleansing_flame_fire_foosteps",
     extra_spells = {
         { spell = "eoc_evocation_setup", self = true },
     },

@@ -21,7 +21,7 @@ ccb.content.define_dialogue_topic {
         },
         {
             text = ccb.content.text("Let's trade."),
-            trial = { kind = "condition", when = predicates.handler("dlg_p_dda_5376c19ccc7f") },
+            trial = { kind = "condition", when = predicates.handler("dlg_cond_free_merchants_merchant_trial") },
             success = { next_topic = "TALK_FREE_MERCHANTS_MERCHANT_DoneTrading", actions = { "start_trade" } },
             failure = { next_topic = "TALK_FREE_MERCHANTS_MERCHANT_CANNIBAL_GTFO" },
         },
@@ -62,7 +62,7 @@ ccb.content.define_dialogue_topic {
         joined = {
             ccb.content.text("Before you ask, we're full.  You're right about the refugee part, but we're way over capacity right now.  We don't have the food or space to take on anyone else.\"  He softens a little.  \"As for me, I do a lot of things here, but mostly I keep tabs on our supplies.  You can call me Smokes, or Gavin; whichever you prefer.  I also trade with people from outside, like you.  If you're in the market for hardware, we're selling, and if you have food, we are very much buying.  Anyways, uh, what can I do for you"),
             {
-            when = predicates.handler("dlg_p_dda_e9d71f52da0b"),
+            when = predicates.handler("dlg_cond_shared_joined"),
             yes = ccb.content.text("?\"\n\nLiam looks around at the crowded room, speaking in a soft voice for just your ears.  \"Can't honestly believe people are trying to crowd in here.  They're all so scared, this is a death trap."),
             no = ccb.content.text("?"),
         },
@@ -78,7 +78,7 @@ ccb.content.define_dialogue_topic {
         },
         {
             text = ccb.content.text("Let's trade."),
-            trial = { kind = "condition", when = predicates.handler("dlg_p_dda_5376c19ccc7f") },
+            trial = { kind = "condition", when = predicates.handler("dlg_cond_free_merchants_merchant_trial") },
             success = { next_topic = "TALK_FREE_MERCHANTS_MERCHANT_DoneTrading", actions = { "start_trade" } },
             failure = { next_topic = "TALK_FREE_MERCHANTS_MERCHANT_CANNIBAL_GTFO" },
         },
@@ -103,12 +103,12 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("I'm here on behalf of a group called the Exodii.  They're interested in establishing trade."),
             next_topic = "TALK_FREE_MERCHANTS_MERCHANT_Exodii_mission_meet_free_merchants",
-            when = predicates.handler("dlg_p_dda_a42ad18468ec"),
+            when = predicates.handler("dlg_cond_free_merchants_merchant_talk_exodii_fm_negotiation_failed_2"),
         },
         {
             text = ccb.content.text("I'm here on behalf of a group called the Exodii.  They're interested in establishing trade.  Except I seem to have forgotten the radio I was supposed to bring.  I'll come back later."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_9e0a72bc07b7"),
+            when = predicates.handler("dlg_cond_free_merchants_merchant_talk_exodii_fm_negotiation_failed"),
         },
         {
             text = ccb.content.text("I'm trying to put a cleanup crew together to tidy up the back room.  Can you offer any help?"),
@@ -177,7 +177,7 @@ ccb.content.define_dialogue_topic {
         },
         {
             text = ccb.content.text("Let's trade."),
-            trial = { kind = "condition", when = predicates.handler("dlg_p_dda_5376c19ccc7f") },
+            trial = { kind = "condition", when = predicates.handler("dlg_cond_free_merchants_merchant_trial") },
             success = { next_topic = "TALK_FREE_MERCHANTS_MERCHANT_DoneTrading", actions = { "start_trade" } },
             failure = { next_topic = "TALK_FREE_MERCHANTS_MERCHANT_CANNIBAL_GTFO" },
         },
@@ -210,7 +210,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("[Social 1] If I could look into clearing them out of here, would you be able to pay me back?"),
             next_topic = "TALK_FREE_MERCHANTS_MERCHANT_Beggars_Reward",
-            when = predicates.handler("dlg_p_dda_e5d79fed3b60"),
+            when = predicates.handler("dlg_cond_free_merchants_merchant_beggars_free_merchants_merchant"),
             actions = { actions.set_actor_value("interlocutor", "general_recruit_beggars_reward_agreed", "yes") },
         },
         {
@@ -234,7 +234,7 @@ ccb.content.define_dialogue_topic {
         joined = {
             ccb.content.text("I don't know, why don't you ask them?  I haven't pried, but where else do they have to go?  You've seen how bad it is out there.  We don't have the space for them, but it won't kill us to give them some shelter as long as they aren't too much of a drain on resources"),
             {
-            when = predicates.handler("dlg_p_dda_e9d71f52da0b"),
+            when = predicates.handler("dlg_cond_shared_joined"),
             yes = ccb.content.text(".\"\n\n\"Don't you guys have, like, scavengers and things?\"  Liam sounds like he's trying not to get irritated with Smokes.  \"Can't these guys help out in some way in exchange for food?  It seems insane to just keep them sitting in your entry way.\"\n\nSmokes gives him a long-suffering look.  \"Like I said, ask them.  We can't take them in, though.  It's not just them.  We've had to turn away dozens of people, if we started making exceptions we'd be dead meat.  These guys are just the ones who didn't try their luck out there, they've got their reasons I guess.  I don't like this any more than you do."),
             no = ccb.content.text("."),
         },
@@ -287,14 +287,14 @@ ccb.content.define_dialogue_topic {
         joined = {
             ccb.content.text("And so we did.\"  Smokes reaches under their table, counts out some money, and slides it through a slot in the glass.  \"Here's five merch a head for the folks you found a new home for.  We won't forget it"),
             {
-            when = predicates.handler("dlg_p_dda_1580c9fd076b"),
+            when = predicates.handler("dlg_cond_free_merchants_merchant_beggarsrecruited_reward_joined"),
             yes = ccb.content.text(".\"\n\nLuo puts her hands on her hips.  \"You're getting *paid* for… ah, fuck it.  I should be pissed, but honestly I'm so glad to be out of this place, I can't even be mad.  That's really saying something, coming from me."),
             no = ccb.content.text("."),
         },
         },
     },
     on_enter = {
-        { actions = { actions.handler("dlg_a_dda_9d4a5a864597") } },
+        { actions = { actions.handler("dlg_act_free_merchant_on_enter") } },
     },
     replies = {
         {
@@ -344,7 +344,7 @@ ccb.content.define_dialogue_topic {
         },
         {
             text = ccb.content.text("Mind if I take a look at your stock?"),
-            trial = { kind = "condition", when = predicates.handler("dlg_p_dda_5376c19ccc7f") },
+            trial = { kind = "condition", when = predicates.handler("dlg_cond_free_merchants_merchant_trial") },
             success = { next_topic = "TALK_FREE_MERCHANTS_MERCHANT_DoneTrading", actions = { "start_trade" } },
             failure = { next_topic = "TALK_FREE_MERCHANTS_MERCHANT_CANNIBAL_GTFO" },
         },
@@ -390,7 +390,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Well, how about 250 merch for 100 pounds of…"),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("dlg_a_dda_01edabb98966") },
+            actions = { actions.handler("dlg_act_shared") },
         },
     },
 }
@@ -402,7 +402,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Well, how about 300 merch for 10 liters of…"),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("dlg_a_dda_01edabb98966") },
+            actions = { actions.handler("dlg_act_shared") },
         },
     },
 }
@@ -411,7 +411,7 @@ ccb.content.define_dialogue_topic {
     id = "TALK_FREE_MERCHANTS_MERCHANT_CANNIBAL_GTFO",
     line = ccb.content.text("Listen, buddy.  We were putting away some of the last food you gave us and noticed it was… off.  Okay I'll cut the shit- It was people.  I don't know how you got it, or what you did, but we aren't taking any chances.  You are not welcome here anymore.  <color_red>I'll give you one minute</color> to fuck off and never come back."),
     on_enter = {
-        { actions = { "end_conversation", actions.handler("w16b_a_dda_4548838cb2cf") } },
+        { actions = { "end_conversation", actions.handler("dlg_act_free_merchants_merchant_cannibal_gtfo_on_enter_timer_gave") } },
     },
     replies = {
         {
@@ -496,7 +496,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("Oh well.  Thanks anyway.  I'll go ask around."),
             next_topic = "TALK_DONE",
             when = predicates.any_equal({ "no", { scope = "interlocutor", key = "exodii_mission_wh_correct" } }),
-            actions = { actions.handler("dlg_a_dda_399f0cdb5f50") },
+            actions = { actions.handler("dlg_act_shared_exodii_mission_wh_chance") },
         },
     },
 }
@@ -550,7 +550,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("I'm looking for a specific, strange building.  I wonder if you've heard anything about it, maybe from some of the traders coming through?"),
             next_topic = "TALK_EVAC_MERCHANT_EXODII_MISSION_WAREHOUSE",
             when = predicates.all({ predicates.has_mission("EXODII_MISSION_WAREHOUSE"), predicates.negate(predicates.any_equal({ "yes", { scope = "interlocutor", key = "asked_about_exodii_warehouse_mission" } })) }),
-            actions = { actions.handler("w16b_a_dda_9812bef589e2") },
+            actions = { actions.handler("dlg_act_shared_exodii_mission_wh_directions_chance") },
         },
         {
             text = ccb.content.text("Just passing through, don't mind me."),
@@ -565,7 +565,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Let's trade."),
             when = predicates.any_equal({ "yes", { scope = "speaker", key = "general_meeting_u_met_Gavin" } }),
-            trial = { kind = "condition", when = predicates.handler("w16b_p_dda_8b2c9e90f0af") },
+            trial = { kind = "condition", when = predicates.handler("dlg_cond_free_merchants_merchant_trial_2") },
             success = { next_topic = "TALK_FREE_MERCHANTS_MERCHANT_DoneTrading", actions = { "start_trade" } },
             failure = { next_topic = "TALK_FREE_MERCHANTS_MERCHANT_CANNIBAL_GTFO" },
         },

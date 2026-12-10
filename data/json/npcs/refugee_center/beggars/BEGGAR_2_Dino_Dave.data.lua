@@ -129,7 +129,7 @@ ccb.content.define_dialogue_topic {
     line = ccb.content.text("I can tell when it has stuff in it, it's got a sandy texture.  But this doesn't.  Thanks again."),
     on_enter = {
         { actions = { "u_bulk_donate" } },
-        { actions = { actions.handler("w16b_a_dda_ee5ac56a72a9") } },
+        { actions = { actions.handler("dlg_act_refugee_beggar_on_enter_beggar_test_if_food_cannibal") } },
     },
     replies = {
         {
@@ -319,7 +319,7 @@ ccb.content.define_dialogue_topic {
     id = "TALK_REFUGEE_BEGGAR_2_PERMISSION",
     line = ccb.content.text("The roof!  So high!  So lofty!  I can hardly believe it!  This will be a nicer house than I had before everything went funny.  I can watch out, I'm happy to do that.  And it'll be nice to still have a bathroom!  Come see me there, my friend.  I will not disappoint you."),
     on_enter = {
-        { actions = { actions.finish_mission("MISSION_BEGGAR_2_PERMISSION", { success = true }), actions.set_first_topic("TALK_DINODAVE_1"), actions.update_map("cardboard_castle_1_main", "evac_center_13_z1"), actions.handler("dlg_a_dda_4add61d2f558") } },
+        { actions = { actions.finish_mission("MISSION_BEGGAR_2_PERMISSION", { success = true }), actions.set_first_topic("TALK_DINODAVE_1"), actions.update_map("cardboard_castle_1_main", "evac_center_13_z1"), actions.handler("dlg_act_refugee_beggar_2_permission_on_enter") } },
     },
     replies = {
         {

@@ -644,7 +644,7 @@ ccb.content.define_spell {
     difficulty = 6,
     max_level = 15,
     base_casting_time = 100,
-    impact_handler = "w16b_sp_imp_magiclysm_765e88261046",
+    impact_handler = "spell_impact_biomancer_giant_growth_giant_growth_mutation",
     extra_spells = {
         { spell = "eoc_transformation_setup", self = true },
     },
@@ -732,7 +732,7 @@ ccb.content.define_spell {
     difficulty = 4,
     max_level = 15,
     base_casting_time = 350,
-    impact_handler = "w16b_sp_imp_magiclysm_02db1834e02d",
+    impact_handler = "spell_impact_biomancer_slow_bleeding",
     extra_spells = {
         { spell = "eoc_enhancement_setup", self = true },
     },
@@ -776,7 +776,7 @@ ccb.content.define_spell {
     difficulty = 5,
     max_level = 15,
     base_casting_time = 1500,
-    impact_handler = "w16b_sp_imp_magiclysm_2c3e2ed6d8d4",
+    impact_handler = "spell_impact_biomancer_get_more_blood_bio_get_more_blood",
     extra_spells = {
         { spell = "eoc_restoration_setup", self = true },
         { spell = "biomantic_pain_caused_light", self = true },
@@ -852,7 +852,7 @@ ccb.content.define_spell {
     description = ccb.content.text_without_extraction("Transform your enemies into wretches if they're NPCs."),
     flags = { "TRANSFORMATION_SPELL", "VERBAL", "SOMATIC", "NO_LEGS", "NO_PROJECTILE" },
     valid_targets = { "hostile" },
-    min_range = { handler = "w16b_sp_stat_magiclysm_6352c099802f", fallback = 0 },
+    min_range = { handler = "spell_stat_biomancer_baleful_polymorph_npcs_min_range", fallback = 0 },
     max_level = 20,
-    impact_handler = "w16b_sp_imp_magiclysm_662757fed712",
+    impact_handler = "spell_impact_biomancer_baleful_polymorph_npcs",
 }

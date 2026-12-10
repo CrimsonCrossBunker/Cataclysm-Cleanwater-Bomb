@@ -22,7 +22,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("I want you to build a camp here."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_0a469b3f65f6"),
+            when = predicates.handler("dlg_cond_shared"),
             actions = { "start_camp" },
             switch = true,
             default = true,
@@ -30,19 +30,19 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Since we can't build a camp here, where can we build a camp?"),
             next_topic = "TALK_CAMP_SITES",
-            when = predicates.handler("dlg_p_dda_717555b46202"),
+            when = predicates.handler("dlg_cond_camp_general_camp_sites"),
             switch = true,
             default = true,
         },
         {
             text = ccb.content.text("We need to abandon this camp."),
             next_topic = "TALK_ABANDON",
-            when = predicates.handler("dlg_p_dda_c5904e1a60f2"),
+            when = predicates.handler("dlg_cond_shared_3"),
         },
         {
             text = ccb.content.text("Show me what needs to be done at the camp."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_c5904e1a60f2"),
+            when = predicates.handler("dlg_cond_shared_3"),
             actions = { "basecamp_mission" },
         },
         {

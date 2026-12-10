@@ -167,7 +167,7 @@ ccb.content.define_dialogue_topic {
     line = ccb.content.text("Thanks, I really appreciate this."),
     on_enter = {
         { actions = { "u_bulk_donate" } },
-        { actions = { actions.handler("w16b_a_dda_ee5ac56a72a9") } },
+        { actions = { actions.handler("dlg_act_refugee_beggar_on_enter_beggar_test_if_food_cannibal") } },
     },
     replies = {
         {
@@ -241,7 +241,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("I have a camp of my own, away from here.  No paperwork required.  Want to come?"),
             next_topic = "TALK_REFUGEE_BEGGAR_3_RECRUIT1",
-            when = predicates.handler("dlg_p_dda_453225921210"),
+            when = predicates.handler("dlg_cond_refugee_beggar_3_refugee_beggar_3_recruit1"),
         },
         {
             text = ccb.content.text("We're cool.  Sorry for insulting you earlier."),
@@ -312,7 +312,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("It'd be temporary.  I have a base set up.  There are only a few of us survivors left, we need to work together"),
             next_topic = "TALK_REFUGEE_BEGGAR_3_RECRUIT1",
-            when = predicates.handler("dlg_p_dda_453225921210"),
+            when = predicates.handler("dlg_cond_refugee_beggar_3_refugee_beggar_3_recruit1"),
         },
         {
             text = ccb.content.text("Okay, yeah, that's a bit of a problem.  <done_conversation_section>"),
@@ -340,7 +340,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("It'd be temporary.  I have a base set up.  There are only a few of us survivors left, we need to work together"),
             next_topic = "TALK_REFUGEE_BEGGAR_3_RECRUIT1",
-            when = predicates.handler("dlg_p_dda_453225921210"),
+            when = predicates.handler("dlg_cond_refugee_beggar_3_refugee_beggar_3_recruit1"),
         },
         {
             text = ccb.content.text("So, about that doctorate of yours…"),
@@ -369,7 +369,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("It'd be temporary.  I have a base set up.  There are only a few of us survivors left, we need to work together"),
             next_topic = "TALK_REFUGEE_BEGGAR_3_RECRUIT1",
-            when = predicates.handler("dlg_p_dda_453225921210"),
+            when = predicates.handler("dlg_cond_refugee_beggar_3_refugee_beggar_3_recruit1"),
         },
         {
             text = ccb.content.text("<done_conversation_section>"),

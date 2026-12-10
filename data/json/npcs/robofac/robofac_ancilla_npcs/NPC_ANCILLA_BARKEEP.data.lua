@@ -43,7 +43,7 @@ ccb.content.define_npc_class {
 ccb.content.define_dialogue_topic {
     id = { "TALK_ANCILLA_BARKEEP", "TALK_ANCILLA_BEM_HUMAN_SAMPLE_REWARD" },
     line = {
-        when = predicates.handler("dlg_p_dda_2e6ab3005522"),
+        when = predicates.handler("dlg_cond_shared_line_npc_faction_trust"),
         yes = {
             choices = {
                 ccb.content.text("Ah great to see you around."),
@@ -74,7 +74,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("There should be a package for me here."),
             next_topic = "TALK_ANCILLA_BEM_HUMAN_SAMPLE_REWARD",
-            when = predicates.handler("dlg_p_dda_57545b08208f"),
+            when = predicates.handler("dlg_cond_ancilla_barkeep_ancilla_bem_human_sample_reward"),
         },
         {
             text = ccb.content.text("Any good rumors?"),
@@ -105,30 +105,30 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Just some water."),
             false_text = ccb.content.text("[$2] Just some water."),
-            text_when = predicates.handler("dlg_p_dda_fc580c0c78bf"),
-            trial = { kind = "condition", when = predicates.handler("dlg_p_dda_fc580c0c78bf") },
-            success = { next_topic = "TALK_DONE", actions = { actions.handler("dlg_a_dda_1dfd46df0f2b") } },
-            failure = { next_topic = "TALK_DONE", actions = { actions.handler("dlg_a_dda_d3d52e8fe965") } },
+            text_when = predicates.handler("dlg_cond_ancilla_barkeep_tap_text_when_npc_faction_trust"),
+            trial = { kind = "condition", when = predicates.handler("dlg_cond_ancilla_barkeep_tap_text_when_npc_faction_trust") },
+            success = { next_topic = "TALK_DONE", actions = { actions.handler("dlg_act_ancilla_barkeep_tap_success") } },
+            failure = { next_topic = "TALK_DONE", actions = { actions.handler("dlg_act_ancilla_barkeep_tap_failure_water_clean_glass") } },
         },
         {
             text = ccb.content.text("[$3] I'll take a beer."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("dlg_a_dda_4269fb161103") },
+            actions = { actions.handler("dlg_act_ancilla_barkeep_tap_beer_glass") },
         },
         {
             text = ccb.content.text("[$3] Get me a cup of red wine."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("dlg_a_dda_9b2df95177fe") },
+            actions = { actions.handler("dlg_act_ancilla_barkeep_tap_wine_cabernet_wine_glass") },
         },
         {
             text = ccb.content.text("[$3] I'll take a shot of rum."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("dlg_a_dda_9c107a61ce55") },
+            actions = { actions.handler("dlg_act_ancilla_barkeep_tap_rum_glass") },
         },
         {
             text = ccb.content.text("[$3] I'll take a shot of whiskey."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("dlg_a_dda_80d2569046d0") },
+            actions = { actions.handler("dlg_act_ancilla_barkeep_tap_whiskey_glass") },
         },
         {
             text = ccb.content.text("On second thought, don't bother."),
@@ -141,6 +141,6 @@ ccb.content.define_dialogue_topic {
     id = "TALK_ANCILLA_BEM_HUMAN_SAMPLE_REWARD",
     line = ccb.content.text("Oh yes of course, think this should be all, well that's all there is anyhow."),
     on_enter = {
-        { actions = { actions.handler("dlg_a_dda_1b4ead6a5a99"), actions.adjust_faction_trust(1), actions.handler("dlg_a_dda_3cea5fb343d4") } },
+        { actions = { actions.handler("dlg_act_ancilla_bem_human_sample_reward_on_enter"), actions.adjust_faction_trust(1), actions.handler("dlg_act_bem_human_sample_finish_on_enter") } },
     },
 }

@@ -9,7 +9,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Can I take a little bit of your energy?  I really need some of it."),
             next_topic = "TTALK_FRIEND_FOLLOWER_RUACH_DRAIN_YES",
-            when = predicates.handler("dlg_p_xedra_evolved_12ee142e1d0d"),
+            when = predicates.handler("dlg_cond_friend_ttalk_friend_follower_ruach_drain_yes"),
         },
     },
 }
@@ -21,7 +21,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Can I take a little bit of your energy?  I really need some of it."),
             next_topic = "TALK_FRIEND_FOLLOWER_RUACH_DRAIN_KINDA",
-            when = predicates.handler("dlg_p_xedra_evolved_d209ac6c7dc0"),
+            when = predicates.handler("dlg_cond_friend_friend_follower_ruach_drain_kinda"),
         },
     },
 }
@@ -45,7 +45,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Can I take a little bit of your energy?  I really need some of it."),
             next_topic = "TALK_FRIEND_FOLLOWER_RUACH_DRAIN_NOPE",
-            when = predicates.handler("dlg_p_xedra_evolved_cc4fda4d8531"),
+            when = predicates.handler("dlg_cond_friend_friend_follower_ruach_drain_nope"),
         },
     },
 }
@@ -73,12 +73,12 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("[Take some ruach] Thank you.  Can we talk about something else?"),
             next_topic = "TALK_FRIEND",
-            actions = { actions.handler("w16b_a_xedra_evolved_b286adc5eda4") },
+            actions = { actions.handler("dlg_act_ttalk_friend_follower_ruach_drain_yes_lilin_ruach_drain") },
         },
         {
             text = ccb.content.text("[Take some ruach] Thank you.  See you later."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_xedra_evolved_b286adc5eda4") },
+            actions = { actions.handler("dlg_act_ttalk_friend_follower_ruach_drain_yes_lilin_ruach_drain") },
         },
         {
             text = ccb.content.text("I changed my mind."),
@@ -98,12 +98,12 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("[Take some ruach] Thank you.  Can we talk about something else?"),
             next_topic = "TALK_FRIEND",
-            actions = { actions.handler("w16b_a_xedra_evolved_b286adc5eda4") },
+            actions = { actions.handler("dlg_act_ttalk_friend_follower_ruach_drain_yes_lilin_ruach_drain") },
         },
         {
             text = ccb.content.text("[Take some ruach] Thank you.  See you later."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_xedra_evolved_b286adc5eda4") },
+            actions = { actions.handler("dlg_act_ttalk_friend_follower_ruach_drain_yes_lilin_ruach_drain") },
         },
         {
             text = ccb.content.text("I changed my mind."),

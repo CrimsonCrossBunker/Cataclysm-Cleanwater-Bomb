@@ -104,7 +104,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("I'd like to ask you a few questions."),
             next_topic = "TALK_FRIEND_CONVERSATION",
-            when = predicates.handler("dlg_p_dda_2c514690302b"),
+            when = predicates.handler("dlg_cond_shared_friend_conversation"),
         },
         {
             text = ccb.content.text("Can I buy anything?"),
@@ -215,7 +215,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("I'm looking for a specific, strange building.  I wonder if you've come across it in your travels?"),
             next_topic = "TALK_NPC_SCRAP_TRADER_EXODII_MISSION_WAREHOUSE",
             when = predicates.all({ predicates.has_mission("EXODII_MISSION_WAREHOUSE"), predicates.negate(predicates.any_equal({ "yes", { scope = "interlocutor", key = "asked_about_exodii_warehouse_mission" } })) }),
-            actions = { actions.handler("w16b_a_dda_9812bef589e2") },
+            actions = { actions.handler("dlg_act_shared_exodii_mission_wh_directions_chance") },
         },
         {
             text = ccb.content.text("Nah, see ya."),
@@ -231,7 +231,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Thanks, <name_g>."),
             next_topic = "TALK_NPC_SCRAP_TRADER_INTRO",
-            actions = { actions.handler("dlg_a_dda_ce94fef0571f") },
+            actions = { actions.handler("dlg_act_npc_scrap_trader_home_stay_npc_scrap_trader_intro") },
         },
     },
 }
@@ -256,7 +256,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("Oh well.  Thanks anyway.  I'll go ask around."),
             next_topic = "TALK_DONE",
             when = predicates.any_equal({ "no", { scope = "interlocutor", key = "exodii_mission_wh_correct" } }),
-            actions = { actions.handler("dlg_a_dda_399f0cdb5f50") },
+            actions = { actions.handler("dlg_act_shared_exodii_mission_wh_chance") },
         },
     },
 }

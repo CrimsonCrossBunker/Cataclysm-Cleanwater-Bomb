@@ -111,5 +111,5 @@ ccb.content.define_spell {
     valid_targets = { "self" },
     min_range = 1,
     max_range = 1,
-    impact_handler = "w16b_sp_imp_aftershock_exoplanet_6683a9b08ada",
+    impact_handler = "spell_impact_shock_mine_control",
 }

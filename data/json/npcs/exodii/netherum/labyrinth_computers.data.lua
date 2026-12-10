@@ -41,7 +41,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("[Place your hand on the stone]"),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("dlg_a_dda_f8667a737fe5") },
+            actions = { actions.handler("dlg_act_comp_ls2_map_2_vitamin_blood_redcells") },
         },
         {
             text = ccb.content.text("Log off."),
@@ -57,24 +57,24 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Unlock connected doors"),
             next_topic = "COMP_LS_Passcode_Door2",
-            when = predicates.handler("dlg_p_dda_71a22aa1f1e5"),
-            actions = { actions.handler("dlg_a_dda_a367c3d39b59") },
+            when = predicates.handler("dlg_cond_comp_ls_passcode_door_comp_ls_passcode_door2"),
+            actions = { actions.handler("dlg_act_comp_ls_passcode_door_comp_ls_passcode_door2") },
         },
         {
             text = ccb.content.text("Lock connected doors"),
             next_topic = "COMP_LS_Passcode_Door3",
-            when = predicates.handler("dlg_p_dda_030d3a2a8399"),
-            actions = { actions.handler("dlg_a_dda_d9abc3d845b3") },
+            when = predicates.handler("dlg_cond_comp_ls_passcode_door_comp_ls_passcode_door3"),
+            actions = { actions.handler("dlg_act_comp_ls_passcode_door_comp_ls_passcode_door3") },
         },
         {
             text = ccb.content.text("Unlock connected doors"),
             next_topic = "COMP_LS_Passcode_Door4",
-            when = predicates.handler("dlg_p_dda_2cae08f533b6"),
+            when = predicates.handler("dlg_cond_comp_ls_passcode_door_comp_ls_passcode_door4"),
         },
         {
             text = ccb.content.text("Now all the doors are *gone*, what the hell."),
             next_topic = "COMP_LS_Passcode_Door5",
-            when = predicates.handler("dlg_p_dda_01a3d73e8fc7"),
+            when = predicates.handler("dlg_cond_comp_ls_passcode_door_comp_ls_passcode_door5"),
         },
         {
             text = ccb.content.text("Log off."),
@@ -90,7 +90,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Log off."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_dda_c965521e93b8") },
+            actions = { actions.handler("dlg_act_comp_ls_passcode_door2_ls_unlock_ls_passcode_generator") },
         },
     },
 }
@@ -102,7 +102,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Log off."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_dda_602258923b5d") },
+            actions = { actions.handler("dlg_act_comp_ls_passcode_door3_ls_lock") },
         },
     },
 }
@@ -126,7 +126,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("[ Prick yourself on the needle ]"),
             next_topic = "COMP_LS_Passcode_Door4blood",
-            actions = { actions.handler("dlg_a_dda_3844a4c79ca6") },
+            actions = { actions.handler("dlg_act_comp_ls_passcode_door4sudo_vitamin_blood_redcells") },
         },
         {
             text = ccb.content.text("Log off."),
@@ -142,7 +142,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Log off."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_dda_ab90db3ee21f") },
+            actions = { actions.handler("dlg_act_comp_ls_passcode_door4blood_ls_reallyunlock") },
         },
     },
 }
@@ -159,41 +159,41 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Enter the Thief's Passcode to extend the bridge."),
             next_topic = "COMP_LS_Bridge_control_deadend_1_Extend_passcode0",
-            when = predicates.handler("dlg_p_dda_d7ff7f872ba8"),
-            actions = { actions.handler("dlg_a_dda_b9e11b3b4756") },
+            when = predicates.handler("dlg_cond_comp_ls_bridge_control_deadend_1_comp_ls_bridge_control_7"),
+            actions = { actions.handler("dlg_act_comp_ls_bridge_control_deadend_1_comp_ls_bridge_control_3") },
         },
         {
             text = ccb.content.text("Enter the Circle of Wings Passcode to extend the bridge."),
             next_topic = "COMP_LS_Bridge_control_deadend_1_Extend_passcode1",
-            when = predicates.handler("dlg_p_dda_5297030f1842"),
-            actions = { actions.handler("dlg_a_dda_6015d8edf9b2") },
+            when = predicates.handler("dlg_cond_comp_ls_bridge_control_deadend_1_comp_ls_bridge_control_2"),
+            actions = { actions.handler("dlg_act_comp_ls_bridge_control_deadend_1_comp_ls_bridge_control_2") },
         },
         {
             text = ccb.content.text("Enter the Hard Nails Passcode to extend the bridge."),
             next_topic = "COMP_LS_Bridge_control_deadend_1_Extend_passcode2",
-            when = predicates.handler("dlg_p_dda_b1655aa596fc"),
-            actions = { actions.handler("dlg_a_dda_511bfe0a2f04") },
+            when = predicates.handler("dlg_cond_comp_ls_bridge_control_deadend_1_comp_ls_bridge_control_5"),
+            actions = { actions.handler("dlg_act_comp_ls_bridge_control_deadend_1_comp_ls_bridge_control_deadend") },
         },
         {
             text = ccb.content.text("Enter the Laughing Man Passcode to extend the bridge."),
             next_topic = "COMP_LS_Bridge_control_deadend_1_Extend_passcode3",
-            when = predicates.handler("dlg_p_dda_509946616d1f"),
-            actions = { actions.handler("dlg_a_dda_fae4b4269f34") },
+            when = predicates.handler("dlg_cond_comp_ls_bridge_control_deadend_1_comp_ls_bridge_control"),
+            actions = { actions.handler("dlg_act_comp_ls_bridge_control_deadend_1_comp_ls_bridge_control_4") },
         },
         {
             text = ccb.content.text("Try to extend the bridge to the treasure room."),
             next_topic = "COMP_LS_Bridge_control_deadend_1_Extend_nopasscode",
-            when = predicates.handler("dlg_p_dda_c0a8dade4e0d"),
+            when = predicates.handler("dlg_cond_comp_ls_bridge_control_deadend_1_comp_ls_bridge_control_6"),
         },
         {
             text = ccb.content.text("Retract the bridge"),
             next_topic = "COMP_LS_Bridge_control_deadend_1_Retract",
-            when = predicates.handler("dlg_p_dda_7feef9b48ebf"),
+            when = predicates.handler("dlg_cond_comp_ls_bridge_control_deadend_1_comp_ls_bridge_control_4"),
         },
         {
             text = ccb.content.text("[Computers] Try to find a way to force it."),
             next_topic = "COMP_LS_Bridge_control_deadend_1_force",
-            when = predicates.handler("dlg_p_dda_7bda4c3336de"),
+            when = predicates.handler("dlg_cond_comp_ls_bridge_control_deadend_1_comp_ls_bridge_control_3"),
         },
         {
             text = ccb.content.text("Log off."),
@@ -216,7 +216,7 @@ ccb.content.define_dialogue_topic {
     id = "COMP_LS_Bridge_control_deadend_1_Retract",
     line = ccb.content.text("&<color_light_green> @User > bridge --update=retract\n<color_light_green>Error: Insufficient confidence.\n<color_light_green>What is done cannot be undone.\n\n<color_light_green> @User > _</color>"),
     on_enter = {
-        { actions = { actions.handler("dlg_a_dda_bbdf5436f867") } },
+        { actions = { actions.handler("dlg_act_comp_ls_bridge_control_deadend_1_retract_on_enter") } },
     },
 }
 
@@ -227,7 +227,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Log off."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_dda_4a09dc5c1966") },
+            actions = { actions.handler("dlg_act_comp_ls_bridge_control_deadend_1_extend_passcode0_ls_bridge") },
         },
     },
 }
@@ -239,7 +239,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Log off."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_dda_95ccc09db2d6") },
+            actions = { actions.handler("dlg_act_comp_ls_bridge_control_deadend_1_extend_passcode1_ls_bridge") },
         },
     },
 }
@@ -251,7 +251,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Log off."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_dda_0fe6fdd500c8") },
+            actions = { actions.handler("dlg_act_comp_ls_bridge_control_deadend_1_extend_passcode2_ls_bridge") },
         },
     },
 }
@@ -263,7 +263,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Log off."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_dda_87ad9d7f3c89") },
+            actions = { actions.handler("dlg_act_comp_ls_bridge_control_deadend_1_extend_passcode3_ls_bridge") },
         },
     },
 }
@@ -293,7 +293,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Yes."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_dda_508f5a2dd523") },
+            actions = { actions.handler("dlg_act_comp_ls_boiler_exit_controls2_ls_mission_boiler_teleport_to") },
         },
         {
             text = ccb.content.text("No."),
@@ -309,7 +309,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Prick your hand upon the metal spike."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_dda_975fced2d368") },
+            actions = { actions.handler("dlg_act_comp_ls_water_cooler_exit_controls_ls_mission_water_cooler") },
         },
         {
             text = ccb.content.text("Step away."),
@@ -325,7 +325,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Yes."),
             next_topic = "TALK_DONE",
-            actions = { actions.set_actor_value("speaker", "stuck_in_labyrinth", "no"), actions.handler("w16b_a_dda_22211a43a198") },
+            actions = { actions.set_actor_value("speaker", "stuck_in_labyrinth", "no"), actions.handler("dlg_act_comp_ls_exit_controls_ls_safehouse_exit_labyrinth") },
         },
         {
             text = ccb.content.text("No."),
@@ -363,7 +363,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("<color_green>Activate exit protocol: Home ᵃʷᵃʸ ᶠʳᵒᵐ ʰᵒᵐᵉ"),
             next_topic = "TALK_DONE",
             when = predicates.negate(predicates.any_equal({ "yes", { scope = "speaker", key = "traveled_safehouse_to_labyrinth" } })),
-            actions = { actions.handler("w16b_a_dda_22211a43a198") },
+            actions = { actions.handler("dlg_act_comp_ls_exit_controls_ls_safehouse_exit_labyrinth") },
         },
         {
             text = ccb.content.text("<color_light_green>Log off"),
@@ -385,7 +385,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Yes."),
             next_topic = "TALK_DONE",
-            actions = { actions.set_actor_value("speaker", "stuck_in_labyrinth", "yes"), actions.set_actor_value("speaker", "player_location_temp_labyrinth_return_dimension", "netherum_labyrinth2"), actions.handler("w16b_a_dda_96f1fcebedd8") },
+            actions = { actions.set_actor_value("speaker", "stuck_in_labyrinth", "yes"), actions.set_actor_value("speaker", "player_location_temp_labyrinth_return_dimension", "netherum_labyrinth2"), actions.handler("dlg_act_comp_ls_exit_controls_temp_overgrown2_safehouse_ls_safehouse") },
         },
         {
             text = ccb.content.text("No."),

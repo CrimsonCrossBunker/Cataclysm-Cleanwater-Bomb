@@ -533,11 +533,11 @@ ccb.content.define_spell {
     valid_targets = { "self" },
     base_energy_cost = 450,
     difficulty = 8,
-    max_level = { handler = "w16b_sp_stat_xedra_evolved_8406c50b311a", fallback = 0 },
+    max_level = { handler = "spell_stat_shared_max_level_4", fallback = 0 },
     base_casting_time = 180000,
     final_casting_time = 100,
     casting_time_increment = -6000,
-    impact_handler = "w16b_sp_imp_xedra_evolved_76322f9634df",
+    impact_handler = "spell_impact_undine_cultivate_goblin_fruit_undine_goblin_fruit",
 }
 
 ccb.content.define_spell {
@@ -555,11 +555,11 @@ ccb.content.define_spell {
     final_energy_cost = 450,
     energy_increment = -3,
     difficulty = 6,
-    max_level = { handler = "w16b_sp_stat_xedra_evolved_fd7d07b229d7", fallback = 0 },
+    max_level = { handler = "spell_stat_ierde_earthen_shield_spell_max_level", fallback = 0 },
     base_casting_time = 200,
     final_casting_time = 100,
     casting_time_increment = -3,
-    impact_handler = "w16b_sp_imp_xedra_evolved_741690cfb841",
+    impact_handler = "spell_impact_undine_drag_inward_spell_undine_drag_inward_selector",
 }
 
 ccb.content.define_spell {

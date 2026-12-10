@@ -363,7 +363,7 @@ ccb.content.define_spell {
     difficulty = 3,
     max_level = 35,
     base_casting_time = 3000,
-    impact_handler = "w16b_sp_imp_magiclysm_ef45c13b909d",
+    impact_handler = "spell_impact_summon_undead_swarm_summon_zombie_swarm",
     extra_spells = {
         { spell = "eoc_summon_setup", self = true },
     },
@@ -1051,7 +1051,7 @@ ccb.content.define_spell {
     difficulty = 8,
     max_level = 20,
     base_casting_time = 300,
-    impact_handler = "w16b_sp_imp_magiclysm_611021790624",
+    impact_handler = "spell_impact_animist_spirit_walking",
     extra_spells = {
         { spell = "eoc_transformation_setup", self = true },
     },
@@ -1097,7 +1097,7 @@ ccb.content.define_spell {
     difficulty = 5,
     max_level = 15,
     base_casting_time = 90000,
-    impact_handler = "w16b_sp_imp_magiclysm_3a6825a92341",
+    impact_handler = "spell_impact_animist_slow_food_rotting_spell",
     extra_spells = {
         { spell = "eoc_enhancement_setup", self = true },
     },
@@ -1226,7 +1226,7 @@ ccb.content.define_spell {
     difficulty = 3,
     max_level = 35,
     base_casting_time = 3000,
-    impact_handler = "w16b_sp_imp_magiclysm_b405595872a8",
+    impact_handler = "spell_impact_summon_undead_summon_zombie",
     extra_spells = {
         { spell = "eoc_summon_setup", self = true },
     },

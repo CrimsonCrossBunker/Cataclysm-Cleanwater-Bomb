@@ -7,4 +7,5 @@ return ccb.ModDefinition {
     maintainers = { "续命狂蛤-江借时" },
     description = ccb.content.text("状态随着技能等级的提高提高"),
     category = "rebalance",
+    dependencies = { "ccb" },
 }

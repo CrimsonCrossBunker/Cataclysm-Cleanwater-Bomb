@@ -174,7 +174,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Yeah, I've met them.  They seem open to trade and things.  Not hostile, at least not to me."),
             next_topic = "TALK_OLD_GUARD_REP_EXODII_2",
-            actions = { actions.handler("dlg_a_dda_0b1562fc78f3"), "mission_success", "clear_mission" },
+            actions = { actions.handler("dlg_act_old_guard_rep_mission_3_predone_old_guard_rep_exodii_2"), "mission_success", "clear_mission" },
         },
         {
             text = ccb.content.text("I'll have to think about it.  <done_conversation_section>"),
@@ -204,7 +204,7 @@ ccb.content.define_dialogue_topic {
     id = "TALK_OLD_GUARD_REP_Accept_Boris_Mission_1",
     line = ccb.content.text("It's your lucky day: I just made contact with a couple volunteers like yourself, and that's exactly the sort of project I can put them to."),
     on_enter = {
-        { actions = { actions.set_actor_value("interlocutor", "mission_Boris_mission_1_cleanup_asked", "yes"), actions.handler("dlg_a_dda_70d7de14f9c9") } },
+        { actions = { actions.set_actor_value("interlocutor", "mission_Boris_mission_1_cleanup_asked", "yes"), actions.handler("dlg_act_old_guard_rep_accept_boris_mission_1_on_enter") } },
     },
     replies = {
         {

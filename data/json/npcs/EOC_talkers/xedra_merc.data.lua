@@ -30,7 +30,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("You can hear the rushing of boots all around you, and the chattering of radios.  It must still be close and you are their target."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_dda_5d4a44ef57cd") },
+            actions = { actions.handler("dlg_act_xedra_merc_haunting_timer_haunting_spawn") },
         },
     },
 }

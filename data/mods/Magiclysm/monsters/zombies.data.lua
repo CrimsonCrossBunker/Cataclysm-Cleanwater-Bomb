@@ -12,8 +12,8 @@ ccb.content.define_monster {
     attacks = {
         { reference = "PARROT", cooldown = 400 },
         { reference = "PARROT_AT_DANGER", cooldown = 0 },
-        { id = "grab", on_hit = "w16b_mon_hit_magiclysm_f48b3c5ac470" },
-        { id = "bite_humanoid", cooldown = 5, on_hit = "w16b_mon_hit_magiclysm_4d961aaef11f" },
+        { id = "grab", on_hit = "mon_hit_zombie_thaumic_attacks_grab_thaumic_zombie_mana_drain" },
+        { id = "bite_humanoid", cooldown = 5, on_hit = "mon_hit_zombie_thaumic_attacks_bite_humanoid_thaumic_zombie_mana_drain" },
         {
             kind = "melee",
             id = "thaumic_zombie_drain_hit",
@@ -30,8 +30,8 @@ ccb.content.define_monster {
             npc_hit = "%1$s hits <npcname>!",
             npc_miss = "%1$s misses <npcname>.",
             npc_no_damage = "%1$s hits <npcname>, but their armor protects them.",
-            when = "w16b_mon_when_magiclysm_90a8f9dfaf08",
-            on_hit = "w16b_mon_hit_magiclysm_f48b3c5ac470",
+            when = "mon_when_zombie_thaumic_attacks_thaumic_zombie_drain_hit_effect_maimed",
+            on_hit = "mon_hit_zombie_thaumic_attacks_grab_thaumic_zombie_mana_drain",
         },
     },
     inheritance = {

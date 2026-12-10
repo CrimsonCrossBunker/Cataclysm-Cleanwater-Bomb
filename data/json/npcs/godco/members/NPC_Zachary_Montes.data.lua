@@ -8,12 +8,12 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("How did you get here?"),
             next_topic = "TALK_GODCO_Zachary_Story0",
-            when = predicates.handler("dlg_p_dda_f98058ef3692"),
+            when = predicates.handler("dlg_cond_godco_no_2"),
         },
         {
             text = ccb.content.text("Why don't you blow this joint and come with me?"),
             next_topic = "TALK_GODCO_Zachary_Follow",
-            when = predicates.handler("dlg_p_dda_f98058ef3692"),
+            when = predicates.handler("dlg_cond_godco_no_2"),
         },
         {
             text = ccb.content.text("How are things around here?"),
@@ -29,7 +29,7 @@ ccb.content.define_dialogue_topic {
 ccb.content.define_dialogue_topic {
     id = "TALK_GODCO_Zachary",
     line = {
-        when = predicates.handler("dlg_p_dda_3ae720d7aecb"),
+        when = predicates.handler("dlg_cond_godco_no"),
         yes = ccb.content.text("You're back?  Shove off <name_b>!"),
         no = ccb.content.gendered_line("I got my rights to be here, chum.  Squatter's rights!", { "speaker" }),
     },
@@ -43,7 +43,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Hey, good to see you're still around."),
             next_topic = "TALK_GODCO_Zachary_Intro_2",
-            when = predicates.handler("dlg_p_dda_e044ff8b2e0f"),
+            when = predicates.handler("dlg_cond_godco_zachary_godco_zachary_intro_2"),
         },
         {
             text = ccb.content.text("…"),
@@ -208,7 +208,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("<lets_go>"),
             next_topic = "TALK_DONE",
             when = predicates.any_equal({ "yes", { scope = "speaker", key = "mission_meeting_zachary_willing_to_follow" } }),
-            actions = { "follow", actions.handler("dlg_a_dda_22a5bb9a10f5") },
+            actions = { "follow", actions.handler("dlg_act_shared_success_agree_follow") },
         },
     },
 }

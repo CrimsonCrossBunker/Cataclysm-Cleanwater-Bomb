@@ -150,11 +150,11 @@ ccb.content.define_spell {
     min_duration = 100000,
     duration_increment = 45000,
     max_duration = 1000000,
-    base_energy_cost = { handler = "w16b_sp_stat_magiclysm_caf1330d758d", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_create_atomic_light_base_energy_cost_effect_classless_magic", fallback = 0 },
     difficulty = 1,
     max_level = 20,
     base_casting_time = 1000,
-    impact_handler = "w16b_sp_imp_magiclysm_044686a0360c",
+    impact_handler = "spell_impact_create_atomic_light_classless_create_orb_of_light",
     extra_spells = {
         { spell = "eoc_summon_setup", self = true },
     },
@@ -436,7 +436,7 @@ ccb.content.define_spell {
     difficulty = 3,
     max_level = 20,
     base_casting_time = 200,
-    impact_handler = "w16b_sp_imp_magiclysm_056b97690d34",
+    impact_handler = "spell_impact_ethereal_grasp_classless_ethereal_grasp",
     extra_spells = {
         { spell = "eoc_evocation_setup", self = true },
     },
@@ -526,7 +526,7 @@ ccb.content.define_spell {
     difficulty = 2,
     max_level = 15,
     base_casting_time = 3000,
-    impact_handler = "w16b_sp_imp_magiclysm_1cb60e37062d",
+    impact_handler = "spell_impact_classless_clean_clothing_and_self",
     extra_spells = {
         { spell = "eoc_channeling_setup", self = true },
     },
@@ -571,7 +571,7 @@ ccb.content.define_spell {
     difficulty = 3,
     base_casting_time = 600000,
     final_casting_time = 600000,
-    impact_handler = "w16b_sp_imp_magiclysm_a248dc9ec300",
+    impact_handler = "spell_impact_crystallize_mana_eoc_crystal_spawn",
     extra_spells = {
         { spell = "mana_fatigue" },
         { spell = "eoc_channeling_setup", self = true },

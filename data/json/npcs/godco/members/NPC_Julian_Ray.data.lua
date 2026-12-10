@@ -8,7 +8,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("What's your story?"),
             next_topic = "TALK_GODCO_Julian_Story",
-            when = predicates.handler("dlg_p_dda_f98058ef3692"),
+            when = predicates.handler("dlg_cond_godco_no_2"),
         },
         {
             text = ccb.content.text("How are things here?"),
@@ -21,27 +21,27 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Heard you and Olwen were some kind of lovebirds?"),
             next_topic = "TALK_GODCO_Julian_Love0",
-            when = predicates.handler("dlg_p_dda_f99453b5c14d"),
+            when = predicates.handler("dlg_cond_godco_godco_julian_wedding_3"),
         },
         {
             text = ccb.content.text("How did Olwen receive the rings?"),
             next_topic = "TALK_GODCO_Julian_Love1",
-            when = predicates.handler("dlg_p_dda_e994ba98f6c9"),
+            when = predicates.handler("dlg_cond_godco_godco_julian_wedding_2"),
         },
         {
             text = ccb.content.text("Did Olwen like the dress?"),
             next_topic = "TALK_GODCO_Julian_Love2",
-            when = predicates.handler("dlg_p_dda_1ef53835301b"),
+            when = predicates.handler("dlg_cond_godco_godco_julian_wedding"),
         },
         {
             text = ccb.content.text("Why did you join the Church?"),
             next_topic = "TALK_GODCO_Julian_Church",
-            when = predicates.handler("dlg_p_dda_f98058ef3692"),
+            when = predicates.handler("dlg_cond_godco_no_2"),
         },
         {
             text = ccb.content.text("I want to join the community."),
             next_topic = "TALK_GODCO_Julian_Join",
-            when = predicates.handler("dlg_p_dda_4a3f3f2c8c2b"),
+            when = predicates.handler("dlg_cond_godco_julian_leave_godco_julian_join"),
         },
         {
             text = ccb.content.text("I want to join the community."),
@@ -57,7 +57,7 @@ ccb.content.define_dialogue_topic {
         when = predicates.any_equal({ "yes", { scope = "speaker", key = "dialogue_godco_godco_notalk_to_u" } }),
         yes = ccb.content.text("Hey…  I'm Julian, the guy in charge of this room.  Are you… planning on sticking around or somethin'?"),
         no = {
-            when = predicates.handler("dlg_p_dda_3ae720d7aecb"),
+            when = predicates.handler("dlg_cond_godco_no"),
             yes = ccb.content.text("Why are you still around, don't you have someone else to bother?"),
             no = {
                 when = predicates.any_equal({ "yes", { scope = "interlocutor", key = "general_meeting_u_met_godco_julian" } }),
@@ -100,12 +100,12 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Hey, good to see you again."),
             next_topic = "TALK_GODCO_Julian_2",
-            when = predicates.handler("dlg_p_dda_ed54f56716f3"),
+            when = predicates.handler("dlg_cond_godco_julian_1_godco_julian_2"),
         },
         {
             text = ccb.content.text("Nope, just me and you pal.  What's the attitude about?"),
             next_topic = "TALK_GODCO_Julian_Angry",
-            when = predicates.handler("dlg_p_dda_84616cfc7457"),
+            when = predicates.handler("dlg_cond_godco_julian_1_godco_julian_angry"),
         },
         {
             text = ccb.content.text("Hello, Julian.  <end_talking_leave>"),
@@ -153,7 +153,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Got it."),
             next_topic = "TALK_GODCO_Julian_Joinee",
-            actions = { actions.handler("dlg_a_dda_bdc407533a0b") },
+            actions = { actions.handler("dlg_act_godco_julian_join_godco_julian_joinee") },
         },
         {
             text = ccb.content.text("Actually, <end_talking_leave>"),
@@ -228,7 +228,7 @@ ccb.content.define_dialogue_topic {
     id = "TALK_GODCO_Julian_Joinee",
     line = ccb.content.text("Your name is now on the books.  Here's your blanket, joinee.  Those two beds next to the window, you can choose one of them.  It's safe, don't worry.  I'm armed.  By the way, if you're hungry you can go bug Simon for a meal, up to one in a day."),
     on_enter = {
-        { actions = { actions.handler("dlg_a_dda_a026e5b0762a"), actions.set_actor_value("speaker", "general_meeting_godco_joinee", "yes") } },
+        { actions = { actions.handler("dlg_act_godco_on_enter_godco_theresa_knit_done"), actions.set_actor_value("speaker", "general_meeting_godco_joinee", "yes") } },
     },
     replies = {
         {

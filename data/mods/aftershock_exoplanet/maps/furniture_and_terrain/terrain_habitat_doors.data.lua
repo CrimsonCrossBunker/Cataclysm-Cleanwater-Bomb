@@ -102,5 +102,5 @@ ccb.content.define_terrain {
             },
         },
     },
-    examine_handler = "w16b_tile_ex_aftershock_exoplanet_49d6e9dea68e",
+    examine_handler = "tile_examine_t_afs_door_metal_elocked_unlock_afs_metal_door",
 }

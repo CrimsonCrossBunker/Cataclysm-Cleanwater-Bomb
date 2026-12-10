@@ -20,7 +20,7 @@ ccb.content.define_dialogue_topic {
 ccb.content.define_dialogue_topic {
     id = "TALK_GODCO_Greenwood_1",
     line = {
-        when = predicates.handler("dlg_p_dda_085a734e2c49"),
+        when = predicates.handler("dlg_cond_godco_greenwood_1_line_godco_greenwood_angry"),
         yes = ccb.content.text("What brings you back here?  Come to exploit me again?"),
         no = {
             when = predicates.any_equal({ "yes", { scope = "speaker", key = "dialogue_godco_godco_notalk_to_u" } }),
@@ -60,17 +60,17 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Good to see you again, Reverend.  I wanted to talk."),
             next_topic = "TALK_GODCO_Greenwood_2",
-            when = predicates.handler("dlg_p_dda_5646b391242e"),
+            when = predicates.handler("dlg_cond_godco_greenwood_1_godco_greenwood_2"),
         },
         {
             text = ccb.content.text("I'm looking for work.  Can I do anything for your congregation?"),
             next_topic = "TALK_MISSION_LIST",
-            when = predicates.handler("dlg_p_dda_9632f2278fb1"),
+            when = predicates.handler("dlg_cond_godco_greenwood_1_mission_list"),
         },
         {
             text = ccb.content.text("Nice meeting you, Reverend.  I'd best get going though."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_9632f2278fb1"),
+            when = predicates.handler("dlg_cond_godco_greenwood_1_mission_list"),
             actions = { actions.set_actor_value("interlocutor", "general_meeting_u_met_godco_greenwood", "yes") },
         },
         {
@@ -82,7 +82,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("What are you talking about?"),
             next_topic = "TALK_GODCO_Greenwood_Angry",
-            when = predicates.handler("dlg_p_dda_085a734e2c49"),
+            when = predicates.handler("dlg_cond_godco_greenwood_1_line_godco_greenwood_angry"),
         },
         {
             text = ccb.content.text("<end_talking_leave>"),
@@ -118,7 +118,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("What's your story?"),
             next_topic = "TALK_GODCO_Greenwood_Past",
-            when = predicates.handler("dlg_p_dda_f98058ef3692"),
+            when = predicates.handler("dlg_cond_godco_no_2"),
         },
         {
             text = ccb.content.text("Could you tell me a bit about this church?"),

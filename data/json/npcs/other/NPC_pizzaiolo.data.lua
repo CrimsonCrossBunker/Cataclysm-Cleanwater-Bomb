@@ -69,7 +69,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("We're here, <name_g>.  Let's celebrate."),
             next_topic = "TALK_pizzaiolo_celebrate",
             when = predicates.all({ predicates.actor_state("interlocutor", "mission_complete"), predicates.has_item("speaker", "cake2") }),
-            actions = { "mission_success", "clear_mission", actions.handler("dlg_a_dda_da9f396845ea") },
+            actions = { "mission_success", "clear_mission", actions.handler("dlg_act_pizzaiolo_following_pizzaiolo_celebrate") },
         },
         {
             text = ccb.content.text("Be patient.  We'll be there soon, <name_g>"),

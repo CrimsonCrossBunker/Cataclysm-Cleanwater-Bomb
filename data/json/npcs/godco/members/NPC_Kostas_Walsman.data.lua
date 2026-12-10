@@ -9,12 +9,12 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("I have the pine needles you asked me for."),
             next_topic = "TALK_GODCO_Kostas_Tea_2",
             when = predicates.all({ predicates.any_equal({ "in-progress", { scope = "interlocutor", key = "knowledge_completed_godco_kostas_tea" } }), predicates.has_inventory("speaker", "pine_bough", 12) }),
-            actions = { actions.set_actor_value("interlocutor", "knowledge_completed_godco_kostas_tea", "yes"), actions.handler("dlg_a_dda_517739bde778") },
+            actions = { actions.set_actor_value("interlocutor", "knowledge_completed_godco_kostas_tea", "yes"), actions.handler("dlg_act_godco_kostas_2_godco_kostas_tea_2") },
         },
         {
             text = ccb.content.text("What's your story?"),
             next_topic = "TALK_GODCO_Kostas_Story",
-            when = predicates.handler("dlg_p_dda_f98058ef3692"),
+            when = predicates.handler("dlg_cond_godco_no_2"),
         },
         {
             text = ccb.content.text("How are things here?"),
@@ -38,7 +38,7 @@ ccb.content.define_dialogue_topic {
         when = predicates.any_equal({ "yes", { scope = "speaker", key = "dialogue_godco_godco_notalk_to_u" } }),
         yes = ccb.content.text("A sin against God, did you know that's what you are?  Get away from me."),
         no = {
-            when = predicates.handler("dlg_p_dda_3ae720d7aecb"),
+            when = predicates.handler("dlg_cond_godco_no"),
             yes = ccb.content.text("&Kostas looks up at you and scorns.  \"I'm rather busy right now with an important project, go away please.\""),
             no = {
                 when = predicates.any_equal({ "yes", { scope = "interlocutor", key = "general_meeting_u_met_godco_kostas" } }),
@@ -62,7 +62,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Hey, good to see you again."),
             next_topic = "TALK_GODCO_Kostas_2",
-            when = predicates.handler("dlg_p_dda_8b79c1f17396"),
+            when = predicates.handler("dlg_cond_godco_kostas_1_godco_kostas_2_2"),
         },
         {
             text = ccb.content.text("I heard Jeremiah wanted to learn a few things from you."),
@@ -72,28 +72,28 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Hi, Kostas.  Care to trade?"),
             next_topic = "TALK_GODCO_Kostas_2",
-            when = predicates.handler("dlg_p_dda_5fe76c7704cf"),
+            when = predicates.handler("dlg_cond_godco_kostas_1_godco_kostas_2"),
             actions = { "start_trade" },
         },
         {
             text = ccb.content.text("Hey, I think we've got some time to chat, don't you?"),
             next_topic = "TALK_GODCO_Kostas_Angry",
-            when = predicates.handler("dlg_p_dda_447ecf8e75e4"),
+            when = predicates.handler("dlg_cond_godco_kostas_1_godco_kostas_angry"),
         },
         {
             text = ccb.content.text("Hi, Kostas.  Care to trade?"),
             next_topic = "TALK_GODCO_Kostas_Angry",
-            when = predicates.handler("dlg_p_dda_ca7e572fd51b"),
+            when = predicates.handler("dlg_cond_godco_kostas_1_godco_kostas_angry_2"),
         },
         {
             text = ccb.content.text("Hey Kostas, find something interesting lately?"),
             next_topic = "TALK_GODCO_Kostas_Interval",
-            when = predicates.handler("dlg_p_dda_17ef1b259c2c"),
+            when = predicates.handler("dlg_cond_godco_godco_kostas_interval"),
         },
         {
             text = ccb.content.text("Hey, Kostas.  <end_talking_leave>"),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_b39f59d33e4f"),
+            when = predicates.handler("dlg_cond_godco_3"),
         },
         {
             text = ccb.content.text("What the hell are you talking about?"),
@@ -103,7 +103,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Alright then."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_5ebd062782a3"),
+            when = predicates.handler("dlg_cond_godco"),
         },
     },
 }

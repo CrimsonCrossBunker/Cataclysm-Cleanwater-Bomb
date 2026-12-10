@@ -135,7 +135,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Want help with something else?"),
             next_topic = "TALK_MISSION_LIST",
-            when = predicates.handler("dlg_p_dda_d2342c198178"),
+            when = predicates.handler("dlg_cond_robofac_merc_1_mission_list"),
         },
         {
             text = ccb.content.text("Let's set up a combat strategy."),
@@ -169,7 +169,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Anything on your mind?"),
             next_topic = "TALK_ROBOFAC_MERC_1_COINS",
-            when = predicates.handler("dlg_p_dda_2c20491e4c6b"),
+            when = predicates.handler("dlg_cond_robofac_merc_1_main_robofac_merc_1_coins"),
         },
         {
             text = ccb.content.text("Anything on your mind?"),
@@ -198,7 +198,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("That gun isn't like anything I've ever seen.  What am I looking at?"),
             next_topic = "TALK_ROBOFAC_MERC_1_HWP",
-            when = predicates.handler("dlg_p_dda_507b4950adea"),
+            when = predicates.handler("dlg_cond_robofac_merc_1_main_robofac_merc_1_hwp"),
         },
         {
             text = ccb.content.text("What's the deal with your gun again?"),
@@ -208,17 +208,17 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("I've helped you out now.  Do you think you could vouch for me with our employers?"),
             next_topic = "TALK_ROBOFAC_MERC_1_HWP_YES",
-            when = predicates.handler("dlg_p_dda_11254f2d418d"),
+            when = predicates.handler("dlg_cond_robofac_merc_1_main_robofac_merc_1_hwp_yes"),
         },
         {
             text = ccb.content.text("How can I get a gun like that?"),
             next_topic = "TALK_ROBOFAC_MERC_1_HWP_NO",
-            when = predicates.handler("dlg_p_dda_f782335365a7"),
+            when = predicates.handler("dlg_cond_robofac_merc_1_main_robofac_merc_1_hwp_no"),
         },
         {
             text = ccb.content.text("I just realized, we've been in touch for a while now and I don't actually know; are you a man or a woman?"),
             next_topic = "TALK_ROBOFAC_MERC_1_GENDER",
-            when = predicates.handler("dlg_p_dda_e9c924b77994"),
+            when = predicates.handler("dlg_cond_robofac_merc_1_main_robofac_merc_1_gender"),
         },
         {
             text = ccb.content.text("About the gold you wanted…"),
@@ -419,7 +419,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("I've helped you out now.  Do you think you could vouch for me with our employers?"),
             next_topic = "TALK_ROBOFAC_MERC_1_HWP_YES",
-            when = predicates.handler("dlg_p_dda_83478589bcf4"),
+            when = predicates.handler("dlg_cond_robofac_merc_1_hwp_explanation_robofac_merc_1_hwp_yes"),
         },
         {
             text = ccb.content.text("I see."),
@@ -455,12 +455,12 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Anything I can do to change your mind?"),
             next_topic = "TALK_MISSION_LIST",
-            when = predicates.handler("dlg_p_dda_5518106cf401"),
+            when = predicates.handler("dlg_cond_robofac_merc_1_hwp_no_mission_list"),
         },
         {
             text = ccb.content.text("Anything I can do to change your mind?"),
             next_topic = "TALK_ROBOFAC_MERC_1_HWP_IF_I_OWE_YOU",
-            when = predicates.handler("dlg_p_dda_6bb028d8c1c4"),
+            when = predicates.handler("dlg_cond_robofac_merc_1_hwp_no_robofac_merc_1_hwp_if_i_owe_you"),
         },
         {
             text = ccb.content.text("Alright."),
@@ -715,7 +715,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("[200 gold] Here's a batch for you."),
             next_topic = "TALK_ROBOFAC_MERC_1_GOLD_MISSION_TRADE",
             when = predicates.has_inventory("speaker", "gold_small", 200),
-            actions = { actions.handler("dlg_a_dda_33259372cede") },
+            actions = { actions.handler("dlg_act_robofac_merc_1_gold_mission_query_robofac_merc_1_gold_mission") },
         },
         {
             text = ccb.content.text("I don't have 200 gold for you right now."),

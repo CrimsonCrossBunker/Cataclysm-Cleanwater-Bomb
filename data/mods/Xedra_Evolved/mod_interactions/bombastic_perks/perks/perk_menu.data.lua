@@ -20,8 +20,8 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Select Perk."),
             next_topic = "TALK_PERK_MENU_MAIN",
-            when = predicates.handler("dlg_p_xedra_evolved_6f9d73792bd9"),
-            actions = { actions.replace_mutation("speaker", "perk_ALCHEMY1"), actions.handler("dlg_a_xedra_evolved_0379580f0feb") },
+            when = predicates.handler("dlg_cond_perk_menu_perk_menu_main"),
+            actions = { actions.replace_mutation("speaker", "perk_ALCHEMY1"), actions.handler("dlg_act_perk_menu_perk_menu_main") },
             failure_topic = "TALK_PERK_MENU_FAIL",
             failure_explanation = ccb.content.text("Requirements Not Met"),
         },
@@ -54,8 +54,8 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Select Perk."),
             next_topic = "TALK_PERK_MENU_MAIN",
-            when = predicates.handler("dlg_p_xedra_evolved_6f9d73792bd9"),
-            actions = { actions.replace_mutation("speaker", "perk_ALCHEMY2"), actions.handler("dlg_a_xedra_evolved_0379580f0feb") },
+            when = predicates.handler("dlg_cond_perk_menu_perk_menu_main"),
+            actions = { actions.replace_mutation("speaker", "perk_ALCHEMY2"), actions.handler("dlg_act_perk_menu_perk_menu_main") },
             failure_topic = "TALK_PERK_MENU_FAIL",
             failure_explanation = ccb.content.text("Requirements Not Met"),
         },
@@ -88,8 +88,8 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Select Perk."),
             next_topic = "TALK_PERK_MENU_MAIN",
-            when = predicates.handler("dlg_p_xedra_evolved_6f9d73792bd9"),
-            actions = { actions.replace_mutation("speaker", "perk_ALCHEMY3"), actions.handler("dlg_a_xedra_evolved_0379580f0feb") },
+            when = predicates.handler("dlg_cond_perk_menu_perk_menu_main"),
+            actions = { actions.replace_mutation("speaker", "perk_ALCHEMY3"), actions.handler("dlg_act_perk_menu_perk_menu_main") },
             failure_topic = "TALK_PERK_MENU_FAIL",
             failure_explanation = ccb.content.text("Requirements Not Met"),
         },
@@ -110,7 +110,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Gain [<trait_name:perk_ALCHEMY3_COLD_IRON>]"),
             next_topic = "TALK_PERK_MENU_ALCHEMY3_COLD_IRON",
-            when = predicates.handler("dlg_p_xedra_evolved_c4ea3cbe252c"),
+            when = predicates.handler("dlg_cond_perk_menu_main_perk_menu_alchemy3_cold_iron"),
         },
     },
 }
@@ -122,8 +122,8 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Select Perk."),
             next_topic = "TALK_PERK_MENU_MAIN",
-            when = predicates.handler("dlg_p_xedra_evolved_6f9d73792bd9"),
-            actions = { actions.replace_mutation("speaker", "perk_ALCHEMY3_COLD_IRON"), actions.handler("dlg_a_xedra_evolved_0379580f0feb") },
+            when = predicates.handler("dlg_cond_perk_menu_perk_menu_main"),
+            actions = { actions.replace_mutation("speaker", "perk_ALCHEMY3_COLD_IRON"), actions.handler("dlg_act_perk_menu_perk_menu_main") },
             failure_topic = "TALK_PERK_MENU_FAIL",
             failure_explanation = ccb.content.text("Requirements Not Met"),
         },
@@ -156,8 +156,8 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Select Perk."),
             next_topic = "TALK_PERK_MENU_MAIN",
-            when = predicates.handler("dlg_p_xedra_evolved_6f9d73792bd9"),
-            actions = { actions.replace_mutation("speaker", "perk_ALCHEMY4"), actions.handler("dlg_a_xedra_evolved_0379580f0feb") },
+            when = predicates.handler("dlg_cond_perk_menu_perk_menu_main"),
+            actions = { actions.replace_mutation("speaker", "perk_ALCHEMY4"), actions.handler("dlg_act_perk_menu_perk_menu_main") },
             failure_topic = "TALK_PERK_MENU_FAIL",
             failure_explanation = ccb.content.text("Requirements Not Met"),
         },
@@ -190,8 +190,8 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Select Perk."),
             next_topic = "TALK_PERK_MENU_MAIN",
-            when = predicates.handler("dlg_p_xedra_evolved_6f9d73792bd9"),
-            actions = { actions.replace_mutation("speaker", "perk_ALCHEMY5"), actions.handler("dlg_a_xedra_evolved_0379580f0feb") },
+            when = predicates.handler("dlg_cond_perk_menu_perk_menu_main"),
+            actions = { actions.replace_mutation("speaker", "perk_ALCHEMY5"), actions.handler("dlg_act_perk_menu_perk_menu_main") },
             failure_topic = "TALK_PERK_MENU_FAIL",
             failure_explanation = ccb.content.text("Requirements Not Met"),
         },
@@ -225,8 +225,8 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Select Perk."),
             next_topic = "TALK_PERK_MENU_MAIN",
-            when = predicates.handler("dlg_p_xedra_evolved_6f9d73792bd9"),
-            actions = { actions.replace_mutation("speaker", "perk_LOW_INT_MANA"), actions.handler("dlg_a_xedra_evolved_0379580f0feb") },
+            when = predicates.handler("dlg_cond_perk_menu_perk_menu_main"),
+            actions = { actions.replace_mutation("speaker", "perk_LOW_INT_MANA"), actions.handler("dlg_act_perk_menu_perk_menu_main") },
             failure_topic = "TALK_PERK_MENU_FAIL",
             failure_explanation = ccb.content.text("Requirements Not Met"),
         },
@@ -249,7 +249,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("Gain [<trait_name:perk_GRACKEN_FRIENDSHIP>]"),
             next_topic = "TALK_PERK_MENU_SELECT",
             when = predicates.negate(predicates.has_trait("speaker", "perk_GRACKEN_FRIENDSHIP")),
-            actions = { actions.set_string({ scope = "conversation", key = "trait_name" }, { "<trait_name:perk_GRACKEN_FRIENDSHIP>" }), actions.set_string({ scope = "conversation", key = "trait_description" }, { "<trait_description:perk_GRACKEN_FRIENDSHIP>" }), actions.set_string({ scope = "conversation", key = "trait_id" }, { "perk_GRACKEN_FRIENDSHIP" }), actions.set_translated_string({ scope = "conversation", key = "trait_requirement_description" }, { "No requirements" }), actions.handler("dlg_a_xedra_evolved_19b7a9d02af2") },
+            actions = { actions.set_string({ scope = "conversation", key = "trait_name" }, { "<trait_name:perk_GRACKEN_FRIENDSHIP>" }), actions.set_string({ scope = "conversation", key = "trait_description" }, { "<trait_description:perk_GRACKEN_FRIENDSHIP>" }), actions.set_string({ scope = "conversation", key = "trait_id" }, { "perk_GRACKEN_FRIENDSHIP" }), actions.set_translated_string({ scope = "conversation", key = "trait_requirement_description" }, { "No requirements" }), actions.handler("dlg_act_perk_menu_5") },
         },
     },
 }
@@ -262,7 +262,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("Gain [<trait_name:perk_xe_vampire_killer>]"),
             next_topic = "TALK_PERK_MENU_SELECT_PLAYSTYLE",
             when = predicates.negate(predicates.has_trait("speaker", "perk_xe_vampire_killer")),
-            actions = { actions.set_string({ scope = "conversation", key = "trait_name" }, { "<trait_name:perk_xe_vampire_killer>" }), actions.set_string({ scope = "conversation", key = "trait_description" }, { "<trait_description:perk_xe_vampire_killer>" }), actions.set_string({ scope = "conversation", key = "trait_id" }, { "perk_xe_vampire_killer" }), actions.set_translated_string({ scope = "conversation", key = "trait_requirement_description" }, { "No requirements" }), actions.handler("dlg_a_xedra_evolved_19b7a9d02af2") },
+            actions = { actions.set_string({ scope = "conversation", key = "trait_name" }, { "<trait_name:perk_xe_vampire_killer>" }), actions.set_string({ scope = "conversation", key = "trait_description" }, { "<trait_description:perk_xe_vampire_killer>" }), actions.set_string({ scope = "conversation", key = "trait_id" }, { "perk_xe_vampire_killer" }), actions.set_translated_string({ scope = "conversation", key = "trait_requirement_description" }, { "No requirements" }), actions.handler("dlg_act_perk_menu_5") },
         },
     },
 }

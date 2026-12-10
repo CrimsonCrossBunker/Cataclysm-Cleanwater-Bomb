@@ -79,12 +79,12 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Is the Obrez finished?"),
             next_topic = "TALK_BLACKSMITH_PROTOTYPE_ONGOING",
-            when = predicates.handler("dlg_p_dda_9928daec618a"),
+            when = predicates.handler("dlg_cond_blacksmith_prototype_blacksmith_prototype_ongoing_4"),
         },
         {
             text = ccb.content.text("Is the Obrez finished?"),
             next_topic = "TALK_BLACKSMITH_OBREZ_COMPLETE",
-            when = predicates.handler("dlg_p_dda_a37af3e3e24f"),
+            when = predicates.handler("dlg_cond_blacksmith_prototype_blacksmith_obrez_complete"),
         },
         {
             text = ccb.content.text("[Motion to the picture of a switchblade.] What's the 'PRESSIN'?"),
@@ -94,12 +94,12 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Is the Pressin finished?"),
             next_topic = "TALK_BLACKSMITH_PROTOTYPE_ONGOING",
-            when = predicates.handler("dlg_p_dda_01614f70a4ef"),
+            when = predicates.handler("dlg_cond_blacksmith_prototype_blacksmith_prototype_ongoing"),
         },
         {
             text = ccb.content.text("Is the Pressin finished?"),
             next_topic = "TALK_BLACKSMITH_PRESSIN_COMPLETE",
-            when = predicates.handler("dlg_p_dda_bb43aaaa8cd6"),
+            when = predicates.handler("dlg_cond_blacksmith_prototype_blacksmith_pressin_complete"),
         },
         {
             text = ccb.content.text("[Motion to the picture of a mace styled with fire on the head.] What's the 'LOUVERTURE'?"),
@@ -109,12 +109,12 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Is the Louverture finished?"),
             next_topic = "TALK_BLACKSMITH_PROTOTYPE_ONGOING",
-            when = predicates.handler("dlg_p_dda_2ed50ba0e45a"),
+            when = predicates.handler("dlg_cond_blacksmith_prototype_blacksmith_prototype_ongoing_2"),
         },
         {
             text = ccb.content.text("Is the Louverture finished?"),
             next_topic = "TALK_BLACKSMITH_LOUVERTURE_COMPLETE",
-            when = predicates.handler("dlg_p_dda_a3da54055121"),
+            when = predicates.handler("dlg_cond_blacksmith_prototype_blacksmith_louverture_complete"),
         },
         {
             text = ccb.content.text("[Motion to the picture of a sledge hammer with a piston jutting from one face of the head.] What's the 'DISORDER'?"),
@@ -124,12 +124,12 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Is the Disorder finished?"),
             next_topic = "TALK_BLACKSMITH_PROTOTYPE_ONGOING",
-            when = predicates.handler("dlg_p_dda_589176981e2b"),
+            when = predicates.handler("dlg_cond_blacksmith_prototype_blacksmith_prototype_ongoing_3"),
         },
         {
             text = ccb.content.text("Is the Disorder finished?"),
             next_topic = "TALK_BLACKSMITH_DISORDER_COMPLETE",
-            when = predicates.handler("dlg_p_dda_585fcebeaadb"),
+            when = predicates.handler("dlg_cond_blacksmith_prototype_blacksmith_disorder_complete"),
         },
         {
             text = ccb.content.text("<end_talking_nevermind>"),
@@ -146,13 +146,13 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("[Mosin-Nagant M44, 50 merch] See you in a week."),
             next_topic = "TALK_BLACKSMITH_SERVICES",
             when = predicates.all({ predicates.has_inventory("speaker", "mosin44", 1), predicates.has_inventory("speaker", "FMCNote", 50) }),
-            actions = { actions.handler("dlg_a_dda_08be531f0d9f"), actions.adjust_faction_trust(1), actions.handler("dlg_a_dda_37df5b1b43c7"), actions.set_actor_value("speaker", "dialogue_artisans_blacksmith_crafting", "yes"), actions.set_actor_value("speaker", "dialogue_artisans_u_current_project", "obrez") },
+            actions = { actions.handler("dlg_act_blacksmith_obrez_blacksmith_services"), actions.adjust_faction_trust(1), actions.handler("dlg_act_blacksmith_blacksmith_services"), actions.set_actor_value("speaker", "dialogue_artisans_blacksmith_crafting", "yes"), actions.set_actor_value("speaker", "dialogue_artisans_u_current_project", "obrez") },
         },
         {
             text = ccb.content.text("[Mosin-Nagant 1891/30, 50 merch] See you in a week."),
             next_topic = "TALK_BLACKSMITH_SERVICES",
             when = predicates.all({ predicates.has_inventory("speaker", "mosin91_30", 1), predicates.has_inventory("speaker", "FMCNote", 50) }),
-            actions = { actions.handler("dlg_a_dda_3aaefcbaf2dc"), actions.adjust_faction_trust(1), actions.handler("dlg_a_dda_37df5b1b43c7"), actions.set_actor_value("speaker", "dialogue_artisans_blacksmith_crafting", "yes"), actions.set_actor_value("speaker", "dialogue_artisans_u_current_project", "obrez") },
+            actions = { actions.handler("dlg_act_blacksmith_obrez_blacksmith_services_2"), actions.adjust_faction_trust(1), actions.handler("dlg_act_blacksmith_blacksmith_services"), actions.set_actor_value("speaker", "dialogue_artisans_blacksmith_crafting", "yes"), actions.set_actor_value("speaker", "dialogue_artisans_u_current_project", "obrez") },
         },
         {
             text = ccb.content.text("What about another project?"),
@@ -176,7 +176,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Thanks."),
             next_topic = "TALK_BLACKSMITH_SERVICES",
-            actions = { actions.set_actor_value("speaker", "dialogue_artisans_u_current_project", "none"), actions.set_actor_value("speaker", "dialogue_artisans_blacksmith_crafting", "no"), actions.handler("dlg_a_dda_65d478d2c372") },
+            actions = { actions.set_actor_value("speaker", "dialogue_artisans_u_current_project", "none"), actions.set_actor_value("speaker", "dialogue_artisans_blacksmith_crafting", "no"), actions.handler("dlg_act_blacksmith_obrez_complete_blacksmith_services") },
         },
     },
 }
@@ -189,13 +189,13 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("[PPK, switchblade, 20 merch] See you in a week."),
             next_topic = "TALK_BLACKSMITH_SERVICES",
             when = predicates.all({ predicates.has_inventory("speaker", "walther_ppk", 1), predicates.has_inventory("speaker", "switchblade", 1), predicates.has_inventory("speaker", "FMCNote", 20) }),
-            actions = { actions.handler("dlg_a_dda_983c2a6eee35"), actions.adjust_faction_trust(1), actions.handler("dlg_a_dda_37df5b1b43c7"), actions.set_actor_value("speaker", "dialogue_artisans_blacksmith_crafting", "yes"), actions.set_actor_value("speaker", "dialogue_artisans_u_current_project", "pressin") },
+            actions = { actions.handler("dlg_act_blacksmith_pressin_blacksmith_services_2"), actions.adjust_faction_trust(1), actions.handler("dlg_act_blacksmith_blacksmith_services"), actions.set_actor_value("speaker", "dialogue_artisans_blacksmith_crafting", "yes"), actions.set_actor_value("speaker", "dialogue_artisans_u_current_project", "pressin") },
         },
         {
             text = ccb.content.text("[LWS, switchblade, 20 merch] See you in a week."),
             next_topic = "TALK_BLACKSMITH_SERVICES",
             when = predicates.all({ predicates.has_inventory("speaker", "lws32", 1), predicates.has_inventory("speaker", "switchblade", 1), predicates.has_inventory("speaker", "FMCNote", 20) }),
-            actions = { actions.handler("dlg_a_dda_8433ca3fd914"), actions.adjust_faction_trust(1), actions.handler("dlg_a_dda_37df5b1b43c7"), actions.set_actor_value("speaker", "dialogue_artisans_blacksmith_crafting", "yes"), actions.set_actor_value("speaker", "dialogue_artisans_u_current_project", "pressin") },
+            actions = { actions.handler("dlg_act_blacksmith_pressin_blacksmith_services"), actions.adjust_faction_trust(1), actions.handler("dlg_act_blacksmith_blacksmith_services"), actions.set_actor_value("speaker", "dialogue_artisans_blacksmith_crafting", "yes"), actions.set_actor_value("speaker", "dialogue_artisans_u_current_project", "pressin") },
         },
         {
             text = ccb.content.text("What about another project?"),
@@ -219,7 +219,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Thanks."),
             next_topic = "TALK_BLACKSMITH_SERVICES",
-            actions = { actions.set_actor_value("speaker", "dialogue_artisans_u_current_project", "none"), actions.set_actor_value("speaker", "dialogue_artisans_blacksmith_crafting", "no"), actions.handler("dlg_a_dda_31bf1034fb5b") },
+            actions = { actions.set_actor_value("speaker", "dialogue_artisans_u_current_project", "none"), actions.set_actor_value("speaker", "dialogue_artisans_blacksmith_crafting", "no"), actions.handler("dlg_act_blacksmith_pressin_complete_blacksmith_services") },
         },
     },
 }
@@ -232,7 +232,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("[Mace, flamethrower] See you in 2 weeks."),
             next_topic = "TALK_BLACKSMITH_SERVICES",
             when = predicates.all({ predicates.has_inventory("speaker", "flamethrower", 1), predicates.has_inventory("speaker", "mace", 1) }),
-            actions = { actions.handler("dlg_a_dda_e0047564db97"), actions.adjust_faction_trust(1), actions.handler("dlg_a_dda_37df5b1b43c7"), actions.set_actor_value("speaker", "dialogue_artisans_blacksmith_crafting", "yes"), actions.set_actor_value("speaker", "dialogue_artisans_u_current_project", "LOUVERTURE") },
+            actions = { actions.handler("dlg_act_blacksmith_louverture_blacksmith_services"), actions.adjust_faction_trust(1), actions.handler("dlg_act_blacksmith_blacksmith_services"), actions.set_actor_value("speaker", "dialogue_artisans_blacksmith_crafting", "yes"), actions.set_actor_value("speaker", "dialogue_artisans_u_current_project", "LOUVERTURE") },
         },
         {
             text = ccb.content.text("What about another project?"),
@@ -256,7 +256,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Thanks."),
             next_topic = "TALK_BLACKSMITH_SERVICES",
-            actions = { actions.set_actor_value("speaker", "dialogue_artisans_u_current_project", "none"), actions.set_actor_value("speaker", "dialogue_artisans_blacksmith_crafting", "no"), actions.handler("dlg_a_dda_85290486bb5f") },
+            actions = { actions.set_actor_value("speaker", "dialogue_artisans_u_current_project", "none"), actions.set_actor_value("speaker", "dialogue_artisans_blacksmith_crafting", "no"), actions.handler("dlg_act_blacksmith_louverture_complete_blacksmith_services") },
         },
     },
 }
@@ -269,7 +269,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("[Sledge hammer, 80 merch, 20 .22 LR] See you in 2 weeks."),
             next_topic = "TALK_BLACKSMITH_SERVICES",
             when = predicates.all({ predicates.has_inventory("speaker", "hammer_sledge", 1), predicates.has_inventory("speaker", "FMCNote", 80), predicates.has_inventory("speaker", "22_lr", 20) }),
-            actions = { actions.handler("dlg_a_dda_0fa0528165b4"), actions.adjust_faction_trust(1), actions.handler("dlg_a_dda_37df5b1b43c7"), actions.set_actor_value("speaker", "dialogue_artisans_blacksmith_crafting", "yes"), actions.set_actor_value("speaker", "dialogue_artisans_u_current_project", "DISORDER") },
+            actions = { actions.handler("dlg_act_blacksmith_disorder_blacksmith_services"), actions.adjust_faction_trust(1), actions.handler("dlg_act_blacksmith_blacksmith_services"), actions.set_actor_value("speaker", "dialogue_artisans_blacksmith_crafting", "yes"), actions.set_actor_value("speaker", "dialogue_artisans_u_current_project", "DISORDER") },
         },
         {
             text = ccb.content.text("What about another project?"),
@@ -293,7 +293,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Thanks."),
             next_topic = "TALK_BLACKSMITH_SERVICES",
-            actions = { actions.set_actor_value("speaker", "dialogue_artisans_u_current_project", "none"), actions.set_actor_value("speaker", "dialogue_artisans_blacksmith_crafting", "no"), actions.handler("dlg_a_dda_2ddd12328402") },
+            actions = { actions.set_actor_value("speaker", "dialogue_artisans_u_current_project", "none"), actions.set_actor_value("speaker", "dialogue_artisans_blacksmith_crafting", "no"), actions.handler("dlg_act_blacksmith_disorder_complete_blacksmith_services") },
         },
     },
 }

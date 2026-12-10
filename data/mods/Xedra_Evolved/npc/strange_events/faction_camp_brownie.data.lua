@@ -27,12 +27,12 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Us?  What are you talking about?"),
             next_topic = "XE_STRANGE_EVENT_BROWNIE_FEW_BROWNIE_TRAITS_YET",
-            when = predicates.handler("dlg_p_xedra_evolved_332cbb5e6240"),
+            when = predicates.handler("dlg_cond_xe_strange_event_brownie_meets_brownie_xe_strange_event_2"),
         },
         {
             text = ccb.content.text("Leave already?  Why not join me?"),
             next_topic = "XE_STRANGE_EVENT_BROWNIE_MEDIUM_BROWNIE_TRAITS",
-            when = predicates.handler("dlg_p_xedra_evolved_004b9d023580"),
+            when = predicates.handler("dlg_cond_xe_strange_event_brownie_meets_brownie_xe_strange_event"),
         },
         {
             text = ccb.content.text("Why not join my court?"),
@@ -43,12 +43,12 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("I will.  Get out."),
             next_topic = "TALK_DONE",
             when = predicates.has_trait("speaker", "UNKNOWING_CHANGELING_NOBLE"),
-            actions = { actions.handler("dlg_a_xedra_evolved_bdceae3aaeee") },
+            actions = { actions.handler("dlg_act_xe_strange_event_brownie_meets_brownie") },
         },
         {
             text = ccb.content.text("Well, goodbye."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("dlg_a_xedra_evolved_fbe7cdc8fe88") },
+            actions = { actions.handler("dlg_act_xe_strange_event_brownie_meets_brownie_2") },
         },
     },
 }
@@ -64,7 +64,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Wait, I-"),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("dlg_a_xedra_evolved_87ec93251ecd") },
+            actions = { actions.handler("dlg_act_xe_strange_event_brownie_few_brownie_traits_yet") },
         },
     },
 }
@@ -80,7 +80,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Farewell then."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("dlg_a_xedra_evolved_9addf16f3519") },
+            actions = { actions.handler("dlg_act_xe_strange_event_brownie_medium_brownie_traits") },
         },
     },
 }
@@ -96,7 +96,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Farewell then."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("dlg_a_xedra_evolved_437c7ccacbd1") },
+            actions = { actions.handler("dlg_act_xe_strange_event_brownie_you_are_noble") },
         },
     },
 }

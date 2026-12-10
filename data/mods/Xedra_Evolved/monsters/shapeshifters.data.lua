@@ -82,8 +82,8 @@ ccb.content.define_monster {
             npc_hit = "%1$s slashes <npcname> with their claws!",
             npc_miss = "%1$s tries to slash <npcname>, but they dodge!",
             npc_no_damage = "%1$s tries to slash <npcname>, but fails to penetrate their armor.",
-            when = "w16b_mon_when_xedra_evolved_9790d84ef309",
-            on_hit = "w16b_mon_hit_xedra_evolved_64ed68f604c3",
+            when = "mon_when_werewolf_elder_attacks_werewolf_claw_effect_effect_werewolf",
+            on_hit = "mon_hit_werewolf_elder_attacks_werewolf_claw_werewolf_triggers_red",
         },
         {
             kind = "melee",
@@ -111,7 +111,7 @@ ccb.content.define_monster {
                     duration = { 2, 10 },
                 },
             },
-            when = "w16b_mon_when_xedra_evolved_f74fd399411f",
+            when = "mon_when_werewolf_elder_attacks_werewolf_claw_rage_effect_effect",
         },
         {
             kind = "spell",
@@ -119,7 +119,7 @@ ccb.content.define_monster {
             cooldown = 80,
             spell = { id = "werewolf_hyper_regeneration_monster", min_level = 1 },
             casting_message = "The shadow pack member growls and their wounds begin to close even faster!",
-            when = "w16b_mon_when_xedra_evolved_7bd1de8d8a44",
+            when = "mon_when_werewolf_elder_attacks_werewolf_shadow_pack_extra_regeneration",
         },
         {
             kind = "leap",

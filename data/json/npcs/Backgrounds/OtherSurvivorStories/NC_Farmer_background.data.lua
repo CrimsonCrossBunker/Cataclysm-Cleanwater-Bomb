@@ -9,7 +9,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Let's see how to get there and go check on them."),
             next_topic = "BOSS_NC_FARMER_Story2",
-            when = predicates.handler("dlg_p_dda_ee75ba89fa07"),
+            when = predicates.handler("dlg_cond_boss_nc_farmer_story1_npc_randomize_dialogue_direction"),
             actions = { actions.assign_mission("directions_farmer") },
             switch = true,
         },

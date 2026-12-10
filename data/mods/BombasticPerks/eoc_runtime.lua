@@ -4,8 +4,8 @@ local H = {}
 local E = { run = {}, cond = {}, dyn_cond = {}, H = H }
 require("ccb_runtime_helpers").attach(H, E)
 
-require("eoc_handlers_01")(E, H)
-require("eoc_handlers_02")(E, H)
+require("eoc_perk_combat_powers")(E, H)
+require("eoc_perk_menu_progression")(E, H)
 
 -- Generic EOC runtime handlers for cross-mod & scheduled calls
 for eid, fn in pairs(E.run) do
@@ -168,13 +168,13 @@ ccb.runtime.handler("eoc_rec:EOC_PERK_MOONSTRUCK", function(payload)
     local dr = services.variables.get(ch, dk)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(ch, nil, {})
-    if ((not ((H.char_has_trait(H.u(ctx), "perk_moonstruck") == 1)))) then services.variables.set(ch, dk, 1); return end
+    if not (H.char_has_trait(H.u(ctx), "perk_moonstruck") == 1) then services.variables.set(ch, dk, 1); return end
     H.run_eoc("EOC_PERK_MOONSTRUCK", ctx)
 end)
 ccb.runtime.handler("eoc_int:EOC_PERK_MOONSTRUCK", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor((function() local a, b = math.floor(3600), math.floor(3600); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)())
+    local t = H.rand_int(3600, 3600)
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -186,13 +186,13 @@ ccb.runtime.handler("eoc_rec:EOC_PERK_PORTAL_STORM_BIRD_MUTATOR", function(paylo
     local dr = services.variables.get(ch, dk)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(ch, nil, {})
-    if ((not ((H.char_has_trait(H.u(ctx), "perk_portal_storm_mutator_bird") == 1)))) then services.variables.set(ch, dk, 1); return end
+    if not (H.char_has_trait(H.u(ctx), "perk_portal_storm_mutator_bird") == 1) then services.variables.set(ch, dk, 1); return end
     H.run_eoc("EOC_PERK_PORTAL_STORM_BIRD_MUTATOR", ctx)
 end)
 ccb.runtime.handler("eoc_int:EOC_PERK_PORTAL_STORM_BIRD_MUTATOR", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor((function() local a, b = math.floor(300), math.floor(1800); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)())
+    local t = H.rand_int(300, 1800)
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -204,13 +204,13 @@ ccb.runtime.handler("eoc_rec:EOC_PERK_PORTAL_STORM_FELINE_MUTATOR", function(pay
     local dr = services.variables.get(ch, dk)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(ch, nil, {})
-    if ((not ((H.char_has_trait(H.u(ctx), "perk_portal_storm_mutator_feline") == 1)))) then services.variables.set(ch, dk, 1); return end
+    if not (H.char_has_trait(H.u(ctx), "perk_portal_storm_mutator_feline") == 1) then services.variables.set(ch, dk, 1); return end
     H.run_eoc("EOC_PERK_PORTAL_STORM_FELINE_MUTATOR", ctx)
 end)
 ccb.runtime.handler("eoc_int:EOC_PERK_PORTAL_STORM_FELINE_MUTATOR", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor((function() local a, b = math.floor(300), math.floor(1800); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)())
+    local t = H.rand_int(300, 1800)
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -222,13 +222,13 @@ ccb.runtime.handler("eoc_rec:EOC_PERK_PORTAL_STORM_INSECT_MUTATOR", function(pay
     local dr = services.variables.get(ch, dk)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(ch, nil, {})
-    if ((not ((H.char_has_trait(H.u(ctx), "perk_portal_storm_mutator_insect") == 1)))) then services.variables.set(ch, dk, 1); return end
+    if not (H.char_has_trait(H.u(ctx), "perk_portal_storm_mutator_insect") == 1) then services.variables.set(ch, dk, 1); return end
     H.run_eoc("EOC_PERK_PORTAL_STORM_INSECT_MUTATOR", ctx)
 end)
 ccb.runtime.handler("eoc_int:EOC_PERK_PORTAL_STORM_INSECT_MUTATOR", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor((function() local a, b = math.floor(300), math.floor(1800); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)())
+    local t = H.rand_int(300, 1800)
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -240,13 +240,13 @@ ccb.runtime.handler("eoc_rec:EOC_PERK_PORTAL_STORM_LUPINE_MUTATOR", function(pay
     local dr = services.variables.get(ch, dk)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(ch, nil, {})
-    if ((not ((H.char_has_trait(H.u(ctx), "perk_portal_storm_mutator_lupine") == 1)))) then services.variables.set(ch, dk, 1); return end
+    if not (H.char_has_trait(H.u(ctx), "perk_portal_storm_mutator_lupine") == 1) then services.variables.set(ch, dk, 1); return end
     H.run_eoc("EOC_PERK_PORTAL_STORM_LUPINE_MUTATOR", ctx)
 end)
 ccb.runtime.handler("eoc_int:EOC_PERK_PORTAL_STORM_LUPINE_MUTATOR", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor((function() local a, b = math.floor(300), math.floor(1800); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)())
+    local t = H.rand_int(300, 1800)
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -258,13 +258,13 @@ ccb.runtime.handler("eoc_rec:EOC_PERK_PORTAL_STORM_PLANT_MUTATOR", function(payl
     local dr = services.variables.get(ch, dk)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(ch, nil, {})
-    if ((not ((H.char_has_trait(H.u(ctx), "perk_portal_storm_mutator_plant") == 1)))) then services.variables.set(ch, dk, 1); return end
+    if not (H.char_has_trait(H.u(ctx), "perk_portal_storm_mutator_plant") == 1) then services.variables.set(ch, dk, 1); return end
     H.run_eoc("EOC_PERK_PORTAL_STORM_PLANT_MUTATOR", ctx)
 end)
 ccb.runtime.handler("eoc_int:EOC_PERK_PORTAL_STORM_PLANT_MUTATOR", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor((function() local a, b = math.floor(300), math.floor(1800); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)())
+    local t = H.rand_int(300, 1800)
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -276,13 +276,13 @@ ccb.runtime.handler("eoc_rec:EOC_PERK_PORTAL_STORM_SPIDER_MUTATOR", function(pay
     local dr = services.variables.get(ch, dk)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(ch, nil, {})
-    if ((not ((H.char_has_trait(H.u(ctx), "perk_portal_storm_mutator_spider") == 1)))) then services.variables.set(ch, dk, 1); return end
+    if not (H.char_has_trait(H.u(ctx), "perk_portal_storm_mutator_spider") == 1) then services.variables.set(ch, dk, 1); return end
     H.run_eoc("EOC_PERK_PORTAL_STORM_SPIDER_MUTATOR", ctx)
 end)
 ccb.runtime.handler("eoc_int:EOC_PERK_PORTAL_STORM_SPIDER_MUTATOR", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor((function() local a, b = math.floor(300), math.floor(1800); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)())
+    local t = H.rand_int(300, 1800)
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)

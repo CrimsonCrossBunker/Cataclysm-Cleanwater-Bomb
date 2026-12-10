@@ -808,7 +808,7 @@ ccb.content.define_spell {
     valid_targets = { "hostile" },
     min_range = 10,
     max_level = 1,
-    impact_handler = "w16b_sp_imp_xedra_evolved_cec23e052653",
+    impact_handler = "spell_impact_mon_xe_strange_brownie_open_conversation_xe_strange_event",
 }
 
 ccb.content.define_spell {
@@ -820,7 +820,7 @@ ccb.content.define_spell {
     valid_targets = { "hostile" },
     min_range = 6,
     max_level = 1,
-    impact_handler = "w16b_sp_imp_xedra_evolved_c4ee4b9b5340",
+    impact_handler = "spell_impact_mon_vampire_fear_gaze_xe_vampire_monster_fear_gaze",
 }
 
 ccb.content.define_spell {
@@ -832,7 +832,7 @@ ccb.content.define_spell {
     valid_targets = { "ground", "hostile" },
     min_aoe = 45,
     max_aoe = 45,
-    impact_handler = "w16b_sp_imp_xedra_evolved_ff77be41e4cd",
+    impact_handler = "spell_impact_solar_spirit_flare_spell_monster_solar_spirit_aoe_flare",
 }
 
 -- NO_I18N
@@ -1073,5 +1073,5 @@ ccb.content.define_spell {
     teachable = false,
     flags = { "NO_PROJECTILE", "NO_HANDS", "NO_LEGS" },
     valid_targets = { "self" },
-    impact_handler = "w16b_sp_imp_xedra_evolved_7097520b043a",
+    impact_handler = "spell_impact_mon_shabriri_blind_spell_reduce_anger_shabriri_reduce_anger",
 }

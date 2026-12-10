@@ -82,7 +82,7 @@ ccb.content.define_monster {
                     npc_hit = "Mathematician A57 hits <npcname>'s %2$s with a pipe in a blur of motion!",
                     npc_miss = "Mathematician A57 tries to hit <npcname>, but they barely dodge!",
                     npc_no_damage = "Mathematician A57 hits <npcname>'s %2$s without penetrating their armor.",
-                    when = "w16b_mon_when_mindovermatter_6986d99a6519",
+                    when = "mon_when_transcendant_alpha_psion_attacks_transcendant_alpha_weapon",
                 },
                 {
                     id = "smash",
@@ -90,7 +90,7 @@ ccb.content.define_monster {
                     throw_strength = 50,
                     attack_upper = true,
                     cooldown = { 5, 15 },
-                    when = "w16b_mon_when_mindovermatter_8a7174e1823a",
+                    when = "mon_when_transcendant_alpha_psion_attacks_smash_effect_effect_psi",
                 },
                 {
                     kind = "leap",
@@ -99,13 +99,13 @@ ccb.content.define_monster {
                     allow_no_target = true,
                     cooldown = { 2, 7 },
                     message = "Mathematician A57 moves so quickly your eyes can barely follow them!",
-                    when = "w16b_mon_when_mindovermatter_fb72296512b9",
+                    when = "mon_when_transcendant_alpha_psion_attacks_bio_op_takedown_effect_effect",
                 },
                 { reference = "BIO_OP_DISARM", cooldown = 10 },
                 {
                     id = "bio_op_takedown",
                     cooldown = { 5, 15 },
-                    when = "w16b_mon_when_mindovermatter_fb72296512b9",
+                    when = "mon_when_transcendant_alpha_psion_attacks_bio_op_takedown_effect_effect",
                 },
                 {
                     kind = "spell",
@@ -113,7 +113,7 @@ ccb.content.define_monster {
                     cooldown = 1,
                     spell = { id = "biokinetic_hardened_skin_monster" },
                     casting_message = "Mathematician A57's skin takes on a slightly waxen appearance.",
-                    when = "w16b_mon_when_mindovermatter_4d92a16fa162",
+                    when = "mon_when_transcendant_alpha_psion_attacks_psi_transcendant_alpha_3",
                 },
                 {
                     kind = "spell",
@@ -123,7 +123,7 @@ ccb.content.define_monster {
                         id = "biokinetic_heightened_reflexes_enhanced_monster",
                     },
                     casting_message = "Mathematician A57 begins moving much more quickly.",
-                    when = "w16b_mon_when_mindovermatter_a3eae0f26df3",
+                    when = "mon_when_transcendant_alpha_psion_attacks_psi_transcendant_alpha_5",
                 },
                 {
                     kind = "melee",
@@ -144,7 +144,7 @@ ccb.content.define_monster {
                     self_effects_always = {
                         { id = "effect_psi_biokin3_hurricane_blows", duration = 0 },
                     },
-                    when = "w16b_mon_when_mindovermatter_fb72296512b9",
+                    when = "mon_when_transcendant_alpha_psion_attacks_bio_op_takedown_effect_effect",
                 },
                 {
                     kind = "spell",
@@ -152,7 +152,7 @@ ccb.content.define_monster {
                     cooldown = { 5, 15 },
                     spell = { id = "telekinetic_pull_monster", min_level = 3 },
                     casting_message = "Mathematician A57 stares at %3$s and %3$s is lifted up and pulled towards them!",
-                    when = "w16b_mon_when_mindovermatter_10c7bd6453e1",
+                    when = "mon_when_transcendant_alpha_psion_attacks_psi_transcendant_alpha",
                 },
                 {
                     kind = "spell",
@@ -160,7 +160,7 @@ ccb.content.define_monster {
                     cooldown = 1,
                     spell = { id = "telekinetic_momentum_monster" },
                     casting_message = "The air around Mathematician A57 wavers.",
-                    when = "w16b_mon_when_mindovermatter_3df3bbb22100",
+                    when = "mon_when_transcendant_alpha_psion_attacks_psi_transcendant_alpha_2",
                 },
                 {
                     kind = "spell",
@@ -168,7 +168,7 @@ ccb.content.define_monster {
                     cooldown = 1,
                     spell = { id = "telekinetic_barrier_monster" },
                     casting_message = "The air around Mathematician A57 distorts.",
-                    when = "w16b_mon_when_mindovermatter_6bb95bd15562",
+                    when = "mon_when_transcendant_alpha_psion_attacks_psi_transcendant_alpha_4",
                 },
                 { reference = "PULL_METAL_WEAPON", cooldown = 10 },
                 {
@@ -201,7 +201,7 @@ ccb.content.define_monster {
                             duration = { 600, 2400 },
                         },
                     },
-                    when = "w16b_mon_when_mindovermatter_eb30c877ac7c",
+                    when = "mon_when_shared_attacks_vitakinetic_ligma_infection",
                 },
                 {
                     kind = "melee",
@@ -220,8 +220,8 @@ ccb.content.define_monster {
                     npc_hit = "Mathematician A57 touches <npcname> and they flinch!",
                     npc_miss = "Mathematician A57 tries to touch <npcname>, but they dodge!",
                     npc_no_damage = "Mathematician A57 touches <npcname> but only hits their armor.",
-                    when = "w16b_mon_when_mindovermatter_eb30c877ac7c",
-                    on_hit = "w16b_mon_hit_mindovermatter_6cf230094803",
+                    when = "mon_when_shared_attacks_vitakinetic_ligma_infection",
+                    on_hit = "mon_hit_shared_attacks_amalgamation_vitakinetic_debuff_feral_vitakin2",
                 },
                 {
                     kind = "spell",
@@ -230,7 +230,7 @@ ccb.content.define_monster {
                     cooldown = { 10, 30 },
                     spell = { id = "vitakinetic_regeneration_monster" },
                     casting_message = "Mathematician A57 closes their eyes and their wounds begin healing at a rapid pace!",
-                    when = "w16b_mon_when_mindovermatter_e53c732a5619",
+                    when = "mon_when_shared_attacks_psi_transcendant_alpha_regeneration_effect",
                 },
             },
         },

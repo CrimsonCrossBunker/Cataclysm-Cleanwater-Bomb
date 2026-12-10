@@ -69,7 +69,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("I'd like to ask you a few questions."),
             next_topic = "TALK_FRIEND_CONVERSATION",
-            when = predicates.handler("dlg_p_dda_2c514690302b"),
+            when = predicates.handler("dlg_cond_shared_friend_conversation"),
         },
         {
             text = ccb.content.text("Would you be interested in bartering?"),
@@ -117,7 +117,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Thanks."),
             next_topic = "TALK_NPC_PREPPER_SURVIVOR_INTRO",
-            actions = { actions.handler("dlg_a_dda_cda1365f4ecb") },
+            actions = { actions.handler("dlg_act_npc_prepper_survivor_stay_npc_prepper_survivor_intro") },
         },
     },
 }

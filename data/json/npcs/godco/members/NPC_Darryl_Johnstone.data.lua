@@ -13,7 +13,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("What's your story?"),
             next_topic = "TALK_GODCO_Darryl_Story",
-            when = predicates.handler("dlg_p_dda_f98058ef3692"),
+            when = predicates.handler("dlg_cond_godco_no_2"),
         },
         {
             text = ccb.content.text("How are things here?"),
@@ -36,7 +36,7 @@ ccb.content.define_dialogue_topic {
         when = predicates.any_equal({ "yes", { scope = "speaker", key = "dialogue_godco_godco_notalk_to_u" } }),
         yes = ccb.content.gendered_line("What the hell are you, sinner?  Get away from me.", { "speaker" }),
         no = {
-            when = predicates.handler("dlg_p_dda_3ae720d7aecb"),
+            when = predicates.handler("dlg_cond_godco_no"),
             yes = ccb.content.text("Shove off, we've got no good words for each other."),
             no = {
                 when = predicates.any_equal({ "yes", { scope = "interlocutor", key = "general_meeting_u_met_godco_darryl" } }),
@@ -55,7 +55,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("About that well…"),
             next_topic = "TALK_MISSION_LIST",
-            when = predicates.handler("dlg_p_dda_46b33dcc78ef"),
+            when = predicates.handler("dlg_cond_godco_darryl_1_mission_list"),
         },
         {
             text = ccb.content.text("Nice to meet you too, Darryl.  Neat farm you have here."),
@@ -66,32 +66,32 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Hey Darryl.  Got a minute?"),
             next_topic = "TALK_GODCO_Darryl_2",
-            when = predicates.handler("dlg_p_dda_66dc1578f526"),
+            when = predicates.handler("dlg_cond_godco_darryl_1"),
         },
         {
             text = ccb.content.text("Hey Darryl.  Got a minute?"),
             next_topic = "TALK_GODCO_Darryl_Angry",
-            when = predicates.handler("dlg_p_dda_146b37bb9c95"),
+            when = predicates.handler("dlg_cond_godco_darryl_1_godco_darryl_angry"),
         },
         {
             text = ccb.content.text("Hey Darryl.  Care to trade?"),
             next_topic = "TALK_GODCO_Darryl_Trade",
-            when = predicates.handler("dlg_p_dda_66dc1578f526"),
+            when = predicates.handler("dlg_cond_godco_darryl_1"),
         },
         {
             text = ccb.content.text("Hey Darryl.  Care to trade?"),
             next_topic = "TALK_GODCO_Darryl_Angry",
-            when = predicates.handler("dlg_p_dda_146b37bb9c95"),
+            when = predicates.handler("dlg_cond_godco_darryl_1_godco_darryl_angry"),
         },
         {
             text = ccb.content.text("How are the chickens?"),
             next_topic = "TALK_GODCO_Darryl_Trade_Eggs",
-            when = predicates.handler("dlg_p_dda_d20fc79f5ca2"),
+            when = predicates.handler("dlg_cond_godco_darryl_1_darryl_building_coop"),
         },
         {
             text = ccb.content.text("<end_talking_leave>"),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_b39f59d33e4f"),
+            when = predicates.handler("dlg_cond_godco_3"),
         },
         {
             text = ccb.content.text("What's the poor attitude about?"),
@@ -101,7 +101,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Fuck you <name_b>, I'm outta here."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_5ebd062782a3"),
+            when = predicates.handler("dlg_cond_godco"),
         },
     },
 }
@@ -198,7 +198,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("I'll buy some."),
             next_topic = "TALK_GODCO_Darryl_1",
             when = predicates.has_inventory("speaker", "icon", 7),
-            actions = { actions.transfer_items("icon", 7), actions.handler("dlg_a_dda_a4b64a894b0d") },
+            actions = { actions.transfer_items("icon", 7), actions.handler("dlg_act_godco_darryl_trade_eggs_godco_darryl_1") },
         },
         {
             text = ccb.content.text("That's a bit rich for my blood.  <end_talking_leave>"),
@@ -215,61 +215,61 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("I'll buy cucumber seeds."),
             next_topic = "TALK_GODCO_Darryl_Trade2",
             when = predicates.has_inventory("speaker", "icon", 1),
-            actions = { actions.transfer_items("icon"), actions.handler("dlg_a_dda_6c850cbcb4f3") },
+            actions = { actions.transfer_items("icon"), actions.handler("dlg_act_godco_darryl_trade2_4") },
         },
         {
             text = ccb.content.text("I'll buy barley seeds."),
             next_topic = "TALK_GODCO_Darryl_Trade2",
             when = predicates.has_inventory("speaker", "icon", 1),
-            actions = { actions.transfer_items("icon"), actions.handler("dlg_a_dda_e3e9d30006d6") },
+            actions = { actions.transfer_items("icon"), actions.handler("dlg_act_godco_darryl_trade2_8") },
         },
         {
             text = ccb.content.text("I'll buy blackberry seeds."),
             next_topic = "TALK_GODCO_Darryl_Trade2",
             when = predicates.has_inventory("speaker", "icon", 1),
-            actions = { actions.transfer_items("icon"), actions.handler("dlg_a_dda_d8dfb1090c0c") },
+            actions = { actions.transfer_items("icon"), actions.handler("dlg_act_godco_darryl_trade2_7") },
         },
         {
             text = ccb.content.text("I'll buy carrot seeds."),
             next_topic = "TALK_GODCO_Darryl_Trade2",
             when = predicates.has_inventory("speaker", "icon", 2),
-            actions = { actions.transfer_items("icon", 2), actions.handler("dlg_a_dda_c60894d72732") },
+            actions = { actions.transfer_items("icon", 2), actions.handler("dlg_act_godco_darryl_trade2_6") },
         },
         {
             text = ccb.content.text("I'll buy buckwheat seeds."),
             next_topic = "TALK_GODCO_Darryl_Trade2",
             when = predicates.has_inventory("speaker", "icon", 2),
-            actions = { actions.transfer_items("icon", 2), actions.handler("dlg_a_dda_24f8b2f15533") },
+            actions = { actions.transfer_items("icon", 2), actions.handler("dlg_act_godco_darryl_trade2_2") },
         },
         {
             text = ccb.content.text("I'll buy cranberry seeds."),
             next_topic = "TALK_GODCO_Darryl_Trade2",
             when = predicates.has_inventory("speaker", "icon", 2),
-            actions = { actions.transfer_items("icon", 2), actions.handler("dlg_a_dda_bd6e4ac73144") },
+            actions = { actions.transfer_items("icon", 2), actions.handler("dlg_act_godco_darryl_trade2_5") },
         },
         {
             text = ccb.content.text("I'll buy oat seeds."),
             next_topic = "TALK_GODCO_Darryl_Trade2",
             when = predicates.has_inventory("speaker", "icon", 3),
-            actions = { actions.transfer_items("icon", 3), actions.handler("dlg_a_dda_194ff38eda8d") },
+            actions = { actions.transfer_items("icon", 3), actions.handler("dlg_act_godco_darryl_trade2") },
         },
         {
             text = ccb.content.text("I'll buy sugar beet seeds."),
             next_topic = "TALK_GODCO_Darryl_Trade2",
             when = predicates.has_inventory("speaker", "icon", 3),
-            actions = { actions.transfer_items("icon", 3), actions.handler("dlg_a_dda_3131e9fb995f") },
+            actions = { actions.transfer_items("icon", 3), actions.handler("dlg_act_godco_darryl_trade2_3") },
         },
         {
             text = ccb.content.text("I'll buy potato seeds."),
             next_topic = "TALK_GODCO_Darryl_Trade2",
             when = predicates.has_inventory("speaker", "icon", 3),
-            actions = { actions.transfer_items("icon", 3), actions.handler("dlg_a_dda_c048c0261c0a") },
+            actions = { actions.transfer_items("icon", 3), actions.handler("dlg_act_godco_darryl_trade2_success") },
         },
         {
             text = ccb.content.text("Can't you just give them to me for free?  You said you didn't need them."),
             when = predicates.negate(predicates.has_effect("speaker", "godco_darryl_bartered")),
             trial = { kind = "persuade", difficulty = 25, modifiers = { { score = "trust", scale = 5 } } },
-            success = { next_topic = "TALK_GODCO_Darryl_BarterSuccess", actions = { actions.add_effect("interlocutor", "godco_darryl_bartered", { permanent = true }), actions.handler("dlg_a_dda_c048c0261c0a") } },
+            success = { next_topic = "TALK_GODCO_Darryl_BarterSuccess", actions = { actions.add_effect("interlocutor", "godco_darryl_bartered", { permanent = true }), actions.handler("dlg_act_godco_darryl_trade2_success") } },
             failure = { next_topic = "TALK_GODCO_Darryl_BarterFail", opinion = { trust = -6 } },
         },
         {

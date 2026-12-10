@@ -634,9 +634,9 @@ ccb.content.define_mutation {
     activation_setup_only = true,
     cooldown = 20000,
     flags = { "PERK" },
-    on_activate = "w16b_mut_activate_bombasticperks_ad215ed3fc3d",
-    on_deactivate = "w16b_mut_deactivate_bombasticperks_8c184449b0e1",
-    on_process = "w16b_mut_process_bombasticperks_d1deb6f5758f",
+    on_activate = "mut_activate_perk_troubleseeker_troubleseek_on",
+    on_deactivate = "mut_deactivate_perk_troubleseeker_troubleseek_off",
+    on_process = "mut_process_perk_troubleseeker_troubleseeking",
 }
 
 ccb.content.define_mutation {
@@ -704,7 +704,7 @@ ccb.content.define_mutation {
     active = true,
     flags = { "PERK" },
     activation_message = "You close your eyes for a moment and look for the inner hum.",
-    on_activate = "w16b_mut_activate_bombasticperks_51b0edbfc83d",
+    on_activate = "mut_activate_perk_artifact_resonance_detection",
 }
 
 ccb.content.define_mutation {
@@ -1407,9 +1407,9 @@ ccb.content.define_mutation {
     active = true,
     activation_setup_only = true,
     flags = { "PERK" },
-    on_activate = "w16b_mut_activate_bombasticperks_a528f34cf943",
-    on_deactivate = "w16b_mut_deactivate_bombasticperks_f5e8854074ae",
-    on_process = "w16b_mut_process_bombasticperks_cbe683736288",
+    on_activate = "mut_activate_perk_secret_closet_storage_bombastic_perks_closet_storage",
+    on_deactivate = "mut_deactivate_perk_secret_closet_storage_bombastic_perks_closet",
+    on_process = "mut_process_perk_secret_closet_storage_bombastic_perks_closet_storage",
 }
 
 ccb.content.define_mutation {
@@ -1421,7 +1421,7 @@ ccb.content.define_mutation {
     valid = false,
     active = true,
     flags = { "PERK" },
-    on_activate = "w16b_mut_activate_bombasticperks_ce72a600ecd9",
+    on_activate = "mut_activate_perk_secret_closet_teleporter_paths_bombastic_perks_closet",
 }
 
 ccb.content.define_mutation {

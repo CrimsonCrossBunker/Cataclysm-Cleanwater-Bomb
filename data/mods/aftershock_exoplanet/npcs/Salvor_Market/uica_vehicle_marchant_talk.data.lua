@@ -187,7 +187,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("I'll take it."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_aftershock_exoplanet_6616d9d8c75f") },
+            actions = { actions.handler("dlg_act_uica_vehicle_merchant_buy_vehicle_earth_2") },
         },
         {
             text = ccb.content.text("Maybe later."),
@@ -253,7 +253,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("I'll take it."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_aftershock_exoplanet_7eed23eb2945") },
+            actions = { actions.handler("dlg_act_uica_vehicle_merchant_buy_vehicle_pass_2") },
         },
         {
             text = ccb.content.text("Maybe later."),

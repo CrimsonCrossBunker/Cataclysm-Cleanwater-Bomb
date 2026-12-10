@@ -8,7 +8,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Can I drink some of your blood?  I really need some of it."),
             next_topic = "TALK_FRIEND_FOLLOWER_BLOODFEED_YES",
-            when = predicates.handler("dlg_p_xedra_evolved_a5fcb59a7720"),
+            when = predicates.handler("dlg_cond_friend_friend_follower_bloodfeed_yes"),
         },
     },
 }
@@ -20,7 +20,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Can I drink some of your blood?  I really need some of it."),
             next_topic = "TALK_FRIEND_FOLLOWER_BLOODFEED_KINDA",
-            when = predicates.handler("dlg_p_xedra_evolved_5eb635ad05fd"),
+            when = predicates.handler("dlg_cond_friend_friend_follower_bloodfeed_kinda"),
         },
     },
 }
@@ -44,7 +44,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Can I drink some of your blood?  I really need some of it."),
             next_topic = "TALK_FRIEND_FOLLOWER_BLOODFEED_NOPE",
-            when = predicates.handler("dlg_p_xedra_evolved_6cda2b3c8c80"),
+            when = predicates.handler("dlg_cond_friend_friend_follower_bloodfeed_nope"),
         },
     },
 }

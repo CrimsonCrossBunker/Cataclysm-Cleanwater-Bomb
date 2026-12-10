@@ -26,8 +26,8 @@ ccb.content.define_monster {
                     effects = {
                         { id = "effect_mom_crazy_feral_ligma", chance = 100, duration = 3600 },
                     },
-                    when = "w16b_mon_when_mindovermatter_eb30c877ac7c",
-                    on_hit = "w16b_mon_hit_mindovermatter_da185f3b02a1",
+                    when = "mon_when_shared_attacks_vitakinetic_ligma_infection",
+                    on_hit = "mon_hit_feral_human_vita2_attacks_vitakinetic_ligma_infection_feral",
                 },
             },
         },
@@ -60,8 +60,8 @@ ccb.content.define_monster {
                     effects = {
                         { id = "effect_mom_crazy_feral_ligma", chance = 100, duration = 10800 },
                     },
-                    when = "w16b_mon_when_mindovermatter_eb30c877ac7c",
-                    on_hit = "w16b_mon_hit_mindovermatter_c4cce8a29bc8",
+                    when = "mon_when_shared_attacks_vitakinetic_ligma_infection",
+                    on_hit = "mon_hit_feral_human_vita3_attacks_vitakinetic_ligma_infection_feral",
                 },
             },
         },

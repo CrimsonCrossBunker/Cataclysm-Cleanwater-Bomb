@@ -20,7 +20,7 @@ ccb.content.define_dialogue_topic {
 ccb.content.define_dialogue_topic {
     id = "TALK_ISHERWOOD_FAMILY_DUPLICATES",
     line = {
-        when = predicates.handler("w16b_p_dda_a3b7bae96d63"),
+        when = predicates.handler("dlg_cond_isherwood_family_duplicates_line"),
         yes = {
             choices = {
                 ccb.content.gendered_line("Barry!  Oh my god, you found him!", { "speaker" }),
@@ -51,8 +51,8 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("We've got him, let's get out of here."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("w16b_p_dda_e2c5118024d8"),
-            actions = { actions.clear_actor_value("speaker", "general_meeting_barry_following"), actions.set_actor_value("speaker", "u_saved_barry_isherwood", "yes"), actions.finish_mission("MISSION_ISHERWOOD_CHRIS_1", { success = true }), actions.update_map("isherwood_rescue_remove_npcs", "isherwood_barry_rescue_field"), actions.handler("w16b_a_dda_bf57c07d7299") },
+            when = predicates.handler("dlg_cond_isherwood_family_duplicates_isherwood_family_coming"),
+            actions = { actions.clear_actor_value("speaker", "general_meeting_barry_following"), actions.set_actor_value("speaker", "u_saved_barry_isherwood", "yes"), actions.finish_mission("MISSION_ISHERWOOD_CHRIS_1", { success = true }), actions.update_map("isherwood_rescue_remove_npcs", "isherwood_barry_rescue_field"), actions.handler("dlg_act_isherwood_family_duplicates_barry_travelling_home_barry") },
         },
         {
             text = ccb.content.text("Right.  Let's do this."),

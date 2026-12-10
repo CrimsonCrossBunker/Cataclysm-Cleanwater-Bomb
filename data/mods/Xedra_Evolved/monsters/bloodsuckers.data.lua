@@ -722,7 +722,7 @@ ccb.content.define_monster {
             npc_hit = "%1$s bites <npcname>'s %2$s with its fang-filled maw!",
             npc_miss = "%1$s tries to bite <npcname>, but they dodge!",
             npc_no_damage = "%1$s tries to bite <npcname>'s %2$s, but can't penetrate their armor.",
-            when = "w16b_mon_when_xedra_evolved_0f5238cc64e4",
+            when = "mon_when_negative_polymorph_arion_attacks_arion_vampire_bite_species",
         },
         {
             kind = "melee",
@@ -741,8 +741,8 @@ ccb.content.define_monster {
             self_effects_on_damage = {
                 { id = "arion_blood_drank", duration = 10 },
             },
-            when = "w16b_mon_when_xedra_evolved_2f2ac3732087",
-            on_hit = "w16b_mon_hit_xedra_evolved_058bc1866729",
+            when = "mon_when_negative_polymorph_arion_attacks_arion_blood_drinking_species",
+            on_hit = "mon_hit_negative_polymorph_arion_attacks_arion_blood_drinking_arion",
         },
         {
             kind = "melee",
@@ -764,7 +764,7 @@ ccb.content.define_monster {
             self_effects_on_damage = {
                 { id = "arion_blood_drank", duration = 10 },
             },
-            when = "w16b_mon_when_xedra_evolved_09748b7bcc0f",
+            when = "mon_when_negative_polymorph_arion_attacks_arion_blood_drinking_ferals",
         },
     },
 }
@@ -788,7 +788,7 @@ ccb.content.define_monster {
                     damage = {
                         { type = "stab", amount = 10, armor_multiplier = 0.2 },
                     },
-                    on_hit = "w16b_mon_hit_xedra_evolved_fa5cd452db4e",
+                    on_hit = "mon_hit_vampire_feral_attacks_bite_humanoid_vampire_drink_blood_feral",
                 },
                 {
                     kind = "melee",
@@ -806,7 +806,7 @@ ccb.content.define_monster {
                     npc_hit = "%1$s claws at <npcname>!",
                     npc_miss = "%1$s tries to claw at <npcname>, but they dodge!",
                     npc_no_damage = "%1$s tries to claw at <npcname>, but fails to penetrate armor.",
-                    when = "w16b_mon_when_xedra_evolved_45e65cdb86ff",
+                    when = "mon_when_vampire_feral_attacks_feral_vampire_claw_no_strength_buff",
                 },
                 {
                     kind = "melee",
@@ -824,7 +824,7 @@ ccb.content.define_monster {
                     npc_hit = "%1$s claws at <npcname>!",
                     npc_miss = "%1$s tries to claw at <npcname>, but they dodge!",
                     npc_no_damage = "%1$s tries to claw at <npcname>, but fails to penetrate armor.",
-                    when = "w16b_mon_when_xedra_evolved_45e65cdb86ff",
+                    when = "mon_when_vampire_feral_attacks_feral_vampire_claw_no_strength_buff",
                 },
                 {
                     kind = "melee",
@@ -844,8 +844,8 @@ ccb.content.define_monster {
                     npc_hit = "",
                     npc_miss = "",
                     npc_no_damage = "",
-                    when = "w16b_mon_when_xedra_evolved_61dac5e052b4",
-                    on_hit = "w16b_mon_hit_xedra_evolved_31121f454ad0",
+                    when = "mon_when_vampire_feral_attacks_feral_vampire_use_random_buff_effect",
+                    on_hit = "mon_hit_vampire_feral_attacks_feral_vampire_use_random_buff_feral",
                 },
             },
         },
@@ -875,7 +875,7 @@ ccb.content.define_monster {
                     damage = {
                         { type = "stab", amount = 10, armor_multiplier = 0.2 },
                     },
-                    on_hit = "w16b_mon_hit_xedra_evolved_64f2f1ddd8da",
+                    on_hit = "mon_hit_vampire_moroi_attacks_bite_humanoid_vampire_drink_blood",
                 },
                 {
                     kind = "melee",
@@ -901,7 +901,7 @@ ccb.content.define_monster {
                             duration = { 25, 45 },
                         },
                     },
-                    when = "w16b_mon_when_xedra_evolved_47df1c956c58",
+                    when = "mon_when_vampire_moroi_fast_attacks_moroi_vampire_blood_driven_speed",
                 },
                 {
                     kind = "melee",
@@ -927,7 +927,7 @@ ccb.content.define_monster {
                             duration = { 25, 45 },
                         },
                     },
-                    when = "w16b_mon_when_xedra_evolved_c834f7f30ed5",
+                    when = "mon_when_vampire_moroi_attacks_moroi_vampire_sanguine_agility_buff",
                 },
             },
         },
@@ -957,7 +957,7 @@ ccb.content.define_monster {
                     damage = {
                         { type = "stab", amount = 10, armor_multiplier = 0.2 },
                     },
-                    on_hit = "w16b_mon_hit_xedra_evolved_64f2f1ddd8da",
+                    on_hit = "mon_hit_vampire_moroi_attacks_bite_humanoid_vampire_drink_blood",
                 },
                 {
                     kind = "melee",
@@ -983,7 +983,7 @@ ccb.content.define_monster {
                             duration = { 25, 45 },
                         },
                     },
-                    when = "w16b_mon_when_xedra_evolved_cdb593e3486c",
+                    when = "mon_when_vampire_moroi_tough_attacks_moroi_vampire_vigor_mortis_buff",
                 },
                 {
                     kind = "melee",
@@ -1009,7 +1009,7 @@ ccb.content.define_monster {
                             duration = { 25, 45 },
                         },
                     },
-                    when = "w16b_mon_when_xedra_evolved_afced22116e5",
+                    when = "mon_when_vampire_moroi_attacks_moroi_vampire_sanguine_resilience_buff",
                 },
                 {
                     id = "smash",
@@ -1017,9 +1017,9 @@ ccb.content.define_monster {
                     throw_strength = 40,
                     minimum_damage_multiplier = 0.8,
                     cooldown = 8,
-                    when = "w16b_mon_when_xedra_evolved_a91bd9385f75",
+                    when = "mon_when_vampire_moroi_tough_attacks_smash_effect_effect_vampire",
                 },
-                { id = "bio_op_takedown", cooldown = 10, when = "w16b_mon_when_xedra_evolved_a91bd9385f75" },
+                { id = "bio_op_takedown", cooldown = 10, when = "mon_when_vampire_moroi_tough_attacks_smash_effect_effect_vampire" },
             },
         },
     },
@@ -1049,7 +1049,7 @@ ccb.content.define_monster {
                     damage = {
                         { type = "stab", amount = 10, armor_multiplier = 0.2 },
                     },
-                    on_hit = "w16b_mon_hit_xedra_evolved_64f2f1ddd8da",
+                    on_hit = "mon_hit_vampire_moroi_attacks_bite_humanoid_vampire_drink_blood",
                 },
                 {
                     kind = "melee",
@@ -1075,7 +1075,7 @@ ccb.content.define_monster {
                             duration = { 25, 45 },
                         },
                     },
-                    when = "w16b_mon_when_xedra_evolved_afced22116e5",
+                    when = "mon_when_vampire_moroi_attacks_moroi_vampire_sanguine_resilience_buff",
                 },
                 {
                     id = "scratch",
@@ -1092,7 +1092,7 @@ ccb.content.define_monster {
                     cooldown = 20,
                     spell = { id = "mon_vampire_fear_gaze", min_level = 1 },
                     casting_message = "%1$s bares their fangs and hisses at %3$s!",
-                    when = "w16b_mon_when_xedra_evolved_8ea0389db125",
+                    when = "mon_when_vampire_moroi_animalistic_attacks_species_feral_effect",
                 },
             },
         },
@@ -1124,7 +1124,7 @@ ccb.content.define_monster {
                     damage = {
                         { type = "stab", amount = 10, armor_multiplier = 0.2 },
                     },
-                    on_hit = "w16b_mon_hit_xedra_evolved_64f2f1ddd8da",
+                    on_hit = "mon_hit_vampire_moroi_attacks_bite_humanoid_vampire_drink_blood",
                 },
                 {
                     kind = "melee",
@@ -1150,7 +1150,7 @@ ccb.content.define_monster {
                             duration = { 25, 45 },
                         },
                     },
-                    when = "w16b_mon_when_xedra_evolved_c834f7f30ed5",
+                    when = "mon_when_vampire_moroi_attacks_moroi_vampire_sanguine_agility_buff",
                 },
             },
         },

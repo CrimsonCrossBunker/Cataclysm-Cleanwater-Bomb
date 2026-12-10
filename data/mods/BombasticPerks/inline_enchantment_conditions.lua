@@ -3,13 +3,13 @@ local content = ccb.content
 
 ccb.runtime.handler("inline_enchantment_effect_ewwww_de_zombie_0", function(ctx)
     local inputs = ctx.character_inputs
-    return not ((inputs.effects["effect_ewwww_de_zombie_canceller"] or
+    return not (inputs.effects["effect_ewwww_de_zombie_canceller"] or
         inputs.body_part_effects["head"]["bleed"] or
         inputs.body_part_effects["torso"]["bleed"] or
         inputs.body_part_effects["arm_r"]["bleed"] or
         inputs.body_part_effects["arm_l"]["bleed"] or
         inputs.body_part_effects["leg_r"]["bleed"] or
-        inputs.body_part_effects["leg_l"]["bleed"]))
+        inputs.body_part_effects["leg_l"]["bleed"])
 end)
 
 ccb.runtime.handler("inline_enchantment_not_effects_effect_perk_situational_uncanny_dodge_remover", function(ctx)

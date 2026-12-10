@@ -347,12 +347,12 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Is your forge operational?"),
             next_topic = "TALK_CARLOS_FORGE2",
-            when = predicates.handler("dlg_p_dda_97cadd917dd3"),
+            when = predicates.handler("dlg_cond_isherwood_carlos_topics_timer_carlos_has_anvil"),
         },
         {
             text = ccb.content.text("Is your forge operational?"),
             next_topic = "TALK_CARLOS_FORGE3",
-            when = predicates.handler("dlg_p_dda_e8988dc59f31"),
+            when = predicates.handler("dlg_cond_isherwood_carlos_topics_timer_carlos_has_anvil_2"),
         },
         {
             text = ccb.content.text("Where can I find Chris?"),

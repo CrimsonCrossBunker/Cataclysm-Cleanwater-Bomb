@@ -43,7 +43,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("[Prick yourself with the needle]"),
             next_topic = "COMP_labyrinthine_safehouse_computer_blood_tax_yes",
-            actions = { actions.handler("dlg_a_dda_eee2a7701d07") },
+            actions = { actions.handler("dlg_act_comp_labyrinthine_safehouse_computer_blood_tax_vitamin_redcells") },
         },
         {
             text = ccb.content.text("Log off."),
@@ -59,7 +59,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("[Prick yourself with the needle]"),
             next_topic = "COMP_labyrinthine_safehouse_computer_blood_tax_reenter_yes",
-            actions = { actions.handler("dlg_a_dda_78acb5e38a82") },
+            actions = { actions.handler("dlg_act_comp_labyrinthine_safehouse_computer_blood_tax_reenter_vitamin") },
         },
         {
             text = ccb.content.text("Log off."),
@@ -79,27 +79,27 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("[Update ELECTRIC POWER available]"),
             next_topic = "COMP_labyrinthine_safehouse_missions_boiler",
-            when = predicates.handler("dlg_p_dda_0149c21f0837"),
+            when = predicates.handler("dlg_cond_comp_labyrinthine_safehouse_missions_list_nl_boiler_placed"),
         },
         {
             text = ccb.content.text("[Update BIONIC POWER available]"),
             next_topic = "COMP_labyrinthine_safehouse_missions_autodoc",
-            when = predicates.handler("dlg_p_dda_3ab4e518ac76"),
+            when = predicates.handler("dlg_cond_comp_labyrinthine_safehouse_missions_list_nl_autodoc_obelisk"),
         },
         {
             text = ccb.content.text("[Update HUMAN DESIRES: STORAGE available]"),
             next_topic = "COMP_labyrinthine_safehouse_missions_utility_space",
-            when = predicates.handler("dlg_p_dda_b7bda76e75e3"),
+            when = predicates.handler("dlg_cond_comp_labyrinthine_safehouse_missions_list_nl_utility_space"),
         },
         {
             text = ccb.content.text("[Update HUMAN NEEDS: WATER available]"),
             next_topic = "COMP_labyrinthine_safehouse_missions_water_cooler",
-            when = predicates.handler("dlg_p_dda_75e73dcead33"),
+            when = predicates.handler("dlg_cond_comp_labyrinthine_safehouse_missions_list_nl_water_cooler"),
         },
         {
             text = ccb.content.text("[Update HUMAN DESIRES: LIVING SPACE available]"),
             next_topic = "COMP_labyrinthine_safehouse_missions_living_space_1",
-            when = predicates.handler("dlg_p_dda_ded7872af108"),
+            when = predicates.handler("dlg_cond_comp_labyrinthine_safehouse_missions_list_nl_living_space_1"),
         },
         {
             text = ccb.content.text("Exit."),
@@ -177,13 +177,13 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("[Prick yourself with the needle]"),
             next_topic = "COMP_labyrinthine_safehouse_earth_jaunt2",
-            when = predicates.handler("w16b_p_dda_80b5b0d720d2"),
-            actions = { actions.handler("w16b_a_dda_813d2b91872f") },
+            when = predicates.handler("dlg_cond_comp_labyrinthine_safehouse_portal_storm_condition_flag_2"),
+            actions = { actions.handler("dlg_act_comp_labyrinthine_safehouse_earth_jaunt_vitamin") },
         },
         {
             text = ccb.content.text("ERROR - USER DIMENSIONALLY ANCHORED."),
             next_topic = "COMP_labyrinthine_safehouse_computer",
-            when = predicates.handler("w16b_p_dda_0bba7149a4ea"),
+            when = predicates.handler("dlg_cond_comp_labyrinthine_safehouse_portal_storm_condition_flag"),
         },
         {
             text = ccb.content.text("Return."),
@@ -211,13 +211,13 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("[Prick yourself with the needle]"),
             next_topic = "COMP_labyrinthine_safehouse_earth_jaunt2",
-            when = predicates.handler("w16b_p_dda_80b5b0d720d2"),
-            actions = { actions.handler("w16b_a_dda_813d2b91872f") },
+            when = predicates.handler("dlg_cond_comp_labyrinthine_safehouse_portal_storm_condition_flag_2"),
+            actions = { actions.handler("dlg_act_comp_labyrinthine_safehouse_earth_jaunt_vitamin") },
         },
         {
             text = ccb.content.text("ERROR - USER DIMENSIONALLY ANCHORED."),
             next_topic = "COMP_labyrinthine_safehouse_computer",
-            when = predicates.handler("w16b_p_dda_0bba7149a4ea"),
+            when = predicates.handler("dlg_cond_comp_labyrinthine_safehouse_portal_storm_condition_flag"),
         },
         {
             text = ccb.content.text("Return."),
@@ -233,7 +233,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("…"),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_dda_93b9ffb868d3") },
+            actions = { actions.handler("dlg_act_comp_labyrinthine_safehouse_earth_jaunt2_ls_earth_jaunt_4hours") },
         },
     },
 }
@@ -245,18 +245,18 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Yes."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("w16b_p_dda_80b5b0d720d2"),
-            actions = { actions.handler("w16b_a_dda_6783710c7166"), actions.set_actor_value("speaker", "stuck_in_labyrinth", "no") },
+            when = predicates.handler("dlg_cond_comp_labyrinthine_safehouse_portal_storm_condition_flag_2"),
+            actions = { actions.handler("dlg_act_comp_labyrinthine_safehouse_string_dimension_tunnel_ls_sd_enter"), actions.set_actor_value("speaker", "stuck_in_labyrinth", "no") },
         },
         {
             text = ccb.content.text("ERROR - USER DIMENSIONALLY ANCHORED."),
             next_topic = "COMP_labyrinthine_safehouse_computer",
-            when = predicates.handler("w16b_p_dda_0bba7149a4ea"),
+            when = predicates.handler("dlg_cond_comp_labyrinthine_safehouse_portal_storm_condition_flag"),
         },
         {
             text = ccb.content.text("No."),
             next_topic = "COMP_labyrinthine_safehouse_computer",
-            when = predicates.handler("w16b_p_dda_80b5b0d720d2"),
+            when = predicates.handler("dlg_cond_comp_labyrinthine_safehouse_portal_storm_condition_flag_2"),
         },
     },
 }
@@ -268,7 +268,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("…"),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_dda_b8aaa3e916db") },
+            actions = { actions.handler("dlg_act_comp_labyrinthine_safehouse_computer_blood_tax_yes_ls_safehouse") },
         },
     },
 }
@@ -280,7 +280,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("…"),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_dda_f5a658ff055c") },
+            actions = { actions.handler("dlg_act_comp_labyrinthine_safehouse_computer_blood_tax_reenter_yes_ls") },
         },
     },
 }
@@ -292,7 +292,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Yes."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_dda_0a191ced8577") },
+            actions = { actions.handler("dlg_act_comp_labyrinthine_safehouse_missions_boiler_ls_mission_boiler") },
         },
         {
             text = ccb.content.text("No."),
@@ -308,7 +308,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Yes."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_dda_ae5f66bc2c88") },
+            actions = { actions.handler("dlg_act_comp_labyrinthine_safehouse_missions_utility_space_ls_safehouse") },
         },
         {
             text = ccb.content.text("No."),
@@ -324,7 +324,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Yes."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_dda_2569dac3f303") },
+            actions = { actions.handler("dlg_act_comp_labyrinthine_safehouse_missions_autodoc_ls_safehouse") },
         },
         {
             text = ccb.content.text("No."),
@@ -340,7 +340,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Yes."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_dda_f36272c2c226") },
+            actions = { actions.handler("dlg_act_comp_labyrinthine_safehouse_missions_water_cooler_ls_mission") },
         },
         {
             text = ccb.content.text("No."),
@@ -356,7 +356,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Yes."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_dda_efee32ac911a") },
+            actions = { actions.handler("dlg_act_comp_labyrinthine_safehouse_missions_living_space_1_ls") },
         },
         {
             text = ccb.content.text("No."),

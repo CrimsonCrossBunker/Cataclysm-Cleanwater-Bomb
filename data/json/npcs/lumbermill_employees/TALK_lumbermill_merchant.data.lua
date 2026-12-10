@@ -5,7 +5,7 @@ local actions = ccb.content.dialogue_actions
 ccb.content.define_dialogue_topic {
     id = "TALK_NPC_LUMBERMILL_MERCHANT",
     line = {
-        when = predicates.handler("dlg_p_dda_89916db0b2be"),
+        when = predicates.handler("dlg_cond_npc_lumbermill_merchant_line_npc_lumbermill_merchant_intro"),
         yes = ccb.content.text("Hello there.  Nice to see you again."),
         no = ccb.content.text("A new face at the mill?  Who might you be?"),
     },
@@ -13,17 +13,17 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Nice to meet you."),
             next_topic = "TALK_NPC_LUMBERMILL_MERCHANT_INTRO",
-            when = predicates.handler("dlg_p_dda_10f926b68b74"),
-            actions = { actions.handler("dlg_a_dda_f6aa485bf437") },
+            when = predicates.handler("dlg_cond_npc_lumbermill_merchant_npc_lumbermill_merchant_intro"),
+            actions = { actions.handler("dlg_act_npc_lumbermill_merchant_npc_lumbermill_merchant_intro") },
         },
         {
             text = ccb.content.text("Pleasure to see you again."),
             next_topic = "TALK_NPC_LUMBERMILL_MERCHANT_INTRO",
-            when = predicates.handler("dlg_p_dda_89916db0b2be"),
+            when = predicates.handler("dlg_cond_npc_lumbermill_merchant_line_npc_lumbermill_merchant_intro"),
         },
         {
             text = ccb.content.text("Hands up!"),
-            when = predicates.handler("dlg_p_dda_10f926b68b74"),
+            when = predicates.handler("dlg_cond_npc_lumbermill_merchant_npc_lumbermill_merchant_intro"),
             trial = { kind = "intimidate", difficulty = 30 },
             success = { next_topic = "TALK_WEAPON_DROPPED", actions = { "drop_weapon" }, opinion = { trust = -4, fear = 3 } },
             failure = { next_topic = "TALK_DONE", actions = { "hostile" } },
@@ -51,12 +51,12 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Can I order a batch of lumber?"),
             next_topic = "TALK_LUMBERMILL_FABRICATE",
-            when = predicates.handler("dlg_p_dda_a1e6553c880f"),
+            when = predicates.handler("dlg_cond_npc_lumbermill_merchant_intro_lumbermill_fabricate"),
         },
         {
             text = ccb.content.text("How is my order going?"),
             next_topic = "TALK_LUMBERMILL_FABRICATE_FINISHED",
-            when = predicates.handler("dlg_p_dda_e6af57b8eff7"),
+            when = predicates.handler("dlg_cond_npc_lumbermill_merchant_intro_lumbermill_fabricate_finished"),
         },
         {
             text = ccb.content.text("What are you doing here?"),

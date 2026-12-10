@@ -36,7 +36,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("I couldn't find any crutches, but I made these.  Will they work?"),
             next_topic = "TALK_RANCH_DOCTOR",
             when = predicates.all({ predicates.has_inventory("speaker", "makeshift_crutches", 1), predicates.has_mission("MISSION_RANCH_DOCTOR_CRUTCHES") }),
-            actions = { actions.handler("dlg_a_dda_d1e14371ac3a"), "mission_success", "clear_mission" },
+            actions = { actions.handler("dlg_act_ranch_doctor"), "mission_success", "clear_mission" },
         },
         {
             text = ccb.content.text("Could you help me with some bionics?"),
@@ -70,13 +70,13 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("[80 merch, 30m] I need you to patch me up."),
             next_topic = "TALK_RANCH_DOCTOR_AID_DONE",
             when = predicates.all({ predicates.has_inventory("speaker", "FMCNote", 80), predicates.any_equal({ "yes", { scope = "interlocutor", key = "dialogue_tacoma_ranch_provides_aid" } }) }),
-            actions = { actions.handler("dlg_a_dda_c9a8f16599db"), "give_aid" },
+            actions = { actions.handler("dlg_act_ranch_doctor_aid_ranch_doctor_aid_done_2"), "give_aid" },
         },
         {
             text = ccb.content.text("[200 merch, 1h] I need you to patch my friends up."),
             next_topic = "TALK_RANCH_DOCTOR_AID_DONE",
             when = predicates.all({ predicates.has_inventory("speaker", "FMCNote", 200), predicates.any_equal({ "yes", { scope = "interlocutor", key = "dialogue_tacoma_ranch_provides_aid" } }) }),
-            actions = { actions.handler("dlg_a_dda_4e70409e125d"), "give_all_aid" },
+            actions = { actions.handler("dlg_act_ranch_doctor_aid_ranch_doctor_aid_done"), "give_all_aid" },
         },
         {
             text = ccb.content.text("<end_talking_nevermind>"),
@@ -106,12 +106,12 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("No, i mean something, eeh, more sci-fi.  There are robo-guys in a stone castle, they say they have such technology.  They even installed something into me, look!"),
             next_topic = "TALK_RANCH_DOCTOR_BIONICS_DUNNO",
-            when = predicates.handler("dlg_p_dda_ccdeb4054639"),
+            when = predicates.handler("dlg_cond_ranch_doctor_bionics_line_ranch_doctor_bionics_dunno"),
         },
         {
             text = ccb.content.text("No, i mean something, eeh, more sci-fi.  There are robo-guys in a stone castle, they say they have such technology."),
             next_topic = "TALK_RANCH_DOCTOR_BIONICS_DUNNO",
-            when = predicates.handler("dlg_p_dda_d84e565d8670"),
+            when = predicates.handler("dlg_cond_ranch_doctor_bionics_ranch_doctor_bionics_dunno"),
         },
         {
             text = ccb.content.text("<end_talking_nevermind>"),
@@ -127,7 +127,7 @@ ccb.content.define_dialogue_topic {
 ccb.content.define_dialogue_topic {
     id = "TALK_RANCH_DOCTOR_BIONICS_DUNNO",
     line = {
-        when = predicates.handler("dlg_p_dda_ccdeb4054639"),
+        when = predicates.handler("dlg_cond_ranch_doctor_bionics_line_ranch_doctor_bionics_dunno"),
         yes = ccb.content.text("Curious.  Sorry, i have no idea how it works, and i'd be afraid to even touch this parts."),
         no = ccb.content.text("Are you all right?  Sci-fi bionic by robots in a stone castle?  I have some antipsychotics, if it helps."),
     },

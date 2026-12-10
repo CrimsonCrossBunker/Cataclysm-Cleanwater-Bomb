@@ -67,7 +67,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Can you help me with my bionic implants?"),
             next_topic = "TALK_SCIENCE_REP_CBM",
-            when = predicates.handler("dlg_p_dda_9aa5249d2b43"),
+            when = predicates.handler("dlg_cond_science_rep_fm_exodii_autodoc_placed"),
         },
         {
             text = ccb.content.text("<end_talking_bye>"),
@@ -122,13 +122,13 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Would you be able to help me install a bionic implant?"),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_9aa5249d2b43"),
+            when = predicates.handler("dlg_cond_science_rep_fm_exodii_autodoc_placed"),
             actions = { "bionic_install" },
         },
         {
             text = ccb.content.text("Would you be able to take out one of my bionic implants?"),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_9aa5249d2b43"),
+            when = predicates.handler("dlg_cond_science_rep_fm_exodii_autodoc_placed"),
             actions = { "bionic_remove" },
         },
         {

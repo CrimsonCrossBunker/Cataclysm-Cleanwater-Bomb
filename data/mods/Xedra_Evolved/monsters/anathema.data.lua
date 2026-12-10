@@ -183,5 +183,5 @@ ccb.content.define_spell {
     valid_targets = { "self" },
     energy_source = "NONE",
     max_level = 1,
-    impact_handler = "w16b_sp_imp_xedra_evolved_a5481bdb6ec8",
+    impact_handler = "spell_impact_vampire_anathema_react_to_hit_anathema_buff_on_hit",
 }

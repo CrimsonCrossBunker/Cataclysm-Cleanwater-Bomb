@@ -208,7 +208,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("50 merch and you have a deal."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("dlg_a_dda_2effb650b682") },
+            actions = { actions.handler("dlg_act_caravan_merchant_predatory_pricegouge_win") },
         },
         {
             text = ccb.content.text("You know what, I don't want your <freaking> dirty money.  Go fuck yourself."),

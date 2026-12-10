@@ -8,7 +8,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("How did you get here?"),
             next_topic = "TALK_GODCO_Sonia_Chloe",
-            when = predicates.handler("dlg_p_dda_f98058ef3692"),
+            when = predicates.handler("dlg_cond_godco_no_2"),
         },
         {
             text = ccb.content.text("How are things around here?"),
@@ -17,7 +17,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Is everyone treating you fairly?"),
             next_topic = "TALK_GODCO_Sonia_Godco",
-            when = predicates.handler("dlg_p_dda_f98058ef3692"),
+            when = predicates.handler("dlg_cond_godco_no_2"),
         },
         {
             text = ccb.content.text("Now that your guitar is fixed, could you play something for me?"),
@@ -34,7 +34,7 @@ ccb.content.define_dialogue_topic {
 ccb.content.define_dialogue_topic {
     id = "TALK_GODCO_Sonia",
     line = {
-        when = predicates.handler("dlg_p_dda_3ae720d7aecb"),
+        when = predicates.handler("dlg_cond_godco_no"),
         yes = ccb.content.text("&Sonia glances at you harshly, then turns away.  \"Come back later, I'm busy right now.\""),
         no = {
             when = predicates.any_equal({ "yes", { scope = "interlocutor", key = "general_meeting_u_met_godco_sonia" } }),
@@ -57,22 +57,22 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Hey Sonia.  What's up?"),
             next_topic = "TALK_GODCO_Sonia_Tunes",
-            when = predicates.handler("dlg_p_dda_1885ec9fcf06"),
+            when = predicates.handler("dlg_cond_godco_sonia_godco_sonia_tunes"),
         },
         {
             text = ccb.content.text("Hey Sonia.  What's up?"),
             next_topic = "TALK_GODCO_Sonia_Angry",
-            when = predicates.handler("dlg_p_dda_50d7905c11f8"),
+            when = predicates.handler("dlg_cond_godco_sonia_godco_sonia_angry"),
         },
         {
             text = ccb.content.text("Hey Sonia.  <end_talking_leave>"),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_17ef1b259c2c"),
+            when = predicates.handler("dlg_cond_godco_godco_kostas_interval"),
         },
         {
             text = ccb.content.text("Alright, see you later."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_3ae720d7aecb"),
+            when = predicates.handler("dlg_cond_godco_no"),
         },
     },
 }
@@ -187,7 +187,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("Alright, let's hear it."),
             next_topic = "TALK_DONE",
             when = predicates.has_item("speaker", "icon"),
-            actions = { actions.transfer_items("icon"), actions.handler("dlg_a_dda_fa9ebfeb6877") },
+            actions = { actions.transfer_items("icon"), actions.handler("dlg_act_godco_sonia_play_for_u") },
             opinion = { trust = 1, value = 1 },
         },
         {

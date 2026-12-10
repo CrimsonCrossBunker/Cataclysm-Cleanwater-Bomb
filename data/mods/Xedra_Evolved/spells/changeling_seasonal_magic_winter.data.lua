@@ -359,15 +359,15 @@ ccb.content.define_spell {
     teachable = false,
     flags = { "SOMATIC", "VERBAL", "NO_LEGS", "RANDOM_DURATION" },
     valid_targets = { "ally", "hostile" },
-    min_range = { handler = "w16b_sp_stat_xedra_evolved_7e9e9c6a26a6", fallback = 0 },
-    max_range = { handler = "w16b_sp_stat_xedra_evolved_7e9e9c6a26a6", fallback = 0 },
-    min_duration = { handler = "w16b_sp_stat_xedra_evolved_9bfa659c9638", fallback = 0 },
-    max_duration = { handler = "w16b_sp_stat_xedra_evolved_8fd9c6df3e43", fallback = 0 },
-    base_energy_cost = { handler = "w16b_sp_stat_xedra_evolved_273b7443184f", fallback = 0 },
+    min_range = { handler = "spell_stat_changeling_winter_freeze_target_in_place_spell_min_range", fallback = 0 },
+    max_range = { handler = "spell_stat_changeling_winter_freeze_target_in_place_spell_min_range", fallback = 0 },
+    min_duration = { handler = "spell_stat_changeling_winter_freeze_target_in_place_spell_min_duration", fallback = 0 },
+    max_duration = { handler = "spell_stat_changeling_winter_freeze_target_in_place_spell_max_duration", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_changeling_winter_freeze_target_in_place_spell_base_energy", fallback = 0 },
     difficulty = 2,
     max_level = 1,
     base_casting_time = 100,
-    impact_handler = "w16b_sp_imp_xedra_evolved_1aac11641904",
+    impact_handler = "spell_impact_changeling_winter_freeze_target_in_place_spell",
 }
 
 ccb.content.define_spell {
@@ -382,11 +382,11 @@ ccb.content.define_spell {
     teachable = false,
     flags = { "NO_HANDS", "NO_LEGS", "RANDOM_DURATION" },
     valid_targets = { "self" },
-    base_energy_cost = { handler = "w16b_sp_stat_xedra_evolved_88d33253b207", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_changeling_winter_feign_death_spell_base_energy_cost_global", fallback = 0 },
     difficulty = 3,
     max_level = 1,
     base_casting_time = 25,
-    impact_handler = "w16b_sp_imp_xedra_evolved_a08040a0de58",
+    impact_handler = "spell_impact_changeling_winter_feign_death_spell",
 }
 
 ccb.content.define_spell {
@@ -403,13 +403,13 @@ ccb.content.define_spell {
     valid_targets = { "self", "ally" },
     min_range = 1,
     max_range = 1,
-    min_duration = { handler = "w16b_sp_stat_xedra_evolved_369dccf4608b", fallback = 0 },
-    max_duration = { handler = "w16b_sp_stat_xedra_evolved_30a435386e1e", fallback = 0 },
-    base_energy_cost = { handler = "w16b_sp_stat_xedra_evolved_e09e0a8b96d7", fallback = 0 },
+    min_duration = { handler = "spell_stat_changeling_winter_stop_bleeding_spell_min_duration_global", fallback = 0 },
+    max_duration = { handler = "spell_stat_changeling_winter_stop_bleeding_spell_max_duration_global", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_changeling_winter_stop_bleeding_spell_base_energy_cost", fallback = 0 },
     difficulty = 3,
     max_level = 1,
     base_casting_time = 200,
-    impact_handler = "w16b_sp_imp_xedra_evolved_9b9effc15ffe",
+    impact_handler = "spell_impact_changeling_winter_stop_bleeding_spell",
 }
 
 ccb.content.define_spell {
@@ -424,13 +424,13 @@ ccb.content.define_spell {
     teachable = false,
     flags = { "NO_LEGS", "SOMATIC", "RANDOM_DURATION" },
     valid_targets = { "self" },
-    min_duration = { handler = "w16b_sp_stat_xedra_evolved_aca09d202021", fallback = 0 },
-    max_duration = { handler = "w16b_sp_stat_xedra_evolved_ba43d9b586b2", fallback = 0 },
-    base_energy_cost = { handler = "w16b_sp_stat_xedra_evolved_abd25d3e7890", fallback = 0 },
+    min_duration = { handler = "spell_stat_changeling_winter_neutralize_morale_spell_min_duration", fallback = 0 },
+    max_duration = { handler = "spell_stat_changeling_winter_neutralize_morale_spell_max_duration", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_changeling_winter_neutralize_morale_spell_base_energy_cost", fallback = 0 },
     difficulty = 5,
     max_level = 1,
     base_casting_time = 500,
-    impact_handler = "w16b_sp_imp_xedra_evolved_f99d899b58c0",
+    impact_handler = "spell_impact_changeling_winter_neutralize_morale_spell",
 }
 
 ccb.content.define_spell {
@@ -453,13 +453,13 @@ ccb.content.define_spell {
         "SPLIT_DAMAGE",
     },
     valid_targets = { "self" },
-    min_aoe = { handler = "w16b_sp_stat_xedra_evolved_f099d44782d1", fallback = 0 },
+    min_aoe = { handler = "spell_stat_changeling_winter_hail_attack_spell_min_aoe", fallback = 0 },
     max_aoe = 10,
-    base_energy_cost = { handler = "w16b_sp_stat_xedra_evolved_4f7b6b23b341", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_changeling_winter_hail_attack_spell_base_energy_cost", fallback = 0 },
     difficulty = 7,
     max_level = 1,
     base_casting_time = 250,
-    impact_handler = "w16b_sp_imp_xedra_evolved_12bbafd41685",
+    impact_handler = "spell_impact_changeling_winter_hail_attack_spell",
 }
 
 ccb.content.define_spell {
@@ -475,11 +475,11 @@ ccb.content.define_spell {
     teachable = false,
     flags = { "VERBAL", "NO_LEGS", "SOMATIC", "RANDOM_DURATION" },
     valid_targets = { "self" },
-    min_duration = { handler = "w16b_sp_stat_xedra_evolved_2b5021fba4ca", fallback = 0 },
-    max_duration = { handler = "w16b_sp_stat_xedra_evolved_78b232190434", fallback = 0 },
-    base_energy_cost = { handler = "w16b_sp_stat_xedra_evolved_f0a9a74c7ea5", fallback = 0 },
+    min_duration = { handler = "spell_stat_changeling_winter_pure_area_darkness_spell_min_duration", fallback = 0 },
+    max_duration = { handler = "spell_stat_changeling_winter_pure_area_darkness_spell_max_duration", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_changeling_winter_pure_area_darkness_spell_base_energy_cost", fallback = 0 },
     difficulty = 10,
     max_level = 1,
-    base_casting_time = { handler = "w16b_sp_stat_xedra_evolved_646f4ce2e741", fallback = 0 },
-    impact_handler = "w16b_sp_imp_xedra_evolved_8775d3ee611d",
+    base_casting_time = { handler = "spell_stat_changeling_winter_pure_area_darkness_spell_base_casting_time", fallback = 0 },
+    impact_handler = "spell_impact_changeling_winter_pure_area_darkness_spell",
 }

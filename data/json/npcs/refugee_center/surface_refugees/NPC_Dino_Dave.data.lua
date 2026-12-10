@@ -30,7 +30,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("You said something about a gift?"),
             next_topic = "TALK_DINODAVE_Gift_Given",
-            when = predicates.handler("dlg_p_dda_e94432d8e8ca"),
+            when = predicates.handler("dlg_cond_dinodave_1_dinodave_gift_given"),
             actions = { actions.set_actor_value("speaker", "dialogue_dave_u_cardboard_gift", "finished") },
         },
     },
@@ -101,7 +101,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("You know, this place is surprisingly nice, for a cardboard fortress."),
             next_topic = "TALK_DINODAVE_Cardboard",
             when = predicates.all({ predicates.negate(predicates.any_equal({ "finished", { scope = "speaker", key = "dialogue_dave_u_cardboard_gift" } })), predicates.negate(predicates.any_equal({ "in_progress", { scope = "speaker", key = "dialogue_dave_u_cardboard_gift" } })) }),
-            actions = { actions.set_actor_value("speaker", "dialogue_dave_u_cardboard_gift", "in_progress"), actions.handler("dlg_a_dda_0e3c1ae98309") },
+            actions = { actions.set_actor_value("speaker", "dialogue_dave_u_cardboard_gift", "in_progress"), actions.handler("dlg_act_dinodave_roof_dinodave_cardboard") },
         },
         {
             text = ccb.content.text("Always good to catch up, Dave.  Keep on being you."),
@@ -145,7 +145,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("[Take the gift.]"),
             next_topic = "TALK_DINODAVE_Gift_Bye",
-            actions = { actions.handler("dlg_a_dda_4db2f5d30388") },
+            actions = { actions.handler("dlg_act_dinodave_gift_given_dinodave_gift_bye") },
         },
     },
 }

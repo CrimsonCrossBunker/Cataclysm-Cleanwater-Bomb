@@ -75,7 +75,7 @@ ccb.content.define_spell {
     flags = { "SILENT", "NO_EXPLOSION_SFX", "NO_PROJECTILE", "NO_FAIL", "IGNORE_WALLS" },
     valid_targets = { "hostile" },
     min_aoe = 36,
-    impact_handler = "w16b_sp_imp_dda_8394d1c0f288",
+    impact_handler = "spell_impact_banish_monsters_around_mansion_center",
 }
 
 ccb.content.define_spell {
@@ -93,5 +93,5 @@ ccb.content.define_spell {
         "mon_civilian_zombiefighter",
     },
     min_aoe = 50,
-    impact_handler = "w16b_sp_imp_dda_df14c525adb8",
+    impact_handler = "spell_impact_banish_mansion_civilians_banish_self",
 }

@@ -67,10 +67,10 @@ ccb.content.define_spell {
     flags = { "VERBAL", "SOMATIC", "NO_LEGS" },
     valid_targets = { "self", "ally" },
     min_range = 1,
-    base_energy_cost = { handler = "w16b_sp_stat_xedra_evolved_9b3091019ecc", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_bloodthorne_druid_regain_blood_spell_base_energy_cost", fallback = 0 },
     base_casting_time = 150,
-    caster_when = "w16b_sp_cast_xedra_evolved_6248cea5f2ed",
-    impact_handler = "w16b_sp_imp_xedra_evolved_513fbe8b0162",
+    caster_when = "spell_cast_bloodthorne_druid_regain_blood_spell_condition_check_arvore",
+    impact_handler = "spell_impact_bloodthorne_druid_regain_blood_spell",
 }
 
 ccb.content.define_spell {
@@ -84,10 +84,10 @@ ccb.content.define_spell {
     message = "",
     flags = { "SILENT", "NO_HANDS" },
     valid_targets = { "self" },
-    base_energy_cost = { handler = "w16b_sp_stat_xedra_evolved_9fc2405b7014", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_bloodthorne_druid_stop_bleeding_spell_base_energy_cost", fallback = 0 },
     base_casting_time = 75,
-    caster_when = "w16b_sp_cast_xedra_evolved_955ba9dd7233",
-    impact_handler = "w16b_sp_imp_xedra_evolved_96452ec0f2ba",
+    caster_when = "spell_cast_bloodthorne_druid_stop_bleeding_spell_effect_body_part",
+    impact_handler = "spell_impact_bloodthorne_druid_stop_bleeding_spell",
     extra_spells = {
         {
             spell = "bloodthorne_druid_stop_bleeding_spell_thornlash",
@@ -108,11 +108,11 @@ ccb.content.define_spell {
     message = "You draw the vitality of nature into yourself and infuse it into your blood.",
     flags = { "VERBAL", "SOMATIC", "NO_LEGS" },
     valid_targets = { "self" },
-    min_duration = { handler = "w16b_sp_stat_xedra_evolved_5117735c547b", fallback = 0 },
-    max_duration = { handler = "w16b_sp_stat_xedra_evolved_7ceb733a4a7f", fallback = 0 },
-    base_energy_cost = { handler = "w16b_sp_stat_xedra_evolved_3474c281ff1d", fallback = 0 },
+    min_duration = { handler = "spell_stat_bloodthorne_druid_prevent_vampirism_spell_min_duration", fallback = 0 },
+    max_duration = { handler = "spell_stat_bloodthorne_druid_prevent_vampirism_spell_max_duration", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_bloodthorne_druid_prevent_vampirism_spell_base_energy_cost", fallback = 0 },
     base_casting_time = 150,
-    caster_when = "w16b_sp_cast_xedra_evolved_ba4614703a94",
+    caster_when = "spell_cast_bloodthorne_druid_prevent_vampirism_spell_condition_check",
 }
 
 -- NO_I18N
@@ -217,12 +217,12 @@ ccb.content.define_spell {
     message = "",
     flags = { "SOMATIC", "NO_LEGS" },
     valid_targets = { "self" },
-    min_aoe = { handler = "w16b_sp_stat_xedra_evolved_28d99919352b", fallback = 0 },
-    max_aoe = { handler = "w16b_sp_stat_xedra_evolved_28d99919352b", fallback = 0 },
-    base_energy_cost = { handler = "w16b_sp_stat_xedra_evolved_6a1442c28c6a", fallback = 0 },
+    min_aoe = { handler = "spell_stat_bloodthorne_druid_heal_from_spilled_blood_spell_min_aoe", fallback = 0 },
+    max_aoe = { handler = "spell_stat_bloodthorne_druid_heal_from_spilled_blood_spell_min_aoe", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_bloodthorne_druid_heal_from_spilled_blood_spell_base_energy", fallback = 0 },
     base_casting_time = 350,
-    caster_when = "w16b_sp_cast_xedra_evolved_f1848b59f389",
-    impact_handler = "w16b_sp_imp_xedra_evolved_7c99ee4319a9",
+    caster_when = "spell_cast_bloodthorne_druid_heal_from_spilled_blood_spell_json_flag",
+    impact_handler = "spell_impact_bloodthorne_druid_heal_from_spilled_blood_spell",
 }
 
 ccb.content.define_spell {
@@ -240,6 +240,6 @@ ccb.content.define_spell {
     max_range = 20,
     base_energy_cost = 800,
     base_casting_time = 250,
-    target_when = "w16b_sp_targ_xedra_evolved_74e2b320b559",
-    impact_handler = "w16b_sp_imp_xedra_evolved_94077641edaf",
+    target_when = "spell_target_bloodthorne_druid_create_thorn_prison_spell_json_flag",
+    impact_handler = "spell_impact_bloodthorne_druid_create_thorn_prison_spell",
 }

@@ -122,7 +122,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Thank you."),
             next_topic = "TALK_NONE",
-            actions = { actions.handler("dlg_a_dda_b1ea186390a0") },
+            actions = { actions.handler("dlg_act_npc_homeless_broker_stay_none") },
         },
     },
 }
@@ -155,17 +155,17 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("I think I'll buy 10 slices.  [$20]"),
             next_topic = "TALK_NONE",
-            actions = { actions.handler("dlg_a_dda_c65cf13e1f16") },
+            actions = { actions.handler("dlg_act_npc_homeless_broker_smokerack_meat_smoked_3") },
         },
         {
             text = ccb.content.text("You think 20 slices would be alright?  [$40]"),
             next_topic = "TALK_NONE",
-            actions = { actions.handler("dlg_a_dda_842cd0c2c186") },
+            actions = { actions.handler("dlg_act_npc_homeless_broker_smokerack_meat_smoked_2") },
         },
         {
             text = ccb.content.text("I'll take 50 slices of the stuff.  [$100]"),
             next_topic = "TALK_NONE",
-            actions = { actions.handler("dlg_a_dda_6cb0766f5089") },
+            actions = { actions.handler("dlg_act_npc_homeless_broker_smokerack_meat_smoked") },
         },
         {
             text = ccb.content.text("I'll keep that in mind."),

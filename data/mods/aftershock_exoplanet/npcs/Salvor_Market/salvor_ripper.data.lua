@@ -67,7 +67,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("[Approach the counter]"),
             when = predicates.negate(predicates.any_equal({ "yes", { scope = "interlocutor", key = "player_has_met" } })),
-            trial = { kind = "condition", when = predicates.handler("dlg_p_aftershock_exoplanet_a094262cd7c4") },
+            trial = { kind = "condition", when = predicates.handler("dlg_cond_salvor_ripper_trial") },
             success = { next_topic = "TALK_SALVOR_RIPPER_MAIN" },
             failure = { next_topic = "TALK_SALVOR_RIPPER_INTRO_UNSKILLED" },
         },
@@ -114,7 +114,7 @@ ccb.content.define_dialogue_topic {
     id = "TALK_SALVOR_RIPPER_BRIBE_SUCCESS",
     line = ccb.content.text("Alright, alright.  You can buy stuff here, but don't expect help when you get in over your head."),
     on_enter = {
-        { actions = { actions.handler("dlg_a_aftershock_exoplanet_e04f10f958b7") } },
+        { actions = { actions.handler("dlg_act_salvor_ripper_bribe_success_on_enter_skill_speech") } },
     },
     replies = {
         {
@@ -166,7 +166,7 @@ ccb.content.define_dialogue_topic {
     id = "TALK_SALVOR_RIPPER_MERCURIAL_IDENTS_SELL",
     line = ccb.content.text("Done."),
     on_enter = {
-        { actions = { actions.handler("dlg_a_aftershock_exoplanet_281bd652ca97") } },
+        { actions = { actions.handler("dlg_act_salvor_ripper_mercurial_idents_sell_on_enter") } },
     },
     replies = {
         {
@@ -181,7 +181,7 @@ ccb.content.define_dialogue_topic {
     id = "TALK_SALVOR_RIPPER_MERCURIAL_IDENTS_FAVOUR",
     line = ccb.content.text("For sure.  Just wait to see the things I'll cook up with these."),
     on_enter = {
-        { actions = { actions.handler("dlg_a_aftershock_exoplanet_c1d7af39b63a") } },
+        { actions = { actions.handler("dlg_act_salvor_ripper_mercurial_idents_favour_on_enter") } },
     },
     replies = {
         {

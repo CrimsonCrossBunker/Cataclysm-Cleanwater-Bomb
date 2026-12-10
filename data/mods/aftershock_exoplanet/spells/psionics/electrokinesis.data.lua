@@ -109,27 +109,27 @@ ccb.content.define_spell {
     flags = { "PSIONIC", "SILENT", "NO_HANDS", "NO_LEGS", "NO_EXPLOSION_SFX", "RANDOM_DURATION" },
     valid_targets = { "self" },
     min_duration = {
-        handler = "w16b_sp_stat_aftershock_exoplanet_3bc4670dab17",
+        handler = "spell_stat_afs_electrokinetic_see_electric_min_duration",
         fallback = 0,
     },
     max_duration = {
-        handler = "w16b_sp_stat_aftershock_exoplanet_0c54f04c794b",
+        handler = "spell_stat_afs_electrokinetic_see_electric_max_duration",
         fallback = 0,
     },
     base_energy_cost = {
-        handler = "w16b_sp_stat_aftershock_exoplanet_127b6da29cdb",
+        handler = "spell_stat_afs_electrokinetic_see_electric_base_energy_cost_effect",
         fallback = 0,
     },
     difficulty = 2,
     max_level = {
-        handler = "w16b_sp_stat_aftershock_exoplanet_47a6ac95789b",
+        handler = "spell_stat_shared_max_level",
         fallback = 0,
     },
     base_casting_time = {
-        handler = "w16b_sp_stat_aftershock_exoplanet_9ea528b5de57",
+        handler = "spell_stat_afs_electrokinetic_see_electric_base_casting_time_effect",
         fallback = 0,
     },
-    impact_handler = "w16b_sp_imp_aftershock_exoplanet_09a8abfd66f9",
+    impact_handler = "spell_impact_afs_electrokinetic_see_electric_afs_electrokin_see",
 }
 
 ccb.content.define_spell {
@@ -145,27 +145,27 @@ ccb.content.define_spell {
     flags = { "PSIONIC", "SILENT", "NO_HANDS", "NO_LEGS", "NO_EXPLOSION_SFX", "RANDOM_DURATION" },
     valid_targets = { "self" },
     min_duration = {
-        handler = "w16b_sp_stat_aftershock_exoplanet_480dee216b22",
+        handler = "spell_stat_afs_electrokinetic_hacking_interface_min_duration",
         fallback = 0,
     },
     max_duration = {
-        handler = "w16b_sp_stat_aftershock_exoplanet_25a035782a64",
+        handler = "spell_stat_afs_electrokinetic_hacking_interface_max_duration",
         fallback = 0,
     },
     base_energy_cost = {
-        handler = "w16b_sp_stat_aftershock_exoplanet_81660f15b2e0",
+        handler = "spell_stat_afs_electrokinetic_hacking_interface_base_energy_cost_effect",
         fallback = 0,
     },
     difficulty = 4,
     max_level = {
-        handler = "w16b_sp_stat_aftershock_exoplanet_47a6ac95789b",
+        handler = "spell_stat_shared_max_level",
         fallback = 0,
     },
     base_casting_time = {
-        handler = "w16b_sp_stat_aftershock_exoplanet_8da9ef32c2db",
+        handler = "spell_stat_afs_electrokinetic_hacking_interface_base_casting_time",
         fallback = 0,
     },
-    impact_handler = "w16b_sp_imp_aftershock_exoplanet_83199e6519e6",
+    impact_handler = "spell_impact_afs_electrokinetic_hacking_interface_afs_electrokin",
 }
 
 ccb.content.define_spell {
@@ -184,17 +184,17 @@ ccb.content.define_spell {
     min_duration = 120000,
     max_duration = 360000,
     base_energy_cost = {
-        handler = "w16b_sp_stat_aftershock_exoplanet_f66cfc987f66",
+        handler = "spell_stat_afs_electrokinetic_personal_battery_base_energy_cost_effect",
         fallback = 0,
     },
     difficulty = 5,
     max_level = {
-        handler = "w16b_sp_stat_aftershock_exoplanet_47a6ac95789b",
+        handler = "spell_stat_shared_max_level",
         fallback = 0,
     },
     base_casting_time = {
-        handler = "w16b_sp_stat_aftershock_exoplanet_859fd6ff849d",
+        handler = "spell_stat_afs_electrokinetic_personal_battery_base_casting_time_effect",
         fallback = 0,
     },
-    impact_handler = "w16b_sp_imp_aftershock_exoplanet_a508242b35de",
+    impact_handler = "spell_impact_afs_electrokinetic_personal_battery_afs_electrokin",
 }

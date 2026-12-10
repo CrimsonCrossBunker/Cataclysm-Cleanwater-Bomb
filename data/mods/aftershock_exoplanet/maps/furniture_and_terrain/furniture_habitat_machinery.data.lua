@@ -258,5 +258,5 @@ ccb.content.define_furniture {
             },
         },
     },
-    examine_handler = "w16b_tile_ex_aftershock_exoplanet_48d2ac0397b2",
+    examine_handler = "tile_examine_f_cryo_storage_l_unlock_afs_cryo_storage_unit",
 }

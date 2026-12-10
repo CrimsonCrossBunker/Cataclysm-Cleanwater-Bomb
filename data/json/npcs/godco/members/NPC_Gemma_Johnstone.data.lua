@@ -13,7 +13,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("What's your story?"),
             next_topic = "TALK_GODCO_Gemma_Story",
-            when = predicates.handler("dlg_p_dda_f98058ef3692"),
+            when = predicates.handler("dlg_cond_godco_no_2"),
         },
         {
             text = ccb.content.text("How are things here?"),
@@ -31,7 +31,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("I want to join the community."),
             next_topic = "TALK_GODCO_Gemma_Join",
-            when = predicates.handler("dlg_p_dda_b0d2ab06f9d5"),
+            when = predicates.handler("dlg_cond_godco_gemma_firstmeet_godco_gemma_join"),
         },
     },
 }
@@ -42,7 +42,7 @@ ccb.content.define_dialogue_topic {
         when = predicates.any_equal({ "yes", { scope = "speaker", key = "dialogue_godco_godco_notalk_to_u" } }),
         yes = ccb.content.gendered_line("The Lord isn't with you, and that's obvious.  Get out of my sight, sinner.", { "speaker" }),
         no = {
-            when = predicates.handler("dlg_p_dda_3ae720d7aecb"),
+            when = predicates.handler("dlg_cond_godco_no"),
             yes = ccb.content.text("I'm rather busy at the moment, I don't have the time to talk right now."),
             no = {
                 when = predicates.any_equal({ "yes", { scope = "interlocutor", key = "general_meeting_u_met_godco_gemma" } }),
@@ -79,17 +79,17 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Hi, Gemma.  How're you doing?"),
             next_topic = "TALK_GODCO_Gemma_Mood",
-            when = predicates.handler("dlg_p_dda_812ec78644bd"),
+            when = predicates.handler("dlg_cond_godco_gemma_1_godco_gemma_mood"),
         },
         {
             text = ccb.content.text("Hello, Gemma.  <end_talking_leave>"),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_b39f59d33e4f"),
+            when = predicates.handler("dlg_cond_godco_3"),
         },
         {
             text = ccb.content.text("Are you sure?  I've got all the time in the world."),
             next_topic = "TALK_GODCO_Gemma_Angry",
-            when = predicates.handler("dlg_p_dda_b25b2ee6efa9"),
+            when = predicates.handler("dlg_cond_godco_gemma_1_godco_gemma_angry"),
         },
         {
             text = ccb.content.text("What's the harsh reception about?"),
@@ -158,7 +158,7 @@ ccb.content.define_dialogue_topic {
     id = "TALK_GODCO_Gemma_Joinee",
     line = ccb.content.text("You are most welcome here.  In the good old days we would've held a ceremony for you.  Oh well, times have changed.  Accept this blanket, you may choose either bed by the window.  If you're hungry, you can go see Simon for a meal, up to one per day."),
     on_enter = {
-        { actions = { actions.handler("dlg_a_dda_a026e5b0762a"), actions.set_actor_value("speaker", "general_meeting_godco_joinee", "yes") } },
+        { actions = { actions.handler("dlg_act_godco_on_enter_godco_theresa_knit_done"), actions.set_actor_value("speaker", "general_meeting_godco_joinee", "yes") } },
     },
     replies = {
         {

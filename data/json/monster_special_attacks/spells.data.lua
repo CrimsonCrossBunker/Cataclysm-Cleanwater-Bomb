@@ -698,7 +698,7 @@ ccb.content.define_spell {
     max_range = 1,
     max_level = 1,
     base_casting_time = 75,
-    impact_handler = "w16b_sp_imp_dda_ba42177bae6f",
+    impact_handler = "spell_impact_base_portal",
     extra_spells = {
         { spell = "portal_hurt_self", self = true },
     },
@@ -945,7 +945,7 @@ ccb.content.define_spell {
     max_range = 15,
     max_level = 1,
     base_casting_time = 75,
-    impact_handler = "w16b_sp_imp_dda_524665f3baae",
+    impact_handler = "spell_impact_mon_xedra_officer_banish_haunting_queue_stop",
 }
 
 ccb.content.define_spell {
@@ -959,7 +959,7 @@ ccb.content.define_spell {
     max_range = 15,
     max_level = 1,
     base_casting_time = 75,
-    impact_handler = "w16b_sp_imp_dda_321a1ae0df67",
+    impact_handler = "spell_impact_mon_tainted_shadow_revive_portal_storm_shadow_respawn",
 }
 
 -- NO_I18N
@@ -1048,7 +1048,7 @@ ccb.content.define_spell {
     valid_targets = { "hostile" },
     min_range = 10,
     max_range = 10,
-    impact_handler = "w16b_sp_imp_dda_ea5c7fd5f297",
+    impact_handler = "spell_impact_fear_paralyze",
 }
 
 ccb.content.define_spell {
@@ -1061,7 +1061,7 @@ ccb.content.define_spell {
     valid_targets = { "hostile" },
     min_range = 150,
     max_range = 150,
-    impact_handler = "w16b_sp_imp_dda_b17489876567",
+    impact_handler = "spell_impact_stare",
 }
 
 ccb.content.define_spell {
@@ -1074,7 +1074,7 @@ ccb.content.define_spell {
     min_aoe = 1,
     max_aoe = 1,
     base_casting_time = 200,
-    impact_handler = "w16b_sp_imp_dda_5cc4b498ce51",
+    impact_handler = "spell_impact_blank_body_avatar_copy",
 }
 
 ccb.content.define_spell {
@@ -1089,7 +1089,7 @@ ccb.content.define_spell {
     min_aoe = 1,
     max_aoe = 1,
     base_casting_time = 200,
-    impact_handler = "w16b_sp_imp_dda_db98276fff7d",
+    impact_handler = "spell_impact_veiled_butterfly_irradiate",
 }
 
 ccb.content.define_spell {
@@ -1101,7 +1101,7 @@ ccb.content.define_spell {
     valid_targets = { "hostile" },
     min_range = 10,
     max_range = 10,
-    impact_handler = "w16b_sp_imp_dda_26c4e01c0faf",
+    impact_handler = "spell_impact_mon_zombie_summoner_summon_hordes_spell",
 }
 
 -- NO_I18N
@@ -1148,7 +1148,7 @@ ccb.content.define_spell {
     min_range = 1,
     min_aoe = 3,
     base_casting_time = 10,
-    impact_handler = "w16b_sp_imp_dda_a6367bbee809",
+    impact_handler = "spell_impact_cellar_spider_leg_detach",
     extra_spells = {
         { spell = "frog_mother_hurt_self", self = true },
         { spell = "frog_mother_hurt_self", self = true },

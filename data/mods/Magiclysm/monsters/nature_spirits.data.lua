@@ -302,7 +302,7 @@ ccb.content.define_monster {
             cooldown = 35,
             spell = { id = "druid_veggrasp_monster", min_level = 10 },
             casting_message = "%1$s rears and roots burst from the ground!",
-            when = "w16b_mon_when_magiclysm_44bc423eb3b5",
+            when = "mon_when_keeper_of_the_glades_attacks_keeper_of_the_glades_veggrasp",
         },
         {
             kind = "spell",
@@ -310,7 +310,7 @@ ccb.content.define_monster {
             cooldown = 50,
             spell = { id = "natural_spirit_zombie_decay", min_level = 10 },
             casting_message = "%1$s's viridian eyes blaze as it stares at the unnatural creatures nearby!",
-            when = "w16b_mon_when_magiclysm_eb41e6451236",
+            when = "mon_when_keeper_of_the_glades_attacks_keeper_of_the_glades_zombie_rot",
         },
         {
             kind = "spell",
@@ -318,7 +318,7 @@ ccb.content.define_monster {
             cooldown = 50,
             spell = { id = "banishment_greater", min_level = 30 },
             casting_message = "%1$s's viridian eyes blaze and grasping roots drag the unnatural creature down beneath the soil!",
-            when = "w16b_mon_when_magiclysm_4820b435a624",
+            when = "mon_when_keeper_of_the_glades_attacks_keeper_of_the_glades_banish",
         },
     },
     death = {

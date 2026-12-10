@@ -25,5 +25,5 @@ ccb.content.define_spell {
     base_energy_cost = 0,
     max_level = 1,
     base_casting_time = 0,
-    impact_handler = "w16b_sp_imp_aftershock_exoplanet_c9857e9c31c8",
+    impact_handler = "spell_impact_afs_classless_toggleable_concentration_end_afs_end_psi",
 }

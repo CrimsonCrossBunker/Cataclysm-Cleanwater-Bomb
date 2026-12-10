@@ -601,7 +601,7 @@ ccb.runtime.handler("inline_value_inline_ench_pooka_speed_bonuses_0_value_0_add"
 end)
 
 ccb.runtime.handler("inline_active_inline_ench_pooka_speed_bonuses_0", function(ctx)
-    return (not ((ctx.character_inputs.armed and not ctx.character_inputs.wielded_flags.NO_UNWIELD)) and
+    return (not (ctx.character_inputs.armed and not ctx.character_inputs.wielded_flags.NO_UNWIELD) and
         not (ctx.character_inputs.worn_flags["STURDY"]) and
         (ctx.character_inputs.traits["ANTLERS"] or
         ctx.character_inputs.traits["HORNS_CURLED"] or
@@ -614,12 +614,12 @@ ccb.runtime.handler("inline_active_inline_ench_pooka_speed_bonuses_0", function(
         ctx.character_inputs.traits["CHITIN2"] or
         ctx.character_inputs.traits["TAIL_FLUFFY"] or
         ctx.character_inputs.traits["TAIL_LONG"]) and
-        not ((ctx.character_inputs.traits["VAMPIRE_BAT_FORM_TRAITS"] or
+        not (ctx.character_inputs.traits["VAMPIRE_BAT_FORM_TRAITS"] or
         ctx.character_inputs.traits["TURN_INTO_RAVEN_TRAITS"] or
         ctx.character_inputs.traits["TURN_INTO_BEAR_TRAITS"] or
         ctx.character_inputs.traits["TURN_INTO_DEER_TRAITS"] or
         ctx.character_inputs.traits["VAMPIRE_WOLF_FORM_TRAITS"] or
-        ctx.character_inputs.traits["TURN_INTO_COUGAR_TRAITS"])))
+        ctx.character_inputs.traits["TURN_INTO_COUGAR_TRAITS"]))
 end)
 
 content.add(content.Enchantment {

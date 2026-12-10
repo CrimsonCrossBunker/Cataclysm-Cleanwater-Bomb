@@ -748,5 +748,5 @@ ccb.content.define_spell {
     max_range = 5,
     difficulty = 0,
     base_casting_time = 5,
-    impact_handler = "w16b_sp_imp_xedra_evolved_47a46d654d4d",
+    impact_handler = "spell_impact_dream_drainer_maker_summon_dream_drainer",
 }

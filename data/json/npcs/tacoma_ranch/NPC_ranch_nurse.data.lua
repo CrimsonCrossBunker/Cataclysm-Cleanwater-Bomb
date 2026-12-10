@@ -81,13 +81,13 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("[40 merch, 15m] I need you to patch me up."),
             next_topic = "TALK_RANCH_NURSE_AID_DONE",
             when = predicates.has_inventory("speaker", "FMCNote", 40),
-            actions = { actions.handler("dlg_a_dda_fa123fbbeb4e"), "lesser_give_aid" },
+            actions = { actions.handler("dlg_act_ranch_nurse_aid_ranch_nurse_aid_done_2"), "lesser_give_aid" },
         },
         {
             text = ccb.content.text("[100 merch, 30m] I need you to patch my friends up."),
             next_topic = "TALK_RANCH_NURSE_AID_DONE",
             when = predicates.has_inventory("speaker", "FMCNote", 100),
-            actions = { actions.handler("dlg_a_dda_3c7b9f950bdf"), "lesser_give_all_aid" },
+            actions = { actions.handler("dlg_act_ranch_nurse_aid_ranch_nurse_aid_done"), "lesser_give_all_aid" },
         },
         {
             text = ccb.content.text("I should be fine."),

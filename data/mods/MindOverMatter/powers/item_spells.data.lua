@@ -63,7 +63,7 @@ ccb.content.define_spell {
     targeted_species = { "NETHER", "NETHER_EMANATION", "NETHER_BURROWING" },
     min_aoe = 15,
     max_aoe = 25,
-    impact_handler = "w16b_sp_imp_mindovermatter_490a29d2fa22",
+    impact_handler = "spell_impact_mom_abjuration_stone_effects_mom_abjuration_stone_spell",
     extra_spells = {
         {
             spell = "mom_abjuration_stone_effects_psi_disruption",

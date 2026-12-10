@@ -8,7 +8,7 @@ H._jm_wave_spawn_number = function(ctx)
     return math.max(1, (H.global_var_num("wave_number") * H.global_var_num("diffulty_modifier")))
 end
 
-require("eoc_handlers_01")(E, H)
+require("eoc_defense_waves")(E, H)
 
 -- Generic EOC runtime handlers for cross-mod & scheduled calls
 for eid, fn in pairs(E.run) do
@@ -54,7 +54,7 @@ end)
 ccb.runtime.handler("eoc_int:DEFENSE_MODE_RANDOM_EVENT", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor((function() local a, b = math.floor(172800), math.floor(345600); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)())
+    local t = H.rand_int(172800, 345600)
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -67,7 +67,7 @@ ccb.runtime.handler("eoc_glob:defense_mode_caravan_spawn", function(_)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(services.characters.avatar(), nil, {})
     H.run_eoc("defense_mode_caravan_spawn", ctx)
-    local t = math.max(1, math.floor((function() local a, b = math.floor(172800), math.floor(345600); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)()))
+    local t = math.max(1, H.rand_int(172800, 345600))
     ccb.tasks.after(t, "eoc_glob:defense_mode_caravan_spawn", {})
 end)
 ccb.runtime.handler("eoc_glob:DEFENSE_MODE_FORTRESS_TRAP", function(_)
@@ -76,7 +76,7 @@ ccb.runtime.handler("eoc_glob:DEFENSE_MODE_FORTRESS_TRAP", function(_)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(services.characters.avatar(), nil, {})
     H.run_eoc("DEFENSE_MODE_FORTRESS_TRAP", ctx)
-    local t = math.max(1, math.floor(100))
+    local t = math.max(1, 100)
     ccb.tasks.after(t, "eoc_glob:DEFENSE_MODE_FORTRESS_TRAP", {})
 end)
 ccb.runtime.handler("eoc_glob:DEFENSE_MODE_WAVE_CONTROL", function(_)
@@ -85,7 +85,7 @@ ccb.runtime.handler("eoc_glob:DEFENSE_MODE_WAVE_CONTROL", function(_)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(services.characters.avatar(), nil, {})
     H.run_eoc("DEFENSE_MODE_WAVE_CONTROL", ctx)
-    local t = math.max(1, math.floor((function() local a, b = math.floor(43200), math.floor(86400); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)()))
+    local t = math.max(1, H.rand_int(43200, 86400))
     ccb.tasks.after(t, "eoc_glob:DEFENSE_MODE_WAVE_CONTROL", {})
 end)
 ccb.runtime.handler("eoc_glob:_init_all", function(_)

@@ -89,7 +89,7 @@ ccb.content.define_dialogue_topic {
     line = {
         choices = {
             {
-            when = predicates.handler("dlg_p_xedra_evolved_0a508fa5baff"),
+            when = predicates.handler("dlg_cond_hunter_choices_vampire_hunters_owed_help"),
             yes = ccb.content.text("I have plenty of leather and bone to sell but nothing edible to spare.  We must maintain our food stockpile for when it will be scarce."),
             no = ccb.content.text("I have plenty of leather and bone to sell and I can give you some jerky if you want."),
         },
@@ -104,8 +104,8 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("I'd take some jerky."),
             next_topic = "TALK_HUNTER_MUNDANE_GIVE_JERKY",
-            when = predicates.handler("dlg_p_xedra_evolved_fa2c90835cf0"),
-            actions = { actions.handler("dlg_a_xedra_evolved_d4fff8570f2a") },
+            when = predicates.handler("dlg_cond_hunter_mundane_vampire_hunters_owed_help"),
+            actions = { actions.handler("dlg_act_hunter_mundane_vampire_hunters_owed_help") },
         },
         {
             text = ccb.content.text("Let's talk about something else."),
@@ -123,7 +123,7 @@ ccb.content.define_dialogue_topic {
     line = {
         choices = {
             {
-            when = predicates.handler("dlg_p_xedra_evolved_0a508fa5baff"),
+            when = predicates.handler("dlg_cond_hunter_choices_vampire_hunters_owed_help"),
             yes = ccb.content.text("You helped us, so I'll give you a good discount for your training."),
             no = ccb.content.text("If you want that, you'll have to pay for it.  I won't stop gathering food just to train a stranger."),
         },
@@ -133,13 +133,13 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("I can pay."),
             next_topic = "TALK_TRAIN",
-            when = predicates.handler("dlg_p_xedra_evolved_5c3b94c5290a"),
+            when = predicates.handler("dlg_cond_hunter_mundane_train_vampire_hunters_owed_help"),
         },
         {
             text = ccb.content.text("Thanks!  Let's start the training."),
             next_topic = "TALK_TRAIN",
-            when = predicates.handler("dlg_p_xedra_evolved_fa2c90835cf0"),
-            actions = { actions.handler("dlg_a_xedra_evolved_26f5e04b6fdb") },
+            when = predicates.handler("dlg_cond_hunter_mundane_vampire_hunters_owed_help"),
+            actions = { actions.handler("dlg_act_hunter_mundane_train_vampire_hunters_owed_help") },
         },
         {
             text = ccb.content.text("Let's talk about something else."),
@@ -163,8 +163,8 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("I'd take more jerky."),
             next_topic = "TALK_HUNTER_MUNDANE_GIVE_JERKY",
-            when = predicates.handler("dlg_p_xedra_evolved_fa2c90835cf0"),
-            actions = { actions.handler("dlg_a_xedra_evolved_d4fff8570f2a") },
+            when = predicates.handler("dlg_cond_hunter_mundane_vampire_hunters_owed_help"),
+            actions = { actions.handler("dlg_act_hunter_mundane_vampire_hunters_owed_help") },
         },
         {
             text = ccb.content.text("Let's trade."),

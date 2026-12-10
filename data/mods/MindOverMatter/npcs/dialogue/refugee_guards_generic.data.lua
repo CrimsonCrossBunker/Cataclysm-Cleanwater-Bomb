@@ -7,17 +7,17 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("[Premonition] *Check for anything amiss*"),
             next_topic = "TALK_GUARD_GENERIC_REFUGEE_danger_sense",
-            when = predicates.handler("dlg_p_mindovermatter_222d75bf80b0"),
+            when = predicates.handler("dlg_cond_shared_6"),
         },
         {
             text = ccb.content.text("[Sense Hostility] *Determine if <npc_name> is a threat*"),
             next_topic = "TALK_GUARD_GENERIC_REFUGEE_sense_hostility",
-            when = predicates.handler("dlg_p_mindovermatter_5b3ce0810487"),
+            when = predicates.handler("dlg_cond_shared_7"),
         },
         {
             text = ccb.content.text("[Telepathy] *Read <npc_name>'s mind*"),
             next_topic = "TALK_GUARD_GENERIC_REFUGEE_scan",
-            when = predicates.handler("dlg_p_mindovermatter_8333d7767a16"),
+            when = predicates.handler("dlg_cond_shared_8"),
         },
     },
 }
@@ -53,12 +53,12 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("[Premonition] *Determine if <npc_name> is a threat*"),
             next_topic = "TALK_EVAC_GUARD1_danger_sense",
-            when = predicates.handler("dlg_p_mindovermatter_222d75bf80b0"),
+            when = predicates.handler("dlg_cond_shared_6"),
         },
         {
             text = ccb.content.text("[Telepathy] *Read <npc_name>'s mind*"),
             next_topic = "TALK_EVAC_GUARD1_scan",
-            when = predicates.handler("dlg_p_mindovermatter_8333d7767a16"),
+            when = predicates.handler("dlg_cond_shared_8"),
         },
     },
 }
@@ -85,7 +85,7 @@ ccb.content.define_dialogue_topic {
                 },
             } },
             {
-            when = predicates.handler("dlg_p_mindovermatter_81c9b49d3f15"),
+            when = predicates.handler("dlg_cond_evac_guard1_scan_choices"),
             yes = {
                 choices = {
                     { when = predicates.actor_state("speaker", "male"), yes = {
@@ -129,12 +129,12 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("[Premonition] *Determine if <npc_name> is a threat*"),
             next_topic = "TALK_EVAC_GUARD2_danger_sense",
-            when = predicates.handler("dlg_p_mindovermatter_222d75bf80b0"),
+            when = predicates.handler("dlg_cond_shared_6"),
         },
         {
             text = ccb.content.text("[Telepathy] *Read <npc_name>'s mind*"),
             next_topic = "TALK_EVAC_GUARD2_scan",
-            when = predicates.handler("dlg_p_mindovermatter_8333d7767a16"),
+            when = predicates.handler("dlg_cond_shared_8"),
         },
     },
 }

@@ -81,7 +81,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("[Take Marloss berry.] Thank you."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("dlg_a_dda_ccc2d6c9a534"), actions.add_effect("speaker", "u_given_berry", { turns = 43200 }) },
+            actions = { actions.handler("dlg_act_marloss_voice_offer_berry"), actions.add_effect("speaker", "u_given_berry", { turns = 43200 }) },
         },
         {
             text = ccb.content.text("I have changed my mind, thank you."),

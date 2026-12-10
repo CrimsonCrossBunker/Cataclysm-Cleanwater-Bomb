@@ -1940,6 +1940,6 @@ ccb.content.define_martial_art {
     },
 }
 
-ccb.content.set_martial_art_handler("style_debug", "kill", "w16b_ma_kill_dda_aed99c898b9c")
+ccb.content.set_martial_art_handler("style_debug", "kill", "ma_kill_debug_biolum3_activated")
 
-ccb.content.set_martial_art_handler("style_debug", "gethit", "w16b_ma_gethit_dda_09fdc7e52b5c")
+ccb.content.set_martial_art_handler("style_debug", "gethit", "ma_gethit_debug_ma_debug_gethit")

@@ -735,7 +735,7 @@ ccb.content.define_spell {
     flags = { "NO_LEGS", "SILENT", "NO_PROJECTILE", "SPLIT_DAMAGE" },
     valid_targets = { "hostile", "ally", "ground" },
     min_range = 3,
-    impact_handler = "w16b_sp_imp_magiclysm_a462961d419e",
+    impact_handler = "spell_impact_will_o_wisp_draining_spell_magiclysm_will_o_the_wisp",
 }
 
 ccb.content.define_spell {
@@ -748,7 +748,7 @@ ccb.content.define_spell {
     valid_targets = { "ally", "hostile", "self" },
     min_aoe = 5,
     max_aoe = 5,
-    impact_handler = "w16b_sp_imp_magiclysm_5332ae20b626",
+    impact_handler = "spell_impact_rust_monster_detect_metal_spell",
 }
 
 ccb.content.define_spell {
@@ -764,7 +764,7 @@ ccb.content.define_spell {
     max_range = 10,
     difficulty = 8,
     max_level = 30,
-    impact_handler = "w16b_sp_imp_magiclysm_c7c41b231122",
+    impact_handler = "spell_impact_rust_monster_increase_aggression",
 }
 
 ccb.content.define_spell {
@@ -778,7 +778,7 @@ ccb.content.define_spell {
     min_range = 15,
     max_range = 15,
     max_level = 20,
-    impact_handler = "w16b_sp_imp_magiclysm_df42cb6e6d49",
+    impact_handler = "spell_impact_catoblepas_gaze_spell",
 }
 
 ccb.content.define_spell {
@@ -791,5 +791,5 @@ ccb.content.define_spell {
     min_range = 60,
     max_range = 60,
     max_level = 1,
-    impact_handler = "w16b_sp_imp_magiclysm_256d41a1eb72",
+    impact_handler = "spell_impact_feral_dabble_spell_selector_spell_feral_dabble_spells",
 }

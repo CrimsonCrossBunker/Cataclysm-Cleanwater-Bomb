@@ -81,7 +81,7 @@ local services = ccb.services
 local E = require("eoc_runtime")
 local H = E.H
 
-ccb.runtime.handler("w16b_addict_dda_4f582819d2e9", function(payload)
+ccb.runtime.handler("addict_caffeine_addiction", function(payload)
     local ctx = E.H.ctx_new(payload and payload.character or nil, nil, {})
     return E.H.run_eoc("EOC_CAFFEINE_ADDICTION", ctx) == true
 end, 1)
@@ -95,11 +95,11 @@ do
         satisfying_effects = { "caffeine_eff" },
         craving_morale = "morale_craving_caffeine",
     }
-    definition:tick_policy("w16b_addict_dda_4f582819d2e9")
+    definition:tick_policy("addict_caffeine_addiction")
     content.add(definition)
 end
 
-ccb.runtime.handler("w16b_addict_dda_f3636d05013c", function(payload)
+ccb.runtime.handler("addict_sleep_addiction", function(payload)
     local ctx = E.H.ctx_new(payload and payload.character or nil, nil, {})
     return E.H.run_eoc("EOC_SLEEP_ADDICTION", ctx) == true
 end, 1)
@@ -112,11 +112,11 @@ do
         sated_turns = 21600,
         satisfying_effects = { "took_antihistamine", "took_xanax", "valium" },
     }
-    definition:tick_policy("w16b_addict_dda_f3636d05013c")
+    definition:tick_policy("addict_sleep_addiction")
     content.add(definition)
 end
 
-ccb.runtime.handler("w16b_addict_dda_b0c29d9e8f66", function(payload)
+ccb.runtime.handler("addict_marloss_r_addiction", function(payload)
     local ctx = E.H.ctx_new(payload and payload.character or nil, nil, {})
     return E.H.run_eoc("EOC_MARLOSS_R_ADDICTION", ctx) == true
 end, 1)
@@ -129,11 +129,11 @@ do
         sated_turns = 28800,
         craving_morale = "morale_craving_marloss",
     }
-    definition:tick_policy("w16b_addict_dda_b0c29d9e8f66")
+    definition:tick_policy("addict_marloss_r_addiction")
     content.add(definition)
 end
 
-ccb.runtime.handler("w16b_addict_dda_e3b1241b12e7", function(payload)
+ccb.runtime.handler("addict_marloss_b_addiction", function(payload)
     local ctx = E.H.ctx_new(payload and payload.character or nil, nil, {})
     return E.H.run_eoc("EOC_MARLOSS_B_ADDICTION", ctx) == true
 end, 1)
@@ -146,11 +146,11 @@ do
         sated_turns = 28800,
         craving_morale = "morale_craving_marloss",
     }
-    definition:tick_policy("w16b_addict_dda_e3b1241b12e7")
+    definition:tick_policy("addict_marloss_b_addiction")
     content.add(definition)
 end
 
-ccb.runtime.handler("w16b_addict_dda_bcfa2171cdc0", function(payload)
+ccb.runtime.handler("addict_marloss_y_addiction", function(payload)
     local ctx = E.H.ctx_new(payload and payload.character or nil, nil, {})
     return E.H.run_eoc("EOC_MARLOSS_Y_ADDICTION", ctx) == true
 end, 1)
@@ -163,7 +163,7 @@ do
         sated_turns = 28800,
         craving_morale = "morale_craving_marloss",
     }
-    definition:tick_policy("w16b_addict_dda_bcfa2171cdc0")
+    definition:tick_policy("addict_marloss_y_addiction")
     content.add(definition)
 end
 -- WAVE16B_END

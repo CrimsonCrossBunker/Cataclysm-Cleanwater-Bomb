@@ -10,79 +10,79 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("I'm back from the convoy.  [Hand over the hard case.]"),
             next_topic = "MISSION_ROBOFAC_INTERCOM_2_COMPLETE",
             when = predicates.all({ predicates.has_mission("MISSION_ROBOFAC_INTERCOM_2"), predicates.has_item("speaker", "robofac_hardcase") }),
-            actions = { actions.handler("dlg_a_dda_97a98b37e4a2"), actions.finish_mission("MISSION_ROBOFAC_INTERCOM_2", { success = true }) },
+            actions = { actions.handler("dlg_act_robofac_intercom_contracts_mission_robofac_intercom_2_complete"), actions.finish_mission("MISSION_ROBOFAC_INTERCOM_2", { success = true }) },
         },
         {
             text = ccb.content.text("I'm back from LIXA.  [Hand over the data.]"),
             next_topic = "MISSION_ROBOFAC_INTERCOM_LIXA_SM_1_COMPLETE",
             when = predicates.all({ predicates.has_mission("MISSION_ROBOFAC_INTERCOM_LIXA_SM_1"), predicates.has_item("speaker", "lixa_data") }),
-            actions = { actions.handler("dlg_a_dda_e60854e28f18"), actions.finish_mission("MISSION_ROBOFAC_INTERCOM_LIXA_SM_1", { success = true }) },
+            actions = { actions.handler("dlg_act_robofac_intercom_contracts_mission_robofac_intercom_lixa_sm_1"), actions.finish_mission("MISSION_ROBOFAC_INTERCOM_LIXA_SM_1", { success = true }) },
         },
         {
             text = ccb.content.text("I found it.  I found your template.  [Hand over the silicon photonics template.]"),
             next_topic = "MISSION_ROBOFAC_INTERCOM_3_COMPLETE",
             when = predicates.all({ predicates.has_mission("MISSION_ROBOFAC_INTERCOM_3"), predicates.has_item("speaker", "template_photonics") }),
-            actions = { actions.handler("dlg_a_dda_1d69328e3153"), actions.finish_mission("MISSION_ROBOFAC_INTERCOM_3", { success = true }) },
+            actions = { actions.handler("dlg_act_robofac_intercom_contracts_mission_robofac_intercom_3_complete"), actions.finish_mission("MISSION_ROBOFAC_INTERCOM_3", { success = true }) },
         },
         {
             text = ccb.content.text("The weapon worked!  [Hand over the inactive trifacet.]"),
             next_topic = "MISSION_ROBOFAC_INTERCOM_ROBOT_SM_1_COMPLETE",
-            when = predicates.handler("dlg_p_dda_ca5cbcdbc6ec"),
-            actions = { actions.handler("dlg_a_dda_57fc2fc62bb9"), actions.finish_mission("MISSION_ROBOFAC_INTERCOM_ROBOT_SM_1", { success = true }) },
+            when = predicates.handler("dlg_cond_robofac_intercom_contracts_robofac_intercom_robot_sm_1"),
+            actions = { actions.handler("dlg_act_robofac_intercom_contracts_mission_robofac_intercom_robot_sm_1"), actions.finish_mission("MISSION_ROBOFAC_INTERCOM_ROBOT_SM_1", { success = true }) },
         },
         {
             text = ccb.content.text("I found the robot, but…  [Hand over the trifacet remains.]"),
             next_topic = "MISSION_ROBOFAC_INTERCOM_ROBOT_SM_1_FAILED",
             when = predicates.all({ predicates.has_mission("MISSION_ROBOFAC_INTERCOM_ROBOT_SM_1"), predicates.has_item("speaker", "broken_yrax_trifacet") }),
-            actions = { actions.handler("dlg_a_dda_a773511d99e2"), actions.finish_mission("MISSION_ROBOFAC_INTERCOM_ROBOT_SM_1", { success = false }) },
+            actions = { actions.handler("dlg_act_robofac_intercom_contracts_mission_robofac_intercom_robot_sm_1_2"), actions.finish_mission("MISSION_ROBOFAC_INTERCOM_ROBOT_SM_1", { success = false }) },
         },
         {
             text = ccb.content.text("I have that portal storm recording for you.  [Hand over the datasheet.]"),
             next_topic = "MISSION_ROBOFAC_INTERCOM_MWS_1_COMPLETE",
             when = predicates.all({ predicates.has_mission("MISSION_ROBOFAC_INTERCOM_MWS_1"), predicates.has_item("speaker", "mws_portal_storm_weather_data") }),
-            actions = { actions.handler("dlg_a_dda_47c31d449f38"), actions.finish_mission("MISSION_ROBOFAC_INTERCOM_MWS_1", { success = true }) },
+            actions = { actions.handler("dlg_act_robofac_intercom_contracts_mission_robofac_intercom_mws_1"), actions.finish_mission("MISSION_ROBOFAC_INTERCOM_MWS_1", { success = true }) },
         },
         {
             text = ccb.content.text("I've returned with the mobile weather station.  [Hand over the HEW unit.]"),
             next_topic = "MISSION_ROBOFAC_INTERCOM_MWS_2_COMPLETE",
             when = predicates.all({ predicates.has_mission("MISSION_ROBOFAC_INTERCOM_MWS_2"), predicates.has_item("speaker", "xedra_mobile_weather_station") }),
-            actions = { actions.handler("dlg_a_dda_fcd2e40a4a2f"), actions.finish_mission("MISSION_ROBOFAC_INTERCOM_MWS_2", { success = true }) },
+            actions = { actions.handler("dlg_act_robofac_intercom_contracts_mission_robofac_intercom_mws_2"), actions.finish_mission("MISSION_ROBOFAC_INTERCOM_MWS_2", { success = true }) },
         },
         {
             text = ccb.content.text("I've returned with a recording from the HEW station.  [Hand over the HEW datasheet.]"),
             next_topic = "MISSION_ROBOFAC_INTERCOM_MWS_3_COMPLETE",
             when = predicates.all({ predicates.has_mission("MISSION_ROBOFAC_INTERCOM_MWS_3"), predicates.has_item("speaker", "HEW_printout_data_portal_storm") }),
-            actions = { actions.handler("dlg_a_dda_fddffa8eba7a"), actions.finish_mission("MISSION_ROBOFAC_INTERCOM_MWS_3", { success = true }) },
+            actions = { actions.handler("dlg_act_robofac_intercom_contracts_mission_robofac_intercom_mws_3"), actions.finish_mission("MISSION_ROBOFAC_INTERCOM_MWS_3", { success = true }) },
         },
         {
             text = ccb.content.text("I'm back.  I don't know what the hell that thing was, but it wasn't a cave.  [Hand over the alien \"atmospheric data.\"]"),
             next_topic = "MISSION_ROBOFAC_INTERCOM_MWS_MONSTER_CORPSE_COMPLETE",
             when = predicates.all({ predicates.has_mission("MISSION_ROBOFAC_INTERCOM_MWS_MONSTER_CORPSE"), predicates.has_item("speaker", "mws_monster_corpse_weather_data") }),
-            actions = { actions.handler("dlg_a_dda_b197d5c1b644"), actions.finish_mission("MISSION_ROBOFAC_INTERCOM_MWS_MONSTER_CORPSE", { success = true }) },
+            actions = { actions.handler("dlg_act_robofac_intercom_contracts_mission_robofac_intercom_mws_monster"), actions.finish_mission("MISSION_ROBOFAC_INTERCOM_MWS_MONSTER_CORPSE", { success = true }) },
         },
         {
             text = ccb.content.text("I've returned with the military headset.  [Hand over the MVAS headset.]"),
             next_topic = "MISSION_ROBOFAC_INTERCOM_IVAS_COMPLETE",
             when = predicates.all({ predicates.has_mission("MISSION_ROBOFAC_INTERCOM_IVAS"), predicates.has_item("speaker", "military_vis_aug_system") }),
-            actions = { actions.handler("dlg_a_dda_a331a1f04941"), actions.finish_mission("MISSION_ROBOFAC_INTERCOM_IVAS", { success = true }), actions.adjust_faction_trust(1), actions.handler("dlg_a_dda_1f0e3eeb9ce5"), actions.set_actor_value("speaker", "dialogue_hub_rnd_u_project_ongoing", "yes"), actions.set_actor_value("speaker", "dialogue_hub_rnd_u_current_project", "ivas") },
+            actions = { actions.handler("dlg_act_robofac_intercom_contracts_mission_robofac_intercom_ivas"), actions.finish_mission("MISSION_ROBOFAC_INTERCOM_IVAS", { success = true }), actions.adjust_faction_trust(1), actions.handler("dlg_act_robofac_intercom_on_enter"), actions.set_actor_value("speaker", "dialogue_hub_rnd_u_project_ongoing", "yes"), actions.set_actor_value("speaker", "dialogue_hub_rnd_u_current_project", "ivas") },
         },
         {
             text = ccb.content.text("Dr. Harlow is dead."),
             next_topic = "MISSION_ROBOFAC_INTERCOM_CHOP_SHOP_COMPLETE",
-            when = predicates.handler("dlg_p_dda_be7465adaf56"),
+            when = predicates.handler("dlg_cond_robofac_intercom_contracts_robofac_intercom_chop_shop_robofac"),
             actions = { actions.finish_mission("MISSION_ROBOFAC_INTERCOM_CHOP_SHOP", { success = true }) },
         },
         {
             text = ccb.content.text("I've returned with a disabled Exodii worker.  [Hand over the broken Exodii worker]"),
             next_topic = "MISSION_ROBOFAC_INTERCOM_CIRCUIT_SAFARI_COMPLETE",
-            when = predicates.handler("dlg_p_dda_f050b705a514"),
-            actions = { actions.handler("dlg_a_dda_03dcd9c43e61"), actions.finish_mission("MISSION_ROBOFAC_INTERCOM_CIRCUIT_SAFARI", { success = true }), actions.handler("dlg_a_dda_9b39ae23c06a"), actions.set_actor_value("speaker", "dialogue_hub_u_waiting_on_autodoc", "yes") },
+            when = predicates.handler("dlg_cond_robofac_intercom_contracts_robofac_intercom_circuit_safari_2"),
+            actions = { actions.handler("dlg_act_robofac_intercom_contracts_mission_robofac_intercom_circuit"), actions.finish_mission("MISSION_ROBOFAC_INTERCOM_CIRCUIT_SAFARI", { success = true }), actions.handler("dlg_act_robofac_intercom_contracts_robofac_exodii_cbm_knowledge"), actions.set_actor_value("speaker", "dialogue_hub_u_waiting_on_autodoc", "yes") },
         },
         {
             text = ccb.content.text("About that Exodii worker you wanted.  Will this work instead?  [Hand over the broken robot head]"),
             next_topic = "MISSION_ROBOFAC_INTERCOM_CIRCUIT_SAFARI_COMPLETE_ALT",
             when = predicates.all({ predicates.has_mission("MISSION_ROBOFAC_INTERCOM_CIRCUIT_SAFARI"), predicates.has_item("speaker", "exodii_chop_shop_head") }),
-            actions = { actions.handler("dlg_a_dda_d1be8bff804a"), actions.finish_mission("MISSION_ROBOFAC_INTERCOM_CIRCUIT_SAFARI", { success = true }), actions.handler("dlg_a_dda_9b39ae23c06a"), actions.set_actor_value("speaker", "dialogue_hub_u_waiting_on_autodoc", "yes") },
+            actions = { actions.handler("dlg_act_exodii_merchant_talkjob"), actions.finish_mission("MISSION_ROBOFAC_INTERCOM_CIRCUIT_SAFARI", { success = true }), actions.handler("dlg_act_robofac_intercom_contracts_robofac_exodii_cbm_knowledge"), actions.set_actor_value("speaker", "dialogue_hub_u_waiting_on_autodoc", "yes") },
         },
         {
             text = ccb.content.text("[Contract: Return to sender]"),
@@ -108,7 +108,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("[Contract: Weather Permitting]"),
             next_topic = "MISSION_ROBOFAC_INTERCOM_MWS_1_OFFER",
-            when = predicates.handler("dlg_p_dda_37b4cd82ab6b"),
+            when = predicates.handler("dlg_cond_robofac_intercom_contracts_robofac_intercom_mws_1"),
         },
         {
             text = ccb.content.text("[Contract: System Retrieval]"),
@@ -128,27 +128,27 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("[Contract: Invasive \"Meteorology\"]"),
             next_topic = "MISSION_ROBOFAC_INTERCOM_MWS_MONSTER_CORPSE_OFFER",
-            when = predicates.handler("dlg_p_dda_0a6e3394d56b"),
+            when = predicates.handler("dlg_cond_robofac_intercom_contracts_robofac_intercom_mws_monster_corpse"),
         },
         {
             text = ccb.content.text("[Contract: Augmented Reality]"),
             next_topic = "MISSION_ROBOFAC_INTERCOM_IVAS_OFFER",
-            when = predicates.handler("dlg_p_dda_2cf035a086a1"),
+            when = predicates.handler("dlg_cond_robofac_intercom_contracts_robofac_intercom_ivas_ancilla"),
         },
         {
             text = ccb.content.text("[Contract: Data Retrieval]"),
             next_topic = "MISSION_ROBOFAC_INTERCOM_LIXA_SM_1_OFFER",
-            when = predicates.handler("dlg_p_dda_4e2c00e5869b"),
+            when = predicates.handler("dlg_cond_robofac_intercom_contracts_robofac_intercom_lixa_sm_1_hew_lixa"),
         },
         {
             text = ccb.content.text("[Contract: Post-Apocalyptic IRB]"),
             next_topic = "MISSION_ROBOFAC_INTERCOM_CHOP_SHOP_OFFER",
-            when = predicates.handler("dlg_p_dda_de25ca4967a5"),
+            when = predicates.handler("dlg_cond_robofac_intercom_contracts_robofac_intercom_chop_shop_robofac_2"),
         },
         {
             text = ccb.content.text("[Contract: Circuit Safari]"),
             next_topic = "MISSION_ROBOFAC_INTERCOM_CIRCUIT_SAFARI_OFFER",
-            when = predicates.handler("dlg_p_dda_b6e5b246be96"),
+            when = predicates.handler("dlg_cond_robofac_intercom_contracts_robofac_intercom_circuit_safari"),
         },
         {
             text = ccb.content.text("I need a new NRE recorder."),
@@ -175,7 +175,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("Hook me up.  [Hand over the NRE microphone.]"),
             next_topic = "MISSION_ROBOFAC_INTERCOM_NRE_RECORDER_REPLACEMENT_Complete",
             when = predicates.has_item("speaker", "xedra_microphone"),
-            actions = { actions.handler("dlg_a_dda_55e0caefb02f") },
+            actions = { actions.handler("dlg_act_mission_robofac_intercom_nre_recorder_replacement_mission") },
         },
         {
             text = ccb.content.text("What is an NRE microphone, and where can I find it?"),
@@ -329,7 +329,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("Your scientist was dead, but I disabled the prototype.  Is this what you were looking for?  [Hand over the prototype I/O recorder.]"),
             next_topic = "MISSION_ROBOFAC_INTERCOM_1_COMPLETE",
             when = predicates.has_item("speaker", "robofac_test_data"),
-            actions = { actions.handler("dlg_a_dda_a757f4a3a655") },
+            actions = { actions.handler("dlg_act_mission_robofac_intercom_1_inquire_mission_robofac_intercom_1") },
         },
         {
             text = ccb.content.text("Not yet.  I'll get back to it."),
@@ -640,7 +640,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("[Detail the conditions at the collapsed tower and its basement.  This will advance time by ten minutes.]"),
             next_topic = "MISSION_ROBOFAC_INTERCOM_3_COMPLETE_Explainer",
-            actions = { actions.handler("dlg_a_dda_d05d0c5b676b") },
+            actions = { actions.handler("dlg_act_shared_4") },
         },
         {
             text = ccb.content.text("[Let them know how bad that mission REALLY was.]"),
@@ -812,7 +812,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("You've got a deal.  I'll track down your robot."),
             next_topic = "MISSION_ROBOFAC_INTERCOM_ROBOT_SM_1_ACCEPTED",
-            actions = { actions.assign_mission("MISSION_ROBOFAC_INTERCOM_ROBOT_SM_1"), actions.handler("dlg_a_dda_ea2ba23445ef") },
+            actions = { actions.assign_mission("MISSION_ROBOFAC_INTERCOM_ROBOT_SM_1"), actions.handler("dlg_act_mission_robofac_intercom_robot_sm_1_offer_mission_robofac") },
         },
         {
             text = ccb.content.text("Tell me about this prototype."),
@@ -928,7 +928,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Sure, why not?  Let's do some science."),
             next_topic = "MISSION_ROBOFAC_INTERCOM_PORTAL_SM_1_ACCEPTED",
-            actions = { actions.assign_mission("MISSION_ROBOFAC_INTERCOM_PORTAL_SM_1"), actions.handler("dlg_a_dda_bfa0da4ca246") },
+            actions = { actions.assign_mission("MISSION_ROBOFAC_INTERCOM_PORTAL_SM_1"), actions.handler("dlg_act_mission_robofac_intercom_portal_sm_1_offer_mission_robofac") },
         },
         {
             text = ccb.content.text("How does the recorder work?"),
@@ -985,7 +985,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("More science?  I'm in."),
             next_topic = "MISSION_ROBOFAC_INTERCOM_MWS_1_ACCEPTED",
-            actions = { actions.assign_mission("MISSION_ROBOFAC_INTERCOM_MWS_1"), actions.handler("dlg_a_dda_7f37f3e7ae70") },
+            actions = { actions.assign_mission("MISSION_ROBOFAC_INTERCOM_MWS_1"), actions.handler("dlg_act_mission_robofac_intercom_mws_1_offer_mission_robofac_intercom") },
         },
         {
             text = ccb.content.text("How does the weather station work?"),
@@ -1096,7 +1096,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Alright, let's get a real recording this time."),
             next_topic = "MISSION_ROBOFAC_INTERCOM_MWS_3_ACCEPTED",
-            actions = { actions.handler("dlg_a_dda_55aec7df7093"), actions.assign_mission("MISSION_ROBOFAC_INTERCOM_MWS_3") },
+            actions = { actions.handler("dlg_act_mission_robofac_intercom_mws_3_offer_mission_robofac_intercom"), actions.assign_mission("MISSION_ROBOFAC_INTERCOM_MWS_3") },
         },
         {
             text = ccb.content.text("Anything different from last time?"),
@@ -1137,7 +1137,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Well, I guess you can call me the weatherperson.  I'm in."),
             next_topic = "MISSION_ROBOFAC_INTERCOM_MWS_4_ACCEPTED",
-            actions = { actions.handler("dlg_a_dda_e0b22c7c9d72"), actions.assign_mission("MISSION_ROBOFAC_INTERCOM_MWS_4") },
+            actions = { actions.handler("dlg_act_mission_robofac_intercom_mws_4_offer_mission_robofac_intercom"), actions.assign_mission("MISSION_ROBOFAC_INTERCOM_MWS_4") },
         },
         {
             text = ccb.content.text("What sorts of places should I be looking for?"),
@@ -1258,7 +1258,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("I'll find it.  Where's this building?"),
             next_topic = "MISSION_ROBOFAC_INTERCOM_IVAS_ACCEPTED",
-            actions = { actions.assign_mission("MISSION_ROBOFAC_INTERCOM_IVAS"), actions.handler("dlg_a_dda_32fed1313479") },
+            actions = { actions.assign_mission("MISSION_ROBOFAC_INTERCOM_IVAS"), actions.handler("dlg_act_mission_robofac_intercom_ivas_offer_mission_robofac_intercom") },
         },
         {
             text = ccb.content.text("What is Anduril Industries?"),
@@ -1340,7 +1340,7 @@ ccb.content.define_dialogue_topic {
 ccb.content.define_dialogue_topic {
     id = { "MISSION_ROBOFAC_INTERCOM_CIRCUIT_SAFARI_OFFER", "MISSION_ROBOFAC_INTERCOM_CIRCUIT_SAFARI_ADVICE_What", "MISSION_ROBOFAC_INTERCOM_CIRCUIT_SAFARI_ADVICE_How", "MISSION_ROBOFAC_INTERCOM_CIRCUIT_SAFARI_ADVICE_Which", "MISSION_ROBOFAC_INTERCOM_CIRCUIT_SAFARI_ADVICE_Prototype" },
     line = {
-        when = predicates.handler("dlg_p_dda_ac36be63f1e3"),
+        when = predicates.handler("dlg_cond_mission_robofac_intercom_circuit_safari_line_hub01_told_u"),
         yes = ccb.content.text("As you are aware, we have recovered advanced equipment from the Exodii warehouse.  Analysis indicates it may constitute an automated surgical suite; however, additional hardware is required to fully assemble and activate the system.  Given your successful retrieval of the Trifacet, we are offering you the contract as a priority.  Research is in need of an Exodii \"worker\".\"\n\n\"The Exodii have demonstrated extreme hazard potential.  Accordingly, should you accept this contract, a prototype HOUND unit will be assigned to you to assist in your operation.\"\n\n\"This contract includes the standard hazard pay of 4 HGC and an indefinite license to use the HOUND unit.  Additionally, we anticipate that your involvement will facilitate critical technical developments, which may become available to you in due course."),
         no = ccb.content.text("Our robotics research division has requested new robot specimens.  Given your successful retrieval of the Trifacet, we are offering you the contract as a priority.  Research is in need of an Exodii \"worker\".\"\n\n\"The Exodii have demonstrated extreme hazard potential.  Accordingly, should you accept this contract, a prototype HOUND unit will be assigned to you to assist in your operation.\"\n\n\"This contract includes the standard hazard pay of 4 HGC and an indefinite license to use the HOUND unit.  Additionally, we anticipate that your involvement will facilitate critical technical developments, which may become available to you in due course."),
     },
@@ -1349,7 +1349,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("So take down an Exodii worker and bring it to you?  I'm in."),
             next_topic = "MISSION_ROBOFAC_INTERCOM_CIRCUIT_SAFARI_ACCEPTED",
             when = predicates.any({ predicates.any_equal({ "yes", { scope = "speaker", key = "general_meeting_u_met_Rubik" } }), predicates.any_equal({ "yes", { scope = "speaker", key = "hub01_explained_exodii" } }) }),
-            actions = { actions.assign_mission("MISSION_ROBOFAC_INTERCOM_CIRCUIT_SAFARI"), actions.handler("dlg_a_dda_f6e107a6ca8f") },
+            actions = { actions.assign_mission("MISSION_ROBOFAC_INTERCOM_CIRCUIT_SAFARI"), actions.handler("dlg_act_mission_robofac_intercom_circuit_safari_offer_mission_robofac") },
         },
         {
             text = ccb.content.text("What's an Exodii?"),
@@ -1407,7 +1407,7 @@ ccb.content.define_dialogue_topic {
 ccb.content.define_dialogue_topic {
     id = "MISSION_ROBOFAC_INTERCOM_CIRCUIT_SAFARI_COMPLETE",
     line = {
-        when = predicates.handler("dlg_p_dda_ac36be63f1e3"),
+        when = predicates.handler("dlg_cond_mission_robofac_intercom_circuit_safari_line_hub01_told_u"),
         yes = ccb.content.text("&The intercom's tray slides open, filled with your payment.  \"Excellent.  In addition to your contracting fee you may keep the HOUND.  We would appreciate periodic reports on its field performance.\"\n\nYou hear a THUNK as something covers the microphone, and through scratches and muffled words, you heard \"Permission--tell-----okay.\"\n\nYou then hear the intercom click off, there is a moment of silence, and it clicks on again.  \"Ahem, so, as discussed earlier, we think this unit will lead to some important developments that will need field testing.  If things go as planned we will happily offer you a place in our field testing program.  Please occasionally check with us about project status.\""),
         no = ccb.content.text("&The intercom's tray slides open, filled with your payment.  \"Excellent.  In addition to your contracting fee you may keep the HOUND.  We would appreciate periodic reports on its field performance.\""),
     },
@@ -1422,7 +1422,7 @@ ccb.content.define_dialogue_topic {
 ccb.content.define_dialogue_topic {
     id = "MISSION_ROBOFAC_INTERCOM_CIRCUIT_SAFARI_COMPLETE_ALT",
     line = {
-        when = predicates.handler("dlg_p_dda_ac36be63f1e3"),
+        when = predicates.handler("dlg_cond_mission_robofac_intercom_circuit_safari_line_hub01_told_u"),
         yes = ccb.content.text("&The intercom is silent a long moment, and then you hear a keyboard clacking and the tray slides open, filled with your payment.  \"Yes, this will do.  In addition to your contracting fee you may of course keep the HOUND.  We would appreciate periodic reports on its field performance.\"\n\nYou hear a THUNK as something covers the microphone, and through scratches and muffled words, you heard \"Permission--tell-----okay.\"\n\nYou then hear the intercom click off, there is a moment of silence, and it clicks on again.  \"Ahem, so, as discussed earlier, we think this unit will lead to some important developments that will need field testing.  If things go as planned we will happily offer you a place in our field testing program.  Please occasionally check with us about project status.\""),
         no = ccb.content.text("&The intercom is silent a long moment, and then you hear a keyboard clacking and the tray slides open, filled with your payment.  \"Yes, this will do.  In addition to your contracting fee you may of course keep the HOUND.  We would appreciate periodic reports on its field performance.\""),
     },
@@ -1473,7 +1473,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Alright, I'll see if I can't get that data for you."),
             next_topic = "MISSION_ROBOFAC_INTERCOM_LIXA_SM_1_ACCEPTED",
-            actions = { actions.assign_mission("MISSION_ROBOFAC_INTERCOM_LIXA_SM_1"), actions.handler("dlg_a_dda_2f5e615d151c") },
+            actions = { actions.assign_mission("MISSION_ROBOFAC_INTERCOM_LIXA_SM_1"), actions.handler("dlg_act_mission_robofac_intercom_lixa_sm_1_offer_mission_robofac") },
         },
         {
             text = ccb.content.text("What can you tell me about what they were doing there?"),
@@ -1490,7 +1490,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("You told me that the HEW system picked up \"spacetime anomalies\".  What does that mean?"),
             next_topic = "MISSION_ROBOFAC_INTERCOM_LIXA_SM_1_OFFER_ADVICE_HEW",
-            when = predicates.handler("dlg_p_dda_361ee57aaaf3"),
+            when = predicates.handler("dlg_cond_mission_robofac_intercom_lixa_sm_1_offer_hew_lixa_data_sold"),
         },
         {
             text = ccb.content.text("What else do you have available?"),
@@ -1533,7 +1533,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("[Detail the conditions at the research facility.  This will advance time by ten minutes.]"),
             next_topic = "MISSION_ROBOFAC_INTERCOM_LIXA_SM_1_COMPLETE_Explainer",
-            actions = { actions.handler("dlg_a_dda_d05d0c5b676b") },
+            actions = { actions.handler("dlg_act_shared_4") },
         },
         {
             text = ccb.content.text("[Let them know how much of a trainwreck THIS one was.]"),
@@ -1664,7 +1664,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("I appreciate the credit.  I've got your payment now."),
             next_topic = "TALK_ROBOFAC_INTERCOM_SERVICES",
-            actions = { actions.handler("dlg_a_dda_8948663cd33d"), actions.finish_mission("MISSION_HUB01_PAY_BACK_RIOT_GEAR", { success = true }) },
+            actions = { actions.handler("dlg_act_shared_3"), actions.finish_mission("MISSION_HUB01_PAY_BACK_RIOT_GEAR", { success = true }) },
         },
         {
             text = ccb.content.text("I'll have to give it some thought."),

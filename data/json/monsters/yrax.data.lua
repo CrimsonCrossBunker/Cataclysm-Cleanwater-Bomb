@@ -151,7 +151,7 @@ ccb.content.define_monster {
             cooldown = 5,
             spell = { id = "sphenocorona_inactive", hit_self = true },
             casting_message = "The %s abruptly falls to the ground!",
-            when = "w16b_mon_when_dda_1dc0a6a48b7b",
+            when = "mon_when_yrax_sphenocorona_attacks_sphenocorona_inactive",
         },
         {
             kind = "spell",
@@ -201,7 +201,7 @@ ccb.content.define_monster {
             cooldown = 5,
             spell = { id = "sphenocorona_active", hit_self = true },
             casting_message = "The %s unfolds into an alien robot!",
-            when = "w16b_mon_when_dda_e2eb0ec192ae",
+            when = "mon_when_golden_monolith_attacks_sphenocorona_active",
         },
         {
             kind = "spell",
@@ -381,7 +381,7 @@ ccb.content.define_monster {
         outcome = {
             corpse = "BROKEN",
             message = "The quadraphract collapses, dead at last.",
-            on_death = "w16b_mon_die_dda_4b0ed19737a6",
+            on_death = "mon_die_yrax_quadraphract_outcome_quadraphract_dies",
         },
     },
 }
@@ -413,7 +413,7 @@ ccb.content.define_monster {
         outcome = {
             corpse = "BROKEN",
             message = "The quadraphract stumbles as one of its legs looses coherence and collapses.",
-            on_death = "w16b_mon_die_dda_1291fa508cc1",
+            on_death = "mon_die_yrax_quadraphract_leg_outcome_quadraphract_hurt",
         },
     },
     inheritance = {

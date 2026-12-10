@@ -51,7 +51,7 @@ ccb.content.define_dialogue_topic {
     line = {
         choices = {
             {
-            when = predicates.handler("dlg_p_dda_4af84673eeb8"),
+            when = predicates.handler("dlg_cond_friend_chat_choices"),
             yes = {
                 choices = {
                     {
@@ -85,12 +85,12 @@ ccb.content.define_dialogue_topic {
                     no = ccb.content.text("<neutralchitchat_later>"),
                 },
                     {
-                    when = predicates.handler("dlg_p_dda_e13e38001d0d"),
+                    when = predicates.handler("dlg_cond_test_season_choices_2"),
                     yes = ccb.content.text("<chitchat_prefix_summer>  <neutralchitchat_later>"),
                     no = ccb.content.text("<neutralchitchat_later>"),
                 },
                     {
-                    when = predicates.handler("dlg_p_dda_0b5c98d989be"),
+                    when = predicates.handler("dlg_cond_test_season_choices"),
                     yes = ccb.content.text("<chitchat_prefix_winter>  <neutralchitchat_later>"),
                     no = ccb.content.text("<neutralchitchat_later>"),
                 },
@@ -144,12 +144,12 @@ ccb.content.define_dialogue_topic {
                     no = ccb.content.text("<neutralchitchat>"),
                 },
                     {
-                    when = predicates.handler("dlg_p_dda_e13e38001d0d"),
+                    when = predicates.handler("dlg_cond_test_season_choices_2"),
                     yes = ccb.content.text("<chitchat_prefix_summer>  <neutralchitchat>"),
                     no = ccb.content.text("<neutralchitchat>"),
                 },
                     {
-                    when = predicates.handler("dlg_p_dda_0b5c98d989be"),
+                    when = predicates.handler("dlg_cond_test_season_choices"),
                     yes = ccb.content.text("<chitchat_prefix_winter>  <neutralchitchat>"),
                     no = ccb.content.text("<neutralchitchat>"),
                 },

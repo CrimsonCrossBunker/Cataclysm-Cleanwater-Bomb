@@ -66,13 +66,13 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Get bent, traitor!"),
             trial = { kind = "intimidate", difficulty = 20, modifiers = { { score = "FEAR", scale = 3 } } },
-            success = { next_topic = "TALK_EVAC_GUARD3_HOSTILE", actions = { actions.handler("dlg_a_dda_3e3cfcb1ca64") } },
+            success = { next_topic = "TALK_EVAC_GUARD3_HOSTILE", actions = { actions.handler("dlg_act_evac_guard3_hide2_success_faction_hells_raiders_2") } },
             failure = { next_topic = "TALK_EVAC_GUARD3_INSULT" },
         },
         {
             text = ccb.content.text("Got something to hide?"),
             trial = { kind = "persuade", difficulty = 10, modifiers = { { score = "TRUST", scale = 3 } } },
-            success = { next_topic = "TALK_EVAC_GUARD3_DEAD", actions = { actions.handler("dlg_a_dda_08eb32f903c4") } },
+            success = { next_topic = "TALK_EVAC_GUARD3_DEAD", actions = { actions.handler("dlg_act_evac_guard3_hide2_success_faction_hells_raiders") } },
             failure = { next_topic = "TALK_EVAC_GUARD3_INSULT" },
         },
         {

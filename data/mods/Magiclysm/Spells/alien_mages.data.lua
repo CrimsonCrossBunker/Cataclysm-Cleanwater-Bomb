@@ -303,5 +303,5 @@ ccb.content.define_spell {
     valid_targets = { "hostile" },
     min_range = 1,
     max_range = 1,
-    impact_handler = "w16b_sp_imp_magiclysm_f0193c799283",
+    impact_handler = "spell_impact_migo_fleshwarper_mutate_random_mi_go_fleshwarper_mutate",
 }

@@ -81,7 +81,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Return."),
             next_topic = "MSU14_MAIN",
-            actions = { actions.handler("dlg_a_dda_33a0dce1e002"), actions.set_actor_value("speaker", "computer_hacking_msu14_printed_docs", "yes") },
+            actions = { actions.handler("dlg_act_msu14_docs_success_msu14_main"), actions.set_actor_value("speaker", "computer_hacking_msu14_printed_docs", "yes") },
         },
     },
 }
@@ -109,7 +109,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Press any key and shut down."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_dda_e3b47843f525") },
+            actions = { actions.handler("dlg_act_msu14_unit_access_capture_generic_nre_anomaly") },
         },
     },
 }

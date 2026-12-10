@@ -7,9 +7,9 @@ ccb.content.define_dialogue_topic {
     replies = {
         {
             text = ccb.content.text("[Telepathy Check] What are you talking about?  This is mine."),
-            when = predicates.handler("dlg_p_mindovermatter_8333d7767a16"),
+            when = predicates.handler("dlg_cond_shared_8"),
             switch = true,
-            trial = { kind = "condition", when = predicates.handler("dlg_p_mindovermatter_a42101192724") },
+            trial = { kind = "condition", when = predicates.handler("dlg_cond_stole_item_trial_telepathically_stole_recently") },
             success = { next_topic = "TALK_TELEPATHY_ALLOW_KEEP_ITEM" },
             failure = { next_topic = "TALK_DISALLOW_KEEP_ITEM" },
         },
@@ -31,7 +31,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("That's right."),
             next_topic = "TALK_DONE",
-            actions = { "remove_stolen_status", actions.handler("dlg_a_mindovermatter_2cfa11e32d4b") },
+            actions = { "remove_stolen_status", actions.handler("dlg_act_telepathy_allow_keep_item_telepathically_stole_recently") },
         },
     },
 }
@@ -68,10 +68,10 @@ ccb.content.define_dialogue_topic {
     replies = {
         {
             text = ccb.content.text("[Mood Stablization Check] I'm not going to hurt you."),
-            when = predicates.handler("dlg_p_mindovermatter_36a04c7d320b"),
-            trial = { kind = "condition", when = predicates.handler("dlg_p_mindovermatter_695b06c33141") },
+            when = predicates.handler("dlg_cond_stranger"),
+            trial = { kind = "condition", when = predicates.handler("dlg_cond_stranger_trial") },
             success = { next_topic = "TALK_STRANGER_NEUTRAL", actions = { "stranger_neutral" }, opinion = { trust = 3, fear = -1 } },
-            failure = { next_topic = "TALK_DONE", actions = { "flee", actions.handler("dlg_a_mindovermatter_67f27142b7a4") } },
+            failure = { next_topic = "TALK_DONE", actions = { "flee", actions.handler("dlg_act_stranger_failure") } },
         },
     },
 }
@@ -81,10 +81,10 @@ ccb.content.define_dialogue_topic {
     replies = {
         {
             text = ccb.content.text("[Mood Stablization Check] I'm not going to hurt you."),
-            when = predicates.handler("dlg_p_mindovermatter_36a04c7d320b"),
-            trial = { kind = "condition", when = predicates.handler("dlg_p_mindovermatter_695b06c33141") },
+            when = predicates.handler("dlg_cond_stranger"),
+            trial = { kind = "condition", when = predicates.handler("dlg_cond_stranger_trial") },
             success = { next_topic = "TALK_STRANGER_NEUTRAL", actions = { "stranger_neutral" }, opinion = { trust = 3, fear = -1 } },
-            failure = { next_topic = "TALK_DONE", actions = { "flee", actions.handler("dlg_a_mindovermatter_67f27142b7a4") } },
+            failure = { next_topic = "TALK_DONE", actions = { "flee", actions.handler("dlg_act_stranger_failure") } },
         },
     },
 }
@@ -94,45 +94,45 @@ ccb.content.define_dialogue_topic {
     replies = {
         {
             text = ccb.content.text("[Far Hand Check] *Try to rip their weapon out of their hands*."),
-            when = predicates.handler("w16b_p_mindovermatter_5178bf197518"),
-            trial = { kind = "condition", when = predicates.handler("w16b_p_mindovermatter_0e5dd30e7184") },
+            when = predicates.handler("dlg_cond_mug_3"),
+            trial = { kind = "condition", when = predicates.handler("dlg_cond_mug_trial_2") },
             success = { next_topic = "TALK_MUG_TELEKINESIS_USED", actions = { "drop_weapon" }, opinion = { fear = 3 } },
-            failure = { next_topic = "TALK_DONE", actions = { "hostile", actions.handler("w16b_a_mindovermatter_88a1e35636f2") } },
+            failure = { next_topic = "TALK_DONE", actions = { "hostile", actions.handler("dlg_act_mug_failure_5") } },
         },
         {
             text = ccb.content.text("[Brilliant Flash Check] *blind <npc_name>*"),
-            when = predicates.handler("w16b_p_mindovermatter_565c74480300"),
-            trial = { kind = "condition", when = predicates.handler("w16b_p_mindovermatter_09912424515c") },
+            when = predicates.handler("dlg_cond_mug_json_flag_flash_protection"),
+            trial = { kind = "condition", when = predicates.handler("dlg_cond_mug_trial") },
             success = { next_topic = "TALK_DONE", actions = { "hostile", actions.add_effect("interlocutor", "blind", { turns = 10 }), actions.add_effect("interlocutor", "stunned", { turns = 2 }) } },
-            failure = { next_topic = "TALK_DONE", actions = { "hostile", actions.handler("w16b_a_mindovermatter_7c80882918f6") } },
+            failure = { next_topic = "TALK_DONE", actions = { "hostile", actions.handler("dlg_act_mug_failure_4") } },
         },
         {
             text = ccb.content.text("[Mood Stablization Check] You don't want to hurt me."),
-            when = predicates.handler("w16b_p_mindovermatter_d5e2d9347d85"),
-            trial = { kind = "condition", when = predicates.handler("w16b_p_mindovermatter_54688e1cd366") },
+            when = predicates.handler("dlg_cond_mug_6"),
+            trial = { kind = "condition", when = predicates.handler("dlg_cond_mug_trial_3") },
             success = { next_topic = "TALK_STRANGER_NEUTRAL", actions = { "stranger_neutral" }, opinion = { trust = 3, fear = -1 } },
-            failure = { next_topic = "TALK_DONE", actions = { "hostile", actions.handler("w16b_a_mindovermatter_d7b3b5a1ce40") } },
+            failure = { next_topic = "TALK_DONE", actions = { "hostile", actions.handler("dlg_act_mug_failure_6") } },
         },
         {
             text = ccb.content.text("[Sensory Deprivation Check] *Shut off <npc_name>'s senses*."),
-            when = predicates.handler("w16b_p_mindovermatter_627938b5e45e"),
-            trial = { kind = "condition", when = predicates.handler("w16b_p_mindovermatter_6efc18558042") },
+            when = predicates.handler("dlg_cond_mug_4"),
+            trial = { kind = "condition", when = predicates.handler("dlg_cond_mug_trial_4") },
             success = { next_topic = "TALK_DONE", actions = { "hostile", actions.add_effect("interlocutor", "blind", { turns = 10 }), actions.add_effect("interlocutor", "deaf", { turns = 10, intensity = 3 }) } },
-            failure = { next_topic = "TALK_DONE", actions = { "hostile", actions.handler("w16b_a_mindovermatter_ef9e812dba71") } },
+            failure = { next_topic = "TALK_DONE", actions = { "hostile", actions.handler("dlg_act_mug_failure_7") } },
         },
         {
             text = ccb.content.text("[Neural Spasms Check] *Paralyze <npc_name>*."),
-            when = predicates.handler("w16b_p_mindovermatter_4c3b877b2dbf"),
-            trial = { kind = "condition", when = predicates.handler("w16b_p_mindovermatter_f2f0ac88a66c") },
-            success = { next_topic = "TALK_DONE", actions = { "hostile", actions.handler("w16b_a_mindovermatter_6a0121d8b531") } },
-            failure = { next_topic = "TALK_DONE", actions = { "hostile", actions.handler("w16b_a_mindovermatter_78222e552e7e") } },
+            when = predicates.handler("dlg_cond_mug_2"),
+            trial = { kind = "condition", when = predicates.handler("dlg_cond_mug_trial_5") },
+            success = { next_topic = "TALK_DONE", actions = { "hostile", actions.handler("dlg_act_mug_success_electrokin_paralysis_npc") } },
+            failure = { next_topic = "TALK_DONE", actions = { "hostile", actions.handler("dlg_act_mug_failure_3") } },
         },
         {
             text = ccb.content.text("[Synaptic Overload Check] *Attack <npc_name>'s mind*."),
-            when = predicates.handler("w16b_p_mindovermatter_9ac155185f5f"),
-            trial = { kind = "condition", when = predicates.handler("w16b_p_mindovermatter_fdc240a8ecb2") },
-            success = { next_topic = "TALK_DONE", actions = { "hostile", actions.handler("w16b_a_mindovermatter_8cda4b563028"), actions.add_effect("interlocutor", "stunned", { turns = 2 }) } },
-            failure = { next_topic = "TALK_DONE", actions = { "hostile", actions.handler("w16b_a_mindovermatter_06ef1401087c") } },
+            when = predicates.handler("dlg_cond_mug_5"),
+            trial = { kind = "condition", when = predicates.handler("dlg_cond_mug_trial_6") },
+            success = { next_topic = "TALK_DONE", actions = { "hostile", actions.handler("dlg_act_mug_success"), actions.add_effect("interlocutor", "stunned", { turns = 2 }) } },
+            failure = { next_topic = "TALK_DONE", actions = { "hostile", actions.handler("dlg_act_mug_failure_2") } },
         },
     },
 }

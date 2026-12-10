@@ -556,11 +556,11 @@ ccb.content.define_spell {
     final_energy_cost = 50,
     energy_increment = -5,
     difficulty = 4,
-    max_level = { handler = "w16b_sp_stat_xedra_evolved_5a688814d702", fallback = 0 },
+    max_level = { handler = "spell_stat_xedra_chronomancer_revert_wound_max_level", fallback = 0 },
     base_casting_time = 200,
     final_casting_time = 50,
     casting_time_increment = -5,
-    impact_handler = "w16b_sp_imp_xedra_evolved_66ede08f8c47",
+    impact_handler = "spell_impact_xedra_chronomancer_revert_wound_xedra_damage_reversal",
 }
 
 ccb.content.define_spell {

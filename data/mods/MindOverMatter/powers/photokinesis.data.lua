@@ -176,13 +176,13 @@ ccb.content.define_spell {
     teachable = false,
     flags = { "PSIONIC", "SILENT", "NO_HANDS", "NO_LEGS", "NO_EXPLOSION_SFX", "RANDOM_DURATION" },
     valid_targets = { "self" },
-    min_duration = { handler = "w16b_sp_stat_mindovermatter_41b43945a6e0", fallback = 0 },
-    max_duration = { handler = "w16b_sp_stat_mindovermatter_b031e855850f", fallback = 0 },
-    base_energy_cost = { handler = "w16b_sp_stat_mindovermatter_530ff7e76fcb", fallback = 0 },
+    min_duration = { handler = "spell_stat_photokinetic_light_dodge_min_duration", fallback = 0 },
+    max_duration = { handler = "spell_stat_photokinetic_light_dodge_max_duration", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_photokinetic_light_dodge_base_energy_cost_effect_photokin", fallback = 0 },
     difficulty = 2,
-    max_level = { handler = "w16b_sp_stat_mindovermatter_649ad2e6bf35", fallback = 0 },
-    base_casting_time = { handler = "w16b_sp_stat_mindovermatter_efd45fe57dd2", fallback = 0 },
-    impact_handler = "w16b_sp_imp_mindovermatter_2b7725b5eae4",
+    max_level = { handler = "spell_stat_photokinetic_max_level", fallback = 0 },
+    base_casting_time = { handler = "spell_stat_photokinetic_light_dodge_base_casting_time_effect_photokin", fallback = 0 },
+    impact_handler = "spell_impact_photokinetic_light_dodge_photokin_light_dodge_initiate",
 }
 
 ccb.content.define_spell {
@@ -231,13 +231,13 @@ ccb.content.define_spell {
         "NO_EXPLOSION_SFX",
     },
     valid_targets = { "self" },
-    min_duration = { handler = "w16b_sp_stat_mindovermatter_dc22fbcff513", fallback = 0 },
-    max_duration = { handler = "w16b_sp_stat_mindovermatter_2b298e736723", fallback = 0 },
-    base_energy_cost = { handler = "w16b_sp_stat_mindovermatter_57a413aedb32", fallback = 0 },
+    min_duration = { handler = "spell_stat_photokinetic_camouflage_min_duration", fallback = 0 },
+    max_duration = { handler = "spell_stat_photokinetic_camouflage_max_duration", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_photokinetic_camouflage_base_energy_cost_effect_photokin", fallback = 0 },
     difficulty = 3,
-    max_level = { handler = "w16b_sp_stat_mindovermatter_649ad2e6bf35", fallback = 0 },
-    base_casting_time = { handler = "w16b_sp_stat_mindovermatter_3c7a1d222a77", fallback = 0 },
-    impact_handler = "w16b_sp_imp_mindovermatter_5dc8a8b0f961",
+    max_level = { handler = "spell_stat_photokinetic_max_level", fallback = 0 },
+    base_casting_time = { handler = "spell_stat_photokinetic_camouflage_base_casting_time_effect_photokin", fallback = 0 },
+    impact_handler = "spell_impact_photokinetic_camouflage_photokin_camouflage_initiate",
 }
 
 ccb.content.define_spell {
@@ -252,13 +252,13 @@ ccb.content.define_spell {
     teachable = false,
     flags = { "PSIONIC", "SILENT", "NO_HANDS", "NO_LEGS", "RANDOM_DURATION", "NO_EXPLOSION_SFX" },
     valid_targets = { "self" },
-    min_duration = { handler = "w16b_sp_stat_mindovermatter_9f443fcf3b23", fallback = 0 },
-    max_duration = { handler = "w16b_sp_stat_mindovermatter_82c1399d4633", fallback = 0 },
-    base_energy_cost = { handler = "w16b_sp_stat_mindovermatter_d297c19f7369", fallback = 0 },
+    min_duration = { handler = "spell_stat_photokinetic_rad_immunity_min_duration", fallback = 0 },
+    max_duration = { handler = "spell_stat_photokinetic_rad_immunity_max_duration", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_photokinetic_rad_immunity_base_energy_cost_effect_photokin", fallback = 0 },
     difficulty = 3,
-    max_level = { handler = "w16b_sp_stat_mindovermatter_649ad2e6bf35", fallback = 0 },
-    base_casting_time = { handler = "w16b_sp_stat_mindovermatter_0208c6fd5da4", fallback = 0 },
-    impact_handler = "w16b_sp_imp_mindovermatter_c63d47075aa7",
+    max_level = { handler = "spell_stat_photokinetic_max_level", fallback = 0 },
+    base_casting_time = { handler = "spell_stat_photokinetic_rad_immunity_base_casting_time_effect_photokin", fallback = 0 },
+    impact_handler = "spell_impact_photokinetic_rad_immunity_photokin_rad_immunity_initiate",
 }
 
 ccb.content.define_spell {
@@ -332,13 +332,13 @@ ccb.content.define_spell {
     teachable = false,
     flags = { "PSIONIC", "SILENT", "NO_HANDS", "NO_LEGS", "NO_EXPLOSION_SFX", "RANDOM_DURATION" },
     valid_targets = { "self" },
-    min_duration = { handler = "w16b_sp_stat_mindovermatter_9d30eaf30686", fallback = 0 },
-    max_duration = { handler = "w16b_sp_stat_mindovermatter_baad7df8baff", fallback = 0 },
-    base_energy_cost = { handler = "w16b_sp_stat_mindovermatter_620b6157bb24", fallback = 0 },
+    min_duration = { handler = "spell_stat_photokinetic_hide_ugly_min_duration", fallback = 0 },
+    max_duration = { handler = "spell_stat_photokinetic_hide_ugly_max_duration", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_photokinetic_hide_ugly_base_energy_cost_effect_photokin_hide", fallback = 0 },
     difficulty = 4,
-    max_level = { handler = "w16b_sp_stat_mindovermatter_649ad2e6bf35", fallback = 0 },
-    base_casting_time = { handler = "w16b_sp_stat_mindovermatter_e616ae40dee0", fallback = 0 },
-    impact_handler = "w16b_sp_imp_mindovermatter_3ffd7192396b",
+    max_level = { handler = "spell_stat_photokinetic_max_level", fallback = 0 },
+    base_casting_time = { handler = "spell_stat_photokinetic_hide_ugly_base_casting_time_effect_photokin", fallback = 0 },
+    impact_handler = "spell_impact_photokinetic_hide_ugly_photokin_hide_ugly_initiate",
 }
 
 ccb.content.define_spell {
@@ -384,13 +384,13 @@ ccb.content.define_spell {
     teachable = false,
     flags = { "PSIONIC", "SILENT", "NO_HANDS", "NO_LEGS", "RANDOM_DURATION", "NO_EXPLOSION_SFX" },
     valid_targets = { "self" },
-    min_duration = { handler = "w16b_sp_stat_mindovermatter_824c31b3c16a", fallback = 0 },
-    max_duration = { handler = "w16b_sp_stat_mindovermatter_0c7bc7cd8611", fallback = 0 },
-    base_energy_cost = { handler = "w16b_sp_stat_mindovermatter_9a38f1b3f770", fallback = 0 },
+    min_duration = { handler = "spell_stat_photokinetic_radio_min_duration", fallback = 0 },
+    max_duration = { handler = "spell_stat_photokinetic_radio_max_duration", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_photokinetic_radio_base_energy_cost_effect_photokinetic_radio", fallback = 0 },
     difficulty = 5,
-    max_level = { handler = "w16b_sp_stat_mindovermatter_649ad2e6bf35", fallback = 0 },
-    base_casting_time = { handler = "w16b_sp_stat_mindovermatter_c8f65bdcd11f", fallback = 0 },
-    impact_handler = "w16b_sp_imp_mindovermatter_b084b6cdf109",
+    max_level = { handler = "spell_stat_photokinetic_max_level", fallback = 0 },
+    base_casting_time = { handler = "spell_stat_photokinetic_radio_base_casting_time_effect_photokinetic", fallback = 0 },
+    impact_handler = "spell_impact_photokinetic_radio_photokin_radio_initiate",
 }
 
 ccb.content.define_spell {
@@ -409,9 +409,9 @@ ccb.content.define_spell {
     final_energy_cost = 4000,
     energy_increment = -200,
     difficulty = 5,
-    max_level = { handler = "w16b_sp_stat_mindovermatter_649ad2e6bf35", fallback = 0 },
+    max_level = { handler = "spell_stat_photokinetic_max_level", fallback = 0 },
     base_casting_time = 1500,
-    impact_handler = "w16b_sp_imp_mindovermatter_8f11f97c12bd",
+    impact_handler = "spell_impact_photokinetic_sterilize_food_photokinetic_sterilize_foods",
 }
 
 ccb.content.define_spell {
@@ -460,13 +460,13 @@ ccb.content.define_spell {
     teachable = false,
     flags = { "SILENT", "NO_HANDS", "NO_LEGS", "NO_EXPLOSION_SFX", "RANDOM_DURATION" },
     valid_targets = { "self" },
-    min_duration = { handler = "w16b_sp_stat_mindovermatter_99c0ceecbbdf", fallback = 0 },
-    max_duration = { handler = "w16b_sp_stat_mindovermatter_46c62d2cb5cf", fallback = 0 },
-    base_energy_cost = { handler = "w16b_sp_stat_mindovermatter_5fbf3a088ef6", fallback = 0 },
+    min_duration = { handler = "spell_stat_photokinetic_invisibility_min_duration", fallback = 0 },
+    max_duration = { handler = "spell_stat_photokinetic_invisibility_max_duration", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_photokinetic_invisibility_base_energy_cost_effect_photokin", fallback = 0 },
     difficulty = 6,
-    max_level = { handler = "w16b_sp_stat_mindovermatter_649ad2e6bf35", fallback = 0 },
-    base_casting_time = { handler = "w16b_sp_stat_mindovermatter_9b2e59a74f40", fallback = 0 },
-    impact_handler = "w16b_sp_imp_mindovermatter_e5d21642d555",
+    max_level = { handler = "spell_stat_photokinetic_max_level", fallback = 0 },
+    base_casting_time = { handler = "spell_stat_photokinetic_invisibility_base_casting_time_effect_photokin", fallback = 0 },
+    impact_handler = "spell_impact_photokinetic_invisibility_photokin_invisibility_initiate",
 }
 
 ccb.content.define_spell {
@@ -509,13 +509,13 @@ ccb.content.define_spell {
     teachable = false,
     flags = { "PSIONIC", "SILENT", "NO_HANDS", "NO_LEGS", "NO_EXPLOSION_SFX", "RANDOM_DURATION" },
     valid_targets = { "self" },
-    min_duration = { handler = "w16b_sp_stat_mindovermatter_f5732d5e2bf6", fallback = 0 },
-    max_duration = { handler = "w16b_sp_stat_mindovermatter_6d729e7b460c", fallback = 0 },
-    base_energy_cost = { handler = "w16b_sp_stat_mindovermatter_92b91ab81540", fallback = 0 },
+    min_duration = { handler = "spell_stat_photokinetic_blinding_glare_min_duration", fallback = 0 },
+    max_duration = { handler = "spell_stat_photokinetic_blinding_glare_max_duration", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_photokinetic_blinding_glare_base_energy_cost_effect_photokin", fallback = 0 },
     difficulty = 7,
-    max_level = { handler = "w16b_sp_stat_mindovermatter_649ad2e6bf35", fallback = 0 },
-    base_casting_time = { handler = "w16b_sp_stat_mindovermatter_2d24f4bfaa8a", fallback = 0 },
-    impact_handler = "w16b_sp_imp_mindovermatter_ba898b9619de",
+    max_level = { handler = "spell_stat_photokinetic_max_level", fallback = 0 },
+    base_casting_time = { handler = "spell_stat_photokinetic_blinding_glare_base_casting_time_effect", fallback = 0 },
+    impact_handler = "spell_impact_photokinetic_blinding_glare_photokin_blinding_glare",
 }
 
 ccb.content.define_spell {
@@ -530,13 +530,13 @@ ccb.content.define_spell {
     teachable = false,
     flags = { "PSIONIC", "NO_HANDS", "NO_LEGS", "NO_EXPLOSION_SFX", "RANDOM_DURATION" },
     valid_targets = { "self" },
-    min_duration = { handler = "w16b_sp_stat_mindovermatter_638a522db324", fallback = 0 },
-    max_duration = { handler = "w16b_sp_stat_mindovermatter_0e8326977560", fallback = 0 },
-    base_energy_cost = { handler = "w16b_sp_stat_mindovermatter_c4e81e14f1b1", fallback = 0 },
+    min_duration = { handler = "spell_stat_photokinetic_light_army_min_duration", fallback = 0 },
+    max_duration = { handler = "spell_stat_photokinetic_light_army_max_duration", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_photokinetic_light_army_base_energy_cost_effect_photokin", fallback = 0 },
     difficulty = 9,
-    max_level = { handler = "w16b_sp_stat_mindovermatter_649ad2e6bf35", fallback = 0 },
-    base_casting_time = { handler = "w16b_sp_stat_mindovermatter_6441157495be", fallback = 0 },
-    impact_handler = "w16b_sp_imp_mindovermatter_27e4dedc401c",
+    max_level = { handler = "spell_stat_photokinetic_max_level", fallback = 0 },
+    base_casting_time = { handler = "spell_stat_photokinetic_light_army_base_casting_time_effect_photokin", fallback = 0 },
+    impact_handler = "spell_impact_photokinetic_light_army_photokin_light_army_initiate",
 }
 
 ccb.content.define_spell {
@@ -554,7 +554,7 @@ ccb.content.define_spell {
     targeted_monsters = { "mon_photokin_army_image" },
     min_aoe = 70,
     max_aoe = 70,
-    impact_handler = "w16b_sp_imp_mindovermatter_4d5ff3554879",
+    impact_handler = "spell_impact_photokinetic_light_army_remove_photokin_light_army",
 }
 
 ccb.content.define_spell {
@@ -577,19 +577,19 @@ ccb.content.define_spell {
         "RANDOM_DURATION",
     },
     valid_targets = { "ally", "hostile" },
-    min_range = { handler = "w16b_sp_stat_mindovermatter_da72cb5e48cf", fallback = 0 },
+    min_range = { handler = "spell_stat_photokinetic_light_up_enemy_min_range", fallback = 0 },
     max_range = 70,
-    min_duration = { handler = "w16b_sp_stat_mindovermatter_00bd4105faeb", fallback = 0 },
-    max_duration = { handler = "w16b_sp_stat_mindovermatter_84f507d7ae22", fallback = 0 },
+    min_duration = { handler = "spell_stat_photokinetic_light_up_enemy_min_duration", fallback = 0 },
+    max_duration = { handler = "spell_stat_photokinetic_light_up_enemy_max_duration", fallback = 0 },
     base_energy_cost = 2750,
     final_energy_cost = 750,
     energy_increment = -95,
     difficulty = 2,
-    max_level = { handler = "w16b_sp_stat_mindovermatter_649ad2e6bf35", fallback = 0 },
+    max_level = { handler = "spell_stat_photokinetic_max_level", fallback = 0 },
     base_casting_time = 100,
     final_casting_time = 35,
     casting_time_increment = -5,
-    impact_handler = "w16b_sp_imp_mindovermatter_b2dfa07c694a",
+    impact_handler = "spell_impact_photokinetic_light_up_enemy_photokin_light_up_enemy_target",
 }
 
 ccb.content.define_spell {
@@ -604,13 +604,13 @@ ccb.content.define_spell {
     teachable = false,
     flags = { "PSIONIC", "SILENT", "NO_HANDS", "NO_LEGS", "NO_EXPLOSION_SFX", "RANDOM_DURATION" },
     valid_targets = { "self" },
-    min_duration = { handler = "w16b_sp_stat_mindovermatter_b292ac8328d7", fallback = 0 },
-    max_duration = { handler = "w16b_sp_stat_mindovermatter_f0cb9255ab2a", fallback = 0 },
-    base_energy_cost = { handler = "w16b_sp_stat_mindovermatter_aa27fac01118", fallback = 0 },
+    min_duration = { handler = "spell_stat_photokinetic_light_local_min_duration", fallback = 0 },
+    max_duration = { handler = "spell_stat_photokinetic_light_local_max_duration", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_photokinetic_light_local_base_energy_cost_effect_photokin", fallback = 0 },
     difficulty = 1,
-    max_level = { handler = "w16b_sp_stat_mindovermatter_649ad2e6bf35", fallback = 0 },
-    base_casting_time = { handler = "w16b_sp_stat_mindovermatter_24683b19149a", fallback = 0 },
-    impact_handler = "w16b_sp_imp_mindovermatter_297e5437ad29",
+    max_level = { handler = "spell_stat_photokinetic_max_level", fallback = 0 },
+    base_casting_time = { handler = "spell_stat_photokinetic_light_local_base_casting_time_effect_photokin", fallback = 0 },
+    impact_handler = "spell_impact_photokinetic_light_local_photokin_light_local_initiate",
 }
 
 ccb.content.define_spell {
@@ -629,9 +629,9 @@ ccb.content.define_spell {
     final_energy_cost = 1000,
     energy_increment = -115,
     difficulty = 2,
-    max_level = { handler = "w16b_sp_stat_mindovermatter_649ad2e6bf35", fallback = 0 },
+    max_level = { handler = "spell_stat_photokinetic_max_level", fallback = 0 },
     base_casting_time = 150,
     final_casting_time = 75,
     casting_time_increment = -6.5,
-    impact_handler = "w16b_sp_imp_mindovermatter_832eb7c61953",
+    impact_handler = "spell_impact_photokinetic_create_light_photokin_create_light_switch",
 }

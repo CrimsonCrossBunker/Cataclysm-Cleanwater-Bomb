@@ -46,10 +46,10 @@ ccb.content.define_dialogue_topic {
     replies = {
         {
             text = ccb.content.text("I could help you clear out your farm if you wanted.  You just have to show me the way…"),
-            when = predicates.handler("w16b_p_dda_90b0afd7b6d0"),
+            when = predicates.handler("dlg_cond_bgss_rural_1_story3"),
             trial = { kind = "persuade", difficulty = 30, modifiers = { { score = "TRUST", scale = 6 }, { score = "VALUE", scale = 3 }, { score = "ANGER", scale = -6 } } },
-            success = { next_topic = "BGSS_RURAL_1_FARMSUCCESS", actions = { actions.handler("w16b_a_dda_31d3731a9cd1") } },
-            failure = { next_topic = "BGSS_RURAL_1_FARMFAILURE", actions = { actions.handler("w16b_a_dda_73816ff3f794"), actions.set_actor_value("speaker", "general_BGSS_rural_1_asked_about_quest", "yes") }, opinion = { trust = -1 } },
+            success = { next_topic = "BGSS_RURAL_1_FARMSUCCESS", actions = { actions.handler("dlg_act_bgss_rural_1_story3_success_rural_1_make_mission") } },
+            failure = { next_topic = "BGSS_RURAL_1_FARMFAILURE", actions = { actions.handler("dlg_act_bgss_rural_1_story3_failure_bgss_rural_1_farmfailure"), actions.set_actor_value("speaker", "general_BGSS_rural_1_asked_about_quest", "yes") }, opinion = { trust = -1 } },
         },
         {
             text = ccb.content.text("Thanks for telling me that.  <done_conversation_section>"),

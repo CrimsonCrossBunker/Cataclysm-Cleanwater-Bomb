@@ -437,7 +437,7 @@ ccb.runtime.handler("w16b_reflex_amog_1_1", function(context)
         return false
     end
     local ctx = H.ctx_new(context.speaker, nil, {})
-    return (((H.char_val_extra(H.u(ctx), "morale") < (-75)) or (H.char_val_extra(H.u(ctx), "morale") > 75) or (H.char_val_extra(H.u(ctx), "stim") < (-50)) or (H.char_val_extra(H.u(ctx), "stim") > 50))) == true
+    return (H.char_val_extra(H.u(ctx), "morale") < (-75)) or (H.char_val_extra(H.u(ctx), "morale") > 75) or (H.char_val_extra(H.u(ctx), "stim") < (-50)) or (H.char_val_extra(H.u(ctx), "stim") > 50)
 end)
 
 content.add(content.Mutation {
@@ -470,7 +470,7 @@ ccb.runtime.handler("w16b_reflex_dark_triad_1_1", function(context)
         return false
     end
     local ctx = H.ctx_new(context.speaker, nil, {})
-    return ((H.time_since(H.var_num_opt(H.u(ctx), "transform_time"), 1) > 129600)) == true
+    return H.time_since(H.var_num_opt(H.u(ctx), "transform_time"), 1) > 129600
 end)
 
 content.add(content.Mutation {
@@ -500,7 +500,7 @@ ccb.runtime.handler("w16b_reflex_hyde_1_1", function(context)
         return false
     end
     local ctx = H.ctx_new(context.speaker, nil, {})
-    return (((((services.turn() % 86400) / 3600) > 6) and (((services.turn() % 86400) / 3600) < 21))) == true
+    return (((services.turn() % 86400) / 3600) > 6) and (((services.turn() % 86400) / 3600) < 21)
 end)
 
 content.add(content.Mutation {

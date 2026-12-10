@@ -65,7 +65,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("Oh well.  Thanks anyway.  I'll go ask around."),
             next_topic = "TALK_DONE",
             when = predicates.any_equal({ "no", { scope = "interlocutor", key = "exodii_mission_wh_correct" } }),
-            actions = { actions.handler("dlg_a_dda_399f0cdb5f50") },
+            actions = { actions.handler("dlg_act_shared_exodii_mission_wh_chance") },
         },
     },
 }
@@ -115,13 +115,13 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("I'd like to ask you a few questions."),
             next_topic = "TALK_FRIEND_CONVERSATION",
-            when = predicates.handler("w16b_p_dda_13cced564466"),
+            when = predicates.handler("dlg_cond_npc_lumbermill_logger_intro_friend_conversation"),
         },
         {
             text = ccb.content.text("I'm looking for a specific, strange building.  I wonder if you've heard anything about it?"),
             next_topic = "TALK_NPC_LUMBERMILL_LOGGER_MISSION_WAREHOUSE",
             when = predicates.all({ predicates.has_mission("EXODII_MISSION_WAREHOUSE"), predicates.negate(predicates.any_equal({ "yes", { scope = "interlocutor", key = "asked_about_exodii_warehouse_mission" } })) }),
-            actions = { actions.handler("w16b_a_dda_9812bef589e2") },
+            actions = { actions.handler("dlg_act_shared_exodii_mission_wh_directions_chance") },
         },
         {
             text = ccb.content.text("How do things work around here now?"),

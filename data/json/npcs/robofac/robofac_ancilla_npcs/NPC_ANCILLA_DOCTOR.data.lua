@@ -61,7 +61,7 @@ ccb.content.define_npc_class {
 ccb.content.define_dialogue_topic {
     id = "TALK_ANCILLA_DOCTOR",
     line = {
-        when = predicates.handler("dlg_p_dda_2e6ab3005522"),
+        when = predicates.handler("dlg_cond_shared_line_npc_faction_trust"),
         yes = ccb.content.text("Oh, what can I do for you today?"),
         no = {
             when = predicates.any_equal({ "yes", { scope = "speaker", key = "dialogue_ancilla_doctor_first_meet" } }),
@@ -83,12 +83,12 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("I'm <u_name>.  I was told to see you about field-testing the new cybernetics."),
             next_topic = "TALK_ANCILLA_DOCTOR_INSTALL_INTERFACE_REWARD_A",
-            when = predicates.handler("dlg_p_dda_017a226b8b3c"),
+            when = predicates.handler("dlg_cond_ancilla_doctor_hub01_promised_cbm_reward"),
         },
         {
             text = ccb.content.text("I'm <u_name>.  I was told to see you about replacing my CBM interface with the updated Hub 01 interface."),
             next_topic = "TALK_ANCILLA_DOCTOR_INSTALL_INTERFACE_REWARD_B",
-            when = predicates.handler("dlg_p_dda_71404101a080"),
+            when = predicates.handler("dlg_cond_ancilla_doctor_hub01_promised_cbm_reward_2"),
         },
         {
             text = ccb.content.text("What services do you offer?"),
@@ -140,19 +140,19 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("<fcl_doctor_new_interface>"),
             false_text = ccb.content.text("What?!  Seriously?  Cybernetics?  Tell me more!"),
-            text_when = predicates.handler("dlg_p_dda_d292f701cba7"),
+            text_when = predicates.handler("dlg_cond_shared_text_when_catalegacy_future"),
             next_topic = "TALK_ANCILLA_DOCTOR_CYBERNETICS_INFO",
             when = predicates.all({ predicates.negate(predicates.has_trait("speaker", "Hub01_CBM_Interface")), predicates.negate(predicates.has_trait("speaker", "CBM_Interface_brain_lesion")), predicates.negate(predicates.has_trait("speaker", "EXODII_CYBERFRAME_GENERIC")) }),
         },
         {
             text = ccb.content.text("Actually, I'm <u_name>.  I was told to see you about field-testing the new cybernetics."),
             next_topic = "TALK_ANCILLA_DOCTOR_INSTALL_INTERFACE_REWARD_A",
-            when = predicates.handler("dlg_p_dda_73e629c1159d"),
+            when = predicates.handler("dlg_cond_ancilla_doctor_services_hub01_promised_cbm_reward"),
         },
         {
             text = ccb.content.text("Actually, I'm <u_name>.  I was told to see you about replacing my CBM interface with the updated Hub 01 interface."),
             next_topic = "TALK_ANCILLA_DOCTOR_INSTALL_INTERFACE_REWARD_B",
-            when = predicates.handler("dlg_p_dda_cf7380580dbd"),
+            when = predicates.handler("dlg_cond_ancilla_doctor_services_hub01_promised_cbm_reward_2"),
         },
         {
             text = ccb.content.text("Okay, thanks."),
@@ -172,18 +172,18 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Actually, I'm <u_name>.  I was told to see you about field-testing the new cybernetics."),
             next_topic = "TALK_ANCILLA_DOCTOR_INSTALL_INTERFACE_REWARD_A",
-            when = predicates.handler("dlg_p_dda_ddc54381dd18"),
+            when = predicates.handler("dlg_cond_ancilla_doctor_cybernetics_info_hub01_promised_cbm_reward_2"),
         },
         {
             text = ccb.content.text("Actually, I'm <u_name>.  I was told to see you about replacing my CBM interface with the updated Hub 01 interface."),
             next_topic = "TALK_ANCILLA_DOCTOR_INSTALL_INTERFACE_REWARD_B",
-            when = predicates.handler("dlg_p_dda_15f8651f5dcf"),
+            when = predicates.handler("dlg_cond_ancilla_doctor_cybernetics_info_hub01_promised_cbm_reward"),
         },
         {
             text = ccb.content.text("[20 HGC - Install Hub 01 CBM interface]  Twenty HGC to turn me into a cyborg?  Let's do it."),
             next_topic = "TALK_ANCILLA_DOCTOR_INSTALLED_HUB01_INTERFACE",
             when = predicates.all({ predicates.has_inventory("speaker", "RobofacCoin", 20), predicates.negate(predicates.has_flag("speaker", "NO_CBM_INSTALLATION")) }),
-            actions = { actions.handler("dlg_a_dda_41fa82e14390"), actions.add_effect("speaker", "narcosis", { turns = 7200 }), actions.add_effect("speaker", "sleep", { turns = 7200 }), actions.handler("dlg_a_dda_24c42f18ee3c"), actions.replace_mutation("speaker", "Hub01_CBM_Interface"), actions.handler("dlg_a_dda_5e6f32226d3b") },
+            actions = { actions.handler("dlg_act_ancilla_doctor_hub01_found_u_exodii_interface_robofac_exodii"), actions.add_effect("speaker", "narcosis", { turns = 7200 }), actions.add_effect("speaker", "sleep", { turns = 7200 }), actions.handler("dlg_act_shared_2"), actions.replace_mutation("speaker", "Hub01_CBM_Interface"), actions.handler("dlg_act_ancilla_doctor_cybernetics_info_bio_power_storage_bio_batteries") },
         },
         {
             text = ccb.content.text("Maybe later.  Let's talk about something else."),
@@ -203,7 +203,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("[Install Hub 01 CBM interface]  Turn me into a cyborg?  For free?  Let's do it."),
             next_topic = "TALK_ANCILLA_DOCTOR_INSTALLED_HUB01_INTERFACE",
-            actions = { actions.handler("dlg_a_dda_41fa82e14390"), actions.add_effect("speaker", "narcosis", { turns = 7200 }), actions.add_effect("speaker", "sleep", { turns = 7200 }), actions.handler("dlg_a_dda_24c42f18ee3c"), actions.replace_mutation("speaker", "Hub01_CBM_Interface"), actions.handler("dlg_a_dda_98f3b3c746be") },
+            actions = { actions.handler("dlg_act_ancilla_doctor_hub01_found_u_exodii_interface_robofac_exodii"), actions.add_effect("speaker", "narcosis", { turns = 7200 }), actions.add_effect("speaker", "sleep", { turns = 7200 }), actions.handler("dlg_act_shared_2"), actions.replace_mutation("speaker", "Hub01_CBM_Interface"), actions.handler("dlg_act_ancilla_doctor_install_interface_reward_a_bio_power_storage_bio") },
         },
         {
             text = ccb.content.text("Maybe later.  Let's talk about something else."),
@@ -223,7 +223,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("[Exchange your current CBM interface for the Hub 01 CBM interface and 10 HGC]  Let's do it."),
             next_topic = "TALK_ANCILLA_DOCTOR_INSTALLED_HUB01_INTERFACE",
-            actions = { actions.handler("dlg_a_dda_e0dc47445c10"), actions.add_effect("speaker", "narcosis", { turns = 7200 }), actions.add_effect("speaker", "sleep", { turns = 7200 }), actions.handler("dlg_a_dda_23c9930d5b44"), actions.replace_mutation("speaker", "Hub01_CBM_Interface"), actions.replace_mutation("speaker", "CBM_Interface_brain_lesion"), actions.handler("dlg_a_dda_ae248b091eef") },
+            actions = { actions.handler("dlg_act_ancilla_doctor_install_interface_reward_b_hub01_found_u_exodii"), actions.add_effect("speaker", "narcosis", { turns = 7200 }), actions.add_effect("speaker", "sleep", { turns = 7200 }), actions.handler("dlg_act_ancilla_doctor_install_interface_reward_b_ancilla_doctor"), actions.replace_mutation("speaker", "Hub01_CBM_Interface"), actions.replace_mutation("speaker", "CBM_Interface_brain_lesion"), actions.handler("dlg_act_ancilla_doctor_install_interface_reward_b_bio_power_storage_bio") },
         },
         {
             text = ccb.content.text("Maybe later.  Let's talk about something else."),
@@ -239,7 +239,7 @@ ccb.content.define_dialogue_topic {
 ccb.content.define_dialogue_topic {
     id = "TALK_ANCILLA_DOCTOR_INSTALLED_HUB01_INTERFACE",
     line = {
-        when = predicates.handler("dlg_p_dda_6293b1c7fa21"),
+        when = predicates.handler("dlg_cond_ancilla_doctor_installed_hub01_interface_line_hub01_found_u"),
         yes = ccb.content.text("&The Doc lays you down on the bed and tells you not to move - you're all too familiar with this process, having done it with the Exodii already.  You close your eyes and relax.  In an instant you wake up, now resting in a silent room.\n\nYou reach behind your ear and feel a bandage - underneath is a small metal port, and your fingers can make out several bumps that feel like USB connections.  The doctor sees you and grins.\n\n\"Ah, great, you're up.  All done.  Quite the cyborg already, weren't we?  No worries.  Doc Stevens Junior over here got that old, obsolete tech out without a problem.  The new stuff is ready to go, with the fresh upgrades to boot.  If we get any new implants from the Hub, you'll be free to come by and buy them.  Otherwise, happy to install any you can scavenge from those killer robots.  Just make sure they're packaged and sterile.\""),
         no = ccb.content.text("&The Doc lays you down on the bed and tells you not to move.  The last thing you see is the robotic arm of the device slowly descend toward your neck.  A syringe full of some liquid is then plunged into your skin, and you wake up, resting in a silent room.\n\nYou reach behind your ear and feel a bandage - underneath is a small metal port, and your fingers can make out several bumps that feel like USB connections.  The doctor sees you and grins.\n\n\"Ah, great, you're up.  All done.  If we get any new implants from the Hub, you'll be free to come by and buy them.  Otherwise, happy to install any you can scavenge from those killer robots.  Just make sure they're packaged and sterile.\""),
     },
@@ -247,12 +247,12 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Feels about the same.  Thanks, Doc."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_6293b1c7fa21"),
+            when = predicates.handler("dlg_cond_ancilla_doctor_installed_hub01_interface_line_hub01_found_u"),
         },
         {
             text = ccb.content.text("I'm a cyborg now?  Doesn't feel too much different.  Guess I should go experiment with whatever the hell you did to me.  Thanks, I guess."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_6291656cdf4e"),
+            when = predicates.handler("dlg_cond_ancilla_doctor_installed_hub01_interface_hub01_found_u_exodii"),
         },
     },
 }
@@ -265,7 +265,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("[10 HGC - swap CBM interfaces - MAJOR RISK OF BRAIN DAMAGE]  It's worth the risk.  Swap them!"),
             next_topic = "TALK_ANCILLA_DOCTOR_SWAPPED_INTERFACE_AGAIN",
             when = predicates.has_inventory("speaker", "RobofacCoin", 10),
-            actions = { actions.add_effect("speaker", "narcosis", { turns = 7200 }), actions.add_effect("speaker", "sleep", { turns = 7200 }), actions.handler("dlg_a_dda_bc4b9c66e736"), actions.replace_mutation("speaker", "Hub01_CBM_Interface"), actions.replace_mutation("speaker", "CBM_Interface_brain_lesion_2"), actions.handler("dlg_a_dda_41d893b6e4fb") },
+            actions = { actions.add_effect("speaker", "narcosis", { turns = 7200 }), actions.add_effect("speaker", "sleep", { turns = 7200 }), actions.handler("dlg_act_ancilla_doctor_swap_interface_again_ancilla_doctor_swapped_2"), actions.replace_mutation("speaker", "Hub01_CBM_Interface"), actions.replace_mutation("speaker", "CBM_Interface_brain_lesion_2"), actions.handler("dlg_act_ancilla_doctor_swap_interface_again_ancilla_doctor_swapped") },
         },
         {
             text = ccb.content.text("Maybe later.  Let's talk about something else."),
@@ -307,13 +307,13 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("[4 HGC, 30m] I need you to patch me up."),
             next_topic = "TALK_ANCILLA_DOCTOR_AID_DONE",
             when = predicates.has_inventory("speaker", "RobofacCoin", 4),
-            actions = { actions.handler("dlg_a_dda_4a00e32b9c37"), "give_aid" },
+            actions = { actions.handler("dlg_act_ancilla_doctor_aid"), "give_aid" },
         },
         {
             text = ccb.content.text("[8 HGC, 1h] I need you to patch my friends up."),
             next_topic = "TALK_ANCILLA_DOCTOR_AID_DONE",
             when = predicates.has_inventory("speaker", "RobofacCoin", 8),
-            actions = { actions.handler("dlg_a_dda_8948663cd33d"), "give_all_aid" },
+            actions = { actions.handler("dlg_act_shared_3"), "give_all_aid" },
         },
         {
             text = ccb.content.text("I should be fine."),
@@ -325,7 +325,7 @@ ccb.content.define_dialogue_topic {
 ccb.content.define_dialogue_topic {
     id = "TALK_ANCILLA_DOCTOR_BIONICS",
     line = {
-        when = predicates.handler("dlg_p_dda_70bb50a96013"),
+        when = predicates.handler("dlg_cond_ancilla_doctor_bionics_line_robofac_exodii_cbm_knowledge"),
         yes = {
             when = predicates.any_equal({ "yes", { scope = "speaker", key = "dialogue_ancilla_doctor_u_learned_about_bionic_limbs" } }),
             yes = ccb.content.text("Sure, what can I do ya' for?"),
@@ -337,19 +337,19 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("New prosthetics?  What do you mean?"),
             next_topic = "TALK_ANCILLA_DOCTOR_BIONICS_BIONIC_LIMB_INTRO",
-            when = predicates.handler("dlg_p_dda_799f35256c4a"),
+            when = predicates.handler("dlg_cond_ancilla_doctor_bionics_robofac_exodii_cbm_knowledge"),
             actions = { actions.set_actor_value("speaker", "dialogue_ancilla_doctor_u_learned_about_bionic_limbs", "yes") },
         },
         {
             text = ccb.content.text("So about those cybernetic arms and legs… think you could replace one of my normal limbs with one?"),
             next_topic = "TALK_ANCILLA_DOCTOR_BIONICS_BIONIC_LIMB_PROPOSE_SWAP",
-            when = predicates.handler("dlg_p_dda_a9060f5caa99"),
+            when = predicates.handler("dlg_cond_ancilla_doctor_bionics_robofac_exodii_cbm_knowledge_2"),
             actions = { actions.set_actor_value("speaker", "dialogue_ancilla_doctor_u_asked_about_swapping_limbs", "yes") },
         },
         {
             text = ccb.content.text("I was wondering if you could install a cybernetic limb…"),
             next_topic = "TALK_ANCILLA_DOCTOR_BIONICS_BIONIC_LIMB_REPLACEMENT_1",
-            when = predicates.handler("dlg_p_dda_dbc8f5960e8c"),
+            when = predicates.handler("dlg_cond_ancilla_doctor_bionics_robofac_exodii_cbm_knowledge_3"),
         },
         {
             text = ccb.content.text("I was wondering if you could install a cybernetic implant…"),
@@ -491,37 +491,37 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("[20 HGC] Give me a right bionic arm."),
             next_topic = "TALK_DONE",
             when = predicates.all({ predicates.negate(predicates.has_trait("speaker", "BIONIC_ARM_BASIC_RIGHT")), predicates.negate(predicates.has_trait("speaker", "BIONIC_ARM_BASIC_BOTH")), predicates.negate(predicates.has_trait("speaker", "BIONIC_ARM_BASIC_LEFT")), predicates.has_inventory("speaker", "RobofacCoin", 20) }),
-            actions = { actions.add_effect("speaker", "narcosis", { turns = 21600 }), actions.add_effect("speaker", "sleep", { turns = 21600 }), actions.handler("dlg_a_dda_3b0f6c80d508"), actions.replace_mutation("speaker", "BIONIC_ARM_BASIC_RIGHT"), actions.handler("dlg_a_dda_8db1b51edca3") },
+            actions = { actions.add_effect("speaker", "narcosis", { turns = 21600 }), actions.add_effect("speaker", "sleep", { turns = 21600 }), actions.handler("dlg_act_ancilla_doctor_bionics_bionic_limb_replacement_2_bio_robofac"), actions.replace_mutation("speaker", "BIONIC_ARM_BASIC_RIGHT"), actions.handler("dlg_act_ancilla_doctor_bionics_bionic_limb_replacement_2_3") },
         },
         {
             text = ccb.content.text("[20 HGC] Give me a left bionic arm."),
             next_topic = "TALK_DONE",
             when = predicates.all({ predicates.negate(predicates.has_trait("speaker", "BIONIC_ARM_BASIC_LEFT")), predicates.negate(predicates.has_trait("speaker", "BIONIC_ARM_BASIC_BOTH")), predicates.negate(predicates.has_trait("speaker", "BIONIC_ARM_BASIC_RIGHT")), predicates.has_inventory("speaker", "RobofacCoin", 20) }),
-            actions = { actions.add_effect("speaker", "narcosis", { turns = 21600 }), actions.add_effect("speaker", "sleep", { turns = 21600 }), actions.handler("dlg_a_dda_3b0f6c80d508"), actions.replace_mutation("speaker", "BIONIC_ARM_BASIC_LEFT"), actions.handler("dlg_a_dda_8db1b51edca3") },
+            actions = { actions.add_effect("speaker", "narcosis", { turns = 21600 }), actions.add_effect("speaker", "sleep", { turns = 21600 }), actions.handler("dlg_act_ancilla_doctor_bionics_bionic_limb_replacement_2_bio_robofac"), actions.replace_mutation("speaker", "BIONIC_ARM_BASIC_LEFT"), actions.handler("dlg_act_ancilla_doctor_bionics_bionic_limb_replacement_2_3") },
         },
         {
             text = ccb.content.text("[20 HGC] I've already got one bionic arm.  Install the other."),
             next_topic = "TALK_DONE",
             when = predicates.all({ predicates.any({ predicates.has_trait("speaker", "BIONIC_ARM_BASIC_LEFT"), predicates.has_trait("speaker", "BIONIC_ARM_BASIC_RIGHT") }), predicates.negate(predicates.has_trait("speaker", "BIONIC_ARM_BASIC_BOTH")), predicates.has_inventory("speaker", "RobofacCoin", 20) }),
-            actions = { actions.add_effect("speaker", "narcosis", { turns = 21600 }), actions.add_effect("speaker", "sleep", { turns = 21600 }), actions.handler("dlg_a_dda_5eb7d97f57e0"), actions.replace_mutation("speaker", "BIONIC_ARM_BASIC_BOTH"), actions.handler("dlg_a_dda_8db1b51edca3") },
+            actions = { actions.add_effect("speaker", "narcosis", { turns = 21600 }), actions.add_effect("speaker", "sleep", { turns = 21600 }), actions.handler("dlg_act_ancilla_doctor_bionics_bionic_limb_replacement_2_2"), actions.replace_mutation("speaker", "BIONIC_ARM_BASIC_BOTH"), actions.handler("dlg_act_ancilla_doctor_bionics_bionic_limb_replacement_2_3") },
         },
         {
             text = ccb.content.text("[20 HGC] Give me a right bionic leg."),
             next_topic = "TALK_DONE",
             when = predicates.all({ predicates.negate(predicates.has_trait("speaker", "BIONIC_LEG_BASIC_RIGHT")), predicates.negate(predicates.has_trait("speaker", "BIONIC_LEG_BASIC_BOTH")), predicates.negate(predicates.has_trait("speaker", "BIONIC_LEG_BASIC_LEFT")), predicates.has_inventory("speaker", "RobofacCoin", 20) }),
-            actions = { actions.add_effect("speaker", "narcosis", { turns = 21600 }), actions.add_effect("speaker", "sleep", { turns = 21600 }), actions.handler("dlg_a_dda_abe9cab787b0"), actions.replace_mutation("speaker", "BIONIC_LEG_BASIC_RIGHT"), actions.handler("dlg_a_dda_8db1b51edca3") },
+            actions = { actions.add_effect("speaker", "narcosis", { turns = 21600 }), actions.add_effect("speaker", "sleep", { turns = 21600 }), actions.handler("dlg_act_ancilla_doctor_bionics_bionic_limb_replacement_2_bio_robofac_2"), actions.replace_mutation("speaker", "BIONIC_LEG_BASIC_RIGHT"), actions.handler("dlg_act_ancilla_doctor_bionics_bionic_limb_replacement_2_3") },
         },
         {
             text = ccb.content.text("[20 HGC] Give me a left bionic leg."),
             next_topic = "TALK_DONE",
             when = predicates.all({ predicates.negate(predicates.has_trait("speaker", "BIONIC_LEG_BASIC_LEFT")), predicates.negate(predicates.has_trait("speaker", "BIONIC_LEG_BASIC_BOTH")), predicates.negate(predicates.has_trait("speaker", "BIONIC_LEG_BASIC_RIGHT")), predicates.has_inventory("speaker", "RobofacCoin", 20) }),
-            actions = { actions.add_effect("speaker", "narcosis", { turns = 21600 }), actions.add_effect("speaker", "sleep", { turns = 21600 }), actions.handler("dlg_a_dda_abe9cab787b0"), actions.replace_mutation("speaker", "BIONIC_LEG_BASIC_LEFT"), actions.handler("dlg_a_dda_8db1b51edca3") },
+            actions = { actions.add_effect("speaker", "narcosis", { turns = 21600 }), actions.add_effect("speaker", "sleep", { turns = 21600 }), actions.handler("dlg_act_ancilla_doctor_bionics_bionic_limb_replacement_2_bio_robofac_2"), actions.replace_mutation("speaker", "BIONIC_LEG_BASIC_LEFT"), actions.handler("dlg_act_ancilla_doctor_bionics_bionic_limb_replacement_2_3") },
         },
         {
             text = ccb.content.text("[20 HGC] I've already got one bionic leg.  Install the other."),
             next_topic = "TALK_DONE",
             when = predicates.all({ predicates.any({ predicates.has_trait("speaker", "BIONIC_LEG_BASIC_LEFT"), predicates.has_trait("speaker", "BIONIC_LEG_BASIC_RIGHT") }), predicates.negate(predicates.has_trait("speaker", "BIONIC_LEG_BASIC_BOTH")), predicates.has_inventory("speaker", "RobofacCoin", 20) }),
-            actions = { actions.add_effect("speaker", "narcosis", { turns = 21600 }), actions.add_effect("speaker", "sleep", { turns = 21600 }), actions.handler("dlg_a_dda_27cd72b84fb0"), actions.replace_mutation("speaker", "BIONIC_LEG_BASIC_BOTH"), actions.handler("dlg_a_dda_8db1b51edca3") },
+            actions = { actions.add_effect("speaker", "narcosis", { turns = 21600 }), actions.add_effect("speaker", "sleep", { turns = 21600 }), actions.handler("dlg_act_ancilla_doctor_bionics_bionic_limb_replacement_2"), actions.replace_mutation("speaker", "BIONIC_LEG_BASIC_BOTH"), actions.handler("dlg_act_ancilla_doctor_bionics_bionic_limb_replacement_2_3") },
         },
         {
             text = ccb.content.text("Actually, maybe another time."),
@@ -564,7 +564,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("<color_red>[Against your better judgment, give Doc Stevens permission to put you to sleep, here, strapped down beneath a spinning bone saw]</color>"),
             next_topic = "TALK_ANCILLA_DOCTOR_BOTCHED_EXODII_SURGERY_4",
-            actions = { actions.handler("dlg_a_dda_e77729ae12dd") },
+            actions = { actions.handler("dlg_act_ancilla_doctor_botched_exodii_surgery_3_achievement_achievement") },
         },
         {
             text = ccb.content.text("Actually, hold on, Doc.  Can you take these things off me?  I'm not ready."),

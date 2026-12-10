@@ -13,12 +13,12 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Could you tell me a bit about yourself?"),
             next_topic = "TALK_GODCO_guard_food_about_self",
-            when = predicates.handler("dlg_p_dda_f98058ef3692"),
+            when = predicates.handler("dlg_cond_godco_no_2"),
         },
         {
             text = ccb.content.text("What are you planning on doing in the future?"),
             next_topic = "TALK_GODCO_guard_food_future_plans",
-            when = predicates.handler("dlg_p_dda_f98058ef3692"),
+            when = predicates.handler("dlg_cond_godco_no_2"),
         },
         {
             text = ccb.content.text("Could I borrow something from the stock?"),
@@ -31,12 +31,12 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Has anyone stolen from here?"),
             next_topic = "TALK_GODCO_guard_food_theft",
-            when = predicates.handler("dlg_p_dda_f98058ef3692"),
+            when = predicates.handler("dlg_cond_godco_no_2"),
         },
         {
             text = ccb.content.text("How much food do you have?"),
             next_topic = "TALK_GODCO_guard_food_stock",
-            when = predicates.handler("dlg_p_dda_f98058ef3692"),
+            when = predicates.handler("dlg_cond_godco_no_2"),
         },
         {
             text = ccb.content.text("Is there anything I can do to help you?"),
@@ -72,12 +72,12 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Has anyone stolen from here?"),
             next_topic = "TALK_GODCO_guard_food_theft",
-            when = predicates.handler("dlg_p_dda_f98058ef3692"),
+            when = predicates.handler("dlg_cond_godco_no_2"),
         },
         {
             text = ccb.content.text("How much food do you have?"),
             next_topic = "TALK_GODCO_guard_food_stock",
-            when = predicates.handler("dlg_p_dda_f98058ef3692"),
+            when = predicates.handler("dlg_cond_godco_no_2"),
         },
         {
             text = ccb.content.text("Good luck with that."),
@@ -150,7 +150,7 @@ ccb.content.define_dialogue_topic {
         },
     },
     on_enter = {
-        { actions = { actions.handler("dlg_a_dda_71e2f9ff2d65") } },
+        { actions = { actions.handler("dlg_act_godco_guard_food_bribe_fail_on_enter") } },
     },
     replies = {
         {
@@ -168,13 +168,13 @@ ccb.content.define_dialogue_topic {
         },
     },
     on_enter = {
-        { actions = { actions.handler("dlg_a_dda_8dfe391a29e6") } },
+        { actions = { actions.handler("dlg_act_godco_guard_food_intimidate_success_on_enter") } },
     },
     replies = {
         {
             text = ccb.content.text("Keep that in mind."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("dlg_a_dda_5ebf903ac122") },
+            actions = { actions.handler("dlg_act_godco_guard_food") },
         },
     },
 }
@@ -190,7 +190,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("I won't.  Pleasure doin' business."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("dlg_a_dda_5ebf903ac122") },
+            actions = { actions.handler("dlg_act_godco_guard_food") },
         },
     },
 }
@@ -210,17 +210,17 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Do you have any family?"),
             next_topic = "TALK_GODCO_guard_food_family",
-            when = predicates.handler("dlg_p_dda_f98058ef3692"),
+            when = predicates.handler("dlg_cond_godco_no_2"),
         },
         {
             text = ccb.content.text("Do you have any hobbies?"),
             next_topic = "TALK_GODCO_guard_food_hobbies",
-            when = predicates.handler("dlg_p_dda_f98058ef3692"),
+            when = predicates.handler("dlg_cond_godco_no_2"),
         },
         {
             text = ccb.content.text("What are you planning on doing in the future?"),
             next_topic = "TALK_GODCO_guard_food_future_plans",
-            when = predicates.handler("dlg_p_dda_f98058ef3692"),
+            when = predicates.handler("dlg_cond_godco_no_2"),
         },
         {
             text = ccb.content.text("<done_conversation_section>"),
@@ -340,12 +340,12 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Do you have any family?"),
             next_topic = "TALK_GODCO_guard_food_family",
-            when = predicates.handler("dlg_p_dda_f98058ef3692"),
+            when = predicates.handler("dlg_cond_godco_no_2"),
         },
         {
             text = ccb.content.text("Do you have any hobbies?"),
             next_topic = "TALK_GODCO_guard_food_hobbies",
-            when = predicates.handler("dlg_p_dda_f98058ef3692"),
+            when = predicates.handler("dlg_cond_godco_no_2"),
         },
         {
             text = ccb.content.text("<done_conversation_section>"),
@@ -377,7 +377,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Do you have any family?"),
             next_topic = "TALK_GODCO_guard_food_family",
-            when = predicates.handler("dlg_p_dda_f98058ef3692"),
+            when = predicates.handler("dlg_cond_godco_no_2"),
         },
         {
             text = ccb.content.text("What did you do for a job before <the_cataclysm>?"),
@@ -409,7 +409,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Do you have any family?"),
             next_topic = "TALK_GODCO_guard_food_family",
-            when = predicates.handler("dlg_p_dda_f98058ef3692"),
+            when = predicates.handler("dlg_cond_godco_no_2"),
         },
         {
             text = ccb.content.text("Could you tell me about your hobbies again?"),
@@ -441,7 +441,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Do you have any family?"),
             next_topic = "TALK_GODCO_guard_food_family",
-            when = predicates.handler("dlg_p_dda_f98058ef3692"),
+            when = predicates.handler("dlg_cond_godco_no_2"),
         },
         {
             text = ccb.content.text("Could you tell me about your hobbies again?"),
@@ -514,7 +514,7 @@ ccb.content.define_dialogue_topic {
         when = predicates.any_equal({ "yes", { scope = "speaker", key = "dialogue_godco_godco_notalk_to_u" } }),
         yes = ccb.content.text("You better step away from me real quick, sinner.  I don't want your kind here."),
         no = {
-            when = predicates.handler("w16b_p_dda_866fa9af59a5"),
+            when = predicates.handler("dlg_cond_godco_guard_food_no"),
             yes = ccb.content.text("What brings you around here <name_b>?  I don't want to see your face for a while."),
             no = {
                 when = predicates.any_equal({ "yes", { scope = "interlocutor", key = "general_meeting_u_met_food_guard" } }),
@@ -530,7 +530,7 @@ ccb.content.define_dialogue_topic {
         },
     },
     on_enter = {
-        { actions = { actions.handler("w16b_a_dda_63cfbf23b6ac") } },
+        { actions = { actions.handler("dlg_act_godco_guard_food_on_enter_godco_eddie_canning_mission_add") } },
     },
     replies = {
         {
@@ -548,22 +548,22 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Who are you again?"),
             next_topic = "TALK_GODCO_guard_food_who",
-            when = predicates.handler("w16b_p_dda_68bfd4661f4b"),
+            when = predicates.handler("dlg_cond_godco_guard_food_2"),
         },
         {
             text = ccb.content.text("Care to talk for a bit?"),
             next_topic = "TALK_GODCO_guard_food_idlechat",
-            when = predicates.handler("w16b_p_dda_68bfd4661f4b"),
+            when = predicates.handler("dlg_cond_godco_guard_food_2"),
         },
         {
             text = ccb.content.text("I'll see you around."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("w16b_p_dda_68bfd4661f4b"),
+            when = predicates.handler("dlg_cond_godco_guard_food_2"),
         },
         {
             text = ccb.content.text("Alright then, fuck you <name_b>."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("w16b_p_dda_2d84e4efe5a2"),
+            when = predicates.handler("dlg_cond_godco_guard_food"),
         },
     },
 }

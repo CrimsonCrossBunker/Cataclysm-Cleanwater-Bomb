@@ -46,7 +46,7 @@ content.add(content.Enchantment {
 
 -- effects/effects_psionic.json
 ccb.runtime.handler("inline_vision_inline_ench_effect_clair_better_senses_4_active", function(ctx)
-    return (not ((ctx.character_inputs.effects["hallu"] or ctx.character_inputs.effects["datura"] or ctx.character_inputs.effects["taint"] or ctx.character_inputs.effects["hallucination_attacks"] or ctx.character_inputs.effects["visuals"] or ctx.character_inputs.effects["fearparalyze"])) and
+    return (not (ctx.character_inputs.effects["hallu"] or ctx.character_inputs.effects["datura"] or ctx.character_inputs.effects["taint"] or ctx.character_inputs.effects["hallucination_attacks"] or ctx.character_inputs.effects["visuals"] or ctx.character_inputs.effects["fearparalyze"]) and
         (ctx.character_inputs.character_flags["BLIND"] or
         ctx.character_inputs.effects["blind"] or
         ctx.character_inputs.environment.fields["fd_smoke"] or

@@ -110,8 +110,8 @@ ccb.runtime.handler("innate_enchantment_inline_ench_effect_xe_werewolf_primal_st
 end)
 
 ccb.runtime.handler("innate_enchantment_active_inline_ench_effect_xe_werewolf_primal_strength_human_form_0", function(ctx)
-    return not ((ctx.character_inputs.traits["WEREWOLF_HYBRID_FORM_TRAITS"] or
-        ctx.character_inputs.traits["WEREWOLF_PRIMAL_FORM_TRAITS"]))
+    return not (ctx.character_inputs.traits["WEREWOLF_HYBRID_FORM_TRAITS"] or
+        ctx.character_inputs.traits["WEREWOLF_PRIMAL_FORM_TRAITS"])
 end)
 
 content.add(content.Enchantment {
@@ -456,7 +456,7 @@ ccb.runtime.handler("innate_enchantment_inline_ench_pooka_unarmed_attack_bonuses
 end)
 
 ccb.runtime.handler("innate_enchantment_active_inline_ench_pooka_unarmed_attack_bonuses_0", function(ctx)
-    return (not ((ctx.character_inputs.armed and not ctx.character_inputs.wielded_flags.NO_UNWIELD)) and
+    return (not (ctx.character_inputs.armed and not ctx.character_inputs.wielded_flags.NO_UNWIELD) and
         not (ctx.character_inputs.worn_flags["STURDY"]) and
         (ctx.character_inputs.traits["ANTLERS"] or
         ctx.character_inputs.traits["HORNS_CURLED"] or
@@ -465,12 +465,12 @@ ccb.runtime.handler("innate_enchantment_active_inline_ench_pooka_unarmed_attack_
         ctx.character_inputs.traits["CLAWS"] or
         ctx.character_inputs.traits["CLAWS_ST"] or
         ctx.character_inputs.traits["TAIL_STING"]) and
-        not ((ctx.character_inputs.traits["VAMPIRE_BAT_FORM_TRAITS"] or
+        not (ctx.character_inputs.traits["VAMPIRE_BAT_FORM_TRAITS"] or
         ctx.character_inputs.traits["TURN_INTO_RAVEN_TRAITS"] or
         ctx.character_inputs.traits["TURN_INTO_BEAR_TRAITS"] or
         ctx.character_inputs.traits["TURN_INTO_DEER_TRAITS"] or
         ctx.character_inputs.traits["VAMPIRE_WOLF_FORM_TRAITS"] or
-        ctx.character_inputs.traits["TURN_INTO_COUGAR_TRAITS"])))
+        ctx.character_inputs.traits["TURN_INTO_COUGAR_TRAITS"]))
 end)
 
 content.add(content.Enchantment {
@@ -513,7 +513,7 @@ ccb.runtime.handler("innate_enchantment_inline_ench_pooka_unarmed_dodge_bonuses_
 end)
 
 ccb.runtime.handler("innate_enchantment_active_inline_ench_pooka_unarmed_dodge_bonuses_0", function(ctx)
-    return (not ((ctx.character_inputs.armed and not ctx.character_inputs.wielded_flags.NO_UNWIELD)) and
+    return (not (ctx.character_inputs.armed and not ctx.character_inputs.wielded_flags.NO_UNWIELD) and
         not (ctx.character_inputs.worn_flags["STURDY"]) and
         (ctx.character_inputs.traits["ANTLERS"] or
         ctx.character_inputs.traits["HORNS_CURLED"] or
@@ -527,12 +527,12 @@ ccb.runtime.handler("innate_enchantment_active_inline_ench_pooka_unarmed_dodge_b
         ctx.character_inputs.traits["POOKA_QUADRUPED_TRAITS"] or
         ctx.character_inputs.traits["TAIL_FLUFFY"] or
         ctx.character_inputs.traits["TAIL_LONG"]) and
-        not ((ctx.character_inputs.traits["VAMPIRE_BAT_FORM_TRAITS"] or
+        not (ctx.character_inputs.traits["VAMPIRE_BAT_FORM_TRAITS"] or
         ctx.character_inputs.traits["TURN_INTO_RAVEN_TRAITS"] or
         ctx.character_inputs.traits["TURN_INTO_BEAR_TRAITS"] or
         ctx.character_inputs.traits["TURN_INTO_DEER_TRAITS"] or
         ctx.character_inputs.traits["VAMPIRE_WOLF_FORM_TRAITS"] or
-        ctx.character_inputs.traits["TURN_INTO_COUGAR_TRAITS"])))
+        ctx.character_inputs.traits["TURN_INTO_COUGAR_TRAITS"]))
 end)
 
 content.add(content.Enchantment {
@@ -742,8 +742,8 @@ end)
 
 ccb.runtime.handler("innate_enchantment_active_inline_ench_lilin_unarmed_extra_damage_0", function(ctx)
     return (not (ctx.character_inputs.armed) and
-        not ((ctx.character_inputs.environment.daylight and
-        ctx.character_inputs.environment.outside)) and
+        not (ctx.character_inputs.environment.daylight and
+        ctx.character_inputs.environment.outside) and
         ((ctx.character_inputs.environment.moon_phase == 3) or
         (ctx.character_inputs.environment.moon_phase == 4) or
         (ctx.character_inputs.environment.moon_phase == 5)))
@@ -771,8 +771,8 @@ end)
 
 ccb.runtime.handler("innate_enchantment_active_inline_ench_lilin_unarmed_extra_damage_1", function(ctx)
     return (not (ctx.character_inputs.armed) and
-        not ((ctx.character_inputs.environment.daylight and
-        ctx.character_inputs.environment.outside)) and
+        not (ctx.character_inputs.environment.daylight and
+        ctx.character_inputs.environment.outside) and
         ctx.character_inputs.traits["LILIN_STRONGER_MOON"] and
         ((ctx.character_inputs.environment.moon_phase == 2) or
         (ctx.character_inputs.environment.moon_phase == 6) or
@@ -803,8 +803,8 @@ end)
 
 ccb.runtime.handler("innate_enchantment_active_inline_ench_lilin_unarmed_extra_damage_2", function(ctx)
     return (not (ctx.character_inputs.armed) and
-        not ((ctx.character_inputs.environment.daylight and
-        ctx.character_inputs.environment.outside)) and
+        not (ctx.character_inputs.environment.daylight and
+        ctx.character_inputs.environment.outside) and
         not (ctx.character_inputs.traits["LILIN_STRONGER_MOON"]) and
         ((ctx.character_inputs.environment.moon_phase == 2) or
         (ctx.character_inputs.environment.moon_phase == 6) or
@@ -835,8 +835,8 @@ end)
 
 ccb.runtime.handler("innate_enchantment_active_inline_ench_lilin_unarmed_extra_damage_3", function(ctx)
     return (not (ctx.character_inputs.armed) and
-        not ((ctx.character_inputs.environment.daylight and
-        ctx.character_inputs.environment.outside)) and
+        not (ctx.character_inputs.environment.daylight and
+        ctx.character_inputs.environment.outside) and
         (ctx.character_inputs.environment.moon_phase == 8))
 end)
 
@@ -860,8 +860,8 @@ ccb.runtime.handler("innate_enchantment_inline_ench_lilin_stealth_modifier_in_da
 end)
 
 ccb.runtime.handler("innate_enchantment_active_inline_ench_lilin_stealth_modifier_in_darkness_0", function(ctx)
-    return (not ((ctx.character_inputs.environment.daylight and
-        ctx.character_inputs.environment.outside)) and
+    return (not (ctx.character_inputs.environment.daylight and
+        ctx.character_inputs.environment.outside) and
         (ctx.character_inputs.vitamins["lilin_ruach_vitamin"] >= 1) and
         ((ctx.character_inputs.environment.moon_phase == 6) or
         (ctx.character_inputs.environment.moon_phase == 2)))
@@ -886,8 +886,8 @@ ccb.runtime.handler("innate_enchantment_inline_ench_lilin_stealth_modifier_in_da
 end)
 
 ccb.runtime.handler("innate_enchantment_active_inline_ench_lilin_stealth_modifier_in_darkness_1", function(ctx)
-    return (not ((ctx.character_inputs.environment.daylight and
-        ctx.character_inputs.environment.outside)) and
+    return (not (ctx.character_inputs.environment.daylight and
+        ctx.character_inputs.environment.outside) and
         (ctx.character_inputs.vitamins["lilin_ruach_vitamin"] >= 1) and
         ((ctx.character_inputs.environment.moon_phase == 7) or
         (ctx.character_inputs.environment.moon_phase == 1)))
@@ -912,8 +912,8 @@ ccb.runtime.handler("innate_enchantment_inline_ench_lilin_stealth_modifier_in_da
 end)
 
 ccb.runtime.handler("innate_enchantment_active_inline_ench_lilin_stealth_modifier_in_darkness_2", function(ctx)
-    return (not ((ctx.character_inputs.environment.daylight and
-        ctx.character_inputs.environment.outside)) and
+    return (not (ctx.character_inputs.environment.daylight and
+        ctx.character_inputs.environment.outside) and
         (ctx.character_inputs.environment.moon_phase == 0) and
         (ctx.character_inputs.vitamins["lilin_ruach_vitamin"] >= 1))
 end)

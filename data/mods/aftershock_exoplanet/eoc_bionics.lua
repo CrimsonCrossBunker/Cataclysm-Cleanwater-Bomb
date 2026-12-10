@@ -9,7 +9,7 @@ EOC["bio_shield_weak_activate"] = function(ctx)
     H.run_eoc("EOC_bio_start_shield", ctx, { ["shield_max_hp"] = 120, ["shield_regen"] = 1, ["shield_regen_rate"] = 2, ["success_message"] = "The shield activates.", ["failure_message"] = "Your implant vibrates uncomfortably as the shield fails to activate." }, nil, nil)
     return true
 end
-ccb.runtime.handler("eoc:" .. "bio_shield_weak_activate", function(payload)
+ccb.runtime.handler("eoc:bio_shield_weak_activate", function(payload)
     local p = type(payload) == "table" and payload or nil
     local u = p and (p.u or p.creature or p.character or p.avatar_id) or (not p and payload) or services.characters.avatar()
     local npc = p and p.npc or nil
@@ -20,7 +20,7 @@ EOC["bio_shield_medium_activate"] = function(ctx)
     H.run_eoc("EOC_bio_start_shield", ctx, { ["shield_max_hp"] = 550, ["shield_regen"] = 2, ["shield_regen_rate"] = 1, ["success_message"] = "The shield activates.", ["failure_message"] = "Your implant vibrates uncomfortably as the shield fails to activate." }, nil, nil)
     return true
 end
-ccb.runtime.handler("eoc:" .. "bio_shield_medium_activate", function(payload)
+ccb.runtime.handler("eoc:bio_shield_medium_activate", function(payload)
     local p = type(payload) == "table" and payload or nil
     local u = p and (p.u or p.creature or p.character or p.avatar_id) or (not p and payload) or services.characters.avatar()
     local npc = p and p.npc or nil
@@ -31,7 +31,7 @@ EOC["bio_shield_heavy_activate"] = function(ctx)
     H.run_eoc("EOC_bio_start_shield", ctx, { ["shield_max_hp"] = 10000, ["shield_regen"] = 20, ["shield_regen_rate"] = 1, ["success_message"] = "All surrounding noise is muted as the barrier coalesces.", ["failure_message"] = "Your implant vibrates uncomfortably as the shield fails to activate." }, nil, nil)
     return true
 end
-ccb.runtime.handler("eoc:" .. "bio_shield_heavy_activate", function(payload)
+ccb.runtime.handler("eoc:bio_shield_heavy_activate", function(payload)
     local p = type(payload) == "table" and payload or nil
     local u = p and (p.u or p.creature or p.character or p.avatar_id) or (not p and payload) or services.characters.avatar()
     local npc = p and p.npc or nil

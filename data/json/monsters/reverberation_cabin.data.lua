@@ -93,13 +93,13 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("[Stand up]"),
             next_topic = "TALK_CABIN_TUNNEL_SHADOW_SLEEP_NICE_TRY",
-            when = predicates.handler("w16b_p_dda_b12e6dcfc828"),
+            when = predicates.handler("dlg_cond_cabin_tunnel_shadow_sleep_1_limb_score_reaction_2"),
             actions = { actions.set_actor_value("speaker", "shade_sent_to_inner_cabins", "yes") },
         },
         {
             text = ccb.content.text("[Stand up]"),
             next_topic = "TALK_CABIN_TUNNEL_SHADOW_SLEEP_ESCAPE",
-            when = predicates.handler("w16b_p_dda_4e415c428af8"),
+            when = predicates.handler("dlg_cond_cabin_tunnel_shadow_sleep_1_limb_score_reaction"),
         },
     },
 }
@@ -115,7 +115,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("…"),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_dda_552b8eb02578") },
+            actions = { actions.handler("dlg_act_cabin_tunnel_shadow_sleep_portal_inner_cabins") },
         },
     },
 }
@@ -131,7 +131,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("…"),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_dda_552b8eb02578") },
+            actions = { actions.handler("dlg_act_cabin_tunnel_shadow_sleep_portal_inner_cabins") },
         },
     },
 }

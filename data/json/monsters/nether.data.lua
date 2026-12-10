@@ -273,7 +273,7 @@ ccb.content.define_monster {
         { reference = "void_spider_bite", cooldown = 1 },
     },
     death = {
-        outcome = { corpse = "NO_CORPSE", message = "", on_death = "w16b_mon_die_dda_d5ced7e2cd06" },
+        outcome = { corpse = "NO_CORPSE", message = "", on_death = "mon_die_void_spider_outcome_hurt_weaver" },
     },
     inheritance = {
         add = {
@@ -307,7 +307,7 @@ ccb.content.define_monster {
     },
     attacks = {},
     death = {
-        outcome = { corpse = "NO_CORPSE", message = "", on_death = "w16b_mon_die_dda_d5ced7e2cd06" },
+        outcome = { corpse = "NO_CORPSE", message = "", on_death = "mon_die_void_spider_outcome_hurt_weaver" },
     },
     inheritance = {
         add = {
@@ -1393,7 +1393,7 @@ ccb.content.define_monster {
             npc_hit = "%1$s bites <npcname>'s %2$s with its fang-filled maw!",
             npc_miss = "%1$s tries to bite <npcname>, but they dodge!",
             npc_no_damage = "%1$s tries to bite <npcname>'s %2$s, but can't penetrate their armor.",
-            when = "w16b_mon_when_dda_580b558524a0",
+            when = "mon_when_shared_attacks_star_vampire_bite_target_valid_drink",
         },
         {
             kind = "melee",
@@ -1412,8 +1412,8 @@ ccb.content.define_monster {
             self_effects_on_damage = {
                 { id = "star_vampire_blood_drank", duration = 10 },
             },
-            when = "w16b_mon_when_dda_d7091a512a5a",
-            on_hit = "w16b_mon_hit_dda_9eeabc287a72",
+            when = "mon_when_shared_attacks_star_vampire_blood_drinking_target_valid_drink",
+            on_hit = "mon_hit_star_vampire_attacks_star_vampire_blood_drinking_star_vampire",
         },
         {
             kind = "melee",
@@ -1435,7 +1435,7 @@ ccb.content.define_monster {
             self_effects_on_damage = {
                 { id = "star_vampire_blood_drank", duration = 10 },
             },
-            when = "w16b_mon_when_dda_df6653f4916a",
+            when = "mon_when_shared_attacks_star_vampire_blood_drinking_ferals_species",
         },
     },
     death = {
@@ -1477,7 +1477,7 @@ ccb.content.define_monster {
             npc_hit = "%1$s bites <npcname>'s %2$s with its maw!",
             npc_miss = "%1$s tries to bite <npcname>, but they dodge!",
             npc_no_damage = "%1$s tries to bite <npcname>'s %2$s, but can't penetrate their armor.",
-            when = "w16b_mon_when_dda_580b558524a0",
+            when = "mon_when_shared_attacks_star_vampire_bite_target_valid_drink",
         },
         {
             kind = "melee",
@@ -1496,8 +1496,8 @@ ccb.content.define_monster {
             self_effects_on_damage = {
                 { id = "star_vampire_blood_drank", duration = 5 },
             },
-            when = "w16b_mon_when_dda_d7091a512a5a",
-            on_hit = "w16b_mon_hit_dda_8e6606a2eaa5",
+            when = "mon_when_shared_attacks_star_vampire_blood_drinking_target_valid_drink",
+            on_hit = "mon_hit_star_vampire_coiling_attacks_star_vampire_blood_drinking_star",
         },
         {
             kind = "melee",
@@ -1519,7 +1519,7 @@ ccb.content.define_monster {
             self_effects_on_damage = {
                 { id = "star_vampire_blood_drank", duration = 5 },
             },
-            when = "w16b_mon_when_dda_df6653f4916a",
+            when = "mon_when_shared_attacks_star_vampire_blood_drinking_ferals_species",
         },
     },
 }
@@ -1585,7 +1585,7 @@ ccb.content.define_monster {
         },
     },
     death = {
-        outcome = { corpse = "NO_CORPSE", on_death = "w16b_mon_die_dda_e17433f125e4" },
+        outcome = { corpse = "NO_CORPSE", on_death = "mon_die_yugg_outcome_yugg_death" },
     },
 }
 
@@ -2540,7 +2540,7 @@ ccb.content.define_weakpoint_set {
                     duration = { "5 seconds", "25 seconds" },
                     damage_percent = { 25, 100 },
                     message = "The %s's filaments are cut off!",
-                    on_hit = "w16b_wp_hit_dda_2e713f2b057f",
+                    on_hit = "weapon_hit_wps_mon_nether_cucumber_inline_effects_filaments_morale",
                 },
             },
         },
@@ -2722,7 +2722,7 @@ ccb.content.define_monster {
             npc_hit = "%1$s bites <npcname>'s %2$s with its fang-filled maw!",
             npc_miss = "%1$s tries to bite <npcname>, but they dodge!",
             npc_no_damage = "%1$s tries to bite <npcname>'s %2$s, but can't penetrate their armor.",
-            when = "w16b_mon_when_dda_580b558524a0",
+            when = "mon_when_shared_attacks_star_vampire_bite_target_valid_drink",
         },
         {
             kind = "melee",
@@ -2741,8 +2741,8 @@ ccb.content.define_monster {
             self_effects_on_damage = {
                 { id = "star_vampire_blood_drank", duration = 10 },
             },
-            when = "w16b_mon_when_dda_d7091a512a5a",
-            on_hit = "w16b_mon_hit_dda_9eeabc287a72",
+            when = "mon_when_shared_attacks_star_vampire_blood_drinking_target_valid_drink",
+            on_hit = "mon_hit_star_vampire_attacks_star_vampire_blood_drinking_star_vampire",
         },
         {
             kind = "melee",
@@ -2764,7 +2764,7 @@ ccb.content.define_monster {
             self_effects_on_damage = {
                 { id = "star_vampire_blood_drank", duration = 10 },
             },
-            when = "w16b_mon_when_dda_df6653f4916a",
+            when = "mon_when_shared_attacks_star_vampire_blood_drinking_ferals_species",
         },
     },
     death = {
@@ -2812,6 +2812,6 @@ ccb.content.define_monster {
         },
     },
     death = {
-        outcome = { on_death = "w16b_mon_die_dda_349bae35910e" },
+        outcome = { on_death = "mon_die_amigara_horror_outcome_last_amigara_death" },
     },
 }

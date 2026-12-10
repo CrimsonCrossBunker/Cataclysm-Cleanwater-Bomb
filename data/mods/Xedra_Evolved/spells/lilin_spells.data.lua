@@ -124,10 +124,10 @@ ccb.content.define_spell {
     flags = { "SILENT", "NO_PROJECTILE", "NO_FAIL", "SOMATIC" },
     valid_targets = { "self" },
     energy_source = { source = "VITAMIN", vitamin = "lilin_ruach_vitamin" },
-    base_energy_cost = { handler = "w16b_sp_stat_xedra_evolved_0ca59d812f59", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_lilin_instant_heal_spell_base_energy_cost", fallback = 0 },
     max_level = 1,
     base_casting_time = 125,
-    impact_handler = "w16b_sp_imp_xedra_evolved_0215bb6ee173",
+    impact_handler = "spell_impact_lilin_instant_heal_spell",
 }
 
 ccb.content.define_spell {
@@ -149,8 +149,8 @@ ccb.content.define_spell {
     base_energy_cost = 500,
     max_level = 1,
     base_casting_time = 150,
-    caster_when = "w16b_sp_cast_xedra_evolved_9755fbbee3c1",
-    impact_handler = "w16b_sp_imp_xedra_evolved_8ab1abf1b8b4",
+    caster_when = "spell_cast_lilin_drain_ruach",
+    impact_handler = "spell_impact_lilin_drain_ruach_lilin_ruach_drain",
 }
 
 ccb.content.define_spell {
@@ -172,8 +172,8 @@ ccb.content.define_spell {
     base_energy_cost = 2000,
     max_level = 1,
     base_casting_time = 350,
-    caster_when = "w16b_sp_cast_xedra_evolved_9755fbbee3c1",
-    impact_handler = "w16b_sp_imp_xedra_evolved_8ab1abf1b8b4",
+    caster_when = "spell_cast_lilin_drain_ruach",
+    impact_handler = "spell_impact_lilin_drain_ruach_lilin_ruach_drain",
 }
 
 ccb.content.define_spell {
@@ -195,8 +195,8 @@ ccb.content.define_spell {
     base_energy_cost = 2000,
     max_level = 1,
     base_casting_time = 350,
-    caster_when = "w16b_sp_cast_xedra_evolved_9755fbbee3c1",
-    impact_handler = "w16b_sp_imp_xedra_evolved_8ab1abf1b8b4",
+    caster_when = "spell_cast_lilin_drain_ruach",
+    impact_handler = "spell_impact_lilin_drain_ruach_lilin_ruach_drain",
 }
 
 ccb.content.define_spell {
@@ -212,14 +212,14 @@ ccb.content.define_spell {
     flags = { "SILENT", "NO_FAIL" },
     valid_targets = { "self" },
     energy_source = { source = "VITAMIN", vitamin = "lilin_ruach_vitamin" },
-    min_aoe = { handler = "w16b_sp_stat_xedra_evolved_0c909d63685c", fallback = 0 },
-    max_aoe = { handler = "w16b_sp_stat_xedra_evolved_0c909d63685c", fallback = 0 },
-    min_duration = { handler = "w16b_sp_stat_xedra_evolved_4f02dbdd7c30", fallback = 0 },
-    max_duration = { handler = "w16b_sp_stat_xedra_evolved_a159bb3a309f", fallback = 0 },
-    base_energy_cost = { handler = "w16b_sp_stat_xedra_evolved_bbf91c753724", fallback = 0 },
+    min_aoe = { handler = "spell_stat_lilin_aoe_daze_spell_min_aoe", fallback = 0 },
+    max_aoe = { handler = "spell_stat_lilin_aoe_daze_spell_min_aoe", fallback = 0 },
+    min_duration = { handler = "spell_stat_lilin_aoe_daze_spell_min_duration", fallback = 0 },
+    max_duration = { handler = "spell_stat_lilin_aoe_daze_spell_max_duration", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_lilin_aoe_daze_spell_base_energy_cost", fallback = 0 },
     max_level = 1,
     base_casting_time = 50,
-    impact_handler = "w16b_sp_imp_xedra_evolved_f6d7dd2da712",
+    impact_handler = "spell_impact_lilin_aoe_daze_spell",
 }
 
 ccb.content.define_spell {
@@ -237,15 +237,15 @@ ccb.content.define_spell {
     valid_targets = { "ally", "hostile" },
     ignored_species = { "ROBOT", "ROBOT_FLYING", "NETHER_EMANATION", "SLIME" },
     energy_source = { source = "VITAMIN", vitamin = "lilin_ruach_vitamin" },
-    min_range = { handler = "w16b_sp_stat_xedra_evolved_730761a9b552", fallback = 0 },
-    max_range = { handler = "w16b_sp_stat_xedra_evolved_730761a9b552", fallback = 0 },
-    min_duration = { handler = "w16b_sp_stat_xedra_evolved_44bd091aea57", fallback = 0 },
-    max_duration = { handler = "w16b_sp_stat_xedra_evolved_8cfc5e20c3d2", fallback = 0 },
-    base_energy_cost = { handler = "w16b_sp_stat_xedra_evolved_1ff6ec9a928d", fallback = 0 },
+    min_range = { handler = "spell_stat_lilin_blinding_target_spell_min_range", fallback = 0 },
+    max_range = { handler = "spell_stat_lilin_blinding_target_spell_min_range", fallback = 0 },
+    min_duration = { handler = "spell_stat_lilin_blinding_target_spell_min_duration", fallback = 0 },
+    max_duration = { handler = "spell_stat_lilin_blinding_target_spell_max_duration", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_lilin_blinding_target_spell_base_energy_cost", fallback = 0 },
     max_level = 1,
     base_casting_time = 85,
-    caster_when = "w16b_sp_cast_xedra_evolved_421164d88d7f",
-    impact_handler = "w16b_sp_imp_xedra_evolved_0e6e2e889a1a",
+    caster_when = "spell_cast_lilin_blinding_target_spell",
+    impact_handler = "spell_impact_lilin_blinding_target_spell",
 }
 
 ccb.content.define_spell {
@@ -283,12 +283,12 @@ ccb.content.define_spell {
         "NETHER",
     },
     energy_source = { source = "VITAMIN", vitamin = "lilin_ruach_vitamin" },
-    min_range = { handler = "w16b_sp_stat_xedra_evolved_9b55502523c2", fallback = 0 },
-    max_range = { handler = "w16b_sp_stat_xedra_evolved_9b55502523c2", fallback = 0 },
-    base_energy_cost = { handler = "w16b_sp_stat_xedra_evolved_1f549fcff919", fallback = 0 },
+    min_range = { handler = "spell_stat_lilin_mesmerize_target_spell_min_range", fallback = 0 },
+    max_range = { handler = "spell_stat_lilin_mesmerize_target_spell_min_range", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_lilin_mesmerize_target_spell_base_energy_cost", fallback = 0 },
     max_level = 1,
     base_casting_time = 50,
-    impact_handler = "w16b_sp_imp_xedra_evolved_1cefd1602b5d",
+    impact_handler = "spell_impact_lilin_mesmerize_target_spell",
 }
 
 ccb.content.define_spell {
@@ -305,16 +305,16 @@ ccb.content.define_spell {
     valid_targets = { "hostile", "ally", "ground" },
     ignored_species = { "ROBOT", "ROBOT_FLYING", "NETHER_EMANATION", "SLIME" },
     energy_source = { source = "VITAMIN", vitamin = "lilin_ruach_vitamin" },
-    min_range = { handler = "w16b_sp_stat_xedra_evolved_448a32bb22c1", fallback = 0 },
-    max_range = { handler = "w16b_sp_stat_xedra_evolved_448a32bb22c1", fallback = 0 },
+    min_range = { handler = "spell_stat_lilin_aoe_line_disease_spell_min_range", fallback = 0 },
+    max_range = { handler = "spell_stat_lilin_aoe_line_disease_spell_min_range", fallback = 0 },
     min_aoe = 2,
     max_aoe = 2,
-    min_duration = { handler = "w16b_sp_stat_xedra_evolved_6fddc0176010", fallback = 0 },
-    max_duration = { handler = "w16b_sp_stat_xedra_evolved_82f533914c81", fallback = 0 },
-    base_energy_cost = { handler = "w16b_sp_stat_xedra_evolved_e7ace93c4d7e", fallback = 0 },
+    min_duration = { handler = "spell_stat_lilin_aoe_line_disease_spell_min_duration", fallback = 0 },
+    max_duration = { handler = "spell_stat_lilin_aoe_line_disease_spell_max_duration", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_lilin_base_energy_cost", fallback = 0 },
     max_level = 1,
     base_casting_time = 75,
-    impact_handler = "w16b_sp_imp_xedra_evolved_434ca2176895",
+    impact_handler = "spell_impact_lilin_aoe_line_disease_spell",
 }
 
 ccb.content.define_spell {
@@ -332,16 +332,16 @@ ccb.content.define_spell {
     valid_targets = { "hostile", "ally" },
     ignored_species = { "ROBOT", "ROBOT_FLYING", "NETHER_EMANATION", "SLIME" },
     energy_source = { source = "VITAMIN", vitamin = "lilin_ruach_vitamin" },
-    min_range = { handler = "w16b_sp_stat_xedra_evolved_a1367de447b5", fallback = 0 },
-    max_range = { handler = "w16b_sp_stat_xedra_evolved_a1367de447b5", fallback = 0 },
-    min_dot = { handler = "w16b_sp_stat_xedra_evolved_dc8232329c5d", fallback = 0 },
-    max_dot = { handler = "w16b_sp_stat_xedra_evolved_55b1c5737799", fallback = 0 },
-    min_duration = { handler = "w16b_sp_stat_xedra_evolved_e987c15e4dab", fallback = 0 },
-    max_duration = { handler = "w16b_sp_stat_xedra_evolved_fc3318e9cb13", fallback = 0 },
-    base_energy_cost = { handler = "w16b_sp_stat_xedra_evolved_dc0abc4d05a8", fallback = 0 },
+    min_range = { handler = "spell_stat_lilin_disease_enhancement_damage_spell_min_range", fallback = 0 },
+    max_range = { handler = "spell_stat_lilin_disease_enhancement_damage_spell_min_range", fallback = 0 },
+    min_dot = { handler = "spell_stat_lilin_disease_enhancement_damage_spell_min_dot", fallback = 0 },
+    max_dot = { handler = "spell_stat_lilin_disease_enhancement_damage_spell_max_dot", fallback = 0 },
+    min_duration = { handler = "spell_stat_lilin_disease_enhancement_damage_spell_min_duration", fallback = 0 },
+    max_duration = { handler = "spell_stat_lilin_disease_enhancement_damage_spell_max_duration", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_lilin_disease_enhancement_damage_spell_base_energy_cost", fallback = 0 },
     max_level = 1,
     base_casting_time = 25,
-    impact_handler = "w16b_sp_imp_xedra_evolved_d38e50e6de49",
+    impact_handler = "spell_impact_lilin_disease_enhancement_damage_spell",
 }
 
 ccb.content.define_spell {
@@ -358,11 +358,11 @@ ccb.content.define_spell {
     flags = { "SILENT", "NO_FAIL" },
     valid_targets = { "self" },
     energy_source = { source = "VITAMIN", vitamin = "lilin_ruach_vitamin" },
-    base_energy_cost = { handler = "w16b_sp_stat_xedra_evolved_0a6d15309755", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_lilin_avoid_sleep_spell_base_energy_cost", fallback = 0 },
     max_level = 1,
     base_casting_time = 1500,
-    caster_when = "w16b_sp_cast_xedra_evolved_36d1c11f1cec",
-    impact_handler = "w16b_sp_imp_xedra_evolved_09b05bdb6c77",
+    caster_when = "spell_cast_lilin_avoid_sleep_spell",
+    impact_handler = "spell_impact_lilin_avoid_sleep_spell",
 }
 
 ccb.content.define_spell {
@@ -378,10 +378,10 @@ ccb.content.define_spell {
     flags = { "SILENT", "RANDOM_DURATION", "NO_FAIL" },
     valid_targets = { "self" },
     energy_source = { source = "VITAMIN", vitamin = "lilin_ruach_vitamin" },
-    min_duration = { handler = "w16b_sp_stat_xedra_evolved_8c5e62155a50", fallback = 0 },
-    max_duration = { handler = "w16b_sp_stat_xedra_evolved_2d8f83454633", fallback = 0 },
-    base_energy_cost = { handler = "w16b_sp_stat_xedra_evolved_e7ace93c4d7e", fallback = 0 },
+    min_duration = { handler = "spell_stat_lilin_change_weather_fog_spell_min_duration", fallback = 0 },
+    max_duration = { handler = "spell_stat_lilin_change_weather_fog_spell_max_duration", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_lilin_base_energy_cost", fallback = 0 },
     max_level = 1,
     base_casting_time = 250,
-    impact_handler = "w16b_sp_imp_xedra_evolved_1b2a61be81c9",
+    impact_handler = "spell_impact_lilin_change_weather_fog_spell_lilin_change_weather_dense",
 }

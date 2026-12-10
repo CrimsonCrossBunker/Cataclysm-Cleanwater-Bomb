@@ -478,7 +478,7 @@ ccb.content.define_spell {
     difficulty = 5,
     max_level = 10,
     base_casting_time = 90000,
-    impact_handler = "w16b_sp_imp_magiclysm_3a359415f5f5",
+    impact_handler = "spell_impact_magus_teleport_mark_magus_mark",
     extra_spells = {
         { spell = "eoc_conveyance_setup", self = true },
     },
@@ -498,7 +498,7 @@ ccb.content.define_spell {
     difficulty = 8,
     max_level = 15,
     base_casting_time = 100,
-    impact_handler = "w16b_sp_imp_magiclysm_fb8e81f41fe7",
+    impact_handler = "spell_impact_magus_word_of_recall_magus_recall",
     extra_spells = {
         { spell = "eoc_conveyance_setup", self = true },
     },
@@ -561,7 +561,7 @@ ccb.content.define_spell {
     base_casting_time = 150,
     final_casting_time = 50,
     casting_time_increment = -10,
-    impact_handler = "w16b_sp_imp_magiclysm_1f1abf99c3e9",
+    impact_handler = "spell_impact_magus_far_hand_pull",
     extra_spells = {
         { spell = "eoc_evocation_setup", self = true },
     },
@@ -702,7 +702,7 @@ ccb.content.define_spell {
     difficulty = 8,
     max_level = 15,
     base_casting_time = 180000,
-    impact_handler = "w16b_sp_imp_magiclysm_0ce87083a8db",
+    impact_handler = "spell_impact_magus_diamond_imbuement",
     extra_spells = {
         { spell = "eoc_channeling_setup", self = true },
     },
@@ -724,7 +724,7 @@ ccb.content.define_spell {
     difficulty = 5,
     max_level = 20,
     base_casting_time = 75,
-    impact_handler = "w16b_sp_imp_magiclysm_df1ddfed09ea",
+    impact_handler = "spell_impact_magus_push_nearby_enemies_back",
     extra_spells = {
         { spell = "eoc_evocation_setup", self = true },
     },

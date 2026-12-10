@@ -185,17 +185,17 @@ ccb.content.define_spell {
     teachable = false,
     flags = { "PSIONIC", "SILENT", "NO_HANDS", "NO_LEGS", "NO_EXPLOSION_SFX" },
     valid_targets = { "self" },
-    min_duration = { handler = "w16b_sp_stat_mindovermatter_7d344dc16180", fallback = 0 },
-    max_duration = { handler = "w16b_sp_stat_mindovermatter_992f9281ff07", fallback = 0 },
+    min_duration = { handler = "spell_stat_vita_remove_poison_min_duration", fallback = 0 },
+    max_duration = { handler = "spell_stat_vita_remove_poison_max_duration", fallback = 0 },
     base_energy_cost = 3500,
     final_energy_cost = 1750,
     energy_increment = -115,
     difficulty = 3,
-    max_level = { handler = "w16b_sp_stat_mindovermatter_c90982788f60", fallback = 0 },
+    max_level = { handler = "spell_stat_vita_max_level", fallback = 0 },
     base_casting_time = 75,
     final_casting_time = 25,
     casting_time_increment = -5,
-    impact_handler = "w16b_sp_imp_mindovermatter_55df4e73d4bb",
+    impact_handler = "spell_impact_vita_remove_poison_vitakin_dextoxification_check_1",
 }
 
 ccb.content.define_spell {
@@ -212,9 +212,9 @@ ccb.content.define_spell {
     valid_targets = { "self" },
     base_energy_cost = 1000,
     difficulty = 4,
-    max_level = { handler = "w16b_sp_stat_mindovermatter_c90982788f60", fallback = 0 },
+    max_level = { handler = "spell_stat_vita_max_level", fallback = 0 },
     base_casting_time = 100,
-    impact_handler = "w16b_sp_imp_mindovermatter_1153fcd2866e",
+    impact_handler = "spell_impact_vita_sleeping_trance_vitakin_sleep",
 }
 
 ccb.content.define_spell {
@@ -229,13 +229,13 @@ ccb.content.define_spell {
     teachable = false,
     flags = { "PSIONIC", "SILENT", "NO_HANDS", "NO_LEGS", "RANDOM_DURATION", "NO_EXPLOSION_SFX" },
     valid_targets = { "self" },
-    min_duration = { handler = "w16b_sp_stat_mindovermatter_834394be8379", fallback = 0 },
-    max_duration = { handler = "w16b_sp_stat_mindovermatter_f1a95b74f57e", fallback = 0 },
-    base_energy_cost = { handler = "w16b_sp_stat_mindovermatter_939bbcba8cda", fallback = 0 },
+    min_duration = { handler = "spell_stat_vita_cure_disease_min_duration", fallback = 0 },
+    max_duration = { handler = "spell_stat_vita_cure_disease_max_duration", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_vita_cure_disease_base_energy_cost_effect_vita_cure_disease", fallback = 0 },
     difficulty = 4,
-    max_level = { handler = "w16b_sp_stat_mindovermatter_c90982788f60", fallback = 0 },
-    base_casting_time = { handler = "w16b_sp_stat_mindovermatter_b74da3ea9191", fallback = 0 },
-    impact_handler = "w16b_sp_imp_mindovermatter_b458ec938931",
+    max_level = { handler = "spell_stat_vita_max_level", fallback = 0 },
+    base_casting_time = { handler = "spell_stat_vita_cure_disease_base_casting_time_effect_vita_cure_disease", fallback = 0 },
+    impact_handler = "spell_impact_vita_cure_disease_vitakin_cure_disease_initiate",
 }
 
 ccb.content.define_spell {
@@ -254,11 +254,11 @@ ccb.content.define_spell {
     final_energy_cost = 2250,
     energy_increment = -145,
     difficulty = 5,
-    max_level = { handler = "w16b_sp_stat_mindovermatter_c90982788f60", fallback = 0 },
+    max_level = { handler = "spell_stat_vita_max_level", fallback = 0 },
     base_casting_time = 350,
     final_casting_time = 125,
     casting_time_increment = -14,
-    impact_handler = "w16b_sp_imp_mindovermatter_45446e7a35e4",
+    impact_handler = "spell_impact_vita_stop_infection_vitakin_stop_infection_switch",
 }
 
 ccb.content.define_spell {
@@ -313,13 +313,13 @@ ccb.content.define_spell {
     teachable = false,
     flags = { "PSIONIC", "SILENT", "NO_HANDS", "NO_LEGS", "RANDOM_DURATION", "NO_EXPLOSION_SFX" },
     valid_targets = { "self" },
-    min_duration = { handler = "w16b_sp_stat_mindovermatter_b21d992d62b4", fallback = 0 },
-    max_duration = { handler = "w16b_sp_stat_mindovermatter_68fb01a19087", fallback = 0 },
-    base_energy_cost = { handler = "w16b_sp_stat_mindovermatter_9d8a33ab7745", fallback = 0 },
+    min_duration = { handler = "spell_stat_vita_increased_hp_min_duration", fallback = 0 },
+    max_duration = { handler = "spell_stat_vita_increased_hp_max_duration", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_vita_increased_hp_base_energy_cost_effect_vita_increase_hp", fallback = 0 },
     difficulty = 5,
-    max_level = { handler = "w16b_sp_stat_mindovermatter_c90982788f60", fallback = 0 },
-    base_casting_time = { handler = "w16b_sp_stat_mindovermatter_c1acafd585a0", fallback = 0 },
-    impact_handler = "w16b_sp_imp_mindovermatter_1588f6cb0cf7",
+    max_level = { handler = "spell_stat_vita_max_level", fallback = 0 },
+    base_casting_time = { handler = "spell_stat_vita_increased_hp_base_casting_time_effect_vita_increased_hp", fallback = 0 },
+    impact_handler = "spell_impact_vita_increased_hp_vitakin_increased_hp_initiate",
 }
 
 ccb.content.define_spell {
@@ -336,9 +336,9 @@ ccb.content.define_spell {
     valid_targets = { "self" },
     base_energy_cost = 8000,
     difficulty = 6,
-    max_level = { handler = "w16b_sp_stat_mindovermatter_c90982788f60", fallback = 0 },
+    max_level = { handler = "spell_stat_vita_max_level", fallback = 0 },
     base_casting_time = 500,
-    impact_handler = "w16b_sp_imp_mindovermatter_facb1f54ee6f",
+    impact_handler = "spell_impact_vita_healing_trance_vitakin_healing_trance",
 }
 
 ccb.content.define_spell {
@@ -382,9 +382,9 @@ ccb.content.define_spell {
     final_energy_cost = 4500,
     energy_increment = -135,
     difficulty = 6,
-    max_level = { handler = "w16b_sp_stat_mindovermatter_c90982788f60", fallback = 0 },
+    max_level = { handler = "spell_stat_vita_max_level", fallback = 0 },
     base_casting_time = 6000,
-    impact_handler = "w16b_sp_imp_mindovermatter_bd320a5679a2",
+    impact_handler = "spell_impact_vita_purge_rads_vitakin_rad_purge",
 }
 
 ccb.content.define_spell {
@@ -445,17 +445,17 @@ ccb.content.define_spell {
     teachable = false,
     flags = { "PSIONIC", "SILENT", "NO_HANDS", "NO_LEGS", "RANDOM_DURATION", "NO_EXPLOSION_SFX" },
     valid_targets = { "self" },
-    min_duration = { handler = "w16b_sp_stat_mindovermatter_6eb61956164e", fallback = 0 },
-    max_duration = { handler = "w16b_sp_stat_mindovermatter_164f4c1e10d8", fallback = 0 },
+    min_duration = { handler = "spell_stat_vita_no_need_for_sleep_min_duration", fallback = 0 },
+    max_duration = { handler = "spell_stat_vita_no_need_for_sleep_max_duration", fallback = 0 },
     base_energy_cost = 9500,
     final_energy_cost = 5550,
     energy_increment = -205,
     difficulty = 7,
-    max_level = { handler = "w16b_sp_stat_mindovermatter_c90982788f60", fallback = 0 },
+    max_level = { handler = "spell_stat_vita_max_level", fallback = 0 },
     base_casting_time = 150,
     final_casting_time = 50,
     casting_time_increment = -5,
-    impact_handler = "w16b_sp_imp_mindovermatter_f11ef8e639e6",
+    impact_handler = "spell_impact_vita_no_need_for_sleep_vitakin_no_need_for_sleep_initiate",
 }
 
 ccb.content.define_spell {
@@ -465,7 +465,7 @@ ccb.content.define_spell {
     description = ccb.content.text_without_extraction("Blood purge's additional ability to remove other substances contaminating your bloodstream.  It's a bug if you have it."),
     flags = { "PSIONIC", "SILENT", "NO_HANDS", "NO_LEGS" },
     valid_targets = { "self" },
-    impact_handler = "w16b_sp_imp_mindovermatter_4b3bf79450e2",
+    impact_handler = "spell_impact_vita_blood_purge_no_mutagens_vitakin_blood_purge",
 }
 
 ccb.content.define_spell {
@@ -482,9 +482,9 @@ ccb.content.define_spell {
     valid_targets = { "self" },
     base_energy_cost = 10000,
     difficulty = 8,
-    max_level = { handler = "w16b_sp_stat_mindovermatter_c90982788f60", fallback = 0 },
+    max_level = { handler = "spell_stat_vita_max_level", fallback = 0 },
     base_casting_time = 500,
-    impact_handler = "w16b_sp_imp_mindovermatter_0d8ac1d59264",
+    impact_handler = "spell_impact_vita_banish_illness_vitakin_banish_illness_selector",
 }
 
 ccb.content.define_spell {
@@ -499,13 +499,13 @@ ccb.content.define_spell {
     teachable = false,
     flags = { "PSIONIC", "SILENT", "NO_HANDS", "NO_LEGS", "NO_EXPLOSION_SFX" },
     valid_targets = { "self" },
-    min_duration = { handler = "w16b_sp_stat_mindovermatter_c465b78c14c3", fallback = 0 },
-    max_duration = { handler = "w16b_sp_stat_mindovermatter_37df5b73e920", fallback = 0 },
-    base_energy_cost = { handler = "w16b_sp_stat_mindovermatter_2f5ecc2c4652", fallback = 0 },
+    min_duration = { handler = "spell_stat_vita_super_heal_min_duration", fallback = 0 },
+    max_duration = { handler = "spell_stat_vita_super_heal_max_duration", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_vita_super_heal_base_energy_cost_effect_vita_super_heal", fallback = 0 },
     difficulty = 9,
-    max_level = { handler = "w16b_sp_stat_mindovermatter_c90982788f60", fallback = 0 },
-    base_casting_time = { handler = "w16b_sp_stat_mindovermatter_f2b2dc3da1a9", fallback = 0 },
-    impact_handler = "w16b_sp_imp_mindovermatter_25133987aad9",
+    max_level = { handler = "spell_stat_vita_max_level", fallback = 0 },
+    base_casting_time = { handler = "spell_stat_vita_super_heal_base_casting_time_effect_vita_health", fallback = 0 },
+    impact_handler = "spell_impact_vita_super_heal_vitakin_super_heal_initiate",
 }
 
 ccb.content.define_spell {
@@ -520,15 +520,15 @@ ccb.content.define_spell {
     teachable = false,
     flags = { "PSIONIC", "SILENT", "NO_HANDS", "NO_LEGS", "NO_EXPLOSION_SFX" },
     valid_targets = { "self" },
-    min_duration = { handler = "w16b_sp_stat_mindovermatter_ac8c4ce935c1", fallback = 0 },
-    max_duration = { handler = "w16b_sp_stat_mindovermatter_7bbbba133af5", fallback = 0 },
+    min_duration = { handler = "spell_stat_vita_limb_restore_min_duration", fallback = 0 },
+    max_duration = { handler = "spell_stat_vita_limb_restore_max_duration", fallback = 0 },
     base_energy_cost = 10000,
     final_energy_cost = 8000,
     energy_increment = -150,
     difficulty = 10,
-    max_level = { handler = "w16b_sp_stat_mindovermatter_c90982788f60", fallback = 0 },
+    max_level = { handler = "spell_stat_vita_max_level", fallback = 0 },
     base_casting_time = 1200,
-    impact_handler = "w16b_sp_imp_mindovermatter_3ce654c06a5e",
+    impact_handler = "spell_impact_vita_limb_restore_vitakin_restore_limb_selector",
 }
 
 ccb.content.define_spell {
@@ -553,17 +553,17 @@ ccb.content.define_spell {
     valid_targets = { "hostile" },
     ignored_species = { "PSI_NULL" },
     min_range = 1,
-    min_duration = { handler = "w16b_sp_stat_mindovermatter_f6e05891ddde", fallback = 0 },
-    max_duration = { handler = "w16b_sp_stat_mindovermatter_87ee5ca5ce60", fallback = 0 },
+    min_duration = { handler = "spell_stat_vita_degenerating_touch_min_duration", fallback = 0 },
+    max_duration = { handler = "spell_stat_vita_degenerating_touch_max_duration", fallback = 0 },
     base_energy_cost = 8500,
     final_energy_cost = 4500,
     energy_increment = -250,
     difficulty = 9,
-    max_level = { handler = "w16b_sp_stat_mindovermatter_c90982788f60", fallback = 0 },
+    max_level = { handler = "spell_stat_vita_max_level", fallback = 0 },
     base_casting_time = 85,
     final_casting_time = 55,
     casting_time_increment = -3,
-    impact_handler = "w16b_sp_imp_mindovermatter_0021e39a681b",
+    impact_handler = "spell_impact_vita_degenerating_touch_vitakin_degenerating_touch",
 }
 
 ccb.content.define_spell {
@@ -578,13 +578,13 @@ ccb.content.define_spell {
     teachable = false,
     flags = { "PSIONIC", "SILENT", "NO_HANDS", "NO_LEGS", "RANDOM_DURATION", "NO_EXPLOSION_SFX" },
     valid_targets = { "self" },
-    min_duration = { handler = "w16b_sp_stat_mindovermatter_5e17105eab05", fallback = 0 },
-    max_duration = { handler = "w16b_sp_stat_mindovermatter_3a6ffcff025d", fallback = 0 },
-    base_energy_cost = { handler = "w16b_sp_stat_mindovermatter_17f57c17c2e4", fallback = 0 },
+    min_duration = { handler = "spell_stat_vita_return_from_death_min_duration", fallback = 0 },
+    max_duration = { handler = "spell_stat_vita_return_from_death_max_duration", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_vita_return_from_death_base_energy_cost_effect_vita_return", fallback = 0 },
     difficulty = 10,
-    max_level = { handler = "w16b_sp_stat_mindovermatter_c90982788f60", fallback = 0 },
-    base_casting_time = { handler = "w16b_sp_stat_mindovermatter_f793d0ffe80b", fallback = 0 },
-    impact_handler = "w16b_sp_imp_mindovermatter_334433ff3b36",
+    max_level = { handler = "spell_stat_vita_max_level", fallback = 0 },
+    base_casting_time = { handler = "spell_stat_vita_return_from_death_base_casting_time_effect_vita_health", fallback = 0 },
+    impact_handler = "spell_impact_vita_return_from_death_vitakin_return_from_death_initiate",
 }
 
 ccb.content.define_spell {
@@ -599,13 +599,13 @@ ccb.content.define_spell {
     teachable = false,
     flags = { "PSIONIC", "SILENT", "NO_HANDS", "NO_LEGS", "RANDOM_DURATION", "NO_EXPLOSION_SFX" },
     valid_targets = { "self" },
-    min_duration = { handler = "w16b_sp_stat_mindovermatter_c709dbe4ecdc", fallback = 0 },
-    max_duration = { handler = "w16b_sp_stat_mindovermatter_916b44186de7", fallback = 0 },
-    base_energy_cost = { handler = "w16b_sp_stat_mindovermatter_2ac3496fa606", fallback = 0 },
+    min_duration = { handler = "spell_stat_vita_concentrated_healing_min_duration", fallback = 0 },
+    max_duration = { handler = "spell_stat_vita_concentrated_healing_max_duration", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_vita_concentrated_healing_base_energy_cost_effect_vita", fallback = 0 },
     difficulty = 2,
-    max_level = { handler = "w16b_sp_stat_mindovermatter_c90982788f60", fallback = 0 },
-    base_casting_time = { handler = "w16b_sp_stat_mindovermatter_d03dc7d96cf4", fallback = 0 },
-    impact_handler = "w16b_sp_imp_mindovermatter_b13fbd6b5ae0",
+    max_level = { handler = "spell_stat_vita_max_level", fallback = 0 },
+    base_casting_time = { handler = "spell_stat_vita_concentrated_healing_base_casting_time_effect_vita", fallback = 0 },
+    impact_handler = "spell_impact_vita_concentrated_healing_vitakin_concentrated_healing",
 }
 
 ccb.content.define_spell {
@@ -620,13 +620,13 @@ ccb.content.define_spell {
     teachable = false,
     flags = { "PSIONIC", "SILENT", "NO_HANDS", "NO_LEGS", "RANDOM_DURATION", "NO_EXPLOSION_SFX" },
     valid_targets = { "self" },
-    min_duration = { handler = "w16b_sp_stat_mindovermatter_e6a276bfff37", fallback = 0 },
-    max_duration = { handler = "w16b_sp_stat_mindovermatter_b740ab7555b0", fallback = 0 },
-    base_energy_cost = { handler = "w16b_sp_stat_mindovermatter_b8923ed7093e", fallback = 0 },
+    min_duration = { handler = "spell_stat_vita_health_power_min_duration", fallback = 0 },
+    max_duration = { handler = "spell_stat_vita_health_power_max_duration", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_vita_health_power_base_energy_cost_effect_vita_health", fallback = 0 },
     difficulty = 1,
-    max_level = { handler = "w16b_sp_stat_mindovermatter_c90982788f60", fallback = 0 },
-    base_casting_time = { handler = "w16b_sp_stat_mindovermatter_be1588c2ac46", fallback = 0 },
-    impact_handler = "w16b_sp_imp_mindovermatter_45d408c538fe",
+    max_level = { handler = "spell_stat_vita_max_level", fallback = 0 },
+    base_casting_time = { handler = "spell_stat_vita_health_power_base_casting_time_effect_vita_health", fallback = 0 },
+    impact_handler = "spell_impact_vita_health_power_vitakin_health_power_initiate",
 }
 
 ccb.content.define_spell {
@@ -641,13 +641,13 @@ ccb.content.define_spell {
     teachable = false,
     flags = { "PSIONIC", "SILENT", "NO_HANDS", "NO_LEGS", "RANDOM_DURATION", "NO_EXPLOSION_SFX" },
     valid_targets = { "self" },
-    min_duration = { handler = "w16b_sp_stat_mindovermatter_7a786f06b4fd", fallback = 0 },
-    max_duration = { handler = "w16b_sp_stat_mindovermatter_7f17331e2f69", fallback = 0 },
-    base_energy_cost = { handler = "w16b_sp_stat_mindovermatter_5cf6829732c6", fallback = 0 },
+    min_duration = { handler = "spell_stat_vita_slow_bleeding_min_duration", fallback = 0 },
+    max_duration = { handler = "spell_stat_vita_slow_bleeding_max_duration", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_vita_slow_bleeding_base_energy_cost_effect_vitakin_slow", fallback = 0 },
     difficulty = 1,
-    max_level = { handler = "w16b_sp_stat_mindovermatter_c90982788f60", fallback = 0 },
-    base_casting_time = { handler = "w16b_sp_stat_mindovermatter_80a5d74ce2b9", fallback = 0 },
-    impact_handler = "w16b_sp_imp_mindovermatter_6fbe967ab5ae",
+    max_level = { handler = "spell_stat_vita_max_level", fallback = 0 },
+    base_casting_time = { handler = "spell_stat_vita_slow_bleeding_base_casting_time_effect_vitakin_slow", fallback = 0 },
+    impact_handler = "spell_impact_vita_slow_bleeding_vitakin_slow_bleeding_initiate",
 }
 
 ccb.content.define_spell {
@@ -670,9 +670,9 @@ ccb.content.define_spell {
     final_energy_cost = 750,
     energy_increment = -125,
     difficulty = 2,
-    max_level = { handler = "w16b_sp_stat_mindovermatter_c90982788f60", fallback = 0 },
+    max_level = { handler = "spell_stat_vita_max_level", fallback = 0 },
     base_casting_time = 50,
     final_casting_time = 20,
     casting_time_increment = -3,
-    impact_handler = "w16b_sp_imp_mindovermatter_0b64574a257c",
+    impact_handler = "spell_impact_vita_stop_bleeding_vitakin_stop_bleeding_eoc",
 }

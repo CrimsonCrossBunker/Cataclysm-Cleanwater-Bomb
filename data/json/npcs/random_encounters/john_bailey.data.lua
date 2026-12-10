@@ -77,7 +77,7 @@ ccb.content.define_dialogue_topic {
         no = ccb.content.text("*glances your way, then makes eye contact as you move closer to speak.  He is a strong-looking man in his mid forties, his hair graying and his face flecked with stubble and travel dust.  The clothes he's wearing are clearly scavenged, though they fit well, and he has the build of someone who until recently had the luxury of carrying a few extra pounds.  \"Hi there.\"  He presents his hand to shake.  \"You don't look like you belong here.  Name's Bailey, John Bailey.\""),
     },
     on_enter = {
-        { actions = { actions.set_actor_value("speaker", "u_met_John_Bailey", "yes"), actions.set_first_topic("TALK_RC_John_Bailey_1a"), actions.handler("dlg_a_dda_fbd5e2022429") } },
+        { actions = { actions.set_actor_value("speaker", "u_met_John_Bailey", "yes"), actions.set_first_topic("TALK_RC_John_Bailey_1a"), actions.handler("dlg_act_rc_john_bailey_1_on_enter") } },
     },
     replies = {
         {
@@ -188,7 +188,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("Oh well, thanks John.  I'll go ask around."),
             next_topic = "TALK_DONE",
             when = predicates.any_equal({ "no", { scope = "interlocutor", key = "exodii_mission_wh_correct" } }),
-            actions = { actions.handler("dlg_a_dda_399f0cdb5f50") },
+            actions = { actions.handler("dlg_act_shared_exodii_mission_wh_chance") },
         },
     },
 }
@@ -873,7 +873,7 @@ ccb.content.define_dialogue_topic {
 ccb.content.define_dialogue_topic {
     id = "TALK_RC_John_Bailey_Teach",
     line = {
-        when = predicates.handler("dlg_p_dda_fd9e247d105f"),
+        when = predicates.handler("dlg_cond_rc_john_bailey_teach_line_npc_john_bailey_taught"),
         yes = ccb.content.text("I'd be happy to.  I can't spare a lot of free time, but for a little trade, I'll tell you about whatever I can help with."),
         no = ccb.content.text("Sorry, but that's all I have time for at the moment.  Darius is waiting outside."),
     },
@@ -884,8 +884,8 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Sure, let's talk trade."),
             next_topic = "TALK_TRAIN",
-            when = predicates.handler("dlg_p_dda_fd9e247d105f"),
-            actions = { actions.handler("dlg_a_dda_2558df1b1d33") },
+            when = predicates.handler("dlg_cond_rc_john_bailey_teach_line_npc_john_bailey_taught"),
+            actions = { actions.handler("dlg_act_rc_john_bailey_teach_npc_john_bailey_taught") },
         },
         {
             text = ccb.content.text("I'll bear that in mind.  What did you say you were doing here?"),
@@ -922,7 +922,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("I'm looking for a very specific building in the wilderness.  Have you seen it?"),
             next_topic = "TALK_JOHN_BAILEY_EXODII_MISSION_WAREHOUSE",
             when = predicates.all({ predicates.has_mission("EXODII_MISSION_WAREHOUSE"), predicates.negate(predicates.any_equal({ "yes", { scope = "interlocutor", key = "asked_about_exodii_warehouse_mission" } })) }),
-            actions = { actions.handler("w16b_a_dda_9812bef589e2") },
+            actions = { actions.handler("dlg_act_shared_exodii_mission_wh_directions_chance") },
         },
         {
             text = ccb.content.text("Not at the moment, thanks."),

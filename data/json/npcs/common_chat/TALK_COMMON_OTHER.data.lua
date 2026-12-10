@@ -65,14 +65,14 @@ ccb.content.define_dialogue_topic {
 
 ccb.content.define_dialogue_topic {
     id = "TALK_SHELTER_DENY_ADVICE",
-    line = { when = predicates.handler("dlg_p_dda_8baf563d07a6"), yes = ccb.content.text("Focus on the road, mate!"), no = { when = predicates.handler("dlg_p_dda_11f4fe0cf4dc"), yes = ccb.content.text("I'm driving here!"), no = {
-                when = predicates.handler("dlg_p_dda_7d19faa96245"),
+    line = { when = predicates.handler("dlg_cond_shared_line_3"), yes = ccb.content.text("Focus on the road, mate!"), no = { when = predicates.handler("dlg_cond_shared_no"), yes = ccb.content.text("I'm driving here!"), no = {
+                when = predicates.handler("dlg_cond_shared_no_3"),
                 yes = ccb.content.text("I'm too thirsty, give me something to drink."),
                 no = {
-                    when = predicates.handler("dlg_p_dda_43c2f4328d3c"),
+                    when = predicates.handler("dlg_cond_shared_no_2"),
                     yes = ccb.content.text("I'm too hungry, give me something to eat."),
                     no = {
-                        when = predicates.handler("dlg_p_dda_ea60ec832f23"),
+                        when = predicates.handler("dlg_cond_shared_no_4"),
                         yes = ccb.content.gendered_line("I'm too tired, let me rest first.", { "interlocutor" }),
                         no = {
                             when = predicates.has_effect("interlocutor", "asked_to_hint"),
@@ -119,7 +119,7 @@ ccb.content.define_dialogue_topic {
             switch = true,
             default = true,
             trial = { kind = "persuade", difficulty = 20, modifiers = { { score = "FEAR", scale = 8 }, { score = "VALUE", scale = 2 }, { score = "TRUST", scale = 2 }, { score = "BRAVERY", scale = -2 }, { score = "LOWFUNC_PSYCHOPATH", scale = -10 }, { score = "HIGHFUNC_PSYCHOPATH", scale = 2 } } },
-            success = { next_topic = "TALK_AGREE_FOLLOW", actions = { "follow", actions.handler("dlg_a_dda_22a5bb9a10f5") }, opinion = { trust = 1, value = 1 } },
+            success = { next_topic = "TALK_AGREE_FOLLOW", actions = { "follow", actions.handler("dlg_act_shared_success_agree_follow") }, opinion = { trust = 1, value = 1 } },
             failure = { next_topic = "TALK_DENY_FOLLOW", actions = { "deny_follow" }, opinion = { value = -1, anger = 1 } },
         },
         {
@@ -127,7 +127,7 @@ ccb.content.define_dialogue_topic {
             switch = true,
             default = true,
             trial = { kind = "persuade", difficulty = 0, modifiers = { { score = "ALTRUISM", scale = 6 }, { score = "POS_FEAR", scale = -6 }, { score = "BRAVERY", scale = 2 }, { score = "ANGER", scale = -6 }, { score = "VALUE", scale = 2 }, { score = "LOWFUNC_PSYCHOPATH", scale = -10 }, { score = "HIGHFUNC_PSYCHOPATH", scale = 2 } } },
-            success = { next_topic = "TALK_AGREE_FOLLOW", actions = { "follow", actions.handler("dlg_a_dda_22a5bb9a10f5") }, opinion = { value = -1 } },
+            success = { next_topic = "TALK_AGREE_FOLLOW", actions = { "follow", actions.handler("dlg_act_shared_success_agree_follow") }, opinion = { value = -1 } },
             failure = { next_topic = "TALK_DENY_FOLLOW", actions = { "deny_follow" }, opinion = { value = -1, anger = 1 } },
         },
         {
@@ -135,7 +135,7 @@ ccb.content.define_dialogue_topic {
             switch = true,
             default = true,
             trial = { kind = "persuade", difficulty = 0, modifiers = { { score = "TRUST", scale = 3 }, { score = "VALUE", scale = 3 }, { score = "ANGER", scale = -3 }, { score = "LOWFUNC_PSYCHOPATH", scale = -10 }, { score = "HIGHFUNC_PSYCHOPATH", scale = 2 } } },
-            success = { next_topic = "TALK_AGREE_FOLLOW", actions = { "follow", actions.handler("dlg_a_dda_22a5bb9a10f5") }, opinion = { trust = 2, anger = -1 } },
+            success = { next_topic = "TALK_AGREE_FOLLOW", actions = { "follow", actions.handler("dlg_act_shared_success_agree_follow") }, opinion = { trust = 2, anger = -1 } },
             failure = { next_topic = "TALK_DENY_FOLLOW", actions = { "deny_follow" }, opinion = { value = -1, anger = 1 } },
         },
         {
@@ -143,7 +143,7 @@ ccb.content.define_dialogue_topic {
             switch = true,
             default = true,
             trial = { kind = "intimidate", difficulty = 20, modifiers = { { score = "FEAR", scale = 8 }, { score = "VALUE", scale = 2 }, { score = "TRUST", scale = 2 }, { score = "BRAVERY", scale = -2 }, { score = "LOWFUNC_PSYCHOPATH", scale = 5 }, { score = "HIGHFUNC_PSYCHOPATH", scale = 2 } } },
-            success = { next_topic = "TALK_AGREE_FOLLOW", actions = { "follow", actions.handler("dlg_a_dda_22a5bb9a10f5") }, opinion = { trust = -4, fear = 3, value = -1, anger = 4 } },
+            success = { next_topic = "TALK_AGREE_FOLLOW", actions = { "follow", actions.handler("dlg_act_shared_success_agree_follow") }, opinion = { trust = -4, fear = 3, value = -1, anger = 4 } },
             failure = { next_topic = "TALK_DENY_FOLLOW", actions = { "deny_follow" }, opinion = { trust = -4, value = -5, anger = 20 } },
         },
         {
@@ -177,7 +177,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("How much further?"),
             next_topic = "TALK_HOW_MUCH_FURTHER",
-            when = predicates.handler("dlg_p_dda_378775caa047"),
+            when = predicates.handler("dlg_cond_leader_how_much_further"),
         },
         {
             text = ccb.content.text("I'd like to lead for a while."),
@@ -239,7 +239,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Okay, let's begin."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_9860d3f75191"),
+            when = predicates.handler("dlg_cond_shared_friend_conversation_2"),
             actions = { "start_training_npc" },
             switch = true,
         },
@@ -270,7 +270,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Let's see…"),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_9860d3f75191"),
+            when = predicates.handler("dlg_cond_shared_friend_conversation_2"),
             actions = { "start_training_seminar" },
             switch = true,
         },
@@ -288,7 +288,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Sounds good."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_9860d3f75191"),
+            when = predicates.handler("dlg_cond_shared_friend_conversation_2"),
             actions = { "start_training" },
             switch = true,
         },
@@ -314,14 +314,14 @@ ccb.content.define_dialogue_topic {
 
 ccb.content.define_dialogue_topic {
     id = "TALK_DENY_TRAIN",
-    line = { when = predicates.handler("dlg_p_dda_8baf563d07a6"), yes = ccb.content.text("I can't train you properly while you're operating a vehicle!"), no = { when = predicates.handler("dlg_p_dda_11f4fe0cf4dc"), yes = ccb.content.text("I can't train you properly while I'm operating a vehicle!"), no = {
-                when = predicates.handler("dlg_p_dda_7d19faa96245"),
+    line = { when = predicates.handler("dlg_cond_shared_line_3"), yes = ccb.content.text("I can't train you properly while you're operating a vehicle!"), no = { when = predicates.handler("dlg_cond_shared_no"), yes = ccb.content.text("I can't train you properly while I'm operating a vehicle!"), no = {
+                when = predicates.handler("dlg_cond_shared_no_3"),
                 yes = ccb.content.text("I'm too thirsty, give me something to drink."),
                 no = {
-                    when = predicates.handler("dlg_p_dda_43c2f4328d3c"),
+                    when = predicates.handler("dlg_cond_shared_no_2"),
                     yes = ccb.content.text("I'm too hungry, give me something to eat."),
                     no = {
-                        when = predicates.handler("dlg_p_dda_ea60ec832f23"),
+                        when = predicates.handler("dlg_cond_shared_no_4"),
                         yes = ccb.content.gendered_line("I'm too tired, let me rest first.", { "interlocutor" }),
                         no = {
                             when = predicates.has_effect("interlocutor", "asked_to_train"),
@@ -341,14 +341,14 @@ ccb.content.define_dialogue_topic {
 
 ccb.content.define_dialogue_topic {
     id = "TALK_DENY_TRAIN_SEMINAR",
-    line = { when = predicates.handler("dlg_p_dda_8baf563d07a6"), yes = ccb.content.text("We'll talk about a training seminar after you're done operating that vehicle."), no = { when = predicates.handler("dlg_p_dda_11f4fe0cf4dc"), yes = ccb.content.text("I can't host a seminar while I'm operating a vehicle!"), no = {
-                when = predicates.handler("dlg_p_dda_7d19faa96245"),
+    line = { when = predicates.handler("dlg_cond_shared_line_3"), yes = ccb.content.text("We'll talk about a training seminar after you're done operating that vehicle."), no = { when = predicates.handler("dlg_cond_shared_no"), yes = ccb.content.text("I can't host a seminar while I'm operating a vehicle!"), no = {
+                when = predicates.handler("dlg_cond_shared_no_3"),
                 yes = ccb.content.text("I'm too thirsty, give me something to drink."),
                 no = {
-                    when = predicates.handler("dlg_p_dda_43c2f4328d3c"),
+                    when = predicates.handler("dlg_cond_shared_no_2"),
                     yes = ccb.content.text("I'm too hungry, give me something to eat."),
                     no = {
-                        when = predicates.handler("dlg_p_dda_ea60ec832f23"),
+                        when = predicates.handler("dlg_cond_shared_no_4"),
                         yes = ccb.content.gendered_line("I'm too tired, let me rest first.", { "interlocutor" }),
                         no = {
                             when = predicates.has_effect("interlocutor", "asked_to_train"),
@@ -571,27 +571,27 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Okay, okay, this is all a misunderstanding.  Sorry, I'll drop it now."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_9dc70a1dd705"),
+            when = predicates.handler("dlg_cond_stole_item"),
             actions = { "drop_stolen_item" },
             opinion = { anger = 5 },
         },
         {
             text = ccb.content.text("No, I'm keeping it.  Try and take it off me, I dare you."),
-            when = predicates.handler("dlg_p_dda_9dc70a1dd705"),
+            when = predicates.handler("dlg_cond_stole_item"),
             trial = { kind = "intimidate", difficulty = 30, modifiers = { { score = "FEAR", scale = 8 }, { score = "VALUE", scale = 2 }, { score = "TRUST", scale = 2 }, { score = "BRAVERY", scale = -2 }, { score = "LOWFUNC_PSYCHOPATH", scale = 5 }, { score = "HIGHFUNC_PSYCHOPATH", scale = 1 } } },
-            success = { next_topic = "TALK_KEEPING_ITEM", actions = { actions.handler("dlg_a_dda_bf9db73e0c3c") } },
-            failure = { next_topic = "TALK_DONE", actions = { "hostile", actions.handler("dlg_a_dda_f10f6ee920dd") } },
+            success = { next_topic = "TALK_KEEPING_ITEM", actions = { actions.handler("dlg_act_stole_item_success_keeping_item") } },
+            failure = { next_topic = "TALK_DONE", actions = { "hostile", actions.handler("dlg_act_stole_item_failure") } },
         },
         {
             text = ccb.content.text("Look, I really need this.  Please let me have it."),
-            when = predicates.handler("dlg_p_dda_9dc70a1dd705"),
+            when = predicates.handler("dlg_cond_stole_item"),
             trial = { kind = "persuade", difficulty = 20, modifiers = { { score = "TRUST", scale = 3 }, { score = "VALUE", scale = 3 }, { score = "ANGER", scale = -3 }, { score = "LOWFUNC_PSYCHOPATH", scale = -5 }, { score = "HIGHFUNC_PSYCHOPATH", scale = 1 } } },
-            success = { next_topic = "TALK_ALLOW_KEEP_ITEM", actions = { actions.handler("dlg_a_dda_e9283e68fc6a") } },
-            failure = { next_topic = "TALK_DISALLOW_KEEP_ITEM", actions = { actions.handler("dlg_a_dda_2a428b0a450a") }, opinion = { trust = -3, anger = 2 } },
+            success = { next_topic = "TALK_ALLOW_KEEP_ITEM", actions = { actions.handler("dlg_act_stole_item_success_allow_keep_item") } },
+            failure = { next_topic = "TALK_DISALLOW_KEEP_ITEM", actions = { actions.handler("dlg_act_stole_item_failure_disallow_keep_item") }, opinion = { trust = -3, anger = 2 } },
         },
         {
             text = ccb.content.text("What, this?  It's not the same one, you are mistaken."),
-            when = predicates.handler("dlg_p_dda_9dc70a1dd705"),
+            when = predicates.handler("dlg_cond_stole_item"),
             trial = { kind = "lie", difficulty = 25, modifiers = { { score = "TRUST", scale = 3 }, { score = "LOWFUNC_PSYCHOPATH", scale = -5 }, { score = "HIGHFUNC_PSYCHOPATH", scale = 1 } } },
             success = { next_topic = "TALK_DONE", actions = { "remove_stolen_status" } },
             failure = { next_topic = "TALK_DISALLOW_KEEP_ITEM", opinion = { trust = -3, value = -1, anger = 2 } },
@@ -599,8 +599,8 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("I'm sorry.  Look, I already dropped it, okay?"),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_d89fcfbd2941"),
-            actions = { "remove_stolen_status", actions.handler("dlg_a_dda_f3817b1673db") },
+            when = predicates.handler("dlg_cond_stole_item_2"),
+            actions = { "remove_stolen_status", actions.handler("dlg_act_stole_item") },
         },
     },
 }

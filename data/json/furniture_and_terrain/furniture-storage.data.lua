@@ -1905,5 +1905,5 @@ ccb.content.define_furniture {
             { item = "glass_sheet", count = 1 },
         },
     },
-    examine_handler = "w16b_tile_ex_dda_f87909e875f4",
+    examine_handler = "tile_examine_f_board_map_eoc_pick_and_read_map",
 }

@@ -316,7 +316,7 @@ ccb.content.define_dialogue_topic {
         joined = {
             ccb.content.text("We've got it okay, I guess"),
             {
-            when = predicates.handler("dlg_p_dda_3845f6520b02"),
+            when = predicates.handler("dlg_cond_refugee_joined"),
             yes = ccb.content.text(".  Things have been getting better.  I wasn't even sure it was possible"),
             no = ccb.content.text(", as long as this doesn't last too long."),
         },

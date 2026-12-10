@@ -8,7 +8,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("What's your story?"),
             next_topic = "TALK_GODCO_Felicity_Story",
-            when = predicates.handler("dlg_p_dda_f98058ef3692"),
+            when = predicates.handler("dlg_cond_godco_no_2"),
         },
         {
             text = ccb.content.text("What's it like living here?"),
@@ -17,7 +17,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("How's your family?"),
             next_topic = "TALK_GODCO_Felicity_Family",
-            when = predicates.handler("dlg_p_dda_f98058ef3692"),
+            when = predicates.handler("dlg_cond_godco_no_2"),
         },
         {
             text = ccb.content.text("Is there anything I can do for you?"),
@@ -26,12 +26,12 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("How's the manuscript coming?"),
             next_topic = "TALK_GODCO_Felicity_Manuscript_InProgress",
-            when = predicates.handler("dlg_p_dda_4b170013d58b"),
+            when = predicates.handler("dlg_cond_godco_felicity_2_godco_felicity_manuscript_inprogress"),
         },
         {
             text = ccb.content.text("How's the manuscript coming?"),
             next_topic = "TALK_GODCO_Felicity_Manuscript",
-            when = predicates.handler("dlg_p_dda_d71ced0bb43b"),
+            when = predicates.handler("dlg_cond_godco_felicity_2_godco_felicity_manuscript"),
         },
         {
             text = ccb.content.text("<done_conversation_section>"),
@@ -43,7 +43,7 @@ ccb.content.define_dialogue_topic {
 ccb.content.define_dialogue_topic {
     id = "TALK_GODCO_Felicity_1",
     line = {
-        when = predicates.handler("dlg_p_dda_3ae720d7aecb"),
+        when = predicates.handler("dlg_cond_godco_no"),
         yes = ccb.content.text("Please, go away.  I don't want to talk to you right now."),
         no = {
             when = predicates.any_equal({ "yes", { scope = "interlocutor", key = "general_meeting_u_met_godco_felicity" } }),
@@ -73,12 +73,12 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Hi Felicity.  Got a minute?"),
             next_topic = "TALK_GODCO_Felicity_2",
-            when = predicates.handler("dlg_p_dda_f9d159e20386"),
+            when = predicates.handler("dlg_cond_godco_felicity_1_godco_felicity_2_2"),
         },
         {
             text = ccb.content.text("What's all that about?"),
             next_topic = "TALK_GODCO_Felicity_2",
-            when = predicates.handler("dlg_p_dda_3b46a78bb7af"),
+            when = predicates.handler("dlg_cond_godco_felicity_1_godco_felicity_2"),
         },
         {
             text = ccb.content.text("Hi Felicity.  <end_talking_leave>"),
@@ -203,17 +203,17 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("What do you think about her love life with Julian in here?"),
             next_topic = "TALK_GODCO_Felicity_Olwen_Love0",
-            when = predicates.handler("dlg_p_dda_f99453b5c14d"),
+            when = predicates.handler("dlg_cond_godco_godco_julian_wedding_3"),
         },
         {
             text = ccb.content.text("What do you think about her love life with Julian in here?"),
             next_topic = "TALK_GODCO_Felicity_Olwen_Love1",
-            when = predicates.handler("dlg_p_dda_e994ba98f6c9"),
+            when = predicates.handler("dlg_cond_godco_godco_julian_wedding_2"),
         },
         {
             text = ccb.content.text("What do you think about her love life with Julian in here?"),
             next_topic = "TALK_GODCO_Felicity_Olwen_Love2",
-            when = predicates.handler("dlg_p_dda_1ef53835301b"),
+            when = predicates.handler("dlg_cond_godco_godco_julian_wedding"),
         },
         {
             text = ccb.content.text("<end_talking_leave>  Bye, Felicity."),
@@ -296,7 +296,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Thank you, I'm sure it's lovely."),
             next_topic = "TALK_GODCO_Felicity_3",
-            actions = { actions.set_actor_value("interlocutor", "general_trade_gave_u_manuscript", "yes"), actions.handler("dlg_a_dda_cebc6d85dfd0") },
+            actions = { actions.set_actor_value("interlocutor", "general_trade_gave_u_manuscript", "yes"), actions.handler("dlg_act_godco_felicity_manuscript_godco_felicity_3") },
         },
     },
 }

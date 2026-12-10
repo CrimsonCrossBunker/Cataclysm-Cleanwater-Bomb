@@ -28,7 +28,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Let's stay here, then.  I trust your decisions."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_0a469b3f65f6"),
+            when = predicates.handler("dlg_cond_shared"),
             actions = { "start_camp", "follow" },
         },
     },

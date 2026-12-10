@@ -439,5 +439,5 @@ ccb.content.define_spell {
     max_aoe = 1,
     max_level = 1,
     base_casting_time = 75,
-    impact_handler = "w16b_sp_imp_aftershock_exoplanet_fcbf2b2f725b",
+    impact_handler = "spell_impact_afs_motion_sensor_spell_afs_motion_sensor_eoc",
 }

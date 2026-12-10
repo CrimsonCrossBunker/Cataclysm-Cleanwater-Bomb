@@ -16,9 +16,9 @@ ccb.content.define_furniture {
         ammo = { "mortar_60mm" },
         range = 3490,
         flight_time = "15 seconds",
-        condition_handler = "w16b_mortar_c_dda_d4f8a86bd18c",
+        condition_handler = "mortar_cond_m224_mortar",
         condition_fail_msg = "You have absolutely no idea how to use this mortar.",
-        aim_duration_handler = "w16b_mortar_dur_dda_0e910b3b75ac",
-        aim_deviation_handler = "w16b_mortar_dev_dda_908d8984994c",
+        aim_duration_handler = "mortar_dur_m224_mortar",
+        aim_deviation_handler = "mortar_dev_m224_mortar",
     },
 }

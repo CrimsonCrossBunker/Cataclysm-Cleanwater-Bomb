@@ -7,13 +7,13 @@ ccb.content.define_dialogue_topic {
     line = {
         when = predicates.has_effect("interlocutor", "sleep"),
         yes = {
-            when = predicates.handler("dlg_p_dda_d03e6b7290e6"),
+            when = predicates.handler("dlg_cond_wake_up_yes"),
             yes = ccb.content.text("No, just no…"),
             no = {
-                when = predicates.handler("dlg_p_dda_db3bbd60cd2c"),
+                when = predicates.handler("dlg_cond_test_npc_needs_no"),
                 yes = ccb.content.text("Just let me sleep, <name_b>!"),
                 no = {
-                    when = predicates.handler("dlg_p_dda_ea60ec832f23"),
+                    when = predicates.handler("dlg_cond_shared_no_4"),
                     yes = ccb.content.text("Make it quick, I want to go back to sleep."),
                     no = ccb.content.text("Just few minutes more…"),
                 },
@@ -86,7 +86,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Go back to your camp."),
             next_topic = "TALK_FRIEND",
-            when = predicates.handler("dlg_p_dda_92e5a7678228"),
+            when = predicates.handler("dlg_cond_friend_2"),
             actions = { "return_to_camp_duties" },
         },
         {
@@ -107,20 +107,20 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Mind if we just chat for a bit about your history?"),
             next_topic = "TALK_FRIEND_CONVERSATION",
-            when = predicates.handler("dlg_p_dda_88e0075084ad"),
+            when = predicates.handler("dlg_cond_ally_social_friend_conversation"),
             switch = true,
         },
         {
             text = ccb.content.text("Mind if we just chat for a bit about your history?"),
             next_topic = "TALK_FRIEND_CONVERSATION",
-            when = predicates.handler("dlg_p_dda_9860d3f75191"),
+            when = predicates.handler("dlg_cond_shared_friend_conversation_2"),
             actions = { actions.replace_mutation("interlocutor", "BGSS_Confused_1") },
             switch = true,
         },
         {
             text = ccb.content.text("Mind if we just chat for a bit about your history?"),
             next_topic = "TALK_CONVERSATION_DANGER",
-            when = predicates.handler("dlg_p_dda_b241b3fc7b62"),
+            when = predicates.handler("dlg_cond_ally_social_conversation_danger"),
             switch = true,
         },
         {
@@ -163,21 +163,21 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Can you teach me anything?"),
             when = predicates.negate(predicates.conversation_state("radio")),
-            trial = { kind = "condition", when = predicates.handler("dlg_p_dda_24352433e095") },
+            trial = { kind = "condition", when = predicates.handler("dlg_cond_shared_trial") },
             success = { next_topic = "TALK_DENY_TRAIN" },
             failure = { next_topic = "TALK_TRAIN_PERSUADE" },
         },
         {
             text = ccb.content.text("Can you host a training seminar?"),
             when = predicates.all({ predicates.negate(predicates.conversation_state("radio")), predicates.negate(predicates.has_trait("interlocutor", "HALLUCINATION")) }),
-            trial = { kind = "condition", when = predicates.handler("dlg_p_dda_6df687e81cfd") },
+            trial = { kind = "condition", when = predicates.handler("dlg_cond_shared_trial_2") },
             success = { next_topic = "TALK_DENY_TRAIN_SEMINAR" },
             failure = { next_topic = "TALK_TRAIN_SEMINAR_PERSUADE" },
         },
         {
             text = ccb.content.text("I have something to teach you."),
             next_topic = "TALK_TRAIN_NPC",
-            when = predicates.handler("dlg_p_dda_6347d53c499b"),
+            when = predicates.handler("dlg_cond_shared_train_npc"),
         },
         {
             text = ccb.content.text("Let's trade items."),
@@ -215,7 +215,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Find a horse and mount up!"),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_e15f2a008540"),
+            when = predicates.handler("dlg_cond_shared_5"),
             actions = { "find_mount" },
         },
         {
@@ -227,7 +227,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Get off your mount, please."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_dc5e444f6fd5"),
+            when = predicates.handler("dlg_cond_shared_4"),
             actions = { "dismount" },
         },
         {
@@ -338,7 +338,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Show me what needs to be done at the camp."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_c5904e1a60f2"),
+            when = predicates.handler("dlg_cond_shared_3"),
             actions = { "basecamp_mission" },
         },
     },
@@ -475,7 +475,7 @@ ccb.content.define_dialogue_topic {
 
 ccb.content.define_dialogue_topic {
     id = "TALK_GOTO_LOCATION",
-    line = { when = predicates.handler("dlg_p_dda_2379dbeda833"), yes = ccb.content.text("Sure thing, I'll make my way there."), no = ccb.content.text("All right, tell me if you want me to go somewhere.") },
+    line = { when = predicates.handler("dlg_cond_goto_location_line"), yes = ccb.content.text("Sure thing, I'll make my way there."), no = ccb.content.text("All right, tell me if you want me to go somewhere.") },
     replies = {
         {
             text = ccb.content.text("Affirmative."),
@@ -497,7 +497,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("I want to assign you to work at this camp."),
             next_topic = "TALK_FRIEND_GUARD",
-            when = predicates.handler("dlg_p_dda_c5904e1a60f2"),
+            when = predicates.handler("dlg_cond_shared_3"),
             actions = { "assign_camp" },
         },
         {
@@ -509,7 +509,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("I want you to build a camp here."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_0a469b3f65f6"),
+            when = predicates.handler("dlg_cond_shared"),
             actions = { "start_camp" },
             switch = true,
             default = true,
@@ -517,19 +517,19 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Since we can't build a camp here, I want you to tell me where can we build a camp?"),
             next_topic = "TALK_CAMP_SITES",
-            when = predicates.handler("dlg_p_dda_717555b46202"),
+            when = predicates.handler("dlg_cond_camp_general_camp_sites"),
             switch = true,
             default = true,
         },
         {
             text = ccb.content.text("We need to abandon this camp."),
             next_topic = "TALK_ABANDON",
-            when = predicates.handler("dlg_p_dda_c5904e1a60f2"),
+            when = predicates.handler("dlg_cond_shared_3"),
         },
         {
             text = ccb.content.text("Show me what needs to be done at the camp."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_c5904e1a60f2"),
+            when = predicates.handler("dlg_cond_shared_3"),
             actions = { "basecamp_mission" },
         },
         {

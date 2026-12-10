@@ -203,14 +203,14 @@ ccb.content.define_dialogue_topic {
         },
         {
             text = ccb.content.text("[BARTER] Come on, I'm serious here."),
-            when = predicates.handler("dlg_p_dda_891d2a7e9528"),
+            when = predicates.handler("dlg_cond_refugee_fatima_teach_2"),
             trial = { kind = "persuade", difficulty = 35 },
             success = { next_topic = "TALK_REFUGEE_Fatima_Teach_yesbarter" },
             failure = { next_topic = "TALK_REFUGEE_Fatima_Teach_nobarter" },
         },
         {
             text = ccb.content.text("[BARTER] That's still pretty steep, I risked my neck out there for your book.  Can't you manage a little lower?"),
-            when = predicates.handler("dlg_p_dda_28ad79fe4659"),
+            when = predicates.handler("dlg_cond_refugee_fatima_teach"),
             trial = { kind = "persuade", difficulty = 15 },
             success = { next_topic = "TALK_REFUGEE_Fatima_Teach_yesbarter" },
             failure = { next_topic = "TALK_REFUGEE_Fatima_Teach_nobarter" },
@@ -230,7 +230,7 @@ ccb.content.define_dialogue_topic {
     id = "TALK_REFUGEE_Fatima_Teach_nobarter",
     line = ccb.content.text("Hey, I appreciate that, but I know what I've got, and I can make good money with that time.  Sorry, my price stands."),
     on_enter = {
-        { actions = { actions.handler("dlg_a_dda_430b6c31392c") } },
+        { actions = { actions.handler("dlg_act_refugee_fatima_teach_nobarter_on_enter") } },
     },
     replies = {
         {

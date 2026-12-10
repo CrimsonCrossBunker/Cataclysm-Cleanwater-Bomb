@@ -103,9 +103,9 @@ end)
 
 ccb.runtime.handler("inline_enchantment_dhampir_weakness_slow_healing_0", function(ctx)
     local inputs = ctx.character_inputs
-    return not ((inputs.traits["SLOWHEALER"] or
+    return not (inputs.traits["SLOWHEALER"] or
         inputs.traits["SLOWHEALER2"] or
-        inputs.traits["SLOWHEALER3"]))
+        inputs.traits["SLOWHEALER3"])
 end)
 
 ccb.runtime.handler("inline_enchantment_dhampir_weakness_slow_healing_1", function(ctx)
@@ -130,8 +130,8 @@ end)
 
 ccb.runtime.handler("inline_enchantment_vampire_0", function(ctx)
     local inputs = ctx.character_inputs
-    return not ((inputs.effects["vampire_attacked_vampire_or_renfield"] or
-        inputs.traits["VAMPIRE_ANATHEMA"]))
+    return not (inputs.effects["vampire_attacked_vampire_or_renfield"] or
+        inputs.traits["VAMPIRE_ANATHEMA"])
 end)
 
 ccb.runtime.handler("inline_enchantment_eyegleam_1", function(ctx)
@@ -180,7 +180,7 @@ end)
 
 ccb.runtime.handler("inline_enchantment_not_can_drop_weapon", function(ctx)
     local inputs = ctx.character_inputs
-    return not ((inputs.armed and not inputs.wielded_flags.NO_UNWIELD))
+    return not (inputs.armed and not inputs.wielded_flags.NO_UNWIELD)
 end)
 
 ccb.runtime.handler("inline_enchantment_move_mode_run", function(ctx)
@@ -251,7 +251,7 @@ ccb.runtime.handler("inline_enchantment_pooka_quadruped_traits_0", function(ctx)
     local inputs = ctx.character_inputs
     return ((inputs.move_mode == "crouch" or
         inputs.move_mode == "run") and
-        not ((inputs.armed and not inputs.wielded_flags.NO_UNWIELD)))
+        not (inputs.armed and not inputs.wielded_flags.NO_UNWIELD))
 end)
 
 ccb.runtime.handler("inline_enchantment_selkie_watersleep_0", function(ctx)
@@ -267,14 +267,14 @@ end)
 
 ccb.runtime.handler("inline_enchantment_werewolf_primal_form_traits_1", function(ctx)
     local inputs = ctx.character_inputs
-    return (not ((inputs.armed and not inputs.wielded_flags.NO_UNWIELD)))
+    return (not (inputs.armed and not inputs.wielded_flags.NO_UNWIELD))
 end)
 
 ccb.runtime.handler("inline_enchantment_lilin_unarmed_extra_damage_4", function(ctx)
     local inputs = ctx.character_inputs
     return (not (inputs.armed) and
-        not ((inputs.environment.daylight and
-        inputs.environment.outside)))
+        not (inputs.environment.daylight and
+        inputs.environment.outside))
 end)
 
 -- effects/effects.json

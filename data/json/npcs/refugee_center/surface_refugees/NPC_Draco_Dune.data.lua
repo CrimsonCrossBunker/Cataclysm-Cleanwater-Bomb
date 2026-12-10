@@ -80,17 +80,17 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Hi, Draco, how are you doing?"),
             next_topic = "TALK_REFUGEE_Draco_2",
-            when = predicates.handler("dlg_p_dda_6f5900f35a2a"),
+            when = predicates.handler("dlg_cond_refugee_draco_1a_refugee_draco_2"),
         },
         {
             text = ccb.content.text("Hi again, Draco, nice to see you too."),
             next_topic = "TALK_REFUGEE_Draco_5a",
-            when = predicates.handler("dlg_p_dda_dd80a02d9880"),
+            when = predicates.handler("dlg_cond_refugee_draco_1a_refugee_draco_5a"),
         },
         {
             text = ccb.content.text("Hi again, Draco, nice to see you too."),
             next_topic = "TALK_REFUGEE_Draco_7",
-            when = predicates.handler("dlg_p_dda_0b77d9b346c2"),
+            when = predicates.handler("dlg_cond_refugee_draco_1a_refugee_draco_7"),
         },
         {
             text = ccb.content.text("Hi Draco, nice to see you too.  <end_talking_leave>"),
@@ -121,7 +121,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("What about you, what's your story?"),
             next_topic = "TALK_REFUGEE_Draco_3",
-            actions = { actions.handler("dlg_a_dda_4776232023da") },
+            actions = { actions.handler("dlg_act_refugee_draco") },
         },
         {
             text = ccb.content.text("No more indeed."),
@@ -275,7 +275,7 @@ ccb.content.define_dialogue_topic {
         no = ccb.content.text("Man, just imagine what I could do with a new guitar."),
     },
     on_enter = {
-        { actions = { actions.handler("dlg_a_dda_e06c65c8caa1") } },
+        { actions = { actions.handler("dlg_act_refugee_draco_7_on_enter") } },
     },
     replies = {
         {
@@ -327,7 +327,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Oh yeah, some people've been growing it in their basements."),
             next_topic = "TALK_REFUGEE_Draco_10_approve",
-            actions = { actions.handler("dlg_a_dda_4776232023da") },
+            actions = { actions.handler("dlg_act_refugee_draco") },
         },
         {
             text = ccb.content.text("I'm not comfortable with where this is going."),
@@ -347,7 +347,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Right, of course I knew that!  There's tons of the stuff out there for the taking."),
             next_topic = "TALK_REFUGEE_Draco_10_approve",
-            actions = { actions.handler("dlg_a_dda_4776232023da") },
+            actions = { actions.handler("dlg_act_refugee_draco") },
         },
         {
             text = ccb.content.text("Nope, sorry."),
@@ -367,7 +367,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("I can help."),
             next_topic = "TALK_REFUGEE_Draco_10_approve",
-            actions = { actions.handler("dlg_a_dda_4776232023da") },
+            actions = { actions.handler("dlg_act_refugee_draco") },
         },
         {
             text = ccb.content.text("Find somebody else, dude."),
@@ -388,25 +388,25 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("You have yourself a deal.  Here's the marijuana."),
             next_topic = "TALK_REFUGEE_Draco_10_sold",
             when = predicates.all({ predicates.has_inventory("speaker", "weed", 5), predicates.negate(predicates.any_equal({ "yes", { scope = "speaker", key = "general_mission_NC_REFUGEE_Draco_has_guitar" } })), predicates.negate(predicates.has_effect("interlocutor", "u_sold_to_Draco")) }),
-            actions = { actions.transfer_items("weed", 5), actions.handler("dlg_a_dda_9fa754efa91b"), actions.add_effect("interlocutor", "u_sold_to_Draco", { turns = 240000 }) },
+            actions = { actions.transfer_items("weed", 5), actions.handler("dlg_act_refugee_draco_10_approve_refugee_draco_10_sold_2"), actions.add_effect("interlocutor", "u_sold_to_Draco", { turns = 240000 }) },
         },
         {
             text = ccb.content.text("You have yourself a deal.  Here's the marijuana."),
             next_topic = "TALK_REFUGEE_Draco_10_sold",
             when = predicates.all({ predicates.has_inventory("speaker", "weed", 5), predicates.any_equal({ "yes", { scope = "speaker", key = "general_mission_NC_REFUGEE_Draco_has_guitar" } }), predicates.negate(predicates.has_effect("interlocutor", "u_sold_to_Draco")) }),
-            actions = { actions.transfer_items("weed", 5), actions.handler("dlg_a_dda_16fda14fd72a"), actions.add_effect("interlocutor", "u_sold_to_Draco", { turns = 200000 }) },
+            actions = { actions.transfer_items("weed", 5), actions.handler("dlg_act_refugee_draco_10_approve_refugee_draco_10_sold"), actions.add_effect("interlocutor", "u_sold_to_Draco", { turns = 200000 }) },
         },
         {
             text = ccb.content.text("You have yourself a deal.  Here's some joints."),
             next_topic = "TALK_REFUGEE_Draco_10_sold",
             when = predicates.all({ predicates.has_inventory("speaker", "joint", 5), predicates.negate(predicates.any_equal({ "yes", { scope = "speaker", key = "general_mission_NC_REFUGEE_Draco_has_guitar" } })), predicates.negate(predicates.has_effect("interlocutor", "u_sold_to_Draco")) }),
-            actions = { actions.transfer_items("joint", 5), actions.handler("dlg_a_dda_9fa754efa91b"), actions.add_effect("interlocutor", "u_sold_to_Draco", { turns = 240000 }) },
+            actions = { actions.transfer_items("joint", 5), actions.handler("dlg_act_refugee_draco_10_approve_refugee_draco_10_sold_2"), actions.add_effect("interlocutor", "u_sold_to_Draco", { turns = 240000 }) },
         },
         {
             text = ccb.content.text("You have yourself a deal.  Here's some joints."),
             next_topic = "TALK_REFUGEE_Draco_10_sold",
             when = predicates.all({ predicates.has_inventory("speaker", "joint", 5), predicates.any_equal({ "yes", { scope = "speaker", key = "general_mission_NC_REFUGEE_Draco_has_guitar" } }), predicates.negate(predicates.has_effect("interlocutor", "u_sold_to_Draco")) }),
-            actions = { actions.transfer_items("joint", 5), actions.handler("dlg_a_dda_16fda14fd72a"), actions.add_effect("interlocutor", "u_sold_to_Draco", { turns = 200000 }) },
+            actions = { actions.transfer_items("joint", 5), actions.handler("dlg_act_refugee_draco_10_approve_refugee_draco_10_sold"), actions.add_effect("interlocutor", "u_sold_to_Draco", { turns = 200000 }) },
         },
         {
             text = ccb.content.text("Oh, alright.  I'll be back later with the goods."),
@@ -452,37 +452,37 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("[Shuffle back and forth a little.]"),
             next_topic = "TALK_REFUGEE_Draco_Dance_1",
-            when = predicates.handler("dlg_p_dda_a34118e38e05"),
+            when = predicates.handler("dlg_cond_refugee_draco_dance_char_dodge_4"),
             switch = true,
         },
         {
             text = ccb.content.text("[Do a little dance.]"),
             next_topic = "TALK_REFUGEE_Draco_Dance_2",
-            when = predicates.handler("dlg_p_dda_9623c8d7a546"),
+            when = predicates.handler("dlg_cond_refugee_draco_dance_char_dodge_3"),
             switch = true,
         },
         {
             text = ccb.content.text("[Perform a decent dance.]"),
             next_topic = "TALK_REFUGEE_Draco_Dance_3",
-            when = predicates.handler("dlg_p_dda_f008b74ca526"),
+            when = predicates.handler("dlg_cond_refugee_draco_dance_char_dodge_6"),
             switch = true,
         },
         {
             text = ccb.content.text("[Perform an impressive dance.]"),
             next_topic = "TALK_REFUGEE_Draco_Dance_4",
-            when = predicates.handler("dlg_p_dda_507a9328c34f"),
+            when = predicates.handler("dlg_cond_refugee_draco_dance_char_dodge_2"),
             switch = true,
         },
         {
             text = ccb.content.text("[Perform a masterful dance.]"),
             next_topic = "TALK_REFUGEE_Draco_Dance_5",
-            when = predicates.handler("dlg_p_dda_228162772555"),
+            when = predicates.handler("dlg_cond_refugee_draco_dance_char_dodge"),
             switch = true,
         },
         {
             text = ccb.content.text("[Perform a legendary dance.]"),
             next_topic = "TALK_REFUGEE_Draco_Dance_6",
-            when = predicates.handler("dlg_p_dda_e3c0424690ab"),
+            when = predicates.handler("dlg_cond_refugee_draco_dance_char_dodge_5"),
             switch = true,
             default = true,
         },

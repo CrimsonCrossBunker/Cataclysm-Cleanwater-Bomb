@@ -57,38 +57,39 @@ H.eoc_run_vehicle_eocs = function(actor, ctx, eids, range_val, zmin, zmax)
         for _, eid in ipairs(eids) do H.run_eoc(eid, sub) end
     end
 end
-H._jm_afs_hack_bonus = function(ctx, _a0, _a1)
-    return (_a0 + ((function(_v) return _v >= 0 and math.floor(_v) or math.ceil(_v) end)((4 * ((_a1 - 100) / 100)))))
+H._jm_afs_hack_bonus = function(ctx, arg0, arg1)
+    return (arg0 + ((function(_v) return _v >= 0 and math.floor(_v) or math.ceil(_v) end)((4 * ((arg1 - 100) / 100)))))
 end
-H._jm_afs_hack_skill = function(ctx, _a0)
-    return (((H.char_skill(H.u(ctx), "computer") + ((((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0) / 3)) + H.var_num(H.u(ctx), "hack_bonus")) * _a0)
+H._jm_afs_hack_skill = function(ctx, arg0)
+    return (((H.char_skill(H.u(ctx), "computer") + ((((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0) / 3)) + H.var_num(H.u(ctx), "hack_bonus")) * arg0)
 end
-H._jm_afs_hack_time_adjust = function(ctx, _a0, _a1, _a2)
-    return ((((_a0 - (_a1 * H._jm_afs_hack_skill(ctx, 1))) < _a2)) and (_a2) or ((_a0 - (_a1 * H._jm_afs_hack_skill(ctx, 1)))))
+H._jm_afs_hack_time_adjust = function(ctx, arg0, arg1, arg2)
+    return (((arg0 - (arg1 * H._jm_afs_hack_skill(ctx, 1))) < arg2) and (arg2) or (arg0 - (arg1 * H._jm_afs_hack_skill(ctx, 1))))
 end
 H._jm_concentration_calculations = function(ctx)
     return ((((((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0) / 4) + H.var_num(H.u(ctx), "bonus_concentration_powers")) + H._jm_concentration_trait_bonuses(ctx))
 end
 H._jm_concentration_trait_bonuses = function(ctx)
-    return (((((((((((((((((((((((H.char_has_trait(H.u(ctx), "INT_ALPHA") + ((H.truthy(H.char_has_trait(H.u(ctx), "NOMAD2"))) and ((-1)) or (0))) + ((H.truthy(H.char_has_trait(H.u(ctx), "NOMAD3"))) and ((-1)) or (0))) + ((H.truthy(H.char_has_trait(H.u(ctx), "PER_SLIME"))) and ((-15)) or (0))) + (((H.u(ctx) and services.proficiencies.has_id_text(H.u(ctx), "prof_concentration_basic").value) == true) and 1 or 0)) + (((H.u(ctx) and services.proficiencies.has_id_text(H.u(ctx), "prof_concentration_intermediate").value) == true) and 1 or 0)) + ((((H.u(ctx) and services.proficiencies.has_id_text(H.u(ctx), "prof_concentration_master").value) == true) and 1 or 0) * 2)) + (((H.creature_effect_intensity(H.u(ctx), "hallu") > 0)) and ((-1)) or (0))) + (((H.creature_effect_intensity(H.u(ctx), "winded") > 0)) and ((-2)) or (0))) + (((H.creature_effect_intensity(H.u(ctx), "nausea") > 0)) and ((-1)) or (0))) + (((H.creature_effect_intensity(H.u(ctx), "nausea") > 3)) and ((-1)) or (0))) + (((H.creature_effect_intensity(H.u(ctx), "cold") > 1)) and ((-1)) or (0))) + (((H.creature_effect_intensity(H.u(ctx), "hot") > 1)) and ((-1)) or (0))) + (((H.creature_effect_intensity(H.u(ctx), "asthma") > 0)) and ((-3)) or (0))) + (((H.creature_effect_intensity(H.u(ctx), "datura") > 0)) and ((-3)) or (0))) + (((H.creature_effect_intensity(H.u(ctx), "dazed") > 0)) and ((-2)) or (0))) + (((H.creature_effect_intensity(H.u(ctx), "psi_dazed") > 0)) and ((-2)) or (0))) + (((H.creature_effect_intensity(H.u(ctx), "psi_dazed_zap") > 0)) and ((-1)) or (0))) + (((H.creature_effect_intensity(H.u(ctx), "downed") > 0)) and ((-2)) or (0))) + (((H.creature_effect_intensity(H.u(ctx), "boomered") > 0)) and ((-1)) or (0))) + (((H.creature_effect_intensity(H.u(ctx), "conjunctivitis") > 0)) and ((-1)) or (0))) + (((H.creature_effect_intensity(H.u(ctx), "teargas") > 0)) and ((-3)) or (0))) + (((H.creature_effect_intensity(H.u(ctx), "smoke_eyes") > 0)) and ((-1)) or (0))) + (((H.creature_effect_intensity(H.u(ctx), "smoke_lungs") > 0)) and ((-2)) or (0)))
+    return (((((((((((((((((((((((H.char_has_trait(H.u(ctx), "INT_ALPHA") + ((H.truthy(H.char_has_trait(H.u(ctx), "NOMAD2"))) and (-1) or (0))) + ((H.truthy(H.char_has_trait(H.u(ctx), "NOMAD3"))) and (-1) or (0))) + ((H.truthy(H.char_has_trait(H.u(ctx), "PER_SLIME"))) and (-15) or (0))) + (((H.u(ctx) and services.proficiencies.has_id_text(H.u(ctx), "prof_concentration_basic").value) == true) and 1 or 0)) + (((H.u(ctx) and services.proficiencies.has_id_text(H.u(ctx), "prof_concentration_intermediate").value) == true) and 1 or 0)) + ((((H.u(ctx) and services.proficiencies.has_id_text(H.u(ctx), "prof_concentration_master").value) == true) and 1 or 0) * 2)) + ((H.creature_effect_intensity(H.u(ctx), "hallu") > 0) and (-1) or (0))) + ((H.creature_effect_intensity(H.u(ctx), "winded") > 0) and (-2) or (0))) + ((H.creature_effect_intensity(H.u(ctx), "nausea") > 0) and (-1) or (0))) + ((H.creature_effect_intensity(H.u(ctx), "nausea") > 3) and (-1) or (0))) + ((H.creature_effect_intensity(H.u(ctx), "cold") > 1) and (-1) or (0))) + ((H.creature_effect_intensity(H.u(ctx), "hot") > 1) and (-1) or (0))) + ((H.creature_effect_intensity(H.u(ctx), "asthma") > 0) and (-3) or (0))) + ((H.creature_effect_intensity(H.u(ctx), "datura") > 0) and (-3) or (0))) + ((H.creature_effect_intensity(H.u(ctx), "dazed") > 0) and (-2) or (0))) + ((H.creature_effect_intensity(H.u(ctx), "psi_dazed") > 0) and (-2) or (0))) + ((H.creature_effect_intensity(H.u(ctx), "psi_dazed_zap") > 0) and (-1) or (0))) + ((H.creature_effect_intensity(H.u(ctx), "downed") > 0) and (-2) or (0))) + ((H.creature_effect_intensity(H.u(ctx), "boomered") > 0) and (-1) or (0))) + ((H.creature_effect_intensity(H.u(ctx), "conjunctivitis") > 0) and (-1) or (0))) + ((H.creature_effect_intensity(H.u(ctx), "teargas") > 0) and (-3) or (0))) + ((H.creature_effect_intensity(H.u(ctx), "smoke_eyes") > 0) and (-1) or (0))) + ((H.creature_effect_intensity(H.u(ctx), "smoke_lungs") > 0) and (-2) or (0)))
 end
 H._jm_esper_potential_trait_handling = function(ctx)
-    return ((H.truthy(H.char_has_trait(H.u(ctx), "ESPER_ADVANCEMENT_OKAY"))) and (1) or (((H.truthy(H.char_has_trait(H.u(ctx), "ESPER_STARTER_ADVANCEMENT_OKAY"))) and (1) or (0))))
+    return ((H.truthy(H.char_has_trait(H.u(ctx), "ESPER_ADVANCEMENT_OKAY"))) and (1) or ((H.truthy(H.char_has_trait(H.u(ctx), "ESPER_STARTER_ADVANCEMENT_OKAY"))) and (1) or (0)))
 end
 H._jm_psionic_power_experience_formula_maintenance = function(ctx)
     return ((((((((H.char_snap(H.u(ctx)) or {}).needs or {}).effective_focus or 0) / 100) * 80) * (((((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0) + 10) / 20)) * math.min((0.5 + (H.char_skill(H.u(ctx), "metaphysics") / 20)), 1)) * H._jm_esper_potential_trait_handling(ctx))
 end
-H._jm_psionics_weariness_calculations = function(ctx, _a0)
-    return ((12 * _a0) * services.random.native_float(0.3, 1.6))
+H._jm_psionics_weariness_calculations = function(ctx, arg0)
+    return ((12 * arg0) * services.random.native_float(0.3, 1.6))
 end
-H._jm_scaling_factor = function(ctx, _a0)
-    return ((_a0 + 10) / 20)
+H._jm_scaling_factor = function(ctx, arg0)
+    return ((arg0 + 10) / 20)
 end
 
-require("eoc_handlers_01")(E, H)
-require("eoc_handlers_02")(E, H)
-require("eoc_handlers_03")(E, H)
-require("eoc_handlers_04")(E, H)
+require("eoc_cybernetics_hacking")(E, H)
+require("eoc_esper_psionics")(E, H)
+require("eoc_exoplanet_environment")(E, H)
+require("eoc_missions_encounters")(E, H)
+require("eoc_spaceship_navigation")(E, H)
 
 -- Generic EOC runtime handlers for cross-mod & scheduled calls
 for eid, fn in pairs(E.run) do
@@ -239,7 +240,7 @@ end)
 ccb.runtime.handler("eoc_int:afs_spot_spaceport", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor((function() local a, b = math.floor(28800), math.floor(172800); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)())
+    local t = H.rand_int(28800, 172800)
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -256,7 +257,7 @@ end)
 ccb.runtime.handler("eoc_int:afs_night_messages", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor((function() local a, b = math.floor(28800), math.floor(259200); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)())
+    local t = H.rand_int(28800, 259200)
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -269,7 +270,7 @@ ccb.runtime.handler("eoc_glob:EOC_AFS_REPEATED_CHANNELING_VALUE_DECREASER", func
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(services.characters.avatar(), nil, {})
     H.run_eoc("EOC_AFS_REPEATED_CHANNELING_VALUE_DECREASER", ctx)
-    local t = math.max(1, math.floor((function() local a, b = math.floor(3), math.floor(15); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)()))
+    local t = math.max(1, H.rand_int(3, 15))
     ccb.tasks.after(t, "eoc_glob:EOC_AFS_REPEATED_CHANNELING_VALUE_DECREASER", {})
 end)
 ccb.runtime.handler("eoc_glob:EOC_AFS_ESPER_CONSEQUENCES_VALUE_DECREASER", function(_)
@@ -278,7 +279,7 @@ ccb.runtime.handler("eoc_glob:EOC_AFS_ESPER_CONSEQUENCES_VALUE_DECREASER", funct
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(services.characters.avatar(), nil, {})
     H.run_eoc("EOC_AFS_ESPER_CONSEQUENCES_VALUE_DECREASER", ctx)
-    local t = math.max(1, math.floor((function() local a, b = math.floor(3), math.floor(30); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)()))
+    local t = math.max(1, H.rand_int(3, 30))
     ccb.tasks.after(t, "eoc_glob:EOC_AFS_ESPER_CONSEQUENCES_VALUE_DECREASER", {})
 end)
 ccb.runtime.handler("eoc_glob:_init_all", function(_)

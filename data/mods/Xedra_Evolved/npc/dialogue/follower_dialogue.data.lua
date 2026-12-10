@@ -21,17 +21,17 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Could you cure my illnesses?"),
             next_topic = "TALK_FRIEND_FOLLOWER_CAST_SPELL_FAIR_FOLK_SPRING_CLEANSING",
-            when = predicates.handler("dlg_p_xedra_evolved_bc1fa17bc005"),
+            when = predicates.handler("dlg_cond_friend_follower_cast_spell_friend_follower_cast_spell_fair_3"),
         },
         {
             text = ccb.content.text("Could you heal my wounds?"),
             next_topic = "TALK_FRIEND_FOLLOWER_CAST_SPELL_FAIR_FOLK_NEW_GROWTH",
-            when = predicates.handler("dlg_p_xedra_evolved_5106e877ba81"),
+            when = predicates.handler("dlg_cond_friend_follower_cast_spell_friend_follower_cast_spell_fair_2"),
         },
         {
             text = ccb.content.text("Could you help me deal with these hot temperatures?"),
             next_topic = "TALK_FRIEND_FOLLOWER_CAST_SPELL_FAIR_FOLK_GIFT_OF_WARM_BLOOD",
-            when = predicates.handler("dlg_p_xedra_evolved_17d6465e06c8"),
+            when = predicates.handler("dlg_cond_friend_follower_cast_spell_friend_follower_cast_spell_fair"),
         },
         {
             text = ccb.content.text("Never mind"),
@@ -47,7 +47,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Much better, thank you."),
             next_topic = "TALK_FRIEND",
-            actions = { actions.handler("dlg_a_xedra_evolved_15ba983fa683") },
+            actions = { actions.handler("dlg_act_friend_follower_cast_spell_fair_folk_spring_cleansing_duration") },
         },
     },
 }
@@ -59,7 +59,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Much better, thank you."),
             next_topic = "TALK_FRIEND",
-            actions = { actions.handler("dlg_a_xedra_evolved_9f14d06f8544") },
+            actions = { actions.handler("dlg_act_friend_follower_cast_spell_fair_folk_new_growth_duration_lower") },
         },
     },
 }
@@ -71,7 +71,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Much better, thank you."),
             next_topic = "TALK_FRIEND",
-            actions = { actions.handler("w16b_a_xedra_evolved_db67e96e1c73") },
+            actions = { actions.handler("dlg_act_friend_follower_cast_spell_fair_folk_gift_of_warm_blood") },
         },
     },
 }

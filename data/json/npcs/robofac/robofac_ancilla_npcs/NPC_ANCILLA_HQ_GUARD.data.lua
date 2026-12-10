@@ -37,7 +37,7 @@ ccb.content.define_dialogue_topic {
                 },
             },
             no = {
-                when = predicates.handler("dlg_p_dda_f684f7d3a2ec"),
+                when = predicates.handler("dlg_cond_ancilla_hq_guard_no_npc_faction_trust"),
                 yes = {
                     choices = {
                         ccb.content.text("Great to see you back in base."),
@@ -76,12 +76,12 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Is there any way I can join your team?"),
             next_topic = "TALK_ANCILLA_HQ_GUARD_AskJoin",
-            when = predicates.handler("dlg_p_dda_b67aadf18b30"),
+            when = predicates.handler("dlg_cond_ancilla_hq_guard_npc_faction_trust"),
         },
         {
             text = ccb.content.text("See you around."),
             false_text = ccb.content.text("Don't mind me…"),
-            text_when = predicates.handler("dlg_p_dda_f684f7d3a2ec"),
+            text_when = predicates.handler("dlg_cond_ancilla_hq_guard_no_npc_faction_trust"),
             next_topic = "TALK_DONE",
         },
     },

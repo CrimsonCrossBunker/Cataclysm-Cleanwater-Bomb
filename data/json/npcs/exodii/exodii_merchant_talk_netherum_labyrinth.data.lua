@@ -122,7 +122,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("So there's a terminal downstairs?  I can just stand on the metal ring and use the terminal, but only once every five days or so?  Sounds too easy.  Sure, thanks Rubik."),
             next_topic = "TALK_EXODII_MERCHANT_netherum_labyrinth_intro_how2",
-            actions = { actions.set_actor_value("speaker", "rubik_told_about_labyrinth", "yes"), actions.handler("dlg_a_dda_b2da7a0b0214"), actions.assign_mission("MISSION_EXODII_LABYRINTHS_INTRO") },
+            actions = { actions.set_actor_value("speaker", "rubik_told_about_labyrinth", "yes"), actions.handler("dlg_act_exodii_merchant_netherum_labyrinth_intro_labyrinth_access_points"), actions.assign_mission("MISSION_EXODII_LABYRINTHS_INTRO") },
         },
     },
 }
@@ -161,7 +161,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("So there's a terminal downstairs?  I can just stand on the metal ring and use the terminal, but only once every five days or so?  Sounds too easy.  Sure, thanks Rubik."),
             next_topic = "TALK_DONE",
-            actions = { actions.set_actor_value("speaker", "rubik_told_about_labyrinth", "yes"), actions.handler("dlg_a_dda_b2da7a0b0214"), actions.assign_mission("MISSION_EXODII_LABYRINTHS_INTRO") },
+            actions = { actions.set_actor_value("speaker", "rubik_told_about_labyrinth", "yes"), actions.handler("dlg_act_exodii_merchant_netherum_labyrinth_intro_labyrinth_access_points"), actions.assign_mission("MISSION_EXODII_LABYRINTHS_INTRO") },
         },
     },
 }
@@ -207,7 +207,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("So I turn this on, and just leave it on, and if I get close to a \"wobble\", that is, an entrance to a Labyrinth, it'll record the location?  Then take it back to the computer.  Well, thanks, I guess."),
             next_topic = "TALK_DONE",
-            actions = { actions.set_actor_value("speaker", "rubik_told_about_exodii_wrist_computer", "yes"), actions.handler("dlg_a_dda_b66461188429") },
+            actions = { actions.set_actor_value("speaker", "rubik_told_about_exodii_wrist_computer", "yes"), actions.handler("dlg_act_exodii_merchant_netherum_labyrinth_exodii_wrist_computer") },
         },
     },
 }
@@ -219,7 +219,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("That's cryptic.  So I turn this on, and just leave it on -- especially in places where \"reality grows thin\", AND if I get close to a \"wobble\" it'll record the location?  Then take it back to the computer?  THEN I can get back to the Labyrinths?  Well, thanks, I guess."),
             next_topic = "TALK_DONE",
-            actions = { actions.set_actor_value("speaker", "rubik_told_about_exodii_wrist_computer", "yes"), actions.handler("dlg_a_dda_b66461188429") },
+            actions = { actions.set_actor_value("speaker", "rubik_told_about_exodii_wrist_computer", "yes"), actions.handler("dlg_act_exodii_merchant_netherum_labyrinth_exodii_wrist_computer") },
         },
     },
 }

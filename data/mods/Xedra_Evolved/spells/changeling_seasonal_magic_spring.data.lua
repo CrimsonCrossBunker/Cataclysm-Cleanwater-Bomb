@@ -330,11 +330,11 @@ ccb.content.define_spell {
     flags = { "SOMATIC", "VERBAL", "NO_LEGS" },
     valid_targets = { "self" },
     min_range = 1,
-    base_energy_cost = { handler = "w16b_sp_stat_xedra_evolved_bf374105888a", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_changeling_spring_minor_restore_stamina_and_pain_spell_base", fallback = 0 },
     difficulty = 2,
     max_level = 1,
-    base_casting_time = { handler = "w16b_sp_stat_xedra_evolved_f65457dc1cb7", fallback = 0 },
-    impact_handler = "w16b_sp_imp_xedra_evolved_08f5743493b8",
+    base_casting_time = { handler = "spell_stat_changeling_spring_minor_restore_stamina_and_pain_spell_base_2", fallback = 0 },
+    impact_handler = "spell_impact_changeling_spring_minor_restore_stamina_and_pain_spell",
 }
 
 ccb.content.define_spell {
@@ -348,13 +348,13 @@ ccb.content.define_spell {
     teachable = false,
     flags = { "SOMATIC", "VERBAL", "NO_LEGS" },
     valid_targets = { "self" },
-    min_duration = { handler = "w16b_sp_stat_xedra_evolved_8273029ca3d7", fallback = 0 },
-    max_duration = { handler = "w16b_sp_stat_xedra_evolved_24c6d188df2b", fallback = 0 },
-    base_energy_cost = { handler = "w16b_sp_stat_xedra_evolved_e61377dd731a", fallback = 0 },
+    min_duration = { handler = "spell_stat_changeling_spring_summon_flower_warriors_spell_min_duration", fallback = 0 },
+    max_duration = { handler = "spell_stat_changeling_spring_summon_flower_warriors_spell_max_duration", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_changeling_spring_summon_flower_warriors_spell_base_energy", fallback = 0 },
     difficulty = 4,
     max_level = 1,
     base_casting_time = 300,
-    impact_handler = "w16b_sp_imp_xedra_evolved_183cdf3835c2",
+    impact_handler = "spell_impact_changeling_spring_summon_flower_warriors_spell",
 }
 
 ccb.content.define_spell {
@@ -370,11 +370,11 @@ ccb.content.define_spell {
     teachable = false,
     flags = { "VERBAL", "NO_HANDS", "RANDOM_DURATION", "NO_LEGS" },
     valid_targets = { "self" },
-    base_energy_cost = { handler = "w16b_sp_stat_xedra_evolved_a0e5671bd03b", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_changeling_spring_remove_fatigue_and_sleep_deprivation_2", fallback = 0 },
     difficulty = 5,
     max_level = 1,
-    base_casting_time = { handler = "w16b_sp_stat_xedra_evolved_4c21aa29b772", fallback = 0 },
-    impact_handler = "w16b_sp_imp_xedra_evolved_a0e2377c60dd",
+    base_casting_time = { handler = "spell_stat_changeling_spring_remove_fatigue_and_sleep_deprivation_spell", fallback = 0 },
+    impact_handler = "spell_impact_changeling_spring_remove_fatigue_and_sleep_deprivation",
 }
 
 ccb.content.define_spell {
@@ -390,13 +390,13 @@ ccb.content.define_spell {
     teachable = false,
     flags = { "VERBAL", "RANDOM_DURATION", "NO_LEGS" },
     valid_targets = { "self" },
-    min_duration = { handler = "w16b_sp_stat_xedra_evolved_37531d0426eb", fallback = 0 },
-    max_duration = { handler = "w16b_sp_stat_xedra_evolved_0fae7e4196e4", fallback = 0 },
-    base_energy_cost = { handler = "w16b_sp_stat_xedra_evolved_03d2d88e1c87", fallback = 0 },
+    min_duration = { handler = "spell_stat_changeling_spring_summon_rain_shower_spell_min_duration", fallback = 0 },
+    max_duration = { handler = "spell_stat_changeling_spring_summon_rain_shower_spell_max_duration", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_changeling_spring_summon_rain_shower_spell_base_energy_cost", fallback = 0 },
     difficulty = 5,
     max_level = 1,
-    base_casting_time = { handler = "w16b_sp_stat_xedra_evolved_510253b50f91", fallback = 0 },
-    impact_handler = "w16b_sp_imp_xedra_evolved_d2e93c4dc62d",
+    base_casting_time = { handler = "spell_stat_changeling_spring_summon_rain_shower_spell_base_casting_time", fallback = 0 },
+    impact_handler = "spell_impact_changeling_spring_summon_rain_shower_spell",
 }
 
 ccb.content.define_spell {
@@ -413,12 +413,12 @@ ccb.content.define_spell {
     flags = { "VERBAL", "SOMATIC", "RANDOM_DURATION", "NO_LEGS" },
     valid_targets = { "self", "ally" },
     min_range = 10,
-    min_duration = { handler = "w16b_sp_stat_xedra_evolved_ff418fdc27aa", fallback = 0 },
-    max_duration = { handler = "w16b_sp_stat_xedra_evolved_91d4b94b23f0", fallback = 0 },
-    base_energy_cost = { handler = "w16b_sp_stat_xedra_evolved_b41d4d3f258a", fallback = 0 },
+    min_duration = { handler = "spell_stat_changeling_spring_healing_increase_while_outside_spell_min", fallback = 0 },
+    max_duration = { handler = "spell_stat_changeling_spring_healing_increase_while_outside_spell_max", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_changeling_spring_healing_increase_while_outside_spell_base", fallback = 0 },
     difficulty = 8,
     max_level = 1,
-    base_casting_time = { handler = "w16b_sp_stat_xedra_evolved_f73c49274101", fallback = 0 },
-    caster_when = "w16b_sp_cast_xedra_evolved_61884cf7c9cc",
-    impact_handler = "w16b_sp_imp_xedra_evolved_c863341ba44b",
+    base_casting_time = { handler = "spell_stat_changeling_spring_healing_increase_while_outside_spell_base_2", fallback = 0 },
+    caster_when = "spell_cast_arvore_turn_into_tree",
+    impact_handler = "spell_impact_changeling_spring_healing_increase_while_outside_spell",
 }

@@ -99,5 +99,5 @@ ccb.content.define_spell {
     valid_targets = { "self" },
     difficulty = 6,
     max_level = 35,
-    impact_handler = "w16b_sp_imp_magiclysm_9c91c0357a44",
+    impact_handler = "spell_impact_soul_afterburner",
 }

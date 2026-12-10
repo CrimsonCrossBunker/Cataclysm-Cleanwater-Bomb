@@ -540,11 +540,11 @@ ccb.content.define_spell {
     final_energy_cost = 200,
     energy_increment = -25,
     difficulty = 7,
-    max_level = { handler = "w16b_sp_stat_xedra_evolved_63ac7f8bec1d", fallback = 0 },
-    base_casting_time = { handler = "w16b_sp_stat_xedra_evolved_db1edec8aa9f", fallback = 0 },
-    final_casting_time = { handler = "w16b_sp_stat_xedra_evolved_edb67a89a2fe", fallback = 0 },
-    casting_time_increment = { handler = "w16b_sp_stat_xedra_evolved_c845b320cdb2", fallback = 0 },
-    impact_handler = "w16b_sp_imp_xedra_evolved_f65fe7c1d65d",
+    max_level = { handler = "spell_stat_shared_max_level_3", fallback = 0 },
+    base_casting_time = { handler = "spell_stat_summon_winch_base_casting_time", fallback = 0 },
+    final_casting_time = { handler = "spell_stat_summon_winch_final_casting_time", fallback = 0 },
+    casting_time_increment = { handler = "spell_stat_summon_winch_casting_time_increment", fallback = 0 },
+    impact_handler = "spell_impact_summon_winch_winch_initial",
     extra_spells = {
         { spell = "summon_winch_item" },
     },
@@ -565,9 +565,9 @@ ccb.content.define_spell {
     max_damage = 1,
     base_energy_cost = 0,
     difficulty = 5,
-    base_casting_time = { handler = "w16b_sp_stat_xedra_evolved_dc6a6913b0e5", fallback = 0 },
-    final_casting_time = { handler = "w16b_sp_stat_xedra_evolved_dc6a6913b0e5", fallback = 0 },
-    impact_handler = "w16b_sp_imp_xedra_evolved_c20a547d0a0a",
+    base_casting_time = { handler = "spell_stat_shared_base_casting_time", fallback = 0 },
+    final_casting_time = { handler = "spell_stat_shared_base_casting_time", fallback = 0 },
+    impact_handler = "spell_impact_dreamer_artifact_dreamer_artifact_spawn",
 }
 
 ccb.content.define_spell {
@@ -581,13 +581,13 @@ ccb.content.define_spell {
     teachable = false,
     flags = { "NO_LEGS", "NO_HANDS", "SILENT", "NO_EXPLOSION_SFX", "NO_FAIL" },
     valid_targets = { "self" },
-    min_duration = { handler = "w16b_sp_stat_xedra_evolved_47b09dfdbe12", fallback = 0 },
-    max_duration = { handler = "w16b_sp_stat_xedra_evolved_47b09dfdbe12", fallback = 0 },
-    base_energy_cost = { handler = "w16b_sp_stat_xedra_evolved_949fdf04defa", fallback = 0 },
+    min_duration = { handler = "spell_stat_xedra_dreamer_generate_accelerated_time_min_duration", fallback = 0 },
+    max_duration = { handler = "spell_stat_xedra_dreamer_generate_accelerated_time_min_duration", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_xedra_dreamer_generate_accelerated_time_base_energy_cost", fallback = 0 },
     difficulty = 8,
-    max_level = { handler = "w16b_sp_stat_xedra_evolved_63ac7f8bec1d", fallback = 0 },
-    base_casting_time = { handler = "w16b_sp_stat_xedra_evolved_338c55aefa4d", fallback = 0 },
-    impact_handler = "w16b_sp_imp_xedra_evolved_1a6d2734256b",
+    max_level = { handler = "spell_stat_shared_max_level_3", fallback = 0 },
+    base_casting_time = { handler = "spell_stat_xedra_dreamer_generate_accelerated_time_base_casting_time", fallback = 0 },
+    impact_handler = "spell_impact_xedra_dreamer_generate_accelerated_time_generate",
 }
 
 ccb.content.define_spell {
@@ -601,13 +601,13 @@ ccb.content.define_spell {
     teachable = false,
     flags = { "NO_LEGS", "NO_HANDS", "SILENT", "NO_EXPLOSION_SFX", "NO_FAIL" },
     valid_targets = { "self" },
-    min_duration = { handler = "w16b_sp_stat_xedra_evolved_75a4d6b6bfb6", fallback = 0 },
-    max_duration = { handler = "w16b_sp_stat_xedra_evolved_75a4d6b6bfb6", fallback = 0 },
-    base_energy_cost = { handler = "w16b_sp_stat_xedra_evolved_a8ec936a91aa", fallback = 0 },
+    min_duration = { handler = "spell_stat_ethereal_wings_min_duration", fallback = 0 },
+    max_duration = { handler = "spell_stat_ethereal_wings_min_duration", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_ethereal_wings_base_energy_cost", fallback = 0 },
     difficulty = 9,
-    max_level = { handler = "w16b_sp_stat_xedra_evolved_63ac7f8bec1d", fallback = 0 },
-    base_casting_time = { handler = "w16b_sp_stat_xedra_evolved_8742cfd70114", fallback = 0 },
-    impact_handler = "w16b_sp_imp_xedra_evolved_277341fa0773",
+    max_level = { handler = "spell_stat_shared_max_level_3", fallback = 0 },
+    base_casting_time = { handler = "spell_stat_ethereal_wings_base_casting_time", fallback = 0 },
+    impact_handler = "spell_impact_ethereal_wings_ethereal_wings_initiate",
 }
 
 ccb.content.define_spell {
@@ -621,13 +621,13 @@ ccb.content.define_spell {
     teachable = false,
     flags = { "NO_LEGS", "NO_HANDS", "SILENT", "NO_EXPLOSION_SFX", "NO_FAIL" },
     valid_targets = { "self" },
-    min_duration = { handler = "w16b_sp_stat_xedra_evolved_3f39089efb7c", fallback = 0 },
-    max_duration = { handler = "w16b_sp_stat_xedra_evolved_3f39089efb7c", fallback = 0 },
-    base_energy_cost = { handler = "w16b_sp_stat_xedra_evolved_d18c87f20d57", fallback = 0 },
+    min_duration = { handler = "spell_stat_karma_arms_min_duration", fallback = 0 },
+    max_duration = { handler = "spell_stat_karma_arms_min_duration", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_karma_arms_base_energy_cost", fallback = 0 },
     difficulty = 10,
-    max_level = { handler = "w16b_sp_stat_xedra_evolved_63ac7f8bec1d", fallback = 0 },
-    base_casting_time = { handler = "w16b_sp_stat_xedra_evolved_7494f5362448", fallback = 0 },
-    impact_handler = "w16b_sp_imp_xedra_evolved_d01a9d43a987",
+    max_level = { handler = "spell_stat_shared_max_level_3", fallback = 0 },
+    base_casting_time = { handler = "spell_stat_karma_arms_base_casting_time", fallback = 0 },
+    impact_handler = "spell_impact_karma_arms_karma_arms_initiate",
 }
 
 ccb.content.define_spell {
@@ -641,13 +641,13 @@ ccb.content.define_spell {
     teachable = false,
     flags = { "NO_LEGS", "NO_HANDS", "SILENT", "NO_EXPLOSION_SFX", "NO_FAIL" },
     valid_targets = { "self" },
-    min_duration = { handler = "w16b_sp_stat_xedra_evolved_cf8e1add2fe5", fallback = 0 },
-    max_duration = { handler = "w16b_sp_stat_xedra_evolved_cf8e1add2fe5", fallback = 0 },
-    base_energy_cost = { handler = "w16b_sp_stat_xedra_evolved_fde4a4534b55", fallback = 0 },
+    min_duration = { handler = "spell_stat_stalker_eyes_min_duration", fallback = 0 },
+    max_duration = { handler = "spell_stat_stalker_eyes_min_duration", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_stalker_eyes_base_energy_cost", fallback = 0 },
     difficulty = 7,
-    max_level = { handler = "w16b_sp_stat_xedra_evolved_63ac7f8bec1d", fallback = 0 },
-    base_casting_time = { handler = "w16b_sp_stat_xedra_evolved_33195e94449a", fallback = 0 },
-    impact_handler = "w16b_sp_imp_xedra_evolved_02ce45dd9538",
+    max_level = { handler = "spell_stat_shared_max_level_3", fallback = 0 },
+    base_casting_time = { handler = "spell_stat_stalker_eyes_base_casting_time", fallback = 0 },
+    impact_handler = "spell_impact_stalker_eyes_stalker_eyes_initiate",
 }
 
 ccb.content.define_spell {
@@ -661,13 +661,13 @@ ccb.content.define_spell {
     teachable = false,
     flags = { "NO_LEGS", "NO_HANDS", "SILENT", "NO_EXPLOSION_SFX", "NO_FAIL" },
     valid_targets = { "self" },
-    min_duration = { handler = "w16b_sp_stat_xedra_evolved_f9083e908b78", fallback = 0 },
-    max_duration = { handler = "w16b_sp_stat_xedra_evolved_f9083e908b78", fallback = 0 },
-    base_energy_cost = { handler = "w16b_sp_stat_xedra_evolved_94ba0523954a", fallback = 0 },
+    min_duration = { handler = "spell_stat_devil_tail_min_duration", fallback = 0 },
+    max_duration = { handler = "spell_stat_devil_tail_min_duration", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_devil_tail_base_energy_cost", fallback = 0 },
     difficulty = 8,
-    max_level = { handler = "w16b_sp_stat_xedra_evolved_63ac7f8bec1d", fallback = 0 },
-    base_casting_time = { handler = "w16b_sp_stat_xedra_evolved_494d42ee9771", fallback = 0 },
-    impact_handler = "w16b_sp_imp_xedra_evolved_6c0ec6852b00",
+    max_level = { handler = "spell_stat_shared_max_level_3", fallback = 0 },
+    base_casting_time = { handler = "spell_stat_devil_tail_base_casting_time", fallback = 0 },
+    impact_handler = "spell_impact_devil_tail_devil_tail_initiate",
 }
 
 ccb.content.define_spell {
@@ -681,13 +681,13 @@ ccb.content.define_spell {
     teachable = false,
     flags = { "SOMATIC", "VERBAL", "SILENT", "NO_EXPLOSION_SFX" },
     valid_targets = { "self" },
-    min_duration = { handler = "w16b_sp_stat_xedra_evolved_3fa5231eb7b3", fallback = 0 },
-    max_duration = { handler = "w16b_sp_stat_xedra_evolved_3fa5231eb7b3", fallback = 0 },
-    base_energy_cost = { handler = "w16b_sp_stat_xedra_evolved_25a3d4e9492c", fallback = 0 },
+    min_duration = { handler = "spell_stat_dreamer_lucid_dreams_min_duration", fallback = 0 },
+    max_duration = { handler = "spell_stat_dreamer_lucid_dreams_min_duration", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_dreamer_lucid_dreams_base_energy_cost", fallback = 0 },
     difficulty = 7,
-    max_level = { handler = "w16b_sp_stat_xedra_evolved_63ac7f8bec1d", fallback = 0 },
-    base_casting_time = { handler = "w16b_sp_stat_xedra_evolved_6ce1af477f13", fallback = 0 },
-    impact_handler = "w16b_sp_imp_xedra_evolved_97bfeb5b2c7b",
+    max_level = { handler = "spell_stat_shared_max_level_3", fallback = 0 },
+    base_casting_time = { handler = "spell_stat_dreamer_lucid_dreams_base_casting_time", fallback = 0 },
+    impact_handler = "spell_impact_dreamer_lucid_dreams_lucid_dream_switch",
 }
 
 ccb.content.define_spell {
@@ -702,5 +702,5 @@ ccb.content.define_spell {
     min_aoe = 120,
     max_aoe = 120,
     base_casting_time = 150,
-    impact_handler = "w16b_sp_imp_xedra_evolved_c1894855dd5c",
+    impact_handler = "spell_impact_return_critters_return_summons",
 }

@@ -189,11 +189,11 @@ ccb.content.define_spell {
     valid_targets = { "self" },
     base_energy_cost = 450,
     difficulty = 8,
-    max_level = { handler = "w16b_sp_stat_xedra_evolved_8406c50b311a", fallback = 0 },
+    max_level = { handler = "spell_stat_shared_max_level_4", fallback = 0 },
     base_casting_time = 180000,
     final_casting_time = 100,
     casting_time_increment = -6000,
-    impact_handler = "w16b_sp_imp_xedra_evolved_026d7c7a2744",
+    impact_handler = "spell_impact_sylph_cultivate_goblin_fruit_sylph_goblin_fruit",
 }
 
 ccb.content.define_spell {
@@ -407,11 +407,11 @@ ccb.content.define_spell {
     final_energy_cost = 750,
     energy_increment = -15,
     difficulty = 9,
-    max_level = { handler = "w16b_sp_stat_xedra_evolved_50b7e7fe4803", fallback = 0 },
+    max_level = { handler = "spell_stat_shared_max_level_2", fallback = 0 },
     base_casting_time = 200,
     final_casting_time = 100,
     casting_time_increment = -4,
-    impact_handler = "w16b_sp_imp_xedra_evolved_6ce2ef985809",
+    impact_handler = "spell_impact_sylph_massive_lightning_bolt_spell",
 }
 
 ccb.content.define_spell {
@@ -427,9 +427,9 @@ ccb.content.define_spell {
     valid_targets = { "self" },
     base_energy_cost = 1500,
     difficulty = 9,
-    max_level = { handler = "w16b_sp_stat_xedra_evolved_8406c50b311a", fallback = 0 },
+    max_level = { handler = "spell_stat_shared_max_level_4", fallback = 0 },
     base_casting_time = 30000,
-    impact_handler = "w16b_sp_imp_xedra_evolved_45deaae9926a",
+    impact_handler = "spell_impact_sylph_wind_translocation_spell_sylph_wind_translocate_check",
 }
 
 ccb.content.define_spell {
@@ -446,8 +446,8 @@ ccb.content.define_spell {
     base_energy_cost = 0,
     difficulty = 1,
     max_level = 1,
-    base_casting_time = { handler = "w16b_sp_stat_xedra_evolved_3198fc092480", fallback = 0 },
-    impact_handler = "w16b_sp_imp_xedra_evolved_dfab5e0e02fd",
+    base_casting_time = { handler = "spell_stat_sylph_wind_translocation_attune_base_casting_time", fallback = 0 },
+    impact_handler = "spell_impact_sylph_wind_translocation_attune_sylph_wind_attunement_check",
 }
 
 -- NO_I18N
@@ -701,9 +701,9 @@ ccb.content.define_spell {
     final_energy_cost = 150,
     energy_increment = -10,
     difficulty = 7,
-    max_level = { handler = "w16b_sp_stat_xedra_evolved_893d5f083442", fallback = 0 },
+    max_level = { handler = "spell_stat_shared_max_level_5", fallback = 0 },
     base_casting_time = 6000,
     final_casting_time = 1500,
     casting_time_increment = -100,
-    impact_handler = "w16b_sp_imp_xedra_evolved_347014a9f1de",
+    impact_handler = "spell_impact_sylph_reveal_overmap_spell",
 }

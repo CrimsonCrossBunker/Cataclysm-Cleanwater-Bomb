@@ -14,7 +14,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("Can you give me directions?"),
             next_topic = "TALK_Directions_exodii_false",
             when = predicates.any_equal({ "alternate", { scope = "interlocutor", key = "exodii_mission_wh_correct" } }),
-            actions = { actions.handler("dlg_a_dda_399f0cdb5f50") },
+            actions = { actions.handler("dlg_act_shared_exodii_mission_wh_chance") },
         },
     },
 }
@@ -27,7 +27,7 @@ ccb.content.define_dialogue_topic {
             joined = {
                 ccb.content.text("&You listen to the directions, and jot them down in your map"),
                 {
-                when = predicates.handler("dlg_p_dda_e9d71f52da0b"),
+                when = predicates.handler("dlg_cond_shared_joined"),
                 yes = ccb.content.text(".  Liam looks over your shoulder, and nods.  \"I've got a good feeling about this one.\""),
                 no = ccb.content.text("."),
             },
@@ -55,13 +55,13 @@ ccb.content.define_dialogue_topic {
             joined = {
                 ccb.content.text("&You listen to the directions, and jot them down in your map"),
                 {
-                when = predicates.handler("dlg_p_dda_bac2d697a2af"),
+                when = predicates.handler("dlg_cond_directions_exodii_false_joined"),
                 yes = ccb.content.text(".  The Merc looks at the map with an eyeroll.  \"This ain't it, chief.\""),
                 no = {
-                    when = predicates.handler("dlg_p_dda_f796115021ee"),
+                    when = predicates.handler("dlg_cond_directions_exodii_false_no_2"),
                     yes = ccb.content.text(".  Yusuke studies the drawing for a moment, then raises an eyebrow.  \"I've been out that way scavenging before, and I don't remember seeing anything like the warehouse we're looking for.\""),
                     no = {
-                        when = predicates.handler("dlg_p_dda_6a9f959762b2"),
+                        when = predicates.handler("dlg_cond_directions_exodii_false_no"),
                         yes = ccb.content.text(".  Chris watches over your shoulder, frowning slightly.  \"I think I know that area, and I'm not quite sure that's what we're looking for.\""),
                         no = ccb.content.text("."),
                     },
@@ -73,7 +73,7 @@ ccb.content.define_dialogue_topic {
         },
     },
     on_enter = {
-        { actions = { actions.handler("dlg_a_dda_7e3dd5075416") } },
+        { actions = { actions.handler("dlg_act_directions_exodii_false_on_enter_mission_mission_exodii_wh_bad") } },
     },
     replies = {
         {

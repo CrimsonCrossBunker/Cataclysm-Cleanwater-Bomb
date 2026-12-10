@@ -78,11 +78,11 @@ ccb.content.define_spell {
     final_energy_cost = 1250,
     energy_increment = -65,
     difficulty = 2,
-    max_level = { handler = "w16b_sp_stat_mindovermatter_f3b23418fec0", fallback = 0 },
+    max_level = { handler = "spell_stat_teleport_max_level", fallback = 0 },
     base_casting_time = 65,
     final_casting_time = 15,
     casting_time_increment = -3,
-    impact_handler = "w16b_sp_imp_mindovermatter_0169e4f2dffd",
+    impact_handler = "spell_impact_teleport_phase_teleport_phase_initiate",
 }
 
 ccb.content.define_spell {
@@ -123,17 +123,17 @@ ccb.content.define_spell {
     teachable = false,
     flags = { "PSIONIC", "SILENT", "NO_HANDS", "NO_LEGS", "TARGET_TELEPORT", "IGNORE_WALLS" },
     valid_targets = { "self" },
-    min_range = { handler = "w16b_sp_stat_mindovermatter_9b9b147c860b", fallback = 0 },
+    min_range = { handler = "spell_stat_teleport_item_apport_min_range", fallback = 0 },
     max_range = 80,
     base_energy_cost = 2500,
     final_energy_cost = 1250,
     energy_increment = -65,
     difficulty = 3,
-    max_level = { handler = "w16b_sp_stat_mindovermatter_f3b23418fec0", fallback = 0 },
+    max_level = { handler = "spell_stat_teleport_max_level", fallback = 0 },
     base_casting_time = 150,
     final_casting_time = 75,
     casting_time_increment = -7.5,
-    impact_handler = "w16b_sp_imp_mindovermatter_96f33f39096e",
+    impact_handler = "spell_impact_teleport_item_apport",
 }
 
 ccb.content.define_spell {
@@ -148,13 +148,13 @@ ccb.content.define_spell {
     teachable = false,
     flags = { "PSIONIC", "SILENT", "NO_HANDS", "NO_LEGS", "RANDOM_DURATION", "NO_EXPLOSION_SFX" },
     valid_targets = { "self" },
-    min_duration = { handler = "w16b_sp_stat_mindovermatter_155cc45bb371", fallback = 0 },
-    max_duration = { handler = "w16b_sp_stat_mindovermatter_5d356efe7689", fallback = 0 },
-    base_energy_cost = { handler = "w16b_sp_stat_mindovermatter_4351ddf61154", fallback = 0 },
+    min_duration = { handler = "spell_stat_teleport_stride_min_duration", fallback = 0 },
+    max_duration = { handler = "spell_stat_teleport_stride_max_duration", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_teleport_stride_base_energy_cost_effect_teleport_stride", fallback = 0 },
     difficulty = 3,
-    max_level = { handler = "w16b_sp_stat_mindovermatter_f3b23418fec0", fallback = 0 },
-    base_casting_time = { handler = "w16b_sp_stat_mindovermatter_e86b15c0f5c0", fallback = 0 },
-    impact_handler = "w16b_sp_imp_mindovermatter_08c79fd8c42a",
+    max_level = { handler = "spell_stat_teleport_max_level", fallback = 0 },
+    base_casting_time = { handler = "spell_stat_teleport_stride_base_casting_time_effect_teleport_stride", fallback = 0 },
+    impact_handler = "spell_impact_teleport_stride_teleport_stride_initiate",
 }
 
 -- NO_I18N
@@ -376,11 +376,11 @@ ccb.content.define_spell {
     final_energy_cost = 1750,
     energy_increment = -65,
     difficulty = 4,
-    max_level = { handler = "w16b_sp_stat_mindovermatter_f3b23418fec0", fallback = 0 },
+    max_level = { handler = "spell_stat_teleport_max_level", fallback = 0 },
     base_casting_time = 95,
     final_casting_time = 25,
     casting_time_increment = -4,
-    impact_handler = "w16b_sp_imp_mindovermatter_c688e5792376",
+    impact_handler = "spell_impact_teleport_teleport_displacement_check",
 }
 
 ccb.content.define_spell {
@@ -394,13 +394,13 @@ ccb.content.define_spell {
     teachable = false,
     flags = { "PSIONIC", "SILENT", "NO_HANDS", "NO_LEGS", "RANDOM_DURATION", "NO_EXPLOSION_SFX" },
     valid_targets = { "self" },
-    min_duration = { handler = "w16b_sp_stat_mindovermatter_77a117a85919", fallback = 0 },
-    max_duration = { handler = "w16b_sp_stat_mindovermatter_9de8067b1aff", fallback = 0 },
-    base_energy_cost = { handler = "w16b_sp_stat_mindovermatter_457d62e42aae", fallback = 0 },
+    min_duration = { handler = "spell_stat_teleport_reactive_displacement_min_duration", fallback = 0 },
+    max_duration = { handler = "spell_stat_teleport_reactive_displacement_max_duration", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_teleport_reactive_displacement_base_energy_cost_effect", fallback = 0 },
     difficulty = 5,
-    max_level = { handler = "w16b_sp_stat_mindovermatter_f3b23418fec0", fallback = 0 },
-    base_casting_time = { handler = "w16b_sp_stat_mindovermatter_83e99fcbfdc1", fallback = 0 },
-    impact_handler = "w16b_sp_imp_mindovermatter_3fb483008824",
+    max_level = { handler = "spell_stat_teleport_max_level", fallback = 0 },
+    base_casting_time = { handler = "spell_stat_teleport_reactive_displacement_base_casting_time_effect", fallback = 0 },
+    impact_handler = "spell_impact_teleport_reactive_displacement_teleport_reactive",
 }
 
 ccb.content.define_spell {
@@ -420,7 +420,7 @@ ccb.content.define_spell {
     min_range = 1,
     difficulty = 0,
     max_level = 0,
-    impact_handler = "w16b_sp_imp_mindovermatter_c688e5792376",
+    impact_handler = "spell_impact_teleport_teleport_displacement_check",
 }
 
 ccb.content.define_spell {
@@ -440,11 +440,11 @@ ccb.content.define_spell {
     final_energy_cost = 3000,
     energy_increment = -75,
     difficulty = 5,
-    max_level = { handler = "w16b_sp_stat_mindovermatter_f3b23418fec0", fallback = 0 },
+    max_level = { handler = "spell_stat_teleport_max_level", fallback = 0 },
     base_casting_time = 80,
     final_casting_time = 45,
     casting_time_increment = -2,
-    impact_handler = "w16b_sp_imp_mindovermatter_607e87675641",
+    impact_handler = "spell_impact_teleport_collapse_teleport_spacial_vortex",
 }
 
 ccb.content.define_spell {
@@ -484,11 +484,11 @@ ccb.content.define_spell {
     final_energy_cost = 3500,
     energy_increment = -100,
     difficulty = 5,
-    max_level = { handler = "w16b_sp_stat_mindovermatter_f3b23418fec0", fallback = 0 },
+    max_level = { handler = "spell_stat_teleport_max_level", fallback = 0 },
     base_casting_time = 200,
     final_casting_time = 75,
     casting_time_increment = -5.5,
-    impact_handler = "w16b_sp_imp_mindovermatter_60e3d8a8a8ad",
+    impact_handler = "spell_impact_teleport_relocation_teleport_relocation_pre_check",
 }
 
 ccb.content.define_spell {
@@ -503,13 +503,13 @@ ccb.content.define_spell {
     teachable = false,
     flags = { "PSIONIC", "SILENT", "NO_HANDS", "NO_LEGS", "RANDOM_DURATION", "NO_EXPLOSION_SFX" },
     valid_targets = { "self" },
-    min_duration = { handler = "w16b_sp_stat_mindovermatter_1855d37960f0", fallback = 0 },
-    max_duration = { handler = "w16b_sp_stat_mindovermatter_60725900569c", fallback = 0 },
-    base_energy_cost = { handler = "w16b_sp_stat_mindovermatter_110ef53a8b2d", fallback = 0 },
+    min_duration = { handler = "spell_stat_teleport_warped_strikes_min_duration", fallback = 0 },
+    max_duration = { handler = "spell_stat_teleport_warped_strikes_max_duration", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_teleport_warped_strikes_base_energy_cost_effect_teleport", fallback = 0 },
     difficulty = 5,
-    max_level = { handler = "w16b_sp_stat_mindovermatter_f3b23418fec0", fallback = 0 },
-    base_casting_time = { handler = "w16b_sp_stat_mindovermatter_f44562a50b69", fallback = 0 },
-    impact_handler = "w16b_sp_imp_mindovermatter_ed6feff5493a",
+    max_level = { handler = "spell_stat_teleport_max_level", fallback = 0 },
+    base_casting_time = { handler = "spell_stat_teleport_warped_strikes_base_casting_time_effect_teleport", fallback = 0 },
+    impact_handler = "spell_impact_teleport_warped_strikes_teleport_warped_strikes_initiate",
 }
 
 ccb.content.define_spell {
@@ -523,13 +523,13 @@ ccb.content.define_spell {
     teachable = false,
     flags = { "PSIONIC", "SILENT", "NO_HANDS", "NO_LEGS", "RANDOM_DURATION", "NO_EXPLOSION_SFX" },
     valid_targets = { "self" },
-    min_duration = { handler = "w16b_sp_stat_mindovermatter_7625bd30cd83", fallback = 0 },
-    max_duration = { handler = "w16b_sp_stat_mindovermatter_739cdbeea619", fallback = 0 },
-    base_energy_cost = { handler = "w16b_sp_stat_mindovermatter_8ce8b980bebe", fallback = 0 },
+    min_duration = { handler = "spell_stat_teleport_ephemeral_walk_min_duration", fallback = 0 },
+    max_duration = { handler = "spell_stat_teleport_ephemeral_walk_max_duration", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_teleport_ephemeral_walk_base_energy_cost_effect_teleport", fallback = 0 },
     difficulty = 6,
-    max_level = { handler = "w16b_sp_stat_mindovermatter_f3b23418fec0", fallback = 0 },
-    base_casting_time = { handler = "w16b_sp_stat_mindovermatter_54e814238579", fallback = 0 },
-    impact_handler = "w16b_sp_imp_mindovermatter_a14c32243e74",
+    max_level = { handler = "spell_stat_teleport_max_level", fallback = 0 },
+    base_casting_time = { handler = "spell_stat_teleport_ephemeral_walk_base_casting_time_effect_teleport", fallback = 0 },
+    impact_handler = "spell_impact_teleport_ephemeral_walk_teleport_ephemeral_walk_initiate",
 }
 
 ccb.content.define_spell {
@@ -548,11 +548,11 @@ ccb.content.define_spell {
     final_energy_cost = 2750,
     energy_increment = -105,
     difficulty = 6,
-    max_level = { handler = "w16b_sp_stat_mindovermatter_f3b23418fec0", fallback = 0 },
+    max_level = { handler = "spell_stat_teleport_max_level", fallback = 0 },
     base_casting_time = 75,
     final_casting_time = 30,
     casting_time_increment = -3,
-    impact_handler = "w16b_sp_imp_mindovermatter_d1e15fd59cf3",
+    impact_handler = "spell_impact_teleport_farstep_teleport_farstep_initiate",
 }
 
 -- NO_I18N
@@ -605,19 +605,19 @@ ccb.content.define_spell {
     flags = { "PSIONIC", "SILENT", "RANDOM_DAMAGE", "NO_HANDS", "NO_LEGS", "NO_EXPLOSION_SFX" },
     valid_targets = { "hostile" },
     ignored_species = { "PSI_NULL" },
-    min_damage = { handler = "w16b_sp_stat_mindovermatter_38df043f8722", fallback = 0 },
-    max_damage = { handler = "w16b_sp_stat_mindovermatter_36b023a2f4b4", fallback = 0 },
-    min_range = { handler = "w16b_sp_stat_mindovermatter_a8d9b702c111", fallback = 0 },
+    min_damage = { handler = "spell_stat_teleport_banish_min_damage", fallback = 0 },
+    max_damage = { handler = "spell_stat_teleport_banish_max_damage", fallback = 0 },
+    min_range = { handler = "spell_stat_teleport_banish_min_range", fallback = 0 },
     max_range = 80,
     base_energy_cost = 7500,
     final_energy_cost = 4600,
     energy_increment = -170,
     difficulty = 7,
-    max_level = { handler = "w16b_sp_stat_mindovermatter_f3b23418fec0", fallback = 0 },
+    max_level = { handler = "spell_stat_teleport_max_level", fallback = 0 },
     base_casting_time = 150,
     final_casting_time = 75,
     casting_time_increment = -5.5,
-    impact_handler = "w16b_sp_imp_mindovermatter_ab5ffe2ed92c",
+    impact_handler = "spell_impact_teleport_banish_teleporter_oubliette_handling",
 }
 
 ccb.content.define_spell {
@@ -631,13 +631,13 @@ ccb.content.define_spell {
     teachable = false,
     flags = { "PSIONIC", "SILENT", "NO_HANDS", "NO_LEGS", "RANDOM_DURATION", "NO_EXPLOSION_SFX" },
     valid_targets = { "self" },
-    min_duration = { handler = "w16b_sp_stat_mindovermatter_eb4d095d3f53", fallback = 0 },
-    max_duration = { handler = "w16b_sp_stat_mindovermatter_040340c23e2f", fallback = 0 },
-    base_energy_cost = { handler = "w16b_sp_stat_mindovermatter_57a4bc21e3de", fallback = 0 },
+    min_duration = { handler = "spell_stat_teleport_loci_establishment_min_duration", fallback = 0 },
+    max_duration = { handler = "spell_stat_teleport_loci_establishment_max_duration", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_teleport_loci_establishment_base_energy_cost_effect_teleport", fallback = 0 },
     difficulty = 6,
-    max_level = { handler = "w16b_sp_stat_mindovermatter_f3b23418fec0", fallback = 0 },
-    base_casting_time = { handler = "w16b_sp_stat_mindovermatter_64eb76783350", fallback = 0 },
-    impact_handler = "w16b_sp_imp_mindovermatter_358ffa4b97de",
+    max_level = { handler = "spell_stat_teleport_max_level", fallback = 0 },
+    base_casting_time = { handler = "spell_stat_teleport_loci_establishment_base_casting_time_effect", fallback = 0 },
+    impact_handler = "spell_impact_teleport_loci_establishment_teleport_loci_establishment",
 }
 
 ccb.content.define_spell {
@@ -656,11 +656,11 @@ ccb.content.define_spell {
     final_energy_cost = 3000,
     energy_increment = -200,
     difficulty = 6,
-    max_level = { handler = "w16b_sp_stat_mindovermatter_f3b23418fec0", fallback = 0 },
+    max_level = { handler = "spell_stat_teleport_max_level", fallback = 0 },
     base_casting_time = 200,
     final_casting_time = 75,
     casting_time_increment = -5.5,
-    impact_handler = "w16b_sp_imp_mindovermatter_f1135ec41490",
+    impact_handler = "spell_impact_teleport_loci_technique",
 }
 
 ccb.content.define_spell {
@@ -679,11 +679,11 @@ ccb.content.define_spell {
     final_energy_cost = 6000,
     energy_increment = -200,
     difficulty = 8,
-    max_level = { handler = "w16b_sp_stat_mindovermatter_f3b23418fec0", fallback = 0 },
+    max_level = { handler = "spell_stat_teleport_max_level", fallback = 0 },
     base_casting_time = 200,
     final_casting_time = 75,
     casting_time_increment = -5.5,
-    impact_handler = "w16b_sp_imp_mindovermatter_c07c4d314a7c",
+    impact_handler = "spell_impact_teleport_gateway_teleport_gateway_selector",
 }
 
 ccb.content.define_spell {
@@ -702,11 +702,11 @@ ccb.content.define_spell {
     final_energy_cost = 8000,
     energy_increment = -200,
     difficulty = 9,
-    max_level = { handler = "w16b_sp_stat_mindovermatter_f3b23418fec0", fallback = 0 },
+    max_level = { handler = "spell_stat_teleport_max_level", fallback = 0 },
     base_casting_time = 200,
     final_casting_time = 75,
     casting_time_increment = -5.5,
-    impact_handler = "w16b_sp_imp_mindovermatter_c54fc2c0a464",
+    impact_handler = "spell_impact_teleport_dilated_gateway_teleport_dilated_gateway_selector",
 }
 
 ccb.content.define_spell {
@@ -724,7 +724,7 @@ ccb.content.define_spell {
     min_aoe = 1,
     difficulty = 0,
     max_level = 0,
-    impact_handler = "w16b_sp_imp_mindovermatter_1f4c0b62bff6",
+    impact_handler = "spell_impact_teleport_dilated_gateway_teleport_teleport_external",
 }
 
 ccb.content.define_spell {
@@ -741,7 +741,7 @@ ccb.content.define_spell {
     energy_source = "NONE",
     difficulty = 0,
     max_level = 0,
-    impact_handler = "w16b_sp_imp_mindovermatter_1f4c0b62bff6",
+    impact_handler = "spell_impact_teleport_dilated_gateway_teleport_teleport_external",
 }
 
 ccb.content.define_spell {
@@ -758,17 +758,17 @@ ccb.content.define_spell {
     valid_targets = { "self", "hostile" },
     ignored_species = { "PSI_NULL" },
     min_damage = 1,
-    min_range = { handler = "w16b_sp_stat_mindovermatter_049c6031f222", fallback = 0 },
+    min_range = { handler = "spell_stat_teleport_summon_min_range", fallback = 0 },
     max_range = 80,
     base_energy_cost = 9000,
     final_energy_cost = 4500,
     energy_increment = -250,
     difficulty = 9,
-    max_level = { handler = "w16b_sp_stat_mindovermatter_f3b23418fec0", fallback = 0 },
+    max_level = { handler = "spell_stat_teleport_max_level", fallback = 0 },
     base_casting_time = 250,
     final_casting_time = 125,
     casting_time_increment = -6.5,
-    impact_handler = "w16b_sp_imp_mindovermatter_aea82c11ed05",
+    impact_handler = "spell_impact_teleport_teleport_summon",
 }
 
 ccb.content.define_spell {
@@ -783,13 +783,13 @@ ccb.content.define_spell {
     teachable = false,
     flags = { "PSIONIC", "SILENT", "NO_HANDS", "NO_LEGS", "RANDOM_DURATION", "NO_EXPLOSION_SFX" },
     valid_targets = { "self" },
-    min_duration = { handler = "w16b_sp_stat_mindovermatter_680692598543", fallback = 0 },
-    max_duration = { handler = "w16b_sp_stat_mindovermatter_4d91b97ca02b", fallback = 0 },
-    base_energy_cost = { handler = "w16b_sp_stat_mindovermatter_a35254f5f018", fallback = 0 },
+    min_duration = { handler = "spell_stat_teleport_warper_combat_min_duration", fallback = 0 },
+    max_duration = { handler = "spell_stat_teleport_warper_combat_max_duration", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_teleport_warper_combat_base_energy_cost_effect_teleport", fallback = 0 },
     difficulty = 9,
-    max_level = { handler = "w16b_sp_stat_mindovermatter_f3b23418fec0", fallback = 0 },
-    base_casting_time = { handler = "w16b_sp_stat_mindovermatter_959b2207e78a", fallback = 0 },
-    impact_handler = "w16b_sp_imp_mindovermatter_3c70fcc6710b",
+    max_level = { handler = "spell_stat_teleport_max_level", fallback = 0 },
+    base_casting_time = { handler = "spell_stat_teleport_warper_combat_base_casting_time_effect_teleport", fallback = 0 },
+    impact_handler = "spell_impact_teleport_warper_combat_teleport_warper_combat_initiate",
 }
 
 ccb.content.define_spell {
@@ -808,11 +808,11 @@ ccb.content.define_spell {
     final_energy_cost = 5000,
     energy_increment = -250,
     difficulty = 10,
-    max_level = { handler = "w16b_sp_stat_mindovermatter_f3b23418fec0", fallback = 0 },
+    max_level = { handler = "spell_stat_teleport_max_level", fallback = 0 },
     base_casting_time = 250,
     final_casting_time = 100,
     casting_time_increment = -10,
-    impact_handler = "w16b_sp_imp_mindovermatter_1a6a1143400e",
+    impact_handler = "spell_impact_teleport_reality_tear_reality_tear_checker",
 }
 
 ccb.content.define_spell {
@@ -861,9 +861,9 @@ ccb.content.define_spell {
     final_energy_cost = 350,
     energy_increment = -55,
     difficulty = 1,
-    max_level = { handler = "w16b_sp_stat_mindovermatter_f3b23418fec0", fallback = 0 },
+    max_level = { handler = "spell_stat_teleport_max_level", fallback = 0 },
     base_casting_time = 50,
     final_casting_time = 5,
     casting_time_increment = -3.5,
-    impact_handler = "w16b_sp_imp_mindovermatter_439c8b4415e1",
+    impact_handler = "spell_impact_teleport_blink_teleport_blink_initiate",
 }

@@ -173,5 +173,5 @@ ccb.content.define_spell {
     valid_targets = { "self" },
     min_range = 1,
     max_range = 1,
-    impact_handler = "w16b_sp_imp_dda_9666e364e037",
+    impact_handler = "spell_impact_quadraphract_control",
 }

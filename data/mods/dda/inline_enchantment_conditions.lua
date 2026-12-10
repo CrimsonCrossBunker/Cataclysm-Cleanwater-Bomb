@@ -25,9 +25,9 @@ end)
 
 ccb.runtime.handler("inline_enchantment_super_soldier_serum_main_1", function(ctx)
     local inputs = ctx.character_inputs
-    return not ((inputs.traits["SLOWHEALER"] or
+    return not (inputs.traits["SLOWHEALER"] or
         inputs.traits["SLOWHEALER2"] or
-        inputs.traits["SLOWHEALER3"]))
+        inputs.traits["SLOWHEALER3"])
 end)
 
 ccb.runtime.handler("inline_enchantment_traits_slowhealer", function(ctx)
@@ -73,14 +73,14 @@ end)
 ccb.runtime.handler("inline_enchantment_legs_bat_0", function(ctx)
     local inputs = ctx.character_inputs
     return (inputs.move_mode == "crouch" and
-        not ((inputs.armed and not inputs.wielded_flags.NO_UNWIELD)) and
+        not (inputs.armed and not inputs.wielded_flags.NO_UNWIELD) and
         inputs.traits["WINGS_BAT"])
 end)
 
 ccb.runtime.handler("inline_enchantment_legs_bat_1", function(ctx)
     local inputs = ctx.character_inputs
     return (inputs.move_mode == "run" and
-        not ((inputs.armed and not inputs.wielded_flags.NO_UNWIELD)) and
+        not (inputs.armed and not inputs.wielded_flags.NO_UNWIELD) and
         inputs.traits["WINGS_BAT"])
 end)
 
@@ -97,7 +97,7 @@ end)
 ccb.runtime.handler("inline_enchantment_animal_feet_1", function(ctx)
     local inputs = ctx.character_inputs
     return (inputs.move_mode == "crouch" and
-        not ((inputs.armed and not inputs.wielded_flags.NO_UNWIELD)) and
+        not (inputs.armed and not inputs.wielded_flags.NO_UNWIELD) and
         inputs.character_flags["QUADRUPED_CROUCH"])
 end)
 

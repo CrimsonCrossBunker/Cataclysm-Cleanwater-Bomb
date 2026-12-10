@@ -4,7 +4,7 @@ local predicates = ccb.content.dialogue_predicates
 ccb.content.define_dialogue_topic {
     id = "TALK_EXODII_MERCHANT_Exodize",
     line = {
-        when = predicates.handler("dlg_p_translate_dialogue_3b4f437cadf3"),
+        when = predicates.handler("dlg_cond_exodii_merchant_exodize_line_2"),
         yes = {
             joined = {
                 ccb.content.text("Oh HO!  Well, well.  Now you're yarkin' the King's Anglic.  Aye, us'n can fix ye good, if'n ye're tassed to repay it in kind.  Us'll speak it as clear-like as this Rubik can.  If ye'n use it to put the dead back in the ground, us'n can fix ye with some goods like this, aye.  Stuck in the flesh and to the bone, wired into the brain.  Ye kennit?  If no, us'll speak to the Great Grey for a pint o' the ol' clarity-draught."),
@@ -13,7 +13,7 @@ ccb.content.define_dialogue_topic {
             },
         },
         no = {
-            when = predicates.handler("dlg_p_translate_dialogue_eecffe980cd4"),
+            when = predicates.handler("dlg_cond_exodii_merchant_exodize_no_npc_faction_trust_2"),
             yes = {
                 joined = {
                     ccb.content.text("Oh HO!  Well, well.  Now you're yarkin' the King's Anglic.  Aye, us'n can fix ye good, if'n ye're tassed to repay it in kind.  Us'll speak it as clear-like as this Rubik can.  If ye'n use it to put the dead back in the ground, us'n can fix ye with some goods like this, aye.  Stuck in the flesh and to the bone, wired into the brain.  Ye kennit?  If no, us'll speak to the Great Grey for a pint o' the ol' clarity-draught."),

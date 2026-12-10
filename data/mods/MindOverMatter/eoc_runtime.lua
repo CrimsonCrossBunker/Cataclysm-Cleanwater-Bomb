@@ -8,13 +8,13 @@ H._jm_concentration_calculations = function(ctx)
     return ((((((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0) / 4) + H.var_num(H.u(ctx), "bonus_concentration_powers")) + H._jm_concentration_trait_bonuses(ctx))
 end
 H._jm_concentration_nether_attunement_influences = function(ctx)
-    return ((((((H._jm_concentration_calculations(ctx) > 1)) and (H._jm_concentration_calculations(ctx)) or (1)) * ((H.truthy((((H.u(ctx) and services.proficiencies.has_id_text(H.u(ctx), "prof_concentration_basic").value) == true) and 1 or 0))) and (0.9) or (1))) + ((H.truthy((((H.u(ctx) and services.proficiencies.has_id_text(H.u(ctx), "prof_concentration_intermediate").value) == true) and 1 or 0))) and (0.9) or (1))) + ((H.truthy((((H.u(ctx) and services.proficiencies.has_id_text(H.u(ctx), "prof_concentration_master").value) == true) and 1 or 0))) and (0.8) or (1)))
+    return (((((H._jm_concentration_calculations(ctx) > 1) and (H._jm_concentration_calculations(ctx)) or (1)) * ((H.truthy((((H.u(ctx) and services.proficiencies.has_id_text(H.u(ctx), "prof_concentration_basic").value) == true) and 1 or 0))) and (0.9) or (1))) + ((H.truthy((((H.u(ctx) and services.proficiencies.has_id_text(H.u(ctx), "prof_concentration_intermediate").value) == true) and 1 or 0))) and (0.9) or (1))) + ((H.truthy((((H.u(ctx) and services.proficiencies.has_id_text(H.u(ctx), "prof_concentration_master").value) == true) and 1 or 0))) and (0.8) or (1)))
 end
 H._jm_concentration_trait_bonuses = function(ctx)
-    return ((((((((((((((((((((((((((((((((H.char_has_trait(H.u(ctx), "CONCENTRATION_GOOD") + ((H.truthy(H.char_has_trait(H.u(ctx), "CONCENTRATION_BAD"))) and ((-1)) or (0))) + H.char_has_trait(H.u(ctx), "INT_ALPHA")) + ((H.truthy(H.char_has_trait(H.u(ctx), "NOMAD2"))) and ((-1)) or (0))) + ((H.truthy(H.char_has_trait(H.u(ctx), "NOMAD3"))) and ((-1)) or (0))) + ((H.truthy(H.char_has_trait(H.u(ctx), "PER_SLIME"))) and ((-15)) or (0))) + ((H.truthy(H.char_has_trait(H.u(ctx), "PER_INTERSTICE"))) and (2) or (0))) + ((H.truthy(H.char_has_trait(H.u(ctx), "CONCENTRATION_DEBUG"))) and (50) or (0))) + (((H.u(ctx) and services.proficiencies.has_id_text(H.u(ctx), "prof_concentration_basic").value) == true) and 1 or 0)) + (((H.u(ctx) and services.proficiencies.has_id_text(H.u(ctx), "prof_concentration_intermediate").value) == true) and 1 or 0)) + ((((H.u(ctx) and services.proficiencies.has_id_text(H.u(ctx), "prof_concentration_master").value) == true) and 1 or 0) * 2)) + (((H.creature_effect_intensity(H.u(ctx), "effect_disease_psionic_drain") > 4)) and ((-1)) or (0))) + (((H.creature_effect_intensity(H.u(ctx), "effect_disease_psionic_drain") > 10)) and ((-1)) or (0))) + (((H.creature_effect_intensity(H.u(ctx), "effect_psi_studying_power") > 0)) and ((-2)) or (0))) + (((H.creature_effect_intensity(H.u(ctx), "effect_psi_learning_new_power") > 0)) and ((-3)) or (0))) + (((H.creature_effect_intensity(H.u(ctx), "hallu") > 0)) and ((-1)) or (0))) + (((H.creature_effect_intensity(H.u(ctx), "winded") > 0)) and ((-2)) or (0))) + (((H.creature_effect_intensity(H.u(ctx), "nausea") > 0)) and ((-1)) or (0))) + (((H.creature_effect_intensity(H.u(ctx), "nausea") > 3)) and ((-1)) or (0))) + (((H.creature_effect_intensity(H.u(ctx), "cold") > 1)) and ((-1)) or (0))) + (((H.creature_effect_intensity(H.u(ctx), "hot") > 1)) and ((-1)) or (0))) + (((H.creature_effect_intensity(H.u(ctx), "asthma") > 0)) and ((-3)) or (0))) + (((H.creature_effect_intensity(H.u(ctx), "datura") > 0)) and ((-3)) or (0))) + (((H.creature_effect_intensity(H.u(ctx), "dazed") > 0)) and ((-2)) or (0))) + (((H.creature_effect_intensity(H.u(ctx), "psi_dazed") > 0)) and ((-2)) or (0))) + (((H.creature_effect_intensity(H.u(ctx), "psi_dazed_zap") > 0)) and ((-1)) or (0))) + (((H.creature_effect_intensity(H.u(ctx), "downed") > 0)) and ((-2)) or (0))) + (((H.creature_effect_intensity(H.u(ctx), "boomered") > 0)) and ((-1)) or (0))) + (((H.creature_effect_intensity(H.u(ctx), "conjunctivitis") > 0)) and ((-1)) or (0))) + (((H.creature_effect_intensity(H.u(ctx), "teargas") > 0)) and ((-3)) or (0))) + (((H.creature_effect_intensity(H.u(ctx), "smoke_eyes") > 0)) and ((-1)) or (0))) + (((H.creature_effect_intensity(H.u(ctx), "smoke_lungs") > 0)) and ((-2)) or (0))) + (((H.creature_effect_intensity(H.u(ctx), "effect_whispering_amalgamation_whispers") > 0)) and ((-2)) or (0)))
+    return ((((((((((((((((((((((((((((((((H.char_has_trait(H.u(ctx), "CONCENTRATION_GOOD") + ((H.truthy(H.char_has_trait(H.u(ctx), "CONCENTRATION_BAD"))) and (-1) or (0))) + H.char_has_trait(H.u(ctx), "INT_ALPHA")) + ((H.truthy(H.char_has_trait(H.u(ctx), "NOMAD2"))) and (-1) or (0))) + ((H.truthy(H.char_has_trait(H.u(ctx), "NOMAD3"))) and (-1) or (0))) + ((H.truthy(H.char_has_trait(H.u(ctx), "PER_SLIME"))) and (-15) or (0))) + ((H.truthy(H.char_has_trait(H.u(ctx), "PER_INTERSTICE"))) and (2) or (0))) + ((H.truthy(H.char_has_trait(H.u(ctx), "CONCENTRATION_DEBUG"))) and (50) or (0))) + (((H.u(ctx) and services.proficiencies.has_id_text(H.u(ctx), "prof_concentration_basic").value) == true) and 1 or 0)) + (((H.u(ctx) and services.proficiencies.has_id_text(H.u(ctx), "prof_concentration_intermediate").value) == true) and 1 or 0)) + ((((H.u(ctx) and services.proficiencies.has_id_text(H.u(ctx), "prof_concentration_master").value) == true) and 1 or 0) * 2)) + ((H.creature_effect_intensity(H.u(ctx), "effect_disease_psionic_drain") > 4) and (-1) or (0))) + ((H.creature_effect_intensity(H.u(ctx), "effect_disease_psionic_drain") > 10) and (-1) or (0))) + ((H.creature_effect_intensity(H.u(ctx), "effect_psi_studying_power") > 0) and (-2) or (0))) + ((H.creature_effect_intensity(H.u(ctx), "effect_psi_learning_new_power") > 0) and (-3) or (0))) + ((H.creature_effect_intensity(H.u(ctx), "hallu") > 0) and (-1) or (0))) + ((H.creature_effect_intensity(H.u(ctx), "winded") > 0) and (-2) or (0))) + ((H.creature_effect_intensity(H.u(ctx), "nausea") > 0) and (-1) or (0))) + ((H.creature_effect_intensity(H.u(ctx), "nausea") > 3) and (-1) or (0))) + ((H.creature_effect_intensity(H.u(ctx), "cold") > 1) and (-1) or (0))) + ((H.creature_effect_intensity(H.u(ctx), "hot") > 1) and (-1) or (0))) + ((H.creature_effect_intensity(H.u(ctx), "asthma") > 0) and (-3) or (0))) + ((H.creature_effect_intensity(H.u(ctx), "datura") > 0) and (-3) or (0))) + ((H.creature_effect_intensity(H.u(ctx), "dazed") > 0) and (-2) or (0))) + ((H.creature_effect_intensity(H.u(ctx), "psi_dazed") > 0) and (-2) or (0))) + ((H.creature_effect_intensity(H.u(ctx), "psi_dazed_zap") > 0) and (-1) or (0))) + ((H.creature_effect_intensity(H.u(ctx), "downed") > 0) and (-2) or (0))) + ((H.creature_effect_intensity(H.u(ctx), "boomered") > 0) and (-1) or (0))) + ((H.creature_effect_intensity(H.u(ctx), "conjunctivitis") > 0) and (-1) or (0))) + ((H.creature_effect_intensity(H.u(ctx), "teargas") > 0) and (-3) or (0))) + ((H.creature_effect_intensity(H.u(ctx), "smoke_eyes") > 0) and (-1) or (0))) + ((H.creature_effect_intensity(H.u(ctx), "smoke_lungs") > 0) and (-2) or (0))) + ((H.creature_effect_intensity(H.u(ctx), "effect_whispering_amalgamation_whispers") > 0) and (-2) or (0)))
 end
-H._jm_nether_attune_difficulty_scaler = function(ctx, _a0)
-    return (_a0 * _a0)
+H._jm_nether_attune_difficulty_scaler = function(ctx, arg0)
+    return (arg0 * arg0)
 end
 H._jm_nether_attune_torrential_channeling_influence = function(ctx)
     return (H.char_has_trait(H.u(ctx), "PSI_TORRENTIAL_CHANNELING_active") * ((H.clamp_num((H.char_vitamin(H.u(ctx), "vitamin_psionic_drain") / 2), 0, 50) + H.clamp_num((H.char_vitamin(H.u(ctx), "vitamin_psionic_drain") - 100), 0, 100)) + H.clamp_num(((H.char_vitamin(H.u(ctx), "vitamin_psionic_drain") - 200) * 2), 0, 100)))
@@ -25,30 +25,30 @@ end
 H._jm_psionic_power_modifiers = function(ctx)
     return ((H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)) * H.var_num(H.u(ctx), "nether_attunement_power_scaling")) * H._jm_weariness_power_scaling(ctx))
 end
-H._jm_psionics_kcal_cost = function(ctx, _a0)
-    return (((((4 * _a0) * services.random.native_float(0.3, 1.7)) * H.var_num(H.u(ctx), "nether_attunement_power_scaling")) * (((H.creature_effect_intensity(H.u(ctx), "effect_nether_attunement_extra_kcal") > 0)) and (3) or (1))) + ((1 * H.char_has_trait(H.u(ctx), "SCEN_HEART_OF_FIRE")) * 0.5))
+H._jm_psionics_kcal_cost = function(ctx, arg0)
+    return (((((4 * arg0) * services.random.native_float(0.3, 1.7)) * H.var_num(H.u(ctx), "nether_attunement_power_scaling")) * ((H.creature_effect_intensity(H.u(ctx), "effect_nether_attunement_extra_kcal") > 0) and (3) or (1))) + ((1 * H.char_has_trait(H.u(ctx), "SCEN_HEART_OF_FIRE")) * 0.5))
 end
-H._jm_scaling_factor = function(ctx, _a0)
-    return ((_a0 + 10) / 20)
+H._jm_scaling_factor = function(ctx, arg0)
+    return ((arg0 + 10) / 20)
 end
 H._jm_weariness_power_scaling = function(ctx)
-    return ((((((((H.creature_effect_intensity(H.u(ctx), "weary_1") > (-1))) and (0.9) or (1)) * (((H.creature_effect_intensity(H.u(ctx), "weary_2") > (-1))) and (0.75) or (1))) * (((H.creature_effect_intensity(H.u(ctx), "weary_3") > (-1))) and (0.6) or (1))) * (((H.creature_effect_intensity(H.u(ctx), "weary_4") > (-1))) and (0.45) or (1))) * (((H.creature_effect_intensity(H.u(ctx), "weary_5") > (-1))) and (0.25) or (1))) * (((H.creature_effect_intensity(H.u(ctx), "weary_6") > (-1))) and (0.25) or (1)))
+    return (((((((H.creature_effect_intensity(H.u(ctx), "weary_1") > (-1)) and (0.9) or (1)) * ((H.creature_effect_intensity(H.u(ctx), "weary_2") > (-1)) and (0.75) or (1))) * ((H.creature_effect_intensity(H.u(ctx), "weary_3") > (-1)) and (0.6) or (1))) * ((H.creature_effect_intensity(H.u(ctx), "weary_4") > (-1)) and (0.45) or (1))) * ((H.creature_effect_intensity(H.u(ctx), "weary_5") > (-1)) and (0.25) or (1))) * ((H.creature_effect_intensity(H.u(ctx), "weary_6") > (-1)) and (0.25) or (1)))
 end
 
-require("eoc_handlers_01")(E, H)
-require("eoc_handlers_02")(E, H)
-require("eoc_handlers_03")(E, H)
-require("eoc_handlers_04")(E, H)
-require("eoc_handlers_05")(E, H)
-require("eoc_handlers_06")(E, H)
-require("eoc_handlers_07")(E, H)
-require("eoc_handlers_08")(E, H)
-require("eoc_handlers_09")(E, H)
-require("eoc_handlers_10")(E, H)
-require("eoc_handlers_11")(E, H)
-require("eoc_handlers_12")(E, H)
-require("eoc_handlers_13")(E, H)
-require("eoc_handlers_14")(E, H)
+require("eoc_biokinesis")(E, H)
+require("eoc_clairsentience")(E, H)
+require("eoc_electrokinesis")(E, H)
+require("eoc_matrix_awakening")(E, H)
+require("eoc_nether_attunement")(E, H)
+require("eoc_photokinesis")(E, H)
+require("eoc_psionic_learning")(E, H)
+require("eoc_psionic_maintenance")(E, H)
+require("eoc_pyrokinesis")(E, H)
+require("eoc_telekinesis")(E, H)
+require("eoc_telepathy")(E, H)
+require("eoc_teleportation_gateways")(E, H)
+require("eoc_teleportation_powers")(E, H)
+require("eoc_vitakinesis")(E, H)
 
 -- Generic EOC runtime handlers for cross-mod & scheduled calls
 for eid, fn in pairs(E.run) do
@@ -272,7 +272,7 @@ end)
 ccb.runtime.handler("eoc_int:EOC_PSYSHIELD_PARTIAL_EFFECT_GRANTER", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor((function() local a, b = math.floor(120), math.floor(480); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)())
+    local t = H.rand_int(120, 480)
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -284,13 +284,13 @@ ccb.runtime.handler("eoc_rec:EOC_RESET_TELEPATHIC_STEALING_TIMER", function(payl
     local dr = services.variables.get(ch, dk)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(ch, nil, {})
-    if ((not ((H.char_has_trait(H.u(ctx), "TELEPATH") == 1)))) then services.variables.set(ch, dk, 1); return end
+    if not (H.char_has_trait(H.u(ctx), "TELEPATH") == 1) then services.variables.set(ch, dk, 1); return end
     H.run_eoc("EOC_RESET_TELEPATHIC_STEALING_TIMER", ctx)
 end)
 ccb.runtime.handler("eoc_int:EOC_RESET_TELEPATHIC_STEALING_TIMER", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor((function() local a, b = math.floor(72000), math.floor(100800); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)())
+    local t = H.rand_int(72000, 100800)
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -307,7 +307,7 @@ end)
 ccb.runtime.handler("eoc_int:EOC_CHECK_NEAR_NETHER_CRYSTAL_RECURRING", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor((function() local a, b = math.floor(7200), math.floor(57600); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)())
+    local t = H.rand_int(7200, 57600)
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -319,13 +319,13 @@ ccb.runtime.handler("eoc_rec:EOC_CONCENTRATION_LIMIT_INSTANT_UPDATER", function(
     local dr = services.variables.get(ch, dk)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(ch, nil, {})
-    if ((not (H.char_has_any_trait(H.u(ctx), { "BIOKINETIC", "CLAIRSENTIENT", "ELECTROKINETIC", "PHOTOKINETIC", "PYROKINETIC", "TELEKINETIC", "TELEPATH", "TELEPORTER", "VITAKINETIC", "PSYCHIC_KNACK" })))) then services.variables.set(ch, dk, 1); return end
+    if not (H.char_has_any_trait(H.u(ctx), { "BIOKINETIC", "CLAIRSENTIENT", "ELECTROKINETIC", "PHOTOKINETIC", "PYROKINETIC", "TELEKINETIC", "TELEPATH", "TELEPORTER", "VITAKINETIC", "PSYCHIC_KNACK" })) then services.variables.set(ch, dk, 1); return end
     H.run_eoc("EOC_CONCENTRATION_LIMIT_INSTANT_UPDATER", ctx)
 end)
 ccb.runtime.handler("eoc_int:EOC_CONCENTRATION_LIMIT_INSTANT_UPDATER", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor(1)
+    local t = 1
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -342,7 +342,7 @@ end)
 ccb.runtime.handler("eoc_int:EOC_PSI_NETHER_ATTUNEMENT_PERIODIC_ADJUSTMENT", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor((function() local a, b = math.floor(30), math.floor(30); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)())
+    local t = H.rand_int(30, 30)
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -354,13 +354,13 @@ ccb.runtime.handler("eoc_rec:EOC_PERK_BURNING_BRIGHT_ATTUNEMENT_MAINTAINED", fun
     local dr = services.variables.get(ch, dk)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(ch, nil, {})
-    if ((not ((H.char_has_trait(H.u(ctx), "perk_burning_bright") == 1)))) then services.variables.set(ch, dk, 1); return end
+    if not (H.char_has_trait(H.u(ctx), "perk_burning_bright") == 1) then services.variables.set(ch, dk, 1); return end
     H.run_eoc("EOC_PERK_BURNING_BRIGHT_ATTUNEMENT_MAINTAINED", ctx)
 end)
 ccb.runtime.handler("eoc_int:EOC_PERK_BURNING_BRIGHT_ATTUNEMENT_MAINTAINED", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor((function() local a, b = math.floor(5), math.floor(15); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)())
+    local t = H.rand_int(5, 15)
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -372,13 +372,13 @@ ccb.runtime.handler("eoc_rec:EOC_MOM_XE_NOETIC_RANGE_BOOSTER_POSSESSION_HEADACHE
     local dr = services.variables.get(ch, dk)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(ch, nil, {})
-    if ((not (H.char_has_bionic(H.u(ctx), "bio_psi_range_increaser")))) then services.variables.set(ch, dk, 1); return end
+    if not (H.char_has_bionic(H.u(ctx), "bio_psi_range_increaser")) then services.variables.set(ch, dk, 1); return end
     H.run_eoc("EOC_MOM_XE_NOETIC_RANGE_BOOSTER_POSSESSION_HEADACHES_AND_FEVER", ctx)
 end)
 ccb.runtime.handler("eoc_int:EOC_MOM_XE_NOETIC_RANGE_BOOSTER_POSSESSION_HEADACHES_AND_FEVER", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor((function() local a, b = math.floor(7200), math.floor(259200); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)())
+    local t = H.rand_int(7200, 259200)
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -390,13 +390,13 @@ ccb.runtime.handler("eoc_rec:EOC_MOM_XE_NOETIC_RANGE_BOOSTER_ACTIVE_HEADACHES_AN
     local dr = services.variables.get(ch, dk)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(ch, nil, {})
-    if ((not (H.char_has_bionic(H.u(ctx), "bio_psi_range_increaser")))) then services.variables.set(ch, dk, 1); return end
+    if not (H.char_has_bionic(H.u(ctx), "bio_psi_range_increaser")) then services.variables.set(ch, dk, 1); return end
     H.run_eoc("EOC_MOM_XE_NOETIC_RANGE_BOOSTER_ACTIVE_HEADACHES_AND_FEVER", ctx)
 end)
 ccb.runtime.handler("eoc_int:EOC_MOM_XE_NOETIC_RANGE_BOOSTER_ACTIVE_HEADACHES_AND_FEVER", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor((function() local a, b = math.floor(60), math.floor(1800); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)())
+    local t = H.rand_int(60, 1800)
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -408,13 +408,13 @@ ccb.runtime.handler("eoc_rec:EOC_CLAIR_RAD_SENSE_OUTSIDE_RECURRING", function(pa
     local dr = services.variables.get(ch, dk)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(ch, nil, {})
-    if ((not ((H.char_has_trait(H.u(ctx), "CLAIRSENTIENT") == 1)))) then services.variables.set(ch, dk, 1); return end
+    if not (H.char_has_trait(H.u(ctx), "CLAIRSENTIENT") == 1) then services.variables.set(ch, dk, 1); return end
     H.run_eoc("EOC_CLAIR_RAD_SENSE_OUTSIDE_RECURRING", ctx)
 end)
 ccb.runtime.handler("eoc_int:EOC_CLAIR_RAD_SENSE_OUTSIDE_RECURRING", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor(10)
+    local t = 10
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -427,7 +427,7 @@ ccb.runtime.handler("eoc_glob:EOC_NETHER_CONDUIT_VALUE_DECREASER", function(_)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(services.characters.avatar(), nil, {})
     H.run_eoc("EOC_NETHER_CONDUIT_VALUE_DECREASER", ctx)
-    local t = math.max(1, math.floor((function() local a, b = math.floor(3), math.floor(15); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)()))
+    local t = math.max(1, H.rand_int(3, 15))
     ccb.tasks.after(t, "eoc_glob:EOC_NETHER_CONDUIT_VALUE_DECREASER", {})
 end)
 ccb.runtime.handler("eoc_glob:EOC_VITAKIN_HEALTH_POWER_VS_DISEASE_CHECK", function(_)
@@ -436,7 +436,7 @@ ccb.runtime.handler("eoc_glob:EOC_VITAKIN_HEALTH_POWER_VS_DISEASE_CHECK", functi
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(services.characters.avatar(), nil, {})
     H.run_eoc("EOC_VITAKIN_HEALTH_POWER_VS_DISEASE_CHECK", ctx)
-    local t = math.max(1, math.floor((function() local a, b = math.floor(14400), math.floor(28800); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)()))
+    local t = math.max(1, H.rand_int(14400, 28800))
     ccb.tasks.after(t, "eoc_glob:EOC_VITAKIN_HEALTH_POWER_VS_DISEASE_CHECK", {})
 end)
 ccb.runtime.handler("eoc_glob:EOC_BANDIT_ASSASSIN", function(_)
@@ -445,7 +445,7 @@ ccb.runtime.handler("eoc_glob:EOC_BANDIT_ASSASSIN", function(_)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(services.characters.avatar(), nil, {})
     H.run_eoc("EOC_BANDIT_ASSASSIN", ctx)
-    local t = math.max(1, math.floor((function() local a, b = math.floor(5184000), math.floor(8640000); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)()))
+    local t = math.max(1, H.rand_int(5184000, 8640000))
     ccb.tasks.after(t, "eoc_glob:EOC_BANDIT_ASSASSIN", {})
 end)
 ccb.runtime.handler("eoc_glob:EOC_BANDIT_ASSASSIN_2", function(_)
@@ -454,7 +454,7 @@ ccb.runtime.handler("eoc_glob:EOC_BANDIT_ASSASSIN_2", function(_)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(services.characters.avatar(), nil, {})
     H.run_eoc("EOC_BANDIT_ASSASSIN_2", ctx)
-    local t = math.max(1, math.floor((function() local a, b = math.floor(5184000), math.floor(8640000); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)()))
+    local t = math.max(1, H.rand_int(5184000, 8640000))
     ccb.tasks.after(t, "eoc_glob:EOC_BANDIT_ASSASSIN_2", {})
 end)
 ccb.runtime.handler("eoc_glob:EOC_BANDIT_ASSASSIN_3", function(_)
@@ -463,7 +463,7 @@ ccb.runtime.handler("eoc_glob:EOC_BANDIT_ASSASSIN_3", function(_)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(services.characters.avatar(), nil, {})
     H.run_eoc("EOC_BANDIT_ASSASSIN_3", ctx)
-    local t = math.max(1, math.floor((function() local a, b = math.floor(5184000), math.floor(8640000); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)()))
+    local t = math.max(1, H.rand_int(5184000, 8640000))
     ccb.tasks.after(t, "eoc_glob:EOC_BANDIT_ASSASSIN_3", {})
 end)
 ccb.runtime.handler("eoc_glob:EOC_OLD_GUARD_ASSASSIN", function(_)
@@ -472,7 +472,7 @@ ccb.runtime.handler("eoc_glob:EOC_OLD_GUARD_ASSASSIN", function(_)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(services.characters.avatar(), nil, {})
     H.run_eoc("EOC_OLD_GUARD_ASSASSIN", ctx)
-    local t = math.max(1, math.floor((function() local a, b = math.floor(5184000), math.floor(8640000); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)()))
+    local t = math.max(1, H.rand_int(5184000, 8640000))
     ccb.tasks.after(t, "eoc_glob:EOC_OLD_GUARD_ASSASSIN", {})
 end)
 ccb.runtime.handler("eoc_glob:DEFENSE_MODE_WAVE_CONTROL", function(_)
@@ -481,7 +481,7 @@ ccb.runtime.handler("eoc_glob:DEFENSE_MODE_WAVE_CONTROL", function(_)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(services.characters.avatar(), nil, {})
     H.run_eoc("DEFENSE_MODE_WAVE_CONTROL", ctx)
-    local t = math.max(1, math.floor(86400))
+    local t = math.max(1, 86400)
     ccb.tasks.after(t, "eoc_glob:DEFENSE_MODE_WAVE_CONTROL", {})
 end)
 ccb.runtime.handler("eoc_glob:_init_all", function(_)

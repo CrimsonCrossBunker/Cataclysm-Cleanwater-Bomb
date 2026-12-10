@@ -5,6 +5,41 @@ local services = ccb.services
 local M = {}
 
 function M.attach(H, E)
+    if H.CROSS_MOD_EOCS == nil then
+    H.CROSS_MOD_EOCS = {
+        ["DEFENSE_MODE_WAVE_CONTROL"] = true,
+        ["EOC_BALTHAZAR_CHECK_PROGRESS"] = true,
+        ["EOC_BANDIT_ASSASSIN"] = true,
+        ["EOC_BANDIT_ASSASSIN_2"] = true,
+        ["EOC_BANDIT_ASSASSIN_3"] = true,
+        ["EOC_CONDITION_XE_SUNRISE_MORALE_OVERRIDES"] = true,
+        ["EOC_CONDITION_XE_SUNSET_MORALE_OVERRIDES"] = true,
+        ["EOC_CONDITION_XE_YOU_ARE_FAIR_FOLK"] = true,
+        ["EOC_DEFENSE_MODE_BANDIT_ATTACK"] = true,
+        ["EOC_DEFENSE_MODE_RANDOM_NPC_ROBBER"] = true,
+        ["EOC_FEAR_PARALYZE"] = true,
+        ["EOC_GIVE_NIGHTMARES"] = true,
+        ["EOC_NETHER_ATTENTION_NIGHTMARES"] = true,
+        ["EOC_OLD_GUARD_ASSASSIN"] = true,
+        ["EOC_PERK_ABSIT_INVIDIA_HOLY_SYMBOL"] = true,
+        ["EOC_PERK_ABSIT_INVIDIA_SALT"] = true,
+        ["EOC_PORTAL_STORM_CONDITION_FLAG_PORTAL_PROOF"] = true,
+        ["EOC_RandEnc_Roadstop_camper_add"] = true,
+        ["EOC_SHAPESHIFTING_ARMOR_CHECK_RETURN_ARMOR_TO_NORMAL"] = true,
+        ["EOC_SHAPESHIFTING_ARMOR_CHECK_SUBSUME_INTO_FORM"] = true,
+        ["EOC_SHAPESHIFTING_ARMOR_CHECK_SUBSUME_INTO_FORM_APPLY_FLAGS"] = true,
+        ["EOC_SHAPESHIFTING_ARMOR_CHECK_SUBSUME_INTO_FORM_REMOVE_FLAGS"] = true,
+        ["EOC_STARE"] = true,
+        ["EOC_STARE1"] = true,
+        ["EOC_STARE1_5"] = true,
+        ["EOC_YUGG_DEATH"] = true,
+        ["EOC_quietfarm_nearby_popup_welcome_message"] = true,
+        ["EOC_start_shield"] = true,
+        ["EOC_troubleseek_off"] = true,
+        ["EOC_troubleseek_on"] = true,
+        ["target_valid_drink"] = true,
+    }
+    end
     if H.add_bionic == nil then
     H.add_bionic = function(actor, bid)
         if not actor then return end
@@ -970,6 +1005,16 @@ function M.attach(H, E)
         return r.value.value
     end
     end
+    if H.has_effect == nil then
+    H.has_effect = function(actor, eff_id, bp_id, intensity)
+        if not actor then return false end
+        local eg = H.safe_id("effect", eff_id)
+        if not eg then return false end
+        local bpg = (bp_id ~= nil) and H.safe_id("body_part", bp_id) or nil
+        local r = services.effects.has(actor, eg, bpg, intensity)
+        return r.ok and r.value == true
+    end
+    end
     if H.is_avatar == nil then
     H.is_avatar = function(actor)
         if not actor then return false end
@@ -1128,6 +1173,14 @@ function M.attach(H, E)
         return r.value
     end
     end
+    if H.rand_int == nil then
+    H.rand_int = function(a, b)
+        local lo = math.floor(a or 0)
+        local hi = math.floor(b or 0)
+        if lo > hi then lo, hi = hi, lo end
+        return services.random.native_int(lo, hi)
+    end
+    end
     if H.receive_item == nil then
     H.receive_item = function(actor, item_id, count, container_id, flags)
         if not actor then return end
@@ -1194,31 +1247,50 @@ function M.attach(H, E)
         return math.ceil(v - 0.5)
     end
     end
+    local function has_proxy_hooks(ctx)
+        return ctx ~= nil and (
+            ctx.prevent_death_fn ~= nil
+            or ctx.avatar_death ~= nil
+            or ctx.proxy_pos ~= nil
+            or ctx.proxy_teleport ~= nil
+        )
+    end
+    local function serialize_eoc_vars(vars_tbl)
+        local flat_vars = {}
+        if type(vars_tbl) ~= "table" then return flat_vars end
+        for k, v in pairs(vars_tbl) do
+            if type(k) == "string" then
+                local vt = type(v)
+                if vt == "boolean" or vt == "number" or vt == "string" then
+                    flat_vars[k] = v
+                elseif vt == "userdata" and v.x ~= nil and v.y ~= nil and v.z ~= nil then
+                    flat_vars[k] = v
+                end
+            end
+        end
+        return flat_vars
+    end
     if H.run_eoc == nil then
     H.run_eoc = function(eid, ctx, vars_ovr, alpha_ovr, beta_ovr)
         if not eid or eid == "" then return end
-        local vars = {}
-        if ctx and ctx.vars then
-            for k, v in pairs(ctx.vars) do vars[k] = v end
+        local sub = H.sub_ctx(ctx, vars_ovr, alpha_ovr, beta_ovr)
+        local u = sub.u
+        local npc = sub.npc
+        local vars = sub.vars
+        if H.CROSS_MOD_EOCS and H.CROSS_MOD_EOCS[eid]
+           and type(ccb.runtime.call_eoc) == "function"
+           and not has_proxy_hooks(ctx)
+           and (u == nil or H.creature_snap(u) ~= nil)
+           and (npc == nil or H.creature_snap(npc) ~= nil) then
+            local flat_vars = serialize_eoc_vars(vars)
+            local ok = pcall(ccb.runtime.call_eoc, "eoc:" .. tostring(eid), { u = u, npc = npc, vars = flat_vars })
+            if ok then
+                if vars_ovr == nil and ctx and ctx.vars then
+                    for k, v in pairs(flat_vars) do ctx.vars[k] = v end
+                end
+                return
+            end
         end
-        if vars_ovr then
-            for k, v in pairs(vars_ovr) do vars[k] = v end
-        end
-        local ctx_u = ctx and (ctx.u or (ctx.speaker and ctx:speaker())) or nil
-        local ctx_npc = ctx and (ctx.npc or (ctx.interlocutor and ctx:interlocutor())) or nil
-        local u = (alpha_ovr ~= nil) and alpha_ovr or ctx_u or services.characters.avatar()
-        local npc = (beta_ovr ~= nil) and beta_ovr or ctx_npc or nil
-        local extra = nil
-        if ctx then
-            extra = {
-                prevent_death_fn = ctx.prevent_death_fn,
-                avatar_death = ctx.avatar_death,
-                proxy_pos = ctx.proxy_pos,
-                proxy_teleport = ctx.proxy_teleport,
-                _raw_dlg = (not ctx.vars and ctx.get) and ctx or ctx._raw_dlg,
-            }
-        end
-        local sub = H.ctx_new(u, npc, vars, extra)
         local fn = E and E.run and E.run[eid]
         if fn then
             return fn(sub)
@@ -1226,17 +1298,7 @@ function M.attach(H, E)
         if type(ccb.runtime.call_eoc) == "function" then
             local u_c = (u and H.creature_snap(u)) and u or nil
             local npc_c = (npc and H.creature_snap(npc)) and npc or nil
-            local flat_vars = {}
-            for k, v in pairs(vars) do
-                if type(k) == "string" then
-                    local vt = type(v)
-                    if vt == "boolean" or vt == "number" or vt == "string" then
-                        flat_vars[k] = v
-                    elseif vt == "userdata" and v.x ~= nil and v.y ~= nil and v.z ~= nil then
-                        flat_vars[k] = v
-                    end
-                end
-            end
+            local flat_vars = serialize_eoc_vars(vars)
             local ok = pcall(ccb.runtime.call_eoc, "eoc:" .. tostring(eid), { u = u_c, npc = npc_c, vars = flat_vars })
             if ok and vars_ovr == nil and ctx and ctx.vars then
                 for k, v in pairs(flat_vars) do ctx.vars[k] = v end
@@ -1424,9 +1486,69 @@ function M.attach(H, E)
         return (r.ok and r.value) or 0
     end
     end
+    if H.sub_ctx == nil then
+    H.sub_ctx = function(ctx, vars_ovr, alpha_ovr, beta_ovr)
+        local vars = {}
+        if ctx and ctx.vars then
+            for k, v in pairs(ctx.vars) do vars[k] = v end
+        end
+        if vars_ovr then
+            for k, v in pairs(vars_ovr) do vars[k] = v end
+        end
+        local ctx_u = ctx and (ctx.u or (ctx.speaker and ctx:speaker())) or nil
+        local ctx_npc = ctx and (ctx.npc or (ctx.interlocutor and ctx:interlocutor())) or nil
+        local u = (alpha_ovr ~= nil) and alpha_ovr or ctx_u or services.characters.avatar()
+        local npc = (beta_ovr ~= nil) and beta_ovr or ctx_npc or nil
+        local extra = nil
+        if ctx then
+            extra = {
+                prevent_death_fn = ctx.prevent_death_fn,
+                avatar_death = ctx.avatar_death,
+                proxy_pos = ctx.proxy_pos,
+                proxy_teleport = ctx.proxy_teleport,
+                _raw_dlg = (not ctx.vars and ctx.get) and ctx or ctx._raw_dlg,
+            }
+        end
+        return H.ctx_new(u, npc, vars, extra)
+    end
+    end
+    if H.teleport_to_var == nil then
+    H.teleport_to_var = function(ctx, scope, var_actor, var_name, opts, target_actor)
+        local p = H.get_tripoint_var(scope, var_actor, ctx, var_name)
+        if not p then return end
+        if target_actor ~= nil then
+            local cs = H.creature_snap(target_actor)
+            if cs then
+                services.relocation.teleport_creature(target_actor, p, opts)
+            else
+                services.relocation.teleport_item(target_actor, p)
+            end
+            return
+        end
+        if ctx and ctx.proxy_teleport then
+            ctx.proxy_teleport(p, opts)
+        elseif ctx and ctx.avatar_death then
+            services.relocation.teleport_deceased_avatar(p, opts)
+        elseif ctx and H.u(ctx) then
+            services.relocation.teleport_character(H.u(ctx), p, opts)
+        end
+    end
+    end
     if H.test_eoc == nil then
     H.test_eoc = function(eid, ctx)
         if not eid or eid == "" then return false end
+        local u = ctx and (ctx.u or (ctx.speaker and ctx:speaker())) or nil
+        local npc = ctx and (ctx.npc or (ctx.interlocutor and ctx:interlocutor())) or nil
+        if H.CROSS_MOD_EOCS and H.CROSS_MOD_EOCS[eid]
+           and type(ccb.runtime.call_eoc) == "function"
+           and not has_proxy_hooks(ctx)
+           and (u == nil or H.creature_snap(u) ~= nil)
+           and (npc == nil or H.creature_snap(npc) ~= nil) then
+            local ok, res = pcall(ccb.runtime.call_eoc, "eoc_test:" .. tostring(eid), { u = u, npc = npc, vars = serialize_eoc_vars(ctx and ctx.vars) })
+            if ok then
+                return res == true
+            end
+        end
         local cfn = E and E.cond and E.cond[eid]
         if cfn then
             if ctx and not ctx.context_value and ctx.get then
@@ -1436,24 +1558,9 @@ function M.attach(H, E)
             return cfn(ctx) == true
         end
         if type(ccb.runtime.call_eoc) == "function" then
-            local u = ctx and (ctx.u or (ctx.speaker and ctx:speaker())) or nil
-            local npc = ctx and (ctx.npc or (ctx.interlocutor and ctx:interlocutor())) or nil
             local u_c = (u and H.creature_snap(u)) and u or nil
             local npc_c = (npc and H.creature_snap(npc)) and npc or nil
-            local flat_vars = {}
-            if ctx and ctx.vars then
-                for k, v in pairs(ctx.vars) do
-                    if type(k) == "string" then
-                        local vt = type(v)
-                        if vt == "boolean" or vt == "number" or vt == "string" then
-                            flat_vars[k] = v
-                        elseif vt == "userdata" and v.x ~= nil and v.y ~= nil and v.z ~= nil then
-                            flat_vars[k] = v
-                        end
-                    end
-                end
-            end
-            local ok, res = pcall(ccb.runtime.call_eoc, "eoc_test:" .. tostring(eid), { u = u_c, npc = npc_c, vars = flat_vars })
+            local ok, res = pcall(ccb.runtime.call_eoc, "eoc_test:" .. tostring(eid), { u = u_c, npc = npc_c, vars = serialize_eoc_vars(ctx and ctx.vars) })
             return ok and res == true
         end
         return false

@@ -588,5 +588,5 @@ ccb.content.define_spell {
     flags = { "VERBAL", "SOMATIC" },
     valid_targets = { "ally", "hostile" },
     min_aoe = 1,
-    impact_handler = "w16b_sp_imp_magiclysm_c66a7a8f98b3",
+    impact_handler = "spell_impact_feral_magus_push_nearby_enemies_back",
 }

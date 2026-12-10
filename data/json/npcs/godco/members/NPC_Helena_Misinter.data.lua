@@ -8,7 +8,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("What's your story?"),
             next_topic = "TALK_GODCO_Helena_Story",
-            when = predicates.handler("dlg_p_dda_f98058ef3692"),
+            when = predicates.handler("dlg_cond_godco_no_2"),
         },
         {
             text = ccb.content.text("How are things around here?"),
@@ -26,7 +26,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("I want to join the community."),
             next_topic = "TALK_GODCO_Helena_Join",
-            when = predicates.handler("dlg_p_dda_e12a216748aa"),
+            when = predicates.handler("dlg_cond_godco_helena_2_godco_helena_join"),
         },
     },
 }
@@ -37,7 +37,7 @@ ccb.content.define_dialogue_topic {
         when = predicates.any_equal({ "yes", { scope = "speaker", key = "dialogue_godco_godco_notalk_to_u" } }),
         yes = ccb.content.gendered_line("Get away from here, sinner, we don't want your kind here.", { "speaker" }),
         no = {
-            when = predicates.handler("dlg_p_dda_3ae720d7aecb"),
+            when = predicates.handler("dlg_cond_godco_no"),
             yes = ccb.content.text("What brings you here <name_b>?  You know we don't want anything to do with you."),
             no = {
                 when = predicates.any_equal({ "yes", { scope = "interlocutor", key = "general_meeting_u_met_godco_helena" } }),
@@ -62,22 +62,22 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Good to see you again."),
             next_topic = "TALK_GODCO_Helena_2",
-            when = predicates.handler("dlg_p_dda_e67b4a947328"),
+            when = predicates.handler("dlg_cond_godco_helena_1_godco_helena_2"),
         },
         {
             text = ccb.content.text("Why might that be?"),
             next_topic = "TALK_GODCO_Helena_Angry",
-            when = predicates.handler("dlg_p_dda_3b94acd27179"),
+            when = predicates.handler("dlg_cond_godco_helena_1_godco_helena_angry"),
         },
         {
             text = ccb.content.text("I can't talk right now."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_449f69e62f09"),
+            when = predicates.handler("dlg_cond_godco_helena_1_2"),
         },
         {
             text = ccb.content.text("Fine then."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_40d168d78a5b"),
+            when = predicates.handler("dlg_cond_godco_helena_1"),
         },
     },
 }
@@ -276,7 +276,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Thank you."),
             next_topic = "TALK_DONE",
-            actions = { actions.clear_actor_value("speaker", "mission_completed_godco_corrie_machine"), actions.set_actor_value("speaker", "mission_reward_godco_machine_reward", "icon"), actions.set_actor_value("speaker", "mission_reward_unclaimed_machine_reward", "yes"), actions.handler("dlg_a_dda_5b6141887928") },
+            actions = { actions.clear_actor_value("speaker", "mission_completed_godco_corrie_machine"), actions.set_actor_value("speaker", "mission_reward_godco_machine_reward", "icon"), actions.set_actor_value("speaker", "mission_reward_unclaimed_machine_reward", "yes"), actions.handler("dlg_act_godco_helena_machineicon") },
         },
     },
 }
@@ -343,7 +343,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Well, they're…"),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("dlg_a_dda_1af3223913ba") },
+            actions = { actions.handler("dlg_act_godco_helena_tell_freemerch") },
         },
     },
 }

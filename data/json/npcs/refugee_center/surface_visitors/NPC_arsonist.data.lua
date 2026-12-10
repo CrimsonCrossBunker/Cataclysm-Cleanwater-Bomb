@@ -94,7 +94,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("What's with your ears?"),
             next_topic = "TALK_ARSONIST_MUTATION",
-            when = predicates.handler("dlg_p_dda_e3eb48cfc8df"),
+            when = predicates.handler("dlg_cond_arsonist_arsonist_mutation"),
         },
         {
             text = ccb.content.text("How are you doing these days?"),

@@ -88,7 +88,7 @@ ccb.content.define_spell {
     difficulty = 5,
     max_level = 35,
     base_casting_time = 800,
-    impact_handler = "w16b_sp_imp_magiclysm_ab8e05771f9e",
+    impact_handler = "spell_impact_demonic_possession_demon_possession",
     extra_spells = {
         { spell = "eoc_summon_setup", self = true },
     },

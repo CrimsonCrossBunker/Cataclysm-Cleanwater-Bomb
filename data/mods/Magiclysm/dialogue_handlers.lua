@@ -1,40 +1,42 @@
+-- Magiclysm dialogue handlers
 local ccb = require("ccb")
 local services = ccb.services
-local H = require("ccb_runtime_helpers").create()
+local E = require("eoc_runtime")
+local H = E.H
 
-ccb.runtime.handler("dlg_p_magiclysm_5418beee4326", function(ctx)
+ccb.runtime.handler("dlg_cond_perk_menu_caster_level_up_perk_menu_main", function(ctx)
     return (H.var_num(H.u(ctx), "num_perks") > 0)
 end)
 
-ccb.runtime.handler("dlg_p_magiclysm_941728746d69", function(ctx)
+ccb.runtime.handler("dlg_cond_forge_diviner_find_what_innawood_2", function(ctx)
     return (not (services.gameplay.mods.is_loaded("innawood")))
 end)
 
-ccb.runtime.handler("dlg_p_magiclysm_7c2159134cc6", function(ctx)
+ccb.runtime.handler("dlg_cond_forge_diviner_find_what_innawood", function(ctx)
     return services.gameplay.mods.is_loaded("innawood")
 end)
 
-ccb.runtime.handler("dlg_p_magiclysm_280f5b89c85b", function(ctx)
+ccb.runtime.handler("dlg_cond_forge_lord_diviner_cave_innawood", function(ctx)
     return (H.char_has_item(H.u(ctx), "denarius") and (not (services.gameplay.mods.is_loaded("innawood"))))
 end)
 
-ccb.runtime.handler("dlg_p_magiclysm_627fa3dba5e2", function(ctx)
+ccb.runtime.handler("dlg_cond_forge_lord_diviner_cave_innawood_2", function(ctx)
     return (H.char_has_item(H.u(ctx), "denarius") and services.gameplay.mods.is_loaded("innawood"))
 end)
 
-ccb.runtime.handler("dlg_a_magiclysm_35c28be1f42d", function(ctx)
+ccb.runtime.handler("dlg_act_perk_menu_caster_level_up_perk_menu_main", function(ctx)
     H.set_var("actor", H.u(ctx), ctx, "num_perks", (H.var_num(H.u(ctx), "num_perks")) - 1)
 end)
 
-ccb.runtime.handler("dlg_a_magiclysm_0a74c5591bcc", function(ctx)
+ccb.runtime.handler("dlg_act_perk_menu_playstyle_stormwrought_perk_menu_select_playstyle_2", function(ctx)
     ctx:set_conditional("perk_condition", (0 == 0))
 end)
 
-ccb.runtime.handler("dlg_a_magiclysm_cad85f26d6fa", function(ctx)
+ccb.runtime.handler("dlg_act_forge_lord_diviner", function(ctx)
     H.consume_item(H.u(ctx), "denarius", 1, 0)
 end)
 
-ccb.runtime.handler("dlg_a_magiclysm_b142e0f93d05", function(ctx)
+ccb.runtime.handler("dlg_act_forge_lord_diviner_tower_mission_forge_diviner_tower1_forge", function(ctx)
     if services.random.native_probability(1, (2)) then
         local _n1, _u2 = H.npc(ctx), H.u(ctx)
         local _mg3 = H.safe_id("mission", "MISSION_FORGE_DIVINER_TOWER1")

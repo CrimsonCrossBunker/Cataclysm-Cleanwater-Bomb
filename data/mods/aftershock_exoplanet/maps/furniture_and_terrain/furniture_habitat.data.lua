@@ -461,7 +461,7 @@ ccb.content.define_furniture {
         destroy_damage = { 40, 120 },
         no_laser_destroy = true,
     },
-    examine_handler = "w16b_tile_ex_aftershock_exoplanet_8a3072a84d7f",
+    examine_handler = "tile_examine_f_reinforced_displaycase_unlock_afs_display_case",
 }
 
 ccb.content.define_furniture {
@@ -676,14 +676,14 @@ ccb.content.define_furniture {
             },
         },
     },
-    examine_handler = "w16b_tile_ex_aftershock_exoplanet_c0eeb92bea86",
+    examine_handler = "tile_examine_f_security_panel_unlock_afs_security_panel",
 }
 
 ccb.content.define_furniture {
     id = "f_security_panel_10",
     name = "security override panel",
     copy_from = "f_security_panel",
-    examine_handler = "w16b_tile_ex_aftershock_exoplanet_d6559b6d06f7",
+    examine_handler = "tile_examine_f_security_panel_10_unlock_afs_security_panel_10",
 }
 
 ccb.content.define_furniture {
@@ -769,7 +769,7 @@ ccb.content.define_furniture {
         },
     },
     oxytorch = { result = "f_e_safe_o", duration = "14 seconds" },
-    examine_handler = "w16b_tile_ex_aftershock_exoplanet_6524a6a6b6d3",
+    examine_handler = "tile_examine_f_e_safe_l_unlock_afs_e_safe",
 }
 
 ccb.content.define_furniture {
@@ -973,5 +973,5 @@ ccb.content.define_furniture {
         },
     },
     oxytorch = { result = "f_intermodal_crate_open", duration = "14 seconds" },
-    examine_handler = "w16b_tile_ex_aftershock_exoplanet_aae3520fcb96",
+    examine_handler = "tile_examine_f_sealed_intermodal_crate_unlock_afs_crate",
 }

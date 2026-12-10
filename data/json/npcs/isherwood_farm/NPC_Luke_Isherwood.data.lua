@@ -103,12 +103,12 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Chris and I have a little project for you that we've cooked up, if you're interested."),
             next_topic = "TALK_ISHERWOOD_LUKE_Truck_Bomb",
-            when = predicates.handler("dlg_p_dda_da2ff9750594"),
+            when = predicates.handler("dlg_cond_isherwood_luke_isherwood_chris_1_luke_retrieve_truck_isherwood"),
         },
         {
             text = ccb.content.text("We've got the truck, what's next?"),
             next_topic = "TALK_ISHERWOOD_LUKE_Truck_Bomb_Plan_Part_2",
-            when = predicates.handler("dlg_p_dda_06109bce9e89"),
+            when = predicates.handler("dlg_cond_isherwood_luke_isherwood_chris_1_luke_retrieve_truck"),
         },
         {
             text = ccb.content.text("I've got the dynamite you requested, I can't wait to see how this works out."),
@@ -119,12 +119,12 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("How are those books doing for you?"),
             next_topic = "TALK_ISHERWOOD_LUKE_BOOKS2",
-            when = predicates.handler("dlg_p_dda_17932503160e"),
+            when = predicates.handler("dlg_cond_isherwood_luke_isherwood_luke_books2"),
         },
         {
             text = ccb.content.text("How are those books doing for you?"),
             next_topic = "TALK_ISHERWOOD_LUKE_BOOKS3",
-            when = predicates.handler("dlg_p_dda_a0ce66305f5e"),
+            when = predicates.handler("dlg_cond_isherwood_luke_isherwood_luke_books3"),
         },
         {
             text = ccb.content.text("Hey, what are you doing out here?"),

@@ -43,12 +43,12 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("How are my rounds coming?"),
             next_topic = "TALK_GUNSMITH_BULLET_PICKUP",
-            when = predicates.handler("dlg_p_dda_df5563c8a03b"),
+            when = predicates.handler("dlg_cond_gunsmith_services_gunsmith_bullet_pickup"),
         },
         {
             text = ccb.content.text("I'd like to convert some rounds."),
             next_topic = "TALK_GUNSMITH_CONVERT_TO_TYPE",
-            when = predicates.handler("dlg_p_dda_09d75b71ed57"),
+            when = predicates.handler("dlg_cond_gunsmith_services_gunsmith_convert_to_type"),
         },
         {
             text = ccb.content.text("Are you and Cody close?"),

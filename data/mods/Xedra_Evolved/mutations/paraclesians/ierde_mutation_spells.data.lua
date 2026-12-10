@@ -80,11 +80,11 @@ ccb.content.define_spell {
     valid_targets = { "self" },
     base_energy_cost = 450,
     difficulty = 8,
-    max_level = { handler = "w16b_sp_stat_xedra_evolved_893d5f083442", fallback = 0 },
+    max_level = { handler = "spell_stat_shared_max_level_5", fallback = 0 },
     base_casting_time = 180000,
     final_casting_time = 100,
     casting_time_increment = -6000,
-    impact_handler = "w16b_sp_imp_xedra_evolved_adf75aced3d4",
+    impact_handler = "spell_impact_ierde_cultivate_goblin_fruit_ierde_goblin_fruit",
 }
 
 ccb.content.define_spell {
@@ -434,7 +434,7 @@ ccb.content.define_spell {
     teachable = false,
     flags = { "SILENT", "NO_HANDS", "NO_LEGS" },
     valid_targets = { "self" },
-    impact_handler = "w16b_sp_imp_xedra_evolved_3385d210e18b",
+    impact_handler = "spell_impact_ierde_no_sleep_meditate_spell",
 }
 
 ccb.content.define_spell {
@@ -450,9 +450,9 @@ ccb.content.define_spell {
     valid_targets = { "self" },
     base_energy_cost = 1500,
     difficulty = 9,
-    max_level = { handler = "w16b_sp_stat_xedra_evolved_893d5f083442", fallback = 0 },
+    max_level = { handler = "spell_stat_shared_max_level_5", fallback = 0 },
     base_casting_time = 30000,
-    impact_handler = "w16b_sp_imp_xedra_evolved_e2212906e042",
+    impact_handler = "spell_impact_ierde_tunnel_translocation_spell_ierde_tunnel_translocate",
 }
 
 ccb.content.define_spell {
@@ -469,8 +469,8 @@ ccb.content.define_spell {
     base_energy_cost = 0,
     difficulty = 1,
     max_level = 1,
-    base_casting_time = { handler = "w16b_sp_stat_xedra_evolved_d1d16bace103", fallback = 0 },
-    impact_handler = "w16b_sp_imp_xedra_evolved_0198c80f01a9",
+    base_casting_time = { handler = "spell_stat_ierde_tunnel_translocation_attune_base_casting_time", fallback = 0 },
+    impact_handler = "spell_impact_ierde_tunnel_translocation_attune_ierde_tunnel_attunement",
 }
 
 ccb.content.define_spell {
@@ -489,11 +489,11 @@ ccb.content.define_spell {
     final_energy_cost = 300,
     energy_increment = -25,
     difficulty = 5,
-    max_level = { handler = "w16b_sp_stat_xedra_evolved_893d5f083442", fallback = 0 },
+    max_level = { handler = "spell_stat_shared_max_level_5", fallback = 0 },
     base_casting_time = 1500,
     final_casting_time = 500,
     casting_time_increment = -40,
-    impact_handler = "w16b_sp_imp_xedra_evolved_0c1ce2733304",
+    impact_handler = "spell_impact_ierde_iron_armor_spell",
 }
 
 ccb.content.define_spell {
@@ -511,9 +511,9 @@ ccb.content.define_spell {
     final_energy_cost = 450,
     energy_increment = -12,
     difficulty = 7,
-    max_level = { handler = "w16b_sp_stat_xedra_evolved_893d5f083442", fallback = 0 },
+    max_level = { handler = "spell_stat_shared_max_level_5", fallback = 0 },
     base_casting_time = 30000,
-    impact_handler = "w16b_sp_imp_xedra_evolved_ca0a93be1d17",
+    impact_handler = "spell_impact_ierde_reveal_earth_map_spell_ierde_reveal_map",
 }
 
 ccb.content.define_spell {
@@ -532,11 +532,11 @@ ccb.content.define_spell {
     final_energy_cost = 250,
     energy_increment = -15,
     difficulty = 4,
-    max_level = { handler = "w16b_sp_stat_xedra_evolved_893d5f083442", fallback = 0 },
+    max_level = { handler = "spell_stat_shared_max_level_5", fallback = 0 },
     base_casting_time = 25000,
     final_casting_time = 6000,
     casting_time_increment = -1200,
-    impact_handler = "w16b_sp_imp_xedra_evolved_61cad9d9222c",
+    impact_handler = "spell_impact_ierde_reshape_the_earth_spell_reshape_the_earth_selector",
     learned_spells = {
         { spell = "ierde_entrap_target_in_stone", level = 6 },
     },
@@ -553,15 +553,15 @@ ccb.content.define_spell {
     teachable = false,
     flags = { "SOMATIC", "VERBAL", "NO_EXPLOSION_SFX" },
     valid_targets = { "self" },
-    min_duration = { handler = "w16b_sp_stat_xedra_evolved_53b74939e8cb", fallback = 0 },
-    max_duration = { handler = "w16b_sp_stat_xedra_evolved_53b74939e8cb", fallback = 0 },
+    min_duration = { handler = "spell_stat_ierde_earthen_shield_spell_min_duration", fallback = 0 },
+    max_duration = { handler = "spell_stat_ierde_earthen_shield_spell_min_duration", fallback = 0 },
     base_energy_cost = 850,
     final_energy_cost = 650,
     energy_increment = -10,
     difficulty = 8,
-    max_level = { handler = "w16b_sp_stat_xedra_evolved_fd7d07b229d7", fallback = 0 },
+    max_level = { handler = "spell_stat_ierde_earthen_shield_spell_max_level", fallback = 0 },
     base_casting_time = 1500,
-    impact_handler = "w16b_sp_imp_xedra_evolved_42ad5569bf3d",
+    impact_handler = "spell_impact_ierde_earthen_shield_spell",
 }
 
 ccb.content.define_spell {
@@ -575,15 +575,15 @@ ccb.content.define_spell {
     teachable = false,
     flags = { "VERBAL", "SOMATIC", "NO_LEGS" },
     valid_targets = { "hostile" },
-    min_range = { handler = "w16b_sp_stat_xedra_evolved_d14a35e760fa", fallback = 0 },
-    max_range = { handler = "w16b_sp_stat_xedra_evolved_d14a35e760fa", fallback = 0 },
+    min_range = { handler = "spell_stat_ierde_entrap_target_in_stone_min_range", fallback = 0 },
+    max_range = { handler = "spell_stat_ierde_entrap_target_in_stone_min_range", fallback = 0 },
     base_energy_cost = 300,
     final_energy_cost = 150,
     energy_increment = -8,
     difficulty = 7,
-    max_level = { handler = "w16b_sp_stat_xedra_evolved_893d5f083442", fallback = 0 },
+    max_level = { handler = "spell_stat_shared_max_level_5", fallback = 0 },
     base_casting_time = 200,
     final_casting_time = 50,
     casting_time_increment = -10,
-    impact_handler = "w16b_sp_imp_xedra_evolved_d77bdd717bad",
+    impact_handler = "spell_impact_ierde_entrap_target_in_stone",
 }

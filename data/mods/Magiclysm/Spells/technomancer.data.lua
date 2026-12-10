@@ -674,7 +674,7 @@ ccb.content.define_spell {
     difficulty = 7,
     max_level = 20,
     base_casting_time = 3000,
-    impact_handler = "w16b_sp_imp_magiclysm_5210a0417178",
+    impact_handler = "spell_impact_technomancer_conjure_ups_conjure_ups_initiate",
     extra_spells = {
         { spell = "eoc_summon_setup", self = true },
     },
@@ -744,7 +744,7 @@ ccb.content.define_spell {
     difficulty = 6,
     max_level = 15,
     base_casting_time = 720000,
-    impact_handler = "w16b_sp_imp_magiclysm_2ee93df0c0c7",
+    impact_handler = "spell_impact_technomancer_create_ups_connection_technomancer_power",
     extra_spells = {
         { spell = "eoc_enhancement_setup", self = true },
     },

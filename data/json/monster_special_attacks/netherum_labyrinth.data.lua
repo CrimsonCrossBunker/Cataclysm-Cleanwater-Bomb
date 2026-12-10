@@ -28,5 +28,5 @@ ccb.content.define_spell {
     max_range = 25,
     min_aoe = 1,
     max_aoe = 1,
-    impact_handler = "w16b_sp_imp_dda_bc131e866afc",
+    impact_handler = "spell_impact_nl_phase_goo",
 }

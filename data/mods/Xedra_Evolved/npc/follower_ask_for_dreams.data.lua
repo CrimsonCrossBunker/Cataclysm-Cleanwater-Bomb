@@ -9,19 +9,19 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("You could produce some dreamdross?"),
             next_topic = "TALK_PRODUCE_DREAMDROSS",
-            when = predicates.handler("dlg_p_xedra_evolved_3a5567108775"),
-            actions = { actions.handler("dlg_a_xedra_evolved_e9fbf4617322") },
+            when = predicates.handler("dlg_cond_friend_follower_cast_spell_produce_dreamdross"),
+            actions = { actions.handler("dlg_act_friend_follower_cast_spell_skill_deduction") },
         },
         {
             text = ccb.content.text("[Ask them to produce dreamdross]"),
             next_topic = "TALK_PRODUCE_DREAMDROSS",
             when = predicates.all({ predicates.any({ predicates.has_trait("interlocutor", "HOMULLUS_DREAMWALKER"), predicates.has_trait("interlocutor", "CHANGELING_NOBLE_DREAMWALKER") }), predicates.negate(predicates.has_effect("interlocutor", "effect_follower_summoned_dross")) }),
-            actions = { actions.handler("dlg_a_xedra_evolved_e76c503af014") },
+            actions = { actions.handler("dlg_act_friend_follower_cast_spell_effect_follower_summoned_dross") },
         },
         {
             text = ccb.content.text("[Ask them to produce dreamdross]"),
             next_topic = "TALK_CANNOT_PRODUCE_DREAMDROSS_MANA",
-            when = predicates.handler("dlg_p_xedra_evolved_b585fe569540"),
+            when = predicates.handler("dlg_cond_friend_follower_cast_spell_cannot_produce_dreamdross_mana"),
         },
         {
             text = ccb.content.text("[Ask them to produce dreamdross]"),
@@ -38,13 +38,13 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("[Ask them to produce more dreamdross]"),
             next_topic = "TALK_PRODUCE_DREAMDROSS",
-            when = predicates.handler("dlg_p_xedra_evolved_3a5567108775"),
-            actions = { actions.handler("dlg_a_xedra_evolved_df03cb825851") },
+            when = predicates.handler("dlg_cond_friend_follower_cast_spell_produce_dreamdross"),
+            actions = { actions.handler("dlg_act_produce_dreamdross_skill_deduction_spell") },
         },
         {
             text = ccb.content.text("[Ask them to produce more dreamdross]"),
             next_topic = "TALK_CANNOT_PRODUCE_DREAMDROSS_MANA",
-            when = predicates.handler("dlg_p_xedra_evolved_8f5a48321ea0"),
+            when = predicates.handler("dlg_cond_produce_dreamdross_cannot_produce_dreamdross_mana"),
         },
         {
             text = ccb.content.text("Thanks.  Can we talk about something else?"),

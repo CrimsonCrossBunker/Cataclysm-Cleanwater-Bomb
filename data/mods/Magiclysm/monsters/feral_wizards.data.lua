@@ -977,8 +977,8 @@ ccb.content.define_monster {
                     npc_hit = "%1$s screams words of magic and a sickly-glowing eldritch bolt impacts <npcname>'s %2$s!",
                     npc_miss = "%1$s screams words of magic and <npcname> narrowly avoids a sickly-glowing eldritch bolt!",
                     npc_no_damage = "%1$s screams words of magic and <npcname>'s %2$s is impacted by a sickly-glowing eldritch bolt, but it does no damage.",
-                    when = "w16b_mon_when_magiclysm_1a7cb897b668",
-                    on_hit = "w16b_mon_hit_magiclysm_e96b61308c20",
+                    when = "mon_when_feral_radiation_mage_attacks_feral_rad_mage_magic_fissile",
+                    on_hit = "mon_hit_feral_radiation_mage_attacks_feral_rad_mage_magic_fissile_feral",
                 },
                 {
                     kind = "spell",
@@ -986,7 +986,7 @@ ccb.content.define_monster {
                     cooldown = 15,
                     spell = { id = "stormshaper_wall_of_fog", min_level = 3 },
                     casting_message = "%1$s gestures and a sudden force slams you to the ground!",
-                    when = "w16b_mon_when_magiclysm_055f7663f8f9",
+                    when = "mon_when_feral_radiation_mage_attacks_feral_rad_mage_wall_of_fog_effect",
                 },
                 {
                     kind = "spell",
@@ -994,7 +994,7 @@ ccb.content.define_monster {
                     cooldown = 25,
                     spell = { id = "feral_rad_mage_rad_spell", min_level = 5 },
                     casting_message = "%1$s makes arcane motions and the air is filled with burning gas!",
-                    when = "w16b_mon_when_magiclysm_1a7cb897b668",
+                    when = "mon_when_feral_radiation_mage_attacks_feral_rad_mage_magic_fissile",
                 },
                 {
                     kind = "spell",
@@ -1002,7 +1002,7 @@ ccb.content.define_monster {
                     cooldown = 15,
                     spell = { id = "mirror_image_rad_mage", min_level = 0 },
                     casting_message = "%1$s smiles and duplicates appear!",
-                    when = "w16b_mon_when_magiclysm_d703c72ddb40",
+                    when = "mon_when_feral_attacks_feral_thaum_sci_spell_mirrorimage_effect_maimed",
                 },
                 {
                     kind = "spell",
@@ -1010,7 +1010,7 @@ ccb.content.define_monster {
                     cooldown = 30,
                     spell = { id = "feral_rad_mage_summon_spell", min_level = 0 },
                     casting_message = "%1$s intones words of power and a corpse claws its way out of the ground!",
-                    when = "w16b_mon_when_magiclysm_d703c72ddb40",
+                    when = "mon_when_feral_attacks_feral_thaum_sci_spell_mirrorimage_effect_maimed",
                 },
                 {
                     kind = "spell",
@@ -1018,7 +1018,7 @@ ccb.content.define_monster {
                     cooldown = 50,
                     spell = { id = "disjunction_monster", min_level = 8 },
                     casting_message = "%1$s waves their hands in a gesture of negation!",
-                    when = "w16b_mon_when_magiclysm_d703c72ddb40",
+                    when = "mon_when_feral_attacks_feral_thaum_sci_spell_mirrorimage_effect_maimed",
                 },
             },
         },
@@ -1051,7 +1051,7 @@ ccb.content.define_monster {
                     cooldown = 20,
                     spell = { id = "feral_laze", min_level = 5 },
                     casting_message = "%1$s points and fires a beam of light!",
-                    when = "w16b_mon_when_magiclysm_140d572c6655",
+                    when = "mon_when_feral_technomancer_enhanced_attacks_feral_high_technomancer",
                 },
                 {
                     kind = "spell",
@@ -1059,7 +1059,7 @@ ccb.content.define_monster {
                     cooldown = 20,
                     spell = { id = "feral_technomancer_bless_spell", min_level = 2, hit_self = true },
                     casting_message = "%1$s mutters some words and their body is limned in light.",
-                    when = "w16b_mon_when_magiclysm_9fe5f25f3a2f",
+                    when = "mon_when_feral_technomancer_enhanced_attacks_feral_technomancer_bless",
                 },
                 {
                     kind = "spell",
@@ -1067,7 +1067,7 @@ ccb.content.define_monster {
                     cooldown = 20,
                     spell = { id = "feral_invisibility", min_level = 2, hit_self = true },
                     casting_message = "%1$s makes a gesture and disappears.",
-                    when = "w16b_mon_when_magiclysm_a1b4a552975d",
+                    when = "mon_when_feral_technomancer_enhanced_attacks_feral_high_technomancer_3",
                 },
                 {
                     kind = "spell",
@@ -1075,7 +1075,7 @@ ccb.content.define_monster {
                     cooldown = 65,
                     spell = { id = "feral_animated_blade", min_level = 10 },
                     casting_message = "%1$s gestures and swords appear out of thin air!",
-                    when = "w16b_mon_when_magiclysm_d703c72ddb40",
+                    when = "mon_when_feral_attacks_feral_thaum_sci_spell_mirrorimage_effect_maimed",
                 },
                 {
                     kind = "spell",
@@ -1083,7 +1083,7 @@ ccb.content.define_monster {
                     cooldown = 40,
                     spell = { id = "feral_synaptic_stimulation", min_level = 4, hit_self = true },
                     casting_message = "%1$s mutters some words and begins moving much faster.",
-                    when = "w16b_mon_when_magiclysm_73a01ef3ac0e",
+                    when = "mon_when_feral_technomancer_enhanced_attacks_feral_high_technomancer_2",
                 },
             },
         },

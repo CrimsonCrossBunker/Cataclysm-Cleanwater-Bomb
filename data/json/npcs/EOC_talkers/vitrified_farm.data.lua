@@ -21,7 +21,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("Place the glass storybook among the others."),
             next_topic = "vitrified_bookcase_add_book",
             when = predicates.has_item("speaker", "glass_book"),
-            actions = { actions.handler("w16b_a_dda_bbba2c52d514") },
+            actions = { actions.handler("dlg_act_vitrified_bookcase_talk_main_swap_glass_book_for_eyes") },
         },
         {
             text = ccb.content.text("Leave."),
@@ -49,7 +49,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("Place the glass sailboat in the pool."),
             next_topic = "vitrified_pool_add_boat",
             when = predicates.has_item("speaker", "glass_boat"),
-            actions = { actions.handler("w16b_a_dda_8aa0c6c12124") },
+            actions = { actions.handler("dlg_act_vitrified_pool_talk_main_swap_glass_boat_for_legs") },
         },
         {
             text = ccb.content.text("Leave."),
@@ -77,7 +77,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("Plant the withered apple in the soil."),
             next_topic = "vitrified_soil_add_apple",
             when = predicates.has_item("speaker", "glass_apple"),
-            actions = { actions.handler("w16b_a_dda_310c8f069d11") },
+            actions = { actions.handler("dlg_act_vitrified_soil_talk_main_swap_glass_apple_for_arms") },
         },
         {
             text = ccb.content.text("Leave."),
@@ -105,7 +105,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("Reassemble the doll."),
             next_topic = "vitrified_repair_doll",
             when = predicates.all({ predicates.has_item("speaker", "imperfect_doll_features"), predicates.has_item("speaker", "imperfect_doll_arms"), predicates.has_item("speaker", "imperfect_doll_legs") }),
-            actions = { actions.handler("w16b_a_dda_436f6f0b54ed") },
+            actions = { actions.handler("dlg_act_vitrified_doll_talk_main_repair_imperfect_doll") },
         },
         {
             text = ccb.content.text("Leave."),

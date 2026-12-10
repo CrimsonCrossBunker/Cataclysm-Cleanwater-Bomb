@@ -74,7 +74,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Do you need any help?"),
             switch = true,
-            trial = { kind = "condition", when = predicates.handler("dlg_p_dda_f855db4d8b27") },
+            trial = { kind = "condition", when = predicates.handler("dlg_cond_meteorologist_1_trial") },
             success = { next_topic = "TALK_MISSION_LIST", actions = { actions.clear_actor_value("interlocutor", "time_mission_meteorologist_wait") } },
             failure = { next_topic = "TALK_meteorologist_wait" },
         },
@@ -115,7 +115,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Yes, you can relax now."),
             next_topic = "TALK_meteorologist_safety_done",
-            when = predicates.handler("dlg_p_dda_f67f3b47ebe4"),
+            when = predicates.handler("dlg_cond_meteorologist_safety_lead_meteorologist_safety_done"),
         },
         {
             text = ccb.content.text("Don't worry, we're getting there soon."),
@@ -131,7 +131,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("<end_talking_bye>"),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("dlg_a_dda_e9a3927a8073"), "stop_following", actions.set_first_topic("TALK_meteorologist_safe") },
+            actions = { actions.handler("dlg_act_meteorologist_safety_done"), "stop_following", actions.set_first_topic("TALK_meteorologist_safe") },
         },
     },
 }

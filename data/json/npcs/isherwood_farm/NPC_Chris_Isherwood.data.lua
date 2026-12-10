@@ -64,60 +64,60 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Hi, your dad asked me to come find you, said you've been looking for your uncle."),
             next_topic = "TALK_ISHERWOOD_CHRIS_TALK1",
-            when = predicates.handler("dlg_p_dda_a01355dd84c8"),
+            when = predicates.handler("dlg_cond_isherwood_chris_isherwood_barry_rescued_3"),
             actions = { actions.set_actor_value("speaker", "u_met_Chris_Isherwood", "yes"), actions.set_actor_value("speaker", "u_met_an_isherwood", "yes") },
         },
         {
             text = ccb.content.text("I was talking to Luke earlier, said you had some interesting ideas about the world ending.  Is it tied to Barry's abduction?"),
             next_topic = "TALK_CHRIS_THEORIES",
-            when = predicates.handler("dlg_p_dda_4a15715ed8e3"),
+            when = predicates.handler("dlg_cond_isherwood_chris_isherwood_barry_rescued_2"),
         },
         {
             text = ccb.content.text("Hi, what have you been up to lately."),
             next_topic = "TALK_ISHERWOOD_CHRIS_TALK2",
-            when = predicates.handler("dlg_p_dda_3563a6faba65"),
+            when = predicates.handler("dlg_cond_isherwood_chris_isherwood_barry_rescued"),
         },
         {
             text = ccb.content.text("Can I hear your ideas about the world ending, now that we saved Barry?"),
             next_topic = "TALK_CHRIS_THEORIES",
-            when = predicates.handler("dlg_p_dda_c60e2fef403c"),
+            when = predicates.handler("dlg_cond_isherwood_chris_isherwood_barry_rescued_4"),
         },
         {
             text = ccb.content.text("Have you had any ideas for what your family could do?"),
             next_topic = "TALK_ISHERWOOD_CHRIS_RESCUE_BARRY_PLAN",
-            when = predicates.handler("dlg_p_dda_e23779bc32b5"),
+            when = predicates.handler("dlg_cond_isherwood_chris_npc_timer_thinking_about_plan_isherwood_barry"),
         },
         {
             text = ccb.content.text("Do you think we're ready to try this again?"),
             next_topic = "TALK_ISHERWOOD_CHRIS_RESCUE_BARRY_CHRIS_JOINS",
-            when = predicates.handler("dlg_p_dda_9a6581117466"),
+            when = predicates.handler("dlg_cond_isherwood_chris_isherwood_chris_1_isherwood_family_coming_2"),
         },
         {
             text = ccb.content.text("Do you think we're ready to try this again?"),
             next_topic = "TALK_ISHERWOOD_CHRIS_RESCUE_BARRY_PLAN2",
-            when = predicates.handler("dlg_p_dda_1b4379fba2e7"),
+            when = predicates.handler("dlg_cond_isherwood_chris_isherwood_chris_1_isherwood_family_coming"),
         },
         {
             text = ccb.content.text("I've got some SWAT gear that should work for the assault."),
             next_topic = "TALK_ISHERWOOD_CHRIS_RESCUE_BARRY_PLAN_Gear_Turn_Over",
-            when = predicates.handler("dlg_p_dda_352673c69d29"),
+            when = predicates.handler("dlg_cond_isherwood_chris_isherwood_chris_1_get_gear_isherwood_gear"),
         },
         {
             text = ccb.content.text("I've got enough SWAT gear to set everyone up for the assault."),
             next_topic = "TALK_ISHERWOOD_CHRIS_RESCUE_BARRY_PLAN_Gear_Done",
-            when = predicates.handler("dlg_p_dda_58b387811876"),
+            when = predicates.handler("dlg_cond_isherwood_chris_isherwood_chris_1_get_gear_isherwood_gear_2"),
             actions = { actions.finish_mission("MISSION_ISHERWOOD_CHRIS_1_GET_GEAR", { success = true }) },
         },
         {
             text = ccb.content.text("[LIE] I tried to get the SWAT gear, but it looks like someone looted it before I could get there."),
             next_topic = "TALK_ISHERWOOD_CHRIS_RESCUE_BARRY_PLAN_Gear_Fail",
-            when = predicates.handler("dlg_p_dda_f3dffbfae44f"),
+            when = predicates.handler("dlg_cond_isherwood_chris_isherwood_chris_1_get_gear_isherwood_gear_3"),
             actions = { actions.finish_mission("MISSION_ISHERWOOD_CHRIS_1_GET_GEAR", { success = false }) },
         },
         {
             text = ccb.content.text("I've got enough bags to set up a defensive wall."),
             next_topic = "TALK_ISHERWOOD_CHRIS_RESCUE_BARRY_PLAN_Wall_Done",
-            when = predicates.handler("dlg_p_dda_c74ca0bd1916"),
+            when = predicates.handler("dlg_cond_isherwood_chris_isherwood_chris_1_get_wall_bags_isherwood_wall"),
             actions = { actions.transfer_items("bag_canvas", 20), actions.finish_mission("MISSION_ISHERWOOD_CHRIS_1_GET_WALL_BAGS", { success = true }) },
         },
         {
@@ -261,7 +261,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("I might be able to help you get Barry back, but we've got to plan this out."),
             next_topic = "TALK_ISHERWOOD_CHRIS_RESCUE_BARRY",
-            when = predicates.handler("dlg_p_dda_4018badfc82f"),
+            when = predicates.handler("dlg_cond_isherwood_chris_migo_base_isherwood_barry_rescued_isherwood"),
             actions = { actions.offer_mission("MISSION_ISHERWOOD_CHRIS_1") },
         },
         {
@@ -303,17 +303,17 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Your dad asked me to come find you, said you've been looking for your uncle."),
             next_topic = "TALK_ISHERWOOD_CHRIS_TALK1",
-            when = predicates.handler("dlg_p_dda_a01355dd84c8"),
+            when = predicates.handler("dlg_cond_isherwood_chris_isherwood_barry_rescued_3"),
         },
         {
             text = ccb.content.text("I was talking to Luke earlier, he said you had some interesting ideas about the world ending."),
             next_topic = "TALK_CHRIS_THEORIES",
-            when = predicates.handler("dlg_p_dda_a01355dd84c8"),
+            when = predicates.handler("dlg_cond_isherwood_chris_isherwood_barry_rescued_3"),
         },
         {
             text = ccb.content.text("Do you think, monsters that kidnaped Barry are responsible for end of the world?"),
             next_topic = "TALK_CHRIS_THEORIES2",
-            when = predicates.handler("dlg_p_dda_3563a6faba65"),
+            when = predicates.handler("dlg_cond_isherwood_chris_isherwood_barry_rescued"),
         },
         {
             text = ccb.content.text("What sort of changes have you seen?"),
@@ -322,7 +322,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("<end_talking_leave>"),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_a01355dd84c8"),
+            when = predicates.handler("dlg_cond_isherwood_chris_isherwood_barry_rescued_3"),
         },
     },
 }
@@ -334,12 +334,12 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Actually, I was just planning to go in by myself.  I've handled worse."),
             next_topic = "TALK_ISHERWOOD_CHRIS_RESCUE_BARRY_GO_IT_ALONE",
-            when = predicates.handler("dlg_p_dda_1cb9d4920113"),
+            when = predicates.handler("dlg_cond_isherwood_chris_rescue_barry_count_allies"),
         },
         {
             text = ccb.content.text("I've got my own team here, we'll take this.  You stay back here, keep the family safe."),
             next_topic = "TALK_ISHERWOOD_CHRIS_RESCUE_BARRY_TAKE_OWN_TEAM",
-            when = predicates.handler("dlg_p_dda_430389987a1c"),
+            when = predicates.handler("dlg_cond_test_npc_allies_count_allies"),
         },
         {
             text = ccb.content.text("Yeah, I think we should work together on this.  Do you mind if I take the lead?  I've probably got more experience."),
@@ -403,7 +403,7 @@ ccb.content.define_dialogue_topic {
     id = "TALK_ISHERWOOD_CHRIS_RESCUE_BARRY_THE_ISHERWOODS",
     line = ccb.content.text("Probably.  They'd want to, for sure.\"  He looks thoughtful.  \"I'm sure we could use more help, but this isn't my strong suit.  Let me think about it.  If you have any ideas, run them by me."),
     on_enter = {
-        { once = "chris_thinking_about_plan", actions = { actions.handler("dlg_a_dda_6a23459ec0bd") } },
+        { once = "chris_thinking_about_plan", actions = { actions.handler("dlg_act_isherwood_chris_rescue_barry_the_isherwoods_on_enter_npc_timer") } },
     },
     replies = {
         {
@@ -428,12 +428,12 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Seems like a good plan to me."),
             next_topic = "TALK_ISHERWOOD_CHRIS_RESCUE_BARRY_PLAN2",
-            actions = { actions.handler("dlg_a_dda_ccd3f3c98ae9") },
+            actions = { actions.handler("dlg_act_isherwood_chris_rescue_barry_plan_isherwood_family_coming") },
         },
         {
             text = ccb.content.text("I think it's better we take my vehicle, and just leave them out of it."),
             next_topic = "TALK_ISHERWOOD_CHRIS_RESCUE_BARRY_PLAN_Cancel",
-            actions = { actions.handler("dlg_a_dda_f193e384473c") },
+            actions = { actions.handler("dlg_act_isherwood_chris_rescue_barry_plan_isherwood_family_coming_2") },
         },
         {
             text = ccb.content.text("Is there anyone else around here that could help us?"),
@@ -442,12 +442,12 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("I don't think one farmer with a hunting rifle is going to be enough to keep our backs safe."),
             next_topic = "TALK_ISHERWOOD_CHRIS_RESCUE_BARRY_PLAN_Gear",
-            when = predicates.handler("dlg_p_dda_58b78813d1ec"),
+            when = predicates.handler("dlg_cond_isherwood_chris_rescue_barry_plan_isherwood_gear_status"),
         },
         {
             text = ccb.content.text("I think we need some kind of secure fallback point for the family, maybe a defensive wall?"),
             next_topic = "TALK_ISHERWOOD_CHRIS_RESCUE_BARRY_PLAN_Wall",
-            when = predicates.handler("dlg_p_dda_d878d0dca848"),
+            when = predicates.handler("dlg_cond_isherwood_chris_rescue_barry_plan_isherwood_chris_1_get_wall"),
         },
         {
             text = ccb.content.text("We're going to need some way to breach the tower itself, possibly some form of explosives.  Do you know anyone who could help us with that?"),
@@ -472,7 +472,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("All right.  Let's kick some alien butt."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_dda_3a151799f896") },
+            actions = { actions.handler("dlg_act_isherwood_chris_rescue_barry_isherwood_family_coming_isherwood") },
         },
         {
             text = ccb.content.text("Is there anyone else around here that could help us?"),
@@ -513,7 +513,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Well, I guess it's just us.  <lets_go>"),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_dda_3a151799f896") },
+            actions = { actions.handler("dlg_act_isherwood_chris_rescue_barry_isherwood_family_coming_isherwood") },
         },
     },
 }
@@ -522,7 +522,7 @@ ccb.content.define_dialogue_topic {
     id = "TALK_ISHERWOOD_CHRIS_RESCUE_BARRY_TAKE_LISA2",
     line = ccb.content.text("*blinks.  \"My… yeah, of course Lisa could come.  Damn, she'd smack me if she knew I didn't think of that myself.  Mind if I go talk to her about it?  I'll get her to come out with me and we'll meet you together, if she's willing.\""),
     on_enter = {
-        { once = "plan_to_take_lisa", actions = { actions.set_actor_value("speaker", "lisa_isherwood_coming_too", "yes"), actions.handler("w16b_a_dda_3463a68f7091") } },
+        { once = "plan_to_take_lisa", actions = { actions.set_actor_value("speaker", "lisa_isherwood_coming_too", "yes"), actions.handler("dlg_act_isherwood_chris_rescue_barry_take_lisa2_on_enter_timer_chris") } },
     },
     replies = {
         {
@@ -536,12 +536,12 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("All right.  Let's kick some alien butt."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_dda_d6314d3ea231") },
+            actions = { actions.handler("dlg_act_isherwood_chris_rescue_barry_take_lisa2_isherwood_family_2") },
         },
         {
             text = ccb.content.text("Okay, I'll give you about an hour to talk with her about it.  I'll be back soon."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_dda_a205c9aeeaa7") },
+            actions = { actions.handler("dlg_act_isherwood_chris_rescue_barry_take_lisa2_isherwood_family_coming") },
         },
     },
 }
@@ -568,7 +568,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Let's go get your uncle back."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_dda_be75d0d448ce") },
+            actions = { actions.handler("dlg_act_isherwood_chris_rescue_barry_plan2_isherwood_family_coming") },
         },
         {
             text = ccb.content.text("I've changed my mind.  I think it's better we take my vehicle, and just leave them out of it."),
@@ -577,12 +577,12 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("I'm a bit worried about defenses.  Do you folks have any armor or equipment to help keep yourselves safe?"),
             next_topic = "TALK_ISHERWOOD_CHRIS_RESCUE_BARRY_PLAN_Gear",
-            when = predicates.handler("w16b_p_dda_80c4c2e841bf"),
+            when = predicates.handler("dlg_cond_isherwood_chris_rescue_barry_plan2_isherwood_gear_status"),
         },
         {
             text = ccb.content.text("I think we need some kind of secure fallback point for the family, maybe a defensive wall?"),
             next_topic = "TALK_ISHERWOOD_CHRIS_RESCUE_BARRY_PLAN_Wall",
-            when = predicates.handler("w16b_p_dda_c2662bc2e1a2"),
+            when = predicates.handler("dlg_cond_isherwood_chris_rescue_barry_plan2_isherwood_chris_1_get_wall"),
         },
         {
             text = ccb.content.text("We're going to need some way to breach the tower itself, possibly some form of explosives.  Do you know anyone who could help us with that?"),
@@ -631,31 +631,31 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("[5 Riot Armor] I've got enough riot armor for everyone."),
             next_topic = "TALK_ISHERWOOD_CHRIS_RESCUE_BARRY_PLAN_Gear_Turn_Over",
-            when = predicates.handler("dlg_p_dda_f53210a49dbf"),
-            actions = { actions.handler("dlg_a_dda_ac36764419c7") },
+            when = predicates.handler("dlg_cond_isherwood_chris_rescue_barry_plan_gear_turn_over_isherwood_4"),
+            actions = { actions.handler("dlg_act_isherwood_chris_rescue_barry_plan_gear_turn_over_isherwood_3") },
         },
         {
             text = ccb.content.text("[5 Riot Helmet] These crowd control helmets should help a lot."),
             next_topic = "TALK_ISHERWOOD_CHRIS_RESCUE_BARRY_PLAN_Gear_Turn_Over",
-            when = predicates.handler("dlg_p_dda_683b81f6faa8"),
-            actions = { actions.handler("dlg_a_dda_5bcc06cfd5dd") },
+            when = predicates.handler("dlg_cond_isherwood_chris_rescue_barry_plan_gear_turn_over_isherwood_3"),
+            actions = { actions.handler("dlg_act_isherwood_chris_rescue_barry_plan_gear_turn_over_isherwood_gear") },
         },
         {
             text = ccb.content.text("[5 Riot Arm Guard] I hope these armguards won't interfere with people's aim."),
             next_topic = "TALK_ISHERWOOD_CHRIS_RESCUE_BARRY_PLAN_Gear_Turn_Over",
-            when = predicates.handler("dlg_p_dda_657aabd51a14"),
-            actions = { actions.handler("dlg_a_dda_a11617c84486") },
+            when = predicates.handler("dlg_cond_isherwood_chris_rescue_barry_plan_gear_turn_over_isherwood_2"),
+            actions = { actions.handler("dlg_act_isherwood_chris_rescue_barry_plan_gear_turn_over_isherwood_2") },
         },
         {
             text = ccb.content.text("[5 Riot Leg Guard] I've got these leg guards to keep people from getting hobbled."),
             next_topic = "TALK_ISHERWOOD_CHRIS_RESCUE_BARRY_PLAN_Gear_Turn_Over",
-            when = predicates.handler("dlg_p_dda_60d6d15b9b8b"),
-            actions = { actions.handler("dlg_a_dda_e5ad87d70cd3") },
+            when = predicates.handler("dlg_cond_isherwood_chris_rescue_barry_plan_gear_turn_over_isherwood"),
+            actions = { actions.handler("dlg_act_isherwood_chris_rescue_barry_plan_gear_turn_over_isherwood_4") },
         },
         {
             text = ccb.content.text("We have enough full sets of riot control armor to cover everyone, head to toe."),
             next_topic = "TALK_ISHERWOOD_CHRIS_RESCUE_BARRY_PLAN_Gear_Done",
-            when = predicates.handler("dlg_p_dda_58b387811876"),
+            when = predicates.handler("dlg_cond_isherwood_chris_isherwood_chris_1_get_gear_isherwood_gear_2"),
             actions = { actions.finish_mission("MISSION_ISHERWOOD_CHRIS_1_GET_GEAR", { success = true }) },
         },
         {
@@ -844,7 +844,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("All right.  Let's kick some alien butt."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_dda_617ec9bf0096") },
+            actions = { actions.handler("dlg_act_isherwood_chris_rescue_barry_chris_try_again_isherwood_mission") },
         },
         {
             text = ccb.content.text("Is there anyone else around here that could help us?"),

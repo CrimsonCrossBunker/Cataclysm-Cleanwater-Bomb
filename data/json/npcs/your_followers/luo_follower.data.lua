@@ -28,7 +28,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("I just wanted to talk for a bit."),
             next_topic = "TALK_LUO_SOCIAL",
-            when = predicates.handler("dlg_p_dda_5d493fb3087d"),
+            when = predicates.handler("dlg_cond_friend"),
         },
         {
             text = ccb.content.text("Can you help me understand something?  (HELP/TUTORIAL)"),
@@ -119,21 +119,21 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Can you teach me anything?"),
             when = predicates.negate(predicates.conversation_state("radio")),
-            trial = { kind = "condition", when = predicates.handler("dlg_p_dda_24352433e095") },
+            trial = { kind = "condition", when = predicates.handler("dlg_cond_shared_trial") },
             success = { next_topic = "TALK_DENY_TRAIN" },
             failure = { next_topic = "TALK_TRAIN_PERSUADE_Luo" },
         },
         {
             text = ccb.content.text("Can you host a training seminar?"),
             when = predicates.all({ predicates.negate(predicates.conversation_state("radio")), predicates.negate(predicates.has_trait("interlocutor", "HALLUCINATION")) }),
-            trial = { kind = "condition", when = predicates.handler("dlg_p_dda_6df687e81cfd") },
+            trial = { kind = "condition", when = predicates.handler("dlg_cond_shared_trial_2") },
             success = { next_topic = "TALK_DENY_TRAIN_SEMINAR" },
             failure = { next_topic = "TALK_TRAIN_SEMINAR_PERSUADE_Luo" },
         },
         {
             text = ccb.content.text("I have something to teach you."),
             next_topic = "TALK_TRAIN_NPC",
-            when = predicates.handler("dlg_p_dda_6347d53c499b"),
+            when = predicates.handler("dlg_cond_shared_train_npc"),
         },
         {
             text = ccb.content.text("Let's trade items."),
@@ -164,7 +164,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Find a horse and mount up!"),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_e15f2a008540"),
+            when = predicates.handler("dlg_cond_shared_5"),
             actions = { "find_mount" },
         },
         {
@@ -176,7 +176,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Get off your mount, please."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_dc5e444f6fd5"),
+            when = predicates.handler("dlg_cond_shared_4"),
             actions = { "dismount" },
         },
         {

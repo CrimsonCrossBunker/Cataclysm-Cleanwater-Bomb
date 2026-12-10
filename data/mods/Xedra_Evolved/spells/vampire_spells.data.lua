@@ -50,9 +50,9 @@ ccb.content.define_spell {
     base_energy_cost = 0,
     difficulty = 5,
     max_level = 1,
-    base_casting_time = { handler = "w16b_sp_stat_xedra_evolved_dc6a6913b0e5", fallback = 0 },
-    final_casting_time = { handler = "w16b_sp_stat_xedra_evolved_dc6a6913b0e5", fallback = 0 },
-    impact_handler = "w16b_sp_imp_xedra_evolved_231b22f13248",
+    base_casting_time = { handler = "spell_stat_shared_base_casting_time", fallback = 0 },
+    final_casting_time = { handler = "spell_stat_shared_base_casting_time", fallback = 0 },
+    impact_handler = "spell_impact_blood_cost_familiar_attempt_horse_familiar",
     learned_spells = {
         { spell = "spell_feed_arion", level = 1 },
     },
@@ -75,9 +75,9 @@ ccb.content.define_spell {
     base_energy_cost = 0,
     difficulty = 1,
     max_level = 1,
-    base_casting_time = { handler = "w16b_sp_stat_xedra_evolved_dc6a6913b0e5", fallback = 0 },
-    final_casting_time = { handler = "w16b_sp_stat_xedra_evolved_dc6a6913b0e5", fallback = 0 },
-    impact_handler = "w16b_sp_imp_xedra_evolved_8432a61305e2",
+    base_casting_time = { handler = "spell_stat_shared_base_casting_time", fallback = 0 },
+    final_casting_time = { handler = "spell_stat_shared_base_casting_time", fallback = 0 },
+    impact_handler = "spell_impact_feed_arion_feed_horse_familiar",
 }
 
 ccb.content.define_spell {
@@ -320,7 +320,7 @@ ccb.content.define_spell {
     base_energy_cost = 0,
     difficulty = 1,
     base_casting_time = 25,
-    impact_handler = "w16b_sp_imp_xedra_evolved_39dfc7ee06f0",
+    impact_handler = "spell_impact_vampire_smell_nearby_blood_spell_vampire_scent_blood",
 }
 
 ccb.content.define_spell {
@@ -339,8 +339,8 @@ ccb.content.define_spell {
     base_energy_cost = 100,
     difficulty = 5,
     base_casting_time = 12000,
-    caster_when = "w16b_sp_cast_xedra_evolved_5316c1aa6179",
-    impact_handler = "w16b_sp_imp_xedra_evolved_cdf600ce96da",
+    caster_when = "spell_cast_shared",
+    impact_handler = "spell_impact_vampire_commune_with_night_spell_commune_night_map",
 }
 
 ccb.content.define_spell {
@@ -359,8 +359,8 @@ ccb.content.define_spell {
     base_energy_cost = 750,
     difficulty = 2,
     base_casting_time = 20,
-    caster_when = "w16b_sp_cast_xedra_evolved_5316c1aa6179",
-    impact_handler = "w16b_sp_imp_xedra_evolved_72ea234d97da",
+    caster_when = "spell_cast_shared",
+    impact_handler = "spell_impact_blood_heal_bloodheal_activated",
 }
 
 ccb.content.define_spell {
@@ -389,12 +389,12 @@ ccb.content.define_spell {
         "VAMPIRE",
         "VAMPIRE_ANATHEMA",
     },
-    min_range = { handler = "w16b_sp_stat_xedra_evolved_0f6a22ac8988", fallback = 0 },
-    max_range = { handler = "w16b_sp_stat_xedra_evolved_0f6a22ac8988", fallback = 0 },
+    min_range = { handler = "spell_stat_vampire_fear_gaze_spell_min_range", fallback = 0 },
+    max_range = { handler = "spell_stat_vampire_fear_gaze_spell_min_range", fallback = 0 },
     base_energy_cost = 150,
     base_casting_time = 25,
-    caster_when = "w16b_sp_cast_xedra_evolved_5316c1aa6179",
-    impact_handler = "w16b_sp_imp_xedra_evolved_c84cbff3a612",
+    caster_when = "spell_cast_shared",
+    impact_handler = "spell_impact_vampire_fear_gaze_spell_vampire_fear_gaze_activated",
 }
 
 ccb.content.define_spell {
@@ -423,13 +423,13 @@ ccb.content.define_spell {
         "VAMPIRE",
         "VAMPIRE_ANATHEMA",
     },
-    min_range = { handler = "w16b_sp_stat_xedra_evolved_0f6a22ac8988", fallback = 0 },
-    max_range = { handler = "w16b_sp_stat_xedra_evolved_0f6a22ac8988", fallback = 0 },
+    min_range = { handler = "spell_stat_vampire_fear_gaze_spell_min_range", fallback = 0 },
+    max_range = { handler = "spell_stat_vampire_fear_gaze_spell_min_range", fallback = 0 },
     base_energy_cost = 150,
     difficulty = 3,
     base_casting_time = 100,
-    caster_when = "w16b_sp_cast_xedra_evolved_5316c1aa6179",
-    impact_handler = "w16b_sp_imp_xedra_evolved_42f8e482aba1",
+    caster_when = "spell_cast_shared",
+    impact_handler = "spell_impact_hypnotic_gaze_hypnotic_gaze_activated",
 }
 
 ccb.content.define_spell {
@@ -447,7 +447,7 @@ ccb.content.define_spell {
     base_energy_cost = 0,
     difficulty = 2,
     base_casting_time = 150,
-    impact_handler = "w16b_sp_imp_xedra_evolved_e3cc5430eab1",
+    impact_handler = "spell_impact_vampire_earth_slumber_spell_vampire_earth_slumber_activated",
 }
 
 ccb.content.define_spell {
@@ -465,7 +465,7 @@ ccb.content.define_spell {
     base_energy_cost = 0,
     difficulty = 2,
     base_casting_time = 100,
-    impact_handler = "w16b_sp_imp_xedra_evolved_9ed9fa94e371",
+    impact_handler = "spell_impact_vampire_torpor_vampire_torpor_activated",
 }
 
 ccb.content.define_spell {
@@ -481,7 +481,7 @@ ccb.content.define_spell {
     flags = { "NO_HANDS", "SILENT", "NO_FAIL" },
     valid_targets = { "self" },
     base_casting_time = 500,
-    impact_handler = "w16b_sp_imp_xedra_evolved_b478691bc2ad",
+    impact_handler = "spell_impact_vampire_mist_form_pass_through_doors_and_windows_vampire",
 }
 
 ccb.content.define_spell {
@@ -500,8 +500,8 @@ ccb.content.define_spell {
     base_energy_cost = 300,
     difficulty = 5,
     base_casting_time = 50,
-    caster_when = "w16b_sp_cast_xedra_evolved_5316c1aa6179",
-    impact_handler = "w16b_sp_imp_xedra_evolved_a6444202cd65",
+    caster_when = "spell_cast_shared",
+    impact_handler = "spell_impact_vampire_invisible_in_dark",
 }
 
 ccb.content.define_spell {
@@ -517,5 +517,5 @@ ccb.content.define_spell {
     flags = { "SILENT", "NO_HANDS", "NO_LEGS", "NO_FAIL" },
     valid_targets = { "self" },
     difficulty = 0,
-    impact_handler = "w16b_sp_imp_xedra_evolved_eba62fbec1d3",
+    impact_handler = "spell_impact_mentor_vanish",
 }

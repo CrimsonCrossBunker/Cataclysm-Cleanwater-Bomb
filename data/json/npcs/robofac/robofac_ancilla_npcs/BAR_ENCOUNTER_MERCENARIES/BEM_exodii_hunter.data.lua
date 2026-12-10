@@ -27,7 +27,7 @@ ccb.content.define_npc_class {
 ccb.content.define_dialogue_topic {
     id = { "BEM_EXODII_HUNTER_1" },
     line = {
-        when = predicates.handler("dlg_p_dda_20bee21da2dc"),
+        when = predicates.handler("dlg_cond_bem_exodii_hunter_1_line_ancilla_autodoc_placed"),
         yes = {
             when = predicates.has_trait("speaker", "EXODII_CYBERFRAME_GENERIC"),
             yes = ccb.content.text("&The garishly-dressed hunter greets you with a surprised glance, but ultimately, a sly smile and a haughty accent.  An Exodii rifle is resting against the table.  \"You, yes you.  I've heard of you.  I'm a collector, you see, and well, I am told we've developed a rather practical appetite for, let us say, mechanical delights.  So, I've taken the liberty of collecting and cleaning a few choice specimens.  Do have a look.  These are the finest cuts of alien machinery you're likely to find this side of oblivion.\""),
@@ -46,18 +46,18 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Sure, let's see what you have to offer."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_20bee21da2dc"),
+            when = predicates.handler("dlg_cond_bem_exodii_hunter_1_line_ancilla_autodoc_placed"),
             actions = { "start_trade" },
         },
         {
             text = ccb.content.text("Sorry, not interested."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_20bee21da2dc"),
+            when = predicates.handler("dlg_cond_bem_exodii_hunter_1_line_ancilla_autodoc_placed"),
         },
         {
             text = ccb.content.text("Alright.  Maybe some other time."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_f8514680dee5"),
+            when = predicates.handler("dlg_cond_bem_exodii_hunter_1_ancilla_autodoc_placed"),
         },
     },
 }

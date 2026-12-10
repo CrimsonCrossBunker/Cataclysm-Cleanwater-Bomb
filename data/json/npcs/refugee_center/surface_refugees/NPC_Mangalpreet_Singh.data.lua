@@ -157,7 +157,7 @@ ccb.content.define_dialogue_topic {
         joined = {
             ccb.content.text("I have my family.  I have the Guru Granth Sahib"),
             {
-            when = predicates.handler("dlg_p_dda_f4f8d93f10a9"),
+            when = predicates.handler("dlg_cond_refugee_joined_2"),
             yes = ccb.content.text(".  For a while, I thought these might not be enough but… I am allowing myself to hope"),
             no = ccb.content.text(".  I have these things, but I do not have peace.  No one here does"),
         },

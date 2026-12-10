@@ -218,7 +218,7 @@ ccb.content.define_monster {
             damage = {
                 { type = "stab", amount = 22, penetration = 5 },
             },
-            when = "w16b_mon_when_dda_d1a34240329d",
+            when = "mon_when_devourer_daitya_attacks_bite_daitya",
         },
         {
             id = "stretch_bite",
@@ -263,8 +263,8 @@ ccb.content.define_monster {
             npc_hit = "An orifice on the side of %s swells and splits open, and a gore-smeared smaller version of this abomination hurls itself free!",
             npc_miss = "An orifice on the side of %s swells and splits open, and a gore-smeared smaller version of this abomination hurls itself free!",
             npc_no_damage = "An orifice on the side of %s swells and splits open, and a gore-smeared smaller version of this abomination hurls itself free!",
-            when = "w16b_mon_when_dda_95e7999fef3d",
-            on_hit = "w16b_mon_hit_dda_19af43c2a949",
+            when = "mon_when_devourer_daitya_attacks_daitya_spawn_clones",
+            on_hit = "mon_hit_devourer_daitya_attacks_daitya_spawn_clones",
         },
     },
     death = {
@@ -739,8 +739,8 @@ ccb.content.define_monster {
         { id = "grab", cooldown = 7 },
         { id = "scratch" },
         { reference = "ZOMBIE_FUSE", cooldown = 80 },
-        { id = "grab_2", accuracy = 5, when = "w16b_mon_when_dda_64dd62fe7d65" },
-        { id = "grab_3", accuracy = 6, when = "w16b_mon_when_dda_3b15b98d0c92" },
+        { id = "grab_2", accuracy = 5, when = "mon_when_devourer_attacks_grab_2" },
+        { id = "grab_3", accuracy = 6, when = "mon_when_devourer_attacks_grab_3" },
         {
             kind = "bite",
             id = "bite_devourer_1",
@@ -750,7 +750,7 @@ ccb.content.define_monster {
             damage = {
                 { type = "stab", amount = 15 },
             },
-            when = "w16b_mon_when_dda_a02c014982fb",
+            when = "mon_when_devourer_attacks_bite_devourer_1",
         },
         {
             kind = "bite",
@@ -762,7 +762,7 @@ ccb.content.define_monster {
             damage = {
                 { type = "stab", amount = 22, penetration = 5 },
             },
-            when = "w16b_mon_when_dda_2d7d926a8d02",
+            when = "mon_when_devourer_attacks_bite_devourer_2",
         },
         {
             kind = "bite",
@@ -774,7 +774,7 @@ ccb.content.define_monster {
             damage = {
                 { type = "stab", amount = 35, penetration = 10 },
             },
-            when = "w16b_mon_when_dda_38894ffc5cf5",
+            when = "mon_when_devourer_attacks_bite_devourer_3",
         },
         {
             id = "stretch_bite",
@@ -788,7 +788,7 @@ ccb.content.define_monster {
             npc_hit = "A tangle of flesh covered in maws shoots out from %1$s, and its teeth sink into <npcname>'s %2$s!",
             npc_miss = "A tangle of flesh covered in maws shoots out from %1$s, but <npcname> dodges!",
             npc_no_damage = "A tangle of flesh covered in maws shoots out from %1$s, but glances off <npcname>'s armor.",
-            when = "w16b_mon_when_dda_59fed3e78217",
+            when = "mon_when_devourer_attacks_stretch_bite",
         },
         {
             id = "smash",
@@ -802,10 +802,10 @@ ccb.content.define_monster {
             npc_hit = "A meaty tendril slams into <npcname>'s %2$s, sending them flying!",
             npc_miss = "%1$s swings a meaty tendril at <npcname>, but they dodge!",
             npc_no_damage = "A meaty tendril slams into <npcname>'s %2$s, but does no damage!",
-            when = "w16b_mon_when_dda_6bf0c3272467",
+            when = "mon_when_devourer_attacks_smash",
         },
-        { id = "acid_charge", when = "w16b_mon_when_dda_0dd731eb5657" },
-        { id = "acid_slash", when = "w16b_mon_when_dda_33e98f0bbc1d" },
+        { id = "acid_charge", when = "mon_when_devourer_attacks_acid_charge_effect_maimed_acid_gland_body_part" },
+        { id = "acid_slash", when = "mon_when_devourer_attacks_acid_slash_effect_maimed_acid_gland_body_part" },
         {
             kind = "melee",
             id = "devourer_spawn_raptors",
@@ -822,8 +822,8 @@ ccb.content.define_monster {
             npc_hit = "A bubo on the side of %s swells and bursts, and gore-smeared winged beasts hurl themselves into the air!",
             npc_miss = "A bubo on the side of %s swells and bursts, and gore-smeared winged beasts hurl themselves into the air!",
             npc_no_damage = "A bubo on the side of %s swells and bursts, and gore-smeared winged beasts hurl themselves into the air!",
-            when = "w16b_mon_when_dda_61a0abd2c3e5",
-            on_hit = "w16b_mon_hit_dda_42070f6819f0",
+            when = "mon_when_devourer_attacks_devourer_spawn_raptors_effect_absorbed",
+            on_hit = "mon_hit_devourer_attacks_devourer_spawn_raptors",
         },
     },
     death = {

@@ -202,7 +202,7 @@ ccb.content.define_spell {
     description = "A few daffodil warriors appear near you.  They will fight for you, but they will fade away after a day.",
     flags = { "NO_LEGS", "SILENT", "NO_EXPLOSION_SFX", "NO_FAIL", "NO_HANDS", "NON_MAGICAL" },
     valid_targets = { "self" },
-    impact_handler = "w16b_sp_imp_xedra_evolved_517d1a97e0eb",
+    impact_handler = "spell_impact_call_daffodil",
 }
 
 -- NO_I18N
@@ -231,7 +231,7 @@ ccb.content.define_spell {
     message = "",
     flags = { "SILENT", "NO_EXPLOSION_SFX", "NO_FAIL" },
     valid_targets = { "self" },
-    impact_handler = "w16b_sp_imp_xedra_evolved_46f11199f37d",
+    impact_handler = "spell_impact_boann_retaliation",
 }
 
 ccb.content.define_spell {
@@ -250,7 +250,7 @@ ccb.content.define_spell {
     min_aoe = 60,
     max_aoe = 60,
     base_casting_time = 0,
-    impact_handler = "w16b_sp_imp_xedra_evolved_16049a32de34",
+    impact_handler = "spell_impact_boann_banish_monsters_check_boann_retaliation_non_player",
 }
 
 -- NO_I18N

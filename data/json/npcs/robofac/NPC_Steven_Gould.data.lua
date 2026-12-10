@@ -69,7 +69,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("[10 HGC] You have a deal."),
             next_topic = "TALK_ROBOFAC_MERC_MONSTER_CORPSE_1_EQUIPMENT_ACCEPTED",
             when = predicates.has_inventory("speaker", "RobofacCoin", 10),
-            actions = { actions.handler("dlg_a_dda_ecb25882f709"), actions.set_actor_value("speaker", "bought_gear_monster_corpse_merc", "yes") },
+            actions = { actions.handler("dlg_act_robofac_merc_monster_corpse_1_equipment_robofac_merc_monster"), actions.set_actor_value("speaker", "bought_gear_monster_corpse_merc", "yes") },
         },
     },
 }

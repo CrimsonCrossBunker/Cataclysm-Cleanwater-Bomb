@@ -135,7 +135,7 @@ ccb.content.define_spell {
     min_range = 60,
     max_range = 60,
     max_level = 1,
-    impact_handler = "w16b_sp_imp_mindovermatter_acd103bac23e",
+    impact_handler = "spell_impact_hidebehind_apply_obscurity_power_monster_apply_obscurity",
 }
 
 ccb.content.define_spell {
@@ -154,7 +154,7 @@ ccb.content.define_spell {
     range_increment = 1,
     max_range = 80,
     max_level = 30,
-    impact_handler = "w16b_sp_imp_mindovermatter_e35fce980f9f",
+    impact_handler = "spell_impact_teleporter_breach_lab_devourer_teleport_summon_lab_devourer",
 }
 
 ccb.content.define_spell {
@@ -169,7 +169,7 @@ ccb.content.define_spell {
     min_range = 20,
     max_range = 20,
     max_level = 1,
-    impact_handler = "w16b_sp_imp_mindovermatter_6c77438a9689",
+    impact_handler = "spell_impact_amalgamation_telekinetic_shielder_shield_other_spell",
 }
 
 -- NO_I18N
@@ -200,7 +200,7 @@ ccb.content.define_spell {
     valid_targets = { "hostile" },
     min_range = 15,
     max_range = 15,
-    impact_handler = "w16b_sp_imp_mindovermatter_cab969960e4d",
+    impact_handler = "spell_impact_silent_one_drain_monster_silent_one_draining_power",
 }
 
 ccb.content.define_spell {
@@ -213,7 +213,7 @@ ccb.content.define_spell {
     valid_targets = { "ally", "hostile", "self" },
     min_aoe = 45,
     max_aoe = 45,
-    impact_handler = "w16b_sp_imp_mindovermatter_d8745b22534f",
+    impact_handler = "spell_impact_silent_one_detect_psionic_activity",
 }
 
 ccb.content.define_spell {
@@ -226,7 +226,7 @@ ccb.content.define_spell {
     valid_targets = { "ally", "hostile", "self" },
     min_aoe = 15,
     max_aoe = 15,
-    impact_handler = "w16b_sp_imp_mindovermatter_ec7662648390",
+    impact_handler = "spell_impact_silent_one_detect_psionic_activity_aggressive",
 }
 
 ccb.content.define_spell {
@@ -240,7 +240,7 @@ ccb.content.define_spell {
     max_damage = 2,
     min_range = 25,
     max_level = 1,
-    impact_handler = "w16b_sp_imp_mindovermatter_ec64e1dc6ea8",
+    impact_handler = "spell_impact_null_break_concentration_spell",
 }
 
 ccb.content.define_spell {
@@ -264,7 +264,7 @@ ccb.content.define_spell {
     range_increment = 1,
     max_range = 100,
     max_level = 100,
-    impact_handler = "w16b_sp_imp_mindovermatter_78768132e537",
+    impact_handler = "spell_impact_clairsentient_discern_weakness_monster_triffid_clear",
 }
 
 ccb.content.define_spell {
@@ -280,7 +280,7 @@ ccb.content.define_spell {
     range_increment = 1,
     max_range = 23,
     max_level = 20,
-    impact_handler = "w16b_sp_imp_mindovermatter_dfc2bbf9a0c3",
+    impact_handler = "spell_impact_teleporter_triffid_summon_allies",
 }
 
 ccb.content.define_spell {
@@ -298,7 +298,7 @@ ccb.content.define_spell {
     min_duration = 150,
     max_duration = 400,
     max_level = 20,
-    impact_handler = "w16b_sp_imp_mindovermatter_d5b58d782a67",
+    impact_handler = "spell_impact_electrokinetic_paralysis_monster_electrokin_monster",
 }
 
 ccb.content.define_spell {
@@ -323,7 +323,7 @@ ccb.content.define_spell {
     min_aoe = 5,
     max_aoe = 25,
     max_level = 20,
-    impact_handler = "w16b_sp_imp_mindovermatter_f76349762c25",
+    impact_handler = "spell_impact_electrokinetic_power_draining_electronkinetic_monster",
 }
 
 ccb.content.define_spell {
@@ -337,7 +337,7 @@ ccb.content.define_spell {
     min_range = 30,
     difficulty = 1,
     max_level = 20,
-    impact_handler = "w16b_sp_imp_mindovermatter_387ee7a2aac4",
+    impact_handler = "spell_impact_eater_drain_monster",
 }
 
 ccb.content.define_spell {
@@ -351,5 +351,5 @@ ccb.content.define_spell {
     min_range = 30,
     difficulty = 1,
     max_level = 20,
-    impact_handler = "w16b_sp_imp_mindovermatter_387ee7a2aac4",
+    impact_handler = "spell_impact_eater_drain_monster",
 }

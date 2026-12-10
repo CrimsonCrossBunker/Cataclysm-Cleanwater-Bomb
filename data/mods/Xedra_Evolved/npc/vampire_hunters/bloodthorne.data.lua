@@ -132,7 +132,7 @@ ccb.content.define_dialogue_topic {
     line = {
         choices = {
             {
-            when = predicates.handler("w16b_p_xedra_evolved_a36fde5af7fe"),
+            when = predicates.handler("dlg_cond_vampire_hunter_bloodthorne_offer_cure_choices_human_blood"),
             yes = ccb.content.text("Before that, you must starve yourself of blood so I know you genuinely want to be freed.  Return to me when you will show symptoms of blood starvation and I will cure you."),
             no = ccb.content.text("You starved yourself of blood.  Good.  Now lie there on the dirt and stay perfectly still while the heartvines do their work.  It'll take half an hour, it'll hurt and you'll probably need a few days to recover, but you won't become another victim of this curse."),
         },
@@ -142,13 +142,13 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Go ahead."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("w16b_p_xedra_evolved_f917d87baf9c"),
-            actions = { actions.handler("w16b_a_xedra_evolved_e185a1582968") },
+            when = predicates.handler("dlg_cond_vampire_hunter_bloodthorne_offer_cure_human_blood_vitamin_2"),
+            actions = { actions.handler("dlg_act_vampire_hunter_bloodthorne_bloodthorne_druid_purge_vampirism_in") },
         },
         {
             text = ccb.content.text("Go ahead."),
             next_topic = "TALK_VAMPIRE_HUNTER_BLOODTHORNE_CURE_WARNING",
-            when = predicates.handler("w16b_p_xedra_evolved_8a7c92bf3c2d"),
+            when = predicates.handler("dlg_cond_vampire_hunter_bloodthorne_offer_cure_human_blood_vitamin"),
         },
     },
 }
@@ -168,7 +168,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Do it.  <color_red>This might literally kill you.</color>"),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_xedra_evolved_e185a1582968") },
+            actions = { actions.handler("dlg_act_vampire_hunter_bloodthorne_bloodthorne_druid_purge_vampirism_in") },
         },
     },
 }
@@ -244,17 +244,17 @@ ccb.content.define_dialogue_topic {
     line = {
         choices = {
             {
-            when = predicates.handler("dlg_p_xedra_evolved_79ce6c0fc7d3"),
+            when = predicates.handler("dlg_cond_vampire_hunter_bloodthorne_sell_samples_choices_sold_arvore_2"),
             yes = ccb.content.text("I'll take as many as you offer."),
             no = {
                 choices = {
                     {
-                    when = predicates.handler("dlg_p_xedra_evolved_3f092d269806"),
+                    when = predicates.handler("dlg_cond_vampire_hunter_bloodthorne_sell_samples_choices_sold_arvore"),
                     yes = ccb.content.text("You started hunting nature spirits?  Good!  Don't feel bad about them.  If they won't use their powers against the bloodsuckers, we will take these powers for ourselves to fight this war."),
                     no = {
                         choices = {
                             {
-                            when = predicates.handler("dlg_p_xedra_evolved_e5045d407662"),
+                            when = predicates.handler("dlg_cond_vampire_hunter_bloodthorne_sell_samples_choices_sold_arvore_3"),
                             yes = ccb.content.text("I'll have to offer less help per sample, as I can't keep giving favors away for so little."),
                             no = ccb.content.text("The more samples, the better.  I'll need as many as possible so I may make more Bloodthorne druids someday."),
                         },
@@ -271,19 +271,19 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("[Sell her 1 arvore sample]"),
             next_topic = "TALK_VAMPIRE_HUNTER_BLOODTHORNE_SELL_SAMPLES",
             when = predicates.has_item("speaker", "arvore_sample"),
-            actions = { actions.transfer_items("arvore_sample"), actions.handler("dlg_a_xedra_evolved_222ea183fbd2") },
+            actions = { actions.transfer_items("arvore_sample"), actions.handler("dlg_act_vampire_hunter_bloodthorne_sell_samples_sold_arvore_sample_to_2") },
         },
         {
             text = ccb.content.text("[Sell her 5 arvore samples]"),
             next_topic = "TALK_VAMPIRE_HUNTER_BLOODTHORNE_SELL_SAMPLES",
             when = predicates.has_inventory("speaker", "arvore_sample", 5),
-            actions = { actions.transfer_items("arvore_sample", 5), actions.handler("dlg_a_xedra_evolved_c270fbcc5a33") },
+            actions = { actions.transfer_items("arvore_sample", 5), actions.handler("dlg_act_vampire_hunter_bloodthorne_sell_samples_sold_arvore_sample_to_3") },
         },
         {
             text = ccb.content.text("[Sell her 10 arvore samples]"),
             next_topic = "TALK_VAMPIRE_HUNTER_BLOODTHORNE_SELL_SAMPLES",
             when = predicates.has_inventory("speaker", "arvore_sample", 10),
-            actions = { actions.transfer_items("arvore_sample", 10), actions.handler("dlg_a_xedra_evolved_1dee5cbf43dc") },
+            actions = { actions.transfer_items("arvore_sample", 10), actions.handler("dlg_act_vampire_hunter_bloodthorne_sell_samples_sold_arvore_sample_to") },
         },
         {
             text = ccb.content.text("<end_talking_bye>"),

@@ -123,7 +123,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("[Give them the cure]"),
             next_topic = "TALK_DONE",
             when = predicates.has_trait("interlocutor", "VAMPIRE_REASON_UNWILLING"),
-            actions = { actions.transfer_items("blood_treatment"), actions.set_actor_value("speaker", "completed_hunter_cure_target", "yes"), actions.handler("dlg_a_xedra_evolved_311733d56240") },
+            actions = { actions.transfer_items("blood_treatment"), actions.set_actor_value("speaker", "completed_hunter_cure_target", "yes"), actions.handler("dlg_act_vampire_mission_target_cure") },
         },
     },
 }
@@ -147,7 +147,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("[Give them the cure]"),
             next_topic = "TALK_DONE",
-            actions = { actions.transfer_items("blood_treatment"), actions.set_actor_value("speaker", "completed_hunter_cure_target", "yes"), actions.handler("dlg_a_xedra_evolved_59715f55401e") },
+            actions = { actions.transfer_items("blood_treatment"), actions.set_actor_value("speaker", "completed_hunter_cure_target", "yes"), actions.handler("dlg_act_vampire_mission_target_cure_convinced") },
         },
     },
 }

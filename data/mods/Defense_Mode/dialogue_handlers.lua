@@ -1,412 +1,532 @@
+-- Defense_Mode dialogue handlers
 local ccb = require("ccb")
 local services = ccb.services
-local H = require("ccb_runtime_helpers").create()
+local E = require("eoc_runtime")
+local H = E.H
 
-ccb.runtime.handler("dlg_p_defense_mode_010eff7a1ea0", function(ctx)
+ccb.runtime.handler("dlg_cond_defense_mode_enemy_selection_regular_zombies_allowed", function(ctx)
     return (H.global_var_num("regular_zombies_allowed") == 0)
 end)
 
-ccb.runtime.handler("dlg_p_defense_mode_5c817e0fd0d5", function(ctx)
+ccb.runtime.handler("dlg_cond_defense_mode_enemy_selection_regular_zombies_allowed_2", function(ctx)
     return (H.global_var_num("regular_zombies_allowed") == 1)
 end)
 
-ccb.runtime.handler("dlg_p_defense_mode_94c0a1394fc8", function(ctx)
+ccb.runtime.handler("dlg_cond_defense_mode_enemy_selection_special_zombies_allowed_2", function(ctx)
     return (H.global_var_num("special_zombies_allowed") == 0)
 end)
 
-ccb.runtime.handler("dlg_p_defense_mode_33067f8c26d6", function(ctx)
+ccb.runtime.handler("dlg_cond_defense_mode_enemy_selection_special_zombies_allowed", function(ctx)
     return (H.global_var_num("special_zombies_allowed") == 1)
 end)
 
-ccb.runtime.handler("dlg_p_defense_mode_ef1a26f8fe4f", function(ctx)
+ccb.runtime.handler("dlg_cond_defense_mode_enemy_selection_spiders_allowed_2", function(ctx)
     return (H.global_var_num("spiders_allowed") == 0)
 end)
 
-ccb.runtime.handler("dlg_p_defense_mode_d51e85c0aeb5", function(ctx)
+ccb.runtime.handler("dlg_cond_defense_mode_enemy_selection_spiders_allowed", function(ctx)
     return (H.global_var_num("spiders_allowed") == 1)
 end)
 
-ccb.runtime.handler("dlg_p_defense_mode_50cf2f50deb1", function(ctx)
+ccb.runtime.handler("dlg_cond_defense_mode_enemy_selection_triffids_allowed", function(ctx)
     return (H.global_var_num("triffids_allowed") == 0)
 end)
 
-ccb.runtime.handler("dlg_p_defense_mode_92f29bde9172", function(ctx)
+ccb.runtime.handler("dlg_cond_defense_mode_enemy_selection_triffids_allowed_2", function(ctx)
     return (H.global_var_num("triffids_allowed") == 1)
 end)
 
-ccb.runtime.handler("dlg_p_defense_mode_0c5d3a6721cc", function(ctx)
+ccb.runtime.handler("dlg_cond_defense_mode_enemy_selection_robots_allowed", function(ctx)
     return (H.global_var_num("robots_allowed") == 0)
 end)
 
-ccb.runtime.handler("dlg_p_defense_mode_5dc0484a959a", function(ctx)
+ccb.runtime.handler("dlg_cond_defense_mode_enemy_selection_robots_allowed_2", function(ctx)
     return (H.global_var_num("robots_allowed") == 1)
 end)
 
-ccb.runtime.handler("dlg_p_defense_mode_f9dc94df3cea", function(ctx)
+ccb.runtime.handler("dlg_cond_defense_mode_enemy_selection_subspace_allowed_2", function(ctx)
     return (H.global_var_num("subspace_allowed") == 0)
 end)
 
-ccb.runtime.handler("dlg_p_defense_mode_564c5858070e", function(ctx)
+ccb.runtime.handler("dlg_cond_defense_mode_enemy_selection_subspace_allowed", function(ctx)
     return (H.global_var_num("subspace_allowed") == 1)
 end)
 
-ccb.runtime.handler("dlg_p_defense_mode_390bd7f03489", function(ctx)
+ccb.runtime.handler("dlg_cond_defense_mode_enemy_selection_dinomod_dinos_allowed_2", function(ctx)
     return (services.gameplay.mods.is_loaded("DinoMod") and (H.global_var_num("dinos_allowed") == 0))
 end)
 
-ccb.runtime.handler("dlg_p_defense_mode_05b2f45eb20e", function(ctx)
+ccb.runtime.handler("dlg_cond_defense_mode_enemy_selection_dinomod_dinos_allowed", function(ctx)
     return (services.gameplay.mods.is_loaded("DinoMod") and (H.global_var_num("dinos_allowed") == 1))
 end)
 
-ccb.runtime.handler("dlg_p_defense_mode_2fd89984e627", function(ctx)
+ccb.runtime.handler("dlg_cond_defense_mode_enemy_selection_magiclysm_lizardfolk_allowed", function(ctx)
     return (services.gameplay.mods.is_loaded("magiclysm") and (H.global_var_num("lizardfolk_allowed") == 0))
 end)
 
-ccb.runtime.handler("dlg_p_defense_mode_4902ac896cf4", function(ctx)
+ccb.runtime.handler("dlg_cond_defense_mode_enemy_selection_magiclysm_lizardfolk_allowed_2", function(ctx)
     return (services.gameplay.mods.is_loaded("magiclysm") and (H.global_var_num("lizardfolk_allowed") == 1))
 end)
 
-ccb.runtime.handler("dlg_p_defense_mode_edd65c70a3fe", function(ctx)
+ccb.runtime.handler("dlg_cond_defense_mode_enemy_selection_magiclysm_golems_allowed_2", function(ctx)
     return (services.gameplay.mods.is_loaded("magiclysm") and (H.global_var_num("golems_allowed") == 0))
 end)
 
-ccb.runtime.handler("dlg_p_defense_mode_91a0faafcfd8", function(ctx)
+ccb.runtime.handler("dlg_cond_defense_mode_enemy_selection_magiclysm_golems_allowed", function(ctx)
     return (services.gameplay.mods.is_loaded("magiclysm") and (H.global_var_num("golems_allowed") == 1))
 end)
 
-ccb.runtime.handler("dlg_p_defense_mode_fb734f59752e", function(ctx)
+ccb.runtime.handler("dlg_cond_defense_mode_enemy_selection_magiclysm_goblins_allowed_2", function(ctx)
     return (services.gameplay.mods.is_loaded("magiclysm") and (H.global_var_num("goblins_allowed") == 0))
 end)
 
-ccb.runtime.handler("dlg_p_defense_mode_66d53dcd6a7f", function(ctx)
+ccb.runtime.handler("dlg_cond_defense_mode_enemy_selection_magiclysm_goblins_allowed", function(ctx)
     return (services.gameplay.mods.is_loaded("magiclysm") and (H.global_var_num("goblins_allowed") == 1))
 end)
 
-ccb.runtime.handler("dlg_p_defense_mode_e3df65f69aca", function(ctx)
+ccb.runtime.handler("dlg_cond_defense_mode_enemy_selection_magiclysm_orcs_allowed_2", function(ctx)
     return (services.gameplay.mods.is_loaded("magiclysm") and (H.global_var_num("orcs_allowed") == 0))
 end)
 
-ccb.runtime.handler("dlg_p_defense_mode_7c8935d2444e", function(ctx)
+ccb.runtime.handler("dlg_cond_defense_mode_enemy_selection_magiclysm_orcs_allowed", function(ctx)
     return (services.gameplay.mods.is_loaded("magiclysm") and (H.global_var_num("orcs_allowed") == 1))
 end)
 
-ccb.runtime.handler("dlg_p_defense_mode_0104dd84936a", function(ctx)
+ccb.runtime.handler("dlg_cond_defense_mode_enemy_selection_megafauna_megafauna_allowed", function(ctx)
     return (services.gameplay.mods.is_loaded("megafauna") and (H.global_var_num("megafauna_allowed") == 0))
 end)
 
-ccb.runtime.handler("dlg_p_defense_mode_80a4055c89a3", function(ctx)
+ccb.runtime.handler("dlg_cond_defense_mode_enemy_selection_megafauna_megafauna_allowed_2", function(ctx)
     return (services.gameplay.mods.is_loaded("megafauna") and (H.global_var_num("megafauna_allowed") == 1))
 end)
 
-ccb.runtime.handler("dlg_p_defense_mode_e7cc711dca97", function(ctx)
+ccb.runtime.handler("dlg_cond_defense_mode_enemy_selection_mindovermatter_mindovermatter_2", function(ctx)
     return (services.gameplay.mods.is_loaded("mindovermatter") and (H.global_var_num("mindovermatter_allowed") == 0))
 end)
 
-ccb.runtime.handler("dlg_p_defense_mode_891a5d3f35ca", function(ctx)
+ccb.runtime.handler("dlg_cond_defense_mode_enemy_selection_mindovermatter_mindovermatter", function(ctx)
     return (services.gameplay.mods.is_loaded("mindovermatter") and (H.global_var_num("mindovermatter_allowed") == 1))
 end)
 
-ccb.runtime.handler("dlg_p_defense_mode_804c05d3757b", function(ctx)
+ccb.runtime.handler("dlg_cond_defense_mode_enemy_selection_my_sweet_cataclysm_candymonsters_2", function(ctx)
     return (services.gameplay.mods.is_loaded("my_sweet_cataclysm") and (H.global_var_num("candymonsters_allowed") == 0))
 end)
 
-ccb.runtime.handler("dlg_p_defense_mode_04db419293d7", function(ctx)
+ccb.runtime.handler("dlg_cond_defense_mode_enemy_selection_my_sweet_cataclysm_candymonsters", function(ctx)
     return (services.gameplay.mods.is_loaded("my_sweet_cataclysm") and (H.global_var_num("candymonsters_allowed") == 1))
 end)
 
-ccb.runtime.handler("dlg_p_defense_mode_0556c6ac9c61", function(ctx)
+ccb.runtime.handler("dlg_cond_defense_mode_enemy_selection_mythos_creatures_mythos_allowed", function(ctx)
     return (services.gameplay.mods.is_loaded("Mythos-Creatures") and (H.global_var_num("mythos_allowed") == 0))
 end)
 
-ccb.runtime.handler("dlg_p_defense_mode_05b980dd9d45", function(ctx)
+ccb.runtime.handler("dlg_cond_defense_mode_enemy_selection_mythos_creatures_mythos_allowed_2", function(ctx)
     return (services.gameplay.mods.is_loaded("Mythos-Creatures") and (H.global_var_num("mythos_allowed") == 1))
 end)
 
-ccb.runtime.handler("dlg_p_defense_mode_e1a121653e98", function(ctx)
+ccb.runtime.handler("dlg_cond_defense_mode_enemy_selection_xedra_evolved_exodii_allowed_2", function(ctx)
     return (services.gameplay.mods.is_loaded("xedra_evolved") and (H.global_var_num("exodii_allowed") == 0))
 end)
 
-ccb.runtime.handler("dlg_p_defense_mode_683eca4b487d", function(ctx)
+ccb.runtime.handler("dlg_cond_defense_mode_enemy_selection_xedra_evolved_exodii_allowed", function(ctx)
     return (services.gameplay.mods.is_loaded("xedra_evolved") and (H.global_var_num("exodii_allowed") == 1))
 end)
 
-ccb.runtime.handler("dlg_p_defense_mode_146df0146c1a", function(ctx)
+ccb.runtime.handler("dlg_cond_defense_mode_enemy_selection_xedra_evolved_xedra_allowed", function(ctx)
     return (services.gameplay.mods.is_loaded("xedra_evolved") and (H.global_var_num("xedra_allowed") == 0))
 end)
 
-ccb.runtime.handler("dlg_p_defense_mode_64c23344a5d8", function(ctx)
+ccb.runtime.handler("dlg_cond_defense_mode_enemy_selection_xedra_evolved_xedra_allowed_2", function(ctx)
     return (services.gameplay.mods.is_loaded("xedra_evolved") and (H.global_var_num("xedra_allowed") == 1))
 end)
 
-ccb.runtime.handler("dlg_p_defense_mode_438ec38f3ce4", function(ctx)
+ccb.runtime.handler("dlg_cond_defense_mode_enemy_selection_aftershock_aftershock_allowed", function(ctx)
     return (services.gameplay.mods.is_loaded("aftershock") and (H.global_var_num("aftershock_allowed") == 0))
 end)
 
-ccb.runtime.handler("dlg_p_defense_mode_4512b8bd747e", function(ctx)
+ccb.runtime.handler("dlg_cond_defense_mode_enemy_selection_aftershock_aftershock_allowed_2", function(ctx)
     return (services.gameplay.mods.is_loaded("aftershock") and (H.global_var_num("aftershock_allowed") == 1))
 end)
 
-ccb.runtime.handler("dlg_p_defense_mode_4f183993ed37", function(ctx)
+ccb.runtime.handler("dlg_cond_defense_mode_advanced_game_options_trading_allowed", function(ctx)
     return (H.global_var_num("trading_allowed") == 0)
 end)
 
-ccb.runtime.handler("dlg_p_defense_mode_bc5a52f7992a", function(ctx)
+ccb.runtime.handler("dlg_cond_defense_mode_advanced_game_options_trading_allowed_2", function(ctx)
     return (H.global_var_num("trading_allowed") == 1)
 end)
 
-ccb.runtime.handler("dlg_p_defense_mode_d67468dfedcf", function(ctx)
+ccb.runtime.handler("dlg_cond_defense_mode_advanced_game_options_special_waves_allowed_2", function(ctx)
     return (H.global_var_num("special_waves_allowed") == 0)
 end)
 
-ccb.runtime.handler("dlg_p_defense_mode_7e73c430b65d", function(ctx)
+ccb.runtime.handler("dlg_cond_defense_mode_advanced_game_options_special_waves_allowed", function(ctx)
     return (H.global_var_num("special_waves_allowed") == 1)
 end)
 
-ccb.runtime.handler("dlg_p_defense_mode_c38900ae8853", function(ctx)
+ccb.runtime.handler("dlg_cond_defense_mode_advanced_game_options_portal_storms_allowed_2", function(ctx)
     return (H.global_var_num("portal_storms_allowed") == 0)
 end)
 
-ccb.runtime.handler("dlg_p_defense_mode_172920d3e0ef", function(ctx)
+ccb.runtime.handler("dlg_cond_defense_mode_advanced_game_options_portal_storms_allowed", function(ctx)
     return (H.global_var_num("portal_storms_allowed") == 1)
 end)
 
-ccb.runtime.handler("dlg_p_defense_mode_2d6d0ac2fd12", function(ctx)
+ccb.runtime.handler("dlg_cond_defense_mode_advanced_game_options_random_events_allowed", function(ctx)
     return (H.global_var_num("random_events_allowed") == 0)
 end)
 
-ccb.runtime.handler("dlg_p_defense_mode_98997d9c77a9", function(ctx)
+ccb.runtime.handler("dlg_cond_defense_mode_advanced_game_options_random_events_allowed_2", function(ctx)
     return (H.global_var_num("random_events_allowed") == 1)
 end)
 
-ccb.runtime.handler("dlg_a_defense_mode_0626ec5c1519", function(ctx)
+ccb.runtime.handler("dlg_act_defense_mode_enemy_selection_regular_zombies_allowed", function(ctx)
     H.set_var("global", nil, ctx, "regular_zombies_allowed", 1)
 end)
 
-ccb.runtime.handler("dlg_a_defense_mode_c37cf0e24aff", function(ctx)
+ccb.runtime.handler("dlg_act_defense_mode_enemy_selection_regular_zombies_allowed_2", function(ctx)
     H.set_var("global", nil, ctx, "regular_zombies_allowed", 0)
 end)
 
-ccb.runtime.handler("dlg_a_defense_mode_4ef780cfc6f7", function(ctx)
+ccb.runtime.handler("dlg_act_defense_mode_enemy_selection_special_zombies_allowed", function(ctx)
     H.set_var("global", nil, ctx, "special_zombies_allowed", 1)
 end)
 
-ccb.runtime.handler("dlg_a_defense_mode_e7dfde9075d3", function(ctx)
+ccb.runtime.handler("dlg_act_defense_mode_enemy_selection_special_zombies_allowed_2", function(ctx)
     H.set_var("global", nil, ctx, "special_zombies_allowed", 0)
 end)
 
-ccb.runtime.handler("dlg_a_defense_mode_0b3097475b40", function(ctx)
+ccb.runtime.handler("dlg_act_defense_mode_enemy_selection_spiders_allowed", function(ctx)
     H.set_var("global", nil, ctx, "spiders_allowed", 1)
 end)
 
-ccb.runtime.handler("dlg_a_defense_mode_314185f49277", function(ctx)
+ccb.runtime.handler("dlg_act_defense_mode_enemy_selection_spiders_allowed_2", function(ctx)
     H.set_var("global", nil, ctx, "spiders_allowed", 0)
 end)
 
-ccb.runtime.handler("dlg_a_defense_mode_caf8c2fcafee", function(ctx)
+ccb.runtime.handler("dlg_act_defense_mode_enemy_selection_triffids_allowed_2", function(ctx)
     H.set_var("global", nil, ctx, "triffids_allowed", 1)
 end)
 
-ccb.runtime.handler("dlg_a_defense_mode_b450266f3530", function(ctx)
+ccb.runtime.handler("dlg_act_defense_mode_enemy_selection_triffids_allowed", function(ctx)
     H.set_var("global", nil, ctx, "triffids_allowed", 0)
 end)
 
-ccb.runtime.handler("dlg_a_defense_mode_0f61dd16c140", function(ctx)
+ccb.runtime.handler("dlg_act_defense_mode_enemy_selection_robots_allowed", function(ctx)
     H.set_var("global", nil, ctx, "robots_allowed", 1)
 end)
 
-ccb.runtime.handler("dlg_a_defense_mode_9b8b95c34e9b", function(ctx)
+ccb.runtime.handler("dlg_act_defense_mode_enemy_selection_robots_allowed_2", function(ctx)
     H.set_var("global", nil, ctx, "robots_allowed", 0)
 end)
 
-ccb.runtime.handler("dlg_a_defense_mode_686d24f617ab", function(ctx)
+ccb.runtime.handler("dlg_act_defense_mode_enemy_selection_subspace_allowed_2", function(ctx)
     H.set_var("global", nil, ctx, "subspace_allowed", 1)
 end)
 
-ccb.runtime.handler("dlg_a_defense_mode_436e0bededc9", function(ctx)
+ccb.runtime.handler("dlg_act_defense_mode_enemy_selection_subspace_allowed", function(ctx)
     H.set_var("global", nil, ctx, "subspace_allowed", 0)
 end)
 
-ccb.runtime.handler("dlg_a_defense_mode_80371da47fa7", function(ctx)
+ccb.runtime.handler("dlg_act_defense_mode_enemy_selection_dinos_allowed", function(ctx)
     H.set_var("global", nil, ctx, "dinos_allowed", 1)
 end)
 
-ccb.runtime.handler("dlg_a_defense_mode_ebf6e9cf0d98", function(ctx)
+ccb.runtime.handler("dlg_act_defense_mode_enemy_selection_dinos_allowed_2", function(ctx)
     H.set_var("global", nil, ctx, "dinos_allowed", 0)
 end)
 
-ccb.runtime.handler("dlg_a_defense_mode_c4e4057bc5cc", function(ctx)
+ccb.runtime.handler("dlg_act_defense_mode_enemy_selection_lizardfolk_allowed_2", function(ctx)
     H.set_var("global", nil, ctx, "lizardfolk_allowed", 1)
 end)
 
-ccb.runtime.handler("dlg_a_defense_mode_89e95b7d3ce7", function(ctx)
+ccb.runtime.handler("dlg_act_defense_mode_enemy_selection_lizardfolk_allowed", function(ctx)
     H.set_var("global", nil, ctx, "lizardfolk_allowed", 0)
 end)
 
-ccb.runtime.handler("dlg_a_defense_mode_2266d3162f64", function(ctx)
+ccb.runtime.handler("dlg_act_defense_mode_enemy_selection_golems_allowed_2", function(ctx)
     H.set_var("global", nil, ctx, "golems_allowed", 1)
 end)
 
-ccb.runtime.handler("dlg_a_defense_mode_1da1dea0a7ef", function(ctx)
+ccb.runtime.handler("dlg_act_defense_mode_enemy_selection_golems_allowed", function(ctx)
     H.set_var("global", nil, ctx, "golems_allowed", 0)
 end)
 
-ccb.runtime.handler("dlg_a_defense_mode_2484229866a2", function(ctx)
+ccb.runtime.handler("dlg_act_defense_mode_enemy_selection_goblins_allowed", function(ctx)
     H.set_var("global", nil, ctx, "goblins_allowed", 1)
 end)
 
-ccb.runtime.handler("dlg_a_defense_mode_f666437aa566", function(ctx)
+ccb.runtime.handler("dlg_act_defense_mode_enemy_selection_goblins_allowed_2", function(ctx)
     H.set_var("global", nil, ctx, "goblins_allowed", 0)
 end)
 
-ccb.runtime.handler("dlg_a_defense_mode_88e06bd214a2", function(ctx)
+ccb.runtime.handler("dlg_act_defense_mode_enemy_selection_orcs_allowed_2", function(ctx)
     H.set_var("global", nil, ctx, "orcs_allowed", 1)
 end)
 
-ccb.runtime.handler("dlg_a_defense_mode_526696ee84e5", function(ctx)
+ccb.runtime.handler("dlg_act_defense_mode_enemy_selection_orcs_allowed", function(ctx)
     H.set_var("global", nil, ctx, "orcs_allowed", 0)
 end)
 
-ccb.runtime.handler("dlg_a_defense_mode_e130fde79de8", function(ctx)
+ccb.runtime.handler("dlg_act_defense_mode_enemy_selection_megafauna_allowed_2", function(ctx)
     H.set_var("global", nil, ctx, "megafauna_allowed", 1)
 end)
 
-ccb.runtime.handler("dlg_a_defense_mode_2975b10c2135", function(ctx)
+ccb.runtime.handler("dlg_act_defense_mode_enemy_selection_megafauna_allowed", function(ctx)
     H.set_var("global", nil, ctx, "megafauna_allowed", 0)
 end)
 
-ccb.runtime.handler("dlg_a_defense_mode_6b0d9131783d", function(ctx)
+ccb.runtime.handler("dlg_act_defense_mode_enemy_selection_mindovermatter_allowed", function(ctx)
     H.set_var("global", nil, ctx, "mindovermatter_allowed", 1)
 end)
 
-ccb.runtime.handler("dlg_a_defense_mode_e6dabda90a61", function(ctx)
+ccb.runtime.handler("dlg_act_defense_mode_enemy_selection_mindovermatter_allowed_2", function(ctx)
     H.set_var("global", nil, ctx, "mindovermatter_allowed", 0)
 end)
 
-ccb.runtime.handler("dlg_a_defense_mode_383e12c5b11e", function(ctx)
+ccb.runtime.handler("dlg_act_defense_mode_enemy_selection_candymonsters_allowed_2", function(ctx)
     H.set_var("global", nil, ctx, "candymonsters_allowed", 1)
 end)
 
-ccb.runtime.handler("dlg_a_defense_mode_00bf3e71eead", function(ctx)
+ccb.runtime.handler("dlg_act_defense_mode_enemy_selection_candymonsters_allowed", function(ctx)
     H.set_var("global", nil, ctx, "candymonsters_allowed", 0)
 end)
 
-ccb.runtime.handler("dlg_a_defense_mode_46d5597086d5", function(ctx)
+ccb.runtime.handler("dlg_act_defense_mode_enemy_selection_mythos_allowed_2", function(ctx)
     H.set_var("global", nil, ctx, "mythos_allowed", 1)
 end)
 
-ccb.runtime.handler("dlg_a_defense_mode_2c61c9b55399", function(ctx)
+ccb.runtime.handler("dlg_act_defense_mode_enemy_selection_mythos_allowed", function(ctx)
     H.set_var("global", nil, ctx, "mythos_allowed", 0)
 end)
 
-ccb.runtime.handler("dlg_a_defense_mode_19603a34563d", function(ctx)
+ccb.runtime.handler("dlg_act_defense_mode_enemy_selection_exodii_allowed", function(ctx)
     H.set_var("global", nil, ctx, "exodii_allowed", 1)
 end)
 
-ccb.runtime.handler("dlg_a_defense_mode_e8424f0dcb51", function(ctx)
+ccb.runtime.handler("dlg_act_defense_mode_enemy_selection_exodii_allowed_2", function(ctx)
     H.set_var("global", nil, ctx, "exodii_allowed", 0)
 end)
 
-ccb.runtime.handler("dlg_a_defense_mode_c55d4c71e4da", function(ctx)
+ccb.runtime.handler("dlg_act_defense_mode_enemy_selection_xedra_allowed", function(ctx)
     H.set_var("global", nil, ctx, "xedra_allowed", 1)
 end)
 
-ccb.runtime.handler("dlg_a_defense_mode_fed9bfb21d5e", function(ctx)
+ccb.runtime.handler("dlg_act_defense_mode_enemy_selection_xedra_allowed_2", function(ctx)
     H.set_var("global", nil, ctx, "xedra_allowed", 0)
 end)
 
-ccb.runtime.handler("dlg_a_defense_mode_264ba0f04fb3", function(ctx)
+ccb.runtime.handler("dlg_act_defense_mode_enemy_selection_aftershock_allowed", function(ctx)
     H.set_var("global", nil, ctx, "aftershock_allowed", 1)
 end)
 
-ccb.runtime.handler("dlg_a_defense_mode_a1befa35f64f", function(ctx)
+ccb.runtime.handler("dlg_act_defense_mode_enemy_selection_aftershock_allowed_2", function(ctx)
     H.set_var("global", nil, ctx, "aftershock_allowed", 0)
 end)
 
-ccb.runtime.handler("dlg_a_defense_mode_490bc88ccc5c", function(ctx)
+ccb.runtime.handler("dlg_act_defense_mode_advanced_game_options_trading_allowed", function(ctx)
     H.set_var("global", nil, ctx, "trading_allowed", 1)
 end)
 
-ccb.runtime.handler("dlg_a_defense_mode_d4b7eb50796f", function(ctx)
+ccb.runtime.handler("dlg_act_defense_mode_advanced_game_options_trading_allowed_2", function(ctx)
     H.set_var("global", nil, ctx, "trading_allowed", 0)
 end)
 
-ccb.runtime.handler("dlg_a_defense_mode_ac1594a283c0", function(ctx)
+ccb.runtime.handler("dlg_act_defense_mode_advanced_game_options_special_waves_allowed_2", function(ctx)
     H.set_var("global", nil, ctx, "special_waves_allowed", 1)
 end)
 
-ccb.runtime.handler("dlg_a_defense_mode_120b19157b58", function(ctx)
+ccb.runtime.handler("dlg_act_defense_mode_advanced_game_options_special_waves_allowed", function(ctx)
     H.set_var("global", nil, ctx, "special_waves_allowed", 0)
 end)
 
-ccb.runtime.handler("dlg_a_defense_mode_0d009cfd1f84", function(ctx)
+ccb.runtime.handler("dlg_act_defense_mode_advanced_game_options_portal_storms_allowed", function(ctx)
     H.set_var("global", nil, ctx, "portal_storms_allowed", 1)
 end)
 
-ccb.runtime.handler("dlg_a_defense_mode_b133b259df0e", function(ctx)
+ccb.runtime.handler("dlg_act_defense_mode_advanced_game_options_portal_storms_allowed_2", function(ctx)
     H.set_var("global", nil, ctx, "portal_storms_allowed", 0)
 end)
 
-ccb.runtime.handler("dlg_a_defense_mode_9106a9753c6a", function(ctx)
+ccb.runtime.handler("dlg_act_defense_mode_advanced_game_options_random_events_allowed_2", function(ctx)
     H.set_var("global", nil, ctx, "random_events_allowed", 1)
 end)
 
-ccb.runtime.handler("dlg_a_defense_mode_5ebe52eb6ba1", function(ctx)
+ccb.runtime.handler("dlg_act_defense_mode_advanced_game_options_random_events_allowed", function(ctx)
     H.set_var("global", nil, ctx, "random_events_allowed", 0)
 end)
 
-ccb.runtime.handler("dlg_a_defense_mode_b7ee22e84e8e", function(ctx)
+ccb.runtime.handler("dlg_act_defense_mode_difficulty_selection_menu_diffulty_modifier_6", function(ctx)
     H.set_var("global", nil, ctx, "diffulty_modifier", 1)
     H.set_var("global", nil, ctx, "revivication_counter", 1)
 end)
 
-ccb.runtime.handler("dlg_a_defense_mode_a14361e899d7", function(ctx)
+ccb.runtime.handler("dlg_act_defense_mode_difficulty_selection_menu_diffulty_modifier_4", function(ctx)
     H.set_var("global", nil, ctx, "diffulty_modifier", 1)
 end)
 
-ccb.runtime.handler("dlg_a_defense_mode_7e858b22e91f", function(ctx)
+ccb.runtime.handler("dlg_act_defense_mode_difficulty_selection_menu_diffulty_modifier_2", function(ctx)
     H.set_var("global", nil, ctx, "diffulty_modifier", 1.5)
 end)
 
-ccb.runtime.handler("dlg_a_defense_mode_b2468f9b2461", function(ctx)
+ccb.runtime.handler("dlg_act_defense_mode_difficulty_selection_menu_diffulty_modifier_5", function(ctx)
     H.set_var("global", nil, ctx, "diffulty_modifier", 2)
 end)
 
-ccb.runtime.handler("dlg_a_defense_mode_70e40ed0a2a6", function(ctx)
+ccb.runtime.handler("dlg_act_defense_mode_difficulty_selection_menu_diffulty_modifier", function(ctx)
     H.set_var("global", nil, ctx, "diffulty_modifier", 3)
 end)
 
-ccb.runtime.handler("dlg_a_defense_mode_7f0a26536973", function(ctx)
+ccb.runtime.handler("dlg_act_defense_mode_difficulty_selection_menu_diffulty_modifier_3", function(ctx)
     H.set_var("global", nil, ctx, "diffulty_modifier", 5)
 end)
 
-ccb.runtime.handler("dlg_a_defense_mode_39cb13fc160b", function(ctx)
+ccb.runtime.handler("dlg_act_defense_mode_custom_difficulty_menu_diffulty_modifier", function(ctx)
     H.set_var("global", nil, ctx, "diffulty_modifier", (H.global_var_num("diffulty_modifier")) + 1)
 end)
 
-ccb.runtime.handler("dlg_a_defense_mode_e768e112cec6", function(ctx)
+ccb.runtime.handler("dlg_act_defense_mode_custom_difficulty_menu_diffulty_modifier_4", function(ctx)
     H.set_var("global", nil, ctx, "diffulty_modifier", (H.global_var_num("diffulty_modifier")) + (5))
 end)
 
-ccb.runtime.handler("dlg_a_defense_mode_b5dfefacfcc9", function(ctx)
+ccb.runtime.handler("dlg_act_defense_mode_custom_difficulty_menu_diffulty_modifier_3", function(ctx)
     H.set_var("global", nil, ctx, "diffulty_modifier", (H.global_var_num("diffulty_modifier")) - 1)
 end)
 
-ccb.runtime.handler("dlg_a_defense_mode_625fcbbd05df", function(ctx)
+ccb.runtime.handler("dlg_act_defense_mode_custom_difficulty_menu_diffulty_modifier_2", function(ctx)
     H.set_var("global", nil, ctx, "diffulty_modifier", (H.global_var_num("diffulty_modifier")) - (5))
 end)
 
-ccb.runtime.handler("dlg_a_defense_mode_58e96e9a7004", function(ctx)
+ccb.runtime.handler("dlg_act_perk_menu_main_wave_number", function(ctx)
     ctx:set_conditional("perk_condition", (H.global_var_num("wave_number") >= 1))
 end)
 
-ccb.runtime.handler("dlg_a_defense_mode_8bc0dece8a8d", function(ctx)
+ccb.runtime.handler("dlg_act_perk_menu_main_perk_menu_select_63", function(ctx)
     ctx:set_conditional("perk_condition", (0 == 0))
 end)
 
-ccb.runtime.handler("dlg_a_defense_mode_b07e0566006f", function(ctx)
+ccb.runtime.handler("dlg_act_perk_menu_main_perk_menu_select_65", function(ctx)
     ctx:set_conditional("perk_condition", ((H.char_has_trait(H.u(ctx), "perk_slice&dice") == 1) and (H.char_has_trait(H.u(ctx), "perk_bash&mash") == 1) and (H.char_has_trait(H.u(ctx), "perk_knifey") == 1)))
 end)
 
-ccb.runtime.handler("dlg_a_defense_mode_a5d3000f212f", function(ctx)
+ccb.runtime.handler("dlg_act_perk_menu_main_perk_menu_select_64", function(ctx)
     ctx:set_conditional("perk_condition", ((H.char_skill(H.u(ctx), "swimming") >= 5) and (H.char_has_trait(H.u(ctx), "perk_gymrat") == 1)))
+end)
+
+ccb.runtime.handler("dlg_cond_dm_merchant_trading_allowed", function(ctx)
+    return (H.global_var_num("trading_allowed") == 0)
+end)
+
+ccb.runtime.handler("dlg_cond_defense_mode_main_menu_regular_zombies_allowed_special_zombies", function(ctx)
+    return ((H.global_var_num("regular_zombies_allowed") == 1) or (H.global_var_num("special_zombies_allowed") == 1) or (H.global_var_num("spiders_allowed") == 1) or (H.global_var_num("triffids_allowed") == 1) or (H.global_var_num("robots_allowed") == 1) or (H.global_var_num("subspace_allowed") == 1) or (H.global_var_num("dinos_allowed") == 1) or (H.global_var_num("lizardfolk_allowed") == 1) or (H.global_var_num("goblins_allowed") == 1) or (H.global_var_num("golems_allowed") == 1) or (H.global_var_num("orcs_allowed") == 1) or (H.global_var_num("megafauna_allowed") == 1) or (H.global_var_num("mindovermatter_allowed") == 1) or (H.global_var_num("candymonsters_allowed") == 1) or (H.global_var_num("mythos_allowed") == 1) or (H.global_var_num("exodii_allowed") == 1) or (H.global_var_num("xedra_allowed") == 1) or (H.global_var_num("aftershock_allowed") == 1))
+end)
+
+ccb.runtime.handler("dlg_act_dm_merchant_defense_mode_money_add_npc", function(ctx)
+    H.run_eoc("defense_mode_money_add_npc", ctx, nil, nil, nil)
+end)
+
+ccb.runtime.handler("dlg_act_dm_merchant_mercenary_contract_defense_mode_money_add_npc", function(ctx)
+    local _n1, _u2 = H.npc(ctx), H.u(ctx)
+    if _n1 and _u2 then
+        local _pay3 = services.trade.pay(_n1, _u2, 50000)
+        if _pay3.ok and _pay3.value == true then
+            H.receive_item(_u2, "mercenary_contract", 1, nil)
+        else
+            ccb.presentation.notice(services.translate("You can't afford it!"))
+        end
+    end
+    H.run_eoc("defense_mode_money_add_npc", ctx, nil, nil, nil)
+end)
+
+ccb.runtime.handler("dlg_act_dm_merchant_hire_cost_mercenary_contract_defense_mode_money_add", function(ctx)
+    local _n4, _u5 = H.npc(ctx), H.u(ctx)
+    if _n4 and _u5 then
+        local _pay6 = services.trade.pay(_n4, _u5, 50000)
+        if _pay6.ok and _pay6.value == true then
+            H.receive_item(_u5, "mercenary_contract", 1, nil)
+        else
+            ccb.presentation.notice(services.translate("You can't afford it!"))
+        end
+    end
+    H.run_eoc("defense_mode_money_add_npc", ctx, nil, nil, nil)
+end)
+
+ccb.runtime.handler("dlg_act_dm_merchant_2_mercenary_contract_defense_mode_money_add_npc", function(ctx)
+    local _n7, _u8 = H.npc(ctx), H.u(ctx)
+    if _n7 and _u8 then
+        local _pay9 = services.trade.pay(_n7, _u8, 50000)
+        if _pay9.ok and _pay9.value == true then
+            H.receive_item(_u8, "mercenary_contract", 1, nil)
+        else
+            ccb.presentation.notice(services.translate("You can't afford it!"))
+        end
+    end
+    H.run_eoc("defense_mode_money_add_npc", ctx, nil, nil, nil)
+end)
+
+ccb.runtime.handler("dlg_act_defense_mode_preset_game_menu_regular_zombies_allowed_special_3", function(ctx)
+    H.set_var("global", nil, ctx, "regular_zombies_allowed", 1)
+    H.set_var("global", nil, ctx, "special_zombies_allowed", 0)
+    H.set_var("global", nil, ctx, "spiders_allowed", 0)
+    H.set_var("global", nil, ctx, "triffids_allowed", 0)
+    H.set_var("global", nil, ctx, "robots_allowed", 0)
+    H.set_var("global", nil, ctx, "subspace_allowed", 0)
+    H.eoc_loc_var(H.u(ctx), ctx, "global", "your_spawnpoint", { terrain = "bar" }, { z = 0 }, nil, nil, nil, false, true, {  }, {  })
+    H.teleport_to_var(ctx, "global", nil, "your_spawnpoint")
+end)
+
+ccb.runtime.handler("dlg_act_defense_mode_defense_mode_game_start_final_setup", function(ctx)
+    H.run_eoc("defense_mode_game_start_final_setup", ctx, nil, nil, nil)
+end)
+
+ccb.runtime.handler("dlg_act_defense_mode_preset_game_menu_regular_zombies_allowed_special_2", function(ctx)
+    H.set_var("global", nil, ctx, "regular_zombies_allowed", 1)
+    H.set_var("global", nil, ctx, "special_zombies_allowed", 0)
+    H.set_var("global", nil, ctx, "spiders_allowed", 0)
+    H.set_var("global", nil, ctx, "triffids_allowed", 0)
+    H.set_var("global", nil, ctx, "robots_allowed", 0)
+    H.set_var("global", nil, ctx, "subspace_allowed", 0)
+    H.run_eoc("defense_mode_game_start_final_setup", ctx, nil, nil, nil)
+end)
+
+ccb.runtime.handler("dlg_act_defense_mode_preset_game_menu_regular_zombies_allowed_special_7", function(ctx)
+    H.set_var("global", nil, ctx, "regular_zombies_allowed", 0)
+    H.set_var("global", nil, ctx, "special_zombies_allowed", 0)
+    H.set_var("global", nil, ctx, "spiders_allowed", 1)
+    H.set_var("global", nil, ctx, "triffids_allowed", 0)
+    H.set_var("global", nil, ctx, "robots_allowed", 0)
+    H.set_var("global", nil, ctx, "subspace_allowed", 0)
+    H.run_eoc("defense_mode_game_start_final_setup", ctx, nil, nil, nil)
+end)
+
+ccb.runtime.handler("dlg_act_defense_mode_preset_game_menu_regular_zombies_allowed_special_6", function(ctx)
+    H.set_var("global", nil, ctx, "regular_zombies_allowed", 0)
+    H.set_var("global", nil, ctx, "special_zombies_allowed", 0)
+    H.set_var("global", nil, ctx, "spiders_allowed", 0)
+    H.set_var("global", nil, ctx, "triffids_allowed", 1)
+    H.set_var("global", nil, ctx, "robots_allowed", 0)
+    H.set_var("global", nil, ctx, "subspace_allowed", 0)
+    H.eoc_loc_var(H.u(ctx), ctx, "global", "your_spawnpoint", { terrain = "dm_mansion_e2" }, { z = 0 }, nil, nil, nil, false, true, {  }, {  })
+    H.teleport_to_var(ctx, "global", nil, "your_spawnpoint")
+    H.run_eoc("defense_mode_game_start_final_setup", ctx, nil, nil, nil)
+end)
+
+ccb.runtime.handler("dlg_act_defense_mode_preset_game_menu_regular_zombies_allowed_special_5", function(ctx)
+    H.set_var("global", nil, ctx, "regular_zombies_allowed", 0)
+    H.set_var("global", nil, ctx, "special_zombies_allowed", 0)
+    H.set_var("global", nil, ctx, "spiders_allowed", 0)
+    H.set_var("global", nil, ctx, "triffids_allowed", 0)
+    H.set_var("global", nil, ctx, "robots_allowed", 1)
+    H.set_var("global", nil, ctx, "subspace_allowed", 0)
+    H.run_eoc("defense_mode_game_start_final_setup", ctx, nil, nil, nil)
+end)
+
+ccb.runtime.handler("dlg_act_defense_mode_preset_game_menu_regular_zombies_allowed_special_4", function(ctx)
+    H.set_var("global", nil, ctx, "regular_zombies_allowed", 0)
+    H.set_var("global", nil, ctx, "special_zombies_allowed", 0)
+    H.set_var("global", nil, ctx, "spiders_allowed", 0)
+    H.set_var("global", nil, ctx, "triffids_allowed", 0)
+    H.set_var("global", nil, ctx, "robots_allowed", 0)
+    H.set_var("global", nil, ctx, "subspace_allowed", 1)
+    H.run_eoc("defense_mode_game_start_final_setup", ctx, nil, nil, nil)
 end)

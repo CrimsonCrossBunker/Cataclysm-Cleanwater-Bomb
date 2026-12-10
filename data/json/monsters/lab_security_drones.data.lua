@@ -40,7 +40,7 @@ ccb.content.define_spell {
     min_range = 15,
     max_range = 15,
     max_level = 1,
-    impact_handler = "w16b_sp_imp_dda_3d7c5813cf5e",
+    impact_handler = "spell_impact_yellow_maintenance_check_yellow_maintenance_alarm",
 }
 
 ccb.content.define_monster {
@@ -83,7 +83,7 @@ ccb.content.define_spell {
     min_range = 15,
     max_range = 15,
     max_level = 1,
-    impact_handler = "w16b_sp_imp_dda_adc6b30fc1d5",
+    impact_handler = "spell_impact_blue_maintenance_check_blue_maintenance_alarm",
 }
 
 ccb.content.define_monster {
@@ -126,7 +126,7 @@ ccb.content.define_spell {
     min_range = 15,
     max_range = 15,
     max_level = 1,
-    impact_handler = "w16b_sp_imp_dda_c35f22b19969",
+    impact_handler = "spell_impact_blue_maintenance_check2_blue_maintenance_alarm2",
 }
 
 ccb.content.define_monster {
@@ -169,7 +169,7 @@ ccb.content.define_spell {
     min_range = 15,
     max_range = 15,
     max_level = 1,
-    impact_handler = "w16b_sp_imp_dda_5be4cecec09d",
+    impact_handler = "spell_impact_green_researcher_check_green_researcher_alarm",
 }
 
 ccb.content.define_monster {
@@ -212,7 +212,7 @@ ccb.content.define_spell {
     min_range = 15,
     max_range = 15,
     max_level = 1,
-    impact_handler = "w16b_sp_imp_dda_101a0512a08d",
+    impact_handler = "spell_impact_black_security_check_black_security_alarm",
 }
 
 ccb.content.define_monster {
@@ -378,5 +378,5 @@ ccb.content.define_spell {
     min_range = 15,
     max_range = 15,
     max_level = 1,
-    impact_handler = "w16b_sp_imp_dda_4f13e241e51a",
+    impact_handler = "spell_impact_green_maintenance_check_green_maintenance_alarm",
 }

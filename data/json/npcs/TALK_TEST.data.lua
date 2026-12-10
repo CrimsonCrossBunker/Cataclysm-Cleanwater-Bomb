@@ -15,7 +15,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Never See this."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_c51cb610e41e"),
+            when = predicates.handler("dlg_cond_test_show_when"),
             failure_topic = "TALK_TEST_START",
             failure_explanation = ccb.content.text("Impossible Test"),
         },
@@ -150,12 +150,12 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("This is a cash test response."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_f27c7fa135d4"),
+            when = predicates.handler("dlg_cond_test_text_when_char_cash"),
         },
         {
             text = ccb.content.text("This is an NPC service test response."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_87ccf0c55585"),
+            when = predicates.handler("dlg_cond_test_service_char_cash"),
         },
         {
             text = ccb.content.text("This is an NPC available test response."),
@@ -176,17 +176,17 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("This is a om_location_field test response."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_7efddb1bb928"),
+            when = predicates.handler("dlg_cond_test_location_2"),
         },
         {
             text = ccb.content.text("This is a faction camp any test response."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_1dd60607d899"),
+            when = predicates.handler("dlg_cond_test_location"),
         },
         {
             text = ccb.content.text("This is a om_location_field direction variant response."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_984ab760e381"),
+            when = predicates.handler("dlg_cond_test_location_3"),
         },
     },
 }
@@ -202,7 +202,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("This is a nearby role test response."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_7413844009f7"),
+            when = predicates.handler("dlg_cond_test_npc_role"),
         },
     },
 }
@@ -218,7 +218,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("This is a class test response."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_48323e72abf5"),
+            when = predicates.handler("dlg_cond_test_npc_class"),
         },
     },
 }
@@ -234,12 +234,12 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("This is an NPC allies 1 test response."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_430389987a1c"),
+            when = predicates.handler("dlg_cond_test_npc_allies_count_allies"),
         },
         {
             text = ccb.content.text("This an error!  npc allies 2 test response."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_c64ba9d1f4e7"),
+            when = predicates.handler("dlg_cond_test_npc_allies_count_allies_2"),
         },
     },
 }
@@ -255,17 +255,17 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("This is an NPC engagement rule test response."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_e858505b4f4f"),
+            when = predicates.handler("dlg_cond_test_npc_rules_3"),
         },
         {
             text = ccb.content.text("This is an NPC aim rule test response."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_3053cf449896"),
+            when = predicates.handler("dlg_cond_test_npc_rules"),
         },
         {
             text = ccb.content.text("This is an NPC rule test response."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_7464481c8b48"),
+            when = predicates.handler("dlg_cond_test_npc_rules_2"),
         },
     },
 }
@@ -281,17 +281,17 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("This is an NPC thirst test response."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_116846416c99"),
+            when = predicates.handler("dlg_cond_test_npc_needs"),
         },
         {
             text = ccb.content.text("This is an NPC hunger test response."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_b661ecaa4a50"),
+            when = predicates.handler("dlg_cond_test_npc_needs_2"),
         },
         {
             text = ccb.content.text("This is an NPC sleepiness test response."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_db3bbd60cd2c"),
+            when = predicates.handler("dlg_cond_test_npc_needs_no"),
         },
     },
 }
@@ -307,7 +307,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("This is a mission goal test response."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_1236053a2f9b"),
+            when = predicates.handler("dlg_cond_test_mission_goal_text_when"),
         },
     },
 }
@@ -323,42 +323,42 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("This is a season spring test response."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_d7c0a82ef9e4"),
+            when = predicates.handler("dlg_cond_test_season_5"),
         },
         {
             text = ccb.content.text("This is a days since Cataclysm 30 test response."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_37c4c4e2de83"),
+            when = predicates.handler("dlg_cond_shared_line"),
         },
         {
             text = ccb.content.text("This is a season summer test response."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_e13e38001d0d"),
+            when = predicates.handler("dlg_cond_test_season_choices_2"),
         },
         {
             text = ccb.content.text("This is a days since Cataclysm 120 test response."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_1a1ea07b65c8"),
+            when = predicates.handler("dlg_cond_test_season_2"),
         },
         {
             text = ccb.content.text("This is a season autumn test response."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_c76eb4551f41"),
+            when = predicates.handler("dlg_cond_test_season_4"),
         },
         {
             text = ccb.content.text("This is a days since Cataclysm 210 test response."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_0cab2db62407"),
+            when = predicates.handler("dlg_cond_test_season"),
         },
         {
             text = ccb.content.text("This is a season winter test response."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_0b5c98d989be"),
+            when = predicates.handler("dlg_cond_test_season_choices"),
         },
         {
             text = ccb.content.text("This is a days since Cataclysm 300 test response."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_8ed8637b0254"),
+            when = predicates.handler("dlg_cond_test_season_3"),
         },
     },
 }
@@ -392,19 +392,19 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("This is a switch 1 test response."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_f27c7fa135d4"),
+            when = predicates.handler("dlg_cond_test_text_when_char_cash"),
             switch = true,
         },
         {
             text = ccb.content.text("This is a switch 2 test response."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_62effbaca8e0"),
+            when = predicates.handler("dlg_cond_test_switch_char_cash_2"),
             switch = true,
         },
         {
             text = ccb.content.text("This is a switch default 1 test response."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_46e65cabf8d0"),
+            when = predicates.handler("dlg_cond_test_switch_char_cash"),
             switch = true,
             default = true,
         },
@@ -432,7 +432,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("This is an or trait test response."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_761103366401"),
+            when = predicates.handler("dlg_cond_test_or_char_cash"),
         },
     },
 }
@@ -448,7 +448,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("This is an and cash, available, trait test response."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_bab18533190c"),
+            when = predicates.handler("dlg_cond_test_and_char_cash"),
         },
     },
 }
@@ -464,7 +464,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("This is a complex nested test response."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_5748f934bde7"),
+            when = predicates.handler("dlg_cond_test_nested_char_cash"),
         },
     },
 }
@@ -480,12 +480,12 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("This is a true/false true response."),
             false_text = ccb.content.text("This is a true/false false response."),
-            text_when = predicates.handler("dlg_p_dda_f27c7fa135d4"),
+            text_when = predicates.handler("dlg_cond_test_text_when_char_cash"),
             next_topic = "TALK_DONE",
         },
         {
             text = ccb.content.text("This is a conditional trial response."),
-            trial = { kind = "condition", when = predicates.handler("dlg_p_dda_f27c7fa135d4") },
+            trial = { kind = "condition", when = predicates.handler("dlg_cond_test_text_when_char_cash") },
             success = { next_topic = "TALK_TEST_TRUE_CONDITION_NEXT" },
             failure = { next_topic = "TALK_TEST_FALSE_CONDITION_NEXT" },
         },
@@ -533,32 +533,32 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("This is a u_lose_trait - FED MARSHALL response"),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("dlg_a_dda_81754e5a66d5") },
+            actions = { actions.handler("dlg_act_test_effects_6") },
         },
         {
             text = ccb.content.text("This is an npc_lose_trait - FED MARSHALL response"),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("dlg_a_dda_50d73d468457") },
+            actions = { actions.handler("dlg_act_test_effects_3") },
         },
         {
             text = ccb.content.text("This is a u_buy_item bottle of beer response"),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("dlg_a_dda_3ffe591790ad") },
+            actions = { actions.handler("dlg_act_test_effects_beer_bottle_glass") },
         },
         {
             text = ccb.content.text("This is a u_spawn_item plastic bottle response"),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("dlg_a_dda_c17bb5b48c99") },
+            actions = { actions.handler("dlg_act_test_effects_8") },
         },
         {
             text = ccb.content.text("This is a u_spend_cash response"),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("dlg_a_dda_2a7fd01d93e5") },
+            actions = { actions.handler("dlg_act_test_effects") },
         },
         {
             text = ccb.content.text("This is a multi-effect response"),
             next_topic = "TALK_DONE",
-            actions = { actions.add_effect("speaker", "infected", { turns = 10 }), actions.add_effect("interlocutor", "infected", { permanent = true }), actions.replace_mutation("speaker", "PROF_SWAT"), actions.replace_mutation("interlocutor", "PROF_SWAT"), actions.handler("dlg_a_dda_5b6b079d9623"), "hostile" },
+            actions = { actions.add_effect("speaker", "infected", { turns = 10 }), actions.add_effect("interlocutor", "infected", { permanent = true }), actions.replace_mutation("speaker", "PROF_SWAT"), actions.replace_mutation("interlocutor", "PROF_SWAT"), actions.handler("dlg_act_test_effects_4"), "hostile" },
         },
         {
             text = ccb.content.text("This is an opinion response"),
@@ -573,22 +573,22 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("This is an npc_consume_item beer response"),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("dlg_a_dda_61f5fdbd8492") },
+            actions = { actions.handler("dlg_act_test_effects_5") },
         },
         {
             text = ccb.content.text("This is a u_spawn_item beer response"),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("dlg_a_dda_35a16c3a35d1") },
+            actions = { actions.handler("dlg_act_test_effects_2") },
         },
         {
             text = ccb.content.text("This is a u_consume_item beer response"),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("dlg_a_dda_9f653c35ee47") },
+            actions = { actions.handler("dlg_act_test_effects_7") },
         },
         {
             text = ccb.content.text("This is an npc_class_change response"),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("dlg_a_dda_6ec52d7e8a4b") },
+            actions = { actions.handler("dlg_act_test_effects_npc_class_nc_none") },
         },
     },
 }
@@ -624,17 +624,17 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("This is a u_has_item_category manuals test response."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_c34f43472834"),
+            when = predicates.handler("dlg_cond_test_has_item_3"),
         },
         {
             text = ccb.content.text("This is a u_has_item_category manuals count 2 test response."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_2097f4abd0ce"),
+            when = predicates.handler("dlg_cond_test_has_item"),
         },
         {
             text = ccb.content.text("Failure!  This is a u_has_item_category manuals count 3 test response."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_acda17fe95ce"),
+            when = predicates.handler("dlg_cond_test_has_item_2"),
         },
     },
     repeat_replies = {
@@ -688,12 +688,12 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("This is a u_has_wielded_with_weapon_category LONG_SWORDS test response."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_5a2e2bb9902f"),
+            when = predicates.handler("dlg_cond_test_item_wielded"),
         },
         {
             text = ccb.content.text("This is a u_has_wielded_with_weapon_category KNIVES test response."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_79acc4f3a7ea"),
+            when = predicates.handler("dlg_cond_test_item_wielded_2"),
         },
     },
 }
@@ -741,19 +741,19 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("This is a u_add_var time test response."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_39c984351a3f"),
-            actions = { actions.handler("dlg_a_dda_0800348406d2") },
+            when = predicates.handler("dlg_cond_test_vars_time_2"),
+            actions = { actions.handler("dlg_act_test_vars_time") },
         },
         {
             text = ccb.content.text("This is an npc_add_var time test response."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_39c984351a3f"),
-            actions = { actions.handler("dlg_a_dda_251811359f38") },
+            when = predicates.handler("dlg_cond_test_vars_time_2"),
+            actions = { actions.handler("dlg_act_test_vars_time_2") },
         },
         {
             text = ccb.content.text("This is a u_compare_var time test response for > 3_days."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_2cf14bc9b169"),
+            when = predicates.handler("dlg_cond_test_vars_time"),
         },
     },
 }
@@ -769,17 +769,17 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("This is a u_has_bionics bio_ads test response."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_47d2b82345f3"),
+            when = predicates.handler("dlg_cond_test_bionics_bio_ads_2"),
         },
         {
             text = ccb.content.text("Failure!  This is an npc_has_bionics bio_ads test response."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_02144db8685d"),
+            when = predicates.handler("dlg_cond_test_bionics_bio_ads"),
         },
         {
             text = ccb.content.text("This is an npc_has_bionics ANY response."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_40cd89da0fd5"),
+            when = predicates.handler("dlg_cond_test_bionics"),
         },
     },
 }
@@ -788,7 +788,7 @@ ccb.content.define_dialogue_topic {
     id = "TALK_TEST_SPEAKER_EFFECT_SIMPLE",
     line = ccb.content.text("This is a test conversation that shouldn't appear in the game."),
     on_enter = {
-        { actions = { actions.handler("dlg_a_dda_a80805708528") } },
+        { actions = { actions.handler("dlg_act_test_speaker_effect_simple_on_enter") } },
     },
     replies = {
         {
@@ -802,7 +802,7 @@ ccb.content.define_dialogue_topic {
     id = "TALK_TEST_SPEAKER_EFFECT_SIMPLE_CONDITIONAL",
     line = ccb.content.text("This is a test conversation that shouldn't appear in the game."),
     on_enter = {
-        { when = predicates.handler("dlg_p_dda_6b4f20e24d78"), actions = { actions.handler("dlg_a_dda_6f2ec01fa962") } },
+        { when = predicates.handler("dlg_cond_test_speaker_effect_simple_conditional_on_enter_char_cash"), actions = { actions.handler("dlg_act_test_speaker_effect_simple_conditional_on_enter") } },
     },
     replies = {
         {
@@ -816,7 +816,7 @@ ccb.content.define_dialogue_topic {
     id = "TALK_TEST_SPEAKER_EFFECT_SENTINEL",
     line = ccb.content.text("This is a test conversation that shouldn't appear in the game."),
     on_enter = {
-        { once = "spend500", actions = { actions.handler("dlg_a_dda_aa997daca7f5") } },
+        { once = "spend500", actions = { actions.handler("dlg_act_test_speaker_effect_sentinel_on_enter") } },
     },
     replies = {
         {
@@ -830,7 +830,7 @@ ccb.content.define_dialogue_topic {
     id = "TALK_TEST_SPEAKER_EFFECT_SENTINEL_CONDITIONAL",
     line = ccb.content.text("This is a test conversation that shouldn't appear in the game."),
     on_enter = {
-        { when = predicates.handler("dlg_p_dda_da708d01c100"), once = "spend500", actions = { actions.handler("dlg_a_dda_235092572aa0") } },
+        { when = predicates.handler("dlg_cond_test_speaker_effect_on_enter"), once = "spend500", actions = { actions.handler("dlg_act_test_speaker_effect_sentinel_conditional_on_enter") } },
     },
     replies = {
         {
@@ -844,8 +844,8 @@ ccb.content.define_dialogue_topic {
     id = "TALK_TEST_SPEAKER_EFFECT_COMPOUND",
     line = ccb.content.text("This is a test conversation that shouldn't appear in the game."),
     on_enter = {
-        { actions = { actions.handler("dlg_a_dda_592da6fe3d02") } },
-        { actions = { actions.handler("dlg_a_dda_86691d1371f8") } },
+        { actions = { actions.handler("dlg_act_test_speaker_effect_compound_on_enter") } },
+        { actions = { actions.handler("dlg_act_test_speaker_effect_compound_on_enter_2") } },
     },
     replies = {
         {
@@ -859,8 +859,8 @@ ccb.content.define_dialogue_topic {
     id = "TALK_TEST_SPEAKER_EFFECT_COMPOUND_CONDITIONAL",
     line = ccb.content.text("This is a test conversation that shouldn't appear in the game."),
     on_enter = {
-        { when = predicates.handler("dlg_p_dda_4d28545eb132"), actions = { actions.handler("dlg_a_dda_d43155ec8917") } },
-        { when = predicates.handler("dlg_p_dda_da708d01c100"), actions = { actions.handler("dlg_a_dda_df5564bf69d7") } },
+        { when = predicates.handler("dlg_cond_test_speaker_effect_compound_conditional_on_enter"), actions = { actions.handler("dlg_act_test_speaker_effect_compound_conditional_on_enter") } },
+        { when = predicates.handler("dlg_cond_test_speaker_effect_on_enter"), actions = { actions.handler("dlg_act_test_speaker_effect_compound_conditional_on_enter_2") } },
     },
     replies = {
         {
@@ -874,8 +874,8 @@ ccb.content.define_dialogue_topic {
     id = "TALK_TEST_SPEAKER_EFFECT_COMPOUND_SENTINEL",
     line = ccb.content.text("This is a test conversation that shouldn't appear in the game."),
     on_enter = {
-        { once = "spend250", actions = { actions.handler("dlg_a_dda_be9ba3691f85") } },
-        { actions = { actions.handler("dlg_a_dda_05ace2c4f108") } },
+        { once = "spend250", actions = { actions.handler("dlg_act_test_speaker_effect_compound_sentinel_on_enter_2") } },
+        { actions = { actions.handler("dlg_act_test_speaker_effect_compound_sentinel_on_enter") } },
     },
     replies = {
         {
@@ -889,8 +889,8 @@ ccb.content.define_dialogue_topic {
     id = "TALK_TEST_SPEAKER_EFFECT_COMPOUND_SENTINEL_CONDITIONAL",
     line = ccb.content.text("This is a test conversation that shouldn't appear in the game."),
     on_enter = {
-        { when = predicates.handler("dlg_p_dda_da708d01c100"), once = "spend250", actions = { actions.handler("dlg_a_dda_398033f945ab") } },
-        { when = predicates.handler("dlg_p_dda_da708d01c100"), once = "spend500", actions = { actions.handler("dlg_a_dda_e027d7a1d297") } },
+        { when = predicates.handler("dlg_cond_test_speaker_effect_on_enter"), once = "spend250", actions = { actions.handler("dlg_act_test_speaker_effect_compound_sentinel_conditional_on_enter") } },
+        { when = predicates.handler("dlg_cond_test_speaker_effect_on_enter"), once = "spend500", actions = { actions.handler("dlg_act_test_speaker_effect_compound_sentinel_conditional_on_enter_2") } },
     },
     replies = {
         {
@@ -911,17 +911,17 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Please test some simple remote mapgen"),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("dlg_a_dda_61bf0c87d3ec") },
+            actions = { actions.handler("dlg_act_test_mapgen") },
         },
         {
             text = ccb.content.text("Please test mapgen_update multiples"),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("dlg_a_dda_d0e782f9bda5") },
+            actions = { actions.handler("dlg_act_test_mapgen_3") },
         },
         {
             text = ccb.content.text("Please test mapgen_update linked"),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("dlg_a_dda_a474cd6dbb19") },
+            actions = { actions.handler("dlg_act_test_mapgen_2") },
         },
     },
 }
@@ -937,7 +937,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("This is a driving test response."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_6403ff9d30c2"),
+            when = predicates.handler("dlg_cond_test_simple_skills"),
         },
     },
 }
@@ -953,7 +953,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("This is a low driving test response."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_d0df4f6aff30"),
+            when = predicates.handler("dlg_cond_test_negated_skills"),
         },
     },
 }
@@ -978,107 +978,107 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Two = five."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_ce4c1dc2145d"),
+            when = predicates.handler("dlg_cond_test_compare_int_op_13"),
         },
         {
             text = ccb.content.text("Two == five."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_ce4c1dc2145d"),
+            when = predicates.handler("dlg_cond_test_compare_int_op_13"),
         },
         {
             text = ccb.content.text("Two != five."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_bb158f4d9754"),
+            when = predicates.handler("dlg_cond_test_compare_int_op_10"),
         },
         {
             text = ccb.content.text("Two <= five."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_c1731e2fa3b9"),
+            when = predicates.handler("dlg_cond_test_compare_int_op_11"),
         },
         {
             text = ccb.content.text("Two >= five."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_24a5044163c9"),
+            when = predicates.handler("dlg_cond_test_compare_int_op_3"),
         },
         {
             text = ccb.content.text("Two < five."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_f4b958fc8ef3"),
+            when = predicates.handler("dlg_cond_test_compare_int_op_17"),
         },
         {
             text = ccb.content.text("Two > five."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_6288704ce042"),
+            when = predicates.handler("dlg_cond_test_compare_int_op_7"),
         },
         {
             text = ccb.content.text("Five = five."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_22605a00be9f"),
+            when = predicates.handler("dlg_cond_test_compare_int_op_2"),
         },
         {
             text = ccb.content.text("Five == five."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_22605a00be9f"),
+            when = predicates.handler("dlg_cond_test_compare_int_op_2"),
         },
         {
             text = ccb.content.text("Five != five."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_77c226e13c5a"),
+            when = predicates.handler("dlg_cond_test_compare_int_op_8"),
         },
         {
             text = ccb.content.text("Five <= five."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_37248ea12a17"),
+            when = predicates.handler("dlg_cond_test_compare_int_op_5"),
         },
         {
             text = ccb.content.text("Five >= five."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_5399cdd1bdb2"),
+            when = predicates.handler("dlg_cond_test_compare_int_op_6"),
         },
         {
             text = ccb.content.text("Five < five."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_fb3111db504f"),
+            when = predicates.handler("dlg_cond_test_compare_int_op_18"),
         },
         {
             text = ccb.content.text("Five > five."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_041ace24eff5"),
+            when = predicates.handler("dlg_cond_test_compare_int_op"),
         },
         {
             text = ccb.content.text("Five = two."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_2ad236a7138a"),
+            when = predicates.handler("dlg_cond_test_compare_int_op_4"),
         },
         {
             text = ccb.content.text("Five == two."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_2ad236a7138a"),
+            when = predicates.handler("dlg_cond_test_compare_int_op_4"),
         },
         {
             text = ccb.content.text("Five != two."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_e36c8ed15a11"),
+            when = predicates.handler("dlg_cond_test_compare_int_op_14"),
         },
         {
             text = ccb.content.text("Five <= two."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_ac70001677cd"),
+            when = predicates.handler("dlg_cond_test_compare_int_op_9"),
         },
         {
             text = ccb.content.text("Five >= two."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_c8d1256a1445"),
+            when = predicates.handler("dlg_cond_test_compare_int_op_12"),
         },
         {
             text = ccb.content.text("Five < two."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_e83c8a5dc991"),
+            when = predicates.handler("dlg_cond_test_compare_int_op_15"),
         },
         {
             text = ccb.content.text("Five > two."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_f1643b5e2873"),
+            when = predicates.handler("dlg_cond_test_compare_int_op_16"),
         },
     },
 }
@@ -1126,268 +1126,268 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("This is a math test response that increments by 1."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_dda_48b645e592e5") },
+            actions = { actions.handler("dlg_act_test_compare_int_2") },
         },
         {
             text = ccb.content.text("This is a math test response that increments by 2."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_dda_a1814a6695f8") },
+            actions = { actions.handler("dlg_act_test_compare_int_3") },
         },
         {
             text = ccb.content.text("This is a u_add_var time test response."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("w16b_p_dda_1c58771228a9"),
-            actions = { actions.handler("w16b_a_dda_2894c75d3664") },
+            when = predicates.handler("dlg_cond_test_compare_int_2"),
+            actions = { actions.handler("dlg_act_test_compare_int") },
         },
         {
             text = ccb.content.text("PC strength is five."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("w16b_p_dda_ea5bf90cef0b"),
+            when = predicates.handler("dlg_cond_test_compare_int_44"),
         },
         {
             text = ccb.content.text("PC dexterity is six."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("w16b_p_dda_6fea91d5bb4d"),
+            when = predicates.handler("dlg_cond_test_compare_int_18"),
         },
         {
             text = ccb.content.text("PC intelligence is seven."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("w16b_p_dda_43e22f7e9eae"),
+            when = predicates.handler("dlg_cond_test_compare_int_11"),
         },
         {
             text = ccb.content.text("PC perception is eight."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("w16b_p_dda_a08e07d0fdc4"),
+            when = predicates.handler("dlg_cond_test_compare_int_34"),
         },
         {
             text = ccb.content.text("NPC strength is nine."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("w16b_p_dda_b42a5c8ace2d"),
+            when = predicates.handler("dlg_cond_test_compare_int_37"),
         },
         {
             text = ccb.content.text("NPC dexterity is ten."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("w16b_p_dda_3a23bb33cc46"),
+            when = predicates.handler("dlg_cond_test_compare_int_8"),
         },
         {
             text = ccb.content.text("NPC intelligence is eleven."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("w16b_p_dda_e23e09fa3832"),
+            when = predicates.handler("dlg_cond_test_compare_int_42"),
         },
         {
             text = ccb.content.text("NPC perception is twelve."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("w16b_p_dda_22ead6136828"),
+            when = predicates.handler("dlg_cond_test_compare_int_3"),
         },
         {
             text = ccb.content.text("PC Custom var is one."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("w16b_p_dda_802fe4499a68"),
+            when = predicates.handler("dlg_cond_test_compare_int_23"),
         },
         {
             text = ccb.content.text("NPC Custom var is two."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("w16b_p_dda_996003377408"),
+            when = predicates.handler("dlg_cond_test_compare_int_32"),
         },
         {
             text = ccb.content.text("This is a u_var time test response for > 3_days."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("w16b_p_dda_731030200866"),
+            when = predicates.handler("dlg_cond_test_compare_int_19"),
         },
         {
             text = ccb.content.text("time_since_cataclysm > 3_days."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("w16b_p_dda_a5d0be804693"),
+            when = predicates.handler("dlg_cond_test_compare_int_36"),
         },
         {
             text = ccb.content.text("time_since_cataclysm in days > 3"),
             next_topic = "TALK_DONE",
-            when = predicates.handler("w16b_p_dda_97a897240b77"),
+            when = predicates.handler("dlg_cond_test_compare_int_31"),
         },
         {
             text = ccb.content.text("This is a time since u_var test response for > 3_days."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("w16b_p_dda_dacccbaaba96"),
+            when = predicates.handler("dlg_cond_test_compare_int_41"),
         },
         {
             text = ccb.content.text("Allies equals 1"),
             next_topic = "TALK_DONE",
-            when = predicates.handler("w16b_p_dda_d6a4df3bce6d"),
+            when = predicates.handler("dlg_cond_test_compare_int_count_allies"),
         },
         {
             text = ccb.content.text("Cash equals 13"),
             next_topic = "TALK_DONE",
-            when = predicates.handler("w16b_p_dda_ea38d9832630"),
+            when = predicates.handler("dlg_cond_test_compare_int_char_cash"),
         },
         {
             text = ccb.content.text("Owed amount equals 14"),
             next_topic = "TALK_DONE",
-            when = predicates.handler("w16b_p_dda_2b1254eb4fba"),
+            when = predicates.handler("dlg_cond_test_compare_int_6"),
         },
         {
             text = ccb.content.text("Driving skill more than or equal to 5"),
             next_topic = "TALK_DONE",
-            when = predicates.handler("w16b_p_dda_cb4aa6b41926"),
+            when = predicates.handler("dlg_cond_test_compare_int_39"),
         },
         {
             text = ccb.content.text("Temperature is 21."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("w16b_p_dda_2563f67083af"),
+            when = predicates.handler("dlg_cond_test_compare_int_4"),
         },
         {
             text = ccb.content.text("Windpower is 15."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("w16b_p_dda_8ce79186006d"),
+            when = predicates.handler("dlg_cond_test_compare_int_28"),
         },
         {
             text = ccb.content.text("Humidity is 16."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("w16b_p_dda_62fb6ceaf359"),
+            when = predicates.handler("dlg_cond_test_compare_int_15"),
         },
         {
             text = ccb.content.text("Pressure is 17."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("w16b_p_dda_f59862852067"),
+            when = predicates.handler("dlg_cond_test_compare_int_46"),
         },
         {
             text = ccb.content.text("Pos_x is -1."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("w16b_p_dda_95289e55d756"),
+            when = predicates.handler("dlg_cond_test_compare_int_30"),
         },
         {
             text = ccb.content.text("Pos_y is -2."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("w16b_p_dda_27758327e663"),
+            when = predicates.handler("dlg_cond_test_compare_int_5"),
         },
         {
             text = ccb.content.text("Pos_z is -3."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("w16b_p_dda_8dfc2fdf3dfd"),
+            when = predicates.handler("dlg_cond_test_compare_int_29"),
         },
         {
             text = ccb.content.text("Pain level is 21."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("w16b_p_dda_a04859da77d7"),
+            when = predicates.handler("dlg_cond_test_compare_int_33"),
         },
         {
             text = ccb.content.text("Bionic power is 22."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("w16b_p_dda_a2c57ec76b37"),
+            when = predicates.handler("dlg_cond_test_compare_int_35"),
         },
         {
             text = ccb.content.text("Bionic power max is 44."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("w16b_p_dda_88a96a2e8c2c"),
+            when = predicates.handler("dlg_cond_test_compare_int_25"),
         },
         {
             text = ccb.content.text("Bionic power is at 50%."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("w16b_p_dda_f209a481c625"),
+            when = predicates.handler("dlg_cond_test_compare_int_45"),
         },
         {
             text = ccb.content.text("Morale is 23."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("w16b_p_dda_688b0787b602"),
+            when = predicates.handler("dlg_cond_test_compare_int_16"),
         },
         {
             text = ccb.content.text("Focus is 24."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("w16b_p_dda_436f11a7f423"),
+            when = predicates.handler("dlg_cond_test_compare_int_10"),
         },
         {
             text = ccb.content.text("Mana is 25."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("w16b_p_dda_416c48f74e8b"),
+            when = predicates.handler("dlg_cond_test_compare_int_9"),
         },
         {
             text = ccb.content.text("Mana max is 900."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("w16b_p_dda_732f5d5dda9a"),
+            when = predicates.handler("dlg_cond_test_compare_int_20"),
         },
         {
             text = ccb.content.text("Mana is at 2%."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("w16b_p_dda_46a1e9e55a4d"),
+            when = predicates.handler("dlg_cond_test_compare_int_13"),
         },
         {
             text = ccb.content.text("Hunger is 26."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("w16b_p_dda_735386b579a6"),
+            when = predicates.handler("dlg_cond_test_compare_int_21"),
         },
         {
             text = ccb.content.text("Thirst is 27."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("w16b_p_dda_cb3105d35e85"),
+            when = predicates.handler("dlg_cond_test_compare_int_38"),
         },
         {
             text = ccb.content.text("Stored kcal is 118'169."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("w16b_p_dda_4441a42133a8"),
+            when = predicates.handler("dlg_cond_test_compare_int_12"),
         },
         {
             text = ccb.content.text("Has 3 glass bottles."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("w16b_p_dda_16e4aaba5202"),
+            when = predicates.handler("dlg_cond_test_compare_int_item_bottle_glass"),
         },
         {
             text = ccb.content.text("Has more or equal to 35 experience."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("w16b_p_dda_7ef5417321f1"),
+            when = predicates.handler("dlg_cond_test_compare_int_22"),
         },
         {
             text = ccb.content.text("Highest spell level in school test_trait is 1."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("w16b_p_dda_1435fe7e1b0b"),
+            when = predicates.handler("dlg_cond_test_compare_int"),
         },
         {
             text = ccb.content.text("Spell level of Pew, Pew is 4."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("w16b_p_dda_8b9b62c0ddf5"),
+            when = predicates.handler("dlg_cond_test_compare_int_26"),
         },
         {
             text = ccb.content.text("Spell level of highest spell is 12."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("w16b_p_dda_e8aa589e96a3"),
+            when = predicates.handler("dlg_cond_test_compare_int_43"),
         },
         {
             text = ccb.content.text("Exp of Pew, Pew is -1."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("w16b_p_dda_2b2853b944ac"),
+            when = predicates.handler("dlg_cond_test_compare_int_7"),
         },
         {
             text = ccb.content.text("Exp of Pew, Pew is 11006."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("w16b_p_dda_fdb201c824ef"),
+            when = predicates.handler("dlg_cond_test_compare_int_47"),
         },
         {
             text = ccb.content.text("Test Proficiency learning is 50% out of 100%."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("w16b_p_dda_5f16cecb862b"),
+            when = predicates.handler("dlg_cond_test_compare_int_14"),
         },
         {
             text = ccb.content.text("Test Proficiency learning done is 12 hours total."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("w16b_p_dda_8bf1238481f0"),
+            when = predicates.handler("dlg_cond_test_compare_int_27"),
         },
         {
             text = ccb.content.text("Test Proficiency learning is 50% learnt."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("w16b_p_dda_5f16cecb862b"),
+            when = predicates.handler("dlg_cond_test_compare_int_14"),
         },
         {
             text = ccb.content.text("Test Proficiency learning is 500 permille learnt."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("w16b_p_dda_6c23c0fa4fb9"),
+            when = predicates.handler("dlg_cond_test_compare_int_17"),
         },
         {
             text = ccb.content.text("Test Proficiency total learning time is 24 hours."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("w16b_p_dda_862d6e58552b"),
+            when = predicates.handler("dlg_cond_test_compare_int_24"),
         },
         {
             text = ccb.content.text("Test Proficiency time lest to learn is 12h."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("w16b_p_dda_d2df3b5af968"),
+            when = predicates.handler("dlg_cond_test_compare_int_40"),
         },
     },
 }
@@ -1399,157 +1399,157 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Sets time since cataclysm to 1."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_dda_d1b62e3589c1") },
+            actions = { actions.handler("dlg_act_test_arithmetic_17") },
         },
         {
             text = ccb.content.text("Sets temperature to 2."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_dda_0a83d28d6f7b") },
+            actions = { actions.handler("dlg_act_test_arithmetic") },
         },
         {
             text = ccb.content.text("Sets windpower to 3."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_dda_845b8147c0bb") },
+            actions = { actions.handler("dlg_act_test_arithmetic_12") },
         },
         {
             text = ccb.content.text("Sets humidity to 4."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_dda_4902b8ddc893") },
+            actions = { actions.handler("dlg_act_test_arithmetic_5") },
         },
         {
             text = ccb.content.text("Sets pressure to 5."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_dda_623880eb6250") },
+            actions = { actions.handler("dlg_act_test_arithmetic_9") },
         },
         {
             text = ccb.content.text("Sets base strength to 6."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_dda_207fb41f2b18") },
+            actions = { actions.handler("dlg_act_test_arithmetic_strength_base") },
         },
         {
             text = ccb.content.text("Sets base dexterity to 7."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_dda_b4c9a0a7674c") },
+            actions = { actions.handler("dlg_act_test_arithmetic_dexterity_base") },
         },
         {
             text = ccb.content.text("Sets base intelligence to 8."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_dda_5aa773b4f295") },
+            actions = { actions.handler("dlg_act_test_arithmetic_intelligence_base") },
         },
         {
             text = ccb.content.text("Sets base perception to 9."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_dda_e7347f90de1f") },
+            actions = { actions.handler("dlg_act_test_arithmetic_perception_base") },
         },
         {
             text = ccb.content.text("Sets custom var to 10."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_dda_c1e2b4e0ad3c") },
+            actions = { actions.handler("dlg_act_test_arithmetic_16") },
         },
         {
             text = ccb.content.text("Sets owed to 12."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_dda_0670d453bcdc") },
+            actions = { actions.handler("dlg_act_test_arithmetic_owed") },
         },
         {
             text = ccb.content.text("Sets skill level in driving to 10."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_dda_d4b4d11c521c") },
+            actions = { actions.handler("dlg_act_test_arithmetic_skill_driving") },
         },
         {
             text = ccb.content.text("Moves character one tile to the west."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_dda_e2904fa1c74d") },
+            actions = { actions.handler("dlg_act_test_arithmetic_20") },
         },
         {
             text = ccb.content.text("Moves character two tiles to the south."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_dda_bb4395a11939") },
+            actions = { actions.handler("dlg_act_test_arithmetic_15") },
         },
         {
             text = ccb.content.text("Sets character z level to -3."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_dda_120d234f7206") },
+            actions = { actions.handler("dlg_act_test_arithmetic_3") },
         },
         {
             text = ccb.content.text("Sets pain to 17."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_dda_df8e5d0d7318") },
+            actions = { actions.handler("dlg_act_test_arithmetic_19") },
         },
         {
             text = ccb.content.text("Sets power to 18."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_dda_65d858935d6c") },
+            actions = { actions.handler("dlg_act_test_arithmetic_10") },
         },
         {
             text = ccb.content.text("Sets power to 20%."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_dda_d3af9b5c9cbc") },
+            actions = { actions.handler("dlg_act_test_arithmetic_18") },
         },
         {
             text = ccb.content.text("Sets focus to 19."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_dda_13c496b2fe31") },
+            actions = { actions.handler("dlg_act_test_arithmetic_4") },
         },
         {
             text = ccb.content.text("Sets mana to 21."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_dda_5d09447434f1") },
+            actions = { actions.handler("dlg_act_test_arithmetic_8") },
         },
         {
             text = ccb.content.text("Sets mana to 25%."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_dda_a0cda0deda0a") },
+            actions = { actions.handler("dlg_act_test_arithmetic_14") },
         },
         {
             text = ccb.content.text("Sets thirst to 22."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_dda_6b06b9425874") },
+            actions = { actions.handler("dlg_act_test_arithmetic_11") },
         },
         {
             text = ccb.content.text("Sets calories to 23."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_dda_84c70d28f09e") },
+            actions = { actions.handler("dlg_act_test_arithmetic_13") },
         },
         {
             text = ccb.content.text("Sets pew pew's level to -1."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_dda_cb127a1d7bb8") },
+            actions = { actions.handler("dlg_act_test_arithmetic_spell_4") },
         },
         {
             text = ccb.content.text("Sets pew pew's level to 4."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_dda_5f2e824e1b69") },
+            actions = { actions.handler("dlg_act_test_arithmetic_spell_2") },
         },
         {
             text = ccb.content.text("Sets pew pew's exp to -1."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_dda_573593b7ac2b") },
+            actions = { actions.handler("dlg_act_test_arithmetic_spell") },
         },
         {
             text = ccb.content.text("Sets pew pew's exp to 11006."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_dda_b98cfb2839e4") },
+            actions = { actions.handler("dlg_act_test_arithmetic_spell_3") },
         },
         {
             text = ccb.content.text("Sets Test Proficiency learning done to 12 hours total."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_dda_55a47adcb2f3") },
+            actions = { actions.handler("dlg_act_test_arithmetic_6") },
         },
         {
             text = ccb.content.text("Sets Test Proficiency learning done to -1."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_dda_ebeafd012f70") },
+            actions = { actions.handler("dlg_act_test_arithmetic_21") },
         },
         {
             text = ccb.content.text("Sets Test Proficiency learning done to 24h."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_dda_5be3277e80d1") },
+            actions = { actions.handler("dlg_act_test_arithmetic_7") },
         },
         {
             text = ccb.content.text("Learns Test Proficiency for 1h"),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_dda_1027aa3dacc5") },
+            actions = { actions.handler("dlg_act_test_arithmetic_2") },
         },
     },
 }
@@ -1565,7 +1565,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Faction trust is at least 20."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("w16b_p_dda_de8f08751c84"),
+            when = predicates.handler("dlg_cond_test_faction_trust_npc_faction_trust"),
         },
         {
             text = ccb.content.text("Add 50 to faction trust."),
@@ -1591,12 +1591,12 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Mod TESTING DATA is loaded."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("w16b_p_dda_dea9207e769e"),
+            when = predicates.handler("dlg_cond_test_meta_test_data"),
         },
         {
             text = ccb.content.text("Mod Innawood is loaded."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("w16b_p_dda_0997d9a9b6c0"),
+            when = predicates.handler("dlg_cond_test_meta_innawood"),
         },
     },
 }
@@ -1623,7 +1623,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("This is a basic test response."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("dlg_a_dda_ba7d9970962a") },
+            actions = { actions.handler("dlg_act_test_topic_item_mutator_2_key1") },
         },
     },
 }
@@ -1691,7 +1691,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("You should see this response but not be able to select it (except in debug mode)."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_c51cb610e41e"),
+            when = predicates.handler("dlg_cond_test_show_when"),
             show_always = true,
         },
         {
@@ -1708,7 +1708,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("You should always see this response and be able to select it."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_570f78b53fd8"),
+            when = predicates.handler("dlg_cond_test_show_show_when"),
             show_always = true,
         },
         {
@@ -1725,7 +1725,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("You should see this response but not be able to select it (except in debug mode) because"),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_c51cb610e41e"),
+            when = predicates.handler("dlg_cond_test_show_when"),
             show_always = true,
             show_reason = "zero isn't greater than one.",
         },
@@ -1743,8 +1743,8 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("You should see this response but not be able to select it (except in debug mode) because"),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_c51cb610e41e"),
-            show_when = predicates.handler("dlg_p_dda_570f78b53fd8"),
+            when = predicates.handler("dlg_cond_test_show_when"),
+            show_when = predicates.handler("dlg_cond_test_show_show_when"),
             show_reason = "zero isn't greater than one.",
         },
         {
@@ -1761,8 +1761,8 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("You should not see this response."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_c51cb610e41e"),
-            show_when = predicates.handler("dlg_p_dda_c51cb610e41e"),
+            when = predicates.handler("dlg_cond_test_show_when"),
+            show_when = predicates.handler("dlg_cond_test_show_when"),
             show_reason = "zero isn't greater than one.",
         },
         {
@@ -1779,7 +1779,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("You will see this response half of the time."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_92305705c4d3"),
+            when = predicates.handler("dlg_cond_test_random"),
         },
         {
             text = ccb.content.text("All done"),

@@ -287,7 +287,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("[Survival 4, Fabrication 4] I know how to build a good root cellar.  Here, let me show you."),
             next_topic = "TALK_TACOMA_Pablo_Bakery-RootCellar1",
-            when = predicates.handler("dlg_p_dda_2a7e7eb6a6b0"),
+            when = predicates.handler("dlg_cond_tacoma_pablo_2_tacoma_pablo_bakery_rootcellar1"),
         },
     },
 }

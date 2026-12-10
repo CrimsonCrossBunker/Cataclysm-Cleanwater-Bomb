@@ -40,7 +40,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("Download Train Data"),
             next_topic = "TALK_DONE",
             when = predicates.has_item("speaker", "usb_drive_nano"),
-            actions = { actions.handler("dlg_a_dda_22362a6fdec4") },
+            actions = { actions.handler("dlg_act_comp_train_data_download") },
         },
         {
             text = ccb.content.text("Go back."),

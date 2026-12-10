@@ -5,10 +5,10 @@ local actions = ccb.content.dialogue_actions
 ccb.content.define_dialogue_topic {
     id = "TALK_GODCO_chloe",
     line = {
-        when = predicates.handler("dlg_p_dda_3ae720d7aecb"),
+        when = predicates.handler("dlg_cond_godco_no"),
         yes = ccb.content.text("What are you doing here, go away!  I don't want to talk to you…"),
         no = {
-            when = predicates.handler("dlg_p_dda_f98058ef3692"),
+            when = predicates.handler("dlg_cond_godco_no_2"),
             yes = {
                 choices = {
                     ccb.content.text("Aw hey, it's you again, <u_name>.  How have you been?"),
@@ -37,38 +37,38 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Hi.  <end_talking_leave>"),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_8213427bad25"),
+            when = predicates.handler("dlg_cond_godco_chloe"),
             actions = { actions.set_actor_value("interlocutor", "general_meeting_u_met_chloe", "yes") },
         },
         {
             text = ccb.content.text("Do you wanna shoot the breeze?"),
             next_topic = "TALK_GODCO_chloe_idle_chat",
-            when = predicates.handler("dlg_p_dda_948fd1983114"),
+            when = predicates.handler("dlg_cond_godco_chloe_2"),
         },
         {
             text = ccb.content.text("Do you need any help?"),
             next_topic = "TALK_GODCO_chloe_help",
-            when = predicates.handler("dlg_p_dda_948fd1983114"),
+            when = predicates.handler("dlg_cond_godco_chloe_2"),
         },
         {
             text = ccb.content.text("Do you wanna shoot the breeze?"),
             next_topic = "TALK_GODCO_chloe_angry",
-            when = predicates.handler("dlg_p_dda_65e116ddf480"),
+            when = predicates.handler("dlg_cond_godco_chloe_godco_chloe_angry"),
         },
         {
             text = ccb.content.text("Do you need any help?"),
             next_topic = "TALK_GODCO_chloe_angry",
-            when = predicates.handler("dlg_p_dda_65e116ddf480"),
+            when = predicates.handler("dlg_cond_godco_chloe_godco_chloe_angry"),
         },
         {
             text = ccb.content.text("Just saying hello.  Keep safe."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_948fd1983114"),
+            when = predicates.handler("dlg_cond_godco_chloe_2"),
         },
         {
             text = ccb.content.text("Okay <name_b>, I'll leave."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_65e116ddf480"),
+            when = predicates.handler("dlg_cond_godco_chloe_godco_chloe_angry"),
         },
     },
 }
@@ -79,7 +79,7 @@ ccb.content.define_dialogue_topic {
     replies = {
         {
             text = ccb.content.text("Really, what's your story?"),
-            when = predicates.handler("dlg_p_dda_bcd6b4e1bd5b"),
+            when = predicates.handler("dlg_cond_godco_chloe_idle_chat"),
             trial = { kind = "persuade", difficulty = 30 },
             success = { next_topic = "TALK_GODCO_chloe_past_2" },
             failure = { next_topic = "TALK_GODCO_chloe_nochat" },
@@ -87,12 +87,12 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("How'd you and Sonia come to meet?"),
             next_topic = "TALK_GODCO_chloe_sonia",
-            when = predicates.handler("dlg_p_dda_737f2e47701d"),
+            when = predicates.handler("dlg_cond_godco_chloe_idle_chat_godco_chloe_sonia_2"),
         },
         {
             text = ccb.content.text("How'd you and Sonia come to meet again?"),
             next_topic = "TALK_GODCO_chloe_sonia",
-            when = predicates.handler("dlg_p_dda_386abab4facf"),
+            when = predicates.handler("dlg_cond_godco_chloe_idle_chat_godco_chloe_sonia"),
         },
         {
             text = ccb.content.text("Aren't you a bit young to be carrying a knife?"),

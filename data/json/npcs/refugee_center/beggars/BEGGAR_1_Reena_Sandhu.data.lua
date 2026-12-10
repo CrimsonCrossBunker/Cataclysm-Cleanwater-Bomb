@@ -177,12 +177,12 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Come with me.  Maybe you're not the greatest adventurer, but it's better than living here."),
             next_topic = "TALK_REFUGEE_BEGGAR_1_JOIN",
-            when = predicates.handler("dlg_p_dda_19ac42f5fa83"),
+            when = predicates.handler("dlg_cond_refugee_beggar"),
         },
         {
             text = ccb.content.text("I have a camp of my own, away from here.  You could come there.  There aren't many people left, we could use anyone regardless of skills."),
             next_topic = "TALK_REFUGEE_BEGGAR_1_RECRUIT1",
-            when = predicates.handler("dlg_p_dda_ee51db677ef6"),
+            when = predicates.handler("dlg_cond_refugee_beggar_1_refugee_beggar_1_recruit1"),
         },
         {
             text = ccb.content.text("I might have some food for you.  Let me check."),
@@ -217,12 +217,12 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Come with me.  Maybe you're not the greatest adventurer, but it's better than living here."),
             next_topic = "TALK_REFUGEE_BEGGAR_1_JOIN",
-            when = predicates.handler("dlg_p_dda_19ac42f5fa83"),
+            when = predicates.handler("dlg_cond_refugee_beggar"),
         },
         {
             text = ccb.content.text("I have a camp of my own, away from here.  Maybe you can't scavenge, but we can use any warm bodies that can lift a tool.  You'd be safer and better fed there."),
             next_topic = "TALK_REFUGEE_BEGGAR_1_RECRUIT1",
-            when = predicates.handler("dlg_p_dda_ee51db677ef6"),
+            when = predicates.handler("dlg_cond_refugee_beggar_1_refugee_beggar_1_recruit1"),
         },
         {
             text = ccb.content.text("I might have some food for you.  Let me check."),
@@ -257,12 +257,12 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Come with me.  Maybe you're not the greatest adventurer, but it's better than living here."),
             next_topic = "TALK_REFUGEE_BEGGAR_1_JOIN",
-            when = predicates.handler("dlg_p_dda_19ac42f5fa83"),
+            when = predicates.handler("dlg_cond_refugee_beggar"),
         },
         {
             text = ccb.content.text("I have a camp of my own, away from here.  Maybe they can't use your skills here, but I could."),
             next_topic = "TALK_REFUGEE_BEGGAR_1_RECRUIT1",
-            when = predicates.handler("dlg_p_dda_ee51db677ef6"),
+            when = predicates.handler("dlg_cond_refugee_beggar_1_refugee_beggar_1_recruit1"),
         },
         {
             text = ccb.content.text("I might have some food for you.  Let me check."),
@@ -287,7 +287,7 @@ ccb.content.define_dialogue_topic {
     line = ccb.content.text("This is wonderful of you, I really appreciate it."),
     on_enter = {
         { actions = { "u_bulk_donate" } },
-        { actions = { actions.handler("w16b_a_dda_ee5ac56a72a9") } },
+        { actions = { actions.handler("dlg_act_refugee_beggar_on_enter_beggar_test_if_food_cannibal") } },
     },
     replies = {
         {

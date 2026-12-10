@@ -19,25 +19,25 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("I'm back for the records, and I have the money."),
             next_topic = "TALK_DONE",
             when = predicates.any_equal({ "yes", { scope = "interlocutor", key = "general_trade_u_owe_20" } }),
-            actions = { actions.handler("w16b_a_dda_905330b7b16a") },
+            actions = { actions.handler("dlg_act_caravan_guard_predatory_godcotrader_accounting_records_dirty") },
         },
         {
             text = ccb.content.text("I'm back for the records, and I have the money."),
             next_topic = "TALK_DONE",
             when = predicates.any_equal({ "yes", { scope = "interlocutor", key = "general_trade_u_owe_50" } }),
-            actions = { actions.handler("w16b_a_dda_fef3fda7ed0f") },
+            actions = { actions.handler("dlg_act_caravan_guard_predatory_godcotrader_accounting_records_dirty_3") },
         },
         {
             text = ccb.content.text("I'm back for the records, and I have the money."),
             next_topic = "TALK_DONE",
             when = predicates.any_equal({ "yes", { scope = "interlocutor", key = "general_trade_u_owe_150" } }),
-            actions = { actions.handler("w16b_a_dda_dc7499dbfcd6") },
+            actions = { actions.handler("dlg_act_caravan_guard_predatory_godcotrader_accounting_records_dirty_2") },
         },
         {
             text = ccb.content.text("I'm back for your records."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("w16b_p_dda_1992fc90a741"),
-            actions = { actions.handler("w16b_a_dda_6dc89c37aece"), actions.clear_actor_value("interlocutor", "timer_trade_fixing_records") },
+            when = predicates.handler("dlg_cond_caravan_guard_predatory"),
+            actions = { actions.handler("dlg_act_caravan_guard_predatory"), actions.clear_actor_value("interlocutor", "timer_trade_fixing_records") },
         },
     },
 }
@@ -136,7 +136,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Alright, I'll be back then."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("dlg_a_dda_5dbea276c605"), actions.set_actor_value("interlocutor", "general_trade_u_talked_about_records", "yes") },
+            actions = { actions.handler("dlg_act_caravan_guard_predatory_records_time"), actions.set_actor_value("interlocutor", "general_trade_u_talked_about_records", "yes") },
         },
         {
             text = ccb.content.text("No, I need them now."),
@@ -155,7 +155,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Thanks, <name_b>."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("dlg_a_dda_120c74150ad9"), actions.set_actor_value("interlocutor", "general_trade_u_talked_about_records", "yes") },
+            actions = { actions.handler("dlg_act_caravan_guard_predatory_records_intimsuccess"), actions.set_actor_value("interlocutor", "general_trade_u_talked_about_records", "yes") },
         },
     },
 }
@@ -208,7 +208,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Alright, here it is."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_dda_4f624905997f"), actions.set_actor_value("interlocutor", "general_trade_u_talked_about_records", "yes") },
+            actions = { actions.handler("dlg_act_caravan_guard_predatory_records_five_godcotrader_accounting"), actions.set_actor_value("interlocutor", "general_trade_u_talked_about_records", "yes") },
         },
         {
             text = ccb.content.text("I don't take kindly to your jokes, <name_b>.  Hand 'em over or else."),
@@ -226,7 +226,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Pleasure doing business."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_dda_d1372e13dffc"), actions.set_actor_value("interlocutor", "general_trade_u_talked_about_records", "yes") },
+            actions = { actions.handler("dlg_act_caravan_guard_predatory_records_twenty_win_godcotrader"), actions.set_actor_value("interlocutor", "general_trade_u_talked_about_records", "yes") },
         },
     },
 }
@@ -238,7 +238,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Alright, here it is."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_dda_843591da9c04"), actions.set_actor_value("interlocutor", "general_trade_u_talked_about_records", "yes") },
+            actions = { actions.handler("dlg_act_caravan_guard_predatory_records_twenty_fail_godcotrader"), actions.set_actor_value("interlocutor", "general_trade_u_talked_about_records", "yes") },
         },
         {
             text = ccb.content.text("How about I don't give you any money instead?  Hand 'em over or else."),
@@ -256,7 +256,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Sounds great to me."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_dda_bf616f7e2638"), actions.set_actor_value("interlocutor", "general_trade_u_talked_about_records", "yes") },
+            actions = { actions.handler("dlg_act_caravan_guard_predatory_records_fifty_win_godcotrader"), actions.set_actor_value("interlocutor", "general_trade_u_talked_about_records", "yes") },
         },
     },
 }
@@ -268,7 +268,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Sounds great to me."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_dda_ff5d4687cda9"), actions.set_actor_value("interlocutor", "general_trade_u_talked_about_records", "yes") },
+            actions = { actions.handler("dlg_act_caravan_guard_predatory_records_fifty_fail_godcotrader"), actions.set_actor_value("interlocutor", "general_trade_u_talked_about_records", "yes") },
         },
         {
             text = ccb.content.text("How about I don't give you any money instead?  Hand 'em over or else."),

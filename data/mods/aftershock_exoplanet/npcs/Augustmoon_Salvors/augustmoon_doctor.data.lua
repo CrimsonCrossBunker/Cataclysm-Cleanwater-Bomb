@@ -83,25 +83,25 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("I was wondering if you could install a cybernetic implant…"),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_aftershock_exoplanet_c1784e867903"),
+            when = predicates.handler("dlg_cond_mercurial_doctor_bionics_char_cash"),
             actions = { "bionic_install" },
         },
         {
             text = ccb.content.text("I was wondering if you could install a cybernetic implant in my friend here…"),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_aftershock_exoplanet_c1784e867903"),
+            when = predicates.handler("dlg_cond_mercurial_doctor_bionics_char_cash"),
             actions = { "bionic_install_allies" },
         },
         {
             text = ccb.content.text("I need help removing an implant…"),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_aftershock_exoplanet_c1784e867903"),
+            when = predicates.handler("dlg_cond_mercurial_doctor_bionics_char_cash"),
             actions = { "bionic_remove" },
         },
         {
             text = ccb.content.text("I need help removing an implant from one of my friends…"),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_aftershock_exoplanet_c1784e867903"),
+            when = predicates.handler("dlg_cond_mercurial_doctor_bionics_char_cash"),
             actions = { "bionic_remove_allies" },
         },
         {
@@ -122,14 +122,14 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("[1200$, 30m] I need you to patch me up."),
             next_topic = "TALK_MERCURIAL_DOCTOR_AID_DONE",
-            when = predicates.handler("w16b_p_aftershock_exoplanet_bffe506920cd"),
-            actions = { actions.handler("w16b_a_aftershock_exoplanet_9b49a23fa9cc") },
+            when = predicates.handler("dlg_cond_mercurial_doctor_aid_char_cash_2"),
+            actions = { actions.handler("dlg_act_mercurial_doctor_aid_mercurial_doctor_aid_done_2") },
         },
         {
             text = ccb.content.text("[2400$, 1h] I need you to patch my friends up."),
             next_topic = "TALK_MERCURIAL_DOCTOR_AID_DONE",
-            when = predicates.handler("w16b_p_aftershock_exoplanet_a3b5aab47d45"),
-            actions = { actions.handler("w16b_a_aftershock_exoplanet_277f1df6f74f") },
+            when = predicates.handler("dlg_cond_mercurial_doctor_aid_char_cash"),
+            actions = { actions.handler("dlg_act_mercurial_doctor_aid_mercurial_doctor_aid_done") },
         },
         {
             text = ccb.content.text("I should be fine."),

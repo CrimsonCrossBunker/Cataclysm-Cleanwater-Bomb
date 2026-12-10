@@ -10,7 +10,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("[4 HGC] Its a deal."),
             next_topic = "TALK_DONE",
             when = predicates.has_inventory("speaker", "RobofacCoin", 4),
-            actions = { actions.transfer_items("RobofacCoin", 4), actions.handler("dlg_a_dda_18cd15f0e566"), "end_conversation" },
+            actions = { actions.transfer_items("RobofacCoin", 4), actions.handler("dlg_act_bem_keycard_seller_1"), "end_conversation" },
         },
         {
             text = ccb.content.text("Offer to buy them for 2 coins."),
@@ -37,7 +37,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("[2 HGC] It's a deal then."),
             next_topic = "TALK_DONE",
             when = predicates.has_inventory("speaker", "RobofacCoin", 2),
-            actions = { actions.transfer_items("RobofacCoin", 2), actions.handler("dlg_a_dda_18cd15f0e566"), "end_conversation" },
+            actions = { actions.transfer_items("RobofacCoin", 2), actions.handler("dlg_act_bem_keycard_seller_1"), "end_conversation" },
         },
         {
             text = ccb.content.text("Oh, it looks like I don't actually have two coins right now…"),

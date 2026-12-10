@@ -73,7 +73,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Thanks."),
             next_topic = "TALK_NONE",
-            actions = { actions.handler("dlg_a_no_hope_8683ce392b9e"), actions.add_effect("speaker", "has_og_comm_freq", { permanent = true }) },
+            actions = { actions.handler("dlg_act_old_guard_nec_commo_freq_none"), actions.add_effect("speaker", "has_og_comm_freq", { permanent = true }) },
         },
     },
 }

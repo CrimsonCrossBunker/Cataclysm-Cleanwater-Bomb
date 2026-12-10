@@ -651,9 +651,9 @@ ccb.content.define_spell {
     base_energy_cost = 250,
     difficulty = 6,
     max_level = 15,
-    base_casting_time = { handler = "w16b_sp_stat_xedra_evolved_efe4d63a8049", fallback = 0 },
-    caster_when = "w16b_sp_cast_xedra_evolved_9406ffb9ec84",
-    impact_handler = "w16b_sp_imp_xedra_evolved_e286a436a44b",
+    base_casting_time = { handler = "spell_stat_salamander_fire_fly_base_casting_time", fallback = 0 },
+    caster_when = "spell_cast_salamander_fire_fly_field_fd_fire",
+    impact_handler = "spell_impact_salamander_fire_fly",
 }
 
 -- NO_I18N

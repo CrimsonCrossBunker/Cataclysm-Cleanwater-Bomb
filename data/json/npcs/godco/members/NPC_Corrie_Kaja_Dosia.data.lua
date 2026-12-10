@@ -8,7 +8,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("How did you get here?"),
             next_topic = "TALK_GODCO_Corrie_Story",
-            when = predicates.handler("dlg_p_dda_f98058ef3692"),
+            when = predicates.handler("dlg_cond_godco_no_2"),
         },
         {
             text = ccb.content.text("How are things, living here?"),
@@ -34,7 +34,7 @@ ccb.content.define_dialogue_topic {
 ccb.content.define_dialogue_topic {
     id = "TALK_GODCO_Corrie_1",
     line = {
-        when = predicates.handler("dlg_p_dda_3ae720d7aecb"),
+        when = predicates.handler("dlg_cond_godco_no"),
         yes = ccb.content.text("&Corrie briefly glances at you and shoots a glare.  \"What do you want?\""),
         no = ccb.content.text("Hey there, <name_g>.  Welcome to the losers club."),
     },
@@ -60,12 +60,12 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Hey Corrie, you free?"),
             next_topic = "TALK_GODCO_Corrie_2",
-            when = predicates.handler("dlg_p_dda_06a93d0b5574"),
+            when = predicates.handler("dlg_cond_godco_corrie_1_godco_corrie_2"),
         },
         {
             text = ccb.content.text("Hey Corrie, you free?"),
             next_topic = "TALK_GODCO_Corrie_Angry",
-            when = predicates.handler("dlg_p_dda_7dcd2efc660f"),
+            when = predicates.handler("dlg_cond_godco_corrie_1_godco_corrie_angry"),
         },
         {
             text = ccb.content.text("Hey Corrie.  <end_talking_leave>"),
@@ -233,7 +233,7 @@ ccb.content.define_dialogue_topic {
     id = "TALK_GODCO_Corrie_Result_rewardIcon1",
     line = ccb.content.text("Oh, I completely forget.  Here you are."),
     on_enter = {
-        { actions = { actions.handler("dlg_a_dda_7ce525ad4b34") } },
+        { actions = { actions.handler("dlg_act_godco_corrie_result_rewardicon1_on_enter") } },
     },
     replies = {
         {
@@ -273,7 +273,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("<lets_go>"),
             next_topic = "TALK_DONE",
-            actions = { "follow", actions.handler("dlg_a_dda_22a5bb9a10f5") },
+            actions = { "follow", actions.handler("dlg_act_shared_success_agree_follow") },
         },
     },
 }

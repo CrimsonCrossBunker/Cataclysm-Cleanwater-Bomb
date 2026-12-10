@@ -31,7 +31,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("[Investigation 2] Are you feeling ok after all of this?  I can see some of your wounds."),
             next_topic = "TALK_RESCUED_INFESTED",
-            when = predicates.handler("dlg_p_xedra_evolved_39c0e8670625"),
+            when = predicates.handler("dlg_cond_rescued_1_rescued_infested"),
             actions = { actions.set_actor_value("speaker", "knowledge_reproduction_u_knows_goblinspider_eggs", "yes") },
         },
     },
@@ -51,7 +51,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("I've brought the antiparasitic for you.  Do you want it?"),
             next_topic = "TALK_RESCUED_1",
             when = predicates.all({ predicates.has_inventory("speaker", "antiparasitic", 10), predicates.has_mission("BRING_INFESTED_ANTIPARASITICS") }),
-            actions = { actions.transfer_items("antiparasitic", 10), actions.handler("dlg_a_xedra_evolved_5e49603d16bc"), actions.finish_mission("BRING_INFESTED_ANTIPARASITICS", { success = true }) },
+            actions = { actions.transfer_items("antiparasitic", 10), actions.handler("dlg_act_rescued_infested_rescued_1"), actions.finish_mission("BRING_INFESTED_ANTIPARASITICS", { success = true }) },
         },
     },
 }

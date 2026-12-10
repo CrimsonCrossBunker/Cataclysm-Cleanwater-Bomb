@@ -226,7 +226,7 @@ ccb.content.define_spell {
     valid_targets = { "self" },
     min_range = 1,
     max_range = 1,
-    impact_handler = "w16b_sp_imp_dda_dc45c4be89fa",
+    impact_handler = "spell_impact_ao_surface",
 }
 
 -- NO_I18N
@@ -252,7 +252,7 @@ ccb.content.define_spell {
     message = "You find the description of a distant place.",
     flags = { "SILENT", "NO_EXPLOSION_SFX" },
     valid_targets = { "self" },
-    impact_handler = "w16b_sp_imp_dda_19f00d256aea",
+    impact_handler = "spell_impact_ao_book_far_tp",
 }
 
 -- NO_I18N
@@ -302,7 +302,7 @@ ccb.content.define_spell {
     flags = { "NO_EXPLOSION_SFX" },
     valid_targets = { "self" },
     base_casting_time = 100,
-    impact_handler = "w16b_sp_imp_dda_b31a4fb3e1d2",
+    impact_handler = "spell_impact_ao_book_combustion",
 }
 
 ccb.content.define_spell {
@@ -314,7 +314,7 @@ ccb.content.define_spell {
     flags = { "NO_EXPLOSION_SFX" },
     valid_targets = { "self" },
     base_casting_time = 100,
-    impact_handler = "w16b_sp_imp_dda_0240443f212a",
+    impact_handler = "spell_impact_ao_magic_cascade_start",
 }
 
 ccb.content.define_spell {
@@ -411,7 +411,7 @@ ccb.content.define_spell {
     valid_targets = { "self" },
     min_range = 1,
     max_range = 1,
-    impact_handler = "w16b_sp_imp_dda_e7276a100109",
+    impact_handler = "spell_impact_ao_spatial_anchor",
 }
 
 ccb.content.define_spell {
@@ -424,5 +424,5 @@ ccb.content.define_spell {
     valid_targets = { "self" },
     min_range = 1,
     max_range = 1,
-    impact_handler = "w16b_sp_imp_dda_3e3851b7d965",
+    impact_handler = "spell_impact_ao_spatial_anchor_slow",
 }

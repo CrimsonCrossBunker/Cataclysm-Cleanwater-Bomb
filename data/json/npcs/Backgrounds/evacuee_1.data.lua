@@ -9,13 +9,13 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("How did you survive on the run?"),
             next_topic = "BGSS_EVACUEE_1_STORY2",
-            when = predicates.handler("dlg_p_dda_726627078ec1"),
+            when = predicates.handler("dlg_cond_bgss"),
             actions = { actions.add_effect("interlocutor", "BGSS_EVACUEE_1_earlymeeting", { permanent = true }) },
         },
         {
             text = ccb.content.text("How did you survive on the run?"),
             next_topic = "BGSS_EVACUEE_1_STORY2",
-            when = predicates.handler("dlg_p_dda_3b14879c9833"),
+            when = predicates.handler("dlg_cond_shared_line_2"),
         },
         {
             text = ccb.content.text("<done_conversation_section>"),

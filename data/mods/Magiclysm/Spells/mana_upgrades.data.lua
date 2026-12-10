@@ -13,7 +13,7 @@ ccb.content.define_spell {
     difficulty = 6,
     max_level = 15,
     base_casting_time = 2520000,
-    impact_handler = "w16b_sp_imp_magiclysm_115163fc645e",
+    impact_handler = "spell_impact_mana_upgrade_efficiency_01_spell_grant_mana_add1",
     extra_spells = {
         { spell = "eoc_channeling_setup", self = true },
     },
@@ -32,7 +32,7 @@ ccb.content.define_spell {
     difficulty = 9,
     max_level = 15,
     base_casting_time = 3960000,
-    impact_handler = "w16b_sp_imp_magiclysm_f47539edc48c",
+    impact_handler = "spell_impact_mana_upgrade_efficiency_02_spell_grant_mana_add2",
     extra_spells = {
         { spell = "eoc_channeling_setup", self = true },
     },
@@ -51,7 +51,7 @@ ccb.content.define_spell {
     difficulty = 6,
     max_level = 15,
     base_casting_time = 2520000,
-    impact_handler = "w16b_sp_imp_magiclysm_b8c0c041d5a9",
+    impact_handler = "spell_impact_mana_upgrade_regeneration_01_spell_grant_mana_regen1",
     extra_spells = {
         { spell = "eoc_channeling_setup", self = true },
     },
@@ -70,7 +70,7 @@ ccb.content.define_spell {
     difficulty = 9,
     max_level = 15,
     base_casting_time = 3960000,
-    impact_handler = "w16b_sp_imp_magiclysm_ca9c8980eba4",
+    impact_handler = "spell_impact_mana_upgrade_regeneration_02_spell_grant_mana_regen2",
     extra_spells = {
         { spell = "eoc_channeling_setup", self = true },
     },
@@ -89,7 +89,7 @@ ccb.content.define_spell {
     difficulty = 6,
     max_level = 15,
     base_casting_time = 2520000,
-    impact_handler = "w16b_sp_imp_magiclysm_4b7875944bd3",
+    impact_handler = "spell_impact_mana_upgrade_sensitivity_01_spell_grant_mana_mult1",
     extra_spells = {
         { spell = "eoc_channeling_setup", self = true },
     },
@@ -108,7 +108,7 @@ ccb.content.define_spell {
     difficulty = 9,
     max_level = 15,
     base_casting_time = 3960000,
-    impact_handler = "w16b_sp_imp_magiclysm_7d4446fcdea5",
+    impact_handler = "spell_impact_mana_upgrade_sensitivity_02_spell_grant_mana_mult2",
     extra_spells = {
         { spell = "eoc_channeling_setup", self = true },
     },

@@ -12,5 +12,5 @@ ccb.content.define_spell {
     max_aoe = 1,
     max_level = 1,
     base_casting_time = 75,
-    impact_handler = "w16b_sp_imp_aftershock_exoplanet_88055f2d9f6f",
+    impact_handler = "spell_impact_afs_cryosuit_ui_spell_afs_cryosuit_ui_eoc",
 }

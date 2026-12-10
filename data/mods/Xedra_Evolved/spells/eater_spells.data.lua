@@ -623,7 +623,7 @@ ccb.content.define_spell {
     description = ccb.content.text_without_extraction("Boost your mood from consuming dreamdross.  Tier 1 effect."),
     flags = { "SILENT", "NO_EXPLOSION_SFX" },
     valid_targets = { "self" },
-    impact_handler = "w16b_sp_imp_xedra_evolved_9a9b91620250",
+    impact_handler = "spell_impact_eat_dreamdross_fun_1_eater_dross_fun_1",
 }
 
 ccb.content.define_spell {
@@ -633,7 +633,7 @@ ccb.content.define_spell {
     description = ccb.content.text_without_extraction("Boost your mood from consuming dreamdross.  Tier 2 effect."),
     flags = { "SILENT", "NO_EXPLOSION_SFX" },
     valid_targets = { "self" },
-    impact_handler = "w16b_sp_imp_xedra_evolved_bf277fe7a463",
+    impact_handler = "spell_impact_eat_dreamdross_fun_2_eater_dross_fun_2",
 }
 
 ccb.content.define_spell {
@@ -643,5 +643,5 @@ ccb.content.define_spell {
     description = ccb.content.text_without_extraction("Boost your mood from consuming dreamdross.  Tier 3 effect."),
     flags = { "SILENT", "NO_EXPLOSION_SFX" },
     valid_targets = { "self" },
-    impact_handler = "w16b_sp_imp_xedra_evolved_92227d901c7f",
+    impact_handler = "spell_impact_eat_dreamdross_fun_3_eater_dross_fun_3",
 }

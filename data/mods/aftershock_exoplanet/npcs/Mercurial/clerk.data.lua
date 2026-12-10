@@ -48,13 +48,13 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("I'm looking into augments.  I know the risks."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_aftershock_exoplanet_718eecbe9628"),
+            when = predicates.handler("dlg_cond_augustmoon_genetech_trader"),
             actions = { "start_trade" },
         },
         {
             text = ccb.content.text("I'm looking into augments."),
             next_topic = "TALK_AUGUSTMOON_GENETECH_ESPER_WARNING",
-            when = predicates.handler("dlg_p_aftershock_exoplanet_1cc1c1d49db6"),
+            when = predicates.handler("dlg_cond_augustmoon_genetech_trader_augustmoon_genetech_esper_warning"),
         },
         {
             text = ccb.content.text("How does this Genetech stuff works?"),
@@ -79,7 +79,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Huh.  Well, I better give it some thought."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("dlg_a_aftershock_exoplanet_e2d20d8f059a") },
+            actions = { actions.handler("dlg_act_augustmoon_genetech_esper_warning") },
         },
     },
 }

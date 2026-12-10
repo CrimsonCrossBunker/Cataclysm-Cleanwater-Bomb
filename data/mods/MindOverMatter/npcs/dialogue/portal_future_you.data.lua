@@ -8,17 +8,17 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("[Premonition] *Check for anything amiss*"),
             next_topic = "TALK_PORTAL_STORM_DANGER_SENSE_FAIL",
-            when = predicates.handler("dlg_p_mindovermatter_fb988aab4d33"),
+            when = predicates.handler("dlg_cond_portal_storm_what_are_you_portal_storm_danger_sense_fail"),
         },
         {
             text = ccb.content.text("[Premonition 8+] *Check for anything amiss*"),
             next_topic = "TALK_PORTAL_STORM_DANGER_SENSE_SUCCEED",
-            when = predicates.handler("dlg_p_mindovermatter_e102dd3a1faa"),
+            when = predicates.handler("dlg_cond_portal_storm_what_are_you_portal_storm_danger_sense_succeed"),
         },
         {
             text = ccb.content.text("[Sense Hostility] *Determine if the voice is a threat*"),
             next_topic = "TALK_PORTAL_STORM_DANGER_sense_hostility",
-            when = predicates.handler("dlg_p_mindovermatter_2aa005690cdb"),
+            when = predicates.handler("dlg_cond_portal_storm_what_are_you_portal_storm_danger_sense_hostility"),
         },
     },
 }
@@ -29,7 +29,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("[Telepath] *Read the voice's mind(?)*"),
             next_topic = "TALK_PORTAL_STORM_telepathy",
-            when = predicates.handler("dlg_p_mindovermatter_8333d7767a16"),
+            when = predicates.handler("dlg_cond_shared_8"),
         },
     },
 }
@@ -41,7 +41,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Well, that was a mistake."),
             next_topic = "TALK_PORTAL_STORM_CONVERSATION",
-            actions = { actions.handler("dlg_a_mindovermatter_13dcaba35575") },
+            actions = { actions.handler("dlg_act_portal_storm_telepathy_portal_storm_conversation") },
         },
     },
 }
@@ -85,7 +85,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("[Clarity 3+] *Is the voice lying?*"),
             next_topic = "TALK_PORTAL_STORM_CLARITY",
-            when = predicates.handler("dlg_p_mindovermatter_4d44b6e93be9"),
+            when = predicates.handler("dlg_cond_portal_storm_what_do_you_get_portal_storm_clarity"),
         },
     },
 }
@@ -108,8 +108,8 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("[Gateway 8+] Thanks, but here I can leave without your help.  Be seeing you.  (End your story)"),
             next_topic = "TALK_PORTAL_STORM_TELEPORT_OUT",
-            when = predicates.handler("dlg_p_mindovermatter_4e39a8ddadc9"),
-            actions = { actions.handler("dlg_a_mindovermatter_9387dea2b6c1") },
+            when = predicates.handler("dlg_cond_portal_storm_i_need_to_do_portal_storm_teleport_out"),
+            actions = { actions.handler("dlg_act_portal_storm_i_need_to_do_achievement_teleported_offworld") },
         },
     },
 }

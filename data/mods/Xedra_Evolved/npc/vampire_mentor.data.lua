@@ -87,7 +87,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Before, you said there was more that I needed to learn?"),
             next_topic = "TALK_VAMPIRE_MENTOR_BLOOD_GIFT_RESEARCH",
-            when = predicates.handler("dlg_p_xedra_evolved_35cc231b3499"),
+            when = predicates.handler("dlg_cond_vampire_mentor_vampire_mentor_blood_gift_research"),
         },
         {
             text = ccb.content.text("I've lost the book you gave me.  Do you have another?"),
@@ -104,7 +104,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("…"),
             next_topic = "TALK_DONE",
             when = predicates.has_any_trait("speaker", { "VAMPIRE_ANATHEMA", "BLOODTHORNE_DRUID_SYMBIOTIC_PLANT" }),
-            actions = { actions.handler("dlg_a_xedra_evolved_aa606712f66b") },
+            actions = { actions.handler("dlg_act_vampire_mentor") },
         },
         {
             text = ccb.content.text("Do you want to chat for a bit?"),
@@ -187,7 +187,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("I'm here to kill all vampires, no exceptions.  Prepare to die."),
             next_topic = "TALK_DONE",
-            actions = { "hostile", actions.handler("dlg_a_xedra_evolved_53c17c81e090") },
+            actions = { "hostile", actions.handler("dlg_act_vampire_mentor_killing") },
         },
         {
             text = ccb.content.text("You seem more reasonable than the rest.  Would you like to be cured of your curse?"),
@@ -253,7 +253,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Before, you said there was more that I needed to learn?"),
             next_topic = "TALK_VAMPIRE_MENTOR_BLOOD_GIFT_RESEARCH",
-            when = predicates.handler("dlg_p_xedra_evolved_69ebfe42166c"),
+            when = predicates.handler("dlg_cond_vampire_mentor_truevamp_vampire_mentor_blood_gift_research"),
         },
         {
             text = ccb.content.text("Can you help me walk that path?"),
@@ -273,7 +273,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Yes.  I want more power."),
             next_topic = "TALK_VAMPIRE_MENTOR_BLOOD_GIFT_RESEARCH_LEARNED",
-            actions = { actions.handler("dlg_a_xedra_evolved_644c819c1395") },
+            actions = { actions.handler("dlg_act_vampire_mentor_blood_gift_research_vampire_mentor_blood_gift") },
         },
         {
             text = ccb.content.text("Maybe later, but not now."),
@@ -289,7 +289,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("…"),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("dlg_a_xedra_evolved_14594555e665") },
+            actions = { actions.handler("dlg_act_vampire_mentor_blood_gift_research_learned") },
         },
     },
 }
@@ -357,7 +357,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("I'll begin the search then."),
             next_topic = "TALK_VAMPIRE_MENTOR_GATHER_TIER_5",
             when = predicates.negate(predicates.has_mission("GET_COMPONENTS_FOR_TIER_5")),
-            actions = { actions.handler("dlg_a_xedra_evolved_ce0106b73c6d"), actions.set_actor_value("speaker", "received_mentor_book", "yes"), actions.assign_mission("GET_COMPONENTS_FOR_TIER_5") },
+            actions = { actions.handler("dlg_act_vampire_mentor_vampire_mentor_gather_tier_5"), actions.set_actor_value("speaker", "received_mentor_book", "yes"), actions.assign_mission("GET_COMPONENTS_FOR_TIER_5") },
         },
         {
             text = ccb.content.text("A book?  You said I would only need a few components!"),
@@ -448,7 +448,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("I'll begin the search then."),
             next_topic = "TALK_VAMPIRE_MENTOR_GATHER_TIER_5",
             when = predicates.negate(predicates.has_mission("GET_COMPONENTS_FOR_TIER_5")),
-            actions = { actions.handler("dlg_a_xedra_evolved_ce0106b73c6d"), actions.set_actor_value("speaker", "received_mentor_book", "yes"), actions.assign_mission("GET_COMPONENTS_FOR_TIER_5") },
+            actions = { actions.handler("dlg_act_vampire_mentor_vampire_mentor_gather_tier_5"), actions.set_actor_value("speaker", "received_mentor_book", "yes"), actions.assign_mission("GET_COMPONENTS_FOR_TIER_5") },
         },
     },
 }
@@ -460,7 +460,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("[$100] I'll buy the book."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("dlg_a_xedra_evolved_c6ce859e7ff1") },
+            actions = { actions.handler("dlg_act_vampire_mentor_book_need_new") },
         },
         {
             text = ccb.content.text("We?"),
@@ -515,7 +515,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Then you must die."),
             next_topic = "TALK_DONE",
-            actions = { "hostile", actions.handler("dlg_a_xedra_evolved_5c384dab2f0a") },
+            actions = { "hostile", actions.handler("dlg_act_vampire_mentor_cure") },
         },
         {
             text = ccb.content.text("I understand.  Can we talk?"),
@@ -555,7 +555,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Then you must die."),
             next_topic = "TALK_DONE",
-            actions = { "hostile", actions.handler("dlg_a_xedra_evolved_0e28e28b2a89") },
+            actions = { "hostile", actions.handler("dlg_act_vampire_mentor_killing_help") },
         },
         {
             text = ccb.content.text("Got it.  See you."),
@@ -604,7 +604,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("<chitchat_player_responses>"),
             next_topic = "TALK_DONE",
             when = predicates.has_trait("speaker", "PSYCHOPATH"),
-            actions = { actions.handler("dlg_a_xedra_evolved_1a6836919060"), actions.add_effect("interlocutor", "asked_to_socialize", { turns = 7000 }) },
+            actions = { actions.handler("dlg_act_mentor_chat"), actions.add_effect("interlocutor", "asked_to_socialize", { turns = 7000 }) },
             switch = true,
         },
     },

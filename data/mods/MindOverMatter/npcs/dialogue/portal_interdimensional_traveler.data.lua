@@ -7,7 +7,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("[Telepath] *Read the strange person's mind*"),
             next_topic = "TALK_PORTAL_TRAVELER_telepathy",
-            when = predicates.handler("dlg_p_mindovermatter_8333d7767a16"),
+            when = predicates.handler("dlg_cond_shared_8"),
         },
     },
 }

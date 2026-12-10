@@ -588,7 +588,7 @@ ccb.content.define_spell {
     base_casting_time = 360000,
     final_casting_time = 90000,
     casting_time_increment = -18000,
-    impact_handler = "w16b_sp_imp_magiclysm_ea149b70b466",
+    impact_handler = "spell_impact_eshaper_spawn_tools_earthshaper_utility_molding",
     extra_spells = {
         { spell = "eoc_summon_setup", self = true },
     },
@@ -791,7 +791,7 @@ ccb.content.define_spell {
     difficulty = 8,
     max_level = 15,
     base_casting_time = 6000,
-    impact_handler = "w16b_sp_imp_magiclysm_e1745265d6df",
+    impact_handler = "spell_impact_earthshaper_reveal_world_map_earthshaper_map",
     extra_spells = {
         { spell = "eoc_channeling_setup", self = true },
     },
@@ -813,7 +813,7 @@ ccb.content.define_spell {
     difficulty = 3,
     max_level = 10,
     base_casting_time = 400,
-    impact_handler = "w16b_sp_imp_magiclysm_3ef0816f7d17",
+    impact_handler = "spell_impact_earthshaper_danger_sense_earthshaper_dangersense",
     extra_spells = {
         { spell = "eoc_channeling_setup", self = true },
     },
@@ -855,7 +855,7 @@ ccb.content.define_spell {
     base_casting_time = 150,
     final_casting_time = 100,
     casting_time_increment = -5,
-    impact_handler = "w16b_sp_imp_magiclysm_5e3c72c0037e",
+    impact_handler = "spell_impact_earthshaper_granite_aegis",
     extra_spells = {
         { spell = "eoc_summon_setup", self = true },
     },
@@ -870,11 +870,11 @@ ccb.content.define_spell {
     description = "When standing on earth or stone, sink into the ground.  While submerged, you will heal faster, sleep will be more restorative, and you will not need to eat or drink.  Cast this spell again to return to the surface.",
     flags = { "ENHANCEMENT_SPELL", "CONCENTRATE", "SOMATIC", "VERBAL" },
     valid_targets = { "self" },
-    base_energy_cost = { handler = "w16b_sp_stat_magiclysm_d681c41866f4", fallback = 0 },
+    base_energy_cost = { handler = "spell_stat_earthshaper_sleep_in_earth_base_energy_cost", fallback = 0 },
     difficulty = 8,
     max_level = 20,
-    base_casting_time = { handler = "w16b_sp_stat_magiclysm_a7a2677dd087", fallback = 0 },
-    impact_handler = "w16b_sp_imp_magiclysm_c016ea9ae3ac",
+    base_casting_time = { handler = "spell_stat_earthshaper_sleep_in_earth_base_casting_time", fallback = 0 },
+    impact_handler = "spell_impact_earthshaper_sleep_in_earth",
     extra_spells = {
         { spell = "eoc_enhancement_setup", self = true },
     },
@@ -896,7 +896,7 @@ ccb.content.define_spell {
     base_casting_time = 360000,
     final_casting_time = 90000,
     casting_time_increment = -13500,
-    impact_handler = "w16b_sp_imp_magiclysm_5329e1c89f2f",
+    impact_handler = "spell_impact_earthshaper_repair_metal_stone",
     extra_spells = {
         { spell = "eoc_channeling_setup", self = true },
     },
@@ -917,7 +917,7 @@ ccb.content.define_spell {
     difficulty = 8,
     max_level = 20,
     base_casting_time = 250,
-    impact_handler = "w16b_sp_imp_magiclysm_d9a8eaa65ddb",
+    impact_handler = "spell_impact_earthshaper_diggable_teleport_earthshaper_earth_gate",
     extra_spells = {
         { spell = "eoc_conveyance_setup", self = true },
     },
@@ -939,7 +939,7 @@ ccb.content.define_spell {
     difficulty = 4,
     max_level = 15,
     base_casting_time = 1200,
-    impact_handler = "w16b_sp_imp_magiclysm_cddc5164f6d7",
+    impact_handler = "spell_impact_earthshaper_remove_corpses",
     extra_spells = {
         { spell = "eoc_channeling_setup", self = true },
     },

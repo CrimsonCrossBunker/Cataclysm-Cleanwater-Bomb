@@ -42,7 +42,7 @@ ccb.content.define_dialogue_topic {
         when = predicates.any_equal({ "yes", { scope = "speaker", key = "dialogue_godco_godco_notalk_to_u" } }),
         yes = ccb.content.text("Get away from me, demon.  I shoot crazy sinners like you on a regular basis, and my rifle's right here."),
         no = {
-            when = predicates.handler("dlg_p_dda_3ae720d7aecb"),
+            when = predicates.handler("dlg_cond_godco_no"),
             yes = ccb.content.text("Get away from me <name_b>.  I'm not interested in whatever <freaking> thing you have to say right now."),
             no = {
                 when = predicates.any_equal({ "yes", { scope = "interlocutor", key = "general_meeting_u_met_godco_russell" } }),
@@ -67,17 +67,17 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Hi, Russell.  Got a minute?"),
             next_topic = "TALK_GODCO_Russell_2",
-            when = predicates.handler("dlg_p_dda_1edc8717c0eb"),
+            when = predicates.handler("dlg_cond_godco_russell_1_godco_russell_2"),
         },
         {
             text = ccb.content.text("Hey, Russell.  <end_talking_leave>"),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_b39f59d33e4f"),
+            when = predicates.handler("dlg_cond_godco_3"),
         },
         {
             text = ccb.content.text("Chill out man, I'll leave you alone."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_5ebd062782a3"),
+            when = predicates.handler("dlg_cond_godco"),
         },
     },
 }
@@ -298,7 +298,7 @@ ccb.content.define_dialogue_topic {
     id = "TALK_GODCO_Russell_Trade2",
     line = ccb.content.text("I can't give a discount, but here's some meat instead.  Made by yours truly."),
     on_enter = {
-        { actions = { actions.handler("dlg_a_dda_da267392f0c1"), actions.add_effect("interlocutor", "trade_godco_russell", { permanent = true }) } },
+        { actions = { actions.handler("dlg_act_godco_russell_trade2_on_enter"), actions.add_effect("interlocutor", "trade_godco_russell", { permanent = true }) } },
     },
     replies = {
         {

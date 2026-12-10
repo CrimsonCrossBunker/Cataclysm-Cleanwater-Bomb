@@ -8,7 +8,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("What's your story?"),
             next_topic = "TALK_GODCO_Jeremiah_Story",
-            when = predicates.handler("dlg_p_dda_f98058ef3692"),
+            when = predicates.handler("dlg_cond_godco_no_2"),
         },
         {
             text = ccb.content.text("What's your take on the situation here?"),
@@ -17,12 +17,12 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("What are your parents like?"),
             next_topic = "TALK_GODCO_Jeremiah_Parents",
-            when = predicates.handler("dlg_p_dda_f98058ef3692"),
+            when = predicates.handler("dlg_cond_godco_no_2"),
         },
         {
             text = ccb.content.text("What are your plans after <the_cataclysm>?"),
             next_topic = "TALK_GODCO_Jeremiah_Plans",
-            when = predicates.handler("dlg_p_dda_f98058ef3692"),
+            when = predicates.handler("dlg_cond_godco_no_2"),
         },
         {
             text = ccb.content.text("Were could I find work around here?"),
@@ -34,7 +34,7 @@ ccb.content.define_dialogue_topic {
 ccb.content.define_dialogue_topic {
     id = "TALK_GODCO_Jeremiah_1",
     line = {
-        when = predicates.handler("dlg_p_dda_3ae720d7aecb"),
+        when = predicates.handler("dlg_cond_godco_no"),
         yes = ccb.content.text("What are you doing around here <name_b>?  Get lost."),
         no = {
             when = predicates.any_equal({ "yes", { scope = "speaker", key = "general_meeting_u_met_godco_jeremiah" } }),
@@ -65,17 +65,17 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Hey, Jerry.  What's up?"),
             next_topic = "TALK_GODCO_Jeremiah_2",
-            when = predicates.handler("dlg_p_dda_6a5418e02494"),
+            when = predicates.handler("dlg_cond_godco_jeremiah_1_godco_jeremiah_2"),
         },
         {
             text = ccb.content.text("What's with the attitude?"),
             next_topic = "TALK_GODCO_Jeremiah_Angry",
-            when = predicates.handler("dlg_p_dda_6c9f3c8e5e82"),
+            when = predicates.handler("dlg_cond_godco_jeremiah_1_godco_jeremiah_angry"),
         },
         {
             text = ccb.content.text("Hey, kid.  <end_talking_leave>"),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_17ef1b259c2c"),
+            when = predicates.handler("dlg_cond_godco_godco_kostas_interval"),
         },
     },
 }
@@ -148,7 +148,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Sure, I'm up for it."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("dlg_a_dda_7cc77414dbc2") },
+            actions = { actions.handler("dlg_act_godco_jeremiah_dnd") },
         },
         {
             text = ccb.content.text("<done_conversation_section>"),
@@ -223,7 +223,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("You're welcome."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("dlg_a_dda_5e691b19a919"), actions.clear_actor_value("speaker", "general_mission_kostas_teach_jeremiah"), actions.set_actor_value("interlocutor", "general_mission_jeremiah_apprentice", "yes") },
+            actions = { actions.handler("dlg_act_godco_jeremiah_kostas_convinced"), actions.clear_actor_value("speaker", "general_mission_kostas_teach_jeremiah"), actions.set_actor_value("interlocutor", "general_mission_jeremiah_apprentice", "yes") },
         },
     },
 }

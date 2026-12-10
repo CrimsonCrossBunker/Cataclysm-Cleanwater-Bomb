@@ -22,7 +22,7 @@ ccb.content.define_spell {
     valid_targets = { "hostile", "ally", "ground" },
     min_range = 50,
     max_range = 50,
-    impact_handler = "w16b_sp_imp_magiclysm_a843d3eb9713",
+    impact_handler = "spell_impact_forge_lockdown",
     extra_spells = {
         { spell = "summon_forgehounds" },
     },

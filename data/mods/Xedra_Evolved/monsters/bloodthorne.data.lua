@@ -88,7 +88,7 @@ ccb.content.define_monster {
         outcome = {
             corpse = "NO_CORPSE",
             message = "The %s explodes into tangle of brambles.",
-            on_death = "w16b_mon_die_xedra_evolved_cb768c7fc17c",
+            on_death = "mon_die_thornhound_outcome_thornhound_death",
         },
     },
 }

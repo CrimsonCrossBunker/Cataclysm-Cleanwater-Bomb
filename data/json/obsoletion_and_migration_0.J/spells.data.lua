@@ -11,5 +11,5 @@ ccb.content.define_spell {
     max_range = 15,
     max_level = 1,
     base_casting_time = 75,
-    impact_handler = "w16b_sp_imp_dda_347de7b10c96",
+    impact_handler = "spell_impact_mon_reflection_revive_portal_storm_dungeon_reflection",
 }

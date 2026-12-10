@@ -26,5 +26,5 @@ ccb.content.define_spell {
     base_energy_cost = 0,
     max_level = 1,
     base_casting_time = 0,
-    impact_handler = "w16b_sp_imp_mindovermatter_8b449923af60",
+    impact_handler = "spell_impact_classless_specific_concentration_end_end_psi_powers",
 }

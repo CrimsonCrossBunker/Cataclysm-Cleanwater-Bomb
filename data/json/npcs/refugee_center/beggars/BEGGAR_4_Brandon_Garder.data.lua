@@ -154,7 +154,7 @@ ccb.content.define_dialogue_topic {
     line = ccb.content.text("It's good to know there are still people like you in the world, it really is."),
     on_enter = {
         { actions = { "u_bulk_donate" } },
-        { actions = { actions.handler("w16b_a_dda_ee5ac56a72a9") } },
+        { actions = { actions.handler("dlg_act_refugee_beggar_on_enter_beggar_test_if_food_cannibal") } },
     },
     replies = {
         {
@@ -339,12 +339,12 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Would you like to travel with me?  Someone good with a trade could be helpful, and it's got to be better than wasting away here."),
             next_topic = "TALK_REFUGEE_BEGGAR_4_JOIN",
-            when = predicates.handler("dlg_p_dda_19ac42f5fa83"),
+            when = predicates.handler("dlg_cond_refugee_beggar"),
         },
         {
             text = ccb.content.text("I have a camp.  It's a damn sight better than those place, and there are regular meals.  Someone with your trades experience would be welcome, even if you can't do the big jobs anymore."),
             next_topic = "TALK_REFUGEE_BEGGAR_4_RECRUIT1",
-            when = predicates.handler("dlg_p_dda_451497940a38"),
+            when = predicates.handler("dlg_cond_refugee"),
         },
         {
             text = ccb.content.text("You seem awfully happy considering the situation."),
@@ -384,12 +384,12 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Would you like to travel with me?  Someone good with a trade could be helpful, and it's got to be better than wasting away here."),
             next_topic = "TALK_REFUGEE_BEGGAR_4_JOIN",
-            when = predicates.handler("dlg_p_dda_19ac42f5fa83"),
+            when = predicates.handler("dlg_cond_refugee_beggar"),
         },
         {
             text = ccb.content.text("I have a camp.  It's a damn sight better than those place, and there are regular meals.  Someone with your trades experience would be welcome, even if you can't do the big jobs anymore."),
             next_topic = "TALK_REFUGEE_BEGGAR_4_RECRUIT1",
-            when = predicates.handler("dlg_p_dda_451497940a38"),
+            when = predicates.handler("dlg_cond_refugee"),
         },
         {
             text = ccb.content.text("You seem awfully happy considering the situation."),

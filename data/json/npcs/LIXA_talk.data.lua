@@ -322,7 +322,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Leave."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("dlg_a_dda_5c7b220017bf") },
+            actions = { actions.handler("dlg_act_lixa_experiment_backup_data") },
         },
     },
 }

@@ -42,13 +42,13 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Make a note of the location."),
             next_topic = "COMP_REFUGEE_CENTER_MAIN",
-            when = predicates.handler("dlg_p_dda_42ddc9da4019"),
-            actions = { actions.assign_mission("MISSION_REACH_REFUGEE_CENTER"), actions.handler("dlg_a_dda_5052c3e074b4") },
+            when = predicates.handler("dlg_cond_comp_find_refugee_center"),
+            actions = { actions.assign_mission("MISSION_REACH_REFUGEE_CENTER"), actions.handler("dlg_act_comp_find_refugee_center") },
         },
         {
             text = ccb.content.text("Press any key."),
             next_topic = "COMP_REFUGEE_CENTER_MAIN",
-            when = predicates.handler("dlg_p_dda_93430a4f1409"),
+            when = predicates.handler("dlg_cond_comp_find_refugee_center_2"),
         },
     },
 }

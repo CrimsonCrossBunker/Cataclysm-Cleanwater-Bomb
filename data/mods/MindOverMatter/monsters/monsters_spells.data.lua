@@ -1716,7 +1716,7 @@ ccb.content.define_spell {
     range_increment = 1,
     max_range = 80,
     max_level = 30,
-    impact_handler = "w16b_sp_imp_mindovermatter_aea82c11ed05",
+    impact_handler = "spell_impact_teleport_teleport_summon",
 }
 
 -- NO_I18N
@@ -1922,5 +1922,5 @@ ccb.content.define_spell {
     base_energy_cost = 0,
     difficulty = 0,
     base_casting_time = 500,
-    impact_handler = "w16b_sp_imp_mindovermatter_c06d85907bdf",
+    impact_handler = "spell_impact_pigeon_aura",
 }

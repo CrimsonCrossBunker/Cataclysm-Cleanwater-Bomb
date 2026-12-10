@@ -58,17 +58,17 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Boris, I'm sorry, but I could only find two people willing to help.  Can I pitch in myself?  [Spend 5 hours helping]"),
             next_topic = "TALK_REFUGEE_Boris_MakeDoWith2",
-            when = predicates.handler("dlg_p_dda_681194643ca7"),
+            when = predicates.handler("dlg_cond_refugee_boris_2_refugee_boris_cleanup"),
         },
         {
             text = ccb.content.text("Boris, I'm sorry, but I could only find three people willing to help.  Can I pitch in myself?  [Spend 4 hours helping]"),
             next_topic = "TALK_REFUGEE_Boris_MakeDoWith3",
-            when = predicates.handler("dlg_p_dda_7ee9ed104324"),
+            when = predicates.handler("dlg_cond_refugee_boris_2_refugee_boris_cleanup_2"),
         },
         {
             text = ccb.content.text("I spoke with everyone I could, but only four people agreed to help.  I can pitch in if you want."),
             next_topic = "TALK_REFUGEE_Boris_MakeDoWith4",
-            when = predicates.handler("dlg_p_dda_b5e60d60a9f0"),
+            when = predicates.handler("dlg_cond_refugee_boris_2_refugee_boris_cleanup_3"),
         },
         {
             text = ccb.content.text("Is there anything I can help you out with?"),
@@ -88,7 +88,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Now that you've got your tools and shop set up, do you think you could teach me a thing or two about construction?"),
             next_topic = "TALK_REFUGEE_Boris_Teach",
-            when = predicates.handler("dlg_p_dda_7202e00080e0"),
+            when = predicates.handler("dlg_cond_refugee_boris_2_refugee_boris_teach"),
         },
         {
             text = ccb.content.text("What's your story?"),
@@ -427,7 +427,7 @@ ccb.content.define_dialogue_topic {
     id = "TALK_REFUGEE_Boris_Teach",
     line = ccb.content.gendered_line("Yes, my friend.  You have done so much for me, I would be glad to teach you what I can.  I must ask a small amount in trade, for materials.  I hope you understand.", { "speaker" }),
     on_enter = {
-        { actions = { actions.handler("dlg_a_dda_0957c05f4b74") } },
+        { actions = { actions.handler("dlg_act_refugee_boris_teach_on_enter") } },
     },
     replies = {
         {
@@ -526,7 +526,7 @@ ccb.content.define_dialogue_topic {
     id = "TALK_REFUGEE_Boris_MakeDoWith2",
     line = ccb.content.gendered_line("Hmm, well it is not ideal but I appreciate you trying and being willing to help.  I will have to do my best despite the bad memories.  Thank you, my friend.", { "speaker" }),
     on_enter = {
-        { actions = { actions.handler("dlg_a_dda_d027843b7b0d"), actions.set_actor_value("interlocutor", "mission_Boris_mission_1_cleanup_asked", "yes") } },
+        { actions = { actions.handler("dlg_act_refugee_boris_makedowith2_on_enter"), actions.set_actor_value("interlocutor", "mission_Boris_mission_1_cleanup_asked", "yes") } },
     },
     replies = {
         {
@@ -540,7 +540,7 @@ ccb.content.define_dialogue_topic {
     id = "TALK_REFUGEE_Boris_MakeDoWith3",
     line = ccb.content.gendered_line("Thank you for trying, my friend.  With you and me that will be five, I will do my best to be strong and assist in the cleanup.", { "speaker" }),
     on_enter = {
-        { actions = { actions.handler("dlg_a_dda_6f847e7a3114"), actions.set_actor_value("interlocutor", "mission_Boris_mission_1_cleanup_asked", "yes") } },
+        { actions = { actions.handler("dlg_act_refugee_boris_makedowith3_on_enter"), actions.set_actor_value("interlocutor", "mission_Boris_mission_1_cleanup_asked", "yes") } },
     },
     replies = {
         {
@@ -554,7 +554,7 @@ ccb.content.define_dialogue_topic {
     id = "TALK_REFUGEE_Boris_MakeDoWith4",
     line = ccb.content.gendered_line("That is quite alright, four should be enough though I appreciate your offer.  Four people will make the job much easier and I will do my best even if it is painful.  My thanks, friend.", { "speaker" }),
     on_enter = {
-        { actions = { actions.handler("dlg_a_dda_1771a2e9be11"), actions.set_actor_value("interlocutor", "mission_Boris_mission_1_cleanup_asked", "yes") } },
+        { actions = { actions.handler("dlg_act_shared_on_enter_free_merchants_merchant_boriscleanup1"), actions.set_actor_value("interlocutor", "mission_Boris_mission_1_cleanup_asked", "yes") } },
     },
     replies = {
         {

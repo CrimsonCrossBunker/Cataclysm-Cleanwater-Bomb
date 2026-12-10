@@ -187,7 +187,7 @@ ccb.content.define_npc {
 ccb.content.define_dialogue_topic {
     id = { "TALK_ROBOFAC_INTERCOM_SERVICES", "TALK_ROBOFAC_INTERCOM_SERVICES_FIRST", "TALK_ROBOFAC_INTERCOM_PORTAL_STORMS_END", "TALK_ROBOFAC_INTERCOM_FREE_MERCHANT_DELIVERY_MERCENARY_END", "TALK_ROBOFAC_INTERCOM_PROTOTYPE_NO" },
     line = {
-        when = predicates.handler("dlg_p_dda_ef264459b360"),
+        when = predicates.handler("dlg_cond_exodii_merchant_exodize_no_npc_faction_trust"),
         yes = {
             choices = {
                 ccb.content.text("Good to see you."),
@@ -313,7 +313,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("I need some gear to outfit my crew, I think five sets of police riot armor would do the trick."),
             next_topic = "TALK_ROBOFAC_INTERCOM_BUY_RIOT_GEAR",
-            when = predicates.handler("dlg_p_dda_81e6f79d27c9"),
+            when = predicates.handler("dlg_cond_robofac_intercom_services_npc_faction_trust_isherwood_chris_1"),
         },
         {
             text = ccb.content.text("I'm here and I've got the goods."),
@@ -323,42 +323,42 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Cost of the armor plus everything left in the tower."),
             next_topic = "TALK_ROBOFAC_INTERCOM_PAY_BACK_RIOT_GEAR_SPECIMENS",
-            when = predicates.handler("dlg_p_dda_1e75107c89bd"),
+            when = predicates.handler("dlg_cond_robofac_intercom_services_hub01_intercom_pay_back_on_specimens"),
         },
         {
             text = ccb.content.text("I have information about a warehouse full of inter-dimensional Exodii tech.  Are you interested?"),
             next_topic = "TALK_ROBOFAC_INTERCOM_BUY_EXODII_WAREHOUSE",
-            when = predicates.handler("dlg_p_dda_da644a19c6d8"),
+            when = predicates.handler("dlg_cond_robofac_intercom_services_hub01_knows_exodii_hub01_bought_2"),
         },
         {
             text = ccb.content.text("I have information about a warehouse full of exotic tech.  Are you interested?"),
             next_topic = "TALK_ROBOFAC_INTERCOM_INTRODUCE_EXODII_VIA_WAREHOUSE",
-            when = predicates.handler("dlg_p_dda_6d11e6c2a474"),
+            when = predicates.handler("dlg_cond_robofac_intercom_services_hub01_knows_exodii_hub01_bought"),
         },
         {
             text = ccb.content.text("Any news on the Exodii warehouse?"),
             next_topic = "TALK_ROBOFAC_INTERCOM_BUY_EXODII_WAREHOUSE_4a",
-            when = predicates.handler("dlg_p_dda_9f5d87c4d5d0"),
+            when = predicates.handler("dlg_cond_robofac_intercom_services_hub01_promised_warehouse_info_hub01"),
         },
         {
             text = ccb.content.text("Any news on the Exodii warehouse?"),
             next_topic = "TALK_ROBOFAC_INTERCOM_BUY_EXODII_WAREHOUSE_4b",
-            when = predicates.handler("dlg_p_dda_fbf314db7395"),
+            when = predicates.handler("dlg_cond_robofac_intercom_services_hub01_promised_warehouse_info_hub01_2"),
         },
         {
             text = ccb.content.text("Any news on the Exodii warehouse?"),
             next_topic = "TALK_ROBOFAC_INTERCOM_BUY_EXODII_WAREHOUSE_4c",
-            when = predicates.handler("dlg_p_dda_2adf51ff1726"),
+            when = predicates.handler("dlg_cond_robofac_intercom_services_hub01_stole_warehouse"),
         },
         {
             text = ccb.content.text("You mentioned that the Exodii I brought you would be useful for some kind of technology.  Any news on that?"),
             next_topic = "TALK_EXODI_INTERCOM_AUTODOC_A",
-            when = predicates.handler("dlg_p_dda_fdfcb8f5ce03"),
+            when = predicates.handler("dlg_cond_robofac_intercom_services_hub01_told_u_about_warehouse_2"),
         },
         {
             text = ccb.content.text("Any news on that Exodii surgical-thing?"),
             next_topic = "TALK_EXODI_INTERCOM_AUTODOC_B",
-            when = predicates.handler("dlg_p_dda_1fbf45f854de"),
+            when = predicates.handler("dlg_cond_robofac_intercom_services_hub01_told_u_about_warehouse_autodoc"),
         },
         {
             text = ccb.content.text("<end_talking_leave>"),
@@ -437,7 +437,7 @@ ccb.content.define_dialogue_topic {
 ccb.content.define_dialogue_topic {
     id = "TALK_ROBOFAC_INTERCOM",
     line = {
-        when = predicates.handler("w16b_p_dda_05358c4abb14"),
+        when = predicates.handler("dlg_cond_robofac_intercom_line_hub01_intercom_locked"),
         yes = ccb.content.text("&The intercom is dead.  No light, no static, nothing."),
         no = {
             when = predicates.any_equal({ "yes", { scope = "speaker", key = "dialogue_intercom_completed_robofac_intercom_1" } }),
@@ -464,44 +464,44 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("[Leave the dead intercom.]"),
             next_topic = "TALK_DONE",
-            when = predicates.handler("w16b_p_dda_05358c4abb14"),
+            when = predicates.handler("dlg_cond_robofac_intercom_line_hub01_intercom_locked"),
         },
         {
             text = ccb.content.text("[Identify yourself before the intercom.]"),
             next_topic = "TALK_ROBOFAC_INTERCOM_SERVICES",
-            when = predicates.handler("w16b_p_dda_a851a16c0202"),
-            actions = { actions.handler("w16b_a_dda_6aa122c05524") },
+            when = predicates.handler("dlg_cond_robofac_intercom_hub01_intercom_locked_hub01_intercom_trade_4"),
+            actions = { actions.handler("dlg_act_robofac_intercom_intercom_maybe_add_free_merchant_camp") },
         },
         {
             text = ccb.content.text("[Identify yourself before the intercom.]"),
             next_topic = "TALK_ROBOFAC_INTERCOM_LEARNS_U_CYBORG",
-            when = predicates.handler("w16b_p_dda_9212c5541e94"),
+            when = predicates.handler("dlg_cond_robofac_intercom_hub01_intercom_locked_hub01_intercom_trade_3"),
             actions = { actions.set_actor_value("speaker", "robofac_knows_about_u_cyberframe", "yes"), actions.add_effect("speaker", "robofac_surveillance", { turns = 2592000 }) },
         },
         {
             text = ccb.content.text("[Press the button.]"),
             next_topic = "TALK_ROBOFAC_INTERCOM_INTRO",
-            when = predicates.handler("w16b_p_dda_b23e0697bc03"),
+            when = predicates.handler("dlg_cond_robofac_intercom_hub01_intercom_locked_hub01_intercom_trade_5"),
         },
         {
             text = ccb.content.text("[Press the button.]"),
             next_topic = "MISSION_ROBOFAC_INTERCOM_1_INQUIRE",
-            when = predicates.handler("w16b_p_dda_50779c75cf34"),
+            when = predicates.handler("dlg_cond_robofac_intercom_hub01_intercom_locked_hub01_intercom_trade_2"),
         },
         {
             text = ccb.content.text("[Press the button.]"),
             next_topic = "TALK_ROBOFAC_INTERCOM_INTRO_3",
-            when = predicates.handler("w16b_p_dda_08c1915085bb"),
+            when = predicates.handler("dlg_cond_robofac_intercom_hub01_intercom_locked_hub01_intercom_trade"),
         },
         {
             text = ccb.content.text("[Press the button.]"),
             next_topic = "TALK_ROBOFAC_INTERCOM_INTRO_4",
-            when = predicates.handler("w16b_p_dda_405869359679"),
+            when = predicates.handler("dlg_cond_robofac_intercom_hub01_intercom_locked_robofac_intercom_1"),
         },
         {
             text = ccb.content.text("[Bang on the metal door.]"),
             next_topic = "TALK_ROBOFAC_INTERCOM",
-            when = predicates.handler("w16b_p_dda_fcab9102c2fe"),
+            when = predicates.handler("dlg_cond_robofac_intercom_hub01_intercom_locked"),
         },
         {
             text = ccb.content.text("[Leave.]"),
@@ -518,7 +518,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("I have a delivery from the Free Merchants.  You requested a hard drive from them."),
             next_topic = "TALK_ROBOFAC_INTERCOM_FREE_MERCHANT_DELIVERY_1",
             when = predicates.all({ predicates.negate(predicates.any_equal({ "yes", { scope = "speaker", key = "dialogue_intercom_completed_robofac_intercom_1" } })), predicates.negate(predicates.any_equal({ "yes", { scope = "speaker", key = "dialogue_intercom_completed_free_merchants_hub_delivery_1" } })), predicates.negate(predicates.any_equal({ "yes", { scope = "speaker", key = "dialogue_intercom_u_started_robofac_hdd_trade" } })), predicates.has_mission("MISSION_FREE_MERCHANTS_HUB_DELIVERY_1") }),
-            actions = { actions.handler("dlg_a_dda_5eabcb8a3b97") },
+            actions = { actions.handler("dlg_act_robofac_intercom") },
         },
         {
             text = ccb.content.text("Wait, what?"),
@@ -539,13 +539,13 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Look, there must be something we can work out."),
             next_topic = "TALK_ROBOFAC_INTERCOM_INTRO_2",
-            actions = { actions.handler("dlg_a_dda_5eabcb8a3b97") },
+            actions = { actions.handler("dlg_act_robofac_intercom") },
         },
         {
             text = ccb.content.text("Well truth be told, this encounter ain't quite so random."),
             next_topic = "TALK_ROBOFAC_WHO_SENT_YOU",
             when = predicates.all({ predicates.any_equal({ "yes", { scope = "speaker", key = "mission_completed_u_scouted_bunker" } }), predicates.negate(predicates.any_equal({ "yes", { scope = "speaker", key = "u_informed_robofac_of_exodii" } })) }),
-            actions = { actions.handler("dlg_a_dda_5eabcb8a3b97") },
+            actions = { actions.handler("dlg_act_robofac_intercom") },
         },
         {
             text = ccb.content.text("[Leave.]"),
@@ -561,27 +561,27 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Wait, what?"),
             next_topic = "TALK_ROBOFAC_INTERCOM_CYBORG_INTRO_2",
-            actions = { actions.handler("dlg_a_dda_5eabcb8a3b97") },
+            actions = { actions.handler("dlg_act_robofac_intercom") },
         },
         {
             text = ccb.content.text("You do realize that the front door is just open?"),
             next_topic = "TALK_ROBOFAC_INTERCOM_CYBORG_INTRO_2",
-            actions = { actions.handler("dlg_a_dda_5eabcb8a3b97") },
+            actions = { actions.handler("dlg_act_robofac_intercom") },
         },
         {
             text = ccb.content.text("It's the apocalypse out here!  Please just let me in!"),
             next_topic = "TALK_ROBOFAC_INTERCOM_CYBORG_INTRO_2",
-            actions = { actions.handler("dlg_a_dda_5eabcb8a3b97") },
+            actions = { actions.handler("dlg_act_robofac_intercom") },
         },
         {
             text = ccb.content.text("I'm just looking for valuables.  Maybe we can trade?"),
             next_topic = "TALK_ROBOFAC_INTERCOM_CYBORG_INTRO_2",
-            actions = { actions.handler("dlg_a_dda_5eabcb8a3b97") },
+            actions = { actions.handler("dlg_act_robofac_intercom") },
         },
         {
             text = ccb.content.text("Look, there must be something we can work out."),
             next_topic = "TALK_ROBOFAC_INTERCOM_CYBORG_INTRO_2",
-            actions = { actions.handler("dlg_a_dda_5eabcb8a3b97") },
+            actions = { actions.handler("dlg_act_robofac_intercom") },
         },
         {
             text = ccb.content.text("[Leave.]"),
@@ -660,36 +660,36 @@ ccb.content.define_dialogue_topic {
     id = "TALK_ROBOFAC_INTERCOM_CYBORG_INTRO_4",
     line = ccb.content.text("Exodii?  What can you tell us about them?"),
     on_enter = {
-        { actions = { actions.set_actor_value("speaker", "u_give_robofac_exodii_info", "yes"), actions.set_actor_value("speaker", "u_informed_robofac_of_exodii", "yes"), actions.handler("dlg_a_dda_419b707aa4cf") } },
+        { actions = { actions.set_actor_value("speaker", "u_give_robofac_exodii_info", "yes"), actions.set_actor_value("speaker", "u_informed_robofac_of_exodii", "yes"), actions.handler("dlg_act_robofac_on_enter_hub01_knows_exodii") } },
     },
     replies = {
         {
             text = ccb.content.text("I mean, just look at me!  They're cyborgs from another dimension.  They turn humans and maybe other beings into cyborgs, and jump from here to there, dodging cataclysms like ours."),
             next_topic = "TALK_ROBOFAC_INTERCOM_CYBORG_INTRO_5",
-            actions = { actions.adjust_faction_trust(1), actions.handler("dlg_a_dda_6174ecbde742") },
+            actions = { actions.adjust_faction_trust(1), actions.handler("dlg_act_shared_robofac_exodii_cbm_knowledge") },
         },
         {
             text = ccb.content.text("They are a race of inter-dimensional beings.  These guys are more metal than man in my opinion and use automated machinery to do their fighting and heavy lifting.  They do understand English to a certain extent and when talking they use a strange dialect they like to call Anglic."),
             next_topic = "TALK_ROBOFAC_INTERCOM_CYBORG_INTRO_5",
-            actions = { actions.adjust_faction_trust(2), actions.handler("dlg_a_dda_6174ecbde742") },
+            actions = { actions.adjust_faction_trust(2), actions.handler("dlg_act_shared_robofac_exodii_cbm_knowledge") },
         },
         {
             text = ccb.content.text("They are a race of inter-dimensional beings that use a mix of futuristic and ancient technology, the latter being mostly due to their last landing place being an ancient battlefield of some sort.  These guys are more metal than man in my opinion and use automated machinery to do their fighting and heavy lifting.  While their choice for personal defense was more along the lines of ancient gear like spears and swords.  They do understand English to a certain extent and when talking they use a strange dialect they like to call Anglic."),
             next_topic = "TALK_ROBOFAC_INTERCOM_CYBORG_INTRO_5",
             when = predicates.any_equal({ "yes", { scope = "speaker", key = "u_talk_exodii_about_medieval_stock" } }),
-            actions = { actions.adjust_faction_trust(3), actions.handler("dlg_a_dda_6174ecbde742") },
+            actions = { actions.adjust_faction_trust(3), actions.handler("dlg_act_shared_robofac_exodii_cbm_knowledge") },
         },
         {
             text = ccb.content.text("They are a race of inter-dimensional beings.  These guys are more metal than man in my opinion and use automated machinery to do their fighting and heavy lifting.  They do understand English to a certain extent and when talking they use a strange dialect they like to call Anglic.  They are here to mine this place of any useful metal, gather any tech they deem worth saving and maybe even grab a couple of survivors to join their ranks before they move out."),
             next_topic = "TALK_ROBOFAC_INTERCOM_CYBORG_INTRO_5",
             when = predicates.any_equal({ "yes", { scope = "speaker", key = "u_know_exodii_purpose2" } }),
-            actions = { actions.adjust_faction_trust(4), actions.handler("dlg_a_dda_6174ecbde742") },
+            actions = { actions.adjust_faction_trust(4), actions.handler("dlg_act_shared_robofac_exodii_cbm_knowledge") },
         },
         {
             text = ccb.content.text("They are a race of inter-dimensional beings that use a mix of futuristic and ancient technology the latter being mostly due to their last landing place being an ancient battlefield of some sort.  These guys are more metal than man in my opinion and use automated machinery to do their fighting and heavy lifting.  However their choice for personal defense was more along the lines of ancient gear like spears and swords.  They do understand English to a certain extent and when talking they use a strange dialect they like to call Anglic.  They are here to mine this place of any useful metal, gather any tech they deem worth saving and maybe even grab a couple of survivors to join their ranks before they move out."),
             next_topic = "TALK_ROBOFAC_INTERCOM_CYBORG_INTRO_5",
             when = predicates.all({ predicates.any_equal({ "yes", { scope = "speaker", key = "u_know_exodii_purpose2" } }), predicates.any_equal({ "yes", { scope = "speaker", key = "u_talk_exodii_about_medieval_stock" } }) }),
-            actions = { actions.adjust_faction_trust(5), actions.handler("dlg_a_dda_6174ecbde742") },
+            actions = { actions.adjust_faction_trust(5), actions.handler("dlg_act_shared_robofac_exodii_cbm_knowledge") },
         },
     },
 }
@@ -764,7 +764,7 @@ ccb.content.define_dialogue_topic {
     id = "TALK_ROBOFAC_ABOUT_EXODII_1",
     line = ccb.content.text("I see and do you have more information regarding these interested parties?"),
     on_enter = {
-        { actions = { actions.set_actor_value("speaker", "u_informed_robofac_of_exodii", "yes"), actions.handler("dlg_a_dda_419b707aa4cf"), actions.add_effect("speaker", "robofac_surveillance", { turns = 2592000 }), actions.adjust_faction_trust(1) } },
+        { actions = { actions.set_actor_value("speaker", "u_informed_robofac_of_exodii", "yes"), actions.handler("dlg_act_robofac_on_enter_hub01_knows_exodii"), actions.add_effect("speaker", "robofac_surveillance", { turns = 2592000 }), actions.adjust_faction_trust(1) } },
     },
     replies = {
         {
@@ -801,7 +801,7 @@ ccb.content.define_dialogue_topic {
     id = "TALK_ROBOFAC_ABOUT_EXODII_2",
     line = ccb.content.text("Inter-dimensional travellers you say?  What kind of tech do these beings operate?  And how were you able to communicate with them?"),
     on_enter = {
-        { actions = { actions.set_actor_value("speaker", "u_informed_robofac_of_exodii", "yes"), actions.handler("dlg_a_dda_419b707aa4cf"), actions.add_effect("speaker", "robofac_surveillance", { turns = 2592000 }), actions.adjust_faction_trust(1) } },
+        { actions = { actions.set_actor_value("speaker", "u_informed_robofac_of_exodii", "yes"), actions.handler("dlg_act_robofac_on_enter_hub01_knows_exodii"), actions.add_effect("speaker", "robofac_surveillance", { turns = 2592000 }), actions.adjust_faction_trust(1) } },
     },
     replies = {
         {
@@ -830,25 +830,25 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("They are a race of inter-dimensional beings who call themselves the Exodii.  These guys are more metal than man in my opinion and use automated machinery to do their fighting and heavy lifting.  They do understand English to a certain extent and when talking they use a strange dialect they like to call Anglic."),
             next_topic = "TALK_FINISH_ROBOFAC_EXODII_DISCUSSION",
-            actions = { actions.adjust_faction_trust(1), actions.handler("dlg_a_dda_6174ecbde742") },
+            actions = { actions.adjust_faction_trust(1), actions.handler("dlg_act_shared_robofac_exodii_cbm_knowledge") },
         },
         {
             text = ccb.content.text("They are a race of inter-dimensional beings who call themselves the Exodii and they use a mix of futuristic and ancient technology the latter being mostly due to their last landing place being an ancient battlefield of some sort.  These guys are more metal than man in my opinion and use automated machinery to do their fighting and heavy lifting.  While their choice for personal defense was more along the lines of ancient gear like spears and swords.  They do understand English to a certain extent and when talking they use a strange dialect they like to call Anglic."),
             next_topic = "TALK_FINISH_ROBOFAC_EXODII_DISCUSSION",
             when = predicates.any_equal({ "yes", { scope = "speaker", key = "u_talk_exodii_about_medieval_stock" } }),
-            actions = { actions.adjust_faction_trust(2), actions.handler("dlg_a_dda_6174ecbde742") },
+            actions = { actions.adjust_faction_trust(2), actions.handler("dlg_act_shared_robofac_exodii_cbm_knowledge") },
         },
         {
             text = ccb.content.text("They are a race of inter-dimensional beings who call themselves the Exodii.  These guys are more metal than man in my opinion and use automated machinery to do their fighting and heavy lifting.  They do understand English to a certain extent and when talking they use a strange dialect they like to call Anglic.  They are here to mine this place of any useful metal, gather any tech they deem worth saving and maybe even grab a couple of survivors to join their ranks before they move out."),
             next_topic = "TALK_FINISH_ROBOFAC_EXODII_DISCUSSION",
             when = predicates.any_equal({ "yes", { scope = "speaker", key = "u_know_exodii_purpose2" } }),
-            actions = { actions.adjust_faction_trust(2), actions.handler("dlg_a_dda_6174ecbde742") },
+            actions = { actions.adjust_faction_trust(2), actions.handler("dlg_act_shared_robofac_exodii_cbm_knowledge") },
         },
         {
             text = ccb.content.text("They are a race of inter-dimensional beings who call themselves the Exodii and they use a mix of futuristic and ancient technology the latter being mostly due to their last landing place being an ancient battlefield of some sort.  These guys are more metal than man in my opinion and use automated machinery to do their fighting and heavy lifting.  However their choice for personal defense was more along the lines of ancient gear like spears and swords.  They do understand English to a certain extent and when talking they use a strange dialect they like to call Anglic.  They are here to mine this place of any useful metal, gather any tech they deem worth saving and maybe even grab a couple of survivors to join their ranks before they move out."),
             next_topic = "TALK_FINISH_ROBOFAC_EXODII_DISCUSSION",
             when = predicates.all({ predicates.any_equal({ "yes", { scope = "speaker", key = "u_know_exodii_purpose2" } }), predicates.any_equal({ "yes", { scope = "speaker", key = "u_talk_exodii_about_medieval_stock" } }) }),
-            actions = { actions.adjust_faction_trust(3), actions.handler("dlg_a_dda_6174ecbde742") },
+            actions = { actions.adjust_faction_trust(3), actions.handler("dlg_act_shared_robofac_exodii_cbm_knowledge") },
         },
     },
 }
@@ -892,13 +892,13 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("I'll take the riot armor."),
             next_topic = "TALK_ROBOFAC_INTERCOM_INTRO_4",
             when = predicates.any_equal({ "yes", { scope = "speaker", key = "u_give_robofac_exodii_info" } }),
-            actions = { actions.handler("dlg_a_dda_54d5f5b21399") },
+            actions = { actions.handler("dlg_act_robofac_exodii_info_reward_robofac_intercom_intro_4_2") },
         },
         {
             text = ccb.content.text("I'll take the USP."),
             next_topic = "TALK_ROBOFAC_INTERCOM_INTRO_4",
             when = predicates.any_equal({ "yes", { scope = "speaker", key = "u_give_robofac_exodii_info" } }),
-            actions = { actions.handler("dlg_a_dda_1abaa1b8273b") },
+            actions = { actions.handler("dlg_act_robofac_exodii_info_reward_robofac_intercom_intro_4") },
         },
     },
 }
@@ -906,7 +906,7 @@ ccb.content.define_dialogue_topic {
 ccb.content.define_dialogue_topic {
     id = "TALK_ROBOFAC_INTERCOM_LEARNS_U_CYBORG",
     line = {
-        when = predicates.handler("dlg_p_dda_8fcbe2fd16ae"),
+        when = predicates.handler("dlg_cond_robofac_intercom_learns_u_cyborg_line_hub01_knows_exodii"),
         yes = ccb.content.text("&The intercom flicks on slower than usual.  \"You sound like <u_name>.  But you look like an Exodii.  What's happened, exactly?\""),
         no = ccb.content.text("&The intercom flicks on slower than usual.  \"You sound like <u_name>.  But you look like some sort of cyborg.  What's happened, exactly?\""),
     },
@@ -914,24 +914,24 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("I volunteered for this.  A group of cyborgs called the Exodii sold me everything I needed to get these cool mechanical bits."),
             next_topic = "TALK_ROBOFAC_INTERCOM_LEARNS_U_CYBORG_EXODII_INFO",
-            when = predicates.handler("dlg_p_dda_22c8f45ae117"),
+            when = predicates.handler("dlg_cond_robofac_intercom_learns_u_cyborg_hub01_knows_exodii"),
             actions = { actions.add_effect("speaker", "robofac_surveillance", { turns = 2592000 }) },
         },
         {
             text = ccb.content.text("I volunteered for the Exodii to give me these implants.  Gotta do what you gotta do to survive, no?"),
             next_topic = "TALK_ROBOFAC_INTERCOM_LEARNS_U_CYBORG_2",
-            when = predicates.handler("dlg_p_dda_8fcbe2fd16ae"),
+            when = predicates.handler("dlg_cond_robofac_intercom_learns_u_cyborg_line_hub01_knows_exodii"),
             actions = { actions.add_effect("speaker", "robofac_surveillance", { turns = 1209600 }) },
         },
         {
             text = ccb.content.text("I volunteered for the Exodii to give me these implants, but don't worry, there's still a red white and blue American in this shell, ready to serve science and humanity."),
             next_topic = "TALK_ROBOFAC_INTERCOM_LEARNS_U_CYBORG_2",
-            when = predicates.handler("dlg_p_dda_8fcbe2fd16ae"),
+            when = predicates.handler("dlg_cond_robofac_intercom_learns_u_cyborg_line_hub01_knows_exodii"),
             actions = { actions.add_effect("speaker", "robofac_surveillance", { turns = 1209600 }) },
         },
         {
             text = ccb.content.text("Those crazed cyborgs did this against my will!  But I managed to escape, and it's still me, in here."),
-            when = predicates.handler("dlg_p_dda_8fcbe2fd16ae"),
+            when = predicates.handler("dlg_cond_robofac_intercom_learns_u_cyborg_line_hub01_knows_exodii"),
             trial = { kind = "lie", difficulty = 30 },
             success = { next_topic = "TALK_ROBOFAC_INTERCOM_LEARNS_U_CYBORG_2", actions = { actions.add_effect("speaker", "robofac_surveillance", { turns = 1209600 }) } },
             failure = { next_topic = "TALK_ROBOFAC_INTERCOM_LEARNS_U_CYBORG_2", actions = { actions.adjust_faction_trust(-10), actions.add_effect("speaker", "robofac_surveillance", { turns = 2592000 }) } },
@@ -949,36 +949,36 @@ ccb.content.define_dialogue_topic {
     id = "TALK_ROBOFAC_INTERCOM_LEARNS_U_CYBORG_EXODII_INFO",
     line = ccb.content.text("Exodii?  What can you tell us about them?"),
     on_enter = {
-        { actions = { actions.set_actor_value("speaker", "u_give_robofac_exodii_info", "yes"), actions.set_actor_value("speaker", "u_informed_robofac_of_exodii", "yes"), actions.handler("dlg_a_dda_419b707aa4cf") } },
+        { actions = { actions.set_actor_value("speaker", "u_give_robofac_exodii_info", "yes"), actions.set_actor_value("speaker", "u_informed_robofac_of_exodii", "yes"), actions.handler("dlg_act_robofac_on_enter_hub01_knows_exodii") } },
     },
     replies = {
         {
             text = ccb.content.text("I mean, just look at me!  They're cyborgs from another dimension, or dimensions, really.  They turn humans and maybe other beings into cyborgs, and jump from here to there, dodging cataclysms like ours."),
             next_topic = "TALK_ROBOFAC_INTERCOM_LEARNS_U_CYBORG_2",
-            actions = { actions.adjust_faction_trust(1), actions.handler("dlg_a_dda_6174ecbde742") },
+            actions = { actions.adjust_faction_trust(1), actions.handler("dlg_act_shared_robofac_exodii_cbm_knowledge") },
         },
         {
             text = ccb.content.text("They are a race of inter-dimensional beings.  These guys are more metal than man in my opinion and use automated machinery to do their fighting and heavy lifting.  They do understand English to a certain extent and when talking they use a strange dialect they like to call Anglic."),
             next_topic = "TALK_ROBOFAC_INTERCOM_LEARNS_U_CYBORG_2",
-            actions = { actions.adjust_faction_trust(2), actions.handler("dlg_a_dda_6174ecbde742") },
+            actions = { actions.adjust_faction_trust(2), actions.handler("dlg_act_shared_robofac_exodii_cbm_knowledge") },
         },
         {
             text = ccb.content.text("They are a race of inter-dimensional beings that use a mix of futuristic and ancient technology, the latter being mostly due to their last landing place being an ancient battlefield of some sort.  These guys are more metal than man in my opinion and use automated machinery to do their fighting and heavy lifting.  While their choice for personal defense was more along the lines of ancient gear like spears and swords.  They do understand English to a certain extent and when talking they use a strange dialect they like to call Anglic."),
             next_topic = "TALK_ROBOFAC_INTERCOM_LEARNS_U_CYBORG_2",
             when = predicates.any_equal({ "yes", { scope = "speaker", key = "u_talk_exodii_about_medieval_stock" } }),
-            actions = { actions.adjust_faction_trust(3), actions.handler("dlg_a_dda_6174ecbde742") },
+            actions = { actions.adjust_faction_trust(3), actions.handler("dlg_act_shared_robofac_exodii_cbm_knowledge") },
         },
         {
             text = ccb.content.text("They are a race of inter-dimensional beings.  These guys are more metal than man in my opinion and use automated machinery to do their fighting and heavy lifting.  They do understand English to a certain extent and when talking they use a strange dialect they like to call Anglic.  They are here to mine this place of any useful metal, gather any tech they deem worth saving and maybe even grab a couple of survivors to join their ranks before they move out."),
             next_topic = "TALK_ROBOFAC_INTERCOM_LEARNS_U_CYBORG_2",
             when = predicates.any_equal({ "yes", { scope = "speaker", key = "u_know_exodii_purpose2" } }),
-            actions = { actions.adjust_faction_trust(4), actions.handler("dlg_a_dda_6174ecbde742") },
+            actions = { actions.adjust_faction_trust(4), actions.handler("dlg_act_shared_robofac_exodii_cbm_knowledge") },
         },
         {
             text = ccb.content.text("They are a race of inter-dimensional beings that use a mix of futuristic and ancient technology the latter being mostly due to their last landing place being an ancient battlefield of some sort.  These guys are more metal than man in my opinion and use automated machinery to do their fighting and heavy lifting.  However their choice for personal defense was more along the lines of ancient gear like spears and swords.  They do understand English to a certain extent and when talking they use a strange dialect they like to call Anglic.  They are here to mine this place of any useful metal, gather any tech they deem worth saving and maybe even grab a couple of survivors to join their ranks before they move out."),
             next_topic = "TALK_ROBOFAC_INTERCOM_LEARNS_U_CYBORG_2",
             when = predicates.all({ predicates.any_equal({ "yes", { scope = "speaker", key = "u_know_exodii_purpose2" } }), predicates.any_equal({ "yes", { scope = "speaker", key = "u_talk_exodii_about_medieval_stock" } }) }),
-            actions = { actions.adjust_faction_trust(5), actions.handler("dlg_a_dda_6174ecbde742") },
+            actions = { actions.adjust_faction_trust(5), actions.handler("dlg_act_shared_robofac_exodii_cbm_knowledge") },
         },
     },
 }
@@ -1083,7 +1083,7 @@ ccb.content.define_dialogue_topic {
     id = "TALK_ROBOFAC_INTERCOM_ARMOR_NANO_ASK",
     line = ccb.content.text("Thank you.  This might be of use to us, but we will need at least a day to read the contents of the template.  Please speak with us again once we've had time to look it over."),
     on_enter = {
-        { once = "gave_armor_template", actions = { actions.handler("dlg_a_dda_a1cb2e64d7fa"), actions.adjust_faction_trust(2), actions.handler("dlg_a_dda_efd74ae5915b"), actions.set_actor_value("speaker", "dialogue_hub_rnd_u_gave_armor_disk", "yes"), actions.set_actor_value("speaker", "dialogue_hub_rnd_u_project_ongoing", "yes"), actions.set_actor_value("speaker", "dialogue_intercom_u_hub_prototypes", "yes") } },
+        { once = "gave_armor_template", actions = { actions.handler("dlg_act_robofac_intercom_armor_nano_ask_on_enter"), actions.adjust_faction_trust(2), actions.handler("dlg_act_robofac_intercom_armor_nano_ask_on_enter_2"), actions.set_actor_value("speaker", "dialogue_hub_rnd_u_gave_armor_disk", "yes"), actions.set_actor_value("speaker", "dialogue_hub_rnd_u_project_ongoing", "yes"), actions.set_actor_value("speaker", "dialogue_intercom_u_hub_prototypes", "yes") } },
     },
     replies = {
         {
@@ -1112,7 +1112,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("[Hand over the FEMA data.]"),
             next_topic = "TALK_ROBOFAC_INTERCOM_FREE_MERCHANT_DELIVERY_END",
             when = predicates.has_inventory("speaker", "fema_data", 1),
-            actions = { actions.handler("dlg_a_dda_4ba535467f39"), actions.set_actor_value("speaker", "dialogue_intercom_completed_free_merchants_hub_delivery_1", "yes") },
+            actions = { actions.handler("dlg_act_robofac_intercom_free_merchant_delivery"), actions.set_actor_value("speaker", "dialogue_intercom_completed_free_merchants_hub_delivery_1", "yes") },
         },
         {
             text = ccb.content.text("Hold on, who are you?  And what do you want with the data?"),
@@ -1150,7 +1150,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("[Hand over the FEMA data.]"),
             next_topic = "TALK_ROBOFAC_INTERCOM_FREE_MERCHANT_DELIVERY_MERCENARY_END",
             when = predicates.has_inventory("speaker", "fema_data", 1),
-            actions = { actions.handler("dlg_a_dda_4ba535467f39"), actions.set_actor_value("speaker", "dialogue_intercom_completed_free_merchants_hub_delivery_1", "yes") },
+            actions = { actions.handler("dlg_act_robofac_intercom_free_merchant_delivery"), actions.set_actor_value("speaker", "dialogue_intercom_completed_free_merchants_hub_delivery_1", "yes") },
         },
         {
             text = ccb.content.text("I don't have the drive with me right now; I'll give it to you when I have it."),
@@ -1287,23 +1287,23 @@ ccb.content.define_dialogue_topic {
     id = "TALK_ROBOFAC_INTERCOM_ARMOR_POSITIVE",
     line = ccb.content.text("We've solved that issue with our more recent prototypes.\"  There is a brief pause.  \"You seem like a good candidate.  We will transfer over the additional pieces to complete that prototype set, with the goal of collecting additional field data.  The core armor platform is solid, and we have been iterating on supplementary pieces we would be willing to trade to you.  Any feedback on their performance would be appreciated."),
     on_enter = {
-        { actions = { actions.handler("dlg_a_dda_ae90e528a11f") } },
+        { actions = { actions.handler("dlg_act_robofac_intercom_armor_positive_on_enter") } },
     },
     replies = {
         {
             text = ccb.content.text("Thank you."),
             next_topic = "TALK_ROBOFAC_INTERCOM_SERVICES",
-            actions = { actions.handler("dlg_a_dda_b452b1ce4f53") },
+            actions = { actions.handler("dlg_act_robofac_intercom_armor_positive_robofac_intercom_services") },
         },
         {
             text = ccb.content.text("Hopefully it serves me better than the good doctor."),
             next_topic = "TALK_ROBOFAC_INTERCOM_SERVICES",
-            actions = { actions.handler("dlg_a_dda_b452b1ce4f53") },
+            actions = { actions.handler("dlg_act_robofac_intercom_armor_positive_robofac_intercom_services") },
         },
         {
             text = ccb.content.text("We'll see what happens."),
             next_topic = "TALK_ROBOFAC_INTERCOM_SERVICES",
-            actions = { actions.handler("dlg_a_dda_b452b1ce4f53") },
+            actions = { actions.handler("dlg_act_robofac_intercom_armor_positive_robofac_intercom_services") },
         },
     },
 }
@@ -1341,25 +1341,25 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("It's a warehouse owned by a race of inter-dimensional beings who call themselves the Exodii.  They're… robots?  Cyborgs?  More metal than man in my opinion.  They use automated machinery to do their fighting and heavy lifting.  They do understand English to a certain extent, but when talking they use a strange dialect they like to call Anglic."),
             next_topic = "TALK_ROBOFAC_INTERCOM_BUY_EXODII_WAREHOUSE",
-            actions = { actions.adjust_faction_trust(1), actions.handler("dlg_a_dda_687c0fab6ae8") },
+            actions = { actions.adjust_faction_trust(1), actions.handler("dlg_act_robofac_intercom_introduce_exodii_via_warehouse_hub01_knows") },
         },
         {
             text = ccb.content.text("It's a warehouse owned by a race of inter-dimensional beings who call themselves the Exodii.  They're… robots?  Cyborgs?  More metal than man in my opinion.  They use automated machinery to do their fighting and heavy lifting, and they seem to have a preference for large firearms, swords, and spears.  They do understand English to a certain extent, but when talking they use a strange dialect they like to call Anglic."),
             next_topic = "TALK_ROBOFAC_INTERCOM_BUY_EXODII_WAREHOUSE",
             when = predicates.any_equal({ "yes", { scope = "speaker", key = "u_talk_exodii_about_medieval_stock" } }),
-            actions = { actions.adjust_faction_trust(2), actions.handler("dlg_a_dda_687c0fab6ae8") },
+            actions = { actions.adjust_faction_trust(2), actions.handler("dlg_act_robofac_intercom_introduce_exodii_via_warehouse_hub01_knows") },
         },
         {
             text = ccb.content.text("It's a warehouse owned by a race of inter-dimensional beings who call themselves the Exodii.  They're… robots?  Cyborgs?  More metal than man in my opinion.  They use automated machinery to do their fighting and heavy lifting.  They do understand English to a certain extent, but when talking they use a strange dialect they like to call Anglic.  From what I understand, they are here to mine this place of any useful metal, gather any tech they deem worth saving and maybe even grab a couple of survivors to join their ranks before they move out."),
             next_topic = "TALK_ROBOFAC_INTERCOM_BUY_EXODII_WAREHOUSE",
             when = predicates.any_equal({ "yes", { scope = "speaker", key = "u_know_exodii_purpose2" } }),
-            actions = { actions.adjust_faction_trust(2), actions.handler("dlg_a_dda_687c0fab6ae8") },
+            actions = { actions.adjust_faction_trust(2), actions.handler("dlg_act_robofac_intercom_introduce_exodii_via_warehouse_hub01_knows") },
         },
         {
             text = ccb.content.text("It's a warehouse owned by a race of inter-dimensional beings who call themselves the Exodii.  They're… robots?  Cyborgs?  More metal than man in my opinion.  They use automated machinery to do their fighting and heavy lifting, and they seem to have a preference for large firearms, swords, and spears.  They do understand English to a certain extent, but when talking they use a strange dialect they like to call Anglic.  From what I understand, they are here to mine this place of any useful metal, gather any tech they deem worth saving and maybe even grab a couple of survivors to join their ranks before they move out."),
             next_topic = "TALK_ROBOFAC_INTERCOM_BUY_EXODII_WAREHOUSE",
             when = predicates.all({ predicates.any_equal({ "yes", { scope = "speaker", key = "u_know_exodii_purpose2" } }), predicates.any_equal({ "yes", { scope = "speaker", key = "u_talk_exodii_about_medieval_stock" } }) }),
-            actions = { actions.adjust_faction_trust(3), actions.handler("dlg_a_dda_687c0fab6ae8") },
+            actions = { actions.adjust_faction_trust(3), actions.handler("dlg_act_robofac_intercom_introduce_exodii_via_warehouse_hub01_knows") },
         },
         {
             text = ccb.content.text("Actually, nevermind."),
@@ -1375,13 +1375,13 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("I can give you the coordinates, for a price."),
             next_topic = "TALK_ROBOFAC_INTERCOM_BUY_EXODII_WAREHOUSE_2a",
-            when = predicates.handler("dlg_p_dda_88b494c31259"),
+            when = predicates.handler("dlg_cond_robofac_intercom_buy_exodii_warehouse_warehouse_was_found"),
         },
         {
             text = ccb.content.text("I'll give you the coordinates free of charge - consider it part of our ongoing professional relationship."),
             next_topic = "TALK_ROBOFAC_INTERCOM_BUY_EXODII_WAREHOUSE_3",
-            when = predicates.handler("dlg_p_dda_88b494c31259"),
-            actions = { actions.adjust_faction_trust(3), actions.handler("dlg_a_dda_17ca1cc4d07b") },
+            when = predicates.handler("dlg_cond_robofac_intercom_buy_exodii_warehouse_warehouse_was_found"),
+            actions = { actions.adjust_faction_trust(3), actions.handler("dlg_act_robofac_intercom_buy_exodii_warehouse_hub01_bought_exodii") },
         },
         {
             text = ccb.content.text("Actually, nevermind.  I don't know where it is."),
@@ -1397,29 +1397,29 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Deal!  5 HGCs in exchange for the coordinates."),
             next_topic = "TALK_ROBOFAC_INTERCOM_BUY_EXODII_WAREHOUSE_3",
-            actions = { actions.adjust_faction_trust(1), actions.handler("dlg_a_dda_3c564ddaa56c") },
+            actions = { actions.adjust_faction_trust(1), actions.handler("dlg_act_robofac_intercom_buy_exodii_warehouse_2_hub01_bought_exodii") },
         },
         {
             text = ccb.content.text("I don't need any coins, but I'd like you to tell me about the tech you find inside."),
             next_topic = "TALK_ROBOFAC_INTERCOM_BUY_EXODII_WAREHOUSE_3",
-            actions = { actions.adjust_faction_trust(1), actions.handler("dlg_a_dda_729e39bdeb38") },
+            actions = { actions.adjust_faction_trust(1), actions.handler("dlg_act_robofac_intercom_buy_exodii_warehouse_2_hub01_bought_exodii_2") },
         },
         {
             text = ccb.content.text("I want 10 HGCs."),
             trial = { kind = "persuade", difficulty = 20 },
-            success = { next_topic = "TALK_ROBOFAC_INTERCOM_BUY_EXODII_WAREHOUSE_3", actions = { actions.adjust_faction_trust(1), actions.handler("dlg_a_dda_7ece42511df9") } },
+            success = { next_topic = "TALK_ROBOFAC_INTERCOM_BUY_EXODII_WAREHOUSE_3", actions = { actions.adjust_faction_trust(1), actions.handler("dlg_act_robofac_intercom_buy_exodii_warehouse_2a_success_hub01_bought_3") } },
             failure = { next_topic = "TALK_ROBOFAC_INTERCOM_BUY_EXODII_WAREHOUSE_2b" },
         },
         {
             text = ccb.content.text("I want 5 HGCs and information on the tech you find."),
             trial = { kind = "persuade", difficulty = 20 },
-            success = { next_topic = "TALK_ROBOFAC_INTERCOM_BUY_EXODII_WAREHOUSE_3", actions = { actions.adjust_faction_trust(1), actions.handler("dlg_a_dda_383f4e5a2e01") } },
+            success = { next_topic = "TALK_ROBOFAC_INTERCOM_BUY_EXODII_WAREHOUSE_3", actions = { actions.adjust_faction_trust(1), actions.handler("dlg_act_robofac_intercom_buy_exodii_warehouse_2a_success_hub01_bought_2") } },
             failure = { next_topic = "TALK_ROBOFAC_INTERCOM_BUY_EXODII_WAREHOUSE_2b" },
         },
         {
             text = ccb.content.text("I want 10 HGCs and information on the tech you find."),
             trial = { kind = "persuade", difficulty = 10 },
-            success = { next_topic = "TALK_ROBOFAC_INTERCOM_BUY_EXODII_WAREHOUSE_3", actions = { actions.adjust_faction_trust(1), actions.handler("dlg_a_dda_1de9d516ef01") } },
+            success = { next_topic = "TALK_ROBOFAC_INTERCOM_BUY_EXODII_WAREHOUSE_3", actions = { actions.adjust_faction_trust(1), actions.handler("dlg_act_robofac_intercom_buy_exodii_warehouse_2a_success_hub01_bought") } },
             failure = { next_topic = "TALK_ROBOFAC_INTERCOM_BUY_EXODII_WAREHOUSE_2b" },
         },
     },
@@ -1432,12 +1432,12 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Deal!  5 HGCs in exchange for the coordinates."),
             next_topic = "TALK_ROBOFAC_INTERCOM_BUY_EXODII_WAREHOUSE_3",
-            actions = { actions.adjust_faction_trust(1), actions.handler("dlg_a_dda_3c564ddaa56c") },
+            actions = { actions.adjust_faction_trust(1), actions.handler("dlg_act_robofac_intercom_buy_exodii_warehouse_2_hub01_bought_exodii") },
         },
         {
             text = ccb.content.text("Deal!  Information on the tech in exchange for the coordinates."),
             next_topic = "TALK_ROBOFAC_INTERCOM_BUY_EXODII_WAREHOUSE_3",
-            actions = { actions.adjust_faction_trust(1), actions.handler("dlg_a_dda_729e39bdeb38") },
+            actions = { actions.adjust_faction_trust(1), actions.handler("dlg_act_robofac_intercom_buy_exodii_warehouse_2_hub01_bought_exodii_2") },
         },
     },
 }
@@ -1449,14 +1449,14 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Nice doing business with you."),
             next_topic = "TALK_ROBOFAC_INTERCOM_SERVICES",
-            when = predicates.handler("dlg_p_dda_656434aaa958"),
-            actions = { actions.adjust_faction_trust(-3), actions.handler("dlg_a_dda_bb58c961d492"), actions.set_actor_value("speaker", "dialogue_hub_u_waiting_on_warehouse", "yes") },
+            when = predicates.handler("dlg_cond_robofac_intercom_buy_exodii_warehouse_3_warehouse_was_found"),
+            actions = { actions.adjust_faction_trust(-3), actions.handler("dlg_act_robofac_intercom_buy_exodii_warehouse_3_hub01_and_exodii_found"), actions.set_actor_value("speaker", "dialogue_hub_u_waiting_on_warehouse", "yes") },
         },
         {
             text = ccb.content.text("Nice doing business with you."),
             next_topic = "TALK_ROBOFAC_INTERCOM_SERVICES",
-            when = predicates.handler("dlg_p_dda_6b2a493d9e87"),
-            actions = { actions.adjust_faction_trust(1), actions.handler("dlg_a_dda_4b808a776918"), actions.set_actor_value("speaker", "dialogue_hub_u_waiting_on_warehouse", "yes"), actions.update_map("exo_warehouse_1_robofac_looted", "exo_warehouse_1") },
+            when = predicates.handler("dlg_cond_robofac_intercom_buy_exodii_warehouse_3_warehouse_was_found_2"),
+            actions = { actions.adjust_faction_trust(1), actions.handler("dlg_act_robofac_intercom_buy_exodii_warehouse_3_hub01_stole_warehouse"), actions.set_actor_value("speaker", "dialogue_hub_u_waiting_on_warehouse", "yes"), actions.update_map("exo_warehouse_1_robofac_looted", "exo_warehouse_1") },
         },
     },
 }
@@ -1464,7 +1464,7 @@ ccb.content.define_dialogue_topic {
 ccb.content.define_dialogue_topic {
     id = "TALK_ROBOFAC_INTERCOM_BUY_EXODII_WAREHOUSE_4a",
     line = {
-        when = predicates.handler("dlg_p_dda_a73b7872f690"),
+        when = predicates.handler("dlg_cond_robofac_intercom_buy_exodii_warehouse_4_line_robofac_intercom"),
         yes = ccb.content.text("Indeed, we have found the warehouse, and as you promised, it is full of exotic technology.  Your services are appreciated."),
         no = ccb.content.text("The recovery process is still ongoing."),
     },
@@ -1472,8 +1472,8 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Glad to hear it."),
             next_topic = "TALK_ROBOFAC_INTERCOM_SERVICES",
-            when = predicates.handler("dlg_p_dda_a73b7872f690"),
-            actions = { actions.clear_actor_value("speaker", "dialogue_hub_u_waiting_on_warehouse"), actions.clear_actor_value("speaker", "timer_hub_waiting_on_warehouse"), actions.handler("dlg_a_dda_2675ed36767c") },
+            when = predicates.handler("dlg_cond_robofac_intercom_buy_exodii_warehouse_4_line_robofac_intercom"),
+            actions = { actions.clear_actor_value("speaker", "dialogue_hub_u_waiting_on_warehouse"), actions.clear_actor_value("speaker", "timer_hub_waiting_on_warehouse"), actions.handler("dlg_act_robofac_intercom_buy_exodii_warehouse_4a_hub01_told_u_about") },
         },
         {
             text = ccb.content.text("I'll check in later."),
@@ -1485,7 +1485,7 @@ ccb.content.define_dialogue_topic {
 ccb.content.define_dialogue_topic {
     id = "TALK_ROBOFAC_INTERCOM_BUY_EXODII_WAREHOUSE_4b",
     line = {
-        when = predicates.handler("dlg_p_dda_a73b7872f690"),
+        when = predicates.handler("dlg_cond_robofac_intercom_buy_exodii_warehouse_4_line_robofac_intercom"),
         yes = ccb.content.text("Indeed, we have found the warehouse, and as you promised, it is full of exotic technology.  As promised, we have additional details on the contents.  We have discovered components for what appears to be some sort of surgical robot.  We are currently reverse engineering it in an attempt to understand it better.  If we have needs of your services in these efforts - and we very well may - we'll be sure to let you know."),
         no = ccb.content.text("The recovery process is still ongoing."),
     },
@@ -1493,8 +1493,8 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Great.  I'll check in later about helping out, if I can."),
             next_topic = "TALK_ROBOFAC_INTERCOM_SERVICES",
-            when = predicates.handler("dlg_p_dda_a73b7872f690"),
-            actions = { actions.clear_actor_value("speaker", "dialogue_hub_u_waiting_on_warehouse"), actions.clear_actor_value("speaker", "timer_hub_waiting_on_warehouse"), actions.handler("dlg_a_dda_74f94310dceb") },
+            when = predicates.handler("dlg_cond_robofac_intercom_buy_exodii_warehouse_4_line_robofac_intercom"),
+            actions = { actions.clear_actor_value("speaker", "dialogue_hub_u_waiting_on_warehouse"), actions.clear_actor_value("speaker", "timer_hub_waiting_on_warehouse"), actions.handler("dlg_act_robofac_intercom_buy_exodii_warehouse_4b_hub01_told_u_about") },
         },
         {
             text = ccb.content.text("I'll check in later."),
@@ -1506,7 +1506,7 @@ ccb.content.define_dialogue_topic {
 ccb.content.define_dialogue_topic {
     id = "TALK_ROBOFAC_INTERCOM_BUY_EXODII_WAREHOUSE_4c",
     line = {
-        when = predicates.handler("dlg_p_dda_a73b7872f690"),
+        when = predicates.handler("dlg_cond_robofac_intercom_buy_exodii_warehouse_4_line_robofac_intercom"),
         yes = ccb.content.text("Indeed, but curiously, these \"Exodii\" beat us there.  We were not able to recover the contents of the warehouse.  We hope your future intel will be more complete."),
         no = ccb.content.text("The recovery process is still ongoing."),
     },
@@ -1514,7 +1514,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Right."),
             next_topic = "TALK_ROBOFAC_INTERCOM_SERVICES",
-            when = predicates.handler("dlg_p_dda_a73b7872f690"),
+            when = predicates.handler("dlg_cond_robofac_intercom_buy_exodii_warehouse_4_line_robofac_intercom"),
             actions = { actions.clear_actor_value("speaker", "dialogue_hub_u_waiting_on_warehouse"), actions.clear_actor_value("speaker", "timer_hub_waiting_on_warehouse") },
         },
         {
@@ -1527,13 +1527,13 @@ ccb.content.define_dialogue_topic {
 ccb.content.define_dialogue_topic {
     id = "TALK_EXODI_INTERCOM_AUTODOC_A",
     line = {
-        when = predicates.handler("dlg_p_dda_b7d7d0397e2b"),
+        when = predicates.handler("dlg_cond_exodi_intercom_autodoc_line_robofac_intercom_services"),
         yes = ccb.content.text("&The intercom clicks off and there is a long moment of silence, before it clicks back on again with a new person on the other end.  \"Yes, hello.  Right.  Yes.  Indeed, the technology we recovered was instrumental in developing new medical technology we are making available for our contractors, like yourself.  You can find a new, public medical suite across the street, in the old basement of the weather station - you should be able to find the stairs just inside the entrance.  Please feel free to make use of its services.\""),
         no = {
-            when = predicates.handler("dlg_p_dda_a8aa712606ab"),
+            when = predicates.handler("dlg_cond_exodi_intercom_autodoc_no_2"),
             yes = ccb.content.text("Our newest project will be ready for field testing within the week.  We suggest checking back regularly."),
             no = {
-                when = predicates.handler("dlg_p_dda_4c0d289091f3"),
+                when = predicates.handler("dlg_cond_exodi_intercom_autodoc_no"),
                 yes = ccb.content.text("This project is ongoing, but is advancing quickly.  We expect research to be done in a matter of weeks."),
                 no = ccb.content.text("The project is ongoing, and we expect it will take weeks or months until it is ready for testing.  We suggest you check back in next week."),
             },
@@ -1543,13 +1543,13 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("A new medical facility across the street, in the basement?  I guess I can go check it out."),
             next_topic = "TALK_ROBOFAC_INTERCOM_SERVICES",
-            when = predicates.handler("dlg_p_dda_b7d7d0397e2b"),
+            when = predicates.handler("dlg_cond_exodi_intercom_autodoc_line_robofac_intercom_services"),
             actions = { actions.clear_actor_value("speaker", "dialogue_hub_u_waiting_on_autodoc"), actions.clear_actor_value("speaker", "timer_hub_waiting_on_autodoc") },
         },
         {
             text = ccb.content.text("I'll check in later."),
             next_topic = "TALK_ROBOFAC_INTERCOM_SERVICES",
-            when = predicates.handler("dlg_p_dda_98d2c880556a"),
+            when = predicates.handler("dlg_cond_exodi_intercom_autodoc_robofac_intercom_services"),
         },
     },
 }
@@ -1557,13 +1557,13 @@ ccb.content.define_dialogue_topic {
 ccb.content.define_dialogue_topic {
     id = "TALK_EXODI_INTERCOM_AUTODOC_B",
     line = {
-        when = predicates.handler("dlg_p_dda_b7d7d0397e2b"),
+        when = predicates.handler("dlg_cond_exodi_intercom_autodoc_line_robofac_intercom_services"),
         yes = ccb.content.text("&The intercom clicks off and there is a long moment of silence, before it clicks back on again with a new person on the other end.  \"Yes, hello.  Right.  Yes.  Indeed, we have been able to reconstruct the automatic medical device, and due to your efforts, and the efforts of other contractors and Hub scientists, we were able to reverse engineer the cybernetic implants the Exodii make use of.  You can find a new, public medical suite across the street, in the old basement of the weather station - you should be able to find the stairs just inside the entrance.  Please feel free to make use of its services.  As previously discussed, we would like to invite you to join our new program, where select mercenaries will be allowed to field test new cybernetic enhancements.  Doctor Stevens at the facility will give you more information.  In fact, as a reward for your service, we are prepared to install some very useful cybernetic enhancements that we developed as a part of these efforts.\""),
         no = {
-            when = predicates.handler("dlg_p_dda_a8aa712606ab"),
+            when = predicates.handler("dlg_cond_exodi_intercom_autodoc_no_2"),
             yes = ccb.content.text("Our newest project will be ready for field testing within days.  We suggest checking back regularly."),
             no = {
-                when = predicates.handler("dlg_p_dda_4c0d289091f3"),
+                when = predicates.handler("dlg_cond_exodi_intercom_autodoc_no"),
                 yes = ccb.content.text("We expect the surgical suite to be ready in approximately one week."),
                 no = ccb.content.text("The project is ongoing, and we expect it will take weeks or months until it is ready for testing.  We suggest you check back in next week."),
             },
@@ -1573,35 +1573,35 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("<fcl_hub_has_interface>"),
             false_text = ccb.content.text("Actually, I'm familiar with these cybernetics.  I already have one."),
-            text_when = predicates.handler("dlg_p_dda_d292f701cba7"),
+            text_when = predicates.handler("dlg_cond_shared_text_when_catalegacy_future"),
             next_topic = "TALK_EXODI_INTERCOM_AUTODOC_B_EXODII_INTERFACE",
-            when = predicates.handler("dlg_p_dda_bb45537eefe5"),
-            actions = { actions.clear_actor_value("speaker", "dialogue_hub_u_waiting_on_autodoc"), actions.clear_actor_value("speaker", "timer_hub_waiting_on_autodoc"), actions.handler("dlg_a_dda_aaefecbdde37") },
+            when = predicates.handler("dlg_cond_exodi_intercom_autodoc_b_exodi_intercom_autodoc_b_exodii"),
+            actions = { actions.clear_actor_value("speaker", "dialogue_hub_u_waiting_on_autodoc"), actions.clear_actor_value("speaker", "timer_hub_waiting_on_autodoc"), actions.handler("dlg_act_exodi_intercom_autodoc_b_hub01_promised_cbm_reward") },
         },
         {
             text = ccb.content.text("Ah, well, I guess this could be useful for me, being a cyborg myself.  I'll go check it out."),
             next_topic = "TALK_ROBOFAC_INTERCOM_SERVICES",
-            when = predicates.handler("dlg_p_dda_604824d886c4"),
-            actions = { actions.clear_actor_value("speaker", "dialogue_hub_u_waiting_on_autodoc"), actions.clear_actor_value("speaker", "timer_hub_waiting_on_autodoc"), actions.handler("dlg_a_dda_aaefecbdde37") },
+            when = predicates.handler("dlg_cond_exodi_intercom_autodoc_b_robofac_intercom_services"),
+            actions = { actions.clear_actor_value("speaker", "dialogue_hub_u_waiting_on_autodoc"), actions.clear_actor_value("speaker", "timer_hub_waiting_on_autodoc"), actions.handler("dlg_act_exodi_intercom_autodoc_b_hub01_promised_cbm_reward") },
         },
         {
             text = ccb.content.text("<fcl_hub_new_cybernetics>"),
             false_text = ccb.content.text("Cybernetics?  What do you mean by that?"),
-            text_when = predicates.handler("dlg_p_dda_d292f701cba7"),
+            text_when = predicates.handler("dlg_cond_shared_text_when_catalegacy_future"),
             next_topic = "TALK_EXODI_INTERCOM_AUTODOC_B_CYBERNETICS_INFO",
-            when = predicates.handler("dlg_p_dda_d98308d74f14"),
-            actions = { actions.clear_actor_value("speaker", "dialogue_hub_u_waiting_on_autodoc"), actions.clear_actor_value("speaker", "timer_hub_waiting_on_autodoc"), actions.handler("dlg_a_dda_aaefecbdde37") },
+            when = predicates.handler("dlg_cond_exodi_intercom_autodoc_b_exodi_intercom_autodoc_b_cybernetics"),
+            actions = { actions.clear_actor_value("speaker", "dialogue_hub_u_waiting_on_autodoc"), actions.clear_actor_value("speaker", "timer_hub_waiting_on_autodoc"), actions.handler("dlg_act_exodi_intercom_autodoc_b_hub01_promised_cbm_reward") },
         },
         {
             text = ccb.content.text("I guess I can go check the new medical facility out.  Across the street in the basement, right?"),
             next_topic = "TALK_ROBOFAC_INTERCOM_SERVICES",
-            when = predicates.handler("dlg_p_dda_b7d7d0397e2b"),
-            actions = { actions.clear_actor_value("speaker", "dialogue_hub_u_waiting_on_autodoc"), actions.clear_actor_value("speaker", "timer_hub_waiting_on_autodoc"), actions.handler("dlg_a_dda_aaefecbdde37") },
+            when = predicates.handler("dlg_cond_exodi_intercom_autodoc_line_robofac_intercom_services"),
+            actions = { actions.clear_actor_value("speaker", "dialogue_hub_u_waiting_on_autodoc"), actions.clear_actor_value("speaker", "timer_hub_waiting_on_autodoc"), actions.handler("dlg_act_exodi_intercom_autodoc_b_hub01_promised_cbm_reward") },
         },
         {
             text = ccb.content.text("I'll check in later."),
             next_topic = "TALK_ROBOFAC_INTERCOM_SERVICES",
-            when = predicates.handler("dlg_p_dda_98d2c880556a"),
+            when = predicates.handler("dlg_cond_exodi_intercom_autodoc_robofac_intercom_services"),
         },
     },
 }

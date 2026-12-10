@@ -24,7 +24,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Let me take the lead."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_isolation_protocol_40e0dc93f391"), actions.replace_mutation("speaker", "iso_trait_balthazar_uplink"), actions.add_effect("speaker", "sleep", { turns = 600 }), actions.handler("w16b_a_isolation_protocol_2f298c4cf0ab") },
+            actions = { actions.handler("dlg_act_iso_balthazar"), actions.replace_mutation("speaker", "iso_trait_balthazar_uplink"), actions.add_effect("speaker", "sleep", { turns = 600 }), actions.handler("dlg_act_iso_balthazar_timer_talk_balthazar_finish_integration") },
         },
     },
 }
@@ -36,7 +36,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Fine, be that way."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_isolation_protocol_40e0dc93f391"), actions.replace_mutation("speaker", "iso_trait_balthazar_uplink"), actions.add_effect("speaker", "sleep", { turns = 900 }), actions.add_effect("speaker", "blind_no_msg", { turns = 900 }), actions.handler("w16b_a_isolation_protocol_2f298c4cf0ab") },
+            actions = { actions.handler("dlg_act_iso_balthazar"), actions.replace_mutation("speaker", "iso_trait_balthazar_uplink"), actions.add_effect("speaker", "sleep", { turns = 900 }), actions.add_effect("speaker", "blind_no_msg", { turns = 900 }), actions.handler("dlg_act_iso_balthazar_timer_talk_balthazar_finish_integration") },
         },
     },
 }
@@ -146,7 +146,7 @@ ccb.content.define_dialogue_topic {
 ccb.content.define_dialogue_topic {
     id = "ISO_BALTHAZAR_COMBAT_ASSISTANCE",
     line = {
-        when = predicates.handler("w16b_p_isolation_protocol_8150e413f091"),
+        when = predicates.handler("dlg_cond_iso_balthazar_combat_assistance_line_iso_balthazar_aid_value"),
         yes = ccb.content.text("<BALTHAZAR_COMBAT_ASSISTANCE_GRANTED>"),
         no = ccb.content.text("<BALTHAZAR_COMBAT_ASSISTANCE_DENIED>"),
     },
@@ -154,24 +154,24 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Ask for increased combat abilities."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("w16b_p_isolation_protocol_8150e413f091"),
-            actions = { actions.handler("w16b_a_isolation_protocol_e4982d03659d") },
+            when = predicates.handler("dlg_cond_iso_balthazar_combat_assistance_line_iso_balthazar_aid_value"),
+            actions = { actions.handler("dlg_act_iso_balthazar_combat_assistance_start_bcontrol") },
             show_always = true,
             show_reason = "Insufficient power.",
         },
         {
             text = ccb.content.text("Ask for a temporary shield."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("w16b_p_isolation_protocol_e93225d633b1"),
-            actions = { actions.handler("w16b_a_isolation_protocol_ea8c65f55cf0") },
+            when = predicates.handler("dlg_cond_iso_balthazar_combat_assistance_iso_balthazar_aid_value_2"),
+            actions = { actions.handler("dlg_act_iso_balthazar_combat_assistance_start_shield") },
             show_always = true,
             show_reason = "Insufficient power.",
         },
         {
             text = ccb.content.text("Make Balthazar kill everything around you."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("w16b_p_isolation_protocol_6a82b760b59a"),
-            actions = { actions.handler("w16b_a_isolation_protocol_ad4bd06ae146") },
+            when = predicates.handler("dlg_cond_iso_balthazar_combat_assistance_iso_balthazar_aid_value"),
+            actions = { actions.handler("dlg_act_iso_balthazar_combat_assistance_start_blackfire") },
             show_always = true,
             show_reason = "Insufficient power.",
         },

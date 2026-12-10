@@ -131,27 +131,27 @@ ccb.content.define_spell {
     flags = { "PSIONIC", "SILENT", "NO_HANDS", "NO_LEGS", "RANDOM_DURATION" },
     valid_targets = { "self" },
     min_duration = {
-        handler = "w16b_sp_stat_aftershock_exoplanet_8cf5c742a7ab",
+        handler = "spell_stat_afs_telekinetic_momentum_min_duration",
         fallback = 0,
     },
     max_duration = {
-        handler = "w16b_sp_stat_aftershock_exoplanet_cf569ff7e8f4",
+        handler = "spell_stat_afs_telekinetic_momentum_max_duration",
         fallback = 0,
     },
     base_energy_cost = {
-        handler = "w16b_sp_stat_aftershock_exoplanet_5dfd83c18817",
+        handler = "spell_stat_afs_telekinetic_momentum_base_energy_cost_effect_afs",
         fallback = 0,
     },
     difficulty = 4,
     max_level = {
-        handler = "w16b_sp_stat_aftershock_exoplanet_47a6ac95789b",
+        handler = "spell_stat_shared_max_level",
         fallback = 0,
     },
     base_casting_time = {
-        handler = "w16b_sp_stat_aftershock_exoplanet_bf9d59a04a9e",
+        handler = "spell_stat_afs_telekinetic_momentum_base_casting_time_effect_afs",
         fallback = 0,
     },
-    impact_handler = "w16b_sp_imp_aftershock_exoplanet_545b64477a99",
+    impact_handler = "spell_impact_afs_telekinetic_momentum_afs_telekin_momentum_initiate",
 }
 
 ccb.content.define_spell {
@@ -167,11 +167,11 @@ ccb.content.define_spell {
     flags = { "PSIONIC", "NO_HANDS", "NO_LEGS" },
     valid_targets = { "hostile" },
     min_aoe = {
-        handler = "w16b_sp_stat_aftershock_exoplanet_65a6bd3d995a",
+        handler = "spell_stat_afs_telekinetic_wave_min_aoe",
         fallback = 0,
     },
     max_aoe = {
-        handler = "w16b_sp_stat_aftershock_exoplanet_65a6bd3d995a",
+        handler = "spell_stat_afs_telekinetic_wave_min_aoe",
         fallback = 0,
     },
     base_energy_cost = 5500,
@@ -179,13 +179,13 @@ ccb.content.define_spell {
     energy_increment = -125,
     difficulty = 5,
     max_level = {
-        handler = "w16b_sp_stat_aftershock_exoplanet_47a6ac95789b",
+        handler = "spell_stat_shared_max_level",
         fallback = 0,
     },
     base_casting_time = 50,
     final_casting_time = 20,
     casting_time_increment = -4,
-    impact_handler = "w16b_sp_imp_aftershock_exoplanet_c5a7b7fb320a",
+    impact_handler = "spell_impact_afs_telekinetic_wave_afs_telekin_wave_targets",
 }
 
 ccb.content.define_spell {
@@ -205,13 +205,13 @@ ccb.content.define_spell {
     energy_increment = -80,
     difficulty = 2,
     max_level = {
-        handler = "w16b_sp_stat_aftershock_exoplanet_47a6ac95789b",
+        handler = "spell_stat_shared_max_level",
         fallback = 0,
     },
     base_casting_time = 50,
     final_casting_time = 10,
     casting_time_increment = -4,
-    impact_handler = "w16b_sp_imp_aftershock_exoplanet_c600c89a0c09",
+    impact_handler = "spell_impact_afs_telekinetic_move_item_afs_telekinetic_far_hand_selector",
 }
 
 ccb.content.define_spell {
@@ -232,13 +232,13 @@ ccb.content.define_spell {
     energy_increment = -80,
     difficulty = 3,
     max_level = {
-        handler = "w16b_sp_stat_aftershock_exoplanet_47a6ac95789b",
+        handler = "spell_stat_shared_max_level",
         fallback = 0,
     },
     base_casting_time = 50,
     final_casting_time = 10,
     casting_time_increment = -4,
-    impact_handler = "w16b_sp_imp_aftershock_exoplanet_431718bc2b59",
+    impact_handler = "spell_impact_afs_telekinetic_move_creature_afs_telekinetic_force_shove",
 }
 
 ccb.content.define_spell {
@@ -253,16 +253,16 @@ ccb.content.define_spell {
     flags = { "PSIONIC", "NO_HANDS", "NO_LEGS", "NO_EXPLOSION_SFX" },
     valid_targets = { "ally", "hostile" },
     min_range = {
-        handler = "w16b_sp_stat_aftershock_exoplanet_a2028a4d9f57",
+        handler = "spell_stat_afs_telekinetic_force_shove_min_range",
         fallback = 0,
     },
     max_range = 40,
     difficulty = 1,
     max_level = {
-        handler = "w16b_sp_stat_aftershock_exoplanet_47a6ac95789b",
+        handler = "spell_stat_shared_max_level",
         fallback = 0,
     },
-    impact_handler = "w16b_sp_imp_aftershock_exoplanet_ab78e91393ce",
+    impact_handler = "spell_impact_afs_telekinetic_force_shove_away_target_afs_telekinetic",
 }
 
 ccb.content.define_spell {
@@ -277,14 +277,14 @@ ccb.content.define_spell {
     flags = { "PSIONIC", "NO_HANDS", "NO_LEGS", "NO_EXPLOSION_SFX" },
     valid_targets = { "ally", "hostile" },
     min_range = {
-        handler = "w16b_sp_stat_aftershock_exoplanet_a2028a4d9f57",
+        handler = "spell_stat_afs_telekinetic_force_shove_min_range",
         fallback = 0,
     },
     max_range = 40,
     difficulty = 1,
     max_level = {
-        handler = "w16b_sp_stat_aftershock_exoplanet_47a6ac95789b",
+        handler = "spell_stat_shared_max_level",
         fallback = 0,
     },
-    impact_handler = "w16b_sp_imp_aftershock_exoplanet_bc8350841ba2",
+    impact_handler = "spell_impact_afs_telekinetic_force_shove_toward_target_afs_telekinetic",
 }

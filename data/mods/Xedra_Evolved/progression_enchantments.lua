@@ -373,7 +373,7 @@ content.add(content.Enchantment {
 
 -- mutations/mutations.json
 ccb.runtime.handler("progression_enchantment_active_inline_ench_vampire_health_bonus_0", function(ctx)
-    return not ((ctx.character_inputs.effects["effect_dhampir_enervated_blood"] or ctx.character_inputs.effects["withering"]))
+    return not (ctx.character_inputs.effects["effect_dhampir_enervated_blood"] or ctx.character_inputs.effects["withering"])
 end)
 
 content.add(content.Enchantment {

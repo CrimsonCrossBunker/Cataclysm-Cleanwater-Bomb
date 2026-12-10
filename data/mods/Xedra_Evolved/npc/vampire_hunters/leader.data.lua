@@ -78,17 +78,17 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Got any work for me?"),
             next_topic = "TALK_VAMPIRE_HUNTER_LEADER_MISSIONS",
-            when = predicates.handler("dlg_p_xedra_evolved_709ef5935fa8"),
+            when = predicates.handler("dlg_cond_vampire_hunter_leader_vampire_hunter_quest_completed_vampire"),
         },
         {
             text = ccb.content.text("Got any work for me?"),
             next_topic = "TALK_VAMPIRE_HUNTER_LEADER_MISSION_CURE_OR_KILL",
-            when = predicates.handler("dlg_p_xedra_evolved_fb994b54cfd1"),
+            when = predicates.handler("dlg_cond_vampire_hunter_leader_vampire_hunter_leader_cure_or_kill"),
         },
         {
             text = ccb.content.text("Got any work for me?"),
             next_topic = "TALK_VAMPIRE_HUNTER_LEADER_MISSIONS_ALL_DONE",
-            when = predicates.handler("dlg_p_xedra_evolved_529068208d5f"),
+            when = predicates.handler("dlg_cond_vampire_hunter_leader_vampire_hunter_quest_completed"),
         },
         {
             text = ccb.content.text("Any advice for the strigoi?"),
@@ -114,31 +114,31 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("I'm back and I killed the strigoi."),
             next_topic = "TALK_KILL_LURKING_STRIGOI_COMPLETED",
             when = predicates.all({ predicates.negate(predicates.has_trait("speaker", "VAMPIRE")), predicates.any_equal({ "yes", { scope = "speaker", key = "killed_strigoi_for_hunters" } }) }),
-            actions = { actions.handler("dlg_a_xedra_evolved_7496547b9515"), actions.clear_actor_value("speaker", "killed_strigoi_for_hunters"), actions.set_actor_value("speaker", "completed_hunters_kill_lurking_strigoi", "yes") },
+            actions = { actions.handler("dlg_act_vampire_hunter_leader_vampire_hunter_quest_completed_vampire"), actions.clear_actor_value("speaker", "killed_strigoi_for_hunters"), actions.set_actor_value("speaker", "completed_hunters_kill_lurking_strigoi", "yes") },
         },
         {
             text = ccb.content.text("I'm back and I killed the renfields."),
             next_topic = "TALK_KILL_RENFIELD_GANG_COMPLETED",
             when = predicates.all({ predicates.negate(predicates.has_trait("speaker", "VAMPIRE")), predicates.any_equal({ "yes", { scope = "speaker", key = "killed_renfields_for_hunters" } }) }),
-            actions = { actions.handler("dlg_a_xedra_evolved_89e264286fdb"), actions.clear_actor_value("speaker", "killed_renfields_for_hunters"), actions.set_actor_value("speaker", "completed_hunters_kill_renfield_gang", "yes") },
+            actions = { actions.handler("dlg_act_vampire_hunter_leader_vampire_hunter_quest_completed_vampire_2"), actions.clear_actor_value("speaker", "killed_renfields_for_hunters"), actions.set_actor_value("speaker", "completed_hunters_kill_renfield_gang", "yes") },
         },
         {
             text = ccb.content.text("I'm back and I killed the big renfield."),
             next_topic = "TALK_KILL_RENFIELD_MONSTER_COMPLETED",
             when = predicates.all({ predicates.negate(predicates.has_trait("speaker", "VAMPIRE")), predicates.any_equal({ "yes", { scope = "speaker", key = "killed_renfield_monster_for_hunters" } }) }),
-            actions = { actions.handler("dlg_a_xedra_evolved_7496547b9515"), actions.clear_actor_value("speaker", "killed_renfield_monster_for_hunters"), actions.set_actor_value("speaker", "completed_hunters_kill_renfield_monster", "yes") },
+            actions = { actions.handler("dlg_act_vampire_hunter_leader_vampire_hunter_quest_completed_vampire"), actions.clear_actor_value("speaker", "killed_renfield_monster_for_hunters"), actions.set_actor_value("speaker", "completed_hunters_kill_renfield_monster", "yes") },
         },
         {
             text = ccb.content.text("I'm back and I killed the target."),
             next_topic = "TALK_KILL_OR_CURE_COMPLETED_KILL",
             when = predicates.all({ predicates.negate(predicates.has_trait("speaker", "VAMPIRE")), predicates.any_equal({ "yes", { scope = "speaker", key = "completed_hunter_kill_target" } }), predicates.negate(predicates.any_equal({ "yes", { scope = "speaker", key = "completed_hunter_cure_target" } })) }),
-            actions = { actions.handler("dlg_a_xedra_evolved_c41a938df19b"), actions.clear_actor_value("speaker", "completed_hunter_kill_target"), actions.clear_actor_value("speaker", "completed_hunter_cure_target"), actions.finish_mission("MISSION_VAMPIRE_HUNTER_LEADER_CURE_OR_KILL_TARGET", { success = true }), actions.set_actor_value("speaker", "completed_hunters_kill_or_cure_target", "yes") },
+            actions = { actions.handler("dlg_act_vampire_hunter_leader_vampire_hunter_quest_completed_vampire_4"), actions.clear_actor_value("speaker", "completed_hunter_kill_target"), actions.clear_actor_value("speaker", "completed_hunter_cure_target"), actions.finish_mission("MISSION_VAMPIRE_HUNTER_LEADER_CURE_OR_KILL_TARGET", { success = true }), actions.set_actor_value("speaker", "completed_hunters_kill_or_cure_target", "yes") },
         },
         {
             text = ccb.content.text("I'm back and I cured the target."),
             next_topic = "TALK_KILL_OR_CURE_COMPLETED_CURE",
             when = predicates.all({ predicates.negate(predicates.has_trait("speaker", "VAMPIRE")), predicates.any_equal({ "yes", { scope = "speaker", key = "completed_hunter_cure_target" } }) }),
-            actions = { actions.handler("dlg_a_xedra_evolved_b061925b133f"), actions.clear_actor_value("speaker", "completed_hunter_kill_target"), actions.clear_actor_value("speaker", "completed_hunter_cure_target"), actions.finish_mission("MISSION_VAMPIRE_HUNTER_LEADER_CURE_OR_KILL_TARGET", { success = true }), actions.set_actor_value("speaker", "completed_hunters_kill_or_cure_target", "yes") },
+            actions = { actions.handler("dlg_act_vampire_hunter_leader_vampire_hunter_quest_completed_vampire_3"), actions.clear_actor_value("speaker", "completed_hunter_kill_target"), actions.clear_actor_value("speaker", "completed_hunter_cure_target"), actions.finish_mission("MISSION_VAMPIRE_HUNTER_LEADER_CURE_OR_KILL_TARGET", { success = true }), actions.set_actor_value("speaker", "completed_hunters_kill_or_cure_target", "yes") },
         },
         {
             text = ccb.content.text("But why?"),
@@ -169,17 +169,17 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Anything I can do to help?"),
             next_topic = "TALK_VAMPIRE_HUNTER_LEADER_MISSIONS",
-            when = predicates.handler("dlg_p_xedra_evolved_709ef5935fa8"),
+            when = predicates.handler("dlg_cond_vampire_hunter_leader_vampire_hunter_quest_completed_vampire"),
         },
         {
             text = ccb.content.text("Anything I can do to help?"),
             next_topic = "TALK_VAMPIRE_HUNTER_LEADER_MISSION_CURE_OR_KILL",
-            when = predicates.handler("dlg_p_xedra_evolved_fb994b54cfd1"),
+            when = predicates.handler("dlg_cond_vampire_hunter_leader_vampire_hunter_leader_cure_or_kill"),
         },
         {
             text = ccb.content.text("Anything I can do to help?"),
             next_topic = "TALK_VAMPIRE_HUNTER_LEADER_MISSIONS_ALL_DONE",
-            when = predicates.handler("dlg_p_xedra_evolved_529068208d5f"),
+            when = predicates.handler("dlg_cond_vampire_hunter_leader_vampire_hunter_quest_completed"),
         },
         {
             text = ccb.content.text("<end_talking_bye>"),
@@ -193,7 +193,7 @@ ccb.content.define_dialogue_topic {
     line = {
         choices = {
             {
-            when = predicates.handler("dlg_p_xedra_evolved_a14958bd5c9c"),
+            when = predicates.handler("dlg_cond_vampire_hunter_leader_missions_choices_vampire_hunter_quest"),
             yes = ccb.content.text("I have a few tasks to give you.  Which one do you want to do?."),
             no = ccb.content.text("I have no task to give you right now."),
         },
@@ -204,19 +204,19 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("Killing the lurking strigoi."),
             next_topic = "TALK_VAMPIRE_HUNTER_LEADER_MISSIONS",
             when = predicates.all({ predicates.negate(predicates.has_mission("MISSION_VAMPIRE_HUNTER_LEADER_KILL_LURKING_STRIGOI")), predicates.negate(predicates.any_equal({ "yes", { scope = "speaker", key = "killed_strigoi_for_hunters" } })), predicates.negate(predicates.any_equal({ "yes", { scope = "speaker", key = "completed_hunters_kill_lurking_strigoi" } })) }),
-            actions = { actions.assign_mission("MISSION_VAMPIRE_HUNTER_LEADER_KILL_LURKING_STRIGOI"), actions.handler("dlg_a_xedra_evolved_e534fc391cd7") },
+            actions = { actions.assign_mission("MISSION_VAMPIRE_HUNTER_LEADER_KILL_LURKING_STRIGOI"), actions.handler("dlg_act_vampire_hunter_leader_missions_vampire_hunter_quest_accepted") },
         },
         {
             text = ccb.content.text("Killing the renfield gang."),
             next_topic = "TALK_VAMPIRE_HUNTER_LEADER_MISSIONS",
             when = predicates.all({ predicates.negate(predicates.has_mission("MISSION_VAMPIRE_HUNTER_LEADER_KILL_RENFIELD_GANG")), predicates.negate(predicates.any_equal({ "yes", { scope = "speaker", key = "killed_renfields_for_hunters" } })), predicates.negate(predicates.any_equal({ "yes", { scope = "speaker", key = "completed_hunters_kill_renfield_gang" } })) }),
-            actions = { actions.assign_mission("MISSION_VAMPIRE_HUNTER_LEADER_KILL_RENFIELD_GANG"), actions.handler("dlg_a_xedra_evolved_e534fc391cd7") },
+            actions = { actions.assign_mission("MISSION_VAMPIRE_HUNTER_LEADER_KILL_RENFIELD_GANG"), actions.handler("dlg_act_vampire_hunter_leader_missions_vampire_hunter_quest_accepted") },
         },
         {
             text = ccb.content.text("Killing the monstrous renfield."),
             next_topic = "TALK_VAMPIRE_HUNTER_LEADER_MISSIONS",
             when = predicates.all({ predicates.negate(predicates.has_mission("MISSION_VAMPIRE_HUNTER_LEADER_KILL_RENFIELD_MONSTER")), predicates.negate(predicates.any_equal({ "yes", { scope = "speaker", key = "killed_renfield_monster_for_hunters" } })), predicates.negate(predicates.any_equal({ "yes", { scope = "speaker", key = "completed_hunters_kill_renfield_monster" } })) }),
-            actions = { actions.assign_mission("MISSION_VAMPIRE_HUNTER_LEADER_KILL_RENFIELD_MONSTER"), actions.handler("dlg_a_xedra_evolved_e534fc391cd7") },
+            actions = { actions.assign_mission("MISSION_VAMPIRE_HUNTER_LEADER_KILL_RENFIELD_MONSTER"), actions.handler("dlg_act_vampire_hunter_leader_missions_vampire_hunter_quest_accepted") },
         },
         {
             text = ccb.content.text("What do I get in exchange?"),
@@ -236,7 +236,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("I will see if they want to be cured."),
             next_topic = "TALK_DONE",
-            actions = { actions.assign_mission("MISSION_VAMPIRE_HUNTER_LEADER_CURE_OR_KILL_TARGET"), actions.handler("dlg_a_xedra_evolved_1006266a91d6") },
+            actions = { actions.assign_mission("MISSION_VAMPIRE_HUNTER_LEADER_CURE_OR_KILL_TARGET"), actions.handler("dlg_act_vampire_hunter_leader_mission_cure_or_kill_vampire_hunter_quest") },
         },
         {
             text = ccb.content.text("<end_talking_bye>"),
@@ -588,7 +588,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("I won't take the cure.  There's nothing you can do about it."),
             next_topic = "TALK_DONE",
-            actions = { "hostile", actions.handler("w16b_a_xedra_evolved_c68b966624c1") },
+            actions = { "hostile", actions.handler("dlg_act_vampire_hunter_leader_vampire_hunters_perma_hostile") },
             opinion = { trust = -30, value = -30, anger = 30 },
         },
     },
@@ -609,7 +609,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("I won't take the cure.  There's nothing you can do about it."),
             next_topic = "TALK_DONE",
-            actions = { "hostile", actions.handler("w16b_a_xedra_evolved_c68b966624c1") },
+            actions = { "hostile", actions.handler("dlg_act_vampire_hunter_leader_vampire_hunters_perma_hostile") },
             opinion = { trust = -30, value = -30, anger = 30 },
         },
     },

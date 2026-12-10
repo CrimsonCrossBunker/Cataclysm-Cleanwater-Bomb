@@ -336,7 +336,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("[Survival 2] I have some survival expertise!"),
             next_topic = "TALK_PRISONER_LEADER_NO",
-            when = predicates.handler("dlg_p_dda_7fe93cb81db6"),
+            when = predicates.handler("dlg_cond_prisoner_leader_annoyed_prisoner_leader_no"),
         },
         {
             text = ccb.content.text("I guess I need to find some other place…"),

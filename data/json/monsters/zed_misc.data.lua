@@ -223,7 +223,7 @@ ccb.content.define_monster {
     },
     upgrade = { half_life = 168, monster_group = "GROUP_ZOMBIE_BRUTE" },
     revive_forms = {
-        { monster = "mon_fungal_mound_large", when = "w16b_rev_dda_8cdff51a3b28" },
+        { monster = "mon_fungal_mound_large", when = "revive_zombie_revive_forms_fungal_mound_json_flag_fungus" },
     },
     inheritance = {
         add = {
@@ -231,7 +231,7 @@ ccb.content.define_monster {
             weakpoint_sets = { "wps_humanoid_head_small" },
             attacks = {
                 { id = "staggering_blow" },
-                { id = "smash", throw_strength = 72, cooldown = 30, when = "w16b_mon_when_dda_68e95bb7065a" },
+                { id = "smash", throw_strength = 72, cooldown = 30, when = "mon_when_zombie_brute_attacks_smash" },
             },
         },
         remove = {
@@ -448,7 +448,7 @@ ccb.content.define_monster {
     },
     death = {
         drops = "mon_zombie_hulk_death_drops",
-        outcome = { on_death = "w16b_mon_die_dda_838106c5d48b" },
+        outcome = { on_death = "mon_die_zombie_nemesis_outcome_nemesis_died" },
     },
     inheritance = {
         add = {
@@ -613,7 +613,7 @@ ccb.content.define_monster {
         { id = "hulk_wide_swing" },
     },
     revive_forms = {
-        { monster = "mon_fungal_mound_massive", when = "w16b_rev_dda_8cdff51a3b28" },
+        { monster = "mon_fungal_mound_massive", when = "revive_zombie_revive_forms_fungal_mound_json_flag_fungus" },
     },
     death = { drops = "mon_zombie_hulk_death_drops" },
     inheritance = {

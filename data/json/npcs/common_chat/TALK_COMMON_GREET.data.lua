@@ -33,14 +33,14 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("[Put away weapon.]"),
             next_topic = "TALK_STRANGER_NEUTRAL",
-            when = predicates.handler("dlg_p_dda_41e985c27ed5"),
+            when = predicates.handler("dlg_cond_stranger_scared_stranger_neutral"),
             actions = { "player_weapon_away" },
             opinion = { trust = 2, fear = -2 },
         },
         {
             text = ccb.content.text("[Drop weapon.]"),
             next_topic = "TALK_STRANGER_NEUTRAL",
-            when = predicates.handler("dlg_p_dda_3985a08230de"),
+            when = predicates.handler("dlg_cond_shared_2"),
             actions = { "player_weapon_drop" },
             opinion = { trust = 4, fear = -3 },
         },
@@ -131,7 +131,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("[Drop weapon.]"),
             next_topic = "TALK_DEMAND_LEAVE",
-            when = predicates.handler("dlg_p_dda_3985a08230de"),
+            when = predicates.handler("dlg_cond_shared_2"),
             actions = { "player_weapon_drop" },
         },
         {
@@ -168,7 +168,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("[Drop weapon.]"),
             next_topic = "TALK_MUG",
-            when = predicates.handler("dlg_p_dda_3985a08230de"),
+            when = predicates.handler("dlg_cond_shared_2"),
             actions = { "player_weapon_drop" },
         },
         {

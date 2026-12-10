@@ -89,7 +89,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("I heard you playing that.  [You point at the golden harp she holds]  La la la.  Do you like music, Luliya?"),
             next_topic = "TALK_LULIYA_MUSIC",
-            when = predicates.handler("dlg_p_dda_9ceba3cb700d"),
+            when = predicates.handler("dlg_cond_luliya_luliya_music"),
         },
         {
             text = ccb.content.text("I can't understand you."),
@@ -103,7 +103,7 @@ ccb.content.define_dialogue_topic {
     id = "TALK_LULIYA_BUTTON",
     line = ccb.content.text("&You hear a loud static discharge, a rough mechanical chugging sound, and then high-pitched shrieking with strange distortions and modulations in the sound.  The golden figure shudders, arms flailing.  \"ቆዳዬ! ቆዳዬ በእሳት ላይ ነው! እየሞትኩ ነው!\""),
     on_enter = {
-        { actions = { actions.set_actor_value("speaker", "general_meeting_u_met_luliya", "yes"), actions.handler("dlg_a_dda_1b60f4c40dad") } },
+        { actions = { actions.set_actor_value("speaker", "general_meeting_u_met_luliya", "yes"), actions.handler("dlg_act_luliya_button_on_enter") } },
     },
     replies = {
         {
@@ -237,7 +237,7 @@ ccb.content.define_dialogue_topic {
     id = "TALK_LULIYA_MUSIC2",
     line = ccb.content.text("&You perform on your musical instrument with everything you have, giving a strong performance.  Luliya sways and begins to play her instrument and sing along.  The music and her voice are beautiful, she sounds like she has had some formal musical training."),
     on_enter = {
-        { actions = { actions.set_actor_value("speaker", "general_music_u_jammed_luliya", "yes"), actions.handler("dlg_a_dda_b37aabecb038") } },
+        { actions = { actions.set_actor_value("speaker", "general_music_u_jammed_luliya", "yes"), actions.handler("dlg_act_luliya_music2_on_enter") } },
     },
     replies = {
         {

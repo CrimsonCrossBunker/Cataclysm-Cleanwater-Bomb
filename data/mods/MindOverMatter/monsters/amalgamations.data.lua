@@ -164,8 +164,8 @@ ccb.content.define_monster {
             npc_hit = "%1$s touches <npcname> and they flinch!",
             npc_miss = "%1$s tries to touch <npcname>, but they dodge!",
             npc_no_damage = "%1$s touches <npcname> and they flinch!",
-            when = "w16b_mon_when_mindovermatter_eb30c877ac7c",
-            on_hit = "w16b_mon_hit_mindovermatter_6cf230094803",
+            when = "mon_when_shared_attacks_vitakinetic_ligma_infection",
+            on_hit = "mon_hit_shared_attacks_amalgamation_vitakinetic_debuff_feral_vitakin2",
         },
     },
     inheritance = {

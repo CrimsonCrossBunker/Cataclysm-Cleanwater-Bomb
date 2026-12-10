@@ -58,13 +58,13 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("[800 merch, 1d] 10 logs"),
             next_topic = "TALK_DONE",
             when = predicates.has_inventory("speaker", "FMCNote", 800),
-            actions = { actions.handler("dlg_a_dda_ff51821394a0"), actions.update_map("tacoma_commune_woodcutter_10_logs", "ranch_camp_67"), actions.handler("dlg_a_dda_1229c4bb1f11"), actions.add_effect("interlocutor", "currently_busy", { turns = 86400 }) },
+            actions = { actions.handler("dlg_act_ranch_woodcutter_hire_3"), actions.update_map("tacoma_commune_woodcutter_10_logs", "ranch_camp_67"), actions.handler("dlg_act_ranch_woodcutter_hire"), actions.add_effect("interlocutor", "currently_busy", { turns = 86400 }) },
         },
         {
             text = ccb.content.text("[4800 merch, 7d] 100 logs"),
             next_topic = "TALK_DONE",
             when = predicates.has_inventory("speaker", "FMCNote", 4800),
-            actions = { actions.handler("dlg_a_dda_7e3a40e0c789"), actions.update_map("tacoma_commune_woodcutter_100_logs", "ranch_camp_67"), actions.handler("dlg_a_dda_1229c4bb1f11"), actions.add_effect("interlocutor", "currently_busy", { turns = 604800 }) },
+            actions = { actions.handler("dlg_act_ranch_woodcutter_hire_2"), actions.update_map("tacoma_commune_woodcutter_100_logs", "ranch_camp_67"), actions.handler("dlg_act_ranch_woodcutter_hire"), actions.add_effect("interlocutor", "currently_busy", { turns = 604800 }) },
         },
         {
             text = ccb.content.text("<end_talking_later>"),

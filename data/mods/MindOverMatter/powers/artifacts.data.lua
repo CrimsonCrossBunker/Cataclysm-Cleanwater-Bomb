@@ -10,7 +10,7 @@ ccb.content.define_spell {
     flags = { "NO_PROJECTILE", "NO_EXPLOSION_SFX" },
     valid_targets = { "self" },
     base_casting_time = 100,
-    impact_handler = "w16b_sp_imp_mindovermatter_d3bffc4f3b07",
+    impact_handler = "spell_impact_mom_aea_astral_projection_clair_astral_projection_initiate",
     extra_spells = {
         { spell = "mom_aea_artifact_calorie_hit", self = true },
     },
@@ -25,7 +25,7 @@ ccb.content.define_spell {
     message = "The crystal pulses heat for moment.",
     flags = { "NO_LEGS", "SILENT", "NO_EXPLOSION_SFX", "RANDOM_AOE" },
     valid_targets = { "self" },
-    impact_handler = "w16b_sp_imp_mindovermatter_a1ae4915ddff",
+    impact_handler = "spell_impact_mom_aea_intensify_nearby_flames",
     extra_spells = {
         { spell = "mom_aea_artifact_calorie_hit", self = true },
     },
@@ -42,7 +42,7 @@ ccb.content.define_spell {
     valid_targets = { "hostile" },
     min_aoe = 1,
     max_aoe = 3,
-    impact_handler = "w16b_sp_imp_mindovermatter_b1c6c278005d",
+    impact_handler = "spell_impact_mom_aea_burst_of_force_aea_telekin_wave_targets",
     extra_spells = {
         { spell = "mom_aea_artifact_calorie_hit", self = true },
     },
@@ -71,7 +71,7 @@ ccb.content.define_spell {
     max_damage = 11,
     min_aoe = 6,
     max_aoe = 10,
-    impact_handler = "w16b_sp_imp_mindovermatter_dcd05489e8ae",
+    impact_handler = "spell_impact_mom_aea_fear_aura",
     extra_spells = {
         { spell = "mom_aea_artifact_calorie_hit", self = true },
     },
@@ -85,7 +85,7 @@ ccb.content.define_spell {
     flags = { "CONCENTRATE", "SILENT", "NO_HANDS", "NO_LEGS" },
     valid_targets = { "self" },
     base_casting_time = 50,
-    impact_handler = "w16b_sp_imp_mindovermatter_79b3c972c0e6",
+    impact_handler = "spell_impact_mom_aea_distant_teleport_nether_effect_apply_teleport",
     extra_spells = {
         { spell = "mom_aea_artifact_calorie_hit", self = true },
     },
@@ -100,7 +100,7 @@ ccb.content.define_spell {
     flags = { "NO_PROJECTILE", "NO_EXPLOSION_SFX" },
     valid_targets = { "self" },
     base_casting_time = 100,
-    impact_handler = "w16b_sp_imp_mindovermatter_ced2a22222d6",
+    impact_handler = "spell_impact_mom_aea_blood_purge",
     extra_spells = {
         { spell = "mom_aea_artifact_calorie_hit", self = true },
     },

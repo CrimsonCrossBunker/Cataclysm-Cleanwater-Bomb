@@ -9,13 +9,13 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("What did you do when you found out about the Cataclysm?"),
             next_topic = "BGSS_COP_3_STORY2",
-            when = predicates.handler("dlg_p_innawood_c0c4514d741e"),
+            when = predicates.handler("dlg_cond_bgss_2"),
             actions = { actions.add_effect("interlocutor", "BGSS_Cop_3_earlymeeting", { permanent = true }) },
         },
         {
             text = ccb.content.text("What did you do when you found out about the Cataclysm?"),
             next_topic = "BGSS_COP_3_STORY2",
-            when = predicates.handler("dlg_p_innawood_e56eebad836d"),
+            when = predicates.handler("dlg_cond_bgss_3"),
         },
         {
             text = ccb.content.text("<done_conversation_section>"),

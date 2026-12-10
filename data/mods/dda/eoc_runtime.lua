@@ -37,22 +37,18 @@ H.set_char_addiction = function(actor, add_id, field, val, op)
         services.addictions.set(actor, gid, { intensity = math.floor(nxt + 0.5) })
     end
 end
-H._jm_addiction_rational = function(ctx, _a0, _a1, _a2)
-    return ((_a0 / math.max(1, (_a0 - (_a1 * _a2)))) - 1)
+H._jm_addiction_rational = function(ctx, arg0, arg1, arg2)
+    return ((arg0 / math.max(1, (arg0 - (arg1 * arg2)))) - 1)
 end
 
-require("eoc_handlers_01")(E, H)
-require("eoc_handlers_02")(E, H)
-require("eoc_handlers_03")(E, H)
-require("eoc_handlers_04")(E, H)
-require("eoc_handlers_05")(E, H)
-require("eoc_handlers_06")(E, H)
-require("eoc_handlers_07")(E, H)
-require("eoc_handlers_08")(E, H)
-require("eoc_handlers_09")(E, H)
-require("eoc_handlers_10")(E, H)
-require("eoc_handlers_11")(E, H)
-require("eoc_handlers_12")(E, H)
+require("eoc_bionics_mutations")(E, H)
+require("eoc_character_needs")(E, H)
+require("eoc_exodii_robofac")(E, H)
+require("eoc_items_vehicles")(E, H)
+require("eoc_labs_dungeons")(E, H)
+require("eoc_portal_storm")(E, H)
+require("eoc_random_encounters")(E, H)
+require("eoc_refugee_factions")(E, H)
 
 -- Generic EOC runtime handlers for cross-mod & scheduled calls
 for eid, fn in pairs(E.run) do
@@ -229,13 +225,13 @@ ccb.runtime.handler("eoc_rec:bio_drain", function(payload)
     local dr = services.variables.get(ch, dk)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(ch, nil, {})
-    if ((not (H.char_has_bionic(H.u(ctx), "bio_drain")))) then services.variables.set(ch, dk, 1); return end
+    if not (H.char_has_bionic(H.u(ctx), "bio_drain")) then services.variables.set(ch, dk, 1); return end
     H.run_eoc("bio_drain", ctx)
 end)
 ccb.runtime.handler("eoc_int:bio_drain", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor((function() local a, b = math.floor(1800), math.floor(5400); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)())
+    local t = H.rand_int(1800, 5400)
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -247,13 +243,13 @@ ccb.runtime.handler("eoc_rec:bio_trip", function(payload)
     local dr = services.variables.get(ch, dk)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(ch, nil, {})
-    if ((not (H.char_has_bionic(H.u(ctx), "bio_trip")))) then services.variables.set(ch, dk, 1); return end
+    if not (H.char_has_bionic(H.u(ctx), "bio_trip")) then services.variables.set(ch, dk, 1); return end
     H.run_eoc("bio_trip", ctx)
 end)
 ccb.runtime.handler("eoc_int:bio_trip", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor((function() local a, b = math.floor(1500), math.floor(4500); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)())
+    local t = H.rand_int(1500, 4500)
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -265,13 +261,13 @@ ccb.runtime.handler("eoc_rec:bio_spasm", function(payload)
     local dr = services.variables.get(ch, dk)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(ch, nil, {})
-    if ((not (H.char_has_bionic(H.u(ctx), "bio_spasm")))) then services.variables.set(ch, dk, 1); return end
+    if not (H.char_has_bionic(H.u(ctx), "bio_spasm")) then services.variables.set(ch, dk, 1); return end
     H.run_eoc("bio_spasm", ctx)
 end)
 ccb.runtime.handler("eoc_int:bio_spasm", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor((function() local a, b = math.floor(9000), math.floor(27000); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)())
+    local t = H.rand_int(9000, 27000)
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -283,13 +279,13 @@ ccb.runtime.handler("eoc_rec:bio_shakes", function(payload)
     local dr = services.variables.get(ch, dk)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(ch, nil, {})
-    if ((not (H.char_has_bionic(H.u(ctx), "bio_shakes")))) then services.variables.set(ch, dk, 1); return end
+    if not (H.char_has_bionic(H.u(ctx), "bio_shakes")) then services.variables.set(ch, dk, 1); return end
     H.run_eoc("bio_shakes", ctx)
 end)
 ccb.runtime.handler("eoc_int:bio_shakes", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor((function() local a, b = math.floor(3600), math.floor(10800); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)())
+    local t = H.rand_int(3600, 10800)
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -301,13 +297,13 @@ ccb.runtime.handler("eoc_rec:bio_glowy", function(payload)
     local dr = services.variables.get(ch, dk)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(ch, nil, {})
-    if ((not (H.char_has_bionic(H.u(ctx), "bio_glowy")))) then services.variables.set(ch, dk, 1); return end
+    if not (H.char_has_bionic(H.u(ctx), "bio_glowy")) then services.variables.set(ch, dk, 1); return end
     H.run_eoc("bio_glowy", ctx)
 end)
 ccb.runtime.handler("eoc_int:bio_glowy", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor((function() local a, b = math.floor(1500), math.floor(4500); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)())
+    local t = H.rand_int(1500, 4500)
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -319,13 +315,13 @@ ccb.runtime.handler("eoc_rec:bio_sleepy", function(payload)
     local dr = services.variables.get(ch, dk)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(ch, nil, {})
-    if ((not (H.char_has_bionic(H.u(ctx), "bio_sleepy")))) then services.variables.set(ch, dk, 1); return end
+    if not (H.char_has_bionic(H.u(ctx), "bio_sleepy")) then services.variables.set(ch, dk, 1); return end
     H.run_eoc("bio_sleepy", ctx)
 end)
 ccb.runtime.handler("eoc_int:bio_sleepy", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor((function() local a, b = math.floor(1500), math.floor(4500); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)())
+    local t = H.rand_int(1500, 4500)
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -337,13 +333,13 @@ ccb.runtime.handler("eoc_rec:bio_itchy", function(payload)
     local dr = services.variables.get(ch, dk)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(ch, nil, {})
-    if ((not (H.char_has_bionic(H.u(ctx), "bio_itchy")))) then services.variables.set(ch, dk, 1); return end
+    if not (H.char_has_bionic(H.u(ctx), "bio_itchy")) then services.variables.set(ch, dk, 1); return end
     H.run_eoc("bio_itchy", ctx)
 end)
 ccb.runtime.handler("eoc_int:bio_itchy", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor((function() local a, b = math.floor(1500), math.floor(4500); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)())
+    local t = H.rand_int(1500, 4500)
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -355,13 +351,13 @@ ccb.runtime.handler("eoc_rec:bio_noise", function(payload)
     local dr = services.variables.get(ch, dk)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(ch, nil, {})
-    if ((not (H.char_has_bionic(H.u(ctx), "bio_noise")))) then services.variables.set(ch, dk, 1); return end
+    if not (H.char_has_bionic(H.u(ctx), "bio_noise")) then services.variables.set(ch, dk, 1); return end
     H.run_eoc("bio_noise", ctx)
 end)
 ccb.runtime.handler("eoc_int:bio_noise", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor((function() local a, b = math.floor(1800), math.floor(5400); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)())
+    local t = H.rand_int(1800, 5400)
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -373,13 +369,13 @@ ccb.runtime.handler("eoc_rec:bio_leaky", function(payload)
     local dr = services.variables.get(ch, dk)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(ch, nil, {})
-    if ((not (H.char_has_bionic(H.u(ctx), "bio_leaky")))) then services.variables.set(ch, dk, 1); return end
+    if not (H.char_has_bionic(H.u(ctx), "bio_leaky")) then services.variables.set(ch, dk, 1); return end
     H.run_eoc("bio_leaky", ctx)
 end)
 ccb.runtime.handler("eoc_int:bio_leaky", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor((function() local a, b = math.floor(180), math.floor(540); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)())
+    local t = H.rand_int(180, 540)
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -396,7 +392,7 @@ end)
 ccb.runtime.handler("eoc_int:bad_food_mood_debuff", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor((function() local a, b = math.floor(3600), math.floor(7200); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)())
+    local t = H.rand_int(3600, 7200)
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -413,7 +409,7 @@ end)
 ccb.runtime.handler("eoc_int:eoc_social_satisfied", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor((function() local a, b = math.floor(60), math.floor(300); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)())
+    local t = H.rand_int(60, 300)
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -430,7 +426,7 @@ end)
 ccb.runtime.handler("eoc_int:eoc_social_dissatisfied", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor((function() local a, b = math.floor(60), math.floor(300); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)())
+    local t = H.rand_int(60, 300)
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -447,7 +443,7 @@ end)
 ccb.runtime.handler("eoc_int:eoc_asocial_satisfied", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor((function() local a, b = math.floor(60), math.floor(300); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)())
+    local t = H.rand_int(60, 300)
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -464,7 +460,7 @@ end)
 ccb.runtime.handler("eoc_int:eoc_asocial_dissatisfied", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor((function() local a, b = math.floor(60), math.floor(300); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)())
+    local t = H.rand_int(60, 300)
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -481,7 +477,7 @@ end)
 ccb.runtime.handler("eoc_int:eoc_conjunctivitis_sting", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor((function() local a, b = math.floor(2700), math.floor(7200); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)())
+    local t = H.rand_int(2700, 7200)
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -498,7 +494,7 @@ end)
 ccb.runtime.handler("eoc_int:EOC_DERMATIK_BIRTH_INIT", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor((function() local a, b = math.floor(180), math.floor(600); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)())
+    local t = H.rand_int(180, 600)
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -515,7 +511,7 @@ end)
 ccb.runtime.handler("eoc_int:EOC_RANDOM_HALLUCINATIONS", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor((function() local a, b = math.floor(3600), math.floor(10800); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)())
+    local t = H.rand_int(3600, 10800)
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -527,13 +523,13 @@ ccb.runtime.handler("eoc_rec:EOC_discover_zomborg", function(payload)
     local dr = services.variables.get(ch, dk)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(ch, nil, {})
-    if (H.truthy((H.var_exists("global", nil, ctx, "dialogue_exodii_seen_zomborg") and 1 or 0))) then services.variables.set(ch, dk, 1); return end
+    if H.truthy((H.var_exists("global", nil, ctx, "dialogue_exodii_seen_zomborg") and 1 or 0)) then services.variables.set(ch, dk, 1); return end
     H.run_eoc("EOC_discover_zomborg", ctx)
 end)
 ccb.runtime.handler("eoc_int:EOC_discover_zomborg", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor(8)
+    local t = 8
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -550,7 +546,7 @@ end)
 ccb.runtime.handler("eoc_int:sewer_morale_debuff", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor((function() local a, b = math.floor(1200), math.floor(3600); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)())
+    local t = H.rand_int(1200, 3600)
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -562,13 +558,13 @@ ccb.runtime.handler("eoc_rec:changing_initiate_check", function(payload)
     local dr = services.variables.get(ch, dk)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(ch, nil, {})
-    if (H.char_has_flag(H.u(ctx), "CHANGING")) then services.variables.set(ch, dk, 1); return end
+    if H.char_has_flag(H.u(ctx), "CHANGING") then services.variables.set(ch, dk, 1); return end
     H.run_eoc("changing_initiate_check", ctx)
 end)
 ccb.runtime.handler("eoc_int:changing_initiate_check", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor((function() local a, b = math.floor(1800), math.floor(2700); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)())
+    local t = H.rand_int(1800, 2700)
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -580,13 +576,13 @@ ccb.runtime.handler("eoc_rec:changing_mutate", function(payload)
     local dr = services.variables.get(ch, dk)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(ch, nil, {})
-    if ((not (H.char_has_flag(H.u(ctx), "CHANGING")))) then services.variables.set(ch, dk, 1); return end
+    if not (H.char_has_flag(H.u(ctx), "CHANGING")) then services.variables.set(ch, dk, 1); return end
     H.run_eoc("changing_mutate", ctx)
 end)
 ccb.runtime.handler("eoc_int:changing_mutate", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor((function() local a, b = math.floor(3600), math.floor(21600); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)())
+    local t = H.rand_int(3600, 21600)
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -598,13 +594,13 @@ ccb.runtime.handler("eoc_rec:mut_eyestalk", function(payload)
     local dr = services.variables.get(ch, dk)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(ch, nil, {})
-    if ((not ((H.char_has_trait(H.u(ctx), "EYESTALKS1") == 1)))) then services.variables.set(ch, dk, 1); return end
+    if not (H.char_has_trait(H.u(ctx), "EYESTALKS1") == 1) then services.variables.set(ch, dk, 1); return end
     H.run_eoc("mut_eyestalk", ctx)
 end)
 ccb.runtime.handler("eoc_int:mut_eyestalk", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor((function() local a, b = math.floor(8100), math.floor(36900); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)())
+    local t = H.rand_int(8100, 36900)
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -621,7 +617,7 @@ end)
 ccb.runtime.handler("eoc_int:chitin2_molt_timer1", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor((function() local a, b = math.floor(2073600), math.floor(3628800); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)())
+    local t = H.rand_int(2073600, 3628800)
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -638,7 +634,7 @@ end)
 ccb.runtime.handler("eoc_int:chitin2_molt_timer2", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor((function() local a, b = math.floor(86400), math.floor(172800); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)())
+    local t = H.rand_int(86400, 172800)
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -655,7 +651,7 @@ end)
 ccb.runtime.handler("eoc_int:chitin2_molt_timer_3", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor((function() local a, b = math.floor(3600), math.floor(10800); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)())
+    local t = H.rand_int(3600, 10800)
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -672,7 +668,7 @@ end)
 ccb.runtime.handler("eoc_int:chitin2_molt_timer4", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor((function() local a, b = math.floor(28800), math.floor(43200); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)())
+    local t = H.rand_int(28800, 43200)
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -689,7 +685,7 @@ end)
 ccb.runtime.handler("eoc_int:chitin3_molt_timer1", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor((function() local a, b = math.floor(2073600), math.floor(3628800); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)())
+    local t = H.rand_int(2073600, 3628800)
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -706,7 +702,7 @@ end)
 ccb.runtime.handler("eoc_int:chitin3_molt_timer2", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor((function() local a, b = math.floor(86400), math.floor(172800); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)())
+    local t = H.rand_int(86400, 172800)
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -723,7 +719,7 @@ end)
 ccb.runtime.handler("eoc_int:chitin3_molt_timer3", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor((function() local a, b = math.floor(3600), math.floor(10800); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)())
+    local t = H.rand_int(3600, 10800)
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -740,7 +736,7 @@ end)
 ccb.runtime.handler("eoc_int:chitin3_molt_timer4", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor((function() local a, b = math.floor(28800), math.floor(43200); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)())
+    local t = H.rand_int(28800, 43200)
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -757,7 +753,7 @@ end)
 ccb.runtime.handler("eoc_int:chitin_carapace_molt_timer3", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor((function() local a, b = math.floor(3600), math.floor(10800); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)())
+    local t = H.rand_int(3600, 10800)
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -774,7 +770,7 @@ end)
 ccb.runtime.handler("eoc_int:chitin_carapace_molt_timer4", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor((function() local a, b = math.floor(28800), math.floor(43200); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)())
+    local t = H.rand_int(28800, 43200)
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -791,7 +787,7 @@ end)
 ccb.runtime.handler("eoc_int:rashy_skin", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor((function() local a, b = math.floor(7200), math.floor(86400); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)())
+    local t = H.rand_int(7200, 86400)
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -808,7 +804,7 @@ end)
 ccb.runtime.handler("eoc_int:hay_fever_spring_fall", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor((function() local a, b = math.floor(21600), math.floor(345600); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)())
+    local t = H.rand_int(21600, 345600)
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -825,7 +821,7 @@ end)
 ccb.runtime.handler("eoc_int:hay_fever_summer", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor((function() local a, b = math.floor(28800), math.floor(691200); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)())
+    local t = H.rand_int(28800, 691200)
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -842,7 +838,7 @@ end)
 ccb.runtime.handler("eoc_int:sneeze", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor((function() local a, b = math.floor(45), math.floor(1800); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)())
+    local t = H.rand_int(45, 1800)
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -859,7 +855,7 @@ end)
 ccb.runtime.handler("eoc_int:shed_summer_timer_lupine", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor((function() local a, b = math.floor(86400), math.floor(604800); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)())
+    local t = H.rand_int(86400, 604800)
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -876,7 +872,7 @@ end)
 ccb.runtime.handler("eoc_int:regrow_timer_lupine", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor((function() local a, b = math.floor(432000), math.floor(1296000); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)())
+    local t = H.rand_int(432000, 1296000)
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -893,7 +889,7 @@ end)
 ccb.runtime.handler("eoc_int:shed_summer_timer_ursine", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor((function() local a, b = math.floor(86400), math.floor(604800); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)())
+    local t = H.rand_int(86400, 604800)
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -910,7 +906,7 @@ end)
 ccb.runtime.handler("eoc_int:regrow_timer_ursine", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor((function() local a, b = math.floor(432000), math.floor(1296000); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)())
+    local t = H.rand_int(432000, 1296000)
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -927,7 +923,7 @@ end)
 ccb.runtime.handler("eoc_int:seasonal_affective_fall", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor((function() local a, b = math.floor(432000), math.floor(1728000); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)())
+    local t = H.rand_int(432000, 1728000)
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -944,7 +940,7 @@ end)
 ccb.runtime.handler("eoc_int:seasonal_affective_winter", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor((function() local a, b = math.floor(259200), math.floor(1036800); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)())
+    local t = H.rand_int(259200, 1036800)
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -961,7 +957,7 @@ end)
 ccb.runtime.handler("eoc_int:EOC_ink_gland_recharge_timer", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor((function() local a, b = math.floor(1080), math.floor(1320); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)())
+    local t = H.rand_int(1080, 1320)
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -978,7 +974,7 @@ end)
 ccb.runtime.handler("eoc_int:EOC_social1_bonus", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor((function() local a, b = math.floor(600), math.floor(1800); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)())
+    local t = H.rand_int(600, 1800)
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -995,7 +991,7 @@ end)
 ccb.runtime.handler("eoc_int:EOC_social2_bonus", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor((function() local a, b = math.floor(600), math.floor(1800); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)())
+    local t = H.rand_int(600, 1800)
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -1012,7 +1008,7 @@ end)
 ccb.runtime.handler("eoc_int:EOC_social2_penalty", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor((function() local a, b = math.floor(1800), math.floor(5400); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)())
+    local t = H.rand_int(1800, 5400)
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -1029,7 +1025,7 @@ end)
 ccb.runtime.handler("eoc_int:EOC_asocial1_bonus", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor((function() local a, b = math.floor(600), math.floor(1800); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)())
+    local t = H.rand_int(600, 1800)
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -1046,7 +1042,7 @@ end)
 ccb.runtime.handler("eoc_int:EOC_asocial2_bonus", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor((function() local a, b = math.floor(600), math.floor(1800); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)())
+    local t = H.rand_int(600, 1800)
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -1063,7 +1059,7 @@ end)
 ccb.runtime.handler("eoc_int:EOC_asocial2_penalty_reset", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor((function() local a, b = math.floor(600), math.floor(1800); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)())
+    local t = H.rand_int(600, 1800)
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -1080,7 +1076,7 @@ end)
 ccb.runtime.handler("eoc_int:EOC_asocial2_penalty", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor((function() local a, b = math.floor(1800), math.floor(5400); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)())
+    local t = H.rand_int(1800, 5400)
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -1097,7 +1093,7 @@ end)
 ccb.runtime.handler("eoc_int:EOC_social_reset_sleep", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor((function() local a, b = math.floor(1800), math.floor(2700); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)())
+    local t = H.rand_int(1800, 2700)
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -1114,7 +1110,7 @@ end)
 ccb.runtime.handler("eoc_int:EOC_social_reset_drugs", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor((function() local a, b = math.floor(1), math.floor(1); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)())
+    local t = H.rand_int(1, 1)
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -1131,7 +1127,7 @@ end)
 ccb.runtime.handler("eoc_int:EOC_nether_glass_event", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor(10)
+    local t = 10
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -1143,13 +1139,13 @@ ccb.runtime.handler("eoc_rec:EOC_PORTAL_DEPENDENT_EFFECTS_ACCEPTANCE", function(
     local dr = services.variables.get(ch, dk)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(ch, nil, {})
-    if ((not (((H.char_has_trait(H.u(ctx), "PORTAL_DEPENDENT") == 1) or ((services.weather.current().weather and services.weather.current().weather.value) == "portal_storm") or ((services.weather.current().weather and services.weather.current().weather.value) == "early_portal_storm") or ((services.weather.current().weather and services.weather.current().weather.value) == "near_portal_storm") or ((services.weather.current().weather and services.weather.current().weather.value) == "distant_portal_storm") or ((function() local eg = H.safe_id('effect', "pd_strengthened_reality"); local bpg = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if not H.u(ctx) or not eg then return false end; return services.effects.has(H.u(ctx), eg, bpg, nil).value == true end)()))))) then services.variables.set(ch, dk, 1); return end
+    if not ((H.char_has_trait(H.u(ctx), "PORTAL_DEPENDENT") == 1) or ((services.weather.current().weather and services.weather.current().weather.value) == "portal_storm") or ((services.weather.current().weather and services.weather.current().weather.value) == "early_portal_storm") or ((services.weather.current().weather and services.weather.current().weather.value) == "near_portal_storm") or ((services.weather.current().weather and services.weather.current().weather.value) == "distant_portal_storm") or (H.has_effect(H.u(ctx), "pd_strengthened_reality"))) then services.variables.set(ch, dk, 1); return end
     H.run_eoc("EOC_PORTAL_DEPENDENT_EFFECTS_ACCEPTANCE", ctx)
 end)
 ccb.runtime.handler("eoc_int:EOC_PORTAL_DEPENDENT_EFFECTS_ACCEPTANCE", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor((function() local a, b = math.floor(300), math.floor(900); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)())
+    local t = H.rand_int(300, 900)
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -1161,13 +1157,13 @@ ccb.runtime.handler("eoc_rec:EOC_PORTAL_DEPENDENT_EFFECTS_REJECTION", function(p
     local dr = services.variables.get(ch, dk)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(ch, nil, {})
-    if (((not ((H.char_has_trait(H.u(ctx), "PORTAL_DEPENDENT") == 1))) or (((function() local eg = H.safe_id('effect', "pd_strengthened_reality"); local bpg = (nil ~= nil) and H.safe_id('body_part', nil) or nil; if not H.u(ctx) or not eg then return false end; return services.effects.has(H.u(ctx), eg, bpg, nil).value == true end)()) or ((services.weather.current().weather and services.weather.current().weather.value) == "portal_storm") or ((services.weather.current().weather and services.weather.current().weather.value) == "early_portal_storm") or ((services.weather.current().weather and services.weather.current().weather.value) == "near_portal_storm") or ((services.weather.current().weather and services.weather.current().weather.value) == "distant_portal_storm")))) then services.variables.set(ch, dk, 1); return end
+    if (not (H.char_has_trait(H.u(ctx), "PORTAL_DEPENDENT") == 1)) or ((H.has_effect(H.u(ctx), "pd_strengthened_reality")) or ((services.weather.current().weather and services.weather.current().weather.value) == "portal_storm") or ((services.weather.current().weather and services.weather.current().weather.value) == "early_portal_storm") or ((services.weather.current().weather and services.weather.current().weather.value) == "near_portal_storm") or ((services.weather.current().weather and services.weather.current().weather.value) == "distant_portal_storm")) then services.variables.set(ch, dk, 1); return end
     H.run_eoc("EOC_PORTAL_DEPENDENT_EFFECTS_REJECTION", ctx)
 end)
 ccb.runtime.handler("eoc_int:EOC_PORTAL_DEPENDENT_EFFECTS_REJECTION", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor((function() local a, b = math.floor(900), math.floor(6000); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)())
+    local t = H.rand_int(900, 6000)
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -1184,7 +1180,7 @@ end)
 ccb.runtime.handler("eoc_int:vitrified_bleed_check", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor(10)
+    local t = 10
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -1201,7 +1197,7 @@ end)
 ccb.runtime.handler("eoc_int:EOC_hair_growth_tracking", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor(1728000)
+    local t = 1728000
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -1218,7 +1214,7 @@ end)
 ccb.runtime.handler("eoc_int:EOC_beard_growth_tracking", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor(1209600)
+    local t = 1209600
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -1230,13 +1226,13 @@ ccb.runtime.handler("eoc_rec:EOC_godco_hate_u_mutant", function(payload)
     local dr = services.variables.get(ch, dk)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(ch, nil, {})
-    if (((("yes") == (H.var_str("actor", H.u(ctx), ctx, "dialogue_godco_godco_notalk_to_u", ""))))) then services.variables.set(ch, dk, 1); return end
+    if "yes" == (H.var_str("actor", H.u(ctx), ctx, "dialogue_godco_godco_notalk_to_u", "")) then services.variables.set(ch, dk, 1); return end
     H.run_eoc("EOC_godco_hate_u_mutant", ctx)
 end)
 ccb.runtime.handler("eoc_int:EOC_godco_hate_u_mutant", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor((function() local a, b = math.floor(20), math.floor(40); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)())
+    local t = H.rand_int(20, 40)
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -1248,13 +1244,13 @@ ccb.runtime.handler("eoc_rec:godco_place_trader", function(payload)
     local dr = services.variables.get(ch, dk)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(ch, nil, {})
-    if ((H.global_var_num("godco_met_merchants") == 1)) then services.variables.set(ch, dk, 1); return end
+    if H.global_var_num("godco_met_merchants") == 1 then services.variables.set(ch, dk, 1); return end
     H.run_eoc("godco_place_trader", ctx)
 end)
 ccb.runtime.handler("eoc_int:godco_place_trader", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor(100)
+    local t = 100
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -1266,13 +1262,13 @@ ccb.runtime.handler("eoc_rec:godco_change_trader", function(payload)
     local dr = services.variables.get(ch, dk)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(ch, nil, {})
-    if ((H.global_var_num("freemerch_godco_trader_investigated") == 2)) then services.variables.set(ch, dk, 1); return end
+    if H.global_var_num("freemerch_godco_trader_investigated") == 2 then services.variables.set(ch, dk, 1); return end
     H.run_eoc("godco_change_trader", ctx)
 end)
 ccb.runtime.handler("eoc_int:godco_change_trader", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor(100)
+    local t = 100
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -1289,7 +1285,7 @@ end)
 ccb.runtime.handler("eoc_int:hallucinate_effect", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor((function() local a, b = math.floor(7200), math.floor(21600); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)())
+    local t = H.rand_int(7200, 21600)
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -1301,13 +1297,13 @@ ccb.runtime.handler("eoc_rec:EOC_BARRY_CHECK_IF_HOME", function(payload)
     local dr = services.variables.get(ch, dk)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(ch, nil, {})
-    if ((H.global_var_num("barry_travelling_home") == 2)) then services.variables.set(ch, dk, 1); return end
+    if H.global_var_num("barry_travelling_home") == 2 then services.variables.set(ch, dk, 1); return end
     H.run_eoc("EOC_BARRY_CHECK_IF_HOME", ctx)
 end)
 ccb.runtime.handler("eoc_int:EOC_BARRY_CHECK_IF_HOME", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor(100)
+    local t = 100
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -1319,13 +1315,13 @@ ccb.runtime.handler("eoc_rec:isherwood_mission_large_damage_retreat", function(p
     local dr = services.variables.get(ch, dk)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(ch, nil, {})
-    if ((H.global_var_num("isherwood_barry_rescued") == 1)) then services.variables.set(ch, dk, 1); return end
+    if H.global_var_num("isherwood_barry_rescued") == 1 then services.variables.set(ch, dk, 1); return end
     H.run_eoc("isherwood_mission_large_damage_retreat", ctx)
 end)
 ccb.runtime.handler("eoc_int:isherwood_mission_large_damage_retreat", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor(1)
+    local t = 1
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -1342,7 +1338,7 @@ end)
 ccb.runtime.handler("eoc_int:EOC_scenario_eldritch_ire", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor((function() local a, b = math.floor(21600), math.floor(43200); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)())
+    local t = H.rand_int(21600, 43200)
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -1359,7 +1355,7 @@ end)
 ccb.runtime.handler("eoc_int:scenario_trapped_in_labyrinth_recurring", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor(43200)
+    local t = 43200
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -1371,13 +1367,13 @@ ccb.runtime.handler("eoc_rec:PAINREC1_EOC", function(payload)
     local dr = services.variables.get(ch, dk)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(ch, nil, {})
-    if ((not ((H.char_has_trait(H.u(ctx), "PAINREC1") == 1)))) then services.variables.set(ch, dk, 1); return end
+    if not (H.char_has_trait(H.u(ctx), "PAINREC1") == 1) then services.variables.set(ch, dk, 1); return end
     H.run_eoc("PAINREC1_EOC", ctx)
 end)
 ccb.runtime.handler("eoc_int:PAINREC1_EOC", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor(60)
+    local t = 60
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -1389,13 +1385,13 @@ ccb.runtime.handler("eoc_rec:PAINREC2_EOC", function(payload)
     local dr = services.variables.get(ch, dk)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(ch, nil, {})
-    if ((not ((H.char_has_trait(H.u(ctx), "PAINREC2") == 1)))) then services.variables.set(ch, dk, 1); return end
+    if not (H.char_has_trait(H.u(ctx), "PAINREC2") == 1) then services.variables.set(ch, dk, 1); return end
     H.run_eoc("PAINREC2_EOC", ctx)
 end)
 ccb.runtime.handler("eoc_int:PAINREC2_EOC", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor(60)
+    local t = 60
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -1407,13 +1403,13 @@ ccb.runtime.handler("eoc_rec:PAINREC3_EOC", function(payload)
     local dr = services.variables.get(ch, dk)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(ch, nil, {})
-    if ((not ((H.char_has_trait(H.u(ctx), "PAINREC3") == 1)))) then services.variables.set(ch, dk, 1); return end
+    if not (H.char_has_trait(H.u(ctx), "PAINREC3") == 1) then services.variables.set(ch, dk, 1); return end
     H.run_eoc("PAINREC3_EOC", ctx)
 end)
 ccb.runtime.handler("eoc_int:PAINREC3_EOC", function(payload)
     local ch = payload and payload.character
     local ctx = H.ctx_new(ch, nil, {})
-    local t = math.floor(60)
+    local t = 60
     if t < 1 then t = 1 elseif t > 31536000 then t = 31536000 end
     return t
 end)
@@ -1426,7 +1422,7 @@ ccb.runtime.handler("eoc_glob:EOC_RandEnc_remove", function(_)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(services.characters.avatar(), nil, {})
     H.run_eoc("EOC_RandEnc_remove", ctx)
-    local t = math.max(1, math.floor(200))
+    local t = math.max(1, 200)
     ccb.tasks.after(t, "eoc_glob:EOC_RandEnc_remove", {})
 end)
 ccb.runtime.handler("eoc_glob:ambient_subway", function(_)
@@ -1435,7 +1431,7 @@ ccb.runtime.handler("eoc_glob:ambient_subway", function(_)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(services.characters.avatar(), nil, {})
     H.run_eoc("ambient_subway", ctx)
-    local t = math.max(1, math.floor((function() local a, b = math.floor(3600), math.floor(7200); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)()))
+    local t = math.max(1, H.rand_int(3600, 7200))
     ccb.tasks.after(t, "eoc_glob:ambient_subway", {})
 end)
 ccb.runtime.handler("eoc_glob:ambient_lab_subway", function(_)
@@ -1444,7 +1440,7 @@ ccb.runtime.handler("eoc_glob:ambient_lab_subway", function(_)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(services.characters.avatar(), nil, {})
     H.run_eoc("ambient_lab_subway", ctx)
-    local t = math.max(1, math.floor((function() local a, b = math.floor(3600), math.floor(7200); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)()))
+    local t = math.max(1, H.rand_int(3600, 7200))
     ccb.tasks.after(t, "eoc_glob:ambient_lab_subway", {})
 end)
 ccb.runtime.handler("eoc_glob:ambient_sewer", function(_)
@@ -1453,7 +1449,7 @@ ccb.runtime.handler("eoc_glob:ambient_sewer", function(_)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(services.characters.avatar(), nil, {})
     H.run_eoc("ambient_sewer", ctx)
-    local t = math.max(1, math.floor((function() local a, b = math.floor(3600), math.floor(7200); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)()))
+    local t = math.max(1, H.rand_int(3600, 7200))
     ccb.tasks.after(t, "eoc_glob:ambient_sewer", {})
 end)
 ccb.runtime.handler("eoc_glob:robofac_surveillance", function(_)
@@ -1462,7 +1458,7 @@ ccb.runtime.handler("eoc_glob:robofac_surveillance", function(_)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(services.characters.avatar(), nil, {})
     H.run_eoc("robofac_surveillance", ctx)
-    local t = math.max(1, math.floor((function() local a, b = math.floor(86400), math.floor(604800); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)()))
+    local t = math.max(1, H.rand_int(86400, 604800))
     ccb.tasks.after(t, "eoc_glob:robofac_surveillance", {})
 end)
 ccb.runtime.handler("eoc_glob:sunrise_morale_buff", function(_)
@@ -1488,9 +1484,9 @@ ccb.runtime.handler("eoc_glob:MAKAYLA_MUTATOR_portal_storm", function(_)
     local dr = services.variables.get_global(dk)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(services.characters.avatar(), nil, {})
-    if ((not (((services.weather.current().weather and services.weather.current().weather.value) == "portal_storm")))) then services.variables.set_global(dk, 1); return end
+    if not ((services.weather.current().weather and services.weather.current().weather.value) == "portal_storm") then services.variables.set_global(dk, 1); return end
     H.run_eoc("MAKAYLA_MUTATOR_portal_storm", ctx)
-    local t = math.max(1, math.floor(900))
+    local t = math.max(1, 900)
     ccb.tasks.after(t, "eoc_glob:MAKAYLA_MUTATOR_portal_storm", {})
 end)
 ccb.runtime.handler("eoc_glob:EOC_SCARLET_STORM", function(_)
@@ -1498,9 +1494,9 @@ ccb.runtime.handler("eoc_glob:EOC_SCARLET_STORM", function(_)
     local dr = services.variables.get_global(dk)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(services.characters.avatar(), nil, {})
-    if ((H.global_var_num("scarlet_storm_died") == 1)) then services.variables.set_global(dk, 1); return end
+    if H.global_var_num("scarlet_storm_died") == 1 then services.variables.set_global(dk, 1); return end
     H.run_eoc("EOC_SCARLET_STORM", ctx)
-    local t = math.max(1, math.floor(28800))
+    local t = math.max(1, 28800)
     ccb.tasks.after(t, "eoc_glob:EOC_SCARLET_STORM", {})
 end)
 ccb.runtime.handler("eoc_glob:scarlet_gust_1", function(_)
@@ -1508,9 +1504,9 @@ ccb.runtime.handler("eoc_glob:scarlet_gust_1", function(_)
     local dr = services.variables.get_global(dk)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(services.characters.avatar(), nil, {})
-    if ((not ((((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_1") or ((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_2") or ((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_3") or ((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_4"))))) then services.variables.set_global(dk, 1); return end
+    if not (((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_1") or ((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_2") or ((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_3") or ((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_4")) then services.variables.set_global(dk, 1); return end
     H.run_eoc("scarlet_gust_1", ctx)
-    local t = math.max(1, math.floor(6))
+    local t = math.max(1, 6)
     ccb.tasks.after(t, "eoc_glob:scarlet_gust_1", {})
 end)
 ccb.runtime.handler("eoc_glob:scarlet_gust_2", function(_)
@@ -1518,9 +1514,9 @@ ccb.runtime.handler("eoc_glob:scarlet_gust_2", function(_)
     local dr = services.variables.get_global(dk)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(services.characters.avatar(), nil, {})
-    if ((not ((((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_3") or ((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_4"))))) then services.variables.set_global(dk, 1); return end
+    if not (((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_3") or ((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_4")) then services.variables.set_global(dk, 1); return end
     H.run_eoc("scarlet_gust_2", ctx)
-    local t = math.max(1, math.floor(12))
+    local t = math.max(1, 12)
     ccb.tasks.after(t, "eoc_glob:scarlet_gust_2", {})
 end)
 ccb.runtime.handler("eoc_glob:scarlet_gust_3", function(_)
@@ -1528,9 +1524,9 @@ ccb.runtime.handler("eoc_glob:scarlet_gust_3", function(_)
     local dr = services.variables.get_global(dk)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(services.characters.avatar(), nil, {})
-    if ((not (((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_4")))) then services.variables.set_global(dk, 1); return end
+    if not ((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_4") then services.variables.set_global(dk, 1); return end
     H.run_eoc("scarlet_gust_3", ctx)
-    local t = math.max(1, math.floor(18))
+    local t = math.max(1, 18)
     ccb.tasks.after(t, "eoc_glob:scarlet_gust_3", {})
 end)
 ccb.runtime.handler("eoc_glob:scarlet_thunder", function(_)
@@ -1538,9 +1534,9 @@ ccb.runtime.handler("eoc_glob:scarlet_thunder", function(_)
     local dr = services.variables.get_global(dk)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(services.characters.avatar(), nil, {})
-    if ((not ((((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_3") or ((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_4") or ((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_5"))))) then services.variables.set_global(dk, 1); return end
+    if not (((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_3") or ((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_4") or ((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_5")) then services.variables.set_global(dk, 1); return end
     H.run_eoc("scarlet_thunder", ctx)
-    local t = math.max(1, math.floor(1))
+    local t = math.max(1, 1)
     ccb.tasks.after(t, "eoc_glob:scarlet_thunder", {})
 end)
 ccb.runtime.handler("eoc_glob:scarlet_lightning", function(_)
@@ -1548,9 +1544,9 @@ ccb.runtime.handler("eoc_glob:scarlet_lightning", function(_)
     local dr = services.variables.get_global(dk)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(services.characters.avatar(), nil, {})
-    if ((not ((((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_4") or ((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_5"))))) then services.variables.set_global(dk, 1); return end
+    if not (((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_4") or ((services.weather.current().weather and services.weather.current().weather.value) == "scarlet_storm_5")) then services.variables.set_global(dk, 1); return end
     H.run_eoc("scarlet_lightning", ctx)
-    local t = math.max(1, math.floor(1))
+    local t = math.max(1, 1)
     ccb.tasks.after(t, "eoc_glob:scarlet_lightning", {})
 end)
 ccb.runtime.handler("eoc_glob:EOC_SCARLET_STORM_WARNING", function(_)
@@ -1558,9 +1554,9 @@ ccb.runtime.handler("eoc_glob:EOC_SCARLET_STORM_WARNING", function(_)
     local dr = services.variables.get_global(dk)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(services.characters.avatar(), nil, {})
-    if (((H.global_var_num("scarlet_storm_died") == 1) or (H.global_var_num("player_saw_scarlet_storm") == 1))) then services.variables.set_global(dk, 1); return end
+    if (H.global_var_num("scarlet_storm_died") == 1) or (H.global_var_num("player_saw_scarlet_storm") == 1) then services.variables.set_global(dk, 1); return end
     H.run_eoc("EOC_SCARLET_STORM_WARNING", ctx)
-    local t = math.max(1, math.floor(60))
+    local t = math.max(1, 60)
     ccb.tasks.after(t, "eoc_glob:EOC_SCARLET_STORM_WARNING", {})
 end)
 ccb.runtime.handler("eoc_glob:EOC_DAILY_BALTHAZAR_POWER", function(_)
@@ -1569,7 +1565,7 @@ ccb.runtime.handler("eoc_glob:EOC_DAILY_BALTHAZAR_POWER", function(_)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(services.characters.avatar(), nil, {})
     H.run_eoc("EOC_DAILY_BALTHAZAR_POWER", ctx)
-    local t = math.max(1, math.floor(86400))
+    local t = math.max(1, 86400)
     ccb.tasks.after(t, "eoc_glob:EOC_DAILY_BALTHAZAR_POWER", {})
 end)
 ccb.runtime.handler("eoc_glob:EOC_BANDIT_ASSASSIN", function(_)
@@ -1578,7 +1574,7 @@ ccb.runtime.handler("eoc_glob:EOC_BANDIT_ASSASSIN", function(_)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(services.characters.avatar(), nil, {})
     H.run_eoc("EOC_BANDIT_ASSASSIN", ctx)
-    local t = math.max(1, math.floor((function() local a, b = math.floor(5184000), math.floor(8640000); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)()))
+    local t = math.max(1, H.rand_int(5184000, 8640000))
     ccb.tasks.after(t, "eoc_glob:EOC_BANDIT_ASSASSIN", {})
 end)
 ccb.runtime.handler("eoc_glob:EOC_BANDIT_ASSASSIN_2", function(_)
@@ -1587,7 +1583,7 @@ ccb.runtime.handler("eoc_glob:EOC_BANDIT_ASSASSIN_2", function(_)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(services.characters.avatar(), nil, {})
     H.run_eoc("EOC_BANDIT_ASSASSIN_2", ctx)
-    local t = math.max(1, math.floor((function() local a, b = math.floor(5184000), math.floor(8640000); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)()))
+    local t = math.max(1, H.rand_int(5184000, 8640000))
     ccb.tasks.after(t, "eoc_glob:EOC_BANDIT_ASSASSIN_2", {})
 end)
 ccb.runtime.handler("eoc_glob:EOC_BANDIT_ASSASSIN_3", function(_)
@@ -1596,7 +1592,7 @@ ccb.runtime.handler("eoc_glob:EOC_BANDIT_ASSASSIN_3", function(_)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(services.characters.avatar(), nil, {})
     H.run_eoc("EOC_BANDIT_ASSASSIN_3", ctx)
-    local t = math.max(1, math.floor((function() local a, b = math.floor(5184000), math.floor(8640000); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)()))
+    local t = math.max(1, H.rand_int(5184000, 8640000))
     ccb.tasks.after(t, "eoc_glob:EOC_BANDIT_ASSASSIN_3", {})
 end)
 ccb.runtime.handler("eoc_glob:EOC_OLD_GUARD_ASSASSIN", function(_)
@@ -1605,7 +1601,7 @@ ccb.runtime.handler("eoc_glob:EOC_OLD_GUARD_ASSASSIN", function(_)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(services.characters.avatar(), nil, {})
     H.run_eoc("EOC_OLD_GUARD_ASSASSIN", ctx)
-    local t = math.max(1, math.floor((function() local a, b = math.floor(5184000), math.floor(8640000); if a > b then a, b = b, a end; return services.random.native_int(a, b) end)()))
+    local t = math.max(1, H.rand_int(5184000, 8640000))
     ccb.tasks.after(t, "eoc_glob:EOC_OLD_GUARD_ASSASSIN", {})
 end)
 ccb.runtime.handler("eoc_glob:EOC_REFUGEE_CENTER_NPC_MOVEMENT", function(_)
@@ -1613,9 +1609,9 @@ ccb.runtime.handler("eoc_glob:EOC_REFUGEE_CENTER_NPC_MOVEMENT", function(_)
     local dr = services.variables.get_global(dk)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(services.characters.avatar(), nil, {})
-    if ((not ((services.gameplay.environment.dimension() == "default")))) then services.variables.set_global(dk, 1); return end
+    if not (services.gameplay.environment.dimension() == "default") then services.variables.set_global(dk, 1); return end
     H.run_eoc("EOC_REFUGEE_CENTER_NPC_MOVEMENT", ctx)
-    local t = math.max(1, math.floor(3600))
+    local t = math.max(1, 3600)
     ccb.tasks.after(t, "eoc_glob:EOC_REFUGEE_CENTER_NPC_MOVEMENT", {})
 end)
 ccb.runtime.handler("eoc_glob:theresa_remove", function(_)
@@ -1623,9 +1619,9 @@ ccb.runtime.handler("eoc_glob:theresa_remove", function(_)
     local dr = services.variables.get_global(dk)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(services.characters.avatar(), nil, {})
-    if (((("yes") == (H.var_str("actor", H.u(ctx), ctx, "general_completed_theresa_gone", ""))))) then services.variables.set_global(dk, 1); return end
+    if "yes" == (H.var_str("actor", H.u(ctx), ctx, "general_completed_theresa_gone", "")) then services.variables.set_global(dk, 1); return end
     H.run_eoc("theresa_remove", ctx)
-    local t = math.max(1, math.floor(100))
+    local t = math.max(1, 100)
     ccb.tasks.after(t, "eoc_glob:theresa_remove", {})
 end)
 ccb.runtime.handler("eoc_glob:EOC_EXODII_FM_UPDATES_RECURRANCE", function(_)
@@ -1633,9 +1629,9 @@ ccb.runtime.handler("eoc_glob:EOC_EXODII_FM_UPDATES_RECURRANCE", function(_)
     local dr = services.variables.get_global(dk)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(services.characters.avatar(), nil, {})
-    if (((H.global_var_num("exodii_FM_negotiation_failed") == 1) or ((H.global_var_num("FM_exodii_caravan_placed") == 1) and (H.global_var_num("FM_exodii_butte_building_placed") == 1) and (H.global_var_num("FM_exodii_autodoc_placed") == 1)))) then services.variables.set_global(dk, 1); return end
+    if (H.global_var_num("exodii_FM_negotiation_failed") == 1) or ((H.global_var_num("FM_exodii_caravan_placed") == 1) and (H.global_var_num("FM_exodii_butte_building_placed") == 1) and (H.global_var_num("FM_exodii_autodoc_placed") == 1)) then services.variables.set_global(dk, 1); return end
     H.run_eoc("EOC_EXODII_FM_UPDATES_RECURRANCE", ctx)
-    local t = math.max(1, math.floor(86400))
+    local t = math.max(1, 86400)
     ccb.tasks.after(t, "eoc_glob:EOC_EXODII_FM_UPDATES_RECURRANCE", {})
 end)
 ccb.runtime.handler("eoc_glob:thunder", function(_)
@@ -1643,9 +1639,9 @@ ccb.runtime.handler("eoc_glob:thunder", function(_)
     local dr = services.variables.get_global(dk)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(services.characters.avatar(), nil, {})
-    if ((not ((((services.weather.current().weather and services.weather.current().weather.value) == "thunder") or ((services.weather.current().weather and services.weather.current().weather.value) == "lightning"))))) then services.variables.set_global(dk, 1); return end
+    if not (((services.weather.current().weather and services.weather.current().weather.value) == "thunder") or ((services.weather.current().weather and services.weather.current().weather.value) == "lightning")) then services.variables.set_global(dk, 1); return end
     H.run_eoc("thunder", ctx)
-    local t = math.max(1, math.floor(1))
+    local t = math.max(1, 1)
     ccb.tasks.after(t, "eoc_glob:thunder", {})
 end)
 ccb.runtime.handler("eoc_glob:lightning", function(_)
@@ -1653,9 +1649,9 @@ ccb.runtime.handler("eoc_glob:lightning", function(_)
     local dr = services.variables.get_global(dk)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(services.characters.avatar(), nil, {})
-    if ((not (((services.weather.current().weather and services.weather.current().weather.value) == "lightning")))) then services.variables.set_global(dk, 1); return end
+    if not ((services.weather.current().weather and services.weather.current().weather.value) == "lightning") then services.variables.set_global(dk, 1); return end
     H.run_eoc("lightning", ctx)
-    local t = math.max(1, math.floor(1))
+    local t = math.max(1, 1)
     ccb.tasks.after(t, "eoc_glob:lightning", {})
 end)
 ccb.runtime.handler("eoc_glob:snow", function(_)
@@ -1663,9 +1659,9 @@ ccb.runtime.handler("eoc_glob:snow", function(_)
     local dr = services.variables.get_global(dk)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(services.characters.avatar(), nil, {})
-    if ((not (((services.weather.current().weather and services.weather.current().weather.value) == "snowing")))) then services.variables.set_global(dk, 1); return end
+    if not ((services.weather.current().weather and services.weather.current().weather.value) == "snowing") then services.variables.set_global(dk, 1); return end
     H.run_eoc("snow", ctx)
-    local t = math.max(1, math.floor(6))
+    local t = math.max(1, 6)
     ccb.tasks.after(t, "eoc_glob:snow", {})
 end)
 ccb.runtime.handler("eoc_glob:snowstorm", function(_)
@@ -1673,9 +1669,9 @@ ccb.runtime.handler("eoc_glob:snowstorm", function(_)
     local dr = services.variables.get_global(dk)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(services.characters.avatar(), nil, {})
-    if ((not (((services.weather.current().weather and services.weather.current().weather.value) == "snowstorm")))) then services.variables.set_global(dk, 1); return end
+    if not ((services.weather.current().weather and services.weather.current().weather.value) == "snowstorm") then services.variables.set_global(dk, 1); return end
     H.run_eoc("snowstorm", ctx)
-    local t = math.max(1, math.floor(6))
+    local t = math.max(1, 6)
     ccb.tasks.after(t, "eoc_glob:snowstorm", {})
 end)
 ccb.runtime.handler("eoc_glob:EOC_RandEnc_Roadstop_camper_add", function(_)
@@ -1684,7 +1680,7 @@ ccb.runtime.handler("eoc_glob:EOC_RandEnc_Roadstop_camper_add", function(_)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(services.characters.avatar(), nil, {})
     H.run_eoc("EOC_RandEnc_Roadstop_camper_add", ctx)
-    local t = math.max(1, math.floor(1800))
+    local t = math.max(1, 1800)
     ccb.tasks.after(t, "eoc_glob:EOC_RandEnc_Roadstop_camper_add", {})
 end)
 ccb.runtime.handler("eoc_glob:EOC_RandEnc_Roadstop_add", function(_)
@@ -1693,7 +1689,7 @@ ccb.runtime.handler("eoc_glob:EOC_RandEnc_Roadstop_add", function(_)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(services.characters.avatar(), nil, {})
     H.run_eoc("EOC_RandEnc_Roadstop_add", ctx)
-    local t = math.max(1, math.floor(1800))
+    local t = math.max(1, 1800)
     ccb.tasks.after(t, "eoc_glob:EOC_RandEnc_Roadstop_add", {})
 end)
 ccb.runtime.handler("eoc_glob:EOC_RandEnc_Roadstop_refugee_add", function(_)
@@ -1702,7 +1698,7 @@ ccb.runtime.handler("eoc_glob:EOC_RandEnc_Roadstop_refugee_add", function(_)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(services.characters.avatar(), nil, {})
     H.run_eoc("EOC_RandEnc_Roadstop_refugee_add", ctx)
-    local t = math.max(1, math.floor(1800))
+    local t = math.max(1, 1800)
     ccb.tasks.after(t, "eoc_glob:EOC_RandEnc_Roadstop_refugee_add", {})
 end)
 ccb.runtime.handler("eoc_glob:EOC_RandEnc_RC_Shoppers_add", function(_)
@@ -1711,7 +1707,7 @@ ccb.runtime.handler("eoc_glob:EOC_RandEnc_RC_Shoppers_add", function(_)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(services.characters.avatar(), nil, {})
     H.run_eoc("EOC_RandEnc_RC_Shoppers_add", ctx)
-    local t = math.max(1, math.floor(3000))
+    local t = math.max(1, 3000)
     ccb.tasks.after(t, "eoc_glob:EOC_RandEnc_RC_Shoppers_add", {})
 end)
 ccb.runtime.handler("eoc_glob:EOC_RandEnc_RC_Shoppers_remove", function(_)
@@ -1720,7 +1716,7 @@ ccb.runtime.handler("eoc_glob:EOC_RandEnc_RC_Shoppers_remove", function(_)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(services.characters.avatar(), nil, {})
     H.run_eoc("EOC_RandEnc_RC_Shoppers_remove", ctx)
-    local t = math.max(1, math.floor(200))
+    local t = math.max(1, 200)
     ccb.tasks.after(t, "eoc_glob:EOC_RandEnc_RC_Shoppers_remove", {})
 end)
 ccb.runtime.handler("eoc_glob:EOC_RandEnc_RC_JohnBailey_add", function(_)
@@ -1729,7 +1725,7 @@ ccb.runtime.handler("eoc_glob:EOC_RandEnc_RC_JohnBailey_add", function(_)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(services.characters.avatar(), nil, {})
     H.run_eoc("EOC_RandEnc_RC_JohnBailey_add", ctx)
-    local t = math.max(1, math.floor(3200))
+    local t = math.max(1, 3200)
     ccb.tasks.after(t, "eoc_glob:EOC_RandEnc_RC_JohnBailey_add", {})
 end)
 ccb.runtime.handler("eoc_glob:EOC_RandEnc_RC_JohnBailey_remove", function(_)
@@ -1738,7 +1734,7 @@ ccb.runtime.handler("eoc_glob:EOC_RandEnc_RC_JohnBailey_remove", function(_)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(services.characters.avatar(), nil, {})
     H.run_eoc("EOC_RandEnc_RC_JohnBailey_remove", ctx)
-    local t = math.max(1, math.floor(200))
+    local t = math.max(1, 200)
     ccb.tasks.after(t, "eoc_glob:EOC_RandEnc_RC_JohnBailey_remove", {})
 end)
 ccb.runtime.handler("eoc_glob:EOC_ROBOFAC_HQ_UPDATE_RECURRENCE", function(_)
@@ -1747,7 +1743,7 @@ ccb.runtime.handler("eoc_glob:EOC_ROBOFAC_HQ_UPDATE_RECURRENCE", function(_)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(services.characters.avatar(), nil, {})
     H.run_eoc("EOC_ROBOFAC_HQ_UPDATE_RECURRENCE", ctx)
-    local t = math.max(1, math.floor(43200))
+    local t = math.max(1, 43200)
     ccb.tasks.after(t, "eoc_glob:EOC_ROBOFAC_HQ_UPDATE_RECURRENCE", {})
 end)
 ccb.runtime.handler("eoc_glob:EOC_reroll_bar_mercs", function(_)
@@ -1756,7 +1752,7 @@ ccb.runtime.handler("eoc_glob:EOC_reroll_bar_mercs", function(_)
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(services.characters.avatar(), nil, {})
     H.run_eoc("EOC_reroll_bar_mercs", ctx)
-    local t = math.max(1, math.floor(43200))
+    local t = math.max(1, 43200)
     ccb.tasks.after(t, "eoc_glob:EOC_reroll_bar_mercs", {})
 end)
 ccb.runtime.handler("eoc_glob:EOC_ROBOFAC_SCIENTIST_GARAGE_ADVANCE_EXODII_CBM_KNOWLEDGE", function(_)
@@ -1765,7 +1761,7 @@ ccb.runtime.handler("eoc_glob:EOC_ROBOFAC_SCIENTIST_GARAGE_ADVANCE_EXODII_CBM_KN
     if dr.ok and dr.value and dr.value.exists and dr.value.value == 1 then return end
     local ctx = H.ctx_new(services.characters.avatar(), nil, {})
     H.run_eoc("EOC_ROBOFAC_SCIENTIST_GARAGE_ADVANCE_EXODII_CBM_KNOWLEDGE", ctx)
-    local t = math.max(1, math.floor(172800))
+    local t = math.max(1, 172800)
     ccb.tasks.after(t, "eoc_glob:EOC_ROBOFAC_SCIENTIST_GARAGE_ADVANCE_EXODII_CBM_KNOWLEDGE", {})
 end)
 ccb.runtime.handler("eoc_glob:_init_all", function(_)

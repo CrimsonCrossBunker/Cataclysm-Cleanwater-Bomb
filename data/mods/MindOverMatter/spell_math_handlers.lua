@@ -145,7 +145,7 @@ local function jmath_scaling_factor(payload, _0)
 end
 
 local function jmath_weariness_power_scaling(payload)
-    return ((((((((creature_effect_intensity(payload.speaker, "weary_1") > (-1))) and (0.9) or (1)) * (((creature_effect_intensity(payload.speaker, "weary_2") > (-1))) and (0.75) or (1))) * (((creature_effect_intensity(payload.speaker, "weary_3") > (-1))) and (0.6) or (1))) * (((creature_effect_intensity(payload.speaker, "weary_4") > (-1))) and (0.45) or (1))) * (((creature_effect_intensity(payload.speaker, "weary_5") > (-1))) and (0.25) or (1))) * (((creature_effect_intensity(payload.speaker, "weary_6") > (-1))) and (0.25) or (1)))
+    return (((((((creature_effect_intensity(payload.speaker, "weary_1") > (-1)) and (0.9) or (1)) * ((creature_effect_intensity(payload.speaker, "weary_2") > (-1)) and (0.75) or (1))) * ((creature_effect_intensity(payload.speaker, "weary_3") > (-1)) and (0.6) or (1))) * ((creature_effect_intensity(payload.speaker, "weary_4") > (-1)) and (0.45) or (1))) * ((creature_effect_intensity(payload.speaker, "weary_5") > (-1)) and (0.25) or (1))) * ((creature_effect_intensity(payload.speaker, "weary_6") > (-1)) and (0.25) or (1)))
 end
 
 local function jmath_psionic_power_modifiers(payload)
@@ -169,7 +169,7 @@ ccb.runtime.handler("wave14a_mindovermatter_cond_1", function(payload)
 end)
 
 ccb.runtime.handler("wave14a_mindovermatter_stat_2", function(payload)
-    return (math.min((((char_spell_level(payload.speaker, "biokin_dash") * 0.5) + 3) * jmath_psionic_power_modifiers(payload)), 12) * (((creature_effect_intensity(payload.speaker, "effect_biokin_combat_dance") > (-1))) and ((1.25 + (char_spell_level(payload.speaker, "biokin_combat_dance") * 0.03))) or (1)))
+    return (math.min((((char_spell_level(payload.speaker, "biokin_dash") * 0.5) + 3) * jmath_psionic_power_modifiers(payload)), 12) * ((creature_effect_intensity(payload.speaker, "effect_biokin_combat_dance") > (-1)) and (1.25 + (char_spell_level(payload.speaker, "biokin_combat_dance") * 0.03)) or (1)))
 end)
 
 ccb.runtime.handler("wave14a_mindovermatter_cond_2", function(payload)
@@ -221,7 +221,7 @@ ccb.runtime.handler("wave14a_mindovermatter_stat_12", function(payload)
 end)
 
 ccb.runtime.handler("wave14a_mindovermatter_stat_13", function(payload)
-    return ((((1 + creature_effect_intensity(payload.speaker, "effect_teleport_warped_strikes")) > (-1))) and (2) or (0))
+    return (((1 + creature_effect_intensity(payload.speaker, "effect_teleport_warped_strikes")) > (-1)) and (2) or (0))
 end)
 
 ccb.runtime.handler("wave14a_mindovermatter_stat_14", function(payload)

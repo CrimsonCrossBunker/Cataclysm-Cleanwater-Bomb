@@ -27,7 +27,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("[Take the Exodii electronic storage device]"),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("dlg_a_dda_2382c546991c") },
+            actions = { actions.handler("dlg_act_comp_ls_sd_download_data") },
         },
     },
 }
@@ -39,7 +39,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("[Select \"annu\"]"),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_dda_aa509652e8e5") },
+            actions = { actions.handler("dlg_act_comp_ls_sd_entrance_controls2_ls_sd_teleport_to_labyrinth") },
         },
         {
             text = ccb.content.text("[Select \"adīni lā\"]"),

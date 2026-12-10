@@ -14,28 +14,28 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("[Select \"Labyrinth AB02123.3-4a\"]"),
             next_topic = "COMP_LS_Entrance_Controls2",
-            when = predicates.handler("dlg_p_dda_f1f6c2ddcc67"),
+            when = predicates.handler("dlg_cond_comp_ls_entrance_controls_labyrinth_access_points_3"),
         },
         {
             text = ccb.content.text("[Plug in your Exodii wrist computer and select \"Labyrinth AB02123.3-4a\"]"),
             next_topic = "COMP_LS_Entrance_Controls2",
-            when = predicates.handler("dlg_p_dda_e783bd9bfc06"),
+            when = predicates.handler("dlg_cond_comp_ls_entrance_controls_labyrinth_access_points_2"),
         },
         {
             text = ccb.content.text("[Select \"Labyrinth AB02123.3-4a - ERROR: 'wobble()' terminated.\"]"),
             next_topic = "COMP_LS_Entrance_Controls2_no_access",
-            when = predicates.handler("dlg_p_dda_fb8cfccc393d"),
+            when = predicates.handler("dlg_cond_comp_ls_entrance_controls_labyrinth_access_points_4"),
             actions = { actions.set_actor_value("speaker", "encountered_labyrinth_entry_error", "yes") },
         },
         {
             text = ccb.content.text("[Plug in your Exodii wrist computer and select \"Labyrinth AB02123.3-4a\"]"),
             next_topic = "COMP_LS_Entrance_Controls2_no_charges",
-            when = predicates.handler("dlg_p_dda_7ea5db69a1b4"),
+            when = predicates.handler("dlg_cond_comp_ls_entrance_controls_labyrinth_access_points"),
         },
         {
             text = ccb.content.text("[Select \"Labyrinth AB02123.3-4a - ERROR: CYCLE\"]"),
             next_topic = "COMP_LS_Entrance_Controls2_wait",
-            when = predicates.handler("dlg_p_dda_a0f94d6967b0"),
+            when = predicates.handler("dlg_cond_comp_ls_entrance_controls_comp_ls_entrance_controls2_wait"),
         },
         {
             text = ccb.content.text("[Step away]"),
@@ -75,7 +75,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("[Select \"Aye\"]"),
             next_topic = "TALK_DONE",
-            actions = { actions.finish_mission("MISSION_EXODII_LABYRINTHS_INTRO", { success = true }), actions.handler("w16b_a_dda_183f08bf4e45") },
+            actions = { actions.finish_mission("MISSION_EXODII_LABYRINTHS_INTRO", { success = true }), actions.handler("dlg_act_comp_ls_entrance_controls2_labyrinth_access_points_ls_teleport") },
         },
         {
             text = ccb.content.text("[Select \"Nay\"]"),

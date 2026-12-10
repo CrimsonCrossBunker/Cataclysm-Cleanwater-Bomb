@@ -57,7 +57,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Recall the time you were tricked into fighting against distorted versions of yourself while lost in a place beyond time."),
             next_topic = "BEM_CHATTING_VETERANS_TELL_STORY_IMPRESSIVE",
-            when = predicates.handler("dlg_p_dda_5957e2c14a79"),
+            when = predicates.handler("dlg_cond_bem_chatting_veterans_tell_story_visited_a_portal_dungeon"),
         },
         {
             text = ccb.content.text("Tell about your slaying of an insectile horror after getting trapped within its lair."),
@@ -82,12 +82,12 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Recall that time when you used a tactical nuclear weapon."),
             next_topic = "BEM_CHATTING_VETERANS_TELL_STORY_IMPRESSIVE",
-            when = predicates.handler("dlg_p_dda_ad5089f7518c"),
+            when = predicates.handler("dlg_cond_bem_chatting_veterans_tell_story_bem_chatting_veterans_tell_3"),
         },
         {
             text = ccb.content.text("Try to gross each other out with tales of mutant butchery."),
             next_topic = "BEM_CHATTING_VETERANS_TELL_STORY_BUTCHERY",
-            when = predicates.handler("dlg_p_dda_5e3595b3966d"),
+            when = predicates.handler("dlg_cond_bem_chatting_veterans_tell_story_bem_chatting_veterans_tell"),
         },
         {
             text = ccb.content.text("Speak about the alien construct you found while lost in an endless sea of black glass."),
@@ -117,7 +117,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Tell them a story about the dimension of glowing strings…"),
             next_topic = "BEM_CHATTING_VETERANS_TELL_STORY_STRING_DIMENSION",
-            when = predicates.handler("dlg_p_dda_722a72f0080f"),
+            when = predicates.handler("dlg_cond_bem_chatting_veterans_tell_story_bem_chatting_veterans_tell_2"),
         },
         {
             text = ccb.content.text("Recall the ruins in the woods, and the small, dish-faced creatures dancing behind the fence."),
@@ -157,7 +157,7 @@ ccb.content.define_dialogue_topic {
         },
         {
             text = ccb.content.text("Tell them about the inverted ziggurat, the strange device underground, and the hypercube it housed.  They have to believe it was the only way home!"),
-            when = predicates.handler("dlg_p_dda_25c93988a340"),
+            when = predicates.handler("dlg_cond_bem_chatting_veterans_tell_story_string_dimension"),
             trial = { kind = "persuade", difficulty = 25 },
             success = { next_topic = "BEM_CHATTING_VETERANS_TELL_STORY_IMPRESSIVE" },
             failure = { next_topic = "BEM_CHATTING_VETERANS_TELL_STORY_BAD" },
@@ -191,13 +191,13 @@ ccb.content.define_dialogue_topic {
     id = "BEM_CHATTING_VETERANS_DRINKING",
     line = ccb.content.text("You share increasingly embellished stories about your exploits as you dare each other into downing series of eye-watering drinks."),
     on_enter = {
-        { actions = { actions.add_effect("speaker", "drunk", { turns = 22200 }), actions.handler("w16b_a_dda_437a457cc817"), actions.adjust_faction_trust(1) } },
+        { actions = { actions.add_effect("speaker", "drunk", { turns = 22200 }), actions.handler("dlg_act_bem_chatting_veterans_drinking_on_enter_timer_bem_bem_chatting"), actions.adjust_faction_trust(1) } },
     },
     replies = {
         {
             text = ccb.content.text("Bar… barshender!  We… we?"),
             next_topic = "TALK_DONE",
-            actions = { "end_conversation", actions.handler("w16b_a_dda_f6d831e35749") },
+            actions = { "end_conversation", actions.handler("dlg_act_bem_chatting_veterans_drinking_timer_bem_bem_chatting_veterans") },
         },
     },
 }

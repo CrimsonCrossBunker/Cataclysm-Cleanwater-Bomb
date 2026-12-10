@@ -53,14 +53,14 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("I'm here."),
             when = predicates.negate(predicates.any_equal({ "yes", { scope = "speaker", key = "dialogue_balthazar_u_discovered_balthazar_fac" } })),
-            trial = { kind = "condition", when = predicates.handler("dlg_p_dda_d928477b785d") },
+            trial = { kind = "condition", when = predicates.handler("dlg_cond_balthazar_intercom_trial_balthazar_power") },
             success = { next_topic = "TALK_BALTHAZAR_MEET_WEAK" },
             failure = { next_topic = "TALK_BALTHAZAR_MEET_STRONG" },
         },
         {
             text = ccb.content.text("Who is this?"),
             when = predicates.negate(predicates.any_equal({ "yes", { scope = "speaker", key = "dialogue_balthazar_u_discovered_balthazar_fac" } })),
-            trial = { kind = "condition", when = predicates.handler("dlg_p_dda_d928477b785d") },
+            trial = { kind = "condition", when = predicates.handler("dlg_cond_balthazar_intercom_trial_balthazar_power") },
             success = { next_topic = "TALK_BALTHAZAR_MEET_WEAK" },
             failure = { next_topic = "TALK_BALTHAZAR_MEET_STRONG" },
         },
@@ -87,13 +87,13 @@ ccb.content.define_dialogue_topic {
         },
         {
             text = ccb.content.text("Tell me your story."),
-            trial = { kind = "condition", when = predicates.handler("dlg_p_dda_d928477b785d") },
+            trial = { kind = "condition", when = predicates.handler("dlg_cond_balthazar_intercom_trial_balthazar_power") },
             success = { next_topic = "TALK_BALTHAZAR_SELF_WEAK" },
             failure = { next_topic = "TALK_BALTHAZAR_SELF_STRONG" },
         },
         {
             text = ccb.content.text("Why don't these robots attack me?"),
-            trial = { kind = "condition", when = predicates.handler("dlg_p_dda_d928477b785d") },
+            trial = { kind = "condition", when = predicates.handler("dlg_cond_balthazar_intercom_trial_balthazar_power") },
             success = { next_topic = "TALK_BALTHAZAR_ROBOTS_WEAK" },
             failure = { next_topic = "TALK_BALTHAZAR_ROBOTS_STRONG" },
         },
@@ -116,19 +116,19 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Here you go."),
             next_topic = "TALK_BALTHAZAR_SOLAR_PANEL_REWARD_SMALL",
-            when = predicates.handler("dlg_p_dda_f72fc90979eb"),
+            when = predicates.handler("dlg_cond_balthazar_solar_panel_balthazar_solar_panel_reward_small"),
             switch = true,
         },
         {
             text = ccb.content.text("Here you go."),
             next_topic = "TALK_BALTHAZAR_SOLAR_PANEL_REWARD_MEDIUM",
-            when = predicates.handler("dlg_p_dda_d930ca90f1e9"),
+            when = predicates.handler("dlg_cond_balthazar_solar_panel_balthazar_solar_panel_reward_medium"),
             switch = true,
         },
         {
             text = ccb.content.text("Here you go."),
             next_topic = "TALK_BALTHAZAR_SOLAR_PANEL_REWARD_BIG",
-            when = predicates.handler("dlg_p_dda_e34b358e0efc"),
+            when = predicates.handler("dlg_cond_balthazar_solar_panel_balthazar_solar_panel_reward_big"),
             switch = true,
         },
         {
@@ -146,7 +146,7 @@ ccb.content.define_dialogue_topic {
     id = "TALK_BALTHAZAR_SOLAR_PANEL_REWARD_SMALL",
     line = ccb.content.text("Thank you so much, I'll send some bullets and a gun over."),
     on_enter = {
-        { actions = { actions.handler("dlg_a_dda_5aa3e3b65e71"), actions.finish_mission("MISSION_GET_SOLAR_PANELS_BALTHAZAR", { success = true }), actions.handler("dlg_a_dda_d6b240115975") } },
+        { actions = { actions.handler("dlg_act_balthazar_solar_panel_reward_small_on_enter"), actions.finish_mission("MISSION_GET_SOLAR_PANELS_BALTHAZAR", { success = true }), actions.handler("dlg_act_balthazar_solar_panel_reward_small_on_enter_2") } },
     },
     replies = {
         {
@@ -160,7 +160,7 @@ ccb.content.define_dialogue_topic {
     id = "TALK_BALTHAZAR_SOLAR_PANEL_REWARD_MEDIUM",
     line = ccb.content.text("Thank you so much, I'll give you all I have to give right now."),
     on_enter = {
-        { actions = { actions.handler("dlg_a_dda_2ac011cb8367"), actions.finish_mission("MISSION_GET_SOLAR_PANELS_BALTHAZAR", { success = true }), actions.handler("dlg_a_dda_fcbb73a97021") } },
+        { actions = { actions.handler("dlg_act_balthazar_solar_panel_reward_medium_on_enter"), actions.finish_mission("MISSION_GET_SOLAR_PANELS_BALTHAZAR", { success = true }), actions.handler("dlg_act_balthazar_solar_panel_reward_medium_on_enter_2") } },
     },
     replies = {
         {
@@ -174,7 +174,7 @@ ccb.content.define_dialogue_topic {
     id = "TALK_BALTHAZAR_SOLAR_PANEL_REWARD_BIG",
     line = ccb.content.text("Thank you so much.  As promised, all I can spare and a bot."),
     on_enter = {
-        { actions = { actions.handler("dlg_a_dda_c677088fadf6"), actions.finish_mission("MISSION_GET_SOLAR_PANELS_BALTHAZAR", { success = true }), actions.handler("dlg_a_dda_395bc59621fd") } },
+        { actions = { actions.handler("dlg_act_balthazar_solar_panel_reward_big_on_enter_2"), actions.finish_mission("MISSION_GET_SOLAR_PANELS_BALTHAZAR", { success = true }), actions.handler("dlg_act_balthazar_solar_panel_reward_big_on_enter") } },
     },
     replies = {
         {

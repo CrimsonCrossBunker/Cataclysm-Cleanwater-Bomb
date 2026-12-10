@@ -22,8 +22,8 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Try hacking the computer"),
             trial = { kind = "skill_check", difficulty = 5, skill = "computer" },
-            success = { next_topic = "OFFWORLD_ACQUISITIONS_ASSETS_COMPUTER_HACK_SUCCESS", actions = { actions.handler("dlg_a_xedra_evolved_24bc083f4a9b") } },
-            failure = { next_topic = "OFFWORLD_ACQUISITIONS_ASSETS_COMPUTER_HACK_FAILURE", actions = { actions.handler("dlg_a_xedra_evolved_b157d4282aea") } },
+            success = { next_topic = "OFFWORLD_ACQUISITIONS_ASSETS_COMPUTER_HACK_SUCCESS", actions = { actions.handler("dlg_act_offworld_acquisitions_assets_computer_id_success_offworld") } },
+            failure = { next_topic = "OFFWORLD_ACQUISITIONS_ASSETS_COMPUTER_HACK_FAILURE", actions = { actions.handler("dlg_act_offworld_acquisitions_assets_computer_id_failure_offworld") } },
         },
         {
             text = ccb.content.text("Maybe later."),
@@ -39,7 +39,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Unlock assets storage doors."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("dlg_a_xedra_evolved_8bc82cf501b4") },
+            actions = { actions.handler("dlg_act_offworld_acquisitions") },
         },
     },
 }
@@ -51,7 +51,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Hmm."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("dlg_a_xedra_evolved_24a3c6481a26") },
+            actions = { actions.handler("dlg_act_offworld_acquisitions_assets_computer_hack_failure") },
         },
     },
 }
@@ -76,8 +76,8 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Try hacking the computer"),
             trial = { kind = "skill_check", difficulty = 6, skill = "computer" },
-            success = { next_topic = "OFFWORLD_ACQUISITIONS_RAW_MATERIALS_COMPUTER_HACK_SUCCESS", actions = { actions.handler("dlg_a_xedra_evolved_1d46c01e34bb") } },
-            failure = { next_topic = "OFFWORLD_ACQUISITIONS_RAW_MATERIALS_COMPUTER_HACK_FAILURE", actions = { actions.handler("dlg_a_xedra_evolved_e63bbbe08795") } },
+            success = { next_topic = "OFFWORLD_ACQUISITIONS_RAW_MATERIALS_COMPUTER_HACK_SUCCESS", actions = { actions.handler("dlg_act_offworld_acquisitions_raw_materials_computer_id_success") } },
+            failure = { next_topic = "OFFWORLD_ACQUISITIONS_RAW_MATERIALS_COMPUTER_HACK_FAILURE", actions = { actions.handler("dlg_act_offworld_acquisitions_raw_materials_computer_id_failure") } },
         },
         {
             text = ccb.content.text("Maybe later."),
@@ -93,7 +93,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Unlock raw materials storage doors."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("dlg_a_xedra_evolved_8bc82cf501b4") },
+            actions = { actions.handler("dlg_act_offworld_acquisitions") },
         },
     },
 }
@@ -105,7 +105,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Uh oh."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("dlg_a_xedra_evolved_5ada8748883b") },
+            actions = { actions.handler("dlg_act_offworld_acquisitions_raw_materials_computer_hack_failure") },
         },
     },
 }

@@ -43,11 +43,11 @@ end)
 ccb.runtime.handler("context_enchantment_active_inline_ench_effect_paraclesian_dodge_bonus_1_1", function(ctx)
     return ((not (ctx.character_inputs.environment.outside) and
         ctx.character_inputs.traits["SYLPH"]) or
-        (not ((ctx.character_inputs.environment.terrain_flags["SHRUB"] or
+        (not (ctx.character_inputs.environment.terrain_flags["SHRUB"] or
         ctx.character_inputs.environment.terrain_flags["DIGGABLE"] or
         ctx.character_inputs.environment.terrain_flags["YOUNG"] or
         ctx.character_inputs.environment.terrain == "t_barkfloor" or
-        ctx.character_inputs.environment.terrain == "t_barkfloor_noroof")) and
+        ctx.character_inputs.environment.terrain == "t_barkfloor_noroof") and
         ctx.character_inputs.traits["ARVORE"]))
 end)
 
@@ -99,11 +99,11 @@ end)
 ccb.runtime.handler("context_enchantment_active_inline_ench_effect_paraclesian_dodge_bonus_2_1", function(ctx)
     return ((not (ctx.character_inputs.environment.outside) and
         ctx.character_inputs.traits["SYLPH"]) or
-        (not ((ctx.character_inputs.environment.terrain_flags["SHRUB"] or
+        (not (ctx.character_inputs.environment.terrain_flags["SHRUB"] or
         ctx.character_inputs.environment.terrain_flags["DIGGABLE"] or
         ctx.character_inputs.environment.terrain_flags["YOUNG"] or
         ctx.character_inputs.environment.terrain == "t_barkfloor" or
-        ctx.character_inputs.environment.terrain == "t_barkfloor_noroof")) and
+        ctx.character_inputs.environment.terrain == "t_barkfloor_noroof") and
         ctx.character_inputs.traits["ARVORE"]))
 end)
 
@@ -155,11 +155,11 @@ end)
 ccb.runtime.handler("context_enchantment_active_inline_ench_effect_paraclesian_dodge_bonus_3_1", function(ctx)
     return ((not (ctx.character_inputs.environment.outside) and
         ctx.character_inputs.traits["SYLPH"]) or
-        (not ((ctx.character_inputs.environment.terrain_flags["SHRUB"] or
+        (not (ctx.character_inputs.environment.terrain_flags["SHRUB"] or
         ctx.character_inputs.environment.terrain_flags["DIGGABLE"] or
         ctx.character_inputs.environment.terrain_flags["YOUNG"] or
         ctx.character_inputs.environment.terrain == "t_barkfloor" or
-        ctx.character_inputs.environment.terrain == "t_barkfloor_noroof")) and
+        ctx.character_inputs.environment.terrain == "t_barkfloor_noroof") and
         ctx.character_inputs.traits["ARVORE"]))
 end)
 
@@ -387,8 +387,8 @@ content.add(content.Enchantment {
     :value("PERCEPTION", { add = -2 }))
 
 ccb.runtime.handler("context_enchantment_active_inline_ench_vampire2_0", function(ctx)
-    return ((skyisland_active and ((not (ctx.character_inputs.effects["vampire_blind_the_sun"]) and
-        not (ctx.character_inputs.traits["mut_skyisland_sunblock_real"])))) or (not skyisland_active and ((not (ctx.character_inputs.effects["vampire_blind_the_sun"])))))
+    return ((skyisland_active and (not (ctx.character_inputs.effects["vampire_blind_the_sun"]) and
+        not (ctx.character_inputs.traits["mut_skyisland_sunblock_real"]))) or (not skyisland_active and (not (ctx.character_inputs.effects["vampire_blind_the_sun"]))))
 end)
 
 content.add(content.Enchantment {
@@ -400,8 +400,8 @@ content.add(content.Enchantment {
     :effect("effect_vampire_albino", 1))
 
 ccb.runtime.handler("context_enchantment_active_inline_ench_vampire3_2", function(ctx)
-    return ((skyisland_active and ((not (ctx.character_inputs.effects["vampire_blind_the_sun"]) and
-        not (ctx.character_inputs.traits["mut_skyisland_sunblock_real"])))) or (not skyisland_active and ((not (ctx.character_inputs.effects["vampire_blind_the_sun"])))))
+    return ((skyisland_active and (not (ctx.character_inputs.effects["vampire_blind_the_sun"]) and
+        not (ctx.character_inputs.traits["mut_skyisland_sunblock_real"]))) or (not skyisland_active and (not (ctx.character_inputs.effects["vampire_blind_the_sun"]))))
 end)
 
 content.add(content.Enchantment {
@@ -413,8 +413,8 @@ content.add(content.Enchantment {
     :effect("effect_vampire_burn_under_sunlight", 1))
 
 ccb.runtime.handler("context_enchantment_active_inline_ench_vampire4_6", function(ctx)
-    return ((skyisland_active and ((not (ctx.character_inputs.effects["vampire_blind_the_sun"]) and
-        not (ctx.character_inputs.traits["mut_skyisland_sunblock_real"])))) or (not skyisland_active and ((not (ctx.character_inputs.effects["vampire_blind_the_sun"])))))
+    return ((skyisland_active and (not (ctx.character_inputs.effects["vampire_blind_the_sun"]) and
+        not (ctx.character_inputs.traits["mut_skyisland_sunblock_real"]))) or (not skyisland_active and (not (ctx.character_inputs.effects["vampire_blind_the_sun"]))))
 end)
 
 content.add(content.Enchantment {
@@ -426,8 +426,8 @@ content.add(content.Enchantment {
     :effect("effect_vampire_burn_to_death_in_sunlight", 1))
 
 ccb.runtime.handler("context_enchantment_active_inline_ench_blood_drinker_1", function(ctx)
-    return ((skyisland_active and ((not (ctx.character_inputs.effects["vampire_blind_the_sun"]) and
-        not (ctx.character_inputs.traits["mut_skyisland_sunblock_real"])))) or (not skyisland_active and ((not (ctx.character_inputs.effects["vampire_blind_the_sun"])))))
+    return ((skyisland_active and (not (ctx.character_inputs.effects["vampire_blind_the_sun"]) and
+        not (ctx.character_inputs.traits["mut_skyisland_sunblock_real"]))) or (not skyisland_active and (not (ctx.character_inputs.effects["vampire_blind_the_sun"]))))
 end)
 
 content.add(content.Enchantment {

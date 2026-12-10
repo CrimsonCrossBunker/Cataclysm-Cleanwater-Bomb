@@ -16,7 +16,7 @@ content.upsert_enchantment(content.Enchantment {
     :value("SLEEPINESS", { multiply = -0.2 }))
 
 ccb.runtime.handler("interaction_enchantment_active_inline_ench_perk_grace_under_pain_0", function(ctx)
-    return not ((ctx.character_inputs.effects["effect_biokin_overcome_pain"] or ctx.character_inputs.effects["effect_electrokin_reduce_pain"] or ctx.character_inputs.effects["effect_telepathic_morale"]))
+    return not (ctx.character_inputs.effects["effect_biokin_overcome_pain"] or ctx.character_inputs.effects["effect_electrokin_reduce_pain"] or ctx.character_inputs.effects["effect_telepathic_morale"])
 end)
 
 content.upsert_enchantment(content.Enchantment {

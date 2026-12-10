@@ -3,7 +3,7 @@ local services = ccb.services
 local E = require("eoc_runtime")
 local H = E.H
 
-ccb.runtime.handler("w16b_prof_xedrawood_0f95a35396fd", function(payload)
+ccb.runtime.handler("prof_profession_pattern_tattoo_mountain", function(payload)
     local ctx = E.H.ctx_new(payload and payload.character or nil, nil, {})
     E.H.run_eoc("EOC_PROFESSION_PATTERN_TATTOO_MOUNTAIN", ctx)
 end)
@@ -51,7 +51,7 @@ ccb.content.add(ccb.content.Profession {
     spells = {
         { id = "pattern_tattoo_mountain_meditation", level = 1 },
     },
-    on_start = "w16b_prof_xedrawood_0f95a35396fd",
+    on_start = "prof_profession_pattern_tattoo_mountain",
     items_both = "prof_pattern_tattoo_mountain_prof_items_both",
     items_male = "prof_pattern_tattoo_mountain_prof_items_male",
     items_female = "prof_pattern_tattoo_mountain_prof_items_female",

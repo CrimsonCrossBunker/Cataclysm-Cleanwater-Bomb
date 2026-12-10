@@ -53,13 +53,13 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("[3 merch] I'll have a shave."),
             next_topic = "TALK_RANCH_BARBER_CUT",
             when = predicates.has_inventory("speaker", "FMCNote", 3),
-            actions = { actions.handler("w16b_a_dda_59c325f690c7") },
+            actions = { actions.handler("dlg_act_ranch_barber_ranch_barber_cut") },
         },
         {
             text = ccb.content.text("[6 merch] I'll get a haircut."),
             next_topic = "TALK_RANCH_BARBER_CUT",
             when = predicates.has_inventory("speaker", "FMCNote", 6),
-            actions = { actions.handler("w16b_a_dda_bf2f802de4c4") },
+            actions = { actions.handler("dlg_act_ranch_barber_ranch_barber_cut_2") },
         },
         {
             text = ccb.content.text("Maybe another time…"),

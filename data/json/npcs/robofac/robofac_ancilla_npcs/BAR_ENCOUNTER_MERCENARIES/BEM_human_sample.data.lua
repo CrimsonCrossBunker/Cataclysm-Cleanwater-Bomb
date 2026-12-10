@@ -90,7 +90,7 @@ ccb.content.define_dialogue_topic {
     id = "BEM_HUMAN_SAMPLE_FINISH",
     line = ccb.content.text("&<mypronoun> quickly removes the offending piece of meat from your hand and places two golden coins on the table, apparently unshaken by the prospect of meeting someone who casually visits bars while carrying cuts of human flesh.  \"Now if you please, I have a meal to get rid of.\" <mypronoun> says, between poorly masked bouts of nausea."),
     on_enter = {
-        { actions = { actions.transfer_items("human_sample"), actions.handler("dlg_a_dda_3cea5fb343d4") } },
+        { actions = { actions.transfer_items("human_sample"), actions.handler("dlg_act_bem_human_sample_finish_on_enter") } },
     },
     replies = {
         {
@@ -109,7 +109,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("[5 HGC] Its a deal."),
             next_topic = "TALK_DONE",
             when = predicates.has_inventory("speaker", "RobofacCoin", 5),
-            actions = { actions.transfer_items("RobofacCoin", 5), actions.handler("w16b_a_dda_44ca1332f016") },
+            actions = { actions.transfer_items("RobofacCoin", 5), actions.handler("dlg_act_bem_human_sample_buy_timer") },
         },
         {
             text = ccb.content.text("Sure, just let me find the cash."),

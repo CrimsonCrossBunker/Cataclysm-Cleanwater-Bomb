@@ -93,7 +93,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("I-"),
             next_topic = "TALK_DONE",
             when = predicates.has_trait("speaker", "FAE_ENMITY"),
-            actions = { actions.handler("dlg_a_xedra_evolved_39d3de69d719") },
+            actions = { actions.handler("dlg_act_boann_intro") },
         },
     },
 }
@@ -109,17 +109,17 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("How can I join your court?"),
             next_topic = "TALK_BOANN_JOIN",
-            when = predicates.handler("dlg_p_xedra_evolved_7ca7adc11f7e"),
+            when = predicates.handler("dlg_cond_boann_boann_quests_completed"),
         },
         {
             text = ccb.content.text("Is there anything I can do for you?"),
             next_topic = "TALK_QUEST_LIST",
-            when = predicates.handler("dlg_p_xedra_evolved_7ca7adc11f7e"),
+            when = predicates.handler("dlg_cond_boann_boann_quests_completed"),
         },
         {
             text = ccb.content.text("I've completed all your quests and am ready to join your court."),
             next_topic = "TALK_JOIN_COURT_SUCCESS",
-            when = predicates.handler("dlg_p_xedra_evolved_04093a51dc35"),
+            when = predicates.handler("dlg_cond_boann_1_boann_quests_completed"),
             actions = { actions.add_effect("speaker", "march_baron", { permanent = true }) },
         },
         {
@@ -176,55 +176,55 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("I'm back and I killed the Jabberwock.  [Give her the heart]"),
             next_topic = "TALK_BRING_BOANN_JABBERWOCK_HEART_COMPLETED",
             when = predicates.all({ predicates.has_mission("MISSION_BRING_BOANN_JABBERWOCK_HEART"), predicates.has_item("speaker", "jabberwock_heart") }),
-            actions = { actions.handler("dlg_a_xedra_evolved_ed11e2ea946f"), actions.purchase_pet("mon_melian_mantis_mount", { count = 1, name = ccb.content.text("Bladepetal") }), actions.handler("dlg_a_xedra_evolved_cf12c508fcee"), actions.set_actor_value("speaker", "completed_boann_bring_jabberwock_heart", "yes"), actions.finish_mission("MISSION_BRING_BOANN_JABBERWOCK_HEART", { success = true }) },
+            actions = { actions.handler("dlg_act_boann_1_bring_boann_jabberwock_heart_completed"), actions.purchase_pet("mon_melian_mantis_mount", { count = 1, name = ccb.content.text("Bladepetal") }), actions.handler("dlg_act_boann_1_boann_quests_completed_7"), actions.set_actor_value("speaker", "completed_boann_bring_jabberwock_heart", "yes"), actions.finish_mission("MISSION_BRING_BOANN_JABBERWOCK_HEART", { success = true }) },
         },
         {
             text = ccb.content.text("I'm back and I killed the March Lords."),
             next_topic = "TALK_KILL_TWO_MARCH_LORDS_COMPLETED",
             when = predicates.any_equal({ "yes", { scope = "speaker", key = "killed_lords_for_boann" } }),
-            actions = { actions.replace_mutation("speaker", "CALL_DAFFODIL"), actions.handler("dlg_a_xedra_evolved_4ab7cfd6e16e"), actions.clear_actor_value("speaker", "killed_lords_for_boann"), actions.set_actor_value("speaker", "completed_boann_kill_two_lords", "yes") },
+            actions = { actions.replace_mutation("speaker", "CALL_DAFFODIL"), actions.handler("dlg_act_boann_1_boann_quests_completed"), actions.clear_actor_value("speaker", "killed_lords_for_boann"), actions.set_actor_value("speaker", "completed_boann_kill_two_lords", "yes") },
         },
         {
             text = ccb.content.text("I'm back and I killed that dog-like thing."),
             next_topic = "TALK_KILL_DOGTHING_COMPLETED",
             when = predicates.any_equal({ "yes", { scope = "speaker", key = "killed_dogthing_for_boann" } }),
-            actions = { actions.handler("dlg_a_xedra_evolved_d9b5051470de"), actions.clear_actor_value("speaker", "killed_dogthing_for_boann"), actions.set_actor_value("speaker", "completed_boann_kill_dogthing", "yes") },
+            actions = { actions.handler("dlg_act_boann_1_boann_quests_completed_8"), actions.clear_actor_value("speaker", "killed_dogthing_for_boann"), actions.set_actor_value("speaker", "completed_boann_kill_dogthing", "yes") },
         },
         {
             text = ccb.content.text("I'm back and I killed the Mi-Go guards."),
             next_topic = "TALK_KILL_FIVE_MI_GO_GUARDS_COMPLETED",
             when = predicates.any_equal({ "yes", { scope = "speaker", key = "killed_five_mi_go_guards_for_boann" } }),
-            actions = { actions.handler("dlg_a_xedra_evolved_574ffce3087f"), actions.clear_actor_value("speaker", "killed_five_mi_go_guards_for_boann"), actions.set_actor_value("speaker", "completed_boann_kill_five_mi_go_guards", "yes") },
+            actions = { actions.handler("dlg_act_boann_1_boann_quests_completed_2"), actions.clear_actor_value("speaker", "killed_five_mi_go_guards_for_boann"), actions.set_actor_value("speaker", "completed_boann_kill_five_mi_go_guards", "yes") },
         },
         {
             text = ccb.content.text("I'm back and I killed the armored centipede."),
             next_topic = "TALK_KILL_ARMORED_CENTIPEDE_COMPLETED",
             when = predicates.any_equal({ "yes", { scope = "speaker", key = "killed_armored_centipede_for_boann" } }),
-            actions = { actions.handler("dlg_a_xedra_evolved_f5eac8797fc4"), actions.clear_actor_value("speaker", "killed_armored_centipede_for_boann"), actions.set_actor_value("speaker", "completed_boann_kill_armored_centipede", "yes") },
+            actions = { actions.handler("dlg_act_boann_1_boann_quests_completed_9"), actions.clear_actor_value("speaker", "killed_armored_centipede_for_boann"), actions.set_actor_value("speaker", "completed_boann_kill_armored_centipede", "yes") },
         },
         {
             text = ccb.content.text("I'm back and I killed the automaton."),
             next_topic = "TALK_KILL_DREAMFORGED_AUTOMATON_COMPLETED",
             when = predicates.any_equal({ "yes", { scope = "speaker", key = "killed_automaton_for_boann" } }),
-            actions = { actions.handler("dlg_a_xedra_evolved_95172cc51252"), actions.clear_actor_value("speaker", "killed_automaton_for_boann"), actions.set_actor_value("speaker", "completed_boann_kill_dreamforged_automaton", "yes") },
+            actions = { actions.handler("dlg_act_boann_1_boann_quests_completed_5"), actions.clear_actor_value("speaker", "killed_automaton_for_boann"), actions.set_actor_value("speaker", "completed_boann_kill_dreamforged_automaton", "yes") },
         },
         {
             text = ccb.content.text("I'm back and I killed the triffid heart.  [Give her the heart chunk]"),
             next_topic = "TALK_GET_TRIFFID_HEART_COMPLETED",
             when = predicates.all({ predicates.has_mission("MISSION_GET_TRIFFID_HEART_FOR_BOANN"), predicates.has_item("speaker", "triffid_heart_chunk") }),
-            actions = { actions.handler("dlg_a_xedra_evolved_6d0172cf5651"), actions.set_actor_value("speaker", "completed_boann_bring_triffid_heart", "yes"), actions.finish_mission("MISSION_GET_TRIFFID_HEART_FOR_BOANN", { success = true }) },
+            actions = { actions.handler("dlg_act_boann_1_boann_quests_completed_3"), actions.set_actor_value("speaker", "completed_boann_bring_triffid_heart", "yes"), actions.finish_mission("MISSION_GET_TRIFFID_HEART_FOR_BOANN", { success = true }) },
         },
         {
             text = ccb.content.text("I'm back and I killed the titan stag beetle."),
             next_topic = "TALK_KILL_TITAN_BEETLE_COMPLETED",
             when = predicates.any_equal({ "yes", { scope = "speaker", key = "killed_titan_beetle_for_boann" } }),
-            actions = { actions.handler("dlg_a_xedra_evolved_6d66d884babf"), actions.clear_actor_value("speaker", "killed_titan_beetle_for_boann"), actions.set_actor_value("speaker", "completed_boann_kill_titan_beetle", "yes") },
+            actions = { actions.handler("dlg_act_boann_1_boann_quests_completed_4"), actions.clear_actor_value("speaker", "killed_titan_beetle_for_boann"), actions.set_actor_value("speaker", "completed_boann_kill_titan_beetle", "yes") },
         },
         {
             text = ccb.content.text("I'm back and I killed the star-crowned hound."),
             next_topic = "TALK_KILL_STAR_CROWN_HOUND_COMPLETED",
             when = predicates.any_equal({ "yes", { scope = "speaker", key = "killed_star_crown_hound_for_boann" } }),
-            actions = { actions.handler("dlg_a_xedra_evolved_c9a3c948bbd8"), actions.clear_actor_value("speaker", "killed_star_crown_hound_for_boann"), actions.set_actor_value("speaker", "completed_boann_kill_star_crown_hound", "yes") },
+            actions = { actions.handler("dlg_act_boann_1_boann_quests_completed_6"), actions.clear_actor_value("speaker", "killed_star_crown_hound_for_boann"), actions.set_actor_value("speaker", "completed_boann_kill_star_crown_hound", "yes") },
         },
         {
             text = ccb.content.text("I'd better get going."),
@@ -244,7 +244,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("How can I join your court?"),
             next_topic = "TALK_BOANN_JOIN",
-            when = predicates.handler("dlg_p_xedra_evolved_7ca7adc11f7e"),
+            when = predicates.handler("dlg_cond_boann_boann_quests_completed"),
         },
         {
             text = ccb.content.text("Well those of us who aren't faeries have other places to be now."),
@@ -264,7 +264,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("How can I join your court?  I want to leave here when you do!"),
             next_topic = "TALK_BOANN_JOIN",
-            when = predicates.handler("dlg_p_xedra_evolved_7ca7adc11f7e"),
+            when = predicates.handler("dlg_cond_boann_boann_quests_completed"),
         },
         {
             text = ccb.content.text("I'm going to head on now."),
@@ -280,7 +280,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Please take me away with you."),
             next_topic = "TALK_BOANN_JOIN",
-            when = predicates.handler("dlg_p_xedra_evolved_7ca7adc11f7e"),
+            when = predicates.handler("dlg_cond_boann_boann_quests_completed"),
         },
         {
             text = ccb.content.text("I haven't decided if I believe you or not but I'll see you around."),
@@ -296,7 +296,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Do you have a quest for me now?"),
             next_topic = "TALK_QUEST_LIST",
-            when = predicates.handler("dlg_p_xedra_evolved_7ca7adc11f7e"),
+            when = predicates.handler("dlg_cond_boann_boann_quests_completed"),
         },
         {
             text = ccb.content.text("I'm going to head on now."),
@@ -308,13 +308,13 @@ ccb.content.define_dialogue_topic {
 ccb.content.define_dialogue_topic {
     id = "TALK_QUEST_LIST",
     line = {
-        when = predicates.handler("dlg_p_xedra_evolved_4df51e8438f5"),
+        when = predicates.handler("dlg_cond_quest_list_line_boann_quests_accepted"),
         yes = ccb.content.text("I have no further quests for you.  Once you've completed them all, you'll become part of my court and be allowed to move offworld when you will wish so."),
         no = {
-            when = predicates.handler("dlg_p_xedra_evolved_1e8a51a49649"),
+            when = predicates.handler("dlg_cond_quest_list_no_boann_quests_completed"),
             yes = ccb.content.text("(Boann hands you a list) Here is a list of the quests to complete to become part of my court.  They are quite perilous, but their rewards are worth it."),
             no = {
-                when = predicates.handler("dlg_p_xedra_evolved_fa6979ea7ba7"),
+                when = predicates.handler("dlg_cond_quest_list_no_boann_quests_accepted"),
                 yes = ccb.content.text("I have no new quests for now.  Once you've completed them, you'll become one of my knights and able to accomplish the quests that will make you a member of my court."),
                 no = ccb.content.text("(Boann hands you a list) Here is a list of the quests to complete to become one of my knights.  Take your time, they can be accomplished at your prerogative."),
             },
@@ -359,17 +359,17 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("[Bring me back a chunk of a triffid heart]"),
             next_topic = "TALK_GET_TRIFFID_HEART_OFFER",
-            when = predicates.handler("dlg_p_xedra_evolved_dfe207bd8294"),
+            when = predicates.handler("dlg_cond_quest_list_get_triffid_heart_for_boann_boann_quests_completed"),
         },
         {
             text = ccb.content.text("[Kill a titan stag beetle]"),
             next_topic = "TALK_KILL_TITAN_BEETLE_OFFER",
-            when = predicates.handler("dlg_p_xedra_evolved_b71db82a456b"),
+            when = predicates.handler("dlg_cond_quest_list_kill_titan_beetle_for_boann_boann_quests_completed"),
         },
         {
             text = ccb.content.text("[Kill a star-crowned hound]"),
             next_topic = "TALK_KILL_STAR_CROWN_HOUND_OFFER",
-            when = predicates.handler("dlg_p_xedra_evolved_637cfb78c98b"),
+            when = predicates.handler("dlg_cond_quest_list_kill_star_crown_hound_for_boann_boann_quests"),
         },
         {
             text = ccb.content.text("I'm going to head on now."),
@@ -403,7 +403,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("I'll do it.  Where's the Jabberwock?"),
             next_topic = "TALK_BRING_BOANN_JABBERWOCK_HEART_ACCEPTED",
             when = predicates.negate(predicates.has_mission("MISSION_BRING_BOANN_JABBERWOCK_HEART")),
-            actions = { actions.assign_mission("MISSION_BRING_BOANN_JABBERWOCK_HEART"), actions.handler("dlg_a_xedra_evolved_cc650a073f83") },
+            actions = { actions.assign_mission("MISSION_BRING_BOANN_JABBERWOCK_HEART"), actions.handler("dlg_act_shared_boann_quests_accepted") },
         },
         {
             text = ccb.content.text("Do you have any advice?"),
@@ -424,7 +424,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("I'll do it.  Where's the Jabberwock?"),
             next_topic = "TALK_BRING_BOANN_JABBERWOCK_HEART_ACCEPTED",
             when = predicates.negate(predicates.has_mission("MISSION_BRING_BOANN_JABBERWOCK_HEART")),
-            actions = { actions.assign_mission("MISSION_BRING_BOANN_JABBERWOCK_HEART"), actions.handler("dlg_a_xedra_evolved_cc650a073f83") },
+            actions = { actions.assign_mission("MISSION_BRING_BOANN_JABBERWOCK_HEART"), actions.handler("dlg_act_shared_boann_quests_accepted") },
         },
         {
             text = ccb.content.text("Can I see the other quests first?"),
@@ -467,7 +467,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("I'll do it."),
             next_topic = "TALK_KILL_TWO_MARCH_LORDS_ACCEPTED",
             when = predicates.negate(predicates.has_mission("MISSION_KILL_TWO_MARCH_LORDS_FOR_BOANN")),
-            actions = { actions.assign_mission("MISSION_KILL_TWO_MARCH_LORDS_FOR_BOANN"), actions.handler("dlg_a_xedra_evolved_cc650a073f83") },
+            actions = { actions.assign_mission("MISSION_KILL_TWO_MARCH_LORDS_FOR_BOANN"), actions.handler("dlg_act_shared_boann_quests_accepted") },
         },
         {
             text = ccb.content.text("Do you have any advice?"),
@@ -488,7 +488,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("I'll do it."),
             next_topic = "TALK_KILL_TWO_MARCH_LORDS_ACCEPTED",
             when = predicates.negate(predicates.has_mission("MISSION_KILL_TWO_MARCH_LORDS_FOR_BOANN")),
-            actions = { actions.assign_mission("MISSION_KILL_TWO_MARCH_LORDS_FOR_BOANN"), actions.handler("dlg_a_xedra_evolved_cc650a073f83") },
+            actions = { actions.assign_mission("MISSION_KILL_TWO_MARCH_LORDS_FOR_BOANN"), actions.handler("dlg_act_shared_boann_quests_accepted") },
         },
         {
             text = ccb.content.text("Can I see the other quests first?"),
@@ -531,7 +531,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("I'll do it.  Where's the dog?"),
             next_topic = "TALK_KILL_DOGTHING_ACCEPTED",
             when = predicates.negate(predicates.has_mission("MISSION_KILL_DOGTHING_FOR_BOANN")),
-            actions = { actions.assign_mission("MISSION_KILL_DOGTHING_FOR_BOANN"), actions.handler("dlg_a_xedra_evolved_cc650a073f83") },
+            actions = { actions.assign_mission("MISSION_KILL_DOGTHING_FOR_BOANN"), actions.handler("dlg_act_shared_boann_quests_accepted") },
         },
         {
             text = ccb.content.text("Do you have any advice?"),
@@ -552,7 +552,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("I'll do it.  Where's the dog?"),
             next_topic = "TALK_KILL_DOGTHING_ACCEPTED",
             when = predicates.negate(predicates.has_mission("MISSION_KILL_DOGTHING_FOR_BOANN")),
-            actions = { actions.assign_mission("MISSION_KILL_DOGTHING_FOR_BOANN"), actions.handler("dlg_a_xedra_evolved_cc650a073f83") },
+            actions = { actions.assign_mission("MISSION_KILL_DOGTHING_FOR_BOANN"), actions.handler("dlg_act_shared_boann_quests_accepted") },
         },
         {
             text = ccb.content.text("Can I see the other quests first?"),
@@ -595,7 +595,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("I'll do it.  Where's the guards?"),
             next_topic = "TALK_KILL_FIVE_MI_GO_GUARDS_ACCEPTED",
             when = predicates.negate(predicates.has_mission("MISSION_KILL_FIVE_MI_GO_GUARDS_FOR_BOANN")),
-            actions = { actions.assign_mission("MISSION_KILL_FIVE_MI_GO_GUARDS_FOR_BOANN"), actions.handler("dlg_a_xedra_evolved_cc650a073f83") },
+            actions = { actions.assign_mission("MISSION_KILL_FIVE_MI_GO_GUARDS_FOR_BOANN"), actions.handler("dlg_act_shared_boann_quests_accepted") },
         },
         {
             text = ccb.content.text("Do you have any advice?"),
@@ -616,7 +616,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("I'll do it. Where's the guards?"),
             next_topic = "TALK_KILL_FIVE_MI_GO_GUARDS_ACCEPTED",
             when = predicates.negate(predicates.has_mission("MISSION_KILL_FIVE_MI_GO_GUARDS_FOR_BOANN")),
-            actions = { actions.assign_mission("MISSION_KILL_FIVE_MI_GO_GUARDS_FOR_BOANN"), actions.handler("dlg_a_xedra_evolved_cc650a073f83") },
+            actions = { actions.assign_mission("MISSION_KILL_FIVE_MI_GO_GUARDS_FOR_BOANN"), actions.handler("dlg_act_shared_boann_quests_accepted") },
         },
         {
             text = ccb.content.text("Can I see the other quests first?"),
@@ -659,7 +659,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("I'll do it.  Where's the centipede?"),
             next_topic = "TALK_KILL_ARMORED_CENTIPEDE_ACCEPTED",
             when = predicates.negate(predicates.has_mission("MISSION_KILL_ARMORED_CENTIPEDE_FOR_BOANN")),
-            actions = { actions.assign_mission("MISSION_KILL_ARMORED_CENTIPEDE_FOR_BOANN"), actions.handler("dlg_a_xedra_evolved_cc650a073f83") },
+            actions = { actions.assign_mission("MISSION_KILL_ARMORED_CENTIPEDE_FOR_BOANN"), actions.handler("dlg_act_shared_boann_quests_accepted") },
         },
         {
             text = ccb.content.text("Do you have any advice?"),
@@ -680,7 +680,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("I'll do it.  Where's the centipede?"),
             next_topic = "TALK_KILL_ARMORED_CENTIPEDE_ACCEPTED",
             when = predicates.negate(predicates.has_mission("MISSION_KILL_ARMORED_CENTIPEDE_FOR_BOANN")),
-            actions = { actions.assign_mission("MISSION_KILL_ARMORED_CENTIPEDE_FOR_BOANN"), actions.handler("dlg_a_xedra_evolved_cc650a073f83") },
+            actions = { actions.assign_mission("MISSION_KILL_ARMORED_CENTIPEDE_FOR_BOANN"), actions.handler("dlg_act_shared_boann_quests_accepted") },
         },
         {
             text = ccb.content.text("Can I see the other quests first?"),
@@ -723,7 +723,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("I'll do it.  Where's the automaton?"),
             next_topic = "TALK_KILL_DREAMFORGED_AUTOMATON_ACCEPTED",
             when = predicates.negate(predicates.has_mission("MISSION_KILL_DREAMFORGED_AUTOMATON_FOR_BOANN")),
-            actions = { actions.assign_mission("MISSION_KILL_DREAMFORGED_AUTOMATON_FOR_BOANN"), actions.handler("dlg_a_xedra_evolved_cc650a073f83") },
+            actions = { actions.assign_mission("MISSION_KILL_DREAMFORGED_AUTOMATON_FOR_BOANN"), actions.handler("dlg_act_shared_boann_quests_accepted") },
         },
         {
             text = ccb.content.text("Do you have any advice?"),
@@ -744,7 +744,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("I'll do it.  Where's the automaton?"),
             next_topic = "TALK_KILL_DREAMFORGED_AUTOMATON_ACCEPTED",
             when = predicates.negate(predicates.has_mission("MISSION_KILL_DREAMFORGED_AUTOMATON_FOR_BOANN")),
-            actions = { actions.assign_mission("MISSION_KILL_DREAMFORGED_AUTOMATON_FOR_BOANN"), actions.handler("dlg_a_xedra_evolved_cc650a073f83") },
+            actions = { actions.assign_mission("MISSION_KILL_DREAMFORGED_AUTOMATON_FOR_BOANN"), actions.handler("dlg_act_shared_boann_quests_accepted") },
         },
         {
             text = ccb.content.text("Can I see the other quests first?"),
@@ -787,7 +787,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("I'll do it.  Where's the triffids?"),
             next_topic = "TALK_GET_TRIFFID_HEART_ACCEPTED",
             when = predicates.negate(predicates.has_mission("MISSION_GET_TRIFFID_HEART_FOR_BOANN")),
-            actions = { actions.assign_mission("MISSION_GET_TRIFFID_HEART_FOR_BOANN"), actions.handler("dlg_a_xedra_evolved_cc650a073f83") },
+            actions = { actions.assign_mission("MISSION_GET_TRIFFID_HEART_FOR_BOANN"), actions.handler("dlg_act_shared_boann_quests_accepted") },
         },
         {
             text = ccb.content.text("Do you have any advice?"),
@@ -808,7 +808,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("I'll do it.  Where's the triffids?"),
             next_topic = "TALK_GET_TRIFFID_HEART_ACCEPTED",
             when = predicates.negate(predicates.has_mission("MISSION_GET_TRIFFID_HEART_FOR_BOANN")),
-            actions = { actions.assign_mission("MISSION_GET_TRIFFID_HEART_FOR_BOANN"), actions.handler("dlg_a_xedra_evolved_cc650a073f83") },
+            actions = { actions.assign_mission("MISSION_GET_TRIFFID_HEART_FOR_BOANN"), actions.handler("dlg_act_shared_boann_quests_accepted") },
         },
         {
             text = ccb.content.text("Can I see the other quests first?"),
@@ -851,7 +851,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("I'll do it.  Where's the beetle?"),
             next_topic = "TALK_KILL_TITAN_BEETLE_ACCEPTED",
             when = predicates.negate(predicates.has_mission("MISSION_KILL_TITAN_BEETLE_FOR_BOANN")),
-            actions = { actions.assign_mission("MISSION_KILL_TITAN_BEETLE_FOR_BOANN"), actions.handler("dlg_a_xedra_evolved_cc650a073f83") },
+            actions = { actions.assign_mission("MISSION_KILL_TITAN_BEETLE_FOR_BOANN"), actions.handler("dlg_act_shared_boann_quests_accepted") },
         },
         {
             text = ccb.content.text("Do you have any advice?"),
@@ -872,7 +872,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("I'll do it.  Where's the beetle?"),
             next_topic = "TALK_KILL_TITAN_BEETLE_ACCEPTED",
             when = predicates.negate(predicates.has_mission("MISSION_KILL_TITAN_BEETLE_FOR_BOANN")),
-            actions = { actions.assign_mission("MISSION_KILL_TITAN_BEETLE_FOR_BOANN"), actions.handler("dlg_a_xedra_evolved_cc650a073f83") },
+            actions = { actions.assign_mission("MISSION_KILL_TITAN_BEETLE_FOR_BOANN"), actions.handler("dlg_act_shared_boann_quests_accepted") },
         },
         {
             text = ccb.content.text("Can I see the other quests first?"),
@@ -915,7 +915,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("I'll do it.  Where's the hound?"),
             next_topic = "TALK_KILL_STAR_CROWN_HOUND_ACCEPTED",
             when = predicates.negate(predicates.has_mission("MISSION_KILL_STAR_CROWN_HOUND_FOR_BOANN")),
-            actions = { actions.assign_mission("MISSION_KILL_STAR_CROWN_HOUND_FOR_BOANN"), actions.handler("dlg_a_xedra_evolved_cc650a073f83") },
+            actions = { actions.assign_mission("MISSION_KILL_STAR_CROWN_HOUND_FOR_BOANN"), actions.handler("dlg_act_shared_boann_quests_accepted") },
         },
         {
             text = ccb.content.text("Do you have any advice?"),
@@ -936,7 +936,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("I'll do it.  Where's the hound?"),
             next_topic = "TALK_KILL_STAR_CROWN_HOUND_ACCEPTED",
             when = predicates.negate(predicates.has_mission("MISSION_KILL_STAR_CROWN_HOUND_FOR_BOANN")),
-            actions = { actions.assign_mission("MISSION_KILL_STAR_CROWN_HOUND_FOR_BOANN"), actions.handler("dlg_a_xedra_evolved_cc650a073f83") },
+            actions = { actions.assign_mission("MISSION_KILL_STAR_CROWN_HOUND_FOR_BOANN"), actions.handler("dlg_act_shared_boann_quests_accepted") },
         },
         {
             text = ccb.content.text("Can I see the other quests first?"),
@@ -1001,7 +1001,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("I am sure.  Bring me and my followers out of here.  (This will end the game)"),
             next_topic = "TALK_LEAVE_THIS_WORLD",
-            when = predicates.handler("dlg_p_xedra_evolved_b52f0aa23941"),
+            when = predicates.handler("dlg_cond_outworld_confirm_leave_this_world"),
             actions = { actions.set_actor_value("speaker", "u_has_followers", "yes") },
         },
     },

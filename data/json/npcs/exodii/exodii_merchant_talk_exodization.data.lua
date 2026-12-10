@@ -10,7 +10,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("[Install CBM Interface] Let's do it."),
             next_topic = "TALK_EXODII_MERCHANT_Exodized",
             when = predicates.negate(predicates.any({ predicates.has_flag("speaker", "NO_CBM_INSTALLATION"), predicates.has_trait("speaker", "CBM_Interface"), predicates.has_trait("speaker", "NL_CBM_Interface") })),
-            actions = { actions.add_effect("speaker", "narcosis", { turns = 7200 }), actions.add_effect("speaker", "sleep", { turns = 7200 }), actions.handler("dlg_a_dda_24c42f18ee3c"), actions.replace_mutation("speaker", "CBM_Interface"), actions.handler("dlg_a_dda_95371a187a54") },
+            actions = { actions.add_effect("speaker", "narcosis", { turns = 7200 }), actions.add_effect("speaker", "sleep", { turns = 7200 }), actions.handler("dlg_act_shared_2"), actions.replace_mutation("speaker", "CBM_Interface"), actions.handler("dlg_act_exodii_merchant_exodizetest_bio_power_storage_bio_cable") },
         },
         {
             text = ccb.content.text("I changed my mind.  <done_conversation_section>"),
@@ -26,10 +26,10 @@ ccb.content.define_dialogue_topic {
 ccb.content.define_dialogue_topic {
     id = "TALK_EXODII_MERCHANT_Exodize",
     line = {
-        when = predicates.handler("dlg_p_dda_8d831997809d"),
+        when = predicates.handler("dlg_cond_exodii_merchant_exodize_line"),
         yes = ccb.content.text("Oh HO!  Well, well.  Now you're yarkin' the King's Anglic.  Aye, us'n can fix ye good, if'n ye're tassed to repay it in kind.  Us'll speak it as clear-like as this Rubik can.  If ye'n use it to put the dead back in the ground, us'n can fix ye with some goods like this, aye.  Stuck in the flesh and to the bone, wired into the brain.  Ye kennit?  If no, us'll speak to the Great Grey for a pint o' the ol' clarity-draught."),
         no = {
-            when = predicates.handler("dlg_p_dda_ef264459b360"),
+            when = predicates.handler("dlg_cond_exodii_merchant_exodize_no_npc_faction_trust"),
             yes = ccb.content.text("Oh HO!  Well, well.  Now you're yarkin' the King's Anglic.  Aye, us'n can fix ye good, if'n ye're tassed to repay it in kind.  Us'll speak it as clear-like as this Rubik can.  If ye'n use it to put the dead back in the ground, us'n can fix ye with some goods like this, aye.  Stuck in the flesh and to the bone, wired into the brain.  Ye kennit?  If no, us'll speak to the Great Grey for a pint o' the ol' clarity-draught."),
             no = ccb.content.text("Ah, well.  Us'll put that into the key and lock, if'n you're ken.  Mayhap you could bring us a mite and trade, and we'll see if we can fix you good soon and soon.  Let no Exodii turn away a willin' Benny, and so it is."),
         },
@@ -38,28 +38,28 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("If I just keep on killing zombies, you'll help turn me into a cyborg?  Why are we still yarkin', then?  Sign me the heck up."),
             next_topic = "TALK_EXODII_MERCHANT_ExodizeMe1",
-            when = predicates.handler("dlg_p_dda_973b457b3cfa"),
+            when = predicates.handler("dlg_cond_exodii_merchant_exodize_npc_faction_trust"),
         },
         {
             text = ccb.content.text("On second thought, I'm not sure I want to let a bunch of unfamiliar alien robots do brain surgery on me."),
             next_topic = "TALK_EXODII_MERCHANT_ExodizeNope",
-            when = predicates.handler("dlg_p_dda_973b457b3cfa"),
+            when = predicates.handler("dlg_cond_exodii_merchant_exodize_npc_faction_trust"),
         },
         {
             text = ccb.content.text("Maybe try that clarity-draught?"),
             next_topic = "TALK_EXODII_MERCHANT_ExodizeTranslate",
-            when = predicates.handler("dlg_p_dda_973b457b3cfa"),
+            when = predicates.handler("dlg_cond_exodii_merchant_exodize_npc_faction_trust"),
         },
         {
             text = ccb.content.text("OK, well, I've got some stuff I could trade right now."),
             next_topic = "TALK_EXODII_MERCHANT_DoneTrade",
-            when = predicates.handler("dlg_p_dda_f0e3a14b36fb"),
+            when = predicates.handler("dlg_cond_exodii_merchant_exodize_npc_faction_trust_2"),
             actions = { "start_trade" },
         },
         {
             text = ccb.content.text("OK, maybe I'll come back when I've traded a bit more."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_f0e3a14b36fb"),
+            when = predicates.handler("dlg_cond_exodii_merchant_exodize_npc_faction_trust_2"),
         },
     },
 }
@@ -71,13 +71,13 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("If I just keep on killing zombies, you'll help turn me into a cyborg?  Why are we still yarkin', then?  Sign me the heck up."),
             next_topic = "TALK_EXODII_MERCHANT_ExodizeMe1",
-            when = predicates.handler("dlg_p_dda_63b529d40afa"),
+            when = predicates.handler("dlg_cond_exodii_merchant_exodize_exodii_merchant_exodizeme1"),
         },
         {
             text = ccb.content.text("If I just keep on killing zombies, you'll help turn me into a cyborg?  Why are we still yarkin', then?  Sign me the heck up."),
             next_topic = "TALK_EXODII_MERCHANT_ExodizeMe1",
-            when = predicates.handler("dlg_p_dda_a3af36b24f10"),
-            actions = { actions.adjust_faction_trust(-2), actions.handler("dlg_a_dda_fed44208bf32") },
+            when = predicates.handler("dlg_cond_exodii_merchant_exodize_exodii_merchant_exodizeme1_2"),
+            actions = { actions.adjust_faction_trust(-2), actions.handler("dlg_act_exodii_merchant_exodize_exodii_merchant_exodizeme1") },
         },
         {
             text = ccb.content.text("On second thought, I'm not sure I want to let a bunch of unfamiliar alien robots do brain surgery on me."),
@@ -97,13 +97,13 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Fine, whatever.  It doesn't matter, if you're gonna turn me into a horrifying fusion of machine and human, sign me the heck up."),
             next_topic = "TALK_EXODII_MERCHANT_ExodizeMe1",
-            when = predicates.handler("dlg_p_dda_63b529d40afa"),
+            when = predicates.handler("dlg_cond_exodii_merchant_exodize_exodii_merchant_exodizeme1"),
         },
         {
             text = ccb.content.text("Fine, whatever.  It doesn't matter, if you're gonna turn me into a horrifying fusion of machine and human, sign me the heck up."),
             next_topic = "TALK_EXODII_MERCHANT_ExodizeMe1",
-            when = predicates.handler("dlg_p_dda_a3af36b24f10"),
-            actions = { actions.adjust_faction_trust(-2), actions.handler("dlg_a_dda_fed44208bf32") },
+            when = predicates.handler("dlg_cond_exodii_merchant_exodize_exodii_merchant_exodizeme1_2"),
+            actions = { actions.adjust_faction_trust(-2), actions.handler("dlg_act_exodii_merchant_exodize_exodii_merchant_exodizeme1") },
         },
         {
             text = ccb.content.text("The more I talk to you, the more I'm not sure I want to let a bunch of unfamiliar alien robots do brain surgery on me."),
@@ -143,13 +143,13 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("[Install CBM Interface] All right.  Let's do this."),
             next_topic = "TALK_EXODII_MERCHANT_Exodized",
             when = predicates.any({ predicates.negate(predicates.has_trait("speaker", "CBM_Interface")), predicates.negate(predicates.has_flag("speaker", "NO_CBM_INSTALLATION")), predicates.negate(predicates.has_trait("speaker", "Hub01_CBM_Interface")), predicates.negate(predicates.has_trait("speaker", "NL_CBM_Interface")) }),
-            actions = { actions.add_effect("speaker", "narcosis", { turns = 7200 }), actions.add_effect("speaker", "sleep", { turns = 7200 }), actions.handler("dlg_a_dda_cf12cf160f61"), actions.replace_mutation("speaker", "CBM_Interface"), actions.set_actor_value("speaker", "Rubik_exodized_u", "yes") },
+            actions = { actions.add_effect("speaker", "narcosis", { turns = 7200 }), actions.add_effect("speaker", "sleep", { turns = 7200 }), actions.handler("dlg_act_exodii_merchant_exodizeme2_bio_power_storage_bio_cable"), actions.replace_mutation("speaker", "CBM_Interface"), actions.set_actor_value("speaker", "Rubik_exodized_u", "yes") },
         },
         {
             text = ccb.content.text("[Install Power Storage Mk. II CBM] I guess since I'm already a cyborg, I could use some more power."),
             next_topic = "TALK_DONE",
             when = predicates.any({ predicates.has_trait("speaker", "CBM_Interface"), predicates.has_trait("speaker", "NL_CBM_Interface") }),
-            actions = { actions.adjust_faction_trust(2), actions.add_effect("speaker", "narcosis", { turns = 1800 }), actions.add_effect("speaker", "sleep", { turns = 1800 }), actions.handler("dlg_a_dda_0ee4f18310e0") },
+            actions = { actions.adjust_faction_trust(2), actions.add_effect("speaker", "narcosis", { turns = 1800 }), actions.add_effect("speaker", "sleep", { turns = 1800 }), actions.handler("dlg_act_exodii_merchant_exodizeme2_bio_power_storage_mkii") },
         },
         {
             text = ccb.content.text("Actually, Rubik.  This feels strange to say, but I already have a bionic interface.  The scientists from that bunker, Hub 01, installed it.  What I really want is for you to remove it, and replace it with your interface."),
@@ -160,7 +160,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("How about store credit instead?  [adds $400 in store credit]."),
             next_topic = "TALK_DONE",
             when = predicates.any({ predicates.has_trait("speaker", "CBM_Interface"), predicates.has_trait("speaker", "NL_CBM_Interface") }),
-            actions = { actions.handler("dlg_a_dda_9910aee7f205"), actions.adjust_faction_trust(2), "start_trade" },
+            actions = { actions.handler("dlg_act_exodii_merchant_exodizeme2"), actions.adjust_faction_trust(2), "start_trade" },
         },
         {
             text = ccb.content.text("Consider it a favor, Rubik."),
@@ -181,7 +181,7 @@ ccb.content.define_dialogue_topic {
     id = "TALK_EXODII_MERCHANT_ExodizeNope",
     line = ccb.content.text("An' that's a fine choice, I'd razz.  If'n ye change mind, ol' Rubik's here for the long an' short.  You get to know us'n better, us'n get to know you better, an' that's a good tassin'."),
     on_enter = {
-        { when = predicates.negate(predicates.any_equal({ "yes", { scope = "speaker", key = "decisions_blobpsychosis_u_declined_exodization" } })), actions = { actions.adjust_faction_trust(2), actions.handler("dlg_a_dda_0ef3f45fa682"), actions.set_actor_value("speaker", "decisions_blobpsychosis_u_declined_exodization", "yes"), actions.handler("dlg_a_dda_7e656488b422") } },
+        { when = predicates.negate(predicates.any_equal({ "yes", { scope = "speaker", key = "decisions_blobpsychosis_u_declined_exodization" } })), actions = { actions.adjust_faction_trust(2), actions.handler("dlg_act_exodii_merchant_exodizenope_on_enter"), actions.set_actor_value("speaker", "decisions_blobpsychosis_u_declined_exodization", "yes"), actions.handler("dlg_act_exodii_merchant_exodizenope_on_enter_2") } },
     },
     replies = {
         {
@@ -242,12 +242,12 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("[Replace Hub 01 CBM interface with Exodii CBM interface; -1 Intelligence, -1 Dexterity]  I think it's worth the risk, especially so we can keep working together.  Get this thing out of me."),
             next_topic = "TALK_EXODII_MERCHANT_Exodized_Alt",
-            actions = { actions.add_effect("speaker", "narcosis", { turns = 7200 }), actions.add_effect("speaker", "sleep", { turns = 7200 }), actions.handler("w16b_a_dda_09221323f43d"), actions.replace_mutation("speaker", "CBM_Interface"), actions.replace_mutation("speaker", "CBM_Interface_brain_lesion"), actions.handler("w16b_a_dda_7a90366fcd0b"), actions.set_actor_value("speaker", "Rubik_exodized_u", "yes") },
+            actions = { actions.add_effect("speaker", "narcosis", { turns = 7200 }), actions.add_effect("speaker", "sleep", { turns = 7200 }), actions.handler("dlg_act_exodii_merchant_remove_hub01_cbm_interface_1_activity_act_cbm"), actions.replace_mutation("speaker", "CBM_Interface"), actions.replace_mutation("speaker", "CBM_Interface_brain_lesion"), actions.handler("dlg_act_exodii_merchant_remove_hub01_cbm_interface_1_bio_power_storage"), actions.set_actor_value("speaker", "Rubik_exodized_u", "yes") },
         },
         {
             text = ccb.content.text("Sorry, Rubik, but that doesn't sound worth it.  Thanks for the head start.  Guess I better go, before the Exodii start shooting."),
             next_topic = "TALK_DONE",
-            actions = { actions.handler("w16b_a_dda_21d1c1428822") },
+            actions = { actions.handler("dlg_act_exodii_merchant_remove_hub01_cbm_interface_1_timer_exodii_hates") },
         },
     },
 }
@@ -282,7 +282,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("I'm just really eager to shed this fleshy prison.  You sure there's nothing we can do?"),
             next_topic = "TALK_EXODII_MERCHANT_Cyberframe_trust_no_weirdo",
             when = predicates.negate(predicates.any_equal({ "yes", { scope = "speaker", key = "decisions_blobpsychosis_u_too_eager_cyborg_body" } })),
-            actions = { actions.set_actor_value("speaker", "decisions_blobpsychosis_u_too_eager_cyborg_body", "yes"), actions.handler("dlg_a_dda_d62a3b691c5f"), actions.adjust_faction_trust(-2) },
+            actions = { actions.set_actor_value("speaker", "decisions_blobpsychosis_u_too_eager_cyborg_body", "yes"), actions.handler("dlg_act_exodii_merchant_on_enter_exodii_merchant_cyberframe_trust_no"), actions.adjust_faction_trust(-2) },
         },
         {
             text = ccb.content.text("I guess I'll ask again another time.  <done_conversation_section>"),
@@ -316,7 +316,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("[Integrate your body into an Exodii Cyberframe] A robotic body I'll need to keep constantly powered?  Why not?  I'm ready."),
             next_topic = "TALK_EXODII_MERCHANT_Exodize_Cyberframe",
-            actions = { actions.adjust_faction_trust(5), actions.handler("dlg_a_dda_dd8915c46668") },
+            actions = { actions.adjust_faction_trust(5), actions.handler("dlg_act_exodii_merchant_cyberframe_trust_yes_furniture_f_autodoc_couch") },
             opinion = { trust = 7, value = 5 },
         },
         {
@@ -537,7 +537,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("…"),
             next_topic = "TALK_DONE",
-            actions = { actions.add_effect("speaker", "narcosis", { turns = 43200 }), actions.add_effect("speaker", "sleep", { turns = 43200 }), actions.handler("w16b_a_dda_9ce35a2a90df"), actions.replace_mutation("speaker", "EXODII_CYBERFRAME_GENERIC"), actions.handler("w16b_a_dda_93293e0035eb") },
+            actions = { actions.add_effect("speaker", "narcosis", { turns = 43200 }), actions.add_effect("speaker", "sleep", { turns = 43200 }), actions.handler("dlg_act_exodii_merchant_exodize_cyberframe_1_activity_act_cbm_surgery"), actions.replace_mutation("speaker", "EXODII_CYBERFRAME_GENERIC"), actions.handler("dlg_act_exodii_merchant_exodize_cyberframe_1a_yes_bio_exodii_cyberframe") },
         },
     },
 }
@@ -549,7 +549,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("…"),
             next_topic = "TALK_DONE",
-            actions = { actions.add_effect("speaker", "narcosis", { turns = 43200 }), actions.add_effect("speaker", "sleep", { turns = 43200 }), actions.handler("w16b_a_dda_9ce35a2a90df"), actions.replace_mutation("speaker", "EXODII_CYBERFRAME_GENERIC"), actions.handler("w16b_a_dda_644db66b5949") },
+            actions = { actions.add_effect("speaker", "narcosis", { turns = 43200 }), actions.add_effect("speaker", "sleep", { turns = 43200 }), actions.handler("dlg_act_exodii_merchant_exodize_cyberframe_1_activity_act_cbm_surgery"), actions.replace_mutation("speaker", "EXODII_CYBERFRAME_GENERIC"), actions.handler("dlg_act_exodii_merchant_exodize_cyberframe_1b_yes_bio_exodii_cyberframe") },
         },
     },
 }

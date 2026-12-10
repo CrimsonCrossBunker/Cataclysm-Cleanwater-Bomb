@@ -16,7 +16,7 @@ ccb.content.define_dialogue_topic {
         },
         {
             text = ccb.content.text("Any hints about the world we now live in?"),
-            trial = { kind = "condition", when = predicates.handler("dlg_p_dda_2019ca9934b5") },
+            trial = { kind = "condition", when = predicates.handler("dlg_cond_ally_tutorial_trial") },
             success = { next_topic = "TALK_SHELTER_DENY_ADVICE" },
             failure = { next_topic = "TALK_SHELTER_ADVICE", actions = { actions.add_effect("interlocutor", "asked_to_hint", { turns = 300 }) } },
         },

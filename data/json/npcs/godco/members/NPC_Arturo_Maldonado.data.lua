@@ -8,7 +8,7 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("What's your story?"),
             next_topic = "TALK_GODCO_Arturo_Story",
-            when = predicates.handler("dlg_p_dda_f98058ef3692"),
+            when = predicates.handler("dlg_cond_godco_no_2"),
         },
         {
             text = ccb.content.text("How are things around here?"),
@@ -21,12 +21,12 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Want to come with me?"),
             next_topic = "TALK_GODCO_Arturo_Recruit",
-            when = predicates.handler("dlg_p_dda_f98058ef3692"),
+            when = predicates.handler("dlg_cond_godco_no_2"),
         },
         {
             text = ccb.content.text("What do you see in your visions?"),
             next_topic = "TALK_GODCO_Arturo_Hallucinations",
-            when = predicates.handler("dlg_p_dda_8a1122999849"),
+            when = predicates.handler("dlg_cond_godco_2"),
         },
     },
 }
@@ -37,10 +37,10 @@ ccb.content.define_dialogue_topic {
         when = predicates.any_equal({ "yes", { scope = "speaker", key = "dialogue_godco_godco_notalk_to_u" } }),
         yes = ccb.content.text("I must be seeing things again!  Stay away from me!"),
         no = {
-            when = predicates.handler("dlg_p_dda_3ae720d7aecb"),
+            when = predicates.handler("dlg_cond_godco_no"),
             yes = ccb.content.text("* eyes you menacingly with a scowl on his face.  \"What do you want?\""),
             no = {
-                when = predicates.handler("dlg_p_dda_f98058ef3692"),
+                when = predicates.handler("dlg_cond_godco_no_2"),
                 yes = ccb.content.text("Hi, <name_g>.  It's good to see you again."),
                 no = {
                     when = predicates.has_effect("interlocutor", "Arturo_visions_timer"),
@@ -55,7 +55,7 @@ ccb.content.define_dialogue_topic {
         },
     },
     on_enter = {
-        { when = predicates.handler("dlg_p_dda_8ca9b00d29dd"), actions = { actions.add_effect("interlocutor", "Arturo_visions_timer", { turns = 18000 }) } },
+        { when = predicates.handler("dlg_cond_godco_arturo_1_on_enter"), actions = { actions.add_effect("interlocutor", "Arturo_visions_timer", { turns = 18000 }) } },
     },
     replies = {
         {
@@ -72,22 +72,22 @@ ccb.content.define_dialogue_topic {
         {
             text = ccb.content.text("Hey Arturo, how are ya?"),
             next_topic = "TALK_GODCO_Arturo_2",
-            when = predicates.handler("dlg_p_dda_637b4ce53f79"),
+            when = predicates.handler("dlg_cond_godco_arturo_1_godco_arturo_2"),
         },
         {
             text = ccb.content.text("Hey Arturo, how are ya?"),
             next_topic = "TALK_GODCO_Arturo_Angry",
-            when = predicates.handler("dlg_p_dda_5e2ab24f1845"),
+            when = predicates.handler("dlg_cond_godco_arturo_1_godco_arturo_angry"),
         },
         {
             text = ccb.content.text("Nothing, I'll see you later."),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_5e2ab24f1845"),
+            when = predicates.handler("dlg_cond_godco_arturo_1_godco_arturo_angry"),
         },
         {
             text = ccb.content.text("<end_talking_leave>"),
             next_topic = "TALK_DONE",
-            when = predicates.handler("dlg_p_dda_637b4ce53f79"),
+            when = predicates.handler("dlg_cond_godco_arturo_1_godco_arturo_2"),
         },
     },
 }

@@ -30,7 +30,7 @@ ccb.content.define_dialogue_topic {
             text = ccb.content.text("[12 HGC] You have a deal."),
             next_topic = "BEM_HIREABLE_3",
             when = predicates.has_inventory("speaker", "RobofacCoin", 12),
-            actions = { actions.handler("dlg_a_dda_b6b8885af26b") },
+            actions = { actions.handler("dlg_act_bem_hireable_2") },
         },
     },
 }
