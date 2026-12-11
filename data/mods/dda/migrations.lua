@@ -1,9825 +1,1128 @@
 local ccb = require("ccb")
 local content = ccb.content
 
+local function add_migrations(kind, entries)
+    for _, pair in ipairs(entries) do
+        content.add(content.Migration {
+            kind = kind,
+            from = pair[1],
+            to = pair[2],
+        })
+    end
+end
+
 -- Native effect migrations
-do
-do
-local definition = content.Migration {
-    kind = "effect",
-    from = "winded_leg_l",
-    to = "winded_leg",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "effect",
-    from = "winded_leg_r",
-    to = "winded_leg",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "effect",
-    from = "winded_arm_l",
-    to = "winded_arm",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "effect",
-    from = "winded_arm_r",
-    to = "winded_arm",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "effect",
-    from = "no_power_leg_l",
-    to = "no_power_leg",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "effect",
-    from = "no_power_leg_r",
-    to = "no_power_leg",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "effect",
-    from = "no_power_arm_l",
-    to = "no_power_arm",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "effect",
-    from = "no_power_arm_r",
-    to = "no_power_arm",
-}
-content.add(definition)
-end
-end
+add_migrations("effect", {
+    { "winded_leg_l", "winded_leg" },
+    { "winded_leg_r", "winded_leg" },
+    { "winded_arm_l", "winded_arm" },
+    { "winded_arm_r", "winded_arm" },
+    { "no_power_leg_l", "no_power_leg" },
+    { "no_power_leg_r", "no_power_leg" },
+    { "no_power_arm_l", "no_power_arm" },
+    { "no_power_arm_r", "no_power_arm" },
+})
 
 -- Native overmap-terrain migrations
-do
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_lightindustry_scen_10_north",
-    to = "s_lightindustry_10_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_lightindustry_scen_11_north",
-    to = "s_lightindustry_11_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_lightindustry_scen_road_0_north",
-    to = "s_lightindustry_road_0_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_lightindustry_scen_road_1_north",
-    to = "s_lightindustry_road_1_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_lightindustry_scen_00_north",
-    to = "s_lightindustry_00_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_lightindustry_scen_01_north",
-    to = "s_lightindustry_01_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_lightindustry_scen_10_roof_north",
-    to = "s_lightindustry_10_roof_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_lightindustry_scen_11_roof_north",
-    to = "s_lightindustry_11_roof_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_lightindustry_scen_00_roof_north",
-    to = "s_lightindustry_00_roof_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_lightindustry_scen_01_roof_north",
-    to = "s_lightindustry_01_roof_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_lightindustry_scen_10_east",
-    to = "s_lightindustry_10_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_lightindustry_scen_11_east",
-    to = "s_lightindustry_11_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_lightindustry_scen_road_0_east",
-    to = "s_lightindustry_road_0_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_lightindustry_scen_road_1_east",
-    to = "s_lightindustry_road_1_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_lightindustry_scen_00_east",
-    to = "s_lightindustry_00_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_lightindustry_scen_01_east",
-    to = "s_lightindustry_01_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_lightindustry_scen_10_roof_east",
-    to = "s_lightindustry_10_roof_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_lightindustry_scen_11_roof_east",
-    to = "s_lightindustry_11_roof_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_lightindustry_scen_00_roof_east",
-    to = "s_lightindustry_00_roof_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_lightindustry_scen_01_roof_east",
-    to = "s_lightindustry_01_roof_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_lightindustry_scen_10_south",
-    to = "s_lightindustry_10_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_lightindustry_scen_11_south",
-    to = "s_lightindustry_11_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_lightindustry_scen_road_0_south",
-    to = "s_lightindustry_road_0_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_lightindustry_scen_road_1_south",
-    to = "s_lightindustry_road_1_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_lightindustry_scen_00_south",
-    to = "s_lightindustry_00_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_lightindustry_scen_01_south",
-    to = "s_lightindustry_01_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_lightindustry_scen_10_roof_south",
-    to = "s_lightindustry_10_roof_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_lightindustry_scen_11_roof_south",
-    to = "s_lightindustry_11_roof_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_lightindustry_scen_00_roof_south",
-    to = "s_lightindustry_00_roof_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_lightindustry_scen_01_roof_south",
-    to = "s_lightindustry_01_roof_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_lightindustry_scen_10_west",
-    to = "s_lightindustry_10_west",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_lightindustry_scen_11_west",
-    to = "s_lightindustry_11_west",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_lightindustry_scen_road_0_west",
-    to = "s_lightindustry_road_0_west",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_lightindustry_scen_road_1_west",
-    to = "s_lightindustry_road_1_west",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_lightindustry_scen_00_west",
-    to = "s_lightindustry_00_west",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_lightindustry_scen_01_west",
-    to = "s_lightindustry_01_west",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_lightindustry_scen_10_roof_west",
-    to = "s_lightindustry_10_roof_west",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_lightindustry_scen_11_roof_west",
-    to = "s_lightindustry_11_roof_west",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_lightindustry_scen_00_roof_west",
-    to = "s_lightindustry_00_roof_west",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_lightindustry_scen_01_roof_west",
-    to = "s_lightindustry_01_roof_west",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_1_north",
-    to = "shelter_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_1b_north",
-    to = "shelter_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_2_north",
-    to = "shelter_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_vandal_north",
-    to = "shelter_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_1_vandal_north",
-    to = "shelter_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_1b_vandal_north",
-    to = "shelter_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_2_vandal_north",
-    to = "shelter_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_survivor_north",
-    to = "shelter_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_1_survivor_north",
-    to = "shelter_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_1b_survivor_north",
-    to = "shelter_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_2_survivor_north",
-    to = "shelter_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_infested_north",
-    to = "shelter_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_1_infested_north",
-    to = "shelter_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_1b_infested_north",
-    to = "shelter_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_2_infested_north",
-    to = "shelter_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_roof_1_north",
-    to = "shelter_roof_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_roof_1b_north",
-    to = "shelter_roof_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_roof_2_north",
-    to = "shelter_roof_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_under_vandal_north",
-    to = "shelter_under_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_under_infested_north",
-    to = "shelter_under_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_under_1_north",
-    to = "shelter_under_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_under_1_vandal_north",
-    to = "shelter_under_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_under_1_infested_north",
-    to = "shelter_under_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_under_1b_north",
-    to = "shelter_under_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_under_1b_vandal_north",
-    to = "shelter_under_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_under_1b_infested_north",
-    to = "shelter_under_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_under_2_north",
-    to = "shelter_under_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_under_2_vandal_north",
-    to = "shelter_under_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_under_2_infested_north",
-    to = "shelter_under_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_1_unfinished_north",
-    to = "shelter_unfinished_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_1b_unfinished_north",
-    to = "shelter_unfinished_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_2_unfinished_north",
-    to = "shelter_unfinished_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_under_1_unfinished_north",
-    to = "shelter_under_unfinished_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_under_1b_unfinished_north",
-    to = "shelter_under_unfinished_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_under_2_unfinished_north",
-    to = "shelter_under_unfinished_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_1_east",
-    to = "shelter_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_1b_east",
-    to = "shelter_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_2_east",
-    to = "shelter_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_vandal_east",
-    to = "shelter_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_1_vandal_east",
-    to = "shelter_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_1b_vandal_east",
-    to = "shelter_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_2_vandal_east",
-    to = "shelter_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_survivor_east",
-    to = "shelter_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_1_survivor_east",
-    to = "shelter_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_1b_survivor_east",
-    to = "shelter_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_2_survivor_east",
-    to = "shelter_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_infested_east",
-    to = "shelter_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_1_infested_east",
-    to = "shelter_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_1b_infested_east",
-    to = "shelter_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_2_infested_east",
-    to = "shelter_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_roof_1_east",
-    to = "shelter_roof_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_roof_1b_east",
-    to = "shelter_roof_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_roof_2_east",
-    to = "shelter_roof_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_under_vandal_east",
-    to = "shelter_under_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_under_infested_east",
-    to = "shelter_under_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_under_1_east",
-    to = "shelter_under_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_under_1_vandal_east",
-    to = "shelter_under_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_under_1_infested_east",
-    to = "shelter_under_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_under_1b_east",
-    to = "shelter_under_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_under_1b_vandal_east",
-    to = "shelter_under_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_under_1b_infested_east",
-    to = "shelter_under_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_under_2_east",
-    to = "shelter_under_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_under_2_vandal_east",
-    to = "shelter_under_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_under_2_infested_east",
-    to = "shelter_under_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_1_unfinished_east",
-    to = "shelter_unfinished_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_1b_unfinished_east",
-    to = "shelter_unfinished_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_2_unfinished_east",
-    to = "shelter_unfinished_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_under_1_unfinished_east",
-    to = "shelter_under_unfinished_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_under_1b_unfinished_east",
-    to = "shelter_under_unfinished_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_under_2_unfinished_east",
-    to = "shelter_under_unfinished_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_1_south",
-    to = "shelter_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_1b_south",
-    to = "shelter_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_2_south",
-    to = "shelter_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_vandal_south",
-    to = "shelter_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_1_vandal_south",
-    to = "shelter_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_1b_vandal_south",
-    to = "shelter_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_2_vandal_south",
-    to = "shelter_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_survivor_south",
-    to = "shelter_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_1_survivor_south",
-    to = "shelter_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_1b_survivor_south",
-    to = "shelter_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_2_survivor_south",
-    to = "shelter_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_infested_south",
-    to = "shelter_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_1_infested_south",
-    to = "shelter_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_1b_infested_south",
-    to = "shelter_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_2_infested_south",
-    to = "shelter_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_roof_1_south",
-    to = "shelter_roof_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_roof_1b_south",
-    to = "shelter_roof_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_roof_2_south",
-    to = "shelter_roof_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_under_vandal_south",
-    to = "shelter_under_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_under_infested_south",
-    to = "shelter_under_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_under_1_south",
-    to = "shelter_under_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_under_1_vandal_south",
-    to = "shelter_under_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_under_1_infested_south",
-    to = "shelter_under_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_under_1b_south",
-    to = "shelter_under_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_under_1b_vandal_south",
-    to = "shelter_under_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_under_1b_infested_south",
-    to = "shelter_under_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_under_2_south",
-    to = "shelter_under_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_under_2_vandal_south",
-    to = "shelter_under_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_under_2_infested_south",
-    to = "shelter_under_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_1_unfinished_south",
-    to = "shelter_unfinished_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_1b_unfinished_south",
-    to = "shelter_unfinished_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_2_unfinished_south",
-    to = "shelter_unfinished_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_under_1_unfinished_south",
-    to = "shelter_under_unfinished_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_under_1b_unfinished_south",
-    to = "shelter_under_unfinished_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_under_2_unfinished_south",
-    to = "shelter_under_unfinished_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_1_west",
-    to = "shelter_west",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_1b_west",
-    to = "shelter_west",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_2_west",
-    to = "shelter_west",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_vandal_west",
-    to = "shelter_west",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_1_vandal_west",
-    to = "shelter_west",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_1b_vandal_west",
-    to = "shelter_west",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_2_vandal_west",
-    to = "shelter_west",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_survivor_west",
-    to = "shelter_west",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_1_survivor_west",
-    to = "shelter_west",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_1b_survivor_west",
-    to = "shelter_west",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_2_survivor_west",
-    to = "shelter_west",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_infested_west",
-    to = "shelter_west",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_1_infested_west",
-    to = "shelter_west",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_1b_infested_west",
-    to = "shelter_west",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_2_infested_west",
-    to = "shelter_west",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_roof_1_west",
-    to = "shelter_roof_west",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_roof_1b_west",
-    to = "shelter_roof_west",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_roof_2_west",
-    to = "shelter_roof_west",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_under_vandal_west",
-    to = "shelter_under_west",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_under_infested_west",
-    to = "shelter_under_west",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_under_1_west",
-    to = "shelter_under_west",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_under_1_vandal_west",
-    to = "shelter_under_west",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_under_1_infested_west",
-    to = "shelter_under_west",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_under_1b_west",
-    to = "shelter_under_west",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_under_1b_vandal_west",
-    to = "shelter_under_west",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_under_1b_infested_west",
-    to = "shelter_under_west",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_under_2_west",
-    to = "shelter_under_west",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_under_2_vandal_west",
-    to = "shelter_under_west",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_under_2_infested_west",
-    to = "shelter_under_west",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_1_unfinished_west",
-    to = "shelter_unfinished_west",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_1b_unfinished_west",
-    to = "shelter_unfinished_west",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_2_unfinished_west",
-    to = "shelter_unfinished_west",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_under_1_unfinished_west",
-    to = "shelter_under_unfinished_west",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_under_1b_unfinished_west",
-    to = "shelter_under_unfinished_west",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "shelter_under_2_unfinished_west",
-    to = "shelter_under_unfinished_west",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_surface_1a_north",
-    to = "LIXA_surface_1a",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_surface_1b_north",
-    to = "LIXA_surface_1b",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_surface_2a_north",
-    to = "LIXA_surface_2a",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_surface_2b_north",
-    to = "LIXA_surface_2b",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_roof_1a_north",
-    to = "LIXA_roof_1a",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_roof_1b_north",
-    to = "LIXA_roof_1b",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_roof_2a_north",
-    to = "LIXA_roof_2a",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_roof_2b_north",
-    to = "LIXA_roof_2b",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_stairshaft_1a_north",
-    to = "LIXA_stairshaft_1a",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_stairshaft_1b_north",
-    to = "LIXA_stairshaft_1b",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_stairshaft_1c_north",
-    to = "LIXA_stairshaft_1c",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_stairshaft_1d_north",
-    to = "LIXA_stairshaft_1d",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_stairshaft_2a_north",
-    to = "LIXA_stairshaft_2a",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_stairshaft_2b_north",
-    to = "LIXA_stairshaft_2b",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_stairshaft_2c_north",
-    to = "LIXA_stairshaft_2c",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_stairshaft_2d_north",
-    to = "LIXA_stairshaft_2d",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_workfloor_1a_north",
-    to = "LIXA_workfloor_1a",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_workfloor_1b_north",
-    to = "LIXA_workfloor_1b",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_workfloor_2a_north",
-    to = "LIXA_workfloor_2a",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_workfloor_2b_north",
-    to = "LIXA_workfloor_2b",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_device_2_roof_north",
-    to = "LIXA_device_2_roof",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_device_3_roof_north",
-    to = "LIXA_device_3_roof",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_device_1_north",
-    to = "LIXA_device_1",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_device_2_north",
-    to = "LIXA_device_2",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_device_3_north",
-    to = "LIXA_device_3",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_device_unfolded_noaccess_north",
-    to = "LIXA_device_unfolded_noaccess",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_device_unfolded_A_north",
-    to = "LIXA_device_unfolded_A",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_device_unfolded_B_north",
-    to = "LIXA_device_unfolded_B",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_entry_1_north",
-    to = "LIXA_entry_1",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_entry_2_north",
-    to = "LIXA_entry_2",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_road_north",
-    to = "LIXA_road",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_road_guard_north",
-    to = "LIXA_road_guard",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_road_guard_roof_north",
-    to = "LIXA_road_guard_roof",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_surface_1a_west",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_surface_1b_west",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_surface_2a_west",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_surface_2b_west",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_roof_1a_west",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_roof_1b_west",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_roof_2a_west",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_roof_2b_west",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_stairshaft_1a_west",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_stairshaft_1b_west",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_stairshaft_1c_west",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_stairshaft_1d_west",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_stairshaft_2a_west",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_stairshaft_2b_west",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_stairshaft_2c_west",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_stairshaft_2d_west",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_workfloor_1a_west",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_workfloor_1b_west",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_workfloor_2a_west",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_workfloor_2b_west",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_device_2_roof_west",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_device_3_roof_west",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_device_1_west",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_device_2_west",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_device_3_west",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_device_unfolded_noaccess_west",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_device_unfolded_A_west",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_device_unfolded_B_west",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_entry_1_west",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_entry_2_west",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_road_west",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_road_guard_west",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_road_guard_roof_west",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_surface_1a_east",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_surface_1b_east",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_surface_2a_east",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_surface_2b_east",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_roof_1a_east",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_roof_1b_east",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_roof_2a_east",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_roof_2b_east",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_stairshaft_1a_east",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_stairshaft_1b_east",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_stairshaft_1c_east",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_stairshaft_1d_east",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_stairshaft_2a_east",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_stairshaft_2b_east",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_stairshaft_2c_east",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_stairshaft_2d_east",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_workfloor_1a_east",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_workfloor_1b_east",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_workfloor_2a_east",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_workfloor_2b_east",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_device_2_roof_east",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_device_3_roof_east",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_device_1_east",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_device_2_east",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_device_3_east",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_device_unfolded_noaccess_east",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_device_unfolded_A_east",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_device_unfolded_B_east",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_entry_1_east",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_entry_2_east",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_road_east",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_road_guard_east",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_road_guard_roof_east",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_surface_1a_south",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_surface_1b_south",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_surface_2a_south",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_surface_2b_south",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_roof_1a_south",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_roof_1b_south",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_roof_2a_south",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_roof_2b_south",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_stairshaft_1a_south",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_stairshaft_1b_south",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_stairshaft_1c_south",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_stairshaft_1d_south",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_stairshaft_2a_south",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_stairshaft_2b_south",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_stairshaft_2c_south",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_stairshaft_2d_south",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_workfloor_1a_south",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_workfloor_1b_south",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_workfloor_2a_south",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_workfloor_2b_south",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_device_2_roof_south",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_device_3_roof_south",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_device_1_south",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_device_2_south",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_device_3_south",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_device_unfolded_noaccess_south",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_device_unfolded_A_south",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_device_unfolded_B_south",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_entry_1_south",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_entry_2_south",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_road_south",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_road_guard_south",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "LIXA_road_guard_roof_south",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "void_spider_lair_entrance_north",
-    to = "deep_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "void_spider_lair_a1_north",
-    to = "deep_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "void_spider_lair_a2_north",
-    to = "deep_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "void_spider_lair_entrance_east",
-    to = "deep_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "void_spider_lair_a1_east",
-    to = "deep_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "void_spider_lair_a2_east",
-    to = "deep_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "void_spider_lair_entrance_south",
-    to = "deep_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "void_spider_lair_a1_south",
-    to = "deep_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "void_spider_lair_a2_south",
-    to = "deep_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "void_spider_lair_entrance_west",
-    to = "deep_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "void_spider_lair_a1_west",
-    to = "deep_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "void_spider_lair_a2_west",
-    to = "deep_rock",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "lodge_basement_laboratory_entrance",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "lab",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "lab_stairs",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "lab_core",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "lab_finale",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "lab_train_depot",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "office_tower_2_a1_tower_lab",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "tower_lab",
-    to = "open_air",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "tower_lab_stairs",
-    to = "open_air",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "tower_lab_finale",
-    to = "open_air",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "office_tower_lab_a1_roof",
-    to = "open_air",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "office_tower_lab_a2_roof",
-    to = "open_air",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "office_tower_open_air_corner",
-    to = "open_air",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "office_tower_open_air_corner_roof",
-    to = "open_air",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "office_tower_lab_b1_roof",
-    to = "open_air",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "office_tower_lab_b2_roof",
-    to = "open_air",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "office_tower_lab_b3_roof",
-    to = "open_air",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "full_basic_lab_roof",
-    to = "open_air",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "lab_escape_cells",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "lab_escape_entrance",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "ants_lab",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "ants_lab_stairs",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "ice_lab",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "ice_lab_stairs",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "ice_lab_core",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "ice_lab_finale",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "prison_1_b_7_hidden",
-    to = "solid_earth",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "prison_1_b_8_hidden_lab_stairs",
-    to = "solid_earth",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "prison_1_b_9_hidden",
-    to = "solid_earth",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "lab_surface_brick_basementD1_hidden_lab_stairs",
-    to = "solid_earth",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "lab_surface_brick_basementE1",
-    to = "solid_earth",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "basement_hidden_lab_stairs",
-    to = "basement",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "central_lab_hq_1",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "central_lab_hq_2",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "central_lab_hq_3",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "central_lab_hq_4",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "central_lab_hq_5",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "central_lab_hq_6",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "central_lab_hq_7",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "central_lab_hq_8",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "central_lab_hq_9",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "central_lab",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "central_lab_stairs",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "central_lab_core",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "central_lab_finale",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "central_lab_train_depot",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "central_lab_shaft",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "central_lab_entrance",
-    to = "forest",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "lab_north",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "lab_stairs_north",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "lab_core_north",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "lab_finale_north",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "lab_train_depot_north",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "office_tower_2_a1_tower_lab_north",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "tower_lab_north",
-    to = "open_air",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "tower_lab_stairs_north",
-    to = "open_air",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "tower_lab_finale_north",
-    to = "open_air",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "office_tower_lab_a1_roof_north",
-    to = "open_air",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "office_tower_lab_a2_roof_north",
-    to = "open_air",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "office_tower_open_air_corner_north",
-    to = "open_air",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "office_tower_open_air_corner_roof_north",
-    to = "open_air",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "office_tower_lab_b1_roof_north",
-    to = "open_air",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "office_tower_lab_b2_roof_north",
-    to = "open_air",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "office_tower_lab_b3_roof_north",
-    to = "open_air",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "full_basic_lab_roof_north",
-    to = "open_air",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "lab_escape_cells_north",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "lab_escape_entrance_north",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "ants_lab_north",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "ants_lab_stairs_north",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "ice_lab_north",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "ice_lab_stairs_north",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "ice_lab_core_north",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "ice_lab_finale_north",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "prison_1_b_7_hidden_north",
-    to = "solid_earth",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "prison_1_b_8_hidden_lab_stairs_north",
-    to = "solid_earth",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "prison_1_b_9_hidden_north",
-    to = "solid_earth",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "lab_surface_brick_basementD1_hidden_lab_stairs_north",
-    to = "solid_earth",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "lab_surface_brick_basementE1_north",
-    to = "solid_earth",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "basement_hidden_lab_stairs_north",
-    to = "basement",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "central_lab_hq_1_north",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "central_lab_hq_2_north",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "central_lab_hq_3_north",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "central_lab_hq_4_north",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "central_lab_hq_5_north",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "central_lab_hq_6_north",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "central_lab_hq_7_north",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "central_lab_hq_8_north",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "central_lab_hq_9_north",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "central_lab_north",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "central_lab_stairs_north",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "central_lab_core_north",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "central_lab_finale_north",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "central_lab_train_depot_north",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "central_lab_shaft_north",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "central_lab_entrance_north",
-    to = "forest",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "lab_south",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "lab_stairs_south",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "lab_core_south",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "lab_finale_south",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "lab_train_depot_south",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "office_tower_2_a1_tower_lab_south",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "tower_lab_south",
-    to = "open_air",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "tower_lab_stairs_south",
-    to = "open_air",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "tower_lab_finale_south",
-    to = "open_air",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "office_tower_lab_a1_roof_south",
-    to = "open_air",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "office_tower_lab_a2_roof_south",
-    to = "open_air",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "office_tower_open_air_corner_south",
-    to = "open_air",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "office_tower_open_air_corner_roof_south",
-    to = "open_air",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "office_tower_lab_b1_roof_south",
-    to = "open_air",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "office_tower_lab_b2_roof_south",
-    to = "open_air",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "office_tower_lab_b3_roof_south",
-    to = "open_air",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "full_basic_lab_roof_south",
-    to = "open_air",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "lab_escape_cells_south",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "lab_escape_entrance_south",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "ants_lab_south",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "ants_lab_stairs_south",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "ice_lab_south",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "ice_lab_stairs_south",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "ice_lab_core_south",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "ice_lab_finale_south",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "prison_1_b_7_hidden_south",
-    to = "solid_earth",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "prison_1_b_8_hidden_lab_stairs_south",
-    to = "solid_earth",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "prison_1_b_9_hidden_south",
-    to = "solid_earth",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "lab_surface_brick_basementD1_hidden_lab_stairs_south",
-    to = "solid_earth",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "lab_surface_brick_basementE1_south",
-    to = "solid_earth",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "basement_hidden_lab_stairs_south",
-    to = "basement",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "central_lab_hq_1_south",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "central_lab_hq_2_south",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "central_lab_hq_3_south",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "central_lab_hq_4_south",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "central_lab_hq_5_south",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "central_lab_hq_6_south",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "central_lab_hq_7_south",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "central_lab_hq_8_south",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "central_lab_hq_9_south",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "central_lab_south",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "central_lab_stairs_south",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "central_lab_core_south",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "central_lab_finale_south",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "central_lab_train_depot_south",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "central_lab_shaft_south",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "central_lab_entrance_south",
-    to = "forest",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "lab_east",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "lab_stairs_east",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "lab_core_east",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "lab_finale_east",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "lab_train_depot_east",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "office_tower_2_a1_tower_lab_east",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "tower_lab_east",
-    to = "open_air",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "tower_lab_stairs_east",
-    to = "open_air",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "tower_lab_finale_east",
-    to = "open_air",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "office_tower_lab_a1_roof_east",
-    to = "open_air",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "office_tower_lab_a2_roof_east",
-    to = "open_air",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "office_tower_open_air_corner_east",
-    to = "open_air",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "office_tower_open_air_corner_roof_east",
-    to = "open_air",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "office_tower_lab_b1_roof_east",
-    to = "open_air",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "office_tower_lab_b2_roof_east",
-    to = "open_air",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "office_tower_lab_b3_roof_east",
-    to = "open_air",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "full_basic_lab_roof_east",
-    to = "open_air",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "lab_escape_cells_east",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "lab_escape_entrance_east",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "ants_lab_east",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "ants_lab_stairs_east",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "ice_lab_east",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "ice_lab_stairs_east",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "ice_lab_core_east",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "ice_lab_finale_east",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "prison_1_b_7_hidden_east",
-    to = "solid_earth",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "prison_1_b_8_hidden_lab_stairs_east",
-    to = "solid_earth",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "prison_1_b_9_hidden_east",
-    to = "solid_earth",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "lab_surface_brick_basementD1_hidden_lab_stairs_east",
-    to = "solid_earth",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "lab_surface_brick_basementE1_east",
-    to = "solid_earth",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "basement_hidden_lab_stairs_east",
-    to = "basement",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "central_lab_hq_1_east",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "central_lab_hq_2_east",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "central_lab_hq_3_east",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "central_lab_hq_4_east",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "central_lab_hq_5_east",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "central_lab_hq_6_east",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "central_lab_hq_7_east",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "central_lab_hq_8_east",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "central_lab_hq_9_east",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "central_lab_east",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "central_lab_stairs_east",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "central_lab_core_east",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "central_lab_finale_east",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "central_lab_train_depot_east",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "central_lab_shaft_east",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "central_lab_entrance_east",
-    to = "forest",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "lab_west",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "lab_stairs_west",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "lab_core_west",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "lab_finale_west",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "lab_train_depot_west",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "office_tower_2_a1_tower_lab_west",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "tower_lab_west",
-    to = "open_air",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "tower_lab_stairs_west",
-    to = "open_air",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "tower_lab_finale_west",
-    to = "open_air",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "office_tower_lab_a1_roof_west",
-    to = "open_air",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "office_tower_lab_a2_roof_west",
-    to = "open_air",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "office_tower_open_air_corner_west",
-    to = "open_air",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "office_tower_open_air_corner_roof_west",
-    to = "open_air",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "office_tower_lab_b1_roof_west",
-    to = "open_air",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "office_tower_lab_b2_roof_west",
-    to = "open_air",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "office_tower_lab_b3_roof_west",
-    to = "open_air",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "full_basic_lab_roof_west",
-    to = "open_air",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "lab_escape_cells_west",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "lab_escape_entrance_west",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "ants_lab_west",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "ants_lab_stairs_west",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "ice_lab_west",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "ice_lab_stairs_west",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "ice_lab_core_west",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "ice_lab_finale_west",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "prison_1_b_7_hidden_west",
-    to = "solid_earth",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "prison_1_b_8_hidden_lab_stairs_west",
-    to = "solid_earth",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "prison_1_b_9_hidden_west",
-    to = "solid_earth",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "lab_surface_brick_basementD1_hidden_lab_stairs_west",
-    to = "solid_earth",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "lab_surface_brick_basementE1_west",
-    to = "solid_earth",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "basement_hidden_lab_stairs_west",
-    to = "basement",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "central_lab_hq_1_west",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "central_lab_hq_2_west",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "central_lab_hq_3_west",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "central_lab_hq_4_west",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "central_lab_hq_5_west",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "central_lab_hq_6_west",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "central_lab_hq_7_west",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "central_lab_hq_8_west",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "central_lab_hq_9_west",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "central_lab_west",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "central_lab_stairs_west",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "central_lab_core_west",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "central_lab_finale_west",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "central_lab_train_depot_west",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "central_lab_shaft_west",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "central_lab_entrance_west",
-    to = "forest",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "hw_supports",
-    to = "hw_supports_north",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "lmoe_prepperquest_north",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "lmoe_roof_north",
-    to = "open_air",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "lmoe_zombie_north",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "lmoe_under_empty_north",
-    to = "lmoe_under_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "lmoe_zombie_under_empty_north",
-    to = "lmoe_under_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "lmoe_prepperquest_east",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "lmoe_roof_east",
-    to = "open_air",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "lmoe_zombie_east",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "lmoe_under_empty_east",
-    to = "lmoe_under_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "lmoe_zombie_under_empty_east",
-    to = "lmoe_under_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "lmoe_prepperquest_south",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "lmoe_roof_south",
-    to = "open_air",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "lmoe_zombie_south",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "lmoe_under_empty_south",
-    to = "lmoe_under_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "lmoe_zombie_under_empty_south",
-    to = "lmoe_under_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "lmoe_prepperquest_west",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "lmoe_roof_west",
-    to = "open_air",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "lmoe_zombie_west",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "lmoe_under_empty_west",
-    to = "lmoe_under_west",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "lmoe_zombie_under_empty_west",
-    to = "lmoe_under_west",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "horse_farm_1",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "horse_farm_11",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "horse_farm_12",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "horse_farm_14",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "horse_farm_15",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "horse_farm_16",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "horse_farm_3",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "horse_farm_5",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "horse_farm_6",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "horse_farm_8",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "horse_farm_13_roof",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "horse_farm_13",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "horse_farm_2",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "horse_farm_4",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "horse_farm_4_roof",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "horse_farm_7",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "horse_farm_7_hayloft",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "horse_farm_7_roof",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "horse_farm_9",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "horse_farm_9_roof",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "horse_farm_10",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "horse_farm_10_roof",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "horse_farm_13_2ndfloor",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "bunker_shop_g_north",
-    to = "derelict_property_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "bunker_shop_g_south",
-    to = "derelict_property_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "bunker_shop_g_east",
-    to = "derelict_property_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "bunker_shop_g_west",
-    to = "derelict_property_west",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "bunker_shop_b_north",
-    to = "solid_earth",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "bunker_shop_b_south",
-    to = "solid_earth",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "bunker_shop_b_east",
-    to = "solid_earth",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "bunker_shop_b_west",
-    to = "solid_earth",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "megastore_parking_north",
-    to = "s_lot_no_sidewalk_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "megastore_parking_east",
-    to = "s_lot_no_sidewalk_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "megastore_parking_south",
-    to = "s_lot_no_sidewalk_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "megastore_parking_west",
-    to = "s_lot_no_sidewalk_west",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "dirt_road_turn1_east",
-    to = "dirt_road_turn_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "dirt_road_turn1_forest_east",
-    to = "dirt_road_turn_forest_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "dirt_road_turn1_forest_north",
-    to = "dirt_road_turn_forest_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "dirt_road_turn1_forest_south",
-    to = "dirt_road_turn_forest_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "dirt_road_turn1_forest_west",
-    to = "dirt_road_turn_forest_west",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "dirt_road_turn1_north",
-    to = "dirt_road_turn_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "dirt_road_turn1_south",
-    to = "dirt_road_turn_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "dirt_road_turn1_west",
-    to = "dirt_road_turn_west",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "meadow_core_north",
-    to = "meadow_core",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "meadow_core_east",
-    to = "meadow_core",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "meadow_core_south",
-    to = "meadow_core",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "meadow_core_west",
-    to = "meadow_core",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "city_center",
-    to = "road_nesw_manhole",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "apartments_con_tower_001_east",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "apartments_con_tower_001_north",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "apartments_con_tower_001_south",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "apartments_con_tower_001_west",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "apartments_con_tower_101_east",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "apartments_con_tower_101_north",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "apartments_con_tower_101_south",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "apartments_con_tower_101_west",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "campground_1a_npc_east",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "campground_1a_npc_north",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "campground_1a_npc_south",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "campground_1a_npc_west",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "campground_1b_npc_east",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "campground_1b_npc_north",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "campground_1b_npc_south",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "campground_1b_npc_west",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "campground_2a_npc_east",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "campground_2a_npc_north",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "campground_2a_npc_south",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "campground_2a_npc_west",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "campground_2b_npc_east",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "campground_2b_npc_north",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "campground_2b_npc_south",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "campground_2b_npc_west",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "campground_roof_npc_east",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "campground_roof_npc_north",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "campground_roof_npc_south",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "campground_roof_npc_west",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "trailerparksmall0_east",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "trailerparksmall0_north",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "trailerparksmall0_roof_east",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "trailerparksmall0_roof_north",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "trailerparksmall0_roof_south",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "trailerparksmall0_roof_west",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "trailerparksmall0_south",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "trailerparksmall0_west",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "trailerparksmall1_east",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "trailerparksmall1_north",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "trailerparksmall1_roof_east",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "trailerparksmall1_roof_north",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "trailerparksmall1_roof_south",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "trailerparksmall1_roof_west",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "trailerparksmall1_south",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "trailerparksmall1_west",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "trailerparksmall2_east",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "trailerparksmall2_north",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "trailerparksmall2_roof_east",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "trailerparksmall2_roof_north",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "trailerparksmall2_roof_south",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "trailerparksmall2_roof_west",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "trailerparksmall2_south",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "trailerparksmall2_west",
-    to = "omt_obsolete",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "full_basic_lab_roof_north",
-    to = "full_mutagen_lab_roof",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "full_basic_lab_roof_east",
-    to = "full_mutagen_lab_roof",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "full_basic_lab_roof_south",
-    to = "full_mutagen_lab_roof",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "full_basic_lab_roof_west",
-    to = "full_mutagen_lab_roof",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "dirt_road_turnback_north",
-    to = "rural_road_end_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "dirt_road_turnback_east",
-    to = "rural_road_end_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "dirt_road_turnback_south",
-    to = "rural_road_end_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "dirt_road_turnback_west",
-    to = "rural_road_end_west",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "rural_road_north",
-    to = "rural_road_ns",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "rural_road_east",
-    to = "rural_road_ew",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "rural_road_south",
-    to = "rural_road_ns",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "rural_road_west",
-    to = "rural_road_ew",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "dirt_road_north",
-    to = "rural_road_ns",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "dirt_road_east",
-    to = "rural_road_ew",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "dirt_road_south",
-    to = "rural_road_ns",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "dirt_road_west",
-    to = "rural_road_ew",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "rural_road_turn_north",
-    to = "rural_road_sw",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "rural_road_turn_east",
-    to = "rural_road_wn",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "rural_road_turn_south",
-    to = "rural_road_ne",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "rural_road_turn_west",
-    to = "rural_road_es",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "rural_road_turn1_north",
-    to = "rural_road_es",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "rural_road_turn1_east",
-    to = "rural_road_sw",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "rural_road_turn1_south",
-    to = "rural_road_wn",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "rural_road_turn1_west",
-    to = "rural_road_ne",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "dirt_road_turn_north",
-    to = "rural_road_sw",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "dirt_road_turn_east",
-    to = "rural_road_wn",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "dirt_road_turn_south",
-    to = "rural_road_ne",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "dirt_road_turn_west",
-    to = "rural_road_es",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "rural_road_3way_north",
-    to = "rural_road_nes",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "rural_road_3way_east",
-    to = "rural_road_esw",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "rural_road_3way_south",
-    to = "rural_road_nsw",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "rural_road_3way_west",
-    to = "rural_road_new",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "dirt_road_3way_north",
-    to = "rural_road_esw",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "dirt_road_3way_east",
-    to = "rural_road_nsw",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "dirt_road_3way_south",
-    to = "rural_road_new",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "dirt_road_3way_west",
-    to = "rural_road_nes",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "dirt_road_4way_north",
-    to = "rural_road_nesw",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "dirt_road_4way_east",
-    to = "rural_road_nesw",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "dirt_road_4way_south",
-    to = "rural_road_nesw",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "dirt_road_4way_west",
-    to = "rural_road_nesw",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "rural_road_forest_north",
-    to = "rural_road_forest_ns",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "rural_road_forest_east",
-    to = "rural_road_forest_ew",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "rural_road_forest_south",
-    to = "rural_road_forest_ns",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "rural_road_forest_west",
-    to = "rural_road_forest_ew",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "dirt_road_forest_north",
-    to = "rural_road_forest_ns",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "dirt_road_forest_east",
-    to = "rural_road_forest_ew",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "dirt_road_forest_south",
-    to = "rural_road_forest_ns",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "dirt_road_forest_west",
-    to = "rural_road_forest_ew",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "rural_road_turn_forest_north",
-    to = "rural_road_forest_sw",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "rural_road_turn_forest_east",
-    to = "rural_road_forest_wn",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "rural_road_turn_forest_south",
-    to = "rural_road_forest_ne",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "rural_road_turn_forest_west",
-    to = "rural_road_forest_es",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "rural_road_turn1_forest_north",
-    to = "rural_road_forest_es",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "rural_road_turn1_forest_east",
-    to = "rural_road_forest_sw",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "rural_road_turn1_forest_south",
-    to = "rural_road_forest_wn",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "rural_road_turn1_forest_west",
-    to = "rural_road_forest_ne",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "dirt_road_turn_forest_north",
-    to = "rural_road_forest_sw",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "dirt_road_turn_forest_east",
-    to = "rural_road_forest_wn",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "dirt_road_turn_forest_south",
-    to = "rural_road_forest_ne",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "dirt_road_turn_forest_west",
-    to = "rural_road_forest_es",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "rural_road_3way_forest_north",
-    to = "rural_road_forest_nes",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "rural_road_3way_forest_east",
-    to = "rural_road_forest_esw",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "rural_road_3way_forest_south",
-    to = "rural_road_forest_nsw",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "rural_road_3way_forest_west",
-    to = "rural_road_forest_new",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "dirt_road_3way_forest_north",
-    to = "rural_road_forest_esw",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "dirt_road_3way_forest_east",
-    to = "rural_road_forest_nsw",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "dirt_road_3way_forest_south",
-    to = "rural_road_forest_new",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "dirt_road_3way_forest_west",
-    to = "rural_road_forest_nes",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "cabin_liam_driveway",
-    to = "rural_road_forest_ns",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "cabin_liam_driveway_north",
-    to = "rural_road_forest_ns",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "hellmouth",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "rift",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "house_05ab",
-    to = "house_05",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "house_05ab_basement_north",
-    to = "house_05_basement_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "house_05ab_basement_east",
-    to = "house_05_basement_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "house_05ab_basement_south",
-    to = "house_05_basement_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "house_05ab_basement_west",
-    to = "house_05_basement_west",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "house_05ab_north",
-    to = "house_05_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "house_05ab_east",
-    to = "house_05_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "house_05ab_south",
-    to = "house_05_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "house_05ab_west",
-    to = "house_05_west",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "2farm_roof_15_north",
-    to = "open_air",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "2farm_roof_15_east",
-    to = "open_air",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "2farm_roof_15_south",
-    to = "open_air",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "2farm_roof_15_west",
-    to = "open_air",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "farm_lot_M1_north",
-    to = "farmland_straight_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "farm_lot_M1_east",
-    to = "farmland_straight_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "farm_lot_M1_south",
-    to = "farmland_straight_west",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "farm_lot_M1_west",
-    to = "farmland_straight_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "farm_lot_wire_straight_h_north",
-    to = "farmland_straight_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "farm_lot_wire_straight_h_east",
-    to = "farmland_straight_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "farm_lot_wire_straight_h_south",
-    to = "farmland_straight_west",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "farm_lot_wire_straight_h_west",
-    to = "farmland_straight_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "farm_lot_wire_turn_h_north",
-    to = "farmland_straight_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "farm_lot_wire_turn_h_east",
-    to = "farmland_straight_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "farm_lot_wire_turn_h_south",
-    to = "farmland_straight_west",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "farm_lot_wire_turn_h_west",
-    to = "farmland_straight_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "farm_lot_wire_straight_v_north",
-    to = "farmland_straight_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "farm_lot_wire_straight_v_east",
-    to = "farmland_straight_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "farm_lot_wire_straight_v_south",
-    to = "farmland_straight_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "farm_lot_wire_straight_v_west",
-    to = "farmland_straight_west",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "farm_lot_wire_straight_v_open_north",
-    to = "farmland_straight_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "farm_lot_wire_straight_v_open_east",
-    to = "farmland_straight_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "farm_lot_wire_straight_v_open_south",
-    to = "farmland_straight_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "farm_lot_wire_straight_v_open_west",
-    to = "farmland_straight_west",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "farm_lot_wire_turn_v_north",
-    to = "farmland_straight_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "farm_lot_wire_turn_v_east",
-    to = "farmland_straight_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "farm_lot_wire_turn_v_south",
-    to = "farmland_straight_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "farm_lot_wire_turn_v_west",
-    to = "farmland_straight_west",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "farm_lot_wire_turn_v_open_north",
-    to = "farmland_straight_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "farm_lot_wire_turn_v_open_east",
-    to = "farmland_straight_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "farm_lot_wire_turn_v_open_south",
-    to = "farmland_straight_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "farm_lot_wire_turn_v_open_west",
-    to = "farmland_straight_west",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "rock",
-    to = "empty_rock",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "slimepit_top",
-    to = "slimepit_z0_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "slimepit_bottom",
-    to = "slimepit_z-1_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "slimepit",
-    to = "slimepit_z-2_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "slimepit_down",
-    to = "slimepit_z0_north",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gun",
-    to = "s_gun_a",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gun_north",
-    to = "s_gun_a_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gun_east",
-    to = "s_gun_a_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gun_south",
-    to = "s_gun_a_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gun_west",
-    to = "s_gun_a_west",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gun_looted",
-    to = "s_gun_a",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gun_looted_north",
-    to = "s_gun_a_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gun_looted_east",
-    to = "s_gun_a_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gun_looted_south",
-    to = "s_gun_a_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gun_looted_west",
-    to = "s_gun_a_west",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gun_roof",
-    to = "s_gun_a_roof",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gun_roof_north",
-    to = "s_gun_a_roof_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gun_roof_east",
-    to = "s_gun_a_roof_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gun_roof_south",
-    to = "s_gun_a_roof_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gun_roof_west",
-    to = "s_gun_a_roof_west",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gun_upper_roof",
-    to = "s_gun_a_roof",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gun_upper_roof_north",
-    to = "s_gun_a_roof_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gun_upper_roof_east",
-    to = "s_gun_a_roof_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gun_upper_roof_south",
-    to = "s_gun_a_roof_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gun_upper_roof_west",
-    to = "s_gun_a_roof_west",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gun_1",
-    to = "s_gun_a",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gun_1_north",
-    to = "s_gun_a_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gun_1_east",
-    to = "s_gun_a_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gun_1_south",
-    to = "s_gun_a_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gun_1_west",
-    to = "s_gun_a_west",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gun_roof_1",
-    to = "s_gun_a_roof",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gun_roof_1_north",
-    to = "s_gun_a_roof_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gun_roof_1_east",
-    to = "s_gun_a_roof_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gun_roof_1_south",
-    to = "s_gun_a_roof_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gun_roof_1_west",
-    to = "s_gun_a_roof_west",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gun_upper_roof_1",
-    to = "s_gun_a_roof",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gun_upper_roof_1_north",
-    to = "s_gun_a_roof_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gun_upper_roof_1_east",
-    to = "s_gun_a_roof_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gun_upper_roof_1_south",
-    to = "s_gun_a_roof_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gun_upper_roof_1_west",
-    to = "s_gun_a_roof_west",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gun_2",
-    to = "s_gun_a",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gun_2_north",
-    to = "s_gun_a_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gun_2_east",
-    to = "s_gun_a_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gun_2_south",
-    to = "s_gun_a_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gun_2_west",
-    to = "s_gun_a_west",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gun_3",
-    to = "s_gun_a",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gun_3_north",
-    to = "s_gun_a_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gun_3_east",
-    to = "s_gun_a_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gun_3_south",
-    to = "s_gun_a_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gun_3_west",
-    to = "s_gun_a_west",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gun_3_looted",
-    to = "s_gun_a",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gun_3_looted_north",
-    to = "s_gun_a_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gun_3_looted_east",
-    to = "s_gun_a_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gun_3_looted_south",
-    to = "s_gun_a_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gun_3_looted_west",
-    to = "s_gun_a_west",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gun_roof_3",
-    to = "s_gun_a_roof",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gun_roof_3_north",
-    to = "s_gun_a_roof_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gun_roof_3_east",
-    to = "s_gun_a_roof_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gun_roof_3_south",
-    to = "s_gun_a_roof_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gun_roof_3_west",
-    to = "s_gun_a_roof_west",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gun_4",
-    to = "s_gun_a",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gun_4_north",
-    to = "s_gun_a_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gun_4_east",
-    to = "s_gun_a_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gun_4_south",
-    to = "s_gun_a_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gun_4_west",
-    to = "s_gun_a_west",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gun_4_looted",
-    to = "s_gun_a",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gun_4_looted_north",
-    to = "s_gun_a_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gun_4_looted_east",
-    to = "s_gun_a_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gun_4_looted_south",
-    to = "s_gun_a_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gun_4_looted_west",
-    to = "s_gun_a_west",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gun_roof_4",
-    to = "s_gun_a_roof",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gun_roof_4_north",
-    to = "s_gun_a_roof_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gun_roof_4_east",
-    to = "s_gun_a_roof_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gun_roof_4_south",
-    to = "s_gun_a_roof_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gun_roof_4_west",
-    to = "s_gun_a_roof_west",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gunstore",
-    to = "s_gun_a",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gunstore_north",
-    to = "s_gun_a_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gunstore_east",
-    to = "s_gun_a_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gunstore_south",
-    to = "s_gun_a_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gunstore_west",
-    to = "s_gun_a_west",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gun_2ndfloor_4",
-    to = "s_gun_a",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gun_2ndfloor_4_north",
-    to = "s_gun_a_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gun_2ndfloor_4_east",
-    to = "s_gun_a_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gun_2ndfloor_4_south",
-    to = "s_gun_a_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gun_2ndfloor_4_west",
-    to = "s_gun_a_west",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gunstore_2ndfloor",
-    to = "s_gun_a",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gunstore_2ndfloor_north",
-    to = "s_gun_a_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gunstore_2ndfloor_east",
-    to = "s_gun_a_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gunstore_2ndfloor_south",
-    to = "s_gun_a_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gunstore_2ndfloor_west",
-    to = "s_gun_a_west",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gunstore_roof",
-    to = "s_gun_a_roof",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gunstore_roof_north",
-    to = "s_gun_a_roof_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gunstore_roof_east",
-    to = "s_gun_a_roof_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gunstore_roof_south",
-    to = "s_gun_a_roof_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gunstore_roof_west",
-    to = "s_gun_a_roof_west",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gunstore_looted",
-    to = "s_gun_a",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gunstore_looted_north",
-    to = "s_gun_a_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gunstore_looted_east",
-    to = "s_gun_a_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gunstore_looted_south",
-    to = "s_gun_a_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gunstore_looted_west",
-    to = "s_gun_a_west",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "silo_roof",
-    to = "silo_roof_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "silo",
-    to = "silo_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "silo_1",
-    to = "silo_1_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "silo_2",
-    to = "silo_2_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "silo_3",
-    to = "silo_3_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "silo_4",
-    to = "silo_4_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "silo_finale",
-    to = "silo_finale_north",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "fema_entrance_north",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "fema_entrance_south",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "fema_entrance_east",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "fema_entrance_west",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "fema_entrance_roof_north",
-    to = "open_air",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "fema_entrance_roof_south",
-    to = "open_air",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "fema_entrance_roof_east",
-    to = "open_air",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "fema_entrance_roof_west",
-    to = "open_air",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "fema_north",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "fema_south",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "fema_east",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "fema_west",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "fema_1_3_north",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "fema_1_3_south",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "fema_1_3_east",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "fema_1_3_west",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "fema_2_1_north",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "fema_2_1_south",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "fema_2_1_east",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "fema_2_1_west",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "fema_2_2_north",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "fema_2_2_south",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "fema_2_2_east",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "fema_2_2_west",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "fema_2_3_north",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "fema_2_3_south",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "fema_2_3_east",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "fema_2_3_west",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "fema_3_1_north",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "fema_3_1_south",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "fema_3_1_east",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "fema_3_1_west",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "fema_3_2_north",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "fema_3_2_south",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "fema_3_2_east",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "fema_3_2_west",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "fema_3_3_north",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "fema_3_3_south",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "fema_3_3_east",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "fema_3_3_west",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "fema_roof_north",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "fema_roof_south",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "fema_roof_east",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "fema_roof_west",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "fema_1_3_roof_north",
-    to = "open_air",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "fema_1_3_roof_south",
-    to = "open_air",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "fema_1_3_roof_east",
-    to = "open_air",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "fema_1_3_roof_west",
-    to = "open_air",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "FEMA_tlc_north",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "FEMA_tlc_south",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "FEMA_tlc_east",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "FEMA_tlc_west",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "FEMA_te_north",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "FEMA_te_south",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "FEMA_te_east",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "FEMA_te_west",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "FEMA_trc_north",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "FEMA_trc_south",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "FEMA_trc_east",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "FEMA_trc_west",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "FEMA_le_north",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "FEMA_le_south",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "FEMA_le_east",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "FEMA_le_west",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "FEMA_mid_north",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "FEMA_mid_south",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "FEMA_mid_east",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "FEMA_mid_west",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "FEMA_re_north",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "FEMA_re_south",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "FEMA_re_east",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "FEMA_re_west",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "FEMA_blc_north",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "FEMA_blc_south",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "FEMA_blc_east",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "FEMA_blc_west",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "FEMA_brc_north",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "FEMA_brc_south",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "FEMA_brc_east",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "FEMA_brc_west",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "FEMA_entrance_north",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "FEMA_entrance_south",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "FEMA_entrance_east",
-    to = "field",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "FEMA_entrance_west",
-    to = "field",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gas_north",
-    to = "s_gas_1_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gas_south",
-    to = "s_gas_1_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gas_east",
-    to = "s_gas_1_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "s_gas_west",
-    to = "s_gas_1_west",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "outpost_cross_north",
-    to = "outpost_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "outpost_cross_south",
-    to = "outpost_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "outpost_cross_east",
-    to = "outpost_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "outpost_cross_west",
-    to = "outpost_west",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "outpost_cross_roof_north",
-    to = "outpost_roof_north",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "outpost_cross_roof_south",
-    to = "outpost_roof_south",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "outpost_cross_roof_east",
-    to = "outpost_roof_east",
-}
-content.add(definition)
-end
-
-do
-local definition = content.Migration {
-    kind = "oter",
-    from = "outpost_cross_roof_west",
-    to = "outpost_roof_west",
-}
-content.add(definition)
-end
-end
+add_migrations("oter", {
+    { "s_lightindustry_scen_10_north", "s_lightindustry_10_north" },
+    { "s_lightindustry_scen_11_north", "s_lightindustry_11_north" },
+    { "s_lightindustry_scen_road_0_north", "s_lightindustry_road_0_north" },
+    { "s_lightindustry_scen_road_1_north", "s_lightindustry_road_1_north" },
+    { "s_lightindustry_scen_00_north", "s_lightindustry_00_north" },
+    { "s_lightindustry_scen_01_north", "s_lightindustry_01_north" },
+    { "s_lightindustry_scen_10_roof_north", "s_lightindustry_10_roof_north" },
+    { "s_lightindustry_scen_11_roof_north", "s_lightindustry_11_roof_north" },
+    { "s_lightindustry_scen_00_roof_north", "s_lightindustry_00_roof_north" },
+    { "s_lightindustry_scen_01_roof_north", "s_lightindustry_01_roof_north" },
+    { "s_lightindustry_scen_10_east", "s_lightindustry_10_east" },
+    { "s_lightindustry_scen_11_east", "s_lightindustry_11_east" },
+    { "s_lightindustry_scen_road_0_east", "s_lightindustry_road_0_east" },
+    { "s_lightindustry_scen_road_1_east", "s_lightindustry_road_1_east" },
+    { "s_lightindustry_scen_00_east", "s_lightindustry_00_east" },
+    { "s_lightindustry_scen_01_east", "s_lightindustry_01_east" },
+    { "s_lightindustry_scen_10_roof_east", "s_lightindustry_10_roof_east" },
+    { "s_lightindustry_scen_11_roof_east", "s_lightindustry_11_roof_east" },
+    { "s_lightindustry_scen_00_roof_east", "s_lightindustry_00_roof_east" },
+    { "s_lightindustry_scen_01_roof_east", "s_lightindustry_01_roof_east" },
+    { "s_lightindustry_scen_10_south", "s_lightindustry_10_south" },
+    { "s_lightindustry_scen_11_south", "s_lightindustry_11_south" },
+    { "s_lightindustry_scen_road_0_south", "s_lightindustry_road_0_south" },
+    { "s_lightindustry_scen_road_1_south", "s_lightindustry_road_1_south" },
+    { "s_lightindustry_scen_00_south", "s_lightindustry_00_south" },
+    { "s_lightindustry_scen_01_south", "s_lightindustry_01_south" },
+    { "s_lightindustry_scen_10_roof_south", "s_lightindustry_10_roof_south" },
+    { "s_lightindustry_scen_11_roof_south", "s_lightindustry_11_roof_south" },
+    { "s_lightindustry_scen_00_roof_south", "s_lightindustry_00_roof_south" },
+    { "s_lightindustry_scen_01_roof_south", "s_lightindustry_01_roof_south" },
+    { "s_lightindustry_scen_10_west", "s_lightindustry_10_west" },
+    { "s_lightindustry_scen_11_west", "s_lightindustry_11_west" },
+    { "s_lightindustry_scen_road_0_west", "s_lightindustry_road_0_west" },
+    { "s_lightindustry_scen_road_1_west", "s_lightindustry_road_1_west" },
+    { "s_lightindustry_scen_00_west", "s_lightindustry_00_west" },
+    { "s_lightindustry_scen_01_west", "s_lightindustry_01_west" },
+    { "s_lightindustry_scen_10_roof_west", "s_lightindustry_10_roof_west" },
+    { "s_lightindustry_scen_11_roof_west", "s_lightindustry_11_roof_west" },
+    { "s_lightindustry_scen_00_roof_west", "s_lightindustry_00_roof_west" },
+    { "s_lightindustry_scen_01_roof_west", "s_lightindustry_01_roof_west" },
+    { "shelter_1_north", "shelter_north" },
+    { "shelter_1b_north", "shelter_north" },
+    { "shelter_2_north", "shelter_north" },
+    { "shelter_vandal_north", "shelter_north" },
+    { "shelter_1_vandal_north", "shelter_north" },
+    { "shelter_1b_vandal_north", "shelter_north" },
+    { "shelter_2_vandal_north", "shelter_north" },
+    { "shelter_survivor_north", "shelter_north" },
+    { "shelter_1_survivor_north", "shelter_north" },
+    { "shelter_1b_survivor_north", "shelter_north" },
+    { "shelter_2_survivor_north", "shelter_north" },
+    { "shelter_infested_north", "shelter_north" },
+    { "shelter_1_infested_north", "shelter_north" },
+    { "shelter_1b_infested_north", "shelter_north" },
+    { "shelter_2_infested_north", "shelter_north" },
+    { "shelter_roof_1_north", "shelter_roof_north" },
+    { "shelter_roof_1b_north", "shelter_roof_north" },
+    { "shelter_roof_2_north", "shelter_roof_north" },
+    { "shelter_under_vandal_north", "shelter_under_north" },
+    { "shelter_under_infested_north", "shelter_under_north" },
+    { "shelter_under_1_north", "shelter_under_north" },
+    { "shelter_under_1_vandal_north", "shelter_under_north" },
+    { "shelter_under_1_infested_north", "shelter_under_north" },
+    { "shelter_under_1b_north", "shelter_under_north" },
+    { "shelter_under_1b_vandal_north", "shelter_under_north" },
+    { "shelter_under_1b_infested_north", "shelter_under_north" },
+    { "shelter_under_2_north", "shelter_under_north" },
+    { "shelter_under_2_vandal_north", "shelter_under_north" },
+    { "shelter_under_2_infested_north", "shelter_under_north" },
+    { "shelter_1_unfinished_north", "shelter_unfinished_north" },
+    { "shelter_1b_unfinished_north", "shelter_unfinished_north" },
+    { "shelter_2_unfinished_north", "shelter_unfinished_north" },
+    { "shelter_under_1_unfinished_north", "shelter_under_unfinished_north" },
+    { "shelter_under_1b_unfinished_north", "shelter_under_unfinished_north" },
+    { "shelter_under_2_unfinished_north", "shelter_under_unfinished_north" },
+    { "shelter_1_east", "shelter_east" },
+    { "shelter_1b_east", "shelter_east" },
+    { "shelter_2_east", "shelter_east" },
+    { "shelter_vandal_east", "shelter_east" },
+    { "shelter_1_vandal_east", "shelter_east" },
+    { "shelter_1b_vandal_east", "shelter_east" },
+    { "shelter_2_vandal_east", "shelter_east" },
+    { "shelter_survivor_east", "shelter_east" },
+    { "shelter_1_survivor_east", "shelter_east" },
+    { "shelter_1b_survivor_east", "shelter_east" },
+    { "shelter_2_survivor_east", "shelter_east" },
+    { "shelter_infested_east", "shelter_east" },
+    { "shelter_1_infested_east", "shelter_east" },
+    { "shelter_1b_infested_east", "shelter_east" },
+    { "shelter_2_infested_east", "shelter_east" },
+    { "shelter_roof_1_east", "shelter_roof_east" },
+    { "shelter_roof_1b_east", "shelter_roof_east" },
+    { "shelter_roof_2_east", "shelter_roof_east" },
+    { "shelter_under_vandal_east", "shelter_under_east" },
+    { "shelter_under_infested_east", "shelter_under_east" },
+    { "shelter_under_1_east", "shelter_under_east" },
+    { "shelter_under_1_vandal_east", "shelter_under_east" },
+    { "shelter_under_1_infested_east", "shelter_under_east" },
+    { "shelter_under_1b_east", "shelter_under_east" },
+    { "shelter_under_1b_vandal_east", "shelter_under_east" },
+    { "shelter_under_1b_infested_east", "shelter_under_east" },
+    { "shelter_under_2_east", "shelter_under_east" },
+    { "shelter_under_2_vandal_east", "shelter_under_east" },
+    { "shelter_under_2_infested_east", "shelter_under_east" },
+    { "shelter_1_unfinished_east", "shelter_unfinished_east" },
+    { "shelter_1b_unfinished_east", "shelter_unfinished_east" },
+    { "shelter_2_unfinished_east", "shelter_unfinished_east" },
+    { "shelter_under_1_unfinished_east", "shelter_under_unfinished_east" },
+    { "shelter_under_1b_unfinished_east", "shelter_under_unfinished_east" },
+    { "shelter_under_2_unfinished_east", "shelter_under_unfinished_east" },
+    { "shelter_1_south", "shelter_south" },
+    { "shelter_1b_south", "shelter_south" },
+    { "shelter_2_south", "shelter_south" },
+    { "shelter_vandal_south", "shelter_south" },
+    { "shelter_1_vandal_south", "shelter_south" },
+    { "shelter_1b_vandal_south", "shelter_south" },
+    { "shelter_2_vandal_south", "shelter_south" },
+    { "shelter_survivor_south", "shelter_south" },
+    { "shelter_1_survivor_south", "shelter_south" },
+    { "shelter_1b_survivor_south", "shelter_south" },
+    { "shelter_2_survivor_south", "shelter_south" },
+    { "shelter_infested_south", "shelter_south" },
+    { "shelter_1_infested_south", "shelter_south" },
+    { "shelter_1b_infested_south", "shelter_south" },
+    { "shelter_2_infested_south", "shelter_south" },
+    { "shelter_roof_1_south", "shelter_roof_south" },
+    { "shelter_roof_1b_south", "shelter_roof_south" },
+    { "shelter_roof_2_south", "shelter_roof_south" },
+    { "shelter_under_vandal_south", "shelter_under_south" },
+    { "shelter_under_infested_south", "shelter_under_south" },
+    { "shelter_under_1_south", "shelter_under_south" },
+    { "shelter_under_1_vandal_south", "shelter_under_south" },
+    { "shelter_under_1_infested_south", "shelter_under_south" },
+    { "shelter_under_1b_south", "shelter_under_south" },
+    { "shelter_under_1b_vandal_south", "shelter_under_south" },
+    { "shelter_under_1b_infested_south", "shelter_under_south" },
+    { "shelter_under_2_south", "shelter_under_south" },
+    { "shelter_under_2_vandal_south", "shelter_under_south" },
+    { "shelter_under_2_infested_south", "shelter_under_south" },
+    { "shelter_1_unfinished_south", "shelter_unfinished_south" },
+    { "shelter_1b_unfinished_south", "shelter_unfinished_south" },
+    { "shelter_2_unfinished_south", "shelter_unfinished_south" },
+    { "shelter_under_1_unfinished_south", "shelter_under_unfinished_south" },
+    { "shelter_under_1b_unfinished_south", "shelter_under_unfinished_south" },
+    { "shelter_under_2_unfinished_south", "shelter_under_unfinished_south" },
+    { "shelter_1_west", "shelter_west" },
+    { "shelter_1b_west", "shelter_west" },
+    { "shelter_2_west", "shelter_west" },
+    { "shelter_vandal_west", "shelter_west" },
+    { "shelter_1_vandal_west", "shelter_west" },
+    { "shelter_1b_vandal_west", "shelter_west" },
+    { "shelter_2_vandal_west", "shelter_west" },
+    { "shelter_survivor_west", "shelter_west" },
+    { "shelter_1_survivor_west", "shelter_west" },
+    { "shelter_1b_survivor_west", "shelter_west" },
+    { "shelter_2_survivor_west", "shelter_west" },
+    { "shelter_infested_west", "shelter_west" },
+    { "shelter_1_infested_west", "shelter_west" },
+    { "shelter_1b_infested_west", "shelter_west" },
+    { "shelter_2_infested_west", "shelter_west" },
+    { "shelter_roof_1_west", "shelter_roof_west" },
+    { "shelter_roof_1b_west", "shelter_roof_west" },
+    { "shelter_roof_2_west", "shelter_roof_west" },
+    { "shelter_under_vandal_west", "shelter_under_west" },
+    { "shelter_under_infested_west", "shelter_under_west" },
+    { "shelter_under_1_west", "shelter_under_west" },
+    { "shelter_under_1_vandal_west", "shelter_under_west" },
+    { "shelter_under_1_infested_west", "shelter_under_west" },
+    { "shelter_under_1b_west", "shelter_under_west" },
+    { "shelter_under_1b_vandal_west", "shelter_under_west" },
+    { "shelter_under_1b_infested_west", "shelter_under_west" },
+    { "shelter_under_2_west", "shelter_under_west" },
+    { "shelter_under_2_vandal_west", "shelter_under_west" },
+    { "shelter_under_2_infested_west", "shelter_under_west" },
+    { "shelter_1_unfinished_west", "shelter_unfinished_west" },
+    { "shelter_1b_unfinished_west", "shelter_unfinished_west" },
+    { "shelter_2_unfinished_west", "shelter_unfinished_west" },
+    { "shelter_under_1_unfinished_west", "shelter_under_unfinished_west" },
+    { "shelter_under_1b_unfinished_west", "shelter_under_unfinished_west" },
+    { "shelter_under_2_unfinished_west", "shelter_under_unfinished_west" },
+    { "LIXA_surface_1a_north", "LIXA_surface_1a" },
+    { "LIXA_surface_1b_north", "LIXA_surface_1b" },
+    { "LIXA_surface_2a_north", "LIXA_surface_2a" },
+    { "LIXA_surface_2b_north", "LIXA_surface_2b" },
+    { "LIXA_roof_1a_north", "LIXA_roof_1a" },
+    { "LIXA_roof_1b_north", "LIXA_roof_1b" },
+    { "LIXA_roof_2a_north", "LIXA_roof_2a" },
+    { "LIXA_roof_2b_north", "LIXA_roof_2b" },
+    { "LIXA_stairshaft_1a_north", "LIXA_stairshaft_1a" },
+    { "LIXA_stairshaft_1b_north", "LIXA_stairshaft_1b" },
+    { "LIXA_stairshaft_1c_north", "LIXA_stairshaft_1c" },
+    { "LIXA_stairshaft_1d_north", "LIXA_stairshaft_1d" },
+    { "LIXA_stairshaft_2a_north", "LIXA_stairshaft_2a" },
+    { "LIXA_stairshaft_2b_north", "LIXA_stairshaft_2b" },
+    { "LIXA_stairshaft_2c_north", "LIXA_stairshaft_2c" },
+    { "LIXA_stairshaft_2d_north", "LIXA_stairshaft_2d" },
+    { "LIXA_workfloor_1a_north", "LIXA_workfloor_1a" },
+    { "LIXA_workfloor_1b_north", "LIXA_workfloor_1b" },
+    { "LIXA_workfloor_2a_north", "LIXA_workfloor_2a" },
+    { "LIXA_workfloor_2b_north", "LIXA_workfloor_2b" },
+    { "LIXA_device_2_roof_north", "LIXA_device_2_roof" },
+    { "LIXA_device_3_roof_north", "LIXA_device_3_roof" },
+    { "LIXA_device_1_north", "LIXA_device_1" },
+    { "LIXA_device_2_north", "LIXA_device_2" },
+    { "LIXA_device_3_north", "LIXA_device_3" },
+    { "LIXA_device_unfolded_noaccess_north", "LIXA_device_unfolded_noaccess" },
+    { "LIXA_device_unfolded_A_north", "LIXA_device_unfolded_A" },
+    { "LIXA_device_unfolded_B_north", "LIXA_device_unfolded_B" },
+    { "LIXA_entry_1_north", "LIXA_entry_1" },
+    { "LIXA_entry_2_north", "LIXA_entry_2" },
+    { "LIXA_road_north", "LIXA_road" },
+    { "LIXA_road_guard_north", "LIXA_road_guard" },
+    { "LIXA_road_guard_roof_north", "LIXA_road_guard_roof" },
+    { "LIXA_surface_1a_west", "omt_obsolete" },
+    { "LIXA_surface_1b_west", "omt_obsolete" },
+    { "LIXA_surface_2a_west", "omt_obsolete" },
+    { "LIXA_surface_2b_west", "omt_obsolete" },
+    { "LIXA_roof_1a_west", "omt_obsolete" },
+    { "LIXA_roof_1b_west", "omt_obsolete" },
+    { "LIXA_roof_2a_west", "omt_obsolete" },
+    { "LIXA_roof_2b_west", "omt_obsolete" },
+    { "LIXA_stairshaft_1a_west", "omt_obsolete" },
+    { "LIXA_stairshaft_1b_west", "omt_obsolete" },
+    { "LIXA_stairshaft_1c_west", "omt_obsolete" },
+    { "LIXA_stairshaft_1d_west", "omt_obsolete" },
+    { "LIXA_stairshaft_2a_west", "omt_obsolete" },
+    { "LIXA_stairshaft_2b_west", "omt_obsolete" },
+    { "LIXA_stairshaft_2c_west", "omt_obsolete" },
+    { "LIXA_stairshaft_2d_west", "omt_obsolete" },
+    { "LIXA_workfloor_1a_west", "omt_obsolete" },
+    { "LIXA_workfloor_1b_west", "omt_obsolete" },
+    { "LIXA_workfloor_2a_west", "omt_obsolete" },
+    { "LIXA_workfloor_2b_west", "omt_obsolete" },
+    { "LIXA_device_2_roof_west", "omt_obsolete" },
+    { "LIXA_device_3_roof_west", "omt_obsolete" },
+    { "LIXA_device_1_west", "omt_obsolete" },
+    { "LIXA_device_2_west", "omt_obsolete" },
+    { "LIXA_device_3_west", "omt_obsolete" },
+    { "LIXA_device_unfolded_noaccess_west", "omt_obsolete" },
+    { "LIXA_device_unfolded_A_west", "omt_obsolete" },
+    { "LIXA_device_unfolded_B_west", "omt_obsolete" },
+    { "LIXA_entry_1_west", "omt_obsolete" },
+    { "LIXA_entry_2_west", "omt_obsolete" },
+    { "LIXA_road_west", "omt_obsolete" },
+    { "LIXA_road_guard_west", "omt_obsolete" },
+    { "LIXA_road_guard_roof_west", "omt_obsolete" },
+    { "LIXA_surface_1a_east", "omt_obsolete" },
+    { "LIXA_surface_1b_east", "omt_obsolete" },
+    { "LIXA_surface_2a_east", "omt_obsolete" },
+    { "LIXA_surface_2b_east", "omt_obsolete" },
+    { "LIXA_roof_1a_east", "omt_obsolete" },
+    { "LIXA_roof_1b_east", "omt_obsolete" },
+    { "LIXA_roof_2a_east", "omt_obsolete" },
+    { "LIXA_roof_2b_east", "omt_obsolete" },
+    { "LIXA_stairshaft_1a_east", "omt_obsolete" },
+    { "LIXA_stairshaft_1b_east", "omt_obsolete" },
+    { "LIXA_stairshaft_1c_east", "omt_obsolete" },
+    { "LIXA_stairshaft_1d_east", "omt_obsolete" },
+    { "LIXA_stairshaft_2a_east", "omt_obsolete" },
+    { "LIXA_stairshaft_2b_east", "omt_obsolete" },
+    { "LIXA_stairshaft_2c_east", "omt_obsolete" },
+    { "LIXA_stairshaft_2d_east", "omt_obsolete" },
+    { "LIXA_workfloor_1a_east", "omt_obsolete" },
+    { "LIXA_workfloor_1b_east", "omt_obsolete" },
+    { "LIXA_workfloor_2a_east", "omt_obsolete" },
+    { "LIXA_workfloor_2b_east", "omt_obsolete" },
+    { "LIXA_device_2_roof_east", "omt_obsolete" },
+    { "LIXA_device_3_roof_east", "omt_obsolete" },
+    { "LIXA_device_1_east", "omt_obsolete" },
+    { "LIXA_device_2_east", "omt_obsolete" },
+    { "LIXA_device_3_east", "omt_obsolete" },
+    { "LIXA_device_unfolded_noaccess_east", "omt_obsolete" },
+    { "LIXA_device_unfolded_A_east", "omt_obsolete" },
+    { "LIXA_device_unfolded_B_east", "omt_obsolete" },
+    { "LIXA_entry_1_east", "omt_obsolete" },
+    { "LIXA_entry_2_east", "omt_obsolete" },
+    { "LIXA_road_east", "omt_obsolete" },
+    { "LIXA_road_guard_east", "omt_obsolete" },
+    { "LIXA_road_guard_roof_east", "omt_obsolete" },
+    { "LIXA_surface_1a_south", "omt_obsolete" },
+    { "LIXA_surface_1b_south", "omt_obsolete" },
+    { "LIXA_surface_2a_south", "omt_obsolete" },
+    { "LIXA_surface_2b_south", "omt_obsolete" },
+    { "LIXA_roof_1a_south", "omt_obsolete" },
+    { "LIXA_roof_1b_south", "omt_obsolete" },
+    { "LIXA_roof_2a_south", "omt_obsolete" },
+    { "LIXA_roof_2b_south", "omt_obsolete" },
+    { "LIXA_stairshaft_1a_south", "omt_obsolete" },
+    { "LIXA_stairshaft_1b_south", "omt_obsolete" },
+    { "LIXA_stairshaft_1c_south", "omt_obsolete" },
+    { "LIXA_stairshaft_1d_south", "omt_obsolete" },
+    { "LIXA_stairshaft_2a_south", "omt_obsolete" },
+    { "LIXA_stairshaft_2b_south", "omt_obsolete" },
+    { "LIXA_stairshaft_2c_south", "omt_obsolete" },
+    { "LIXA_stairshaft_2d_south", "omt_obsolete" },
+    { "LIXA_workfloor_1a_south", "omt_obsolete" },
+    { "LIXA_workfloor_1b_south", "omt_obsolete" },
+    { "LIXA_workfloor_2a_south", "omt_obsolete" },
+    { "LIXA_workfloor_2b_south", "omt_obsolete" },
+    { "LIXA_device_2_roof_south", "omt_obsolete" },
+    { "LIXA_device_3_roof_south", "omt_obsolete" },
+    { "LIXA_device_1_south", "omt_obsolete" },
+    { "LIXA_device_2_south", "omt_obsolete" },
+    { "LIXA_device_3_south", "omt_obsolete" },
+    { "LIXA_device_unfolded_noaccess_south", "omt_obsolete" },
+    { "LIXA_device_unfolded_A_south", "omt_obsolete" },
+    { "LIXA_device_unfolded_B_south", "omt_obsolete" },
+    { "LIXA_entry_1_south", "omt_obsolete" },
+    { "LIXA_entry_2_south", "omt_obsolete" },
+    { "LIXA_road_south", "omt_obsolete" },
+    { "LIXA_road_guard_south", "omt_obsolete" },
+    { "LIXA_road_guard_roof_south", "omt_obsolete" },
+    { "void_spider_lair_entrance_north", "deep_rock" },
+    { "void_spider_lair_a1_north", "deep_rock" },
+    { "void_spider_lair_a2_north", "deep_rock" },
+    { "void_spider_lair_entrance_east", "deep_rock" },
+    { "void_spider_lair_a1_east", "deep_rock" },
+    { "void_spider_lair_a2_east", "deep_rock" },
+    { "void_spider_lair_entrance_south", "deep_rock" },
+    { "void_spider_lair_a1_south", "deep_rock" },
+    { "void_spider_lair_a2_south", "deep_rock" },
+    { "void_spider_lair_entrance_west", "deep_rock" },
+    { "void_spider_lair_a1_west", "deep_rock" },
+    { "void_spider_lair_a2_west", "deep_rock" },
+    { "lodge_basement_laboratory_entrance", "omt_obsolete" },
+    { "lab", "empty_rock" },
+    { "lab_stairs", "empty_rock" },
+    { "lab_core", "empty_rock" },
+    { "lab_finale", "empty_rock" },
+    { "lab_train_depot", "empty_rock" },
+    { "office_tower_2_a1_tower_lab", "field" },
+    { "tower_lab", "open_air" },
+    { "tower_lab_stairs", "open_air" },
+    { "tower_lab_finale", "open_air" },
+    { "office_tower_lab_a1_roof", "open_air" },
+    { "office_tower_lab_a2_roof", "open_air" },
+    { "office_tower_open_air_corner", "open_air" },
+    { "office_tower_open_air_corner_roof", "open_air" },
+    { "office_tower_lab_b1_roof", "open_air" },
+    { "office_tower_lab_b2_roof", "open_air" },
+    { "office_tower_lab_b3_roof", "open_air" },
+    { "full_basic_lab_roof", "open_air" },
+    { "lab_escape_cells", "empty_rock" },
+    { "lab_escape_entrance", "empty_rock" },
+    { "ants_lab", "empty_rock" },
+    { "ants_lab_stairs", "empty_rock" },
+    { "ice_lab", "empty_rock" },
+    { "ice_lab_stairs", "empty_rock" },
+    { "ice_lab_core", "empty_rock" },
+    { "ice_lab_finale", "empty_rock" },
+    { "prison_1_b_7_hidden", "solid_earth" },
+    { "prison_1_b_8_hidden_lab_stairs", "solid_earth" },
+    { "prison_1_b_9_hidden", "solid_earth" },
+    { "lab_surface_brick_basementD1_hidden_lab_stairs", "solid_earth" },
+    { "lab_surface_brick_basementE1", "solid_earth" },
+    { "basement_hidden_lab_stairs", "basement" },
+    { "central_lab_hq_1", "empty_rock" },
+    { "central_lab_hq_2", "empty_rock" },
+    { "central_lab_hq_3", "empty_rock" },
+    { "central_lab_hq_4", "empty_rock" },
+    { "central_lab_hq_5", "empty_rock" },
+    { "central_lab_hq_6", "empty_rock" },
+    { "central_lab_hq_7", "empty_rock" },
+    { "central_lab_hq_8", "empty_rock" },
+    { "central_lab_hq_9", "empty_rock" },
+    { "central_lab", "empty_rock" },
+    { "central_lab_stairs", "empty_rock" },
+    { "central_lab_core", "empty_rock" },
+    { "central_lab_finale", "empty_rock" },
+    { "central_lab_train_depot", "empty_rock" },
+    { "central_lab_shaft", "empty_rock" },
+    { "central_lab_entrance", "forest" },
+    { "lab_north", "empty_rock" },
+    { "lab_stairs_north", "empty_rock" },
+    { "lab_core_north", "empty_rock" },
+    { "lab_finale_north", "empty_rock" },
+    { "lab_train_depot_north", "empty_rock" },
+    { "office_tower_2_a1_tower_lab_north", "field" },
+    { "tower_lab_north", "open_air" },
+    { "tower_lab_stairs_north", "open_air" },
+    { "tower_lab_finale_north", "open_air" },
+    { "office_tower_lab_a1_roof_north", "open_air" },
+    { "office_tower_lab_a2_roof_north", "open_air" },
+    { "office_tower_open_air_corner_north", "open_air" },
+    { "office_tower_open_air_corner_roof_north", "open_air" },
+    { "office_tower_lab_b1_roof_north", "open_air" },
+    { "office_tower_lab_b2_roof_north", "open_air" },
+    { "office_tower_lab_b3_roof_north", "open_air" },
+    { "full_basic_lab_roof_north", "open_air" },
+    { "lab_escape_cells_north", "empty_rock" },
+    { "lab_escape_entrance_north", "empty_rock" },
+    { "ants_lab_north", "empty_rock" },
+    { "ants_lab_stairs_north", "empty_rock" },
+    { "ice_lab_north", "empty_rock" },
+    { "ice_lab_stairs_north", "empty_rock" },
+    { "ice_lab_core_north", "empty_rock" },
+    { "ice_lab_finale_north", "empty_rock" },
+    { "prison_1_b_7_hidden_north", "solid_earth" },
+    { "prison_1_b_8_hidden_lab_stairs_north", "solid_earth" },
+    { "prison_1_b_9_hidden_north", "solid_earth" },
+    { "lab_surface_brick_basementD1_hidden_lab_stairs_north", "solid_earth" },
+    { "lab_surface_brick_basementE1_north", "solid_earth" },
+    { "basement_hidden_lab_stairs_north", "basement" },
+    { "central_lab_hq_1_north", "empty_rock" },
+    { "central_lab_hq_2_north", "empty_rock" },
+    { "central_lab_hq_3_north", "empty_rock" },
+    { "central_lab_hq_4_north", "empty_rock" },
+    { "central_lab_hq_5_north", "empty_rock" },
+    { "central_lab_hq_6_north", "empty_rock" },
+    { "central_lab_hq_7_north", "empty_rock" },
+    { "central_lab_hq_8_north", "empty_rock" },
+    { "central_lab_hq_9_north", "empty_rock" },
+    { "central_lab_north", "empty_rock" },
+    { "central_lab_stairs_north", "empty_rock" },
+    { "central_lab_core_north", "empty_rock" },
+    { "central_lab_finale_north", "empty_rock" },
+    { "central_lab_train_depot_north", "empty_rock" },
+    { "central_lab_shaft_north", "empty_rock" },
+    { "central_lab_entrance_north", "forest" },
+    { "lab_south", "empty_rock" },
+    { "lab_stairs_south", "empty_rock" },
+    { "lab_core_south", "empty_rock" },
+    { "lab_finale_south", "empty_rock" },
+    { "lab_train_depot_south", "empty_rock" },
+    { "office_tower_2_a1_tower_lab_south", "field" },
+    { "tower_lab_south", "open_air" },
+    { "tower_lab_stairs_south", "open_air" },
+    { "tower_lab_finale_south", "open_air" },
+    { "office_tower_lab_a1_roof_south", "open_air" },
+    { "office_tower_lab_a2_roof_south", "open_air" },
+    { "office_tower_open_air_corner_south", "open_air" },
+    { "office_tower_open_air_corner_roof_south", "open_air" },
+    { "office_tower_lab_b1_roof_south", "open_air" },
+    { "office_tower_lab_b2_roof_south", "open_air" },
+    { "office_tower_lab_b3_roof_south", "open_air" },
+    { "full_basic_lab_roof_south", "open_air" },
+    { "lab_escape_cells_south", "empty_rock" },
+    { "lab_escape_entrance_south", "empty_rock" },
+    { "ants_lab_south", "empty_rock" },
+    { "ants_lab_stairs_south", "empty_rock" },
+    { "ice_lab_south", "empty_rock" },
+    { "ice_lab_stairs_south", "empty_rock" },
+    { "ice_lab_core_south", "empty_rock" },
+    { "ice_lab_finale_south", "empty_rock" },
+    { "prison_1_b_7_hidden_south", "solid_earth" },
+    { "prison_1_b_8_hidden_lab_stairs_south", "solid_earth" },
+    { "prison_1_b_9_hidden_south", "solid_earth" },
+    { "lab_surface_brick_basementD1_hidden_lab_stairs_south", "solid_earth" },
+    { "lab_surface_brick_basementE1_south", "solid_earth" },
+    { "basement_hidden_lab_stairs_south", "basement" },
+    { "central_lab_hq_1_south", "empty_rock" },
+    { "central_lab_hq_2_south", "empty_rock" },
+    { "central_lab_hq_3_south", "empty_rock" },
+    { "central_lab_hq_4_south", "empty_rock" },
+    { "central_lab_hq_5_south", "empty_rock" },
+    { "central_lab_hq_6_south", "empty_rock" },
+    { "central_lab_hq_7_south", "empty_rock" },
+    { "central_lab_hq_8_south", "empty_rock" },
+    { "central_lab_hq_9_south", "empty_rock" },
+    { "central_lab_south", "empty_rock" },
+    { "central_lab_stairs_south", "empty_rock" },
+    { "central_lab_core_south", "empty_rock" },
+    { "central_lab_finale_south", "empty_rock" },
+    { "central_lab_train_depot_south", "empty_rock" },
+    { "central_lab_shaft_south", "empty_rock" },
+    { "central_lab_entrance_south", "forest" },
+    { "lab_east", "empty_rock" },
+    { "lab_stairs_east", "empty_rock" },
+    { "lab_core_east", "empty_rock" },
+    { "lab_finale_east", "empty_rock" },
+    { "lab_train_depot_east", "empty_rock" },
+    { "office_tower_2_a1_tower_lab_east", "field" },
+    { "tower_lab_east", "open_air" },
+    { "tower_lab_stairs_east", "open_air" },
+    { "tower_lab_finale_east", "open_air" },
+    { "office_tower_lab_a1_roof_east", "open_air" },
+    { "office_tower_lab_a2_roof_east", "open_air" },
+    { "office_tower_open_air_corner_east", "open_air" },
+    { "office_tower_open_air_corner_roof_east", "open_air" },
+    { "office_tower_lab_b1_roof_east", "open_air" },
+    { "office_tower_lab_b2_roof_east", "open_air" },
+    { "office_tower_lab_b3_roof_east", "open_air" },
+    { "full_basic_lab_roof_east", "open_air" },
+    { "lab_escape_cells_east", "empty_rock" },
+    { "lab_escape_entrance_east", "empty_rock" },
+    { "ants_lab_east", "empty_rock" },
+    { "ants_lab_stairs_east", "empty_rock" },
+    { "ice_lab_east", "empty_rock" },
+    { "ice_lab_stairs_east", "empty_rock" },
+    { "ice_lab_core_east", "empty_rock" },
+    { "ice_lab_finale_east", "empty_rock" },
+    { "prison_1_b_7_hidden_east", "solid_earth" },
+    { "prison_1_b_8_hidden_lab_stairs_east", "solid_earth" },
+    { "prison_1_b_9_hidden_east", "solid_earth" },
+    { "lab_surface_brick_basementD1_hidden_lab_stairs_east", "solid_earth" },
+    { "lab_surface_brick_basementE1_east", "solid_earth" },
+    { "basement_hidden_lab_stairs_east", "basement" },
+    { "central_lab_hq_1_east", "empty_rock" },
+    { "central_lab_hq_2_east", "empty_rock" },
+    { "central_lab_hq_3_east", "empty_rock" },
+    { "central_lab_hq_4_east", "empty_rock" },
+    { "central_lab_hq_5_east", "empty_rock" },
+    { "central_lab_hq_6_east", "empty_rock" },
+    { "central_lab_hq_7_east", "empty_rock" },
+    { "central_lab_hq_8_east", "empty_rock" },
+    { "central_lab_hq_9_east", "empty_rock" },
+    { "central_lab_east", "empty_rock" },
+    { "central_lab_stairs_east", "empty_rock" },
+    { "central_lab_core_east", "empty_rock" },
+    { "central_lab_finale_east", "empty_rock" },
+    { "central_lab_train_depot_east", "empty_rock" },
+    { "central_lab_shaft_east", "empty_rock" },
+    { "central_lab_entrance_east", "forest" },
+    { "lab_west", "empty_rock" },
+    { "lab_stairs_west", "empty_rock" },
+    { "lab_core_west", "empty_rock" },
+    { "lab_finale_west", "empty_rock" },
+    { "lab_train_depot_west", "empty_rock" },
+    { "office_tower_2_a1_tower_lab_west", "field" },
+    { "tower_lab_west", "open_air" },
+    { "tower_lab_stairs_west", "open_air" },
+    { "tower_lab_finale_west", "open_air" },
+    { "office_tower_lab_a1_roof_west", "open_air" },
+    { "office_tower_lab_a2_roof_west", "open_air" },
+    { "office_tower_open_air_corner_west", "open_air" },
+    { "office_tower_open_air_corner_roof_west", "open_air" },
+    { "office_tower_lab_b1_roof_west", "open_air" },
+    { "office_tower_lab_b2_roof_west", "open_air" },
+    { "office_tower_lab_b3_roof_west", "open_air" },
+    { "full_basic_lab_roof_west", "open_air" },
+    { "lab_escape_cells_west", "empty_rock" },
+    { "lab_escape_entrance_west", "empty_rock" },
+    { "ants_lab_west", "empty_rock" },
+    { "ants_lab_stairs_west", "empty_rock" },
+    { "ice_lab_west", "empty_rock" },
+    { "ice_lab_stairs_west", "empty_rock" },
+    { "ice_lab_core_west", "empty_rock" },
+    { "ice_lab_finale_west", "empty_rock" },
+    { "prison_1_b_7_hidden_west", "solid_earth" },
+    { "prison_1_b_8_hidden_lab_stairs_west", "solid_earth" },
+    { "prison_1_b_9_hidden_west", "solid_earth" },
+    { "lab_surface_brick_basementD1_hidden_lab_stairs_west", "solid_earth" },
+    { "lab_surface_brick_basementE1_west", "solid_earth" },
+    { "basement_hidden_lab_stairs_west", "basement" },
+    { "central_lab_hq_1_west", "empty_rock" },
+    { "central_lab_hq_2_west", "empty_rock" },
+    { "central_lab_hq_3_west", "empty_rock" },
+    { "central_lab_hq_4_west", "empty_rock" },
+    { "central_lab_hq_5_west", "empty_rock" },
+    { "central_lab_hq_6_west", "empty_rock" },
+    { "central_lab_hq_7_west", "empty_rock" },
+    { "central_lab_hq_8_west", "empty_rock" },
+    { "central_lab_hq_9_west", "empty_rock" },
+    { "central_lab_west", "empty_rock" },
+    { "central_lab_stairs_west", "empty_rock" },
+    { "central_lab_core_west", "empty_rock" },
+    { "central_lab_finale_west", "empty_rock" },
+    { "central_lab_train_depot_west", "empty_rock" },
+    { "central_lab_shaft_west", "empty_rock" },
+    { "central_lab_entrance_west", "forest" },
+    { "hw_supports", "hw_supports_north" },
+    { "lmoe_prepperquest_north", "field" },
+    { "lmoe_roof_north", "open_air" },
+    { "lmoe_zombie_north", "field" },
+    { "lmoe_under_empty_north", "lmoe_under_north" },
+    { "lmoe_zombie_under_empty_north", "lmoe_under_north" },
+    { "lmoe_prepperquest_east", "field" },
+    { "lmoe_roof_east", "open_air" },
+    { "lmoe_zombie_east", "field" },
+    { "lmoe_under_empty_east", "lmoe_under_east" },
+    { "lmoe_zombie_under_empty_east", "lmoe_under_east" },
+    { "lmoe_prepperquest_south", "field" },
+    { "lmoe_roof_south", "open_air" },
+    { "lmoe_zombie_south", "field" },
+    { "lmoe_under_empty_south", "lmoe_under_south" },
+    { "lmoe_zombie_under_empty_south", "lmoe_under_south" },
+    { "lmoe_prepperquest_west", "field" },
+    { "lmoe_roof_west", "open_air" },
+    { "lmoe_zombie_west", "field" },
+    { "lmoe_under_empty_west", "lmoe_under_west" },
+    { "lmoe_zombie_under_empty_west", "lmoe_under_west" },
+    { "horse_farm_1", "omt_obsolete" },
+    { "horse_farm_11", "omt_obsolete" },
+    { "horse_farm_12", "omt_obsolete" },
+    { "horse_farm_14", "omt_obsolete" },
+    { "horse_farm_15", "omt_obsolete" },
+    { "horse_farm_16", "omt_obsolete" },
+    { "horse_farm_3", "omt_obsolete" },
+    { "horse_farm_5", "omt_obsolete" },
+    { "horse_farm_6", "omt_obsolete" },
+    { "horse_farm_8", "omt_obsolete" },
+    { "horse_farm_13_roof", "omt_obsolete" },
+    { "horse_farm_13", "omt_obsolete" },
+    { "horse_farm_2", "omt_obsolete" },
+    { "horse_farm_4", "omt_obsolete" },
+    { "horse_farm_4_roof", "omt_obsolete" },
+    { "horse_farm_7", "omt_obsolete" },
+    { "horse_farm_7_hayloft", "omt_obsolete" },
+    { "horse_farm_7_roof", "omt_obsolete" },
+    { "horse_farm_9", "omt_obsolete" },
+    { "horse_farm_9_roof", "omt_obsolete" },
+    { "horse_farm_10", "omt_obsolete" },
+    { "horse_farm_10_roof", "omt_obsolete" },
+    { "horse_farm_13_2ndfloor", "omt_obsolete" },
+    { "bunker_shop_g_north", "derelict_property_north" },
+    { "bunker_shop_g_south", "derelict_property_south" },
+    { "bunker_shop_g_east", "derelict_property_east" },
+    { "bunker_shop_g_west", "derelict_property_west" },
+    { "bunker_shop_b_north", "solid_earth" },
+    { "bunker_shop_b_south", "solid_earth" },
+    { "bunker_shop_b_east", "solid_earth" },
+    { "bunker_shop_b_west", "solid_earth" },
+    { "megastore_parking_north", "s_lot_no_sidewalk_north" },
+    { "megastore_parking_east", "s_lot_no_sidewalk_east" },
+    { "megastore_parking_south", "s_lot_no_sidewalk_south" },
+    { "megastore_parking_west", "s_lot_no_sidewalk_west" },
+    { "dirt_road_turn1_east", "dirt_road_turn_east" },
+    { "dirt_road_turn1_forest_east", "dirt_road_turn_forest_east" },
+    { "dirt_road_turn1_forest_north", "dirt_road_turn_forest_north" },
+    { "dirt_road_turn1_forest_south", "dirt_road_turn_forest_south" },
+    { "dirt_road_turn1_forest_west", "dirt_road_turn_forest_west" },
+    { "dirt_road_turn1_north", "dirt_road_turn_north" },
+    { "dirt_road_turn1_south", "dirt_road_turn_south" },
+    { "dirt_road_turn1_west", "dirt_road_turn_west" },
+    { "meadow_core_north", "meadow_core" },
+    { "meadow_core_east", "meadow_core" },
+    { "meadow_core_south", "meadow_core" },
+    { "meadow_core_west", "meadow_core" },
+    { "city_center", "road_nesw_manhole" },
+    { "apartments_con_tower_001_east", "omt_obsolete" },
+    { "apartments_con_tower_001_north", "omt_obsolete" },
+    { "apartments_con_tower_001_south", "omt_obsolete" },
+    { "apartments_con_tower_001_west", "omt_obsolete" },
+    { "apartments_con_tower_101_east", "omt_obsolete" },
+    { "apartments_con_tower_101_north", "omt_obsolete" },
+    { "apartments_con_tower_101_south", "omt_obsolete" },
+    { "apartments_con_tower_101_west", "omt_obsolete" },
+    { "campground_1a_npc_east", "omt_obsolete" },
+    { "campground_1a_npc_north", "omt_obsolete" },
+    { "campground_1a_npc_south", "omt_obsolete" },
+    { "campground_1a_npc_west", "omt_obsolete" },
+    { "campground_1b_npc_east", "omt_obsolete" },
+    { "campground_1b_npc_north", "omt_obsolete" },
+    { "campground_1b_npc_south", "omt_obsolete" },
+    { "campground_1b_npc_west", "omt_obsolete" },
+    { "campground_2a_npc_east", "omt_obsolete" },
+    { "campground_2a_npc_north", "omt_obsolete" },
+    { "campground_2a_npc_south", "omt_obsolete" },
+    { "campground_2a_npc_west", "omt_obsolete" },
+    { "campground_2b_npc_east", "omt_obsolete" },
+    { "campground_2b_npc_north", "omt_obsolete" },
+    { "campground_2b_npc_south", "omt_obsolete" },
+    { "campground_2b_npc_west", "omt_obsolete" },
+    { "campground_roof_npc_east", "omt_obsolete" },
+    { "campground_roof_npc_north", "omt_obsolete" },
+    { "campground_roof_npc_south", "omt_obsolete" },
+    { "campground_roof_npc_west", "omt_obsolete" },
+    { "trailerparksmall0_east", "omt_obsolete" },
+    { "trailerparksmall0_north", "omt_obsolete" },
+    { "trailerparksmall0_roof_east", "omt_obsolete" },
+    { "trailerparksmall0_roof_north", "omt_obsolete" },
+    { "trailerparksmall0_roof_south", "omt_obsolete" },
+    { "trailerparksmall0_roof_west", "omt_obsolete" },
+    { "trailerparksmall0_south", "omt_obsolete" },
+    { "trailerparksmall0_west", "omt_obsolete" },
+    { "trailerparksmall1_east", "omt_obsolete" },
+    { "trailerparksmall1_north", "omt_obsolete" },
+    { "trailerparksmall1_roof_east", "omt_obsolete" },
+    { "trailerparksmall1_roof_north", "omt_obsolete" },
+    { "trailerparksmall1_roof_south", "omt_obsolete" },
+    { "trailerparksmall1_roof_west", "omt_obsolete" },
+    { "trailerparksmall1_south", "omt_obsolete" },
+    { "trailerparksmall1_west", "omt_obsolete" },
+    { "trailerparksmall2_east", "omt_obsolete" },
+    { "trailerparksmall2_north", "omt_obsolete" },
+    { "trailerparksmall2_roof_east", "omt_obsolete" },
+    { "trailerparksmall2_roof_north", "omt_obsolete" },
+    { "trailerparksmall2_roof_south", "omt_obsolete" },
+    { "trailerparksmall2_roof_west", "omt_obsolete" },
+    { "trailerparksmall2_south", "omt_obsolete" },
+    { "trailerparksmall2_west", "omt_obsolete" },
+    { "full_basic_lab_roof_north", "full_mutagen_lab_roof" },
+    { "full_basic_lab_roof_east", "full_mutagen_lab_roof" },
+    { "full_basic_lab_roof_south", "full_mutagen_lab_roof" },
+    { "full_basic_lab_roof_west", "full_mutagen_lab_roof" },
+    { "dirt_road_turnback_north", "rural_road_end_north" },
+    { "dirt_road_turnback_east", "rural_road_end_east" },
+    { "dirt_road_turnback_south", "rural_road_end_south" },
+    { "dirt_road_turnback_west", "rural_road_end_west" },
+    { "rural_road_north", "rural_road_ns" },
+    { "rural_road_east", "rural_road_ew" },
+    { "rural_road_south", "rural_road_ns" },
+    { "rural_road_west", "rural_road_ew" },
+    { "dirt_road_north", "rural_road_ns" },
+    { "dirt_road_east", "rural_road_ew" },
+    { "dirt_road_south", "rural_road_ns" },
+    { "dirt_road_west", "rural_road_ew" },
+    { "rural_road_turn_north", "rural_road_sw" },
+    { "rural_road_turn_east", "rural_road_wn" },
+    { "rural_road_turn_south", "rural_road_ne" },
+    { "rural_road_turn_west", "rural_road_es" },
+    { "rural_road_turn1_north", "rural_road_es" },
+    { "rural_road_turn1_east", "rural_road_sw" },
+    { "rural_road_turn1_south", "rural_road_wn" },
+    { "rural_road_turn1_west", "rural_road_ne" },
+    { "dirt_road_turn_north", "rural_road_sw" },
+    { "dirt_road_turn_east", "rural_road_wn" },
+    { "dirt_road_turn_south", "rural_road_ne" },
+    { "dirt_road_turn_west", "rural_road_es" },
+    { "rural_road_3way_north", "rural_road_nes" },
+    { "rural_road_3way_east", "rural_road_esw" },
+    { "rural_road_3way_south", "rural_road_nsw" },
+    { "rural_road_3way_west", "rural_road_new" },
+    { "dirt_road_3way_north", "rural_road_esw" },
+    { "dirt_road_3way_east", "rural_road_nsw" },
+    { "dirt_road_3way_south", "rural_road_new" },
+    { "dirt_road_3way_west", "rural_road_nes" },
+    { "dirt_road_4way_north", "rural_road_nesw" },
+    { "dirt_road_4way_east", "rural_road_nesw" },
+    { "dirt_road_4way_south", "rural_road_nesw" },
+    { "dirt_road_4way_west", "rural_road_nesw" },
+    { "rural_road_forest_north", "rural_road_forest_ns" },
+    { "rural_road_forest_east", "rural_road_forest_ew" },
+    { "rural_road_forest_south", "rural_road_forest_ns" },
+    { "rural_road_forest_west", "rural_road_forest_ew" },
+    { "dirt_road_forest_north", "rural_road_forest_ns" },
+    { "dirt_road_forest_east", "rural_road_forest_ew" },
+    { "dirt_road_forest_south", "rural_road_forest_ns" },
+    { "dirt_road_forest_west", "rural_road_forest_ew" },
+    { "rural_road_turn_forest_north", "rural_road_forest_sw" },
+    { "rural_road_turn_forest_east", "rural_road_forest_wn" },
+    { "rural_road_turn_forest_south", "rural_road_forest_ne" },
+    { "rural_road_turn_forest_west", "rural_road_forest_es" },
+    { "rural_road_turn1_forest_north", "rural_road_forest_es" },
+    { "rural_road_turn1_forest_east", "rural_road_forest_sw" },
+    { "rural_road_turn1_forest_south", "rural_road_forest_wn" },
+    { "rural_road_turn1_forest_west", "rural_road_forest_ne" },
+    { "dirt_road_turn_forest_north", "rural_road_forest_sw" },
+    { "dirt_road_turn_forest_east", "rural_road_forest_wn" },
+    { "dirt_road_turn_forest_south", "rural_road_forest_ne" },
+    { "dirt_road_turn_forest_west", "rural_road_forest_es" },
+    { "rural_road_3way_forest_north", "rural_road_forest_nes" },
+    { "rural_road_3way_forest_east", "rural_road_forest_esw" },
+    { "rural_road_3way_forest_south", "rural_road_forest_nsw" },
+    { "rural_road_3way_forest_west", "rural_road_forest_new" },
+    { "dirt_road_3way_forest_north", "rural_road_forest_esw" },
+    { "dirt_road_3way_forest_east", "rural_road_forest_nsw" },
+    { "dirt_road_3way_forest_south", "rural_road_forest_new" },
+    { "dirt_road_3way_forest_west", "rural_road_forest_nes" },
+    { "cabin_liam_driveway", "rural_road_forest_ns" },
+    { "cabin_liam_driveway_north", "rural_road_forest_ns" },
+    { "hellmouth", "empty_rock" },
+    { "rift", "empty_rock" },
+    { "house_05ab", "house_05" },
+    { "house_05ab_basement_north", "house_05_basement_north" },
+    { "house_05ab_basement_east", "house_05_basement_east" },
+    { "house_05ab_basement_south", "house_05_basement_south" },
+    { "house_05ab_basement_west", "house_05_basement_west" },
+    { "house_05ab_north", "house_05_north" },
+    { "house_05ab_east", "house_05_east" },
+    { "house_05ab_south", "house_05_south" },
+    { "house_05ab_west", "house_05_west" },
+    { "2farm_roof_15_north", "open_air" },
+    { "2farm_roof_15_east", "open_air" },
+    { "2farm_roof_15_south", "open_air" },
+    { "2farm_roof_15_west", "open_air" },
+    { "farm_lot_M1_north", "farmland_straight_east" },
+    { "farm_lot_M1_east", "farmland_straight_south" },
+    { "farm_lot_M1_south", "farmland_straight_west" },
+    { "farm_lot_M1_west", "farmland_straight_north" },
+    { "farm_lot_wire_straight_h_north", "farmland_straight_east" },
+    { "farm_lot_wire_straight_h_east", "farmland_straight_south" },
+    { "farm_lot_wire_straight_h_south", "farmland_straight_west" },
+    { "farm_lot_wire_straight_h_west", "farmland_straight_north" },
+    { "farm_lot_wire_turn_h_north", "farmland_straight_east" },
+    { "farm_lot_wire_turn_h_east", "farmland_straight_south" },
+    { "farm_lot_wire_turn_h_south", "farmland_straight_west" },
+    { "farm_lot_wire_turn_h_west", "farmland_straight_north" },
+    { "farm_lot_wire_straight_v_north", "farmland_straight_north" },
+    { "farm_lot_wire_straight_v_east", "farmland_straight_east" },
+    { "farm_lot_wire_straight_v_south", "farmland_straight_south" },
+    { "farm_lot_wire_straight_v_west", "farmland_straight_west" },
+    { "farm_lot_wire_straight_v_open_north", "farmland_straight_north" },
+    { "farm_lot_wire_straight_v_open_east", "farmland_straight_east" },
+    { "farm_lot_wire_straight_v_open_south", "farmland_straight_south" },
+    { "farm_lot_wire_straight_v_open_west", "farmland_straight_west" },
+    { "farm_lot_wire_turn_v_north", "farmland_straight_north" },
+    { "farm_lot_wire_turn_v_east", "farmland_straight_east" },
+    { "farm_lot_wire_turn_v_south", "farmland_straight_south" },
+    { "farm_lot_wire_turn_v_west", "farmland_straight_west" },
+    { "farm_lot_wire_turn_v_open_north", "farmland_straight_north" },
+    { "farm_lot_wire_turn_v_open_east", "farmland_straight_east" },
+    { "farm_lot_wire_turn_v_open_south", "farmland_straight_south" },
+    { "farm_lot_wire_turn_v_open_west", "farmland_straight_west" },
+    { "rock", "empty_rock" },
+    { "slimepit_top", "slimepit_z0_north" },
+    { "slimepit_bottom", "slimepit_z-1_north" },
+    { "slimepit", "slimepit_z-2_north" },
+    { "slimepit_down", "slimepit_z0_north" },
+    { "s_gun", "s_gun_a" },
+    { "s_gun_north", "s_gun_a_north" },
+    { "s_gun_east", "s_gun_a_east" },
+    { "s_gun_south", "s_gun_a_south" },
+    { "s_gun_west", "s_gun_a_west" },
+    { "s_gun_looted", "s_gun_a" },
+    { "s_gun_looted_north", "s_gun_a_north" },
+    { "s_gun_looted_east", "s_gun_a_east" },
+    { "s_gun_looted_south", "s_gun_a_south" },
+    { "s_gun_looted_west", "s_gun_a_west" },
+    { "s_gun_roof", "s_gun_a_roof" },
+    { "s_gun_roof_north", "s_gun_a_roof_north" },
+    { "s_gun_roof_east", "s_gun_a_roof_east" },
+    { "s_gun_roof_south", "s_gun_a_roof_south" },
+    { "s_gun_roof_west", "s_gun_a_roof_west" },
+    { "s_gun_upper_roof", "s_gun_a_roof" },
+    { "s_gun_upper_roof_north", "s_gun_a_roof_north" },
+    { "s_gun_upper_roof_east", "s_gun_a_roof_east" },
+    { "s_gun_upper_roof_south", "s_gun_a_roof_south" },
+    { "s_gun_upper_roof_west", "s_gun_a_roof_west" },
+    { "s_gun_1", "s_gun_a" },
+    { "s_gun_1_north", "s_gun_a_north" },
+    { "s_gun_1_east", "s_gun_a_east" },
+    { "s_gun_1_south", "s_gun_a_south" },
+    { "s_gun_1_west", "s_gun_a_west" },
+    { "s_gun_roof_1", "s_gun_a_roof" },
+    { "s_gun_roof_1_north", "s_gun_a_roof_north" },
+    { "s_gun_roof_1_east", "s_gun_a_roof_east" },
+    { "s_gun_roof_1_south", "s_gun_a_roof_south" },
+    { "s_gun_roof_1_west", "s_gun_a_roof_west" },
+    { "s_gun_upper_roof_1", "s_gun_a_roof" },
+    { "s_gun_upper_roof_1_north", "s_gun_a_roof_north" },
+    { "s_gun_upper_roof_1_east", "s_gun_a_roof_east" },
+    { "s_gun_upper_roof_1_south", "s_gun_a_roof_south" },
+    { "s_gun_upper_roof_1_west", "s_gun_a_roof_west" },
+    { "s_gun_2", "s_gun_a" },
+    { "s_gun_2_north", "s_gun_a_north" },
+    { "s_gun_2_east", "s_gun_a_east" },
+    { "s_gun_2_south", "s_gun_a_south" },
+    { "s_gun_2_west", "s_gun_a_west" },
+    { "s_gun_3", "s_gun_a" },
+    { "s_gun_3_north", "s_gun_a_north" },
+    { "s_gun_3_east", "s_gun_a_east" },
+    { "s_gun_3_south", "s_gun_a_south" },
+    { "s_gun_3_west", "s_gun_a_west" },
+    { "s_gun_3_looted", "s_gun_a" },
+    { "s_gun_3_looted_north", "s_gun_a_north" },
+    { "s_gun_3_looted_east", "s_gun_a_east" },
+    { "s_gun_3_looted_south", "s_gun_a_south" },
+    { "s_gun_3_looted_west", "s_gun_a_west" },
+    { "s_gun_roof_3", "s_gun_a_roof" },
+    { "s_gun_roof_3_north", "s_gun_a_roof_north" },
+    { "s_gun_roof_3_east", "s_gun_a_roof_east" },
+    { "s_gun_roof_3_south", "s_gun_a_roof_south" },
+    { "s_gun_roof_3_west", "s_gun_a_roof_west" },
+    { "s_gun_4", "s_gun_a" },
+    { "s_gun_4_north", "s_gun_a_north" },
+    { "s_gun_4_east", "s_gun_a_east" },
+    { "s_gun_4_south", "s_gun_a_south" },
+    { "s_gun_4_west", "s_gun_a_west" },
+    { "s_gun_4_looted", "s_gun_a" },
+    { "s_gun_4_looted_north", "s_gun_a_north" },
+    { "s_gun_4_looted_east", "s_gun_a_east" },
+    { "s_gun_4_looted_south", "s_gun_a_south" },
+    { "s_gun_4_looted_west", "s_gun_a_west" },
+    { "s_gun_roof_4", "s_gun_a_roof" },
+    { "s_gun_roof_4_north", "s_gun_a_roof_north" },
+    { "s_gun_roof_4_east", "s_gun_a_roof_east" },
+    { "s_gun_roof_4_south", "s_gun_a_roof_south" },
+    { "s_gun_roof_4_west", "s_gun_a_roof_west" },
+    { "s_gunstore", "s_gun_a" },
+    { "s_gunstore_north", "s_gun_a_north" },
+    { "s_gunstore_east", "s_gun_a_east" },
+    { "s_gunstore_south", "s_gun_a_south" },
+    { "s_gunstore_west", "s_gun_a_west" },
+    { "s_gun_2ndfloor_4", "s_gun_a" },
+    { "s_gun_2ndfloor_4_north", "s_gun_a_north" },
+    { "s_gun_2ndfloor_4_east", "s_gun_a_east" },
+    { "s_gun_2ndfloor_4_south", "s_gun_a_south" },
+    { "s_gun_2ndfloor_4_west", "s_gun_a_west" },
+    { "s_gunstore_2ndfloor", "s_gun_a" },
+    { "s_gunstore_2ndfloor_north", "s_gun_a_north" },
+    { "s_gunstore_2ndfloor_east", "s_gun_a_east" },
+    { "s_gunstore_2ndfloor_south", "s_gun_a_south" },
+    { "s_gunstore_2ndfloor_west", "s_gun_a_west" },
+    { "s_gunstore_roof", "s_gun_a_roof" },
+    { "s_gunstore_roof_north", "s_gun_a_roof_north" },
+    { "s_gunstore_roof_east", "s_gun_a_roof_east" },
+    { "s_gunstore_roof_south", "s_gun_a_roof_south" },
+    { "s_gunstore_roof_west", "s_gun_a_roof_west" },
+    { "s_gunstore_looted", "s_gun_a" },
+    { "s_gunstore_looted_north", "s_gun_a_north" },
+    { "s_gunstore_looted_east", "s_gun_a_east" },
+    { "s_gunstore_looted_south", "s_gun_a_south" },
+    { "s_gunstore_looted_west", "s_gun_a_west" },
+    { "silo_roof", "silo_roof_north" },
+    { "silo", "silo_north" },
+    { "silo_1", "silo_1_north" },
+    { "silo_2", "silo_2_north" },
+    { "silo_3", "silo_3_north" },
+    { "silo_4", "silo_4_north" },
+    { "silo_finale", "silo_finale_north" },
+    { "fema_entrance_north", "field" },
+    { "fema_entrance_south", "field" },
+    { "fema_entrance_east", "field" },
+    { "fema_entrance_west", "field" },
+    { "fema_entrance_roof_north", "open_air" },
+    { "fema_entrance_roof_south", "open_air" },
+    { "fema_entrance_roof_east", "open_air" },
+    { "fema_entrance_roof_west", "open_air" },
+    { "fema_north", "field" },
+    { "fema_south", "field" },
+    { "fema_east", "field" },
+    { "fema_west", "field" },
+    { "fema_1_3_north", "field" },
+    { "fema_1_3_south", "field" },
+    { "fema_1_3_east", "field" },
+    { "fema_1_3_west", "field" },
+    { "fema_2_1_north", "field" },
+    { "fema_2_1_south", "field" },
+    { "fema_2_1_east", "field" },
+    { "fema_2_1_west", "field" },
+    { "fema_2_2_north", "field" },
+    { "fema_2_2_south", "field" },
+    { "fema_2_2_east", "field" },
+    { "fema_2_2_west", "field" },
+    { "fema_2_3_north", "field" },
+    { "fema_2_3_south", "field" },
+    { "fema_2_3_east", "field" },
+    { "fema_2_3_west", "field" },
+    { "fema_3_1_north", "field" },
+    { "fema_3_1_south", "field" },
+    { "fema_3_1_east", "field" },
+    { "fema_3_1_west", "field" },
+    { "fema_3_2_north", "field" },
+    { "fema_3_2_south", "field" },
+    { "fema_3_2_east", "field" },
+    { "fema_3_2_west", "field" },
+    { "fema_3_3_north", "field" },
+    { "fema_3_3_south", "field" },
+    { "fema_3_3_east", "field" },
+    { "fema_3_3_west", "field" },
+    { "fema_roof_north", "field" },
+    { "fema_roof_south", "field" },
+    { "fema_roof_east", "field" },
+    { "fema_roof_west", "field" },
+    { "fema_1_3_roof_north", "open_air" },
+    { "fema_1_3_roof_south", "open_air" },
+    { "fema_1_3_roof_east", "open_air" },
+    { "fema_1_3_roof_west", "open_air" },
+    { "FEMA_tlc_north", "field" },
+    { "FEMA_tlc_south", "field" },
+    { "FEMA_tlc_east", "field" },
+    { "FEMA_tlc_west", "field" },
+    { "FEMA_te_north", "field" },
+    { "FEMA_te_south", "field" },
+    { "FEMA_te_east", "field" },
+    { "FEMA_te_west", "field" },
+    { "FEMA_trc_north", "field" },
+    { "FEMA_trc_south", "field" },
+    { "FEMA_trc_east", "field" },
+    { "FEMA_trc_west", "field" },
+    { "FEMA_le_north", "field" },
+    { "FEMA_le_south", "field" },
+    { "FEMA_le_east", "field" },
+    { "FEMA_le_west", "field" },
+    { "FEMA_mid_north", "field" },
+    { "FEMA_mid_south", "field" },
+    { "FEMA_mid_east", "field" },
+    { "FEMA_mid_west", "field" },
+    { "FEMA_re_north", "field" },
+    { "FEMA_re_south", "field" },
+    { "FEMA_re_east", "field" },
+    { "FEMA_re_west", "field" },
+    { "FEMA_blc_north", "field" },
+    { "FEMA_blc_south", "field" },
+    { "FEMA_blc_east", "field" },
+    { "FEMA_blc_west", "field" },
+    { "FEMA_brc_north", "field" },
+    { "FEMA_brc_south", "field" },
+    { "FEMA_brc_east", "field" },
+    { "FEMA_brc_west", "field" },
+    { "FEMA_entrance_north", "field" },
+    { "FEMA_entrance_south", "field" },
+    { "FEMA_entrance_east", "field" },
+    { "FEMA_entrance_west", "field" },
+    { "s_gas_north", "s_gas_1_north" },
+    { "s_gas_south", "s_gas_1_south" },
+    { "s_gas_east", "s_gas_1_east" },
+    { "s_gas_west", "s_gas_1_west" },
+    { "outpost_cross_north", "outpost_north" },
+    { "outpost_cross_south", "outpost_south" },
+    { "outpost_cross_east", "outpost_east" },
+    { "outpost_cross_west", "outpost_west" },
+    { "outpost_cross_roof_north", "outpost_roof_north" },
+    { "outpost_cross_roof_south", "outpost_roof_south" },
+    { "outpost_cross_roof_east", "outpost_roof_east" },
+    { "outpost_cross_roof_west", "outpost_roof_west" },
+})
 
 -- Native overmap-special migrations
-do
-do
-local definition = content.Migration {
-    kind = "overmap_special",
-    from = "o_lightindustry_scen",
-    to = "o_lightindustry",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "overmap_special",
-    from = "Evac Shelter 1",
-    to = "Evac Shelter",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "overmap_special",
-    from = "Evac Shelter 1b",
-    to = "Evac Shelter",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "overmap_special",
-    from = "Evac Shelter 2",
-    to = "Evac Shelter",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "overmap_special",
-    from = "Evac Shelter Survivor",
-    to = "Evac Shelter",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "overmap_special",
-    from = "Evac Shelter Survivor 1",
-    to = "Evac Shelter",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "overmap_special",
-    from = "Evac Shelter Survivor 1b",
-    to = "Evac Shelter",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "overmap_special",
-    from = "Evac Shelter Survivor 2",
-    to = "Evac Shelter",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "overmap_special",
-    from = "Evac Shelter Vandalized",
-    to = "Evac Shelter",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "overmap_special",
-    from = "Evac Shelter Vandalized 2",
-    to = "Evac Shelter",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "overmap_special",
-    from = "Evac Shelter Vandalized 1b",
-    to = "Evac Shelter",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "overmap_special",
-    from = "Evac Shelter Vandalized 3",
-    to = "Evac Shelter",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "overmap_special",
-    from = "Evac Shelter Infested",
-    to = "Evac Shelter",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "overmap_special",
-    from = "Evac Shelter Infested 1",
-    to = "Evac Shelter",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "overmap_special",
-    from = "Evac Shelter Infested 1b",
-    to = "Evac Shelter",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "overmap_special",
-    from = "Evac Shelter Infested 2",
-    to = "Evac Shelter",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "overmap_special",
-    from = "Evac Shelter Unfinished 1",
-    to = "Evac Shelter Unfinished",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "overmap_special",
-    from = "Evac Shelter Unfinished 1b",
-    to = "Evac Shelter Unfinished",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "overmap_special",
-    from = "Evac Shelter Unfinished 2",
-    to = "Evac Shelter Unfinished",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "overmap_special",
-    from = "void_spider_lair",
-    to = "",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "overmap_special",
-    from = "Lab",
-    to = "",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "overmap_special",
-    from = "Lab with Anthill",
-    to = "",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "overmap_special",
-    from = "Ice Lab",
-    to = "",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "overmap_special",
-    from = "Central Lab",
-    to = "",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "overmap_special",
-    from = "Prison Hidden Lab",
-    to = "",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "overmap_special",
-    from = "basement_hidden_lab_entrance",
-    to = "",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "overmap_special",
-    from = "office_tower_hiddenlab",
-    to = "",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "overmap_special",
-    from = "Occupied LMOE Shelter",
-    to = "LMOE Shelter",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "overmap_special",
-    from = "farm_horse",
-    to = "",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "overmap_special",
-    from = "railroad_city",
-    to = "",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "overmap_special",
-    from = "Railroad Station",
-    to = "",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "overmap_special",
-    from = "house_05ab",
-    to = "house_05",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "overmap_special",
-    from = "Isherwood Farms",
-    to = "Isherwood Farm Mutable",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "overmap_special",
-    from = "FakeSpecial_cs_market_small",
-    to = "cs_market_small",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "overmap_special",
-    from = "FEMA Camp",
-    to = "",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "overmap_special",
-    from = "FEMA_Camp2",
-    to = "",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "overmap_special",
-    from = "FakeSpecial_s_gas",
-    to = "",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "overmap_special",
-    from = "military_outpost_cross",
-    to = "military_outpost",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "overmap_special",
-    from = "bunker shop",
-    to = "",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "overmap_special",
-    from = "s_gun",
-    to = "s_gun_a",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "overmap_special",
-    from = "s_gun_looted",
-    to = "s_gun_a",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "overmap_special",
-    from = "s_gun_1",
-    to = "s_gun_a",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "overmap_special",
-    from = "s_gun_2",
-    to = "s_gun_a",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "overmap_special",
-    from = "s_gun_3",
-    to = "s_gun_a",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "overmap_special",
-    from = "s_gun_3_looted",
-    to = "s_gun_a",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "overmap_special",
-    from = "s_gun_4",
-    to = "s_gun_a",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "overmap_special",
-    from = "s_gun_4_looted",
-    to = "s_gun_a",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "overmap_special",
-    from = "s_gunstore",
-    to = "s_gun_a",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "overmap_special",
-    from = "s_gunstore_looted",
-    to = "s_gun_a",
-}
-content.add(definition)
-end
-end
+add_migrations("overmap_special", {
+    { "o_lightindustry_scen", "o_lightindustry" },
+    { "Evac Shelter 1", "Evac Shelter" },
+    { "Evac Shelter 1b", "Evac Shelter" },
+    { "Evac Shelter 2", "Evac Shelter" },
+    { "Evac Shelter Survivor", "Evac Shelter" },
+    { "Evac Shelter Survivor 1", "Evac Shelter" },
+    { "Evac Shelter Survivor 1b", "Evac Shelter" },
+    { "Evac Shelter Survivor 2", "Evac Shelter" },
+    { "Evac Shelter Vandalized", "Evac Shelter" },
+    { "Evac Shelter Vandalized 2", "Evac Shelter" },
+    { "Evac Shelter Vandalized 1b", "Evac Shelter" },
+    { "Evac Shelter Vandalized 3", "Evac Shelter" },
+    { "Evac Shelter Infested", "Evac Shelter" },
+    { "Evac Shelter Infested 1", "Evac Shelter" },
+    { "Evac Shelter Infested 1b", "Evac Shelter" },
+    { "Evac Shelter Infested 2", "Evac Shelter" },
+    { "Evac Shelter Unfinished 1", "Evac Shelter Unfinished" },
+    { "Evac Shelter Unfinished 1b", "Evac Shelter Unfinished" },
+    { "Evac Shelter Unfinished 2", "Evac Shelter Unfinished" },
+    { "void_spider_lair", "" },
+    { "Lab", "" },
+    { "Lab with Anthill", "" },
+    { "Ice Lab", "" },
+    { "Central Lab", "" },
+    { "Prison Hidden Lab", "" },
+    { "basement_hidden_lab_entrance", "" },
+    { "office_tower_hiddenlab", "" },
+    { "Occupied LMOE Shelter", "LMOE Shelter" },
+    { "farm_horse", "" },
+    { "railroad_city", "" },
+    { "Railroad Station", "" },
+    { "house_05ab", "house_05" },
+    { "Isherwood Farms", "Isherwood Farm Mutable" },
+    { "FakeSpecial_cs_market_small", "cs_market_small" },
+    { "FEMA Camp", "" },
+    { "FEMA_Camp2", "" },
+    { "FakeSpecial_s_gas", "" },
+    { "military_outpost_cross", "military_outpost" },
+    { "bunker shop", "" },
+    { "s_gun", "s_gun_a" },
+    { "s_gun_looted", "s_gun_a" },
+    { "s_gun_1", "s_gun_a" },
+    { "s_gun_2", "s_gun_a" },
+    { "s_gun_3", "s_gun_a" },
+    { "s_gun_3_looted", "s_gun_a" },
+    { "s_gun_4", "s_gun_a" },
+    { "s_gun_4_looted", "s_gun_a" },
+    { "s_gunstore", "s_gun_a" },
+    { "s_gunstore_looted", "s_gun_a" },
+})
 
 -- Native proficiency migrations
-do
-do
-local definition = content.Migration {
-    kind = "proficiency",
-    from = "prof_wp_slime_basic",
-    to = "",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "proficiency",
-    from = "prof_wp_slime_advanced",
-    to = "",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "proficiency",
-    from = "prof_case_hardening",
-    to = "prof_hardening",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "proficiency",
-    from = "prof_quenching",
-    to = "prof_tempering",
-}
-content.add(definition)
-end
-end
+add_migrations("proficiency", {
+    { "prof_wp_slime_basic", "" },
+    { "prof_wp_slime_advanced", "" },
+    { "prof_case_hardening", "prof_hardening" },
+    { "prof_quenching", "prof_tempering" },
+})
 
 -- Native terrain and furniture migrations
-do
-do
-local definition = content.Migration {
-    kind = "furniture",
-    from = "f_broken_boat",
-    to = "f_beach_log",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "furniture",
-    from = "f_board_map_o",
-    to = "f_board_map_b",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "terrain",
-    from = "t_underbrush_harvested_spring",
-    to = "t_underbrush_harvested",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "terrain",
-    from = "t_underbrush_harvested_summer",
-    to = "t_underbrush_harvested",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "terrain",
-    from = "t_underbrush_harvested_autumn",
-    to = "t_underbrush_harvested",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "terrain",
-    from = "t_underbrush_harvested_winter",
-    to = "t_underbrush_harvested",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "terrain",
-    from = "t_nl_metal_wall_edge",
-    to = "t_nl_metal_wall_border",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "terrain",
-    from = "t_nl_sewage_pipe_edge",
-    to = "t_nl_sewage_pipe_border",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "terrain",
-    from = "t_hole",
-    to = "t_open_air",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "furniture",
-    from = "f_arc_furnace",
-    to = "f_arcfurnace_empty",
-}
-content.add(definition)
-end
-end
+add_migrations("furniture", {
+    { "f_broken_boat", "f_beach_log" },
+    { "f_board_map_o", "f_board_map_b" },
+})
+
+add_migrations("terrain", {
+    { "t_underbrush_harvested_spring", "t_underbrush_harvested" },
+    { "t_underbrush_harvested_summer", "t_underbrush_harvested" },
+    { "t_underbrush_harvested_autumn", "t_underbrush_harvested" },
+    { "t_underbrush_harvested_winter", "t_underbrush_harvested" },
+    { "t_nl_metal_wall_edge", "t_nl_metal_wall_border" },
+    { "t_nl_sewage_pipe_edge", "t_nl_sewage_pipe_border" },
+    { "t_hole", "t_open_air" },
+})
+
+add_migrations("furniture", {
+    { "f_arc_furnace", "f_arcfurnace_empty" },
+})
 
 -- Native trap migrations
-do
-do
-local definition = content.Migration {
-    kind = "trap",
-    from = "tr_ledge",
-    to = "tr_null",
-}
-content.add(definition)
-end
-end
+add_migrations("trap", {
+    { "tr_ledge", "tr_null" },
+})
 
 -- Native variable migrations
-do
-do
-local definition = content.Migration {
-    kind = "var",
-    from = "u_talked_to_hub",
-    to = "talked_to_hub",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "var",
-    from = "u_know_jaryi",
-    to = "know_jaryi",
-}
-content.add(definition)
-end
-end
+add_migrations("var", {
+    { "u_talked_to_hub", "talked_to_hub" },
+    { "u_know_jaryi", "know_jaryi" },
+})
 
 -- Native vehicle-part migrations
-do
-do
-local definition = content.Migration {
-    kind = "vehicle_part",
-    from = "atomic_lamp",
-    to = "aisle_lights",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "vehicle_part",
-    from = "atomic_light",
-    to = "aisle_lights",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "vehicle_part",
-    from = "ap_fridge",
-    to = "ap_apartment_fridge",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "vehicle_part",
-    from = "ap_freezer",
-    to = "ap_chest_freezer",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "vehicle_part",
-    from = "generator_7500w",
-    to = "battery_car",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "vehicle_part",
-    from = "car_light_plus_battery_cell",
-    to = "battery_car",
-}
-content.add(definition)
-end
-end
-do
-do
-local definition = content.Migration {
-    kind = "vehicle_part",
-    from = "car_medium_plus_battery_cell",
-    to = "battery_car",
-}
-content.add(definition)
-end
-end
+add_migrations("vehicle_part", {
+    { "atomic_lamp", "aisle_lights" },
+    { "atomic_light", "aisle_lights" },
+    { "ap_fridge", "ap_apartment_fridge" },
+    { "ap_freezer", "ap_chest_freezer" },
+    { "generator_7500w", "battery_car" },
+    { "car_light_plus_battery_cell", "battery_car" },
+    { "car_medium_plus_battery_cell", "battery_car" },
+})
