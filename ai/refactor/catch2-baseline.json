@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "git_head": "10110cf1655a3a5b777f6d8d8d6d531427ff8e3f",
-  "timestamp_utc": "2026-12-11T09:33:00Z",
+  "git_head": "8d5b6a0709561d1c525404f2ea3d37793565c4b5",
+  "timestamp_utc": "2026-12-11T12:18:33Z",
   "seed": 20261125,
   "filter": "~[.]",
   "workers": 8,
@@ -24,8 +24,8 @@
     "ccb_lua_migration_regression": 2
   },
   "timings_sec": {
-    "wall_total": 968.347,
-    "batch_wall_sum": 5000.63
+    "wall_total": 1037.161,
+    "batch_wall_sum": 5500.79
   },
   "failure_classifications": {
     "Racking_and_unracking_tests": {
