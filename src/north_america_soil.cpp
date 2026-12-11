@@ -3,18 +3,25 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <functional>
+#include <stddef.h>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
 
+#include "cata_path.h"
 #include "cata_utility.h"
+#include "coordinates.h"
 #include "flexbuffer_json.h"
 #include "map.h"
 #include "map_scale_constants.h"
 #include "mapgendata.h"
 #include "north_america.h"
 #include "path_info.h"
+#include "point.h"
+#include "regional_climate.h"
+#include "type_id.h"
 
 namespace north_america
 {
