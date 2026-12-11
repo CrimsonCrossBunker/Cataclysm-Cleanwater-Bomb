@@ -103,7 +103,9 @@ CONST_QUAL_RE = re.compile(r"\b(?:const|constexpr)\b")
 FUNCTION_SUFFIX_RE = re.compile(
     r"\)\s*(?:const|noexcept|override|final|mutable|->|[;:{=]|$)"
 )
-SLICE_FILENAME_RE = re.compile(r"(?:_split_|_part\d+|_\d\d|_[ab])\.(?:h|hpp|c|cc|cpp)$")
+SLICE_FILENAME_RE = re.compile(
+    r"(?:(?:_split_|_hdr_)[^/]*|_part\d+|_\d\d|_[ab])\.(?:h|hpp|c|cc|cpp)$"
+)
 LUA_RUN_EOC_RE = re.compile(r"\bH\.run_eoc\s*\(")
 LUA_MACHINE_HASH_RE = re.compile(r"\b[a-z][a-z0-9_]*_[0-9a-f]{12}\b")
 LUA_EOC_EVASION_RE = re.compile(r"\bH\.run_eoc\s*\(|\b[a-z][a-z0-9_]*_[0-9a-f]{12}\b")
@@ -467,7 +469,7 @@ def run_fast_gate(
         if rel in added_set and (rel.startswith("src/") or rel.startswith("tests/")):
             if SLICE_FILENAME_RE.search(rel):
                 report.errors.append(
-                    f"{rel}: new slice-style filename (_split_/_partN/_NN/_a|_b) is forbidden"
+                    f"{rel}: new slice-style filename (_split_/_hdr_/_partN/_NN/_a|_b) is forbidden"
                 )
         if rel in added_set and (rel.startswith("data/json/") or rel.startswith("data/mods/")):
             p_rel = Path(rel)

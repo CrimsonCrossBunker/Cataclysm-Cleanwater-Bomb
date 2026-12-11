@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "l1_sim_prompts_calls_max": 295,
+  "l1_sim_prompts_calls_max": 294,
   "baseline": {
     "function_metrics_mode": "libclang",
     "metrics": {

@@ -141,6 +141,8 @@ class FastGateTest(unittest.TestCase):
             "};\n",
         )
         slice_cpp = self.write(root, "src/domains/game/foo_split_01.cpp", "int ok() { return 1; }\n")
+        slice_hdr = self.write(root, "src/domains/game/foo_hdr_types.h", "struct HdrSlice {};\n")
+        slice_split = self.write(root, "src/domains/game/foo_split_types.cpp", "int s() { return 1; }\n")
         slice_part = self.write(root, "tests/bar_part2.cpp", "TEST_CASE(\"a\") { CHECK(true); }\n")
         bad_json = self.write(root, "data/json/new_item.json", "[]\n")
         bad_lua = self.write(
@@ -160,6 +162,8 @@ class FastGateTest(unittest.TestCase):
                 tmap_cpp,
                 cls_hdr,
                 slice_cpp,
+                slice_hdr,
+                slice_split,
                 slice_part,
                 bad_json,
                 bad_lua,
@@ -173,7 +177,7 @@ class FastGateTest(unittest.TestCase):
         self.assertIn("std::thread::id lookup map forbidden", joined)
         self.assertIn("current_thread_token() lookup map forbidden", joined)
         self.assertIn('inside class/struct body is forbidden', joined)
-        self.assertEqual(joined.count("new slice-style filename"), 2, joined)
+        self.assertEqual(joined.count("new slice-style filename"), 4, joined)
         self.assertIn("adding new gameplay .json under data/json or data/mods is forbidden", joined)
         self.assertEqual(
             joined.count("new EOC handler / machine-hashed identifier pattern forbidden in Lua"),
