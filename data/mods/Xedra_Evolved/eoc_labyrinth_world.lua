@@ -86,18 +86,7 @@ return function(E, H)
     end
 
     EOC["EOC_DEVIL_TAIL_CONTINUE"] = function(ctx)
-    if (H.char_has_trait(H.u(ctx), "devil_tail") == 1) and (H.char_mana(H.u(ctx), "current") >= 100) then
-        local _a98 = H.u(ctx)
-        if _a98 then services.spells.set_mana_raw(_a98, math.floor((H.char_mana(_a98, "current")) - (100))) end
-        services.messages.add(ctx:expand_text(services.translate("Your devilish tail stretches and twists playfully.")), "good")
-        H.schedule_eoc(math.floor(((H.char_spell_level(H.u(ctx), "spell_devil_tail") + 1) * 900)), "eoc:EOC_DEVIL_TAIL_CONTINUE")
-        H.adjust_spell_exp(H.u(ctx), "spell_devil_tail", (((H.spell_exp_for_level("spell_devil_tail", (H.char_spell_level(H.u(ctx), "spell_devil_tail") + 1))) - (H.spell_exp_for_level("spell_devil_tail", H.char_spell_level(H.u(ctx), "spell_devil_tail")))) / H._jm_spell_train_factor(ctx, 100)), "+=")
-        return true
-    else
-        H.lose_trait(H.u(ctx), "devil_tail")
-        services.messages.add(ctx:expand_text(services.translate("Your devil tail fades away.")), "neutral")
-        return false
-    end
+        return E.continue_mana_trait_spell(ctx, { trait = "devil_tail", spell = "spell_devil_tail", mana_cost = 100, delay_mult = 900, continue_eoc = "eoc:EOC_DEVIL_TAIL_CONTINUE", active_msg = "Your devilish tail stretches and twists playfully.", fade_msg = "Your devil tail fades away." })
     end
 
     COND["EOC_ETHEREAL_WINGS_CONTINUE"] = function(ctx)
@@ -105,18 +94,7 @@ return function(E, H)
     end
 
     EOC["EOC_ETHEREAL_WINGS_CONTINUE"] = function(ctx)
-    if (H.char_has_trait(H.u(ctx), "ethereal_wings") == 1) and (H.char_mana(H.u(ctx), "current") >= 200) then
-        local _a96 = H.u(ctx)
-        if _a96 then services.spells.set_mana_raw(_a96, math.floor((H.char_mana(_a96, "current")) - (200))) end
-        services.messages.add(ctx:expand_text(services.translate("The wings behind you grow slightly more transparent, but they quickly revert back to normal.")), "good")
-        H.schedule_eoc(math.floor(((H.char_spell_level(H.u(ctx), "spell_ethereal_wings") + 1) * 500)), "eoc:EOC_ETHEREAL_WINGS_CONTINUE")
-        H.adjust_spell_exp(H.u(ctx), "spell_ethereal_wings", (((H.spell_exp_for_level("spell_ethereal_wings", (H.char_spell_level(H.u(ctx), "spell_ethereal_wings") + 1))) - (H.spell_exp_for_level("spell_ethereal_wings", H.char_spell_level(H.u(ctx), "spell_ethereal_wings")))) / H._jm_spell_train_factor(ctx, 200)), "+=")
-        return true
-    else
-        H.lose_trait(H.u(ctx), "ethereal_wings")
-        services.messages.add(ctx:expand_text(services.translate("The wings behind you fade out of existence.")), "neutral")
-        return false
-    end
+        return E.continue_mana_trait_spell(ctx, { trait = "ethereal_wings", spell = "spell_ethereal_wings", mana_cost = 200, delay_mult = 500, continue_eoc = "eoc:EOC_ETHEREAL_WINGS_CONTINUE", active_msg = "The wings behind you grow slightly more transparent, but they quickly revert back to normal.", fade_msg = "The wings behind you fade out of existence." })
     end
 
     COND["EOC_KARMA_ARMS_CONTINUE"] = function(ctx)
@@ -124,18 +102,7 @@ return function(E, H)
     end
 
     EOC["EOC_KARMA_ARMS_CONTINUE"] = function(ctx)
-    if (H.char_has_trait(H.u(ctx), "karma_arms") == 1) and (H.char_mana(H.u(ctx), "current") >= 200) then
-        local _a97 = H.u(ctx)
-        if _a97 then services.spells.set_mana_raw(_a97, math.floor((H.char_mana(_a97, "current")) - (200))) end
-        services.messages.add(ctx:expand_text(services.translate("The floating arms behind you slightly flicker, but they soon resume their steady glow.")), "good")
-        H.schedule_eoc(math.floor(((H.char_spell_level(H.u(ctx), "spell_karma_arms") + 1) * 500)), "eoc:EOC_KARMA_ARMS_CONTINUE")
-        H.adjust_spell_exp(H.u(ctx), "spell_karma_arms", (((H.spell_exp_for_level("spell_karma_arms", (H.char_spell_level(H.u(ctx), "spell_karma_arms") + 1))) - (H.spell_exp_for_level("spell_karma_arms", H.char_spell_level(H.u(ctx), "spell_karma_arms")))) / H._jm_spell_train_factor(ctx, 200)), "+=")
-        return true
-    else
-        H.lose_trait(H.u(ctx), "karma_arms")
-        services.messages.add(ctx:expand_text(services.translate("The cyan arms grow dim and finally disappear.")), "neutral")
-        return false
-    end
+        return E.continue_mana_trait_spell(ctx, { trait = "karma_arms", spell = "spell_karma_arms", mana_cost = 200, delay_mult = 500, continue_eoc = "eoc:EOC_KARMA_ARMS_CONTINUE", active_msg = "The floating arms behind you slightly flicker, but they soon resume their steady glow.", fade_msg = "The cyan arms grow dim and finally disappear." })
     end
 
     COND["EOC_PORTAL_STORM_CONDITION_FLAG_PORTAL_PROOF"] = function(ctx)
@@ -154,18 +121,7 @@ return function(E, H)
     end
 
     EOC["EOC_STALKER_EYES_CONTINUE"] = function(ctx)
-    if (H.char_has_trait(H.u(ctx), "stalker_eyes") == 1) and (H.char_mana(H.u(ctx), "current") >= 200) then
-        local _a99 = H.u(ctx)
-        if _a99 then services.spells.set_mana_raw(_a99, math.floor((H.char_mana(_a99, "current")) - (200))) end
-        services.messages.add(ctx:expand_text(services.translate("Your sight darkens for a second, but it quickly turns back.")), "good")
-        H.schedule_eoc(math.floor(((H.char_spell_level(H.u(ctx), "spell_stalker_eyes") + 1) * 1300)), "eoc:EOC_STALKER_EYES_CONTINUE")
-        H.adjust_spell_exp(H.u(ctx), "spell_stalker_eyes", (((H.spell_exp_for_level("spell_stalker_eyes", (H.char_spell_level(H.u(ctx), "spell_stalker_eyes") + 1))) - (H.spell_exp_for_level("spell_stalker_eyes", H.char_spell_level(H.u(ctx), "spell_stalker_eyes")))) / H._jm_spell_train_factor(ctx, 200)), "+=")
-        return true
-    else
-        H.lose_trait(H.u(ctx), "stalker_eyes")
-        services.messages.add(ctx:expand_text(services.translate("The great new world visible to your eyes disappears.")), "neutral")
-        return false
-    end
+        return E.continue_mana_trait_spell(ctx, { trait = "stalker_eyes", spell = "spell_stalker_eyes", mana_cost = 200, delay_mult = 1300, continue_eoc = "eoc:EOC_STALKER_EYES_CONTINUE", active_msg = "Your sight darkens for a second, but it quickly turns back.", fade_msg = "The great new world visible to your eyes disappears." })
     end
 
     EOC["EOC_THORNHOUND_DEATH"] = function(ctx)
@@ -504,16 +460,7 @@ return function(E, H)
     end
 
     EOC["EOC_DEVIL_TAIL_INITIATE"] = function(ctx)
-    if not (H.char_has_trait(H.u(ctx), "devil_tail") == 1) then
-        services.messages.add(ctx:expand_text(services.translate("You feel like your spine stretched enormously.")), "good")
-        H.grant_mutation(H.u(ctx), "devil_tail")
-        H.schedule_eoc(math.floor(((H.char_spell_level(H.u(ctx), "spell_devil_tail") + 1) * 900)), "eoc:EOC_DEVIL_TAIL_CONTINUE")
-        return true
-    else
-        H.lose_trait(H.u(ctx), "devil_tail")
-        services.messages.add(ctx:expand_text(services.translate("Your devil tail fades away.")), "neutral")
-        return false
-    end
+        return E.toggle_mana_trait_spell(ctx, { trait = "devil_tail", spell = "spell_devil_tail", delay_mult = 900, continue_eoc = "eoc:EOC_DEVIL_TAIL_CONTINUE", gain_msg = "You feel like your spine stretched enormously.", fade_msg = "Your devil tail fades away." })
     end
 
     COND["EOC_ETHEREAL_WINGS_INITIATE"] = function(ctx)
@@ -521,16 +468,7 @@ return function(E, H)
     end
 
     EOC["EOC_ETHEREAL_WINGS_INITIATE"] = function(ctx)
-    if not (H.char_has_trait(H.u(ctx), "ethereal_wings") == 1) then
-        services.messages.add(ctx:expand_text(services.translate("<color_white>Ethereal</color> wings grow from your back.")), "good")
-        H.grant_mutation(H.u(ctx), "ethereal_wings")
-        H.schedule_eoc(math.floor(((H.char_spell_level(H.u(ctx), "spell_ethereal_wings") + 1) * 500)), "eoc:EOC_ETHEREAL_WINGS_CONTINUE")
-        return true
-    else
-        H.lose_trait(H.u(ctx), "ethereal_wings")
-        services.messages.add(ctx:expand_text(services.translate("The wings behind you fade out of existence.")), "neutral")
-        return false
-    end
+        return E.toggle_mana_trait_spell(ctx, { trait = "ethereal_wings", spell = "spell_ethereal_wings", delay_mult = 500, continue_eoc = "eoc:EOC_ETHEREAL_WINGS_CONTINUE", gain_msg = "<color_white>Ethereal</color> wings grow from your back.", fade_msg = "The wings behind you fade out of existence." })
     end
 
     COND["EOC_KARMA_ARMS_INITIATE"] = function(ctx)
@@ -571,16 +509,7 @@ return function(E, H)
     end
 
     EOC["EOC_STALKER_EYES_INITIATE"] = function(ctx)
-    if not (H.char_has_trait(H.u(ctx), "stalker_eyes") == 1) then
-        services.messages.add(ctx:expand_text(services.translate("Your vision grows dark for a moment, but a second later a whole new world is revealed under your eyes.")), "good")
-        H.grant_mutation(H.u(ctx), "stalker_eyes")
-        H.schedule_eoc(math.floor(((H.char_spell_level(H.u(ctx), "spell_stalker_eyes") + 1) * 1300)), "eoc:EOC_STALKER_EYES_CONTINUE")
-        return true
-    else
-        H.lose_trait(H.u(ctx), "stalker_eyes")
-        services.messages.add(ctx:expand_text(services.translate("The great new world visible to your eyes disappears.")), "neutral")
-        return false
-    end
+        return E.toggle_mana_trait_spell(ctx, { trait = "stalker_eyes", spell = "spell_stalker_eyes", delay_mult = 1300, continue_eoc = "eoc:EOC_STALKER_EYES_CONTINUE", gain_msg = "Your vision grows dark for a moment, but a second later a whole new world is revealed under your eyes.", fade_msg = "The great new world visible to your eyes disappears." })
     end
 
     COND["EOC_XE_CAUSE_OMINOUS_FOG_WEATHER"] = function(ctx)

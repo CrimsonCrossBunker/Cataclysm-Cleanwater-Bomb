@@ -126,50 +126,7 @@ return function(E, H)
     do local _o = (H.char_snap(H.u(ctx)) or {}).creature.position; if _o then local _pg = services.world.points_nearby(_o, { max_radius = math.floor(((2 + (0.2 * H._jm_bloodthorn_druid_traits_sum(ctx))) + (0.05 * H.char_sum_traits_cat(H.u(ctx), "ARVORE_ALCHEMY", "ALL")))) }); for _, _pt in ipairs((_pg and _pg.items) or {}) do local _p = _pt.position; H.set_var("context", nil, ctx, "bloody_terrain", _p); if (H.pos_in_field(H.get_tripoint_var("context", nil, ctx, "bloody_terrain"), "fd_blood")) and ((H.pos_terrain_has_flag(H.get_tripoint_var("context", nil, ctx, "bloody_terrain"), "PLOWABLE")) or (H.pos_terrain_has_flag(H.get_tripoint_var("context", nil, ctx, "bloody_terrain"), "SHRUB")) or (H.pos_terrain_has_flag(H.get_tripoint_var("context", nil, ctx, "bloody_terrain"), "YOUNG"))) then for _, _eid in ipairs({ "EOC_BLOODTHORNE_DRUID_HEAL_FROM_SPILLED_BLOOD_COUNT" }) do H.run_eoc(_eid, ctx) end; if false then break end end end end end
     services.messages.add(ctx:expand_text(services.translate("There are <u_val:blood_total_healing> points worth of healing in nearby blood.")), "debug")
     if H.var_num(H.u(ctx), "blood_total_healing") > 0 then
-        if H.char_hp(H.u(ctx), "arm_r", false) < H.char_hp(H.u(ctx), "arm_r", true) then
-            H.set_var("context", nil, ctx, "bodyparts_needing_healing", (ctx:get_number("bodyparts_needing_healing") or 0) + (1))
-        end
-        if H.char_hp(H.u(ctx), "arm_l", false) < H.char_hp(H.u(ctx), "arm_l", true) then
-            H.set_var("context", nil, ctx, "bodyparts_needing_healing", (ctx:get_number("bodyparts_needing_healing") or 0) + (1))
-        end
-        if H.char_hp(H.u(ctx), "leg_r", false) < H.char_hp(H.u(ctx), "leg_r", true) then
-            H.set_var("context", nil, ctx, "bodyparts_needing_healing", (ctx:get_number("bodyparts_needing_healing") or 0) + (1))
-        end
-        if H.char_hp(H.u(ctx), "leg_l", false) < H.char_hp(H.u(ctx), "leg_l", true) then
-            H.set_var("context", nil, ctx, "bodyparts_needing_healing", (ctx:get_number("bodyparts_needing_healing") or 0) + (1))
-        end
-        if H.char_hp(H.u(ctx), "torso", false) < H.char_hp(H.u(ctx), "torso", true) then
-            H.set_var("context", nil, ctx, "bodyparts_needing_healing", (ctx:get_number("bodyparts_needing_healing") or 0) + (1))
-        end
-        if H.char_hp(H.u(ctx), "head", false) < H.char_hp(H.u(ctx), "head", true) then
-            H.set_var("context", nil, ctx, "bodyparts_needing_healing", (ctx:get_number("bodyparts_needing_healing") or 0) + (1))
-        end
-        H.set_var("context", nil, ctx, "total_healing_per_part", (H.var_num(H.u(ctx), "blood_total_healing") / (ctx:get_number("bodyparts_needing_healing") or 0)))
-        H.set_var("actor", H.u(ctx), ctx, "blood_total_healing", 0)
-        if (H.char_hp(H.u(ctx), "arm_r", false) < H.char_hp(H.u(ctx), "arm_r", true)) and ((ctx:get_number("bodyparts_needing_healing") or 0) > 0) then
-            H.set_char_hp(H.u(ctx), "arm_r", (ctx:get_number("total_healing_per_part") or 0), "+=")
-            H.set_var("context", nil, ctx, "bodyparts_needing_healing", (ctx:get_number("bodyparts_needing_healing") or 0) - (1))
-        end
-        if (H.char_hp(H.u(ctx), "arm_l", false) < H.char_hp(H.u(ctx), "arm_l", true)) and ((ctx:get_number("bodyparts_needing_healing") or 0) > 0) then
-            H.set_char_hp(H.u(ctx), "arm_l", (ctx:get_number("total_healing_per_part") or 0), "+=")
-            H.set_var("context", nil, ctx, "bodyparts_needing_healing", (ctx:get_number("bodyparts_needing_healing") or 0) - (1))
-        end
-        if (H.char_hp(H.u(ctx), "leg_r", false) < H.char_hp(H.u(ctx), "leg_r", true)) and ((ctx:get_number("bodyparts_needing_healing") or 0) > 0) then
-            H.set_char_hp(H.u(ctx), "leg_r", (ctx:get_number("total_healing_per_part") or 0), "+=")
-            H.set_var("context", nil, ctx, "bodyparts_needing_healing", (ctx:get_number("bodyparts_needing_healing") or 0) - (1))
-        end
-        if (H.char_hp(H.u(ctx), "leg_l", false) < H.char_hp(H.u(ctx), "leg_l", true)) and ((ctx:get_number("bodyparts_needing_healing") or 0) > 0) then
-            H.set_char_hp(H.u(ctx), "leg_l", (ctx:get_number("total_healing_per_part") or 0), "+=")
-            H.set_var("context", nil, ctx, "bodyparts_needing_healing", (ctx:get_number("bodyparts_needing_healing") or 0) - (1))
-        end
-        if (H.char_hp(H.u(ctx), "torso", false) < H.char_hp(H.u(ctx), "torso", true)) and ((ctx:get_number("bodyparts_needing_healing") or 0) > 0) then
-            H.set_char_hp(H.u(ctx), "torso", (ctx:get_number("total_healing_per_part") or 0), "+=")
-            H.set_var("context", nil, ctx, "bodyparts_needing_healing", (ctx:get_number("bodyparts_needing_healing") or 0) - (1))
-        end
-        if (H.char_hp(H.u(ctx), "head", false) < H.char_hp(H.u(ctx), "head", true)) and ((ctx:get_number("bodyparts_needing_healing") or 0) > 0) then
-            H.set_char_hp(H.u(ctx), "head", (ctx:get_number("total_healing_per_part") or 0), "+=")
-            H.set_var("context", nil, ctx, "bodyparts_needing_healing", (ctx:get_number("bodyparts_needing_healing") or 0) - (1))
-        end
+        E.distribute_spilled_blood_healing(ctx, { "arm_r", "arm_l", "leg_r", "leg_l", "torso", "head" })
         services.messages.add(ctx:expand_text(services.translate("You draw on spilled blood and your wounds are healed.")), "good")
     else
         services.messages.add(ctx:expand_text(services.translate("You finish the spell but there is no spilled blood for you to draw on.")), "bad")

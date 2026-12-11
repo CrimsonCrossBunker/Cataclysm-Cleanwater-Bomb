@@ -251,13 +251,7 @@ return function(E, H)
     end
 
     EOC["EOC_TELEPORT_GATEWAY_ATTUNE_01_SUCCESS"] = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_teleporter_attuning_to_area") then
-        do local _ir = services.interaction.input_text(ctx:expand_text(services.translate("Input a destination name:")), { default = ctx:expand_text(services.translate("")) }); if _ir and _ir.accepted then H.set_var("actor", H.u(ctx), ctx, "gateway_destination_name_1", _ir.value) end end
-        H.eoc_loc_var(H.u(ctx), ctx, "actor", "gateway_destination_1", nil, nil, nil, { min_radius = 0, max_radius = 0 }, nil, false, true, {  }, {  })
-        H.run_eoc("EOC_TELEPORTER_ATTUNED_MESSAGE", ctx, nil, nil, nil)
-        return true
-    end
-    return false
+        return E.complete_teleport_gateway_attune(ctx, 1)
     end
 
     COND["EOC_TELEPORT_GATEWAY_ATTUNE_02_SUCCESS"] = function(ctx)
@@ -265,13 +259,7 @@ return function(E, H)
     end
 
     EOC["EOC_TELEPORT_GATEWAY_ATTUNE_02_SUCCESS"] = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_teleporter_attuning_to_area") then
-        do local _ir = services.interaction.input_text(ctx:expand_text(services.translate("Input a destination name:")), { default = ctx:expand_text(services.translate("")) }); if _ir and _ir.accepted then H.set_var("actor", H.u(ctx), ctx, "gateway_destination_name_2", _ir.value) end end
-        H.eoc_loc_var(H.u(ctx), ctx, "actor", "gateway_destination_2", nil, nil, nil, { min_radius = 0, max_radius = 0 }, nil, false, true, {  }, {  })
-        H.run_eoc("EOC_TELEPORTER_ATTUNED_MESSAGE", ctx, nil, nil, nil)
-        return true
-    end
-    return false
+        return E.complete_teleport_gateway_attune(ctx, 2)
     end
 
     COND["EOC_TELEPORT_GATEWAY_ATTUNE_03_SUCCESS"] = function(ctx)
@@ -279,13 +267,7 @@ return function(E, H)
     end
 
     EOC["EOC_TELEPORT_GATEWAY_ATTUNE_03_SUCCESS"] = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_teleporter_attuning_to_area") then
-        do local _ir = services.interaction.input_text(ctx:expand_text(services.translate("Input a destination name:")), { default = ctx:expand_text(services.translate("")) }); if _ir and _ir.accepted then H.set_var("actor", H.u(ctx), ctx, "gateway_destination_name_3", _ir.value) end end
-        H.eoc_loc_var(H.u(ctx), ctx, "actor", "gateway_destination_3", nil, nil, nil, { min_radius = 0, max_radius = 0 }, nil, false, true, {  }, {  })
-        H.run_eoc("EOC_TELEPORTER_ATTUNED_MESSAGE", ctx, nil, nil, nil)
-        return true
-    end
-    return false
+        return E.complete_teleport_gateway_attune(ctx, 3)
     end
 
     COND["EOC_TELEPORT_GATEWAY_ATTUNE_04_SUCCESS"] = function(ctx)
@@ -293,13 +275,7 @@ return function(E, H)
     end
 
     EOC["EOC_TELEPORT_GATEWAY_ATTUNE_04_SUCCESS"] = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_teleporter_attuning_to_area") then
-        do local _ir = services.interaction.input_text(ctx:expand_text(services.translate("Input a destination name:")), { default = ctx:expand_text(services.translate("")) }); if _ir and _ir.accepted then H.set_var("actor", H.u(ctx), ctx, "gateway_destination_name_4", _ir.value) end end
-        H.eoc_loc_var(H.u(ctx), ctx, "actor", "gateway_destination_4", nil, nil, nil, { min_radius = 0, max_radius = 0 }, nil, false, true, {  }, {  })
-        H.run_eoc("EOC_TELEPORTER_ATTUNED_MESSAGE", ctx, nil, nil, nil)
-        return true
-    end
-    return false
+        return E.complete_teleport_gateway_attune(ctx, 4)
     end
 
     COND["EOC_TELEPORT_GATEWAY_ATTUNE_05_SUCCESS"] = function(ctx)
@@ -307,13 +283,7 @@ return function(E, H)
     end
 
     EOC["EOC_TELEPORT_GATEWAY_ATTUNE_05_SUCCESS"] = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_teleporter_attuning_to_area") then
-        do local _ir = services.interaction.input_text(ctx:expand_text(services.translate("Input a destination name:")), { default = ctx:expand_text(services.translate("")) }); if _ir and _ir.accepted then H.set_var("actor", H.u(ctx), ctx, "gateway_destination_name_5", _ir.value) end end
-        H.eoc_loc_var(H.u(ctx), ctx, "actor", "gateway_destination_5", nil, nil, nil, { min_radius = 0, max_radius = 0 }, nil, false, true, {  }, {  })
-        H.run_eoc("EOC_TELEPORTER_ATTUNED_MESSAGE", ctx, nil, nil, nil)
-        return true
-    end
-    return false
+        return E.complete_teleport_gateway_attune(ctx, 5)
     end
 
     COND["EOC_TELEPORT_GATEWAY_ATTUNE_06_SUCCESS"] = function(ctx)
@@ -321,13 +291,7 @@ return function(E, H)
     end
 
     EOC["EOC_TELEPORT_GATEWAY_ATTUNE_06_SUCCESS"] = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_teleporter_attuning_to_area") then
-        do local _ir = services.interaction.input_text(ctx:expand_text(services.translate("Input a destination name:")), { default = ctx:expand_text(services.translate("")) }); if _ir and _ir.accepted then H.set_var("actor", H.u(ctx), ctx, "gateway_destination_name_6", _ir.value) end end
-        H.eoc_loc_var(H.u(ctx), ctx, "actor", "gateway_destination_6", nil, nil, nil, { min_radius = 0, max_radius = 0 }, nil, false, true, {  }, {  })
-        H.run_eoc("EOC_TELEPORTER_ATTUNED_MESSAGE", ctx, nil, nil, nil)
-        return true
-    end
-    return false
+        return E.complete_teleport_gateway_attune(ctx, 6)
     end
 
     COND["EOC_TELEPORT_GATEWAY_ATTUNE_07_SUCCESS"] = function(ctx)
@@ -335,13 +299,7 @@ return function(E, H)
     end
 
     EOC["EOC_TELEPORT_GATEWAY_ATTUNE_07_SUCCESS"] = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_teleporter_attuning_to_area") then
-        do local _ir = services.interaction.input_text(ctx:expand_text(services.translate("Input a destination name:")), { default = ctx:expand_text(services.translate("")) }); if _ir and _ir.accepted then H.set_var("actor", H.u(ctx), ctx, "gateway_destination_name_7", _ir.value) end end
-        H.eoc_loc_var(H.u(ctx), ctx, "actor", "gateway_destination_7", nil, nil, nil, { min_radius = 0, max_radius = 0 }, nil, false, true, {  }, {  })
-        H.run_eoc("EOC_TELEPORTER_ATTUNED_MESSAGE", ctx, nil, nil, nil)
-        return true
-    end
-    return false
+        return E.complete_teleport_gateway_attune(ctx, 7)
     end
 
     COND["EOC_TELEPORT_GATEWAY_ATTUNE_08_SUCCESS"] = function(ctx)
@@ -349,13 +307,7 @@ return function(E, H)
     end
 
     EOC["EOC_TELEPORT_GATEWAY_ATTUNE_08_SUCCESS"] = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_teleporter_attuning_to_area") then
-        do local _ir = services.interaction.input_text(ctx:expand_text(services.translate("Input a destination name:")), { default = ctx:expand_text(services.translate("")) }); if _ir and _ir.accepted then H.set_var("actor", H.u(ctx), ctx, "gateway_destination_name_8", _ir.value) end end
-        H.eoc_loc_var(H.u(ctx), ctx, "actor", "gateway_destination_8", nil, nil, nil, { min_radius = 0, max_radius = 0 }, nil, false, true, {  }, {  })
-        H.run_eoc("EOC_TELEPORTER_ATTUNED_MESSAGE", ctx, nil, nil, nil)
-        return true
-    end
-    return false
+        return E.complete_teleport_gateway_attune(ctx, 8)
     end
 
     COND["EOC_TELEPORT_GATEWAY_ATTUNE_09_SUCCESS"] = function(ctx)
@@ -363,13 +315,7 @@ return function(E, H)
     end
 
     EOC["EOC_TELEPORT_GATEWAY_ATTUNE_09_SUCCESS"] = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_teleporter_attuning_to_area") then
-        do local _ir = services.interaction.input_text(ctx:expand_text(services.translate("Input a destination name:")), { default = ctx:expand_text(services.translate("")) }); if _ir and _ir.accepted then H.set_var("actor", H.u(ctx), ctx, "gateway_destination_name_9", _ir.value) end end
-        H.eoc_loc_var(H.u(ctx), ctx, "actor", "gateway_destination_9", nil, nil, nil, { min_radius = 0, max_radius = 0 }, nil, false, true, {  }, {  })
-        H.run_eoc("EOC_TELEPORTER_ATTUNED_MESSAGE", ctx, nil, nil, nil)
-        return true
-    end
-    return false
+        return E.complete_teleport_gateway_attune(ctx, 9)
     end
 
     COND["EOC_TELEPORT_GATEWAY_ATTUNE_10_SUCCESS"] = function(ctx)
@@ -377,73 +323,47 @@ return function(E, H)
     end
 
     EOC["EOC_TELEPORT_GATEWAY_ATTUNE_10_SUCCESS"] = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_teleporter_attuning_to_area") then
-        do local _ir = services.interaction.input_text(ctx:expand_text(services.translate("Input a destination name:")), { default = ctx:expand_text(services.translate("")) }); if _ir and _ir.accepted then H.set_var("actor", H.u(ctx), ctx, "gateway_destination_name_10", _ir.value) end end
-        H.eoc_loc_var(H.u(ctx), ctx, "actor", "gateway_destination_10", nil, nil, nil, { min_radius = 0, max_radius = 0 }, nil, false, true, {  }, {  })
-        H.run_eoc("EOC_TELEPORTER_ATTUNED_MESSAGE", ctx, nil, nil, nil)
-        return true
-    end
-    return false
+        return E.complete_teleport_gateway_attune(ctx, 10)
     end
 
     EOC["EOC_TELEPORT_RELOCATION_TELEPORT_01"] = function(ctx)
-    if H.npc(ctx) then H.teleport_to_var(ctx, "actor", H.u(ctx), "gateway_destination_1", nil, H.npc(ctx)) end
-    services.messages.add(ctx:expand_text(services.translate("The items in your hands vanish with a faint pop sound.")), "neutral")
-    return true
+        return E.relocate_item_to_gateway_slot(ctx, 1)
     end
 
     EOC["EOC_TELEPORT_RELOCATION_TELEPORT_02"] = function(ctx)
-    if H.npc(ctx) then H.teleport_to_var(ctx, "actor", H.u(ctx), "gateway_destination_2", nil, H.npc(ctx)) end
-    services.messages.add(ctx:expand_text(services.translate("The items in your hands vanish with a faint pop sound.")), "neutral")
-    return true
+        return E.relocate_item_to_gateway_slot(ctx, 2)
     end
 
     EOC["EOC_TELEPORT_RELOCATION_TELEPORT_03"] = function(ctx)
-    if H.npc(ctx) then H.teleport_to_var(ctx, "actor", H.u(ctx), "gateway_destination_3", nil, H.npc(ctx)) end
-    services.messages.add(ctx:expand_text(services.translate("The items in your hands vanish with a faint pop sound.")), "neutral")
-    return true
+        return E.relocate_item_to_gateway_slot(ctx, 3)
     end
 
     EOC["EOC_TELEPORT_RELOCATION_TELEPORT_04"] = function(ctx)
-    if H.npc(ctx) then H.teleport_to_var(ctx, "actor", H.u(ctx), "gateway_destination_4", nil, H.npc(ctx)) end
-    services.messages.add(ctx:expand_text(services.translate("The items in your hands vanish with a faint pop sound.")), "neutral")
-    return true
+        return E.relocate_item_to_gateway_slot(ctx, 4)
     end
 
     EOC["EOC_TELEPORT_RELOCATION_TELEPORT_05"] = function(ctx)
-    if H.npc(ctx) then H.teleport_to_var(ctx, "actor", H.u(ctx), "gateway_destination_5", nil, H.npc(ctx)) end
-    services.messages.add(ctx:expand_text(services.translate("The items in your hands vanish with a faint pop sound.")), "neutral")
-    return true
+        return E.relocate_item_to_gateway_slot(ctx, 5)
     end
 
     EOC["EOC_TELEPORT_RELOCATION_TELEPORT_06"] = function(ctx)
-    if H.npc(ctx) then H.teleport_to_var(ctx, "actor", H.u(ctx), "gateway_destination_6", nil, H.npc(ctx)) end
-    services.messages.add(ctx:expand_text(services.translate("The items in your hands vanish with a faint pop sound.")), "neutral")
-    return true
+        return E.relocate_item_to_gateway_slot(ctx, 6)
     end
 
     EOC["EOC_TELEPORT_RELOCATION_TELEPORT_07"] = function(ctx)
-    if H.npc(ctx) then H.teleport_to_var(ctx, "actor", H.u(ctx), "gateway_destination_7", nil, H.npc(ctx)) end
-    services.messages.add(ctx:expand_text(services.translate("The items in your hands vanish with a faint pop sound.")), "neutral")
-    return true
+        return E.relocate_item_to_gateway_slot(ctx, 7)
     end
 
     EOC["EOC_TELEPORT_RELOCATION_TELEPORT_08"] = function(ctx)
-    if H.npc(ctx) then H.teleport_to_var(ctx, "actor", H.u(ctx), "gateway_destination_8", nil, H.npc(ctx)) end
-    services.messages.add(ctx:expand_text(services.translate("The items in your hands vanish with a faint pop sound.")), "neutral")
-    return true
+        return E.relocate_item_to_gateway_slot(ctx, 8)
     end
 
     EOC["EOC_TELEPORT_RELOCATION_TELEPORT_09"] = function(ctx)
-    if H.npc(ctx) then H.teleport_to_var(ctx, "actor", H.u(ctx), "gateway_destination_9", nil, H.npc(ctx)) end
-    services.messages.add(ctx:expand_text(services.translate("The items in your hands vanish with a faint pop sound.")), "neutral")
-    return true
+        return E.relocate_item_to_gateway_slot(ctx, 9)
     end
 
     EOC["EOC_TELEPORT_RELOCATION_TELEPORT_10"] = function(ctx)
-    if H.npc(ctx) then H.teleport_to_var(ctx, "actor", H.u(ctx), "gateway_destination_10", nil, H.npc(ctx)) end
-    services.messages.add(ctx:expand_text(services.translate("The items in your hands vanish with a faint pop sound.")), "neutral")
-    return true
+        return E.relocate_item_to_gateway_slot(ctx, 10)
     end
 
     EOC["EOC_TELEPORT_RELOCATION_TELEPORT_FAIL_01"] = function(ctx)
@@ -866,83 +786,43 @@ return function(E, H)
     end
 
     EOC["EOC_TELEPORT_GATEWAY_ATTUNE_01"] = function(ctx)
-    H.run_eoc("EOC_TELEPORTER_ATTUNING_MESSAGE", ctx, nil, nil, nil)
-    H.eoc_add_effect(H.u(ctx), "effect_teleporter_attuning_to_area", 28800, nil, nil, nil)
-    H.assign_activity(H.u(ctx), "ACT_PSI_TELEPORTER_ATTUNING", 28800)
-    H.schedule_eoc(math.floor((28800 - H.clamp_num((H.char_spell_level(H.u(ctx), "teleport_gateway") * 1200), 0, 27000))), "eoc:EOC_TELEPORT_GATEWAY_ATTUNE_01_SUCCESS")
-    return true
+        return E.begin_teleport_gateway_attune(ctx, "eoc:EOC_TELEPORT_GATEWAY_ATTUNE_01_SUCCESS")
     end
 
     EOC["EOC_TELEPORT_GATEWAY_ATTUNE_02"] = function(ctx)
-    H.run_eoc("EOC_TELEPORTER_ATTUNING_MESSAGE", ctx, nil, nil, nil)
-    H.eoc_add_effect(H.u(ctx), "effect_teleporter_attuning_to_area", 28800, nil, nil, nil)
-    H.assign_activity(H.u(ctx), "ACT_PSI_TELEPORTER_ATTUNING", 28800)
-    H.schedule_eoc(math.floor((28800 - H.clamp_num((H.char_spell_level(H.u(ctx), "teleport_gateway") * 1200), 0, 27000))), "eoc:EOC_TELEPORT_GATEWAY_ATTUNE_02_SUCCESS")
-    return true
+        return E.begin_teleport_gateway_attune(ctx, "eoc:EOC_TELEPORT_GATEWAY_ATTUNE_02_SUCCESS")
     end
 
     EOC["EOC_TELEPORT_GATEWAY_ATTUNE_03"] = function(ctx)
-    H.run_eoc("EOC_TELEPORTER_ATTUNING_MESSAGE", ctx, nil, nil, nil)
-    H.eoc_add_effect(H.u(ctx), "effect_teleporter_attuning_to_area", 28800, nil, nil, nil)
-    H.assign_activity(H.u(ctx), "ACT_PSI_TELEPORTER_ATTUNING", 28800)
-    H.schedule_eoc(math.floor((28800 - H.clamp_num((H.char_spell_level(H.u(ctx), "teleport_gateway") * 1200), 0, 27000))), "eoc:EOC_TELEPORT_GATEWAY_ATTUNE_03_SUCCESS")
-    return true
+        return E.begin_teleport_gateway_attune(ctx, "eoc:EOC_TELEPORT_GATEWAY_ATTUNE_03_SUCCESS")
     end
 
     EOC["EOC_TELEPORT_GATEWAY_ATTUNE_04"] = function(ctx)
-    H.run_eoc("EOC_TELEPORTER_ATTUNING_MESSAGE", ctx, nil, nil, nil)
-    H.eoc_add_effect(H.u(ctx), "effect_teleporter_attuning_to_area", 28800, nil, nil, nil)
-    H.assign_activity(H.u(ctx), "ACT_PSI_TELEPORTER_ATTUNING", 28800)
-    H.schedule_eoc(math.floor((28800 - H.clamp_num((H.char_spell_level(H.u(ctx), "teleport_gateway") * 1200), 0, 27000))), "eoc:EOC_TELEPORT_GATEWAY_ATTUNE_04_SUCCESS")
-    return true
+        return E.begin_teleport_gateway_attune(ctx, "eoc:EOC_TELEPORT_GATEWAY_ATTUNE_04_SUCCESS")
     end
 
     EOC["EOC_TELEPORT_GATEWAY_ATTUNE_05"] = function(ctx)
-    H.run_eoc("EOC_TELEPORTER_ATTUNING_MESSAGE", ctx, nil, nil, nil)
-    H.eoc_add_effect(H.u(ctx), "effect_teleporter_attuning_to_area", 28800, nil, nil, nil)
-    H.assign_activity(H.u(ctx), "ACT_PSI_TELEPORTER_ATTUNING", 28800)
-    H.schedule_eoc(math.floor((28800 - H.clamp_num((H.char_spell_level(H.u(ctx), "teleport_gateway") * 1200), 0, 27000))), "eoc:EOC_TELEPORT_GATEWAY_ATTUNE_05_SUCCESS")
-    return true
+        return E.begin_teleport_gateway_attune(ctx, "eoc:EOC_TELEPORT_GATEWAY_ATTUNE_05_SUCCESS")
     end
 
     EOC["EOC_TELEPORT_GATEWAY_ATTUNE_06"] = function(ctx)
-    H.run_eoc("EOC_TELEPORTER_ATTUNING_MESSAGE", ctx, nil, nil, nil)
-    H.eoc_add_effect(H.u(ctx), "effect_teleporter_attuning_to_area", 28800, nil, nil, nil)
-    H.assign_activity(H.u(ctx), "ACT_PSI_TELEPORTER_ATTUNING", 28800)
-    H.schedule_eoc(math.floor((28800 - H.clamp_num((H.char_spell_level(H.u(ctx), "teleport_gateway") * 1200), 0, 27000))), "eoc:EOC_TELEPORT_GATEWAY_ATTUNE_06_SUCCESS")
-    return true
+        return E.begin_teleport_gateway_attune(ctx, "eoc:EOC_TELEPORT_GATEWAY_ATTUNE_06_SUCCESS")
     end
 
     EOC["EOC_TELEPORT_GATEWAY_ATTUNE_07"] = function(ctx)
-    H.run_eoc("EOC_TELEPORTER_ATTUNING_MESSAGE", ctx, nil, nil, nil)
-    H.eoc_add_effect(H.u(ctx), "effect_teleporter_attuning_to_area", 28800, nil, nil, nil)
-    H.assign_activity(H.u(ctx), "ACT_PSI_TELEPORTER_ATTUNING", 28800)
-    H.schedule_eoc(math.floor((28800 - H.clamp_num((H.char_spell_level(H.u(ctx), "teleport_gateway") * 1200), 0, 27000))), "eoc:EOC_TELEPORT_GATEWAY_ATTUNE_07_SUCCESS")
-    return true
+        return E.begin_teleport_gateway_attune(ctx, "eoc:EOC_TELEPORT_GATEWAY_ATTUNE_07_SUCCESS")
     end
 
     EOC["EOC_TELEPORT_GATEWAY_ATTUNE_08"] = function(ctx)
-    H.run_eoc("EOC_TELEPORTER_ATTUNING_MESSAGE", ctx, nil, nil, nil)
-    H.eoc_add_effect(H.u(ctx), "effect_teleporter_attuning_to_area", 28800, nil, nil, nil)
-    H.assign_activity(H.u(ctx), "ACT_PSI_TELEPORTER_ATTUNING", 28800)
-    H.schedule_eoc(math.floor((28800 - H.clamp_num((H.char_spell_level(H.u(ctx), "teleport_gateway") * 1200), 0, 27000))), "eoc:EOC_TELEPORT_GATEWAY_ATTUNE_08_SUCCESS")
-    return true
+        return E.begin_teleport_gateway_attune(ctx, "eoc:EOC_TELEPORT_GATEWAY_ATTUNE_08_SUCCESS")
     end
 
     EOC["EOC_TELEPORT_GATEWAY_ATTUNE_09"] = function(ctx)
-    H.run_eoc("EOC_TELEPORTER_ATTUNING_MESSAGE", ctx, nil, nil, nil)
-    H.eoc_add_effect(H.u(ctx), "effect_teleporter_attuning_to_area", 28800, nil, nil, nil)
-    H.assign_activity(H.u(ctx), "ACT_PSI_TELEPORTER_ATTUNING", 28800)
-    H.schedule_eoc(math.floor((28800 - H.clamp_num((H.char_spell_level(H.u(ctx), "teleport_gateway") * 1200), 0, 27000))), "eoc:EOC_TELEPORT_GATEWAY_ATTUNE_09_SUCCESS")
-    return true
+        return E.begin_teleport_gateway_attune(ctx, "eoc:EOC_TELEPORT_GATEWAY_ATTUNE_09_SUCCESS")
     end
 
     EOC["EOC_TELEPORT_GATEWAY_ATTUNE_10"] = function(ctx)
-    H.run_eoc("EOC_TELEPORTER_ATTUNING_MESSAGE", ctx, nil, nil, nil)
-    H.eoc_add_effect(H.u(ctx), "effect_teleporter_attuning_to_area", 28800, nil, nil, nil)
-    H.assign_activity(H.u(ctx), "ACT_PSI_TELEPORTER_ATTUNING", 28800)
-    H.schedule_eoc(math.floor((28800 - H.clamp_num((H.char_spell_level(H.u(ctx), "teleport_gateway") * 1200), 0, 27000))), "eoc:EOC_TELEPORT_GATEWAY_ATTUNE_10_SUCCESS")
-    return true
+        return E.begin_teleport_gateway_attune(ctx, "eoc:EOC_TELEPORT_GATEWAY_ATTUNE_10_SUCCESS")
     end
 
     COND["EOC_TELEPORT_RELOCATION_SELECT_01"] = function(ctx)
@@ -950,11 +830,7 @@ return function(E, H)
     end
 
     EOC["EOC_TELEPORT_RELOCATION_SELECT_01"] = function(ctx)
-    if H.truthy((H.var_exists("actor", H.u(ctx), ctx, "gateway_destination_1") and 1 or 0)) then
-        H.eoc_run_inv_eocs(H.u(ctx), ctx, "all", nil, { { wielded_only = true, _cond_fn = function(ctx) return ((H.creature_volume(H.npc(ctx)) <= (((H.char_spell_level(H.u(ctx), "teleport_relocation") * 10000) + 10000) * H._jm_psionic_power_modifiers(ctx))) and (H.creature_volume(H.npc(ctx)) > 0)) end } }, { "EOC_TELEPORT_RELOCATION_TELEPORT_01" }, { "EOC_TELEPORT_RELOCATION_TELEPORT_FAIL_01" })
-        return true
-    end
-    return false
+        return E.select_teleport_relocation_slot(ctx, 1, "EOC_TELEPORT_RELOCATION_TELEPORT_01", "EOC_TELEPORT_RELOCATION_TELEPORT_FAIL_01")
     end
 
     COND["EOC_TELEPORT_RELOCATION_SELECT_02"] = function(ctx)
@@ -962,11 +838,7 @@ return function(E, H)
     end
 
     EOC["EOC_TELEPORT_RELOCATION_SELECT_02"] = function(ctx)
-    if H.truthy((H.var_exists("actor", H.u(ctx), ctx, "gateway_destination_2") and 1 or 0)) then
-        H.eoc_run_inv_eocs(H.u(ctx), ctx, "all", nil, { { wielded_only = true, _cond_fn = function(ctx) return ((H.creature_volume(H.npc(ctx)) <= (((H.char_spell_level(H.u(ctx), "teleport_relocation") * 10000) + 10000) * H._jm_psionic_power_modifiers(ctx))) and (H.creature_volume(H.npc(ctx)) > 0)) end } }, { "EOC_TELEPORT_RELOCATION_TELEPORT_02" }, { "EOC_TELEPORT_RELOCATION_TELEPORT_FAIL_02" })
-        return true
-    end
-    return false
+        return E.select_teleport_relocation_slot(ctx, 2, "EOC_TELEPORT_RELOCATION_TELEPORT_02", "EOC_TELEPORT_RELOCATION_TELEPORT_FAIL_02")
     end
 
     COND["EOC_TELEPORT_RELOCATION_SELECT_03"] = function(ctx)
@@ -974,11 +846,7 @@ return function(E, H)
     end
 
     EOC["EOC_TELEPORT_RELOCATION_SELECT_03"] = function(ctx)
-    if H.truthy((H.var_exists("actor", H.u(ctx), ctx, "gateway_destination_3") and 1 or 0)) then
-        H.eoc_run_inv_eocs(H.u(ctx), ctx, "all", nil, { { wielded_only = true, _cond_fn = function(ctx) return ((H.creature_volume(H.npc(ctx)) <= (((H.char_spell_level(H.u(ctx), "teleport_relocation") * 10000) + 10000) * H._jm_psionic_power_modifiers(ctx))) and (H.creature_volume(H.npc(ctx)) > 0)) end } }, { "EOC_TELEPORT_RELOCATION_TELEPORT_03" }, { "EOC_TELEPORT_RELOCATION_TELEPORT_FAIL_03" })
-        return true
-    end
-    return false
+        return E.select_teleport_relocation_slot(ctx, 3, "EOC_TELEPORT_RELOCATION_TELEPORT_03", "EOC_TELEPORT_RELOCATION_TELEPORT_FAIL_03")
     end
 
     COND["EOC_TELEPORT_RELOCATION_SELECT_04"] = function(ctx)
@@ -986,11 +854,7 @@ return function(E, H)
     end
 
     EOC["EOC_TELEPORT_RELOCATION_SELECT_04"] = function(ctx)
-    if H.truthy((H.var_exists("actor", H.u(ctx), ctx, "gateway_destination_4") and 1 or 0)) then
-        H.eoc_run_inv_eocs(H.u(ctx), ctx, "all", nil, { { wielded_only = true, _cond_fn = function(ctx) return ((H.creature_volume(H.npc(ctx)) <= (((H.char_spell_level(H.u(ctx), "teleport_relocation") * 10000) + 10000) * H._jm_psionic_power_modifiers(ctx))) and (H.creature_volume(H.npc(ctx)) > 0)) end } }, { "EOC_TELEPORT_RELOCATION_TELEPORT_04" }, { "EOC_TELEPORT_RELOCATION_TELEPORT_FAIL_04" })
-        return true
-    end
-    return false
+        return E.select_teleport_relocation_slot(ctx, 4, "EOC_TELEPORT_RELOCATION_TELEPORT_04", "EOC_TELEPORT_RELOCATION_TELEPORT_FAIL_04")
     end
 
     COND["EOC_TELEPORT_RELOCATION_SELECT_05"] = function(ctx)
@@ -998,11 +862,7 @@ return function(E, H)
     end
 
     EOC["EOC_TELEPORT_RELOCATION_SELECT_05"] = function(ctx)
-    if H.truthy((H.var_exists("actor", H.u(ctx), ctx, "gateway_destination_5") and 1 or 0)) then
-        H.eoc_run_inv_eocs(H.u(ctx), ctx, "all", nil, { { wielded_only = true, _cond_fn = function(ctx) return ((H.creature_volume(H.npc(ctx)) <= (((H.char_spell_level(H.u(ctx), "teleport_relocation") * 10000) + 10000) * H._jm_psionic_power_modifiers(ctx))) and (H.creature_volume(H.npc(ctx)) > 0)) end } }, { "EOC_TELEPORT_RELOCATION_TELEPORT_05" }, { "EOC_TELEPORT_RELOCATION_TELEPORT_FAIL_05" })
-        return true
-    end
-    return false
+        return E.select_teleport_relocation_slot(ctx, 5, "EOC_TELEPORT_RELOCATION_TELEPORT_05", "EOC_TELEPORT_RELOCATION_TELEPORT_FAIL_05")
     end
 
     COND["EOC_TELEPORT_RELOCATION_SELECT_06"] = function(ctx)
@@ -1010,11 +870,7 @@ return function(E, H)
     end
 
     EOC["EOC_TELEPORT_RELOCATION_SELECT_06"] = function(ctx)
-    if H.truthy((H.var_exists("actor", H.u(ctx), ctx, "gateway_destination_6") and 1 or 0)) then
-        H.eoc_run_inv_eocs(H.u(ctx), ctx, "all", nil, { { wielded_only = true, _cond_fn = function(ctx) return ((H.creature_volume(H.npc(ctx)) <= (((H.char_spell_level(H.u(ctx), "teleport_relocation") * 10000) + 10000) * H._jm_psionic_power_modifiers(ctx))) and (H.creature_volume(H.npc(ctx)) > 0)) end } }, { "EOC_TELEPORT_RELOCATION_TELEPORT_06" }, { "EOC_TELEPORT_RELOCATION_TELEPORT_FAIL_06" })
-        return true
-    end
-    return false
+        return E.select_teleport_relocation_slot(ctx, 6, "EOC_TELEPORT_RELOCATION_TELEPORT_06", "EOC_TELEPORT_RELOCATION_TELEPORT_FAIL_06")
     end
 
     COND["EOC_TELEPORT_RELOCATION_SELECT_07"] = function(ctx)
@@ -1022,11 +878,7 @@ return function(E, H)
     end
 
     EOC["EOC_TELEPORT_RELOCATION_SELECT_07"] = function(ctx)
-    if H.truthy((H.var_exists("actor", H.u(ctx), ctx, "gateway_destination_7") and 1 or 0)) then
-        H.eoc_run_inv_eocs(H.u(ctx), ctx, "all", nil, { { wielded_only = true, _cond_fn = function(ctx) return ((H.creature_volume(H.npc(ctx)) <= (((H.char_spell_level(H.u(ctx), "teleport_relocation") * 10000) + 10000) * H._jm_psionic_power_modifiers(ctx))) and (H.creature_volume(H.npc(ctx)) > 0)) end } }, { "EOC_TELEPORT_RELOCATION_TELEPORT_07" }, { "EOC_TELEPORT_RELOCATION_TELEPORT_FAIL_07" })
-        return true
-    end
-    return false
+        return E.select_teleport_relocation_slot(ctx, 7, "EOC_TELEPORT_RELOCATION_TELEPORT_07", "EOC_TELEPORT_RELOCATION_TELEPORT_FAIL_07")
     end
 
     COND["EOC_TELEPORT_RELOCATION_SELECT_08"] = function(ctx)
@@ -1034,11 +886,7 @@ return function(E, H)
     end
 
     EOC["EOC_TELEPORT_RELOCATION_SELECT_08"] = function(ctx)
-    if H.truthy((H.var_exists("actor", H.u(ctx), ctx, "gateway_destination_8") and 1 or 0)) then
-        H.eoc_run_inv_eocs(H.u(ctx), ctx, "all", nil, { { wielded_only = true, _cond_fn = function(ctx) return ((H.creature_volume(H.npc(ctx)) <= (((H.char_spell_level(H.u(ctx), "teleport_relocation") * 10000) + 10000) * H._jm_psionic_power_modifiers(ctx))) and (H.creature_volume(H.npc(ctx)) > 0)) end } }, { "EOC_TELEPORT_RELOCATION_TELEPORT_08" }, { "EOC_TELEPORT_RELOCATION_TELEPORT_FAIL_08" })
-        return true
-    end
-    return false
+        return E.select_teleport_relocation_slot(ctx, 8, "EOC_TELEPORT_RELOCATION_TELEPORT_08", "EOC_TELEPORT_RELOCATION_TELEPORT_FAIL_08")
     end
 
     COND["EOC_TELEPORT_RELOCATION_SELECT_09"] = function(ctx)
@@ -1046,11 +894,7 @@ return function(E, H)
     end
 
     EOC["EOC_TELEPORT_RELOCATION_SELECT_09"] = function(ctx)
-    if H.truthy((H.var_exists("actor", H.u(ctx), ctx, "gateway_destination_9") and 1 or 0)) then
-        H.eoc_run_inv_eocs(H.u(ctx), ctx, "all", nil, { { wielded_only = true, _cond_fn = function(ctx) return ((H.creature_volume(H.npc(ctx)) <= (((H.char_spell_level(H.u(ctx), "teleport_relocation") * 10000) + 10000) * H._jm_psionic_power_modifiers(ctx))) and (H.creature_volume(H.npc(ctx)) > 0)) end } }, { "EOC_TELEPORT_RELOCATION_TELEPORT_09" }, { "EOC_TELEPORT_RELOCATION_TELEPORT_FAIL_09" })
-        return true
-    end
-    return false
+        return E.select_teleport_relocation_slot(ctx, 9, "EOC_TELEPORT_RELOCATION_TELEPORT_09", "EOC_TELEPORT_RELOCATION_TELEPORT_FAIL_09")
     end
 
     COND["EOC_TELEPORT_RELOCATION_SELECT_10"] = function(ctx)
@@ -1058,11 +902,7 @@ return function(E, H)
     end
 
     EOC["EOC_TELEPORT_RELOCATION_SELECT_10"] = function(ctx)
-    if H.truthy((H.var_exists("actor", H.u(ctx), ctx, "gateway_destination_10") and 1 or 0)) then
-        H.eoc_run_inv_eocs(H.u(ctx), ctx, "all", nil, { { wielded_only = true, _cond_fn = function(ctx) return ((H.creature_volume(H.npc(ctx)) <= (((H.char_spell_level(H.u(ctx), "teleport_relocation") * 10000) + 10000) * H._jm_psionic_power_modifiers(ctx))) and (H.creature_volume(H.npc(ctx)) > 0)) end } }, { "EOC_TELEPORT_RELOCATION_TELEPORT_10" }, { "EOC_TELEPORT_RELOCATION_TELEPORT_FAIL_10" })
-        return true
-    end
-    return false
+        return E.select_teleport_relocation_slot(ctx, 10, "EOC_TELEPORT_RELOCATION_TELEPORT_10", "EOC_TELEPORT_RELOCATION_TELEPORT_FAIL_10")
     end
 
     EOC["EOC_TELEPORT_RELOCATION_PRE_CHECK"] = function(ctx)

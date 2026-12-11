@@ -321,23 +321,19 @@ ccb.runtime.handler("dlg_act_isherwood_chris_rescue_barry_plan_isherwood_family_
 end)
 
 ccb.runtime.handler("dlg_act_isherwood_chris_rescue_barry_plan_gear_turn_over_isherwood_3", function(ctx)
-    H.consume_item(H.u(ctx), "armor_riot", 1, 0)
-    H.set_var("global", nil, ctx, "isherwood_gear_retrival_armor_body_count", (H.global_var_num("isherwood_gear_retrival_armor_body_count")) + 1)
+    E.turn_in_item(ctx, "armor_riot", "isherwood_gear_retrival_armor_body_count")
 end)
 
 ccb.runtime.handler("dlg_act_isherwood_chris_rescue_barry_plan_gear_turn_over_isherwood_gear", function(ctx)
-    H.consume_item(H.u(ctx), "helmet_riot", 1, 0)
-    H.set_var("global", nil, ctx, "isherwood_gear_retrival_helmet_count", (H.global_var_num("isherwood_gear_retrival_helmet_count")) + 1)
+    E.turn_in_item(ctx, "helmet_riot", "isherwood_gear_retrival_helmet_count")
 end)
 
 ccb.runtime.handler("dlg_act_isherwood_chris_rescue_barry_plan_gear_turn_over_isherwood_2", function(ctx)
-    H.consume_item(H.u(ctx), "armor_riot_arm", 1, 0)
-    H.set_var("global", nil, ctx, "isherwood_gear_retrival_armor_arm_count", (H.global_var_num("isherwood_gear_retrival_armor_arm_count")) + 1)
+    E.turn_in_item(ctx, "armor_riot_arm", "isherwood_gear_retrival_armor_arm_count")
 end)
 
 ccb.runtime.handler("dlg_act_isherwood_chris_rescue_barry_plan_gear_turn_over_isherwood_4", function(ctx)
-    H.consume_item(H.u(ctx), "armor_riot_leg", 1, 0)
-    H.set_var("global", nil, ctx, "isherwood_gear_retrival_armor_leg_count", (H.global_var_num("isherwood_gear_retrival_armor_leg_count")) + 1)
+    E.turn_in_item(ctx, "armor_riot_leg", "isherwood_gear_retrival_armor_leg_count")
 end)
 
 ccb.runtime.handler("dlg_act_isherwood_lisa_join_rescue_isherwood_lisa_coming", function(ctx)

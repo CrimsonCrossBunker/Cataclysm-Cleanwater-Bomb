@@ -303,72 +303,10 @@ return function(E, H)
 
     eoc_psionics_set_nether_attunement_boost_2 = function(ctx)
     if not (H.char_has_trait(H.u(ctx), "PSI_TORRENTIAL_CHANNELING_active") == 1) then
-        do
-            local switch_val = H.char_vitamin(H.u(ctx), "vitamin_psionic_drain")
-            if switch_val == 0 then
-                H.set_var("actor", H.u(ctx), ctx, "nether_attunement_power_scaling", 0.75)
-            elseif switch_val == 15 then
-                H.set_var("actor", H.u(ctx), ctx, "nether_attunement_power_scaling", 1)
-            elseif switch_val == 35 then
-                H.set_var("actor", H.u(ctx), ctx, "nether_attunement_power_scaling", 1.04)
-            elseif switch_val == 55 then
-                H.set_var("actor", H.u(ctx), ctx, "nether_attunement_power_scaling", 1.08)
-            elseif switch_val == 75 then
-                H.set_var("actor", H.u(ctx), ctx, "nether_attunement_power_scaling", 1.13)
-            elseif switch_val == 95 then
-                H.set_var("actor", H.u(ctx), ctx, "nether_attunement_power_scaling", 1.19)
-            elseif switch_val == 115 then
-                H.set_var("actor", H.u(ctx), ctx, "nether_attunement_power_scaling", 1.26)
-            elseif switch_val == 135 then
-                H.set_var("actor", H.u(ctx), ctx, "nether_attunement_power_scaling", 1.35)
-            elseif switch_val == 155 then
-                H.set_var("actor", H.u(ctx), ctx, "nether_attunement_power_scaling", 1.45)
-            elseif switch_val == 175 then
-                H.set_var("actor", H.u(ctx), ctx, "nether_attunement_power_scaling", 1.6)
-            elseif switch_val == 195 then
-                H.set_var("actor", H.u(ctx), ctx, "nether_attunement_power_scaling", 1.8)
-            elseif switch_val == 215 then
-                H.set_var("actor", H.u(ctx), ctx, "nether_attunement_power_scaling", 2.1)
-            elseif switch_val == 235 then
-                H.set_var("actor", H.u(ctx), ctx, "nether_attunement_power_scaling", 3)
-            elseif switch_val == 245 then
-                H.set_var("actor", H.u(ctx), ctx, "nether_attunement_power_scaling", 4)
-            end
-        end
+        E.apply_nether_attunement_scaling_table(ctx, { [0] = 0.75, [15] = 1, [35] = 1.04, [55] = 1.08, [75] = 1.13, [95] = 1.19, [115] = 1.26, [135] = 1.35, [155] = 1.45, [175] = 1.6, [195] = 1.8, [215] = 2.1, [235] = 3, [245] = 4 })
         return true
     else
-        do
-            local switch_val = H.char_vitamin(H.u(ctx), "vitamin_psionic_drain")
-            if switch_val == 0 then
-                H.set_var("actor", H.u(ctx), ctx, "nether_attunement_power_scaling", 1)
-            elseif switch_val == 15 then
-                H.set_var("actor", H.u(ctx), ctx, "nether_attunement_power_scaling", 1.15)
-            elseif switch_val == 35 then
-                H.set_var("actor", H.u(ctx), ctx, "nether_attunement_power_scaling", 1.3)
-            elseif switch_val == 55 then
-                H.set_var("actor", H.u(ctx), ctx, "nether_attunement_power_scaling", 1.45)
-            elseif switch_val == 75 then
-                H.set_var("actor", H.u(ctx), ctx, "nether_attunement_power_scaling", 1.6)
-            elseif switch_val == 95 then
-                H.set_var("actor", H.u(ctx), ctx, "nether_attunement_power_scaling", 1.8)
-            elseif switch_val == 115 then
-                H.set_var("actor", H.u(ctx), ctx, "nether_attunement_power_scaling", 2)
-            elseif switch_val == 135 then
-                H.set_var("actor", H.u(ctx), ctx, "nether_attunement_power_scaling", 2.25)
-            elseif switch_val == 155 then
-                H.set_var("actor", H.u(ctx), ctx, "nether_attunement_power_scaling", 2.6)
-            elseif switch_val == 175 then
-                H.set_var("actor", H.u(ctx), ctx, "nether_attunement_power_scaling", 3)
-            elseif switch_val == 195 then
-                H.set_var("actor", H.u(ctx), ctx, "nether_attunement_power_scaling", 3.5)
-            elseif switch_val == 215 then
-                H.set_var("actor", H.u(ctx), ctx, "nether_attunement_power_scaling", 4)
-            elseif switch_val == 235 then
-                H.set_var("actor", H.u(ctx), ctx, "nether_attunement_power_scaling", 4.8)
-            elseif switch_val == 245 then
-                H.set_var("actor", H.u(ctx), ctx, "nether_attunement_power_scaling", 6.5)
-            end
-        end
+        E.apply_nether_attunement_scaling_table(ctx, { [0] = 1, [15] = 1.15, [35] = 1.3, [55] = 1.45, [75] = 1.6, [95] = 1.8, [115] = 2, [135] = 2.25, [155] = 2.6, [175] = 3, [195] = 3.5, [215] = 4, [235] = 4.8, [245] = 6.5 })
         return false
     end
     end
@@ -1149,38 +1087,7 @@ return function(E, H)
         if H.has_effect(H.u(ctx), "effect_noetic_resilience") then
             H.set_var("actor", H.u(ctx), ctx, "nether_attunement_power_scaling", 1.05)
         else
-            do
-                local switch_val = H.char_vitamin(H.u(ctx), "vitamin_psionic_drain")
-                if switch_val == 0 then
-                    H.set_var("actor", H.u(ctx), ctx, "nether_attunement_power_scaling", 0.6)
-                elseif switch_val == 15 then
-                    H.set_var("actor", H.u(ctx), ctx, "nether_attunement_power_scaling", 0.75)
-                elseif switch_val == 35 then
-                    H.set_var("actor", H.u(ctx), ctx, "nether_attunement_power_scaling", 0.82)
-                elseif switch_val == 55 then
-                    H.set_var("actor", H.u(ctx), ctx, "nether_attunement_power_scaling", 0.9)
-                elseif switch_val == 75 then
-                    H.set_var("actor", H.u(ctx), ctx, "nether_attunement_power_scaling", 0.97)
-                elseif switch_val == 95 then
-                    H.set_var("actor", H.u(ctx), ctx, "nether_attunement_power_scaling", 1.04)
-                elseif switch_val == 115 then
-                    H.set_var("actor", H.u(ctx), ctx, "nether_attunement_power_scaling", 1.1)
-                elseif switch_val == 135 then
-                    H.set_var("actor", H.u(ctx), ctx, "nether_attunement_power_scaling", 1.18)
-                elseif switch_val == 155 then
-                    H.set_var("actor", H.u(ctx), ctx, "nether_attunement_power_scaling", 1.26)
-                elseif switch_val == 175 then
-                    H.set_var("actor", H.u(ctx), ctx, "nether_attunement_power_scaling", 1.35)
-                elseif switch_val == 195 then
-                    H.set_var("actor", H.u(ctx), ctx, "nether_attunement_power_scaling", 1.45)
-                elseif switch_val == 215 then
-                    H.set_var("actor", H.u(ctx), ctx, "nether_attunement_power_scaling", 1.6)
-                elseif switch_val == 235 then
-                    H.set_var("actor", H.u(ctx), ctx, "nether_attunement_power_scaling", 1.8)
-                elseif switch_val == 245 then
-                    H.set_var("actor", H.u(ctx), ctx, "nether_attunement_power_scaling", 2)
-                end
-            end
+            E.apply_nether_attunement_scaling_table(ctx, { [0] = 0.6, [15] = 0.75, [35] = 0.82, [55] = 0.9, [75] = 0.97, [95] = 1.04, [115] = 1.1, [135] = 1.18, [155] = 1.26, [175] = 1.35, [195] = 1.45, [215] = 1.6, [235] = 1.8, [245] = 2 })
         end
         return false
     end

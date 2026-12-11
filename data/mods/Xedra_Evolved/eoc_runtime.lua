@@ -74,6 +74,195 @@ H._jm_xedra_chron_toggled_spell_count = function(ctx)
     return ((((((H.creature_effect_intensity(H.u(ctx), "effect_xedra_chronomancer_chronal_accel") > 0) and (1) or (0)) + ((H.creature_effect_intensity(H.u(ctx), "effect_xedra_chronomancer_destabilizing_strikes") > 0) and (1) or (0))) + ((H.creature_effect_intensity(H.u(ctx), "effect_xedra_chronomancer_stabilize_timeline") > 0) and (1) or (0))) + ((H.creature_effect_intensity(H.u(ctx), "effect_xedra_chronomancer_reverse_entropy") > 0) and (1) or (0))) + ((H.creature_effect_intensity(H.u(ctx), "effect_xedra_chronomancer_stable_timeloop") > 0) and (1) or (0)))
 end
 
+function E.set_chronomancer_learn_cost(ctx, spell_id, difficulty, mult, include_level)
+    local u = H.u(ctx)
+    H.set_var("actor", u, ctx, "chronomancer_menu_insight_cost", mult * H.char_spell_difficulty(u, spell_id, true))
+    H.set_var("context", nil, ctx, "chronomancer_menu_difficulty", difficulty)
+    if include_level then
+        H.set_var("context", nil, ctx, "chronomancer_spell_level", H.char_spell_level(u, spell_id))
+    end
+end
+
+function E.set_chronomancer_upgrade_cost(ctx, spell_id, difficulty, mult)
+    local u = H.u(ctx)
+    local cost = H.char_spell_level(u, spell_id) * H.char_spell_difficulty(u, spell_id, true)
+    if mult ~= nil then
+        cost = cost * mult
+    end
+    H.set_var("actor", u, ctx, "chronomancer_menu_insight_cost", cost)
+    H.set_var("context", nil, ctx, "chronomancer_menu_difficulty", difficulty)
+    H.set_var("context", nil, ctx, "chronomancer_spell_level", H.char_spell_level(u, spell_id))
+end
+
+function E.apply_chronomancer_menu_purchase(ctx, mode)
+    local u = H.u(ctx)
+    H.copy_var("context", nil, "chronomancer_menu_choice_id", "actor", u, "chronomancer_menu_learn_id", ctx)
+    local learn_id = H.var_str("actor", u, ctx, "chronomancer_menu_learn_id", "")
+    if mode == "learn_spell" then
+        local sg = (learn_id ~= "") and H.safe_id("spell", learn_id) or nil
+        if u and sg then services.spells.set_level(u, sg, 1) end
+    elseif mode == "upgrade_spell" then
+        local sg = (learn_id ~= "") and H.safe_id("spell", learn_id) or nil
+        if u and sg then services.spells.set_level(u, sg, math.floor(H.char_spell_level(u, learn_id) + 1)) end
+    elseif mode == "remove_trait" then
+        H.lose_trait(u, learn_id)
+    end
+    local vg = H.safe_id("vitamin", "xedra_chronomancer_insight")
+    if u and vg then
+        services.needs.modify_vitamin(u, vg, math.floor(-(H.var_num(u, "chronomancer_menu_insight_cost"))))
+    end
+    H.set_var("actor", u, ctx, "xedra_chronomancer_insight_count", H.char_vitamin(u, "xedra_chronomancer_insight"))
+    if mode == "upgrade_spell" then
+        services.messages.add(ctx:expand_text(services.translate("You improve the spell!")), "good")
+    end
+end
+
+function E.chronomancer_load_char_val(ctx, key, field)
+    H.set_var("context", nil, ctx, "temp_var", ctx:expand_text("u_xedra_" .. key .. "_before_<context_val:xedra_chronomancer_prefix>"))
+    H.set_char_val_extra(H.u(ctx), field, H.global_var_num("v_temp_var"), "=")
+end
+
+function E.chronomancer_load_vitamin(ctx, key, vit_id)
+    H.set_var("context", nil, ctx, "temp_var", ctx:expand_text("u_xedra_" .. key .. "_before_<context_val:xedra_chronomancer_prefix>"))
+    H.adjust_vitamin(H.u(ctx), vit_id, H.global_var_num("v_temp_var"), "=")
+end
+
+function E.chronomancer_load_hp(ctx, key, bp)
+    H.set_var("context", nil, ctx, "temp_var", ctx:expand_text("u_xedra_hp_" .. key .. "_before_<context_val:xedra_chronomancer_prefix>"))
+    H.set_char_hp(H.u(ctx), bp, H.global_var_num("v_temp_var"), "=")
+end
+
+function E.chronomancer_save_global(ctx, key, val)
+    H.set_var("context", nil, ctx, "target_var", ctx:expand_text("u_xedra_" .. key .. "_before_<context_val:xedra_chronomancer_prefix>"))
+    H.set_var("global", nil, ctx, "v_target_var", val)
+end
+
+function E.chronomancer_save_vitamin(ctx, key, vit_id)
+    H.set_var("context", nil, ctx, "target_var", ctx:expand_text("u_xedra_" .. key .. "_before_<context_val:xedra_chronomancer_prefix>"))
+    H.set_var("global", nil, ctx, "v_target_var", H.char_vitamin(H.u(ctx), vit_id))
+end
+
+function E.chronomancer_save_hp(ctx, key, bp)
+    H.set_var("context", nil, ctx, "target_var", ctx:expand_text("u_xedra_hp_" .. key .. "_before_<context_val:xedra_chronomancer_prefix>"))
+    H.set_var("global", nil, ctx, "v_target_var", H.char_hp(H.u(ctx), bp, false))
+end
+
+function E.set_changeling_glamour_duration(ctx, caster, school, lo_base, lo_spell, lo_skill, hi_base, hi_spell, hi_skill, lo_mult, hi_mult, scope)
+    local sc = scope or "actor"
+    local tgt = (sc == "actor") and H.u(ctx) or nil
+    local lo = (lo_base + (H.char_spell_count(caster, school) * lo_spell)) + (H.char_skill(caster, "gramarye") * lo_skill)
+    local hi = (hi_base + (H.char_spell_count(caster, school) * hi_spell)) + (H.char_skill(caster, "gramarye") * hi_skill)
+    if lo_mult ~= nil then lo = lo * lo_mult end
+    if hi_mult ~= nil then hi = hi * hi_mult end
+    H.set_var(sc, tgt, ctx, "spell_low_duration", lo)
+    H.set_var(sc, tgt, ctx, "spell_high_duration", hi)
+end
+
+function E.begin_weather_stage_control(ctx, opts)
+    local u = H.u(ctx)
+    H.remove_effect(u, "effect_controlling_weather")
+    if opts.message then
+        services.messages.add(ctx:expand_text(services.translate(opts.message)), opts.message_type or "good")
+    end
+    H.set_var("actor", u, ctx, "weather_change_limit", opts.limit)
+    H.set_var("actor", u, ctx, "weather_stage_up_lower_bound", opts.stage_lo)
+    H.set_var("actor", u, ctx, "weather_stage_up_upper_bound", opts.stage_hi)
+    H.eoc_add_effect(u, opts.weather_effect, 21600, nil, nil, nil)
+    local dur
+    if opts.glamour then
+        local g = opts.glamour
+        E.set_changeling_glamour_duration(ctx, u, g.school, g.lo_base, g.lo_spell, g.lo_skill, g.hi_base, g.hi_spell, g.hi_skill, g.mult, g.mult)
+        dur = services.random.native_float(H.var_num(u, "spell_low_duration"), H.var_num(u, "spell_high_duration"))
+    else
+        dur = services.random.native_float(opts.dur_lo, opts.dur_hi)
+    end
+    H.eoc_add_effect(u, "effect_controlling_weather", dur, nil, nil, nil)
+    H.schedule_eoc(H.rand_int(H.var_num(u, "weather_stage_up_lower_bound"), H.var_num(u, "weather_stage_up_upper_bound")), "eoc:EOC_WEATHER_CONTROL_INITIATE")
+end
+
+function E.clear_dense_fog_weather(ctx, message, clear_var_first)
+    local u = H.u(ctx)
+    if message then
+        services.messages.add(ctx:expand_text(services.translate(message)), "neutral")
+    end
+    if clear_var_first then
+        H.set_var("global", nil, ctx, "magic_weather_dense_fog", 0)
+    end
+    H.remove_effect(u, "effect_controlling_weather_fog")
+    H.schedule_eoc(H.rand_int(15, 45), "eoc:EOC_CALL_NEXT_WEATHER")
+    if not clear_var_first then
+        H.set_var("global", nil, ctx, "magic_weather_dense_fog", 0)
+    end
+end
+
+function E.distribute_spilled_blood_healing(ctx, parts)
+    local u = H.u(ctx)
+    for _, bp in ipairs(parts) do
+        if H.char_hp(u, bp, false) < H.char_hp(u, bp, true) then
+            H.set_var("context", nil, ctx, "bodyparts_needing_healing", (ctx:get_number("bodyparts_needing_healing") or 0) + 1)
+        end
+    end
+    H.set_var("context", nil, ctx, "total_healing_per_part", H.var_num(u, "blood_total_healing") / (ctx:get_number("bodyparts_needing_healing") or 0))
+    H.set_var("actor", u, ctx, "blood_total_healing", 0)
+    for _, bp in ipairs(parts) do
+        if (H.char_hp(u, bp, false) < H.char_hp(u, bp, true)) and ((ctx:get_number("bodyparts_needing_healing") or 0) > 0) then
+            H.set_char_hp(u, bp, ctx:get_number("total_healing_per_part") or 0, "+=")
+            H.set_var("context", nil, ctx, "bodyparts_needing_healing", (ctx:get_number("bodyparts_needing_healing") or 0) - 1)
+        end
+    end
+end
+
+function E.grant_magic_potential_conduct(ctx, debug_msg, mark_portal_storm)
+    H.set_var("global", nil, ctx, "magic_potential", H.global_var_num("magic_potential") + 1)
+    if mark_portal_storm then
+        H.set_var("global", nil, ctx, "magic_potential_from_ps", 1)
+    end
+    services.messages.add(ctx:expand_text(services.translate(debug_msg)), "debug")
+end
+
+function E.continue_mana_trait_spell(ctx, opts)
+    local u = H.u(ctx)
+    if (H.char_has_trait(u, opts.trait) == 1) and (H.char_mana(u, "current") >= opts.mana_cost) then
+        if u then
+            services.spells.set_mana_raw(u, math.floor(H.char_mana(u, "current") - opts.mana_cost))
+        end
+        services.messages.add(ctx:expand_text(services.translate(opts.active_msg)), "good")
+        H.schedule_eoc(math.floor((H.char_spell_level(u, opts.spell) + 1) * opts.delay_mult), opts.continue_eoc)
+        local cur_lvl = H.char_spell_level(u, opts.spell)
+        local exp_gain = (H.spell_exp_for_level(opts.spell, cur_lvl + 1) - H.spell_exp_for_level(opts.spell, cur_lvl)) / H._jm_spell_train_factor(ctx, opts.mana_cost)
+        H.adjust_spell_exp(u, opts.spell, exp_gain, "+=")
+        return true
+    else
+        H.lose_trait(u, opts.trait)
+        services.messages.add(ctx:expand_text(services.translate(opts.fade_msg)), "neutral")
+        return false
+    end
+end
+
+function E.toggle_mana_trait_spell(ctx, opts)
+    local u = H.u(ctx)
+    if not (H.char_has_trait(u, opts.trait) == 1) then
+        services.messages.add(ctx:expand_text(services.translate(opts.gain_msg)), "good")
+        H.grant_mutation(u, opts.trait)
+        H.schedule_eoc(math.floor((H.char_spell_level(u, opts.spell) + 1) * opts.delay_mult), opts.continue_eoc)
+        return true
+    else
+        H.lose_trait(u, opts.trait)
+        services.messages.add(ctx:expand_text(services.translate(opts.fade_msg)), "neutral")
+        return false
+    end
+end
+
+function E.complete_boann_quest_reward(ctx, item_id)
+    H.receive_item(H.u(ctx), item_id, 1, nil)
+    H.set_var("global", nil, ctx, "Boann_Quests_Completed", H.global_var_num("Boann_Quests_Completed") + 1)
+end
+
+function E.complete_vampire_hunter_quest_help(ctx, help_amt)
+    H.set_var("global", nil, ctx, "Vampire_Hunter_Quest_Completed", H.global_var_num("Vampire_Hunter_Quest_Completed") + 1)
+    H.set_var("global", nil, ctx, "vampire_hunters_owed_help", H.global_var_num("vampire_hunters_owed_help") + help_amt)
+end
+
 require("eoc_changeling_courts")(E, H)
 require("eoc_changeling_folk")(E, H)
 require("eoc_chronomancer_time")(E, H)

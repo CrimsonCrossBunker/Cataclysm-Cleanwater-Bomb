@@ -29,6 +29,21 @@ H._jm_transformation_proficiency_modifier = function(ctx)
     return (1 + (((H.char_proficiency(H.u(ctx), "prof_magic_transformation_beginner", "percent") / 1000) + (H.char_proficiency(H.u(ctx), "prof_magic_transformation_apprentice", "percent") / 1000)) + (H.char_proficiency(H.u(ctx), "prof_magic_transformation_master", "percent") / 1000)))
 end
 
+-- Number of carried items of a type; 0 when the id is unknown or there is no speaker.
+E.carried_item_count = function(ctx, item_id)
+    local g = H.safe_id('item', item_id)
+    if not g or not H.u(ctx) then return 0 end
+    local r = services.inventory.items_of_type(H.u(ctx), g, false)
+    return (r.ok and r.value and #r.value) or 0
+end
+
+-- Stores the raw caster level boost in the speaker's `level_boost` var, then sets
+-- the school level adjustment clamped by H._jm_limit_caster_level_boost.
+E.apply_caster_level_boost = function(ctx, school, boost)
+    H.set_var("actor", H.u(ctx), ctx, "level_boost", boost)
+    H.set_spell_adj(H.u(ctx), "level", school, "", "", H._jm_limit_caster_level_boost(ctx, H.var_num(H.u(ctx), "level_boost"), H.char_school_level(H.u(ctx), school)), "=")
+end
+
 require("eoc_arcane_schools")(E, H)
 require("eoc_conjuration_items")(E, H)
 require("eoc_earthshaper_druid")(E, H)

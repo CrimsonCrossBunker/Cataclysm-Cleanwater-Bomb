@@ -85,6 +85,18 @@ H._jm_scaling_factor = function(ctx, arg0)
     return ((arg0 + 10) / 20)
 end
 
+-- Probability roll shared by the esper adverse-event EOCs.
+E.esper_adverse_event_roll = function(ctx)
+    return services.random.native_probability((((H.var_num(H.u(ctx), "esper_repeated_channeling_value") * 8) + (H.var_num(H.u(ctx), "latest_channeled_power_difficulty") * 3)) + (H.char_vitamin(H.u(ctx), "vitamin_afs_maintained_powers") * 20)), (1000))
+end
+
+-- First half of an esper maintenance tick: record the channeled power difficulty
+-- and award maintenance experience for the spell.
+E.begin_esper_maintenance = function(ctx, spell_id)
+    H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", H.char_spell_difficulty(H.u(ctx), spell_id, false))
+    H.adjust_spell_exp(H.u(ctx), spell_id, H._jm_psionic_power_experience_formula_maintenance(ctx), "+=")
+end
+
 require("eoc_cybernetics_hacking")(E, H)
 require("eoc_esper_psionics")(E, H)
 require("eoc_exoplanet_environment")(E, H)

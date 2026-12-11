@@ -610,8 +610,7 @@ return function(E, H)
 
     EOC["EOC_kelvinist_caster_level_boost"] = function(ctx)
     if H.char_has_trait(H.u(ctx), "KELVINIST") == 1 then
-        H.set_var("actor", H.u(ctx), ctx, "level_boost", (((function() local g = H.safe_id('item', "kelvinist_booster_1_active"); if not g or not H.u(ctx) then return 0 end; local r = services.inventory.items_of_type(H.u(ctx), g, false); return (r.ok and r.value and #r.value) or 0 end)()) + (((function() local g = H.safe_id('item', "kelvinist_booster_2_active"); if not g or not H.u(ctx) then return 0 end; local r = services.inventory.items_of_type(H.u(ctx), g, false); return (r.ok and r.value and #r.value) or 0 end)()) * 2)))
-        H.set_spell_adj(H.u(ctx), "level", "KELVINIST", "", "", H._jm_limit_caster_level_boost(ctx, H.var_num(H.u(ctx), "level_boost"), H.char_school_level(H.u(ctx), "KELVINIST")), "=")
+        E.apply_caster_level_boost(ctx, "KELVINIST", (E.carried_item_count(ctx, "kelvinist_booster_1_active") + (E.carried_item_count(ctx, "kelvinist_booster_2_active") * 2)))
         return true
     end
     return false
@@ -623,8 +622,7 @@ return function(E, H)
 
     EOC["EOC_magus_caster_level_boost"] = function(ctx)
     if H.char_has_trait(H.u(ctx), "MAGUS") == 1 then
-        H.set_var("actor", H.u(ctx), ctx, "level_boost", (((function() local g = H.safe_id('item', "magus_booster_1_active"); if not g or not H.u(ctx) then return 0 end; local r = services.inventory.items_of_type(H.u(ctx), g, false); return (r.ok and r.value and #r.value) or 0 end)()) + (((function() local g = H.safe_id('item', "magus_booster_2_active"); if not g or not H.u(ctx) then return 0 end; local r = services.inventory.items_of_type(H.u(ctx), g, false); return (r.ok and r.value and #r.value) or 0 end)()) * 2)))
-        H.set_spell_adj(H.u(ctx), "level", "MAGUS", "", "", H._jm_limit_caster_level_boost(ctx, H.var_num(H.u(ctx), "level_boost"), H.char_school_level(H.u(ctx), "MAGUS")), "=")
+        E.apply_caster_level_boost(ctx, "MAGUS", (E.carried_item_count(ctx, "magus_booster_1_active") + (E.carried_item_count(ctx, "magus_booster_2_active") * 2)))
         return true
     end
     return false
@@ -684,8 +682,7 @@ return function(E, H)
 
     EOC["EOC_stormshaper_caster_level_boost"] = function(ctx)
     if (H.char_has_trait(H.u(ctx), "STORMSHAPER") == 1) and (((H.char_snap(H.u(ctx)) or {}).creature or {}).outside == true) then
-        H.set_var("actor", H.u(ctx), ctx, "level_boost", (H.weather_val("precipitation") * 2))
-        H.set_spell_adj(H.u(ctx), "level", "STORMSHAPER", "", "", H._jm_limit_caster_level_boost(ctx, H.var_num(H.u(ctx), "level_boost"), H.char_school_level(H.u(ctx), "STORMSHAPER")), "=")
+        E.apply_caster_level_boost(ctx, "STORMSHAPER", (H.weather_val("precipitation") * 2))
         return true
     end
     return false
@@ -697,8 +694,7 @@ return function(E, H)
 
     EOC["EOC_technomancer_caster_level_boost"] = function(ctx)
     if H.char_has_trait(H.u(ctx), "TECHNOMANCER") == 1 then
-        H.set_var("actor", H.u(ctx), ctx, "level_boost", (math.max(0, H.creature_effect_intensity(H.u(ctx), "technomancer_cl_booster_effect")) + (((function() local g = H.safe_id('item', "technomancer_booster_2_active"); if not g or not H.u(ctx) then return 0 end; local r = services.inventory.resources(H.u(ctx), g, 1); return (r.ok and r.value and r.value.charges) or 0 end)()) / 5)))
-        H.set_spell_adj(H.u(ctx), "level", "TECHNOMANCER", "", "", H._jm_limit_caster_level_boost(ctx, H.var_num(H.u(ctx), "level_boost"), H.char_school_level(H.u(ctx), "TECHNOMANCER")), "=")
+        E.apply_caster_level_boost(ctx, "TECHNOMANCER", (math.max(0, H.creature_effect_intensity(H.u(ctx), "technomancer_cl_booster_effect")) + (((function() local g = H.safe_id('item', "technomancer_booster_2_active"); if not g or not H.u(ctx) then return 0 end; local r = services.inventory.resources(H.u(ctx), g, 1); return (r.ok and r.value and r.value.charges) or 0 end)()) / 5)))
         H.set_var("actor", H.u(ctx), ctx, "doodad_boost", math.max(0, (H._jm_limit_caster_level_boost(ctx, H.var_num(H.u(ctx), "level_boost"), H.char_school_level(H.u(ctx), "TECHNOMANCER")) - math.max(0, H.creature_effect_intensity(H.u(ctx), "technomancer_cl_booster_effect")))))
         return true
     end

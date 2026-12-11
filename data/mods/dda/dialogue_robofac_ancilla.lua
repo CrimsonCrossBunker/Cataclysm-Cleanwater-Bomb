@@ -868,9 +868,7 @@ ccb.runtime.handler("dlg_act_nc_ancilla_boss_chop_shop_timer_robofac_chop_shop_h
     H.schedule_eoc(H.rand_int(60, 120), "eoc:EOC_ROBOFAC_CHOP_SHOP_HATES_YOU")
     H.set_var("global", nil, ctx, "robofac_chop_shop_mercs_spotted", 1)
     if (H.global_var_num("robofac_chop_shop_scientist_1_is_dead") == 1) and (not (H.global_var_num("robofac_chop_shop_scientist_1_kill_orders") == 1)) then
-        H.adjust_faction_rep("robofac", "likes", (-100), "=")
-        H.adjust_faction_rep("robofac", "respects", (-100), "=")
-        H.adjust_faction_rep("robofac", "trusts", (-100), "=")
+        E.adjust_faction_standing("robofac", (-100), "=")
         H.run_eoc("EOC_ROBOFAC_LOCK_INTERCOM", ctx, nil, nil, nil)
     end
 end)
@@ -880,9 +878,7 @@ ccb.runtime.handler("dlg_act_nc_ancilla_boss_chop_shop_robofac_chop_shop_scienti
     local _n96 = H.npc(ctx)
     if _n96 then services.npcs.add_faction_rep(_n96, -100) end
     if (H.global_var_num("robofac_chop_shop_scientist_1_is_dead") == 1) and (not (H.global_var_num("robofac_chop_shop_scientist_1_kill_orders") == 1)) then
-        H.adjust_faction_rep("robofac", "likes", (-100), "=")
-        H.adjust_faction_rep("robofac", "respects", (-100), "=")
-        H.adjust_faction_rep("robofac", "trusts", (-100), "=")
+        E.adjust_faction_standing("robofac", (-100), "=")
         H.run_eoc("EOC_ROBOFAC_LOCK_INTERCOM", ctx, nil, nil, nil)
     end
 end)

@@ -588,9 +588,7 @@ return function(E, H)
     EOC["EOC_SELKIE_CHANGE_WEATHER_DENSE_FOG_REMOVE"] = function(ctx)
     if H.global_var_num("magic_weather_dense_fog") == 1 then
         services.messages.add(ctx:expand_text(services.translate("The thick fog begins to disperse.")), "neutral")
-        H.remove_effect(H.u(ctx), "effect_controlling_weather_fog")
-        H.schedule_eoc(H.rand_int(15, 45), "eoc:EOC_CALL_NEXT_WEATHER")
-        H.set_var("global", nil, ctx, "magic_weather_dense_fog", 0)
+        E.clear_dense_fog_weather(ctx, nil, false)
         return true
     end
     return false
@@ -644,13 +642,7 @@ return function(E, H)
 
     EOC["EOC_SELKIE_CHANGE_WEATHER_RAINSTORM_INITIATE"] = function(ctx)
     if not (H.has_effect(H.u(ctx), "effect_controlling_weather_lightningstorm")) then
-        H.remove_effect(H.u(ctx), "effect_controlling_weather")
-        H.set_var("actor", H.u(ctx), ctx, "weather_change_limit", 4)
-        H.set_var("actor", H.u(ctx), ctx, "weather_stage_up_lower_bound", 60)
-        H.set_var("actor", H.u(ctx), ctx, "weather_stage_up_upper_bound", 180)
-        H.eoc_add_effect(H.u(ctx), "effect_controlling_weather_rainstorm", 21600, nil, nil, nil)
-        H.eoc_add_effect(H.u(ctx), "effect_controlling_weather", services.random.native_float(((((H.char_sum_traits_cat(H.u(ctx), "FAIR_FOLK_COMMONER_SELKIE", "ALL") * 17.15) + (H.char_skill(H.u(ctx), "gramarye") * 60.43)) + 355.43) * H._jm_selkie_has_weather_mastery(ctx)), ((H.char_sum_traits_cat(H.u(ctx), "FAIR_FOLK_COMMONER_SELKIE", "ALL") * 42.26) + (((H.char_skill(H.u(ctx), "gramarye") * 179.81) + 1233.79) * H._jm_selkie_has_weather_mastery(ctx)))), nil, nil, nil)
-        H.schedule_eoc(H.rand_int(H.var_num(H.u(ctx), "weather_stage_up_lower_bound"), H.var_num(H.u(ctx), "weather_stage_up_upper_bound")), "eoc:EOC_WEATHER_CONTROL_INITIATE")
+        E.begin_weather_stage_control(ctx, { limit = 4, stage_lo = 60, stage_hi = 180, weather_effect = "effect_controlling_weather_rainstorm", dur_lo = ((((H.char_sum_traits_cat(H.u(ctx), "FAIR_FOLK_COMMONER_SELKIE", "ALL") * 17.15) + (H.char_skill(H.u(ctx), "gramarye") * 60.43)) + 355.43) * H._jm_selkie_has_weather_mastery(ctx)), dur_hi = ((H.char_sum_traits_cat(H.u(ctx), "FAIR_FOLK_COMMONER_SELKIE", "ALL") * 42.26) + (((H.char_skill(H.u(ctx), "gramarye") * 179.81) + 1233.79) * H._jm_selkie_has_weather_mastery(ctx))) })
         return true
     end
     return false
@@ -662,13 +654,7 @@ return function(E, H)
 
     EOC["EOC_SELKIE_CHANGE_WEATHER_RAINS_INITIATE"] = function(ctx)
     if not (H.has_effect(H.u(ctx), "effect_controlling_weather_lightningstorm")) then
-        H.remove_effect(H.u(ctx), "effect_controlling_weather")
-        H.set_var("actor", H.u(ctx), ctx, "weather_change_limit", 3)
-        H.set_var("actor", H.u(ctx), ctx, "weather_stage_up_lower_bound", 60)
-        H.set_var("actor", H.u(ctx), ctx, "weather_stage_up_upper_bound", 180)
-        H.eoc_add_effect(H.u(ctx), "effect_controlling_weather_rains", 21600, nil, nil, nil)
-        H.eoc_add_effect(H.u(ctx), "effect_controlling_weather", services.random.native_float(((((H.char_sum_traits_cat(H.u(ctx), "FAIR_FOLK_COMMONER_SELKIE", "ALL") * 17.15) + (H.char_skill(H.u(ctx), "gramarye") * 60.43)) + 355.43) * H._jm_selkie_has_weather_mastery(ctx)), ((H.char_sum_traits_cat(H.u(ctx), "FAIR_FOLK_COMMONER_SELKIE", "ALL") * 42.26) + (((H.char_skill(H.u(ctx), "gramarye") * 179.81) + 1233.79) * H._jm_selkie_has_weather_mastery(ctx)))), nil, nil, nil)
-        H.schedule_eoc(H.rand_int(H.var_num(H.u(ctx), "weather_stage_up_lower_bound"), H.var_num(H.u(ctx), "weather_stage_up_upper_bound")), "eoc:EOC_WEATHER_CONTROL_INITIATE")
+        E.begin_weather_stage_control(ctx, { limit = 3, stage_lo = 60, stage_hi = 180, weather_effect = "effect_controlling_weather_rains", dur_lo = ((((H.char_sum_traits_cat(H.u(ctx), "FAIR_FOLK_COMMONER_SELKIE", "ALL") * 17.15) + (H.char_skill(H.u(ctx), "gramarye") * 60.43)) + 355.43) * H._jm_selkie_has_weather_mastery(ctx)), dur_hi = ((H.char_sum_traits_cat(H.u(ctx), "FAIR_FOLK_COMMONER_SELKIE", "ALL") * 42.26) + (((H.char_skill(H.u(ctx), "gramarye") * 179.81) + 1233.79) * H._jm_selkie_has_weather_mastery(ctx))) })
         return true
     end
     return false
@@ -1119,10 +1105,7 @@ return function(E, H)
         H.schedule_eoc(H.rand_int((((H.char_sum_traits_cat(H.u(ctx), "FAIR_FOLK_COMMONER_SELKIE", "ALL") * 9.8) + (H.char_skill(H.u(ctx), "gramarye") * 34.53)) + 203.1) * H._jm_selkie_has_weather_mastery(ctx), (((H.char_sum_traits_cat(H.u(ctx), "FAIR_FOLK_COMMONER_SELKIE", "ALL") * 24.15) + (H.char_skill(H.u(ctx), "gramarye") * 102.75)) + 747.75) * H._jm_selkie_has_weather_mastery(ctx)), "eoc:EOC_SELKIE_CHANGE_WEATHER_DENSE_FOG_REMOVE")
         return true
     else
-        services.messages.add(ctx:expand_text(services.translate("You release your command over the fog and it begins to disperse.")), "neutral")
-        H.set_var("global", nil, ctx, "magic_weather_dense_fog", 0)
-        H.remove_effect(H.u(ctx), "effect_controlling_weather_fog")
-        H.schedule_eoc(H.rand_int(15, 45), "eoc:EOC_CALL_NEXT_WEATHER")
+        E.clear_dense_fog_weather(ctx, "You release your command over the fog and it begins to disperse.", true)
         return false
     end
     end

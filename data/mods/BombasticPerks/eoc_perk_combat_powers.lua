@@ -667,87 +667,51 @@ return function(E, H)
     end
 
     COND["EOC_perk_blood_drinking_heal_arm_l"] = function(ctx)
-        return H.char_hp(H.u(ctx), "arm_l", false) < H.char_hp(H.u(ctx), "arm_l", true)
+        return E.body_part_below_max_hp(ctx, "arm_l")
     end
 
     EOC["EOC_perk_blood_drinking_heal_arm_l"] = function(ctx)
-    if H.char_hp(H.u(ctx), "arm_l", false) < H.char_hp(H.u(ctx), "arm_l", true) then
-        H.set_char_hp(H.u(ctx), "arm_l", 2, "+=")
-        return true
-    else
-        H.run_eoc("EOC_perk_blood_drinking_heal_hp_check", ctx, nil, nil, nil)
-        return false
-    end
+        return E.blood_drinking_heal_part(ctx, "arm_l")
     end
 
     COND["EOC_perk_blood_drinking_heal_arm_r"] = function(ctx)
-        return H.char_hp(H.u(ctx), "arm_r", false) < H.char_hp(H.u(ctx), "arm_r", true)
+        return E.body_part_below_max_hp(ctx, "arm_r")
     end
 
     EOC["EOC_perk_blood_drinking_heal_arm_r"] = function(ctx)
-    if H.char_hp(H.u(ctx), "arm_r", false) < H.char_hp(H.u(ctx), "arm_r", true) then
-        H.set_char_hp(H.u(ctx), "arm_r", 2, "+=")
-        return true
-    else
-        H.run_eoc("EOC_perk_blood_drinking_heal_hp_check", ctx, nil, nil, nil)
-        return false
-    end
+        return E.blood_drinking_heal_part(ctx, "arm_r")
     end
 
     COND["EOC_perk_blood_drinking_heal_head"] = function(ctx)
-        return H.char_hp(H.u(ctx), "head", false) < H.char_hp(H.u(ctx), "head", true)
+        return E.body_part_below_max_hp(ctx, "head")
     end
 
     EOC["EOC_perk_blood_drinking_heal_head"] = function(ctx)
-    if H.char_hp(H.u(ctx), "head", false) < H.char_hp(H.u(ctx), "head", true) then
-        H.set_char_hp(H.u(ctx), "head", 2, "+=")
-        return true
-    else
-        H.run_eoc("EOC_perk_blood_drinking_heal_hp_check", ctx, nil, nil, nil)
-        return false
-    end
+        return E.blood_drinking_heal_part(ctx, "head")
     end
 
     COND["EOC_perk_blood_drinking_heal_leg_l"] = function(ctx)
-        return H.char_hp(H.u(ctx), "leg_l", false) < H.char_hp(H.u(ctx), "leg_l", true)
+        return E.body_part_below_max_hp(ctx, "leg_l")
     end
 
     EOC["EOC_perk_blood_drinking_heal_leg_l"] = function(ctx)
-    if H.char_hp(H.u(ctx), "leg_l", false) < H.char_hp(H.u(ctx), "leg_l", true) then
-        H.set_char_hp(H.u(ctx), "leg_l", 2, "+=")
-        return true
-    else
-        H.run_eoc("EOC_perk_blood_drinking_heal_hp_check", ctx, nil, nil, nil)
-        return false
-    end
+        return E.blood_drinking_heal_part(ctx, "leg_l")
     end
 
     COND["EOC_perk_blood_drinking_heal_leg_r"] = function(ctx)
-        return H.char_hp(H.u(ctx), "leg_r", false) < H.char_hp(H.u(ctx), "leg_r", true)
+        return E.body_part_below_max_hp(ctx, "leg_r")
     end
 
     EOC["EOC_perk_blood_drinking_heal_leg_r"] = function(ctx)
-    if H.char_hp(H.u(ctx), "leg_r", false) < H.char_hp(H.u(ctx), "leg_r", true) then
-        H.set_char_hp(H.u(ctx), "leg_r", 2, "+=")
-        return true
-    else
-        H.run_eoc("EOC_perk_blood_drinking_heal_hp_check", ctx, nil, nil, nil)
-        return false
-    end
+        return E.blood_drinking_heal_part(ctx, "leg_r")
     end
 
     COND["EOC_perk_blood_drinking_heal_torso"] = function(ctx)
-        return H.char_hp(H.u(ctx), "torso", false) < H.char_hp(H.u(ctx), "torso", true)
+        return E.body_part_below_max_hp(ctx, "torso")
     end
 
     EOC["EOC_perk_blood_drinking_heal_torso"] = function(ctx)
-    if H.char_hp(H.u(ctx), "torso", false) < H.char_hp(H.u(ctx), "torso", true) then
-        H.set_char_hp(H.u(ctx), "torso", 2, "+=")
-        return true
-    else
-        H.run_eoc("EOC_perk_blood_drinking_heal_hp_check", ctx, nil, nil, nil)
-        return false
-    end
+        return E.blood_drinking_heal_part(ctx, "torso")
     end
 
     COND["EOC_perk_boomstick_blast_character"] = function(ctx)

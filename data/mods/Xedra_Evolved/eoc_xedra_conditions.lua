@@ -449,25 +449,19 @@ return function(E, H)
 
     EOC["EOC_XE_MAGIC_POTENTIAL_CONDUCTS"] = function(ctx)
     if (H.char_hp(H.u(ctx), "ALL", false) / 6) == (H.char_hp(H.u(ctx), "torso", true) / 2) then
-        H.set_var("global", nil, ctx, "magic_potential", (H.global_var_num("magic_potential")) + (1))
-        services.messages.add(ctx:expand_text(services.translate("Got magic potential from wounds, magic_potential: <global_val:magic_potential>")), "debug")
+        E.grant_magic_potential_conduct(ctx, "Got magic potential from wounds, magic_potential: <global_val:magic_potential>")
     end
     if (((H.char_snap(H.u(ctx)) or {}).creature or {}).pain or 0) > 250 then
-        H.set_var("global", nil, ctx, "magic_potential", (H.global_var_num("magic_potential")) + (1))
-        services.messages.add(ctx:expand_text(services.translate("Got magic potential from pain, magic_potential: <global_val:magic_potential>")), "debug")
+        E.grant_magic_potential_conduct(ctx, "Got magic potential from pain, magic_potential: <global_val:magic_potential>")
     end
     if H.char_val_extra(H.u(ctx), "morale") < (-100) then
-        H.set_var("global", nil, ctx, "magic_potential", (H.global_var_num("magic_potential")) + (1))
-        services.messages.add(ctx:expand_text(services.translate("Got magic potential from depression, magic_potential: <global_val:magic_potential>")), "debug")
+        E.grant_magic_potential_conduct(ctx, "Got magic potential from depression, magic_potential: <global_val:magic_potential>")
     end
     if (H.var_num(H.u(ctx), "counter_portal_storm_counter") > 0) and (H.global_var_num("magic_potential_from_ps") == 0) then
-        H.set_var("global", nil, ctx, "magic_potential", (H.global_var_num("magic_potential")) + (1))
-        H.set_var("global", nil, ctx, "magic_potential_from_ps", 1)
-        services.messages.add(ctx:expand_text(services.translate("Got magic potential from witnessing the portal storm, magic_potential: <global_val:magic_potential>")), "debug")
+        E.grant_magic_potential_conduct(ctx, "Got magic potential from witnessing the portal storm, magic_potential: <global_val:magic_potential>", true)
     end
     if H.has_effect(H.u(ctx), "taint") then
-        H.set_var("global", nil, ctx, "magic_potential", (H.global_var_num("magic_potential")) + (1))
-        services.messages.add(ctx:expand_text(services.translate("Got magic potential from tainted mind, magic_potential: <global_val:magic_potential>")), "debug")
+        E.grant_magic_potential_conduct(ctx, "Got magic potential from tainted mind, magic_potential: <global_val:magic_potential>")
     end
     return true
     end

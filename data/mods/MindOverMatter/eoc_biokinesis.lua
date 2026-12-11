@@ -39,17 +39,7 @@ return function(E, H)
     end
 
     EOC["EOC_BIOKIN_BREATH_SKIN_DRAIN"] = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_biokin_breathe_skin") then
-        H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 2)
-        H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
-        H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        H.adjust_spell_exp(H.u(ctx), "biokin_breathe_skin", H._jm_psionic_power_experience_formula(ctx), "+=")
-        H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "biokin_breathe_skin") * 36) + 180) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "biokin_breathe_skin") * 72) + 540) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_BIOKIN_BREATH_SKIN_DRAIN")
-        return true
-    else
-        return false
-    end
+        return E.maintain_channeled_power(ctx, { effect = "effect_biokin_breathe_skin", spell = "biokin_breathe_skin", difficulty = 2, low_mult = 36, low_base = 180, high_mult = 72, high_base = 540, drain_eoc = "eoc:EOC_BIOKIN_BREATH_SKIN_DRAIN" })
     end
 
     EOC["EOC_BIOKIN_CHANGE_APPEARANCE"] = function(ctx)
@@ -64,17 +54,7 @@ return function(E, H)
     end
 
     EOC["EOC_BIOKIN_CLIMATE_CONTROL_DRAIN"] = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_biokin_climate_control") then
-        H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 4)
-        H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
-        H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        H.adjust_spell_exp(H.u(ctx), "biokin_climate_control", H._jm_psionic_power_experience_formula(ctx), "+=")
-        H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "biokin_climate_control") * 180) + 300) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "biokin_climate_control") * 360) + 600) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_BIOKIN_CLIMATE_CONTROL_DRAIN")
-        return true
-    else
-        return false
-    end
+        return E.maintain_channeled_power(ctx, { effect = "effect_biokin_climate_control", spell = "biokin_climate_control", difficulty = 4, low_mult = 180, low_base = 300, high_mult = 360, high_base = 600, drain_eoc = "eoc:EOC_BIOKIN_CLIMATE_CONTROL_DRAIN" })
     end
 
     COND["EOC_BIOKIN_COMBAT_DANCE_DRAIN"] = function(ctx)
@@ -82,17 +62,7 @@ return function(E, H)
     end
 
     EOC["EOC_BIOKIN_COMBAT_DANCE_DRAIN"] = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_biokin_combat_dance") then
-        H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 8)
-        H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
-        H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        H.adjust_spell_exp(H.u(ctx), "biokin_combat_dance", H._jm_psionic_power_experience_formula(ctx), "+=")
-        H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "biokin_combat_dance") * 12) + 40) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "biokin_combat_dance") * 59) + 200) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_BIOKIN_COMBAT_DANCE_DRAIN")
-        return true
-    else
-        return false
-    end
+        return E.maintain_channeled_power(ctx, { effect = "effect_biokin_combat_dance", spell = "biokin_combat_dance", difficulty = 8, low_mult = 12, low_base = 40, high_mult = 59, high_base = 200, drain_eoc = "eoc:EOC_BIOKIN_COMBAT_DANCE_DRAIN" })
     end
 
     COND["EOC_BIOKIN_ENHANCE_MOBILITY_DRAIN"] = function(ctx)
@@ -100,17 +70,7 @@ return function(E, H)
     end
 
     EOC["EOC_BIOKIN_ENHANCE_MOBILITY_DRAIN"] = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_biokin_enhance_mobility") then
-        H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 5)
-        H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
-        H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        H.adjust_spell_exp(H.u(ctx), "biokin_enhance_mobility", H._jm_psionic_power_experience_formula(ctx), "+=")
-        H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "biokin_enhance_mobility") * 45) + 300) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "biokin_enhance_mobility") * 120) + 900) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_BIOKIN_ENHANCE_MOBILITY_DRAIN")
-        return true
-    else
-        return false
-    end
+        return E.maintain_channeled_power(ctx, { effect = "effect_biokin_enhance_mobility", spell = "biokin_enhance_mobility", difficulty = 5, low_mult = 45, low_base = 300, high_mult = 120, high_base = 900, drain_eoc = "eoc:EOC_BIOKIN_ENHANCE_MOBILITY_DRAIN" })
     end
 
     COND["EOC_BIOKIN_GUIDED_EVOLUTION_DRAIN"] = function(ctx)
@@ -118,16 +78,7 @@ return function(E, H)
     end
 
     EOC["EOC_BIOKIN_GUIDED_EVOLUTION_DRAIN"] = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_biokin_guided_evolution") then
-        H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", H.char_spell_difficulty(H.u(ctx), "biokin_guided_evolution", false))
-        H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
-        H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        H.adjust_spell_exp(H.u(ctx), "biokin_guided_evolution", H._jm_psionic_power_experience_formula(ctx), "+=")
-        H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "biokin_guided_evolution") * 250) + 2700) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "biokin_guided_evolution") * 500) + 6750) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_BIOKIN_GUIDED_EVOLUTION_DRAIN")
-        return true
-    end
-    return false
+        return E.maintain_channeled_power(ctx, { effect = "effect_biokin_guided_evolution", spell = "biokin_guided_evolution", low_mult = 250, low_base = 2700, high_mult = 500, high_base = 6750, drain_eoc = "eoc:EOC_BIOKIN_GUIDED_EVOLUTION_DRAIN" })
     end
 
     COND["EOC_BIOKIN_HAMMERHAND_DRAIN"] = function(ctx)
@@ -135,17 +86,7 @@ return function(E, H)
     end
 
     EOC["EOC_BIOKIN_HAMMERHAND_DRAIN"] = function(ctx)
-    if H.has_effect(H.u(ctx), "biokin_hammerhand") then
-        H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 5)
-        H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
-        H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        H.adjust_spell_exp(H.u(ctx), "biokin_hammerhand", H._jm_psionic_power_experience_formula(ctx), "+=")
-        H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "biokin_hammerhand") * 450) + 1800) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "biokin_hammerhand") * 750) + 5400) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_BIOKIN_HAMMERHAND_DRAIN")
-        return true
-    else
-        return false
-    end
+        return E.maintain_channeled_power(ctx, { effect = "biokin_hammerhand", spell = "biokin_hammerhand", difficulty = 5, low_mult = 450, low_base = 1800, high_mult = 750, high_base = 5400, drain_eoc = "eoc:EOC_BIOKIN_HAMMERHAND_DRAIN" })
     end
 
     COND["EOC_BIOKIN_HARDENED_SKIN_DRAIN"] = function(ctx)
@@ -153,17 +94,7 @@ return function(E, H)
     end
 
     EOC["EOC_BIOKIN_HARDENED_SKIN_DRAIN"] = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_biokin_armor_skin") then
-        H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 4)
-        H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
-        H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        H.adjust_spell_exp(H.u(ctx), "biokin_armor_skin", H._jm_psionic_power_experience_formula(ctx), "+=")
-        H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "biokin_armor_skin") * 86) + 356) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "biokin_armor_skin") * 244) + 693) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_BIOKIN_HARDENED_SKIN_DRAIN")
-        return true
-    else
-        return false
-    end
+        return E.maintain_channeled_power(ctx, { effect = "effect_biokin_armor_skin", spell = "biokin_armor_skin", difficulty = 4, low_mult = 86, low_base = 356, high_mult = 244, high_base = 693, drain_eoc = "eoc:EOC_BIOKIN_HARDENED_SKIN_DRAIN" })
     end
 
     COND["EOC_BIOKIN_HURRICANE_BLOWS_MOVE_CANCEL"] = function(ctx)
@@ -272,17 +203,7 @@ return function(E, H)
     end
 
     EOC["EOC_BIOKIN_PERFECTED_MOTION_DRAIN"] = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_biokin_perfected_motion") then
-        H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 9)
-        H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
-        H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        H.adjust_spell_exp(H.u(ctx), "biokin_perfected_motion", H._jm_psionic_power_experience_formula(ctx), "+=")
-        H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "biokin_perfected_motion") * 0.5) + 5) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "biokin_perfected_motion") * 1.1) + 30) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_BIOKIN_PERFECTED_MOTION_DRAIN")
-        return true
-    else
-        return false
-    end
+        return E.maintain_channeled_power(ctx, { effect = "effect_biokin_perfected_motion", spell = "biokin_perfected_motion", difficulty = 9, low_mult = 0.5, low_base = 5, high_mult = 1.1, high_base = 30, drain_eoc = "eoc:EOC_BIOKIN_PERFECTED_MOTION_DRAIN" })
     end
 
     COND["EOC_BIOKIN_PHYSICAL_ENHANCE_DRAIN"] = function(ctx)
@@ -290,17 +211,7 @@ return function(E, H)
     end
 
     EOC["EOC_BIOKIN_PHYSICAL_ENHANCE_DRAIN"] = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_biokin_physical") then
-        H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 2)
-        H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
-        H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        H.adjust_spell_exp(H.u(ctx), "biokin_physical_enhance", H._jm_psionic_power_experience_formula(ctx), "+=")
-        H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "biokin_physical_enhance") * 15) + 90) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "biokin_physical_enhance") * 90) + 450) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_BIOKIN_PHYSICAL_ENHANCE_DRAIN")
-        return true
-    else
-        return false
-    end
+        return E.maintain_channeled_power(ctx, { effect = "effect_biokin_physical", spell = "biokin_physical_enhance", difficulty = 2, low_mult = 15, low_base = 90, high_mult = 90, high_base = 450, drain_eoc = "eoc:EOC_BIOKIN_PHYSICAL_ENHANCE_DRAIN" })
     end
 
     COND["EOC_BIOKIN_REFLEX_ENHANCE_DRAIN"] = function(ctx)
@@ -308,17 +219,7 @@ return function(E, H)
     end
 
     EOC["EOC_BIOKIN_REFLEX_ENHANCE_DRAIN"] = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_biokin_reflex") then
-        H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 6)
-        H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
-        H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        H.adjust_spell_exp(H.u(ctx), "biokin_reflex_enhance", H._jm_psionic_power_experience_formula(ctx), "+=")
-        H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "biokin_reflex_enhance") * 15) + 90) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "biokin_reflex_enhance") * 90) + 450) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_BIOKIN_REFLEX_ENHANCE_DRAIN")
-        return true
-    else
-        return false
-    end
+        return E.maintain_channeled_power(ctx, { effect = "effect_biokin_reflex", spell = "biokin_reflex_enhance", difficulty = 6, low_mult = 15, low_base = 90, high_mult = 90, high_base = 450, drain_eoc = "eoc:EOC_BIOKIN_REFLEX_ENHANCE_DRAIN" })
     end
 
     COND["EOC_BIOKIN_REMOVE_BREATHE_SKIN"] = function(ctx)
@@ -326,12 +227,7 @@ return function(E, H)
     end
 
     eoc_biokin_remove_breathe_skin = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_biokin_breathe_skin") then
-        H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        H.remove_effect(H.u(ctx), "effect_biokin_breathe_skin")
-        return true
-    end
-    return false
+        return E.end_channeled_power(ctx, { effect = "effect_biokin_breathe_skin" })
     end
     EOC["EOC_BIOKIN_REMOVE_BREATHE_SKIN"] = eoc_biokin_remove_breathe_skin
 
@@ -340,12 +236,7 @@ return function(E, H)
     end
 
     eoc_biokin_remove_climate_control = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_biokin_climate_control") then
-        H.remove_effect(H.u(ctx), "effect_biokin_climate_control")
-        H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        return true
-    end
-    return false
+        return E.end_channeled_power(ctx, { effect = "effect_biokin_climate_control", remove_before_maintenance = true })
     end
     EOC["EOC_BIOKIN_REMOVE_CLIMATE_CONTROL"] = eoc_biokin_remove_climate_control
 
@@ -354,12 +245,7 @@ return function(E, H)
     end
 
     eoc_biokin_remove_combat_dance = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_biokin_combat_dance") then
-        H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        H.remove_effect(H.u(ctx), "effect_biokin_combat_dance")
-        return true
-    end
-    return false
+        return E.end_channeled_power(ctx, { effect = "effect_biokin_combat_dance" })
     end
     EOC["EOC_BIOKIN_REMOVE_COMBAT_DANCE"] = eoc_biokin_remove_combat_dance
 
@@ -368,18 +254,7 @@ return function(E, H)
     end
 
     eoc_biokin_remove_enhance_mobility = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_biokin_enhance_mobility") then
-        H.remove_item(H.u(ctx), "biokin_enhance_mobility_item_1")
-        H.remove_item(H.u(ctx), "biokin_enhance_mobility_item_2")
-        H.remove_item(H.u(ctx), "biokin_enhance_mobility_item_3")
-        H.remove_item(H.u(ctx), "biokin_enhance_mobility_item_4")
-        H.remove_item(H.u(ctx), "biokin_enhance_mobility_item_5")
-        H.remove_item(H.u(ctx), "biokin_enhance_mobility_item_6")
-        H.remove_effect(H.u(ctx), "effect_biokin_enhance_mobility")
-        H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        return true
-    end
-    return false
+        return E.end_channeled_power(ctx, { effect = "effect_biokin_enhance_mobility", remove_before_maintenance = true, remove_items = { "biokin_enhance_mobility_item_1", "biokin_enhance_mobility_item_2", "biokin_enhance_mobility_item_3", "biokin_enhance_mobility_item_4", "biokin_enhance_mobility_item_5", "biokin_enhance_mobility_item_6" } })
     end
     EOC["EOC_BIOKIN_REMOVE_ENHANCE_MOBILITY"] = eoc_biokin_remove_enhance_mobility
 
@@ -388,13 +263,7 @@ return function(E, H)
     end
 
     eoc_biokin_remove_guided_evolution = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_biokin_guided_evolution") then
-        H.remove_effect(H.u(ctx), "effect_biokin_guided_evolution")
-        H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        return true
-    end
-    return false
+        return E.end_channeled_power(ctx, { effect = "effect_biokin_guided_evolution", maintenance = 2, remove_before_maintenance = true })
     end
     EOC["EOC_BIOKIN_REMOVE_GUIDED_EVOLUTION"] = eoc_biokin_remove_guided_evolution
 
@@ -403,13 +272,7 @@ return function(E, H)
     end
 
     eoc_biokin_remove_hammerhand = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_biokin_hammerhand") then
-        H.remove_item(H.u(ctx), "biokin_hammerhand_item")
-        H.remove_effect(H.u(ctx), "effect_biokin_hammerhand")
-        H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        return true
-    end
-    return false
+        return E.end_channeled_power(ctx, { effect = "effect_biokin_hammerhand", remove_before_maintenance = true, remove_items = { "biokin_hammerhand_item" } })
     end
     EOC["EOC_BIOKIN_REMOVE_HAMMERHAND"] = eoc_biokin_remove_hammerhand
 
@@ -418,12 +281,7 @@ return function(E, H)
     end
 
     eoc_biokin_remove_hardened_skin = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_biokin_armor_skin") then
-        H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        H.remove_effect(H.u(ctx), "effect_biokin_armor_skin")
-        return true
-    end
-    return false
+        return E.end_channeled_power(ctx, { effect = "effect_biokin_armor_skin" })
     end
     EOC["EOC_BIOKIN_REMOVE_HARDENED_SKIN"] = eoc_biokin_remove_hardened_skin
 
@@ -432,12 +290,7 @@ return function(E, H)
     end
 
     eoc_biokin_remove_metabolism_enhance = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_biokin_metabolism_enhance") then
-        H.remove_effect(H.u(ctx), "effect_biokin_metabolism_enhance")
-        H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        return true
-    end
-    return false
+        return E.end_channeled_power(ctx, { effect = "effect_biokin_metabolism_enhance", remove_before_maintenance = true })
     end
     EOC["EOC_BIOKIN_REMOVE_METABOLISM_ENHANCE"] = eoc_biokin_remove_metabolism_enhance
 
@@ -446,18 +299,7 @@ return function(E, H)
     end
 
     eoc_biokin_remove_overcome_pain = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_biokin_overcome_pain") then
-        H.remove_effect(H.u(ctx), "effect_biokin_pkill_1")
-        H.remove_effect(H.u(ctx), "effect_biokin_pkill_2")
-        H.remove_effect(H.u(ctx), "effect_biokin_pkill_3")
-        H.remove_effect(H.u(ctx), "effect_biokin_pkill_4")
-        H.remove_effect(H.u(ctx), "effect_biokin_pkill_5")
-        H.remove_effect(H.u(ctx), "effect_biokin_pkill_6")
-        H.remove_effect(H.u(ctx), "effect_biokin_overcome_pain")
-        H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        return true
-    end
-    return false
+        return E.end_channeled_power(ctx, { effect = "effect_biokin_overcome_pain", remove_before_maintenance = true, remove_effects = { "effect_biokin_pkill_1", "effect_biokin_pkill_2", "effect_biokin_pkill_3", "effect_biokin_pkill_4", "effect_biokin_pkill_5", "effect_biokin_pkill_6", "effect_biokin_overcome_pain" } })
     end
     EOC["EOC_BIOKIN_REMOVE_OVERCOME_PAIN"] = eoc_biokin_remove_overcome_pain
 
@@ -466,13 +308,7 @@ return function(E, H)
     end
 
     eoc_biokin_remove_perfected_motion = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_biokin_perfected_motion") then
-        H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        H.remove_effect(H.u(ctx), "effect_biokin_perfected_motion")
-        return true
-    end
-    return false
+        return E.end_channeled_power(ctx, { effect = "effect_biokin_perfected_motion", maintenance = 2 })
     end
     EOC["EOC_BIOKIN_REMOVE_PERFECTED_MOTION"] = eoc_biokin_remove_perfected_motion
 
@@ -481,12 +317,7 @@ return function(E, H)
     end
 
     eoc_biokin_remove_physical_enhance = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_biokin_physical") then
-        H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        H.remove_effect(H.u(ctx), "effect_biokin_physical")
-        return true
-    end
-    return false
+        return E.end_channeled_power(ctx, { effect = "effect_biokin_physical" })
     end
     EOC["EOC_BIOKIN_REMOVE_PHYSICAL_ENHANCE"] = eoc_biokin_remove_physical_enhance
 
@@ -495,12 +326,7 @@ return function(E, H)
     end
 
     eoc_biokin_remove_reflex_enhance = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_biokin_reflex") then
-        H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        H.remove_effect(H.u(ctx), "effect_biokin_reflex")
-        return true
-    end
-    return false
+        return E.end_channeled_power(ctx, { effect = "effect_biokin_reflex" })
     end
     EOC["EOC_BIOKIN_REMOVE_REFLEX_ENHANCE"] = eoc_biokin_remove_reflex_enhance
 
@@ -591,15 +417,7 @@ return function(E, H)
     end
 
     eoc_powers_in_nether_check_biokinesis_2 = function(ctx)
-    if H.wielded_has_flag(H.u(ctx), "MATRIX_CRYSTAL_BIOKINESIS") then
-        H.run_eoc("EOC_POWERS_IN_NETHER_HOLDING_MATRIX_CRYSTAL_WARNING", ctx, nil, nil, nil)
-        H.run_eoc("EOC_POWERS_IN_NETHER_LOCATION_CHECKER", ctx, nil, nil, nil)
-        return true
-    else
-        H.run_eoc("EOC_POWERS_IN_NETHER_NOT_HOLDING_MATRIX_CRYSTAL_WARNING", ctx, nil, nil, nil)
-        H.run_eoc("EOC_POWERS_IN_NETHER_LOCATION_CHECKER", ctx, nil, nil, nil)
-        return false
-    end
+        return E.check_nether_matrix_crystal(ctx, "MATRIX_CRYSTAL_BIOKINESIS")
     end
     EOC["EOC_POWERS_IN_NETHER_CHECK_BIOKINESIS_2"] = eoc_powers_in_nether_check_biokinesis_2
 
@@ -624,12 +442,7 @@ return function(E, H)
 
     EOC["EOC_BIOKIN_BREATHE_SKIN_INITIATE"] = function(ctx)
     if not (H.has_effect(H.u(ctx), "effect_biokin_breathe_skin")) then
-        services.messages.add(ctx:expand_text(services.translate("As you seal your lips, your chest still rises and falls.")), "good")
-        H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
-        H.eoc_add_effect(H.u(ctx), "effect_biokin_breathe_skin", -1, nil, nil, nil)
-        H.remove_effect(H.u(ctx), "biokin_sealed_system")
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "biokin_breathe_skin") * 36) + 180) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "biokin_breathe_skin") * 72) + 540) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_BIOKIN_BREATH_SKIN_DRAIN")
-        return true
+        return E.start_channeled_power(ctx, { effect = "effect_biokin_breathe_skin", message = "As you seal your lips, your chest still rises and falls.", remove_effect = "biokin_sealed_system", spell = "biokin_breathe_skin", low_mult = 36, low_base = 180, high_mult = 72, high_base = 540, drain_eoc = "eoc:EOC_BIOKIN_BREATH_SKIN_DRAIN" })
     else
         eoc_biokin_remove_breathe_skin(H.sub_ctx(ctx))
         return false
@@ -642,12 +455,7 @@ return function(E, H)
 
     EOC["EOC_BIOKIN_CLIMATE_CONTROL_INITIATE"] = function(ctx)
     if not (H.has_effect(H.u(ctx), "effect_biokin_climate_control")) then
-        services.messages.add(ctx:expand_text(services.translate("You feel much more comfortable.")), "good")
-        H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
-        H.eoc_add_effect(H.u(ctx), "effect_biokin_climate_control", -1, nil, nil, nil)
-        H.remove_effect(H.u(ctx), "biokin_sealed_system")
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "biokin_climate_control") * 180) + 300) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "biokin_climate_control") * 360) + 600) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_BIOKIN_CLIMATE_CONTROL_DRAIN")
-        return true
+        return E.start_channeled_power(ctx, { effect = "effect_biokin_climate_control", message = "You feel much more comfortable.", remove_effect = "biokin_sealed_system", spell = "biokin_climate_control", low_mult = 180, low_base = 300, high_mult = 360, high_base = 600, drain_eoc = "eoc:EOC_BIOKIN_CLIMATE_CONTROL_DRAIN" })
     else
         eoc_biokin_remove_climate_control(H.sub_ctx(ctx))
         return false
@@ -660,11 +468,7 @@ return function(E, H)
 
     EOC["EOC_BIOKIN_COMBAT_DANCE_INITIATE"] = function(ctx)
     if not (H.has_effect(H.u(ctx), "effect_biokin_combat_dance")) then
-        services.messages.add(ctx:expand_text(services.translate("A surge of power fills your body and you begin moving with terrible purpose!")), "good")
-        H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
-        H.eoc_add_effect(H.u(ctx), "effect_biokin_combat_dance", -1, nil, nil, nil)
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "biokin_combat_dance") * 12) + 40) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "biokin_combat_dance") * 59) + 200) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_BIOKIN_COMBAT_DANCE_DRAIN")
-        return true
+        return E.start_channeled_power(ctx, { effect = "effect_biokin_combat_dance", message = "A surge of power fills your body and you begin moving with terrible purpose!", spell = "biokin_combat_dance", low_mult = 12, low_base = 40, high_mult = 59, high_base = 200, drain_eoc = "eoc:EOC_BIOKIN_COMBAT_DANCE_DRAIN" })
     else
         eoc_biokin_remove_combat_dance(H.sub_ctx(ctx))
         return false
@@ -677,11 +481,7 @@ return function(E, H)
 
     EOC["EOC_BIOKIN_ENHANCE_MOBILITY_INITIATE"] = function(ctx)
     if not (H.has_effect(H.u(ctx), "effect_biokin_enhance_mobility")) then
-        services.messages.add(ctx:expand_text(services.translate("Your gear doesn't seem to encumber you as much.")), "good")
-        H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
-        H.eoc_add_effect(H.u(ctx), "effect_biokin_enhance_mobility", -1, nil, nil, nil)
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "biokin_enhance_mobility") * 45) + 300) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "biokin_enhance_mobility") * 120) + 900) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_BIOKIN_ENHANCE_MOBILITY_DRAIN")
-        return true
+        return E.start_channeled_power(ctx, { effect = "effect_biokin_enhance_mobility", message = "Your gear doesn't seem to encumber you as much.", spell = "biokin_enhance_mobility", low_mult = 45, low_base = 300, high_mult = 120, high_base = 900, drain_eoc = "eoc:EOC_BIOKIN_ENHANCE_MOBILITY_DRAIN" })
     else
         eoc_biokin_remove_enhance_mobility(H.sub_ctx(ctx))
         return false
@@ -694,12 +494,7 @@ return function(E, H)
 
     EOC["EOC_BIOKIN_GUIDED_EVOLUTION_INITIATE"] = function(ctx)
     if not (H.has_effect(H.u(ctx), "effect_biokin_guided_evolution")) then
-        services.messages.add(ctx:expand_text(services.translate("You begin targeting your future mutations.")), "good")
-        H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
-        H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
-        H.eoc_add_effect(H.u(ctx), "effect_biokin_guided_evolution", -1, nil, nil, nil)
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "biokin_guided_evolution") * 250) + 2700) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "biokin_guided_evolution") * 500) + 6750) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_BIOKIN_GUIDED_EVOLUTION_DRAIN")
-        return true
+        return E.start_channeled_power(ctx, { effect = "effect_biokin_guided_evolution", message = "You begin targeting your future mutations.", maintenance = 2, spell = "biokin_guided_evolution", low_mult = 250, low_base = 2700, high_mult = 500, high_base = 6750, drain_eoc = "eoc:EOC_BIOKIN_GUIDED_EVOLUTION_DRAIN" })
     else
         eoc_biokin_remove_guided_evolution(H.sub_ctx(ctx))
         return false
@@ -712,12 +507,7 @@ return function(E, H)
 
     EOC["EOC_BIOKIN_HAMMERHAND_INITIATE"] = function(ctx)
     if not (H.has_effect(H.u(ctx), "effect_biokin_hammerhand")) then
-        services.messages.add(ctx:expand_text(services.translate("You flex your fingers.")), "good")
-        H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
-        H.eoc_add_effect(H.u(ctx), "effect_biokin_hammerhand", -1, nil, nil, nil)
-        H.eoc_spawn_item(H.u(ctx), "biokin_hammerhand_item", 1, false, true, nil)
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "biokin_hammerhand") * 450) + 1800) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "biokin_hammerhand") * 750) + 5400) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_BIOKIN_HAMMERHAND_DRAIN")
-        return true
+        return E.start_channeled_power(ctx, { effect = "effect_biokin_hammerhand", message = "You flex your fingers.", spawn_item = "biokin_hammerhand_item", spell = "biokin_hammerhand", low_mult = 450, low_base = 1800, high_mult = 750, high_base = 5400, drain_eoc = "eoc:EOC_BIOKIN_HAMMERHAND_DRAIN" })
     else
         eoc_biokin_remove_hammerhand(H.sub_ctx(ctx))
         return false
@@ -730,11 +520,7 @@ return function(E, H)
 
     EOC["EOC_BIOKIN_HARDENED_SKIN_INITIATE"] = function(ctx)
     if not (H.has_effect(H.u(ctx), "effect_biokin_armor_skin")) then
-        services.messages.add(ctx:expand_text(services.translate("Your skin itches slightly and takes on a waxy appearance.")), "good")
-        H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
-        H.eoc_add_effect(H.u(ctx), "effect_biokin_armor_skin", -1, nil, nil, nil)
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "biokin_armor_skin") * 86) + 356) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "biokin_armor_skin") * 244) + 693) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_BIOKIN_HARDENED_SKIN_DRAIN")
-        return true
+        return E.start_channeled_power(ctx, { effect = "effect_biokin_armor_skin", message = "Your skin itches slightly and takes on a waxy appearance.", spell = "biokin_armor_skin", low_mult = 86, low_base = 356, high_mult = 244, high_base = 693, drain_eoc = "eoc:EOC_BIOKIN_HARDENED_SKIN_DRAIN" })
     else
         eoc_biokin_remove_hardened_skin(H.sub_ctx(ctx))
         return false
@@ -747,11 +533,7 @@ return function(E, H)
 
     EOC["EOC_BIOKIN_METABOLISM_ENHANCE_INITIATE"] = function(ctx)
     if not (H.has_effect(H.u(ctx), "effect_biokin_metabolism_enhance")) then
-        services.messages.add(ctx:expand_text(services.translate("You supercharge your metabolism.")), "good")
-        H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
-        H.eoc_add_effect(H.u(ctx), "effect_biokin_metabolism_enhance", -1, nil, nil, nil)
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "biokin_metabolism_enhance") * 250) + 2700) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "biokin_metabolism_enhance") * 500) + 6750) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_BIOKIN_METABOLISM_ENHANCE_DRAIN")
-        return true
+        return E.start_channeled_power(ctx, { effect = "effect_biokin_metabolism_enhance", message = "You supercharge your metabolism.", spell = "biokin_metabolism_enhance", low_mult = 250, low_base = 2700, high_mult = 500, high_base = 6750, drain_eoc = "eoc:EOC_BIOKIN_METABOLISM_ENHANCE_DRAIN" })
     else
         eoc_biokin_remove_metabolism_enhance(H.sub_ctx(ctx))
         return false
@@ -782,12 +564,7 @@ return function(E, H)
 
     EOC["EOC_BIOKIN_PERFECTED_MOTION_INITIATE"] = function(ctx)
     if not (H.has_effect(H.u(ctx), "effect_biokin_perfected_motion")) then
-        services.messages.add(ctx:expand_text(services.translate("The world around you slows down to a crawl")), "good")
-        H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
-        H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
-        H.eoc_add_effect(H.u(ctx), "effect_biokin_perfected_motion", -1, nil, nil, nil)
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "biokin_perfected_motion") * 0.5) + 5) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "biokin_perfected_motion") * 1.1) + 30) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_BIOKIN_PERFECTED_MOTION_DRAIN")
-        return true
+        return E.start_channeled_power(ctx, { effect = "effect_biokin_perfected_motion", message = "The world around you slows down to a crawl", maintenance = 2, spell = "biokin_perfected_motion", low_mult = 0.5, low_base = 5, high_mult = 1.1, high_base = 30, drain_eoc = "eoc:EOC_BIOKIN_PERFECTED_MOTION_DRAIN" })
     else
         eoc_biokin_remove_perfected_motion(H.sub_ctx(ctx))
         return false
@@ -814,11 +591,7 @@ return function(E, H)
 
     EOC["EOC_BIOKIN_PHYSICAL_ENHANCE_INITIATE"] = function(ctx)
     if not (H.has_effect(H.u(ctx), "effect_biokin_physical")) then
-        services.messages.add(ctx:expand_text(services.translate("You enhance your physical prowess.")), "good")
-        H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
-        H.eoc_add_effect(H.u(ctx), "effect_biokin_physical", -1, nil, nil, nil)
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "biokin_physical_enhance") * 15) + 90) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "biokin_physical_enhance") * 90) + 450) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_BIOKIN_PHYSICAL_ENHANCE_DRAIN")
-        return true
+        return E.start_channeled_power(ctx, { effect = "effect_biokin_physical", message = "You enhance your physical prowess.", spell = "biokin_physical_enhance", low_mult = 15, low_base = 90, high_mult = 90, high_base = 450, drain_eoc = "eoc:EOC_BIOKIN_PHYSICAL_ENHANCE_DRAIN" })
     else
         eoc_biokin_remove_physical_enhance(H.sub_ctx(ctx))
         return false
@@ -831,11 +604,7 @@ return function(E, H)
 
     EOC["EOC_BIOKIN_REFLEX_ENHANCE_INITIATE"] = function(ctx)
     if not (H.has_effect(H.u(ctx), "effect_biokin_reflex")) then
-        services.messages.add(ctx:expand_text(services.translate("You enhance your speed and sensory prowess.")), "good")
-        H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
-        H.eoc_add_effect(H.u(ctx), "effect_biokin_reflex", -1, nil, nil, nil)
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "biokin_reflex_enhance") * 15) + 90) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "biokin_reflex_enhance") * 90) + 450) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_BIOKIN_REFLEX_ENHANCE_DRAIN")
-        return true
+        return E.start_channeled_power(ctx, { effect = "effect_biokin_reflex", message = "You enhance your speed and sensory prowess.", spell = "biokin_reflex_enhance", low_mult = 15, low_base = 90, high_mult = 90, high_base = 450, drain_eoc = "eoc:EOC_BIOKIN_REFLEX_ENHANCE_DRAIN" })
     else
         eoc_biokin_remove_reflex_enhance(H.sub_ctx(ctx))
         return false

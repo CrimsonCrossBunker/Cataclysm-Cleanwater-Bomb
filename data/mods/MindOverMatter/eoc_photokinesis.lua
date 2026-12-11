@@ -46,17 +46,7 @@ return function(E, H)
     end
 
     EOC["EOC_PHOTOKIN_BLINDING_GLARE_DRAIN"] = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_photokin_blinding_glare") then
-        H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 7)
-        H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
-        H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        H.adjust_spell_exp(H.u(ctx), "photokinetic_blinding_glare", H._jm_psionic_power_experience_formula(ctx), "+=")
-        H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "photokinetic_blinding_glare") * 11) + 59) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "photokinetic_blinding_glare") * 47) + 178) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_PHOTOKIN_BLINDING_GLARE_DRAIN")
-        return true
-    else
-        return false
-    end
+        return E.maintain_channeled_power(ctx, { effect = "effect_photokin_blinding_glare", spell = "photokinetic_blinding_glare", difficulty = 7, low_mult = 11, low_base = 59, high_mult = 47, high_base = 178, drain_eoc = "eoc:EOC_PHOTOKIN_BLINDING_GLARE_DRAIN" })
     end
 
     COND["EOC_PHOTOKIN_CAMOUFLAGE_DRAIN"] = function(ctx)
@@ -64,25 +54,7 @@ return function(E, H)
     end
 
     EOC["EOC_PHOTOKIN_CAMOUFLAGE_DRAIN"] = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_photokin_camouflage") then
-        if H.char_spell_level(H.u(ctx), "photokinetic_camouflage") >= 1 then
-            H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", H.char_spell_difficulty(H.u(ctx), "photokinetic_camouflage", false))
-        else
-            H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", H.char_spell_difficulty(H.u(ctx), "photokinetic_camouflage_knack", false))
-        end
-        H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
-        H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        if H.char_spell_level(H.u(ctx), "photokinetic_camouflage") >= 1 then
-            H.adjust_spell_exp(H.u(ctx), "photokinetic_camouflage", H._jm_psionic_power_experience_formula(ctx), "+=")
-        else
-            H.adjust_spell_exp(H.u(ctx), "photokinetic_camouflage_knack", H._jm_psionic_power_experience_formula(ctx), "+=")
-        end
-        H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        H.schedule_eoc(H.rand_int((((H.char_spell_level(H.u(ctx), "photokinetic_camouflage") + H.char_spell_level(H.u(ctx), "photokinetic_camouflage_knack")) * 48) + 690) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "photokinetic_camouflage") + H.char_spell_level(H.u(ctx), "photokinetic_camouflage_knack")) * 113) + 1430) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_PHOTOKIN_CAMOUFLAGE_DRAIN")
-        return true
-    else
-        return false
-    end
+        return E.maintain_channeled_power(ctx, { effect = "effect_photokin_camouflage", spell = "photokinetic_camouflage", knack_spell = "photokinetic_camouflage_knack", low_mult = 48, low_base = 690, high_mult = 113, high_base = 1430, drain_eoc = "eoc:EOC_PHOTOKIN_CAMOUFLAGE_DRAIN" })
     end
 
     EOC["EOC_PHOTOKIN_CREATE_LIGHT_SWITCH"] = function(ctx)
@@ -104,25 +76,7 @@ return function(E, H)
     end
 
     EOC["EOC_PHOTOKIN_HIDE_UGLY_DRAIN"] = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_photokin_hide_ugly") then
-        if H.char_spell_level(H.u(ctx), "photokinetic_hide_ugly") >= 1 then
-            H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", H.char_spell_difficulty(H.u(ctx), "photokinetic_hide_ugly", false))
-        else
-            H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", H.char_spell_difficulty(H.u(ctx), "photokinetic_hide_ugly_knack", false))
-        end
-        H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
-        H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        if H.char_spell_level(H.u(ctx), "photokinetic_hide_ugly") >= 1 then
-            H.adjust_spell_exp(H.u(ctx), "photokinetic_hide_ugly", H._jm_psionic_power_experience_formula(ctx), "+=")
-        else
-            H.adjust_spell_exp(H.u(ctx), "photokinetic_hide_ugly_knack", H._jm_psionic_power_experience_formula(ctx), "+=")
-        end
-        H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        H.schedule_eoc(H.rand_int((((H.char_spell_level(H.u(ctx), "photokinetic_hide_ugly") + H.char_spell_level(H.u(ctx), "photokinetic_hide_ugly_knack")) * 22) + 450) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "photokinetic_hide_ugly") + H.char_spell_level(H.u(ctx), "photokinetic_hide_ugly_knack")) * 55) + 890) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_PHOTOKIN_HIDE_UGLY_DRAIN")
-        return true
-    else
-        return false
-    end
+        return E.maintain_channeled_power(ctx, { effect = "effect_photokin_hide_ugly", spell = "photokinetic_hide_ugly", knack_spell = "photokinetic_hide_ugly_knack", low_mult = 22, low_base = 450, high_mult = 55, high_base = 890, drain_eoc = "eoc:EOC_PHOTOKIN_HIDE_UGLY_DRAIN" })
     end
 
     COND["EOC_PHOTOKIN_HIDE_UGLY_GRANT_GODCO_VARS"] = function(ctx)
@@ -182,17 +136,7 @@ return function(E, H)
     end
 
     EOC["EOC_PHOTOKIN_INVISIBILITY_DRAIN"] = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_photokin_invisibility") then
-        H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 6)
-        H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
-        H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        H.adjust_spell_exp(H.u(ctx), "photokinetic_invisibility", H._jm_psionic_power_experience_formula(ctx), "+=")
-        H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "photokinetic_invisibility") * 6) + 16) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "photokinetic_invisibility") * 23) + 42) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_PHOTOKIN_INVISIBILITY_DRAIN")
-        return true
-    else
-        return false
-    end
+        return E.maintain_channeled_power(ctx, { effect = "effect_photokin_invisibility", spell = "photokinetic_invisibility", difficulty = 6, low_mult = 6, low_base = 16, high_mult = 23, high_base = 42, drain_eoc = "eoc:EOC_PHOTOKIN_INVISIBILITY_DRAIN" })
     end
 
     COND["EOC_PHOTOKIN_LIGHT_ARMY_CONTINUING_CHECK"] = function(ctx)
@@ -228,17 +172,7 @@ return function(E, H)
     end
 
     EOC["EOC_PHOTOKIN_LIGHT_ARMY_DRAIN"] = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_photokin_light_army") then
-        H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 9)
-        H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
-        H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        H.adjust_spell_exp(H.u(ctx), "photokinetic_light_army", H._jm_psionic_power_experience_formula(ctx), "+=")
-        H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "photokinetic_light_army") * 4.5) + 37.4) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "photokinetic_light_army") * 11) + 96.5) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_PHOTOKIN_LIGHT_ARMY_DRAIN")
-        return true
-    else
-        return false
-    end
+        return E.maintain_channeled_power(ctx, { effect = "effect_photokin_light_army", spell = "photokinetic_light_army", difficulty = 9, low_mult = 4.5, low_base = 37.4, high_mult = 11, high_base = 96.5, drain_eoc = "eoc:EOC_PHOTOKIN_LIGHT_ARMY_DRAIN" })
     end
 
     COND["EOC_PHOTOKIN_LIGHT_DODGE_DRAIN"] = function(ctx)
@@ -246,17 +180,7 @@ return function(E, H)
     end
 
     EOC["EOC_PHOTOKIN_LIGHT_DODGE_DRAIN"] = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_photokin_dodge") then
-        H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 2)
-        H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
-        H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        H.adjust_spell_exp(H.u(ctx), "photokinetic_light_dodge", H._jm_psionic_power_experience_formula(ctx), "+=")
-        H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "photokinetic_light_dodge") * 13) + 28) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "photokinetic_light_dodge") * 27) + 125) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_PHOTOKIN_LIGHT_DODGE_DRAIN")
-        return true
-    else
-        return false
-    end
+        return E.maintain_channeled_power(ctx, { effect = "effect_photokin_dodge", spell = "photokinetic_light_dodge", difficulty = 2, low_mult = 13, low_base = 28, high_mult = 27, high_base = 125, drain_eoc = "eoc:EOC_PHOTOKIN_LIGHT_DODGE_DRAIN" })
     end
 
     COND["EOC_PHOTOKIN_LIGHT_LOCAL_DRAIN"] = function(ctx)
@@ -264,17 +188,7 @@ return function(E, H)
     end
 
     EOC["EOC_PHOTOKIN_LIGHT_LOCAL_DRAIN"] = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_photokin_light_local") then
-        H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 1)
-        H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
-        H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        H.adjust_spell_exp(H.u(ctx), "photokinetic_light_local", H._jm_psionic_power_experience_formula(ctx), "+=")
-        H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "photokinetic_light_local") * 260) + 1560) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "photokinetic_light_local") * 870) + 3420) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_PHOTOKIN_LIGHT_LOCAL_DRAIN")
-        return true
-    else
-        return false
-    end
+        return E.maintain_channeled_power(ctx, { effect = "effect_photokin_light_local", spell = "photokinetic_light_local", difficulty = 1, low_mult = 260, low_base = 1560, high_mult = 870, high_base = 3420, drain_eoc = "eoc:EOC_PHOTOKIN_LIGHT_LOCAL_DRAIN" })
     end
 
     EOC["EOC_PHOTOKIN_LIGHT_UP_ENEMY_TARGET"] = function(ctx)
@@ -304,25 +218,7 @@ return function(E, H)
     end
 
     EOC["EOC_PHOTOKIN_RADIO_DRAIN"] = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_photokinetic_radio") then
-        if H.char_spell_level(H.u(ctx), "photokinetic_radio") >= 1 then
-            H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", H.char_spell_difficulty(H.u(ctx), "photokinetic_radio", false))
-        else
-            H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", H.char_spell_difficulty(H.u(ctx), "photokinetic_radio_knack", false))
-        end
-        H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
-        H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        if H.char_spell_level(H.u(ctx), "photokinetic_radio") >= 1 then
-            H.adjust_spell_exp(H.u(ctx), "photokinetic_radio", H._jm_psionic_power_experience_formula(ctx), "+=")
-        else
-            H.adjust_spell_exp(H.u(ctx), "photokinetic_radio_knack", H._jm_psionic_power_experience_formula(ctx), "+=")
-        end
-        H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        H.schedule_eoc(H.rand_int((((H.char_spell_level(H.u(ctx), "photokinetic_radio") + H.char_spell_level(H.u(ctx), "photokinetic_radio_knack")) * 126) + 1456) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "photokinetic_radio") + H.char_spell_level(H.u(ctx), "photokinetic_radio_knack")) * 772) + 5220) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_PHOTOKIN_RADIO_DRAIN")
-        return true
-    else
-        return false
-    end
+        return E.maintain_channeled_power(ctx, { effect = "effect_photokinetic_radio", spell = "photokinetic_radio", knack_spell = "photokinetic_radio_knack", low_mult = 126, low_base = 1456, high_mult = 772, high_base = 5220, drain_eoc = "eoc:EOC_PHOTOKIN_RADIO_DRAIN" })
     end
 
     COND["EOC_PHOTOKIN_RAD_IMMUNITY_DRAIN"] = function(ctx)
@@ -330,17 +226,7 @@ return function(E, H)
     end
 
     EOC["EOC_PHOTOKIN_RAD_IMMUNITY_DRAIN"] = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_photokin_light_barrier") then
-        H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 3)
-        H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
-        H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        H.adjust_spell_exp(H.u(ctx), "photokinetic_rad_immunity", H._jm_psionic_power_experience_formula(ctx), "+=")
-        H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "photokinetic_rad_immunity") * 18) + 370) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "photokinetic_rad_immunity") * 182) + 810) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_PHOTOKIN_RAD_IMMUNITY_DRAIN")
-        return true
-    else
-        return false
-    end
+        return E.maintain_channeled_power(ctx, { effect = "effect_photokin_light_barrier", spell = "photokinetic_rad_immunity", difficulty = 3, low_mult = 18, low_base = 370, high_mult = 182, high_base = 810, drain_eoc = "eoc:EOC_PHOTOKIN_RAD_IMMUNITY_DRAIN" })
     end
 
     COND["EOC_PHOTOKIN_REMOVE_BLINDING_GLARE"] = function(ctx)
@@ -348,12 +234,7 @@ return function(E, H)
     end
 
     eoc_photokin_remove_blinding_glare = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_photokin_blinding_glare") then
-        H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        H.remove_effect(H.u(ctx), "effect_photokin_blinding_glare")
-        return true
-    end
-    return false
+        return E.end_channeled_power(ctx, { effect = "effect_photokin_blinding_glare" })
     end
     EOC["EOC_PHOTOKIN_REMOVE_BLINDING_GLARE"] = eoc_photokin_remove_blinding_glare
 
@@ -362,18 +243,7 @@ return function(E, H)
     end
 
     eoc_photokin_remove_camouflage = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_photokin_camouflage") then
-        H.remove_effect(H.u(ctx), "effect_photokin_camouflage")
-        H.lose_trait(H.u(ctx), "PHOTOKINETIC_CAMOUFLAGE_1")
-        H.lose_trait(H.u(ctx), "PHOTOKINETIC_CAMOUFLAGE_2")
-        H.lose_trait(H.u(ctx), "PHOTOKINETIC_CAMOUFLAGE_3")
-        H.lose_trait(H.u(ctx), "PHOTOKINETIC_CAMOUFLAGE_4")
-        H.lose_trait(H.u(ctx), "PHOTOKINETIC_CAMOUFLAGE_5")
-        H.lose_trait(H.u(ctx), "PHOTOKINETIC_CAMOUFLAGE_6")
-        H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        return true
-    end
-    return false
+        return E.end_channeled_power(ctx, { effect = "effect_photokin_camouflage", remove_before_maintenance = true, lose_traits = { "PHOTOKINETIC_CAMOUFLAGE_1", "PHOTOKINETIC_CAMOUFLAGE_2", "PHOTOKINETIC_CAMOUFLAGE_3", "PHOTOKINETIC_CAMOUFLAGE_4", "PHOTOKINETIC_CAMOUFLAGE_5", "PHOTOKINETIC_CAMOUFLAGE_6" } })
     end
     EOC["EOC_PHOTOKIN_REMOVE_CAMOUFLAGE"] = eoc_photokin_remove_camouflage
 
@@ -382,12 +252,7 @@ return function(E, H)
     end
 
     eoc_photokin_remove_invisibility = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_photokin_invisibility") then
-        H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        H.remove_effect(H.u(ctx), "effect_photokin_invisibility")
-        return true
-    end
-    return false
+        return E.end_channeled_power(ctx, { effect = "effect_photokin_invisibility" })
     end
     EOC["EOC_PHOTOKIN_REMOVE_INVISIBILITY"] = eoc_photokin_remove_invisibility
 
@@ -436,12 +301,7 @@ return function(E, H)
     end
 
     eoc_photokin_remove_light_dodge = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_photokin_dodge") then
-        H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        H.remove_effect(H.u(ctx), "effect_photokin_dodge")
-        return true
-    end
-    return false
+        return E.end_channeled_power(ctx, { effect = "effect_photokin_dodge" })
     end
     EOC["EOC_PHOTOKIN_REMOVE_LIGHT_DODGE"] = eoc_photokin_remove_light_dodge
 
@@ -450,12 +310,7 @@ return function(E, H)
     end
 
     eoc_photokin_remove_light_local = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_photokin_light_local") then
-        H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        H.remove_effect(H.u(ctx), "effect_photokin_light_local")
-        return true
-    end
-    return false
+        return E.end_channeled_power(ctx, { effect = "effect_photokin_light_local" })
     end
     EOC["EOC_PHOTOKIN_REMOVE_LIGHT_LOCAL"] = eoc_photokin_remove_light_local
 
@@ -464,14 +319,7 @@ return function(E, H)
     end
 
     eoc_photokin_remove_radio = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_photokinetic_radio") then
-        H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        H.remove_item(H.u(ctx), "item_photokinetic_radio")
-        H.remove_item(H.u(ctx), "item_photokinetic_radio_on")
-        H.remove_effect(H.u(ctx), "effect_photokinetic_radio")
-        return true
-    end
-    return false
+        return E.end_channeled_power(ctx, { effect = "effect_photokinetic_radio", remove_items = { "item_photokinetic_radio", "item_photokinetic_radio_on" } })
     end
     EOC["EOC_PHOTOKIN_REMOVE_RADIO"] = eoc_photokin_remove_radio
 
@@ -480,12 +328,7 @@ return function(E, H)
     end
 
     eoc_photokin_remove_rad_immunity = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_photokin_light_barrier") then
-        H.remove_effect(H.u(ctx), "effect_photokin_light_barrier")
-        H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        return true
-    end
-    return false
+        return E.end_channeled_power(ctx, { effect = "effect_photokin_light_barrier", remove_before_maintenance = true })
     end
     EOC["EOC_PHOTOKIN_REMOVE_RAD_IMMUNITY"] = eoc_photokin_remove_rad_immunity
 
@@ -509,15 +352,7 @@ return function(E, H)
     end
 
     eoc_powers_in_nether_check_photokinesis_2 = function(ctx)
-    if H.wielded_has_flag(H.u(ctx), "MATRIX_CRYSTAL_PHOTOKINESIS") then
-        H.run_eoc("EOC_POWERS_IN_NETHER_HOLDING_MATRIX_CRYSTAL_WARNING", ctx, nil, nil, nil)
-        H.run_eoc("EOC_POWERS_IN_NETHER_LOCATION_CHECKER", ctx, nil, nil, nil)
-        return true
-    else
-        H.run_eoc("EOC_POWERS_IN_NETHER_NOT_HOLDING_MATRIX_CRYSTAL_WARNING", ctx, nil, nil, nil)
-        H.run_eoc("EOC_POWERS_IN_NETHER_LOCATION_CHECKER", ctx, nil, nil, nil)
-        return false
-    end
+        return E.check_nether_matrix_crystal(ctx, "MATRIX_CRYSTAL_PHOTOKINESIS")
     end
     EOC["EOC_POWERS_IN_NETHER_CHECK_PHOTOKINESIS_2"] = eoc_powers_in_nether_check_photokinesis_2
 
@@ -574,11 +409,7 @@ return function(E, H)
 
     EOC["EOC_PHOTOKIN_BLINDING_GLARE_INITIATE"] = function(ctx)
     if not (H.has_effect(H.u(ctx), "effect_photokin_blinding_glare")) then
-        services.messages.add(ctx:expand_text(services.translate("You begin glowing as brightly as the sun!")), "good")
-        H.eoc_add_effect(H.u(ctx), "effect_photokin_blinding_glare", -1, nil, nil, nil)
-        H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "photokinetic_blinding_glare") * 11) + 59) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "photokinetic_blinding_glare") * 47) + 178) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_PHOTOKIN_BLINDING_GLARE_DRAIN")
-        return true
+        return E.start_channeled_power(ctx, { effect = "effect_photokin_blinding_glare", message = "You begin glowing as brightly as the sun!", add_before_maintenance = true, spell = "photokinetic_blinding_glare", low_mult = 11, low_base = 59, high_mult = 47, high_base = 178, drain_eoc = "eoc:EOC_PHOTOKIN_BLINDING_GLARE_DRAIN" })
     else
         eoc_photokin_remove_blinding_glare(H.sub_ctx(ctx))
         return false
@@ -591,11 +422,7 @@ return function(E, H)
 
     EOC["EOC_PHOTOKIN_CAMOUFLAGE_INITIATE"] = function(ctx)
     if not (H.has_effect(H.u(ctx), "effect_photokin_camouflage")) then
-        services.messages.add(ctx:expand_text(services.translate("You twist nearby light to help conceal you from distant observers.")), "good")
-        H.eoc_add_effect(H.u(ctx), "effect_photokin_camouflage", -1, nil, nil, nil)
-        H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
-        H.schedule_eoc(H.rand_int((((H.char_spell_level(H.u(ctx), "photokinetic_camouflage") + H.char_spell_level(H.u(ctx), "photokinetic_camouflage_knack")) * 48) + 690) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "photokinetic_camouflage") + H.char_spell_level(H.u(ctx), "photokinetic_camouflage_knack")) * 113) + 1430) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_PHOTOKIN_CAMOUFLAGE_DRAIN")
-        return true
+        return E.start_channeled_power(ctx, { effect = "effect_photokin_camouflage", message = "You twist nearby light to help conceal you from distant observers.", add_before_maintenance = true, spell = "photokinetic_camouflage", knack_spell = "photokinetic_camouflage_knack", low_mult = 48, low_base = 690, high_mult = 113, high_base = 1430, drain_eoc = "eoc:EOC_PHOTOKIN_CAMOUFLAGE_DRAIN" })
     else
         eoc_photokin_remove_camouflage(H.sub_ctx(ctx))
         return false
@@ -608,11 +435,7 @@ return function(E, H)
 
     EOC["EOC_PHOTOKIN_INVISIBILITY_INITIATE"] = function(ctx)
     if not (H.has_effect(H.u(ctx), "effect_photokin_invisibility")) then
-        services.messages.add(ctx:expand_text(services.translate("Suddenly, the world around you seems like it's on the other side of the surface of water.")), "good")
-        H.eoc_add_effect(H.u(ctx), "effect_photokin_invisibility", -1, nil, nil, nil)
-        H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "photokinetic_invisibility") * 6) + 16) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "photokinetic_invisibility") * 23) + 42) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_PHOTOKIN_INVISIBILITY_DRAIN")
-        return true
+        return E.start_channeled_power(ctx, { effect = "effect_photokin_invisibility", message = "Suddenly, the world around you seems like it's on the other side of the surface of water.", add_before_maintenance = true, spell = "photokinetic_invisibility", low_mult = 6, low_base = 16, high_mult = 23, high_base = 42, drain_eoc = "eoc:EOC_PHOTOKIN_INVISIBILITY_DRAIN" })
     else
         eoc_photokin_remove_invisibility(H.sub_ctx(ctx))
         return false
@@ -664,11 +487,7 @@ return function(E, H)
 
     EOC["EOC_PHOTOKIN_LIGHT_DODGE_INITIATE"] = function(ctx)
     if not (H.has_effect(H.u(ctx), "effect_photokin_dodge")) then
-        services.messages.add(ctx:expand_text(services.translate("You are surrounded by shifting illusions.")), "good")
-        H.eoc_add_effect(H.u(ctx), "effect_photokin_dodge", -1, nil, nil, nil)
-        H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "photokinetic_light_dodge") * 13) + 28) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "photokinetic_light_dodge") * 27) + 125) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_PHOTOKIN_LIGHT_DODGE_DRAIN")
-        return true
+        return E.start_channeled_power(ctx, { effect = "effect_photokin_dodge", message = "You are surrounded by shifting illusions.", add_before_maintenance = true, spell = "photokinetic_light_dodge", low_mult = 13, low_base = 28, high_mult = 27, high_base = 125, drain_eoc = "eoc:EOC_PHOTOKIN_LIGHT_DODGE_DRAIN" })
     else
         eoc_photokin_remove_light_dodge(H.sub_ctx(ctx))
         return false
@@ -681,11 +500,7 @@ return function(E, H)
 
     EOC["EOC_PHOTOKIN_LIGHT_LOCAL_INITIATE"] = function(ctx)
     if not (H.has_effect(H.u(ctx), "effect_photokin_light_local")) then
-        services.messages.add(ctx:expand_text(services.translate("A soft glow springs up around you.")), "good")
-        H.eoc_add_effect(H.u(ctx), "effect_photokin_light_local", -1, nil, nil, nil)
-        H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "photokinetic_light_local") * 260) + 1560) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "photokinetic_light_local") * 870) + 3420) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_PHOTOKIN_LIGHT_LOCAL_DRAIN")
-        return true
+        return E.start_channeled_power(ctx, { effect = "effect_photokin_light_local", message = "A soft glow springs up around you.", add_before_maintenance = true, spell = "photokinetic_light_local", low_mult = 260, low_base = 1560, high_mult = 870, high_base = 3420, drain_eoc = "eoc:EOC_PHOTOKIN_LIGHT_LOCAL_DRAIN" })
     else
         eoc_photokin_remove_light_local(H.sub_ctx(ctx))
         return false
@@ -698,12 +513,7 @@ return function(E, H)
 
     EOC["EOC_PHOTOKIN_RADIO_INITIATE"] = function(ctx)
     if not (H.has_effect(H.u(ctx), "effect_photokinetic_radio")) then
-        services.messages.add(ctx:expand_text(services.translate("You attune your senses to passing radio waves.")), "good")
-        H.eoc_add_effect(H.u(ctx), "effect_photokinetic_radio", -1, nil, nil, nil)
-        H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
-        H.eoc_spawn_item(H.u(ctx), "item_photokinetic_radio_on", 1, false, true, nil)
-        H.schedule_eoc(H.rand_int((((H.char_spell_level(H.u(ctx), "photokinetic_radio") + H.char_spell_level(H.u(ctx), "photokinetic_radio_knack")) * 126) + 1456) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "photokinetic_radio") + H.char_spell_level(H.u(ctx), "photokinetic_radio_knack")) * 772) + 5220) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_PHOTOKIN_RADIO_DRAIN")
-        return true
+        return E.start_channeled_power(ctx, { effect = "effect_photokinetic_radio", message = "You attune your senses to passing radio waves.", add_before_maintenance = true, spawn_item = "item_photokinetic_radio_on", spell = "photokinetic_radio", knack_spell = "photokinetic_radio_knack", low_mult = 126, low_base = 1456, high_mult = 772, high_base = 5220, drain_eoc = "eoc:EOC_PHOTOKIN_RADIO_DRAIN" })
     else
         eoc_photokin_remove_radio(H.sub_ctx(ctx))
         return false
@@ -716,11 +526,7 @@ return function(E, H)
 
     EOC["EOC_PHOTOKIN_RAD_IMMUNITY_INITIATE"] = function(ctx)
     if not (H.has_effect(H.u(ctx), "effect_photokin_light_barrier")) then
-        services.messages.add(ctx:expand_text(services.translate("The air around you shimmers as an invisible barrier of light forms around you.")), "good")
-        H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
-        H.eoc_add_effect(H.u(ctx), "effect_photokin_light_barrier", -1, nil, nil, nil)
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "photokinetic_rad_immunity") * 18) + 370) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "photokinetic_rad_immunity") * 182) + 810) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_PHOTOKIN_RAD_IMMUNITY_DRAIN")
-        return true
+        return E.start_channeled_power(ctx, { effect = "effect_photokin_light_barrier", message = "The air around you shimmers as an invisible barrier of light forms around you.", spell = "photokinetic_rad_immunity", low_mult = 18, low_base = 370, high_mult = 182, high_base = 810, drain_eoc = "eoc:EOC_PHOTOKIN_RAD_IMMUNITY_DRAIN" })
     else
         eoc_photokin_remove_rad_immunity(H.sub_ctx(ctx))
         return false

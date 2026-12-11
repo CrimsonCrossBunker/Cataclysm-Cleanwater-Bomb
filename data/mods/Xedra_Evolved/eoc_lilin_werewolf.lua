@@ -125,9 +125,7 @@ return function(E, H)
     EOC["EOC_LILIN_CHANGE_WEATHER_DENSE_FOG_REMOVE"] = function(ctx)
     if H.global_var_num("magic_weather_dense_fog") == 1 then
         services.messages.add(ctx:expand_text(services.translate("The thick fog begins to disperse.")), "neutral")
-        H.remove_effect(H.u(ctx), "effect_controlling_weather_fog")
-        H.schedule_eoc(H.rand_int(15, 45), "eoc:EOC_CALL_NEXT_WEATHER")
-        H.set_var("global", nil, ctx, "magic_weather_dense_fog", 0)
+        E.clear_dense_fog_weather(ctx, nil, false)
         return true
     end
     return false
@@ -698,9 +696,7 @@ return function(E, H)
         if ((H.char_snap(H.u(ctx)) or {}).creature or {}).outside == true then
             services.messages.add(ctx:expand_text(services.translate("The thick fog begins to disperse.")), "neutral")
         end
-        H.remove_effect(H.u(ctx), "effect_controlling_weather_fog")
-        H.schedule_eoc(H.rand_int(15, 45), "eoc:EOC_CALL_NEXT_WEATHER")
-        H.set_var("global", nil, ctx, "magic_weather_dense_fog", 0)
+        E.clear_dense_fog_weather(ctx, nil, false)
         return true
     end
     return false
@@ -815,10 +811,7 @@ return function(E, H)
         H.schedule_eoc(H.rand_int((450 + (H.char_vitamin(H.u(ctx), "lilin_ruach_vitamin") / 10)) + (((H.moon_phase() > 4) and (H.moon_phase() - 4) or ((H.moon_phase() - 4) * (-1))) * 360), (1800 + (H.char_vitamin(H.u(ctx), "lilin_ruach_vitamin") / 3)) + (((H.moon_phase() > 4) and (H.moon_phase() - 4) or ((H.moon_phase() - 4) * (-1))) * 600)), "eoc:EOC_LILIN_CHANGE_WEATHER_DENSE_FOG_REMOVE")
         return true
     else
-        services.messages.add(ctx:expand_text(services.translate("You release your command over the fog and it begins to disperse.")), "neutral")
-        H.set_var("global", nil, ctx, "magic_weather_dense_fog", 0)
-        H.remove_effect(H.u(ctx), "effect_controlling_weather_fog")
-        H.schedule_eoc(H.rand_int(15, 45), "eoc:EOC_CALL_NEXT_WEATHER")
+        E.clear_dense_fog_weather(ctx, "You release your command over the fog and it begins to disperse.", true)
         return false
     end
     end
@@ -1032,10 +1025,7 @@ return function(E, H)
         H.schedule_eoc(H.rand_int(ctx:get_number("lower_bound") or 0, ctx:get_number("upper_bound") or 0), "eoc:EOC_WEREWOLF_SUMMON_FOG_REMOVE")
         return true
     else
-        services.messages.add(ctx:expand_text(services.translate("You release your command over the fog and it begins to disperse.")), "neutral")
-        H.set_var("global", nil, ctx, "magic_weather_dense_fog", 0)
-        H.remove_effect(H.u(ctx), "effect_controlling_weather_fog")
-        H.schedule_eoc(H.rand_int(15, 45), "eoc:EOC_CALL_NEXT_WEATHER")
+        E.clear_dense_fog_weather(ctx, "You release your command over the fog and it begins to disperse.", true)
         return false
     end
     end

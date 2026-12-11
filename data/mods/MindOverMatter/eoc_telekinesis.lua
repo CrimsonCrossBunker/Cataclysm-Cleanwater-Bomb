@@ -57,15 +57,7 @@ return function(E, H)
     end
 
     eoc_powers_in_nether_check_telekinesis_2 = function(ctx)
-    if H.wielded_has_flag(H.u(ctx), "MATRIX_CRYSTAL_TELEKINESIS") then
-        H.run_eoc("EOC_POWERS_IN_NETHER_HOLDING_MATRIX_CRYSTAL_WARNING", ctx, nil, nil, nil)
-        H.run_eoc("EOC_POWERS_IN_NETHER_LOCATION_CHECKER", ctx, nil, nil, nil)
-        return true
-    else
-        H.run_eoc("EOC_POWERS_IN_NETHER_NOT_HOLDING_MATRIX_CRYSTAL_WARNING", ctx, nil, nil, nil)
-        H.run_eoc("EOC_POWERS_IN_NETHER_LOCATION_CHECKER", ctx, nil, nil, nil)
-        return false
-    end
+        return E.check_nether_matrix_crystal(ctx, "MATRIX_CRYSTAL_TELEKINESIS")
     end
     EOC["EOC_POWERS_IN_NETHER_CHECK_TELEKINESIS_2"] = eoc_powers_in_nether_check_telekinesis_2
 
@@ -124,17 +116,7 @@ return function(E, H)
     end
 
     EOC["EOC_TELEKIN_LEVITATION_DRAIN"] = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_telekinetic_levitation") then
-        H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 7)
-        H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
-        H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        H.adjust_spell_exp(H.u(ctx), "telekinetic_levitation", H._jm_psionic_power_experience_formula(ctx), "+=")
-        H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "telekinetic_levitation") * 0.75) + 1) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "telekinetic_levitation") * 2) + 5) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_TELEKIN_LEVITATION_DRAIN")
-        return true
-    else
-        return false
-    end
+        return E.maintain_channeled_power(ctx, { effect = "effect_telekinetic_levitation", spell = "telekinetic_levitation", difficulty = 7, low_mult = 0.75, low_base = 1, high_mult = 2, high_base = 5, drain_eoc = "eoc:EOC_TELEKIN_LEVITATION_DRAIN" })
     end
 
     COND["EOC_TELEKIN_LIFTING_FIELD_DRAIN"] = function(ctx)
@@ -142,17 +124,7 @@ return function(E, H)
     end
 
     EOC["EOC_TELEKIN_LIFTING_FIELD_DRAIN"] = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_telekinetic_lifting_field") then
-        H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 4)
-        H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
-        H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        H.adjust_spell_exp(H.u(ctx), "telekinetic_lifting_field", H._jm_psionic_power_experience_formula(ctx), "+=")
-        H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "telekinetic_lifting_field") * 93) + 494) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "telekinetic_lifting_field") * 259) + 1674) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_TELEKIN_LIFTING_FIELD_DRAIN")
-        return true
-    else
-        return false
-    end
+        return E.maintain_channeled_power(ctx, { effect = "effect_telekinetic_lifting_field", spell = "telekinetic_lifting_field", difficulty = 4, low_mult = 93, low_base = 494, high_mult = 259, high_base = 1674, drain_eoc = "eoc:EOC_TELEKIN_LIFTING_FIELD_DRAIN" })
     end
 
     COND["EOC_TELEKIN_LIFTING_FIELD_SWITCHER"] = function(ctx)
@@ -294,17 +266,7 @@ return function(E, H)
     end
 
     EOC["EOC_TELEKIN_MOMENTUM_DRAIN"] = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_telekinetic_momentum") then
-        H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 3)
-        H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
-        H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        H.adjust_spell_exp(H.u(ctx), "telekinetic_momentum", H._jm_psionic_power_experience_formula(ctx), "+=")
-        H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "telekinetic_momentum") * 10) + 90) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "telekinetic_momentum") * 20) + 600) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_TELEKIN_MOMENTUM_DRAIN")
-        return true
-    else
-        return false
-    end
+        return E.maintain_channeled_power(ctx, { effect = "effect_telekinetic_momentum", spell = "telekinetic_momentum", difficulty = 3, low_mult = 10, low_base = 90, high_mult = 20, high_base = 600, drain_eoc = "eoc:EOC_TELEKIN_MOMENTUM_DRAIN" })
     end
 
     COND["EOC_TELEKIN_REMOVE_JACKING_TOOL"] = function(ctx)
@@ -312,33 +274,7 @@ return function(E, H)
     end
 
     eoc_telekin_remove_jacking_tool = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_telekinetic_vehicle_lift") then
-        services.messages.add(ctx:expand_text(services.translate("You let the vehicle settle gently to the ground.")), "bad")
-        H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        H.remove_item(H.u(ctx), "telekin_lifting_jack_1")
-        H.remove_item(H.u(ctx), "telekin_lifting_jack_2")
-        H.remove_item(H.u(ctx), "telekin_lifting_jack_3")
-        H.remove_item(H.u(ctx), "telekin_lifting_jack_4")
-        H.remove_item(H.u(ctx), "telekin_lifting_jack_5")
-        H.remove_item(H.u(ctx), "telekin_lifting_jack_6")
-        H.remove_item(H.u(ctx), "telekin_lifting_jack_7")
-        H.remove_item(H.u(ctx), "telekin_lifting_jack_8")
-        H.remove_item(H.u(ctx), "telekin_lifting_jack_9")
-        H.remove_item(H.u(ctx), "telekin_lifting_jack_10")
-        H.remove_item(H.u(ctx), "telekin_lifting_jack_11")
-        H.remove_item(H.u(ctx), "telekin_lifting_jack_12")
-        H.remove_item(H.u(ctx), "telekin_lifting_jack_13")
-        H.remove_item(H.u(ctx), "telekin_lifting_jack_14")
-        H.remove_item(H.u(ctx), "telekin_lifting_jack_15")
-        H.remove_item(H.u(ctx), "telekin_lifting_jack_16")
-        H.remove_item(H.u(ctx), "telekin_lifting_jack_17")
-        H.remove_item(H.u(ctx), "telekin_lifting_jack_18")
-        H.remove_item(H.u(ctx), "telekin_lifting_jack_19")
-        H.remove_item(H.u(ctx), "telekin_lifting_jack_20")
-        H.remove_effect(H.u(ctx), "effect_telekinetic_vehicle_lift")
-        return true
-    end
-    return false
+        return E.end_channeled_power(ctx, { effect = "effect_telekinetic_vehicle_lift", message = "You let the vehicle settle gently to the ground.", message_type = "bad", remove_items = { "telekin_lifting_jack_1", "telekin_lifting_jack_2", "telekin_lifting_jack_3", "telekin_lifting_jack_4", "telekin_lifting_jack_5", "telekin_lifting_jack_6", "telekin_lifting_jack_7", "telekin_lifting_jack_8", "telekin_lifting_jack_9", "telekin_lifting_jack_10", "telekin_lifting_jack_11", "telekin_lifting_jack_12", "telekin_lifting_jack_13", "telekin_lifting_jack_14", "telekin_lifting_jack_15", "telekin_lifting_jack_16", "telekin_lifting_jack_17", "telekin_lifting_jack_18", "telekin_lifting_jack_19", "telekin_lifting_jack_20" } })
     end
     EOC["EOC_TELEKIN_REMOVE_JACKING_TOOL"] = eoc_telekin_remove_jacking_tool
 
@@ -347,13 +283,7 @@ return function(E, H)
     end
 
     eoc_telekin_remove_levitation = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_telekinetic_levitation") then
-        H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        H.remove_effect(H.u(ctx), "effect_telekinetic_levitation")
-        return true
-    end
-    return false
+        return E.end_channeled_power(ctx, { effect = "effect_telekinetic_levitation", maintenance = 2 })
     end
     EOC["EOC_TELEKIN_REMOVE_LEVITATION"] = eoc_telekin_remove_levitation
 
@@ -362,12 +292,7 @@ return function(E, H)
     end
 
     eoc_telekin_remove_momentum = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_telekinetic_momentum") then
-        H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        H.remove_effect(H.u(ctx), "effect_telekinetic_momentum")
-        return true
-    end
-    return false
+        return E.end_channeled_power(ctx, { effect = "effect_telekinetic_momentum" })
     end
     EOC["EOC_TELEKIN_REMOVE_MOMENTUM"] = eoc_telekin_remove_momentum
 
@@ -376,12 +301,7 @@ return function(E, H)
     end
 
     eoc_telekin_remove_shield = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_telekinetic_armor") then
-        H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        H.remove_effect(H.u(ctx), "effect_telekinetic_armor")
-        return true
-    end
-    return false
+        return E.end_channeled_power(ctx, { effect = "effect_telekinetic_armor" })
     end
     EOC["EOC_TELEKIN_REMOVE_SHIELD"] = eoc_telekin_remove_shield
 
@@ -390,12 +310,7 @@ return function(E, H)
     end
 
     eoc_telekin_remove_telekinetic_strength = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_telekinetic_strength") then
-        H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        H.remove_effect(H.u(ctx), "effect_telekinetic_strength")
-        return true
-    end
-    return false
+        return E.end_channeled_power(ctx, { effect = "effect_telekinetic_strength" })
     end
     EOC["EOC_TELEKIN_REMOVE_TELEKINETIC_STRENGTH"] = eoc_telekin_remove_telekinetic_strength
 
@@ -404,13 +319,7 @@ return function(E, H)
     end
 
     eoc_telekin_remove_water_walking = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_telekinetic_water_walking") then
-        H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        H.remove_effect(H.u(ctx), "effect_telekinetic_water_walking")
-        return true
-    end
-    return false
+        return E.end_channeled_power(ctx, { effect = "effect_telekinetic_water_walking", maintenance = 2 })
     end
     EOC["EOC_TELEKIN_REMOVE_WATER_WALKING"] = eoc_telekin_remove_water_walking
 
@@ -419,17 +328,7 @@ return function(E, H)
     end
 
     EOC["EOC_TELEKIN_SHIELD_DRAIN"] = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_telekinetic_armor") then
-        H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 6)
-        H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
-        H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        H.adjust_spell_exp(H.u(ctx), "telekinetic_shield", H._jm_psionic_power_experience_formula(ctx), "+=")
-        H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "telekinetic_shield") * 15) + 90) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "telekinetic_shield") * 25) + 900) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_TELEKIN_SHIELD_DRAIN")
-        return true
-    else
-        return false
-    end
+        return E.maintain_channeled_power(ctx, { effect = "effect_telekinetic_armor", spell = "telekinetic_shield", difficulty = 6, low_mult = 15, low_base = 90, high_mult = 25, high_base = 900, drain_eoc = "eoc:EOC_TELEKIN_SHIELD_DRAIN" })
     end
 
     COND["EOC_TELEKIN_STRENGTH_DRAIN"] = function(ctx)
@@ -437,17 +336,7 @@ return function(E, H)
     end
 
     EOC["EOC_TELEKIN_STRENGTH_DRAIN"] = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_telekinetic_strength") then
-        H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 5)
-        H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
-        H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        H.adjust_spell_exp(H.u(ctx), "telekinetic_strength", H._jm_psionic_power_experience_formula(ctx), "+=")
-        H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "telekinetic_strength") * 30) + 180) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "telekinetic_strength") * 60) + 1800) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_TELEKIN_STRENGTH_DRAIN")
-        return true
-    else
-        return false
-    end
+        return E.maintain_channeled_power(ctx, { effect = "effect_telekinetic_strength", spell = "telekinetic_strength", difficulty = 5, low_mult = 30, low_base = 180, high_mult = 60, high_base = 1800, drain_eoc = "eoc:EOC_TELEKIN_STRENGTH_DRAIN" })
     end
 
     COND["EOC_TELEKIN_SUMMON_JACKING_TOOL_DRAIN"] = function(ctx)
@@ -455,17 +344,7 @@ return function(E, H)
     end
 
     EOC["EOC_TELEKIN_SUMMON_JACKING_TOOL_DRAIN"] = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_telekinetic_vehicle_lift") then
-        H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 6)
-        H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
-        H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        H.adjust_spell_exp(H.u(ctx), "telekinetic_vehicle_lift", H._jm_psionic_power_experience_formula(ctx), "+=")
-        H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "telekinetic_vehicle_lift") * 180) + 600) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "telekinetic_vehicle_lift") * 360) + 1200) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_TELEKIN_SUMMON_JACKING_TOOL_DRAIN")
-        return true
-    else
-        return false
-    end
+        return E.maintain_channeled_power(ctx, { effect = "effect_telekinetic_vehicle_lift", spell = "telekinetic_vehicle_lift", difficulty = 6, low_mult = 180, low_base = 600, high_mult = 360, high_base = 1200, drain_eoc = "eoc:EOC_TELEKIN_SUMMON_JACKING_TOOL_DRAIN" })
     end
 
     eoc_telekin_summon_jacking_tool_switcher = function(ctx)
@@ -522,17 +401,7 @@ return function(E, H)
     end
 
     EOC["EOC_TELEKIN_WATER_WALKING_DRAIN"] = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_telekinetic_water_walking") then
-        H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 4)
-        H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
-        H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        H.adjust_spell_exp(H.u(ctx), "telekinetic_water_walk", H._jm_psionic_power_experience_formula(ctx), "+=")
-        H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "telekinetic_water_walk") * 8) + 15) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "telekinetic_water_walk") * 26) + 75) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_TELEKIN_WATER_WALKING_DRAIN")
-        return true
-    else
-        return false
-    end
+        return E.maintain_channeled_power(ctx, { effect = "effect_telekinetic_water_walking", spell = "telekinetic_water_walk", difficulty = 4, low_mult = 8, low_base = 15, high_mult = 26, high_base = 75, drain_eoc = "eoc:EOC_TELEKIN_WATER_WALKING_DRAIN" })
     end
 
     COND["EOC_TELEKIN_WAVE_TARGETS"] = function(ctx)
@@ -645,12 +514,7 @@ return function(E, H)
 
     EOC["EOC_TELEKIN_LEVITATION_INITIATE"] = function(ctx)
     if not (H.has_effect(H.u(ctx), "effect_telekinetic_levitation")) then
-        services.messages.add(ctx:expand_text(services.translate("You begin floating a hand's breadth above the ground.")), "good")
-        H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
-        H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
-        H.eoc_add_effect(H.u(ctx), "effect_telekinetic_levitation", -1, nil, nil, nil)
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "telekinetic_levitation") * 0.75) + 1) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "telekinetic_levitation") * 2) + 5) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_TELEKIN_LEVITATION_DRAIN")
-        return true
+        return E.start_channeled_power(ctx, { effect = "effect_telekinetic_levitation", message = "You begin floating a hand's breadth above the ground.", maintenance = 2, spell = "telekinetic_levitation", low_mult = 0.75, low_base = 1, high_mult = 2, high_base = 5, drain_eoc = "eoc:EOC_TELEKIN_LEVITATION_DRAIN" })
     else
         eoc_telekin_remove_levitation(H.sub_ctx(ctx))
         return false
@@ -663,11 +527,7 @@ return function(E, H)
 
     EOC["EOC_TELEKIN_MOMENTUM_INITIATE"] = function(ctx)
     if not (H.has_effect(H.u(ctx), "effect_telekinetic_momentum")) then
-        services.messages.add(ctx:expand_text(services.translate("The air around you feels more yielding.")), "good")
-        H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
-        H.eoc_add_effect(H.u(ctx), "effect_telekinetic_momentum", -1, nil, nil, nil)
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "telekinetic_momentum") * 10) + 90) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "telekinetic_momentum") * 20) + 600) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_TELEKIN_MOMENTUM_DRAIN")
-        return true
+        return E.start_channeled_power(ctx, { effect = "effect_telekinetic_momentum", message = "The air around you feels more yielding.", spell = "telekinetic_momentum", low_mult = 10, low_base = 90, high_mult = 20, high_base = 600, drain_eoc = "eoc:EOC_TELEKIN_MOMENTUM_DRAIN" })
     else
         eoc_telekin_remove_momentum(H.sub_ctx(ctx))
         return false
@@ -680,11 +540,7 @@ return function(E, H)
 
     EOC["EOC_TELEKIN_SHIELD_INITIATE"] = function(ctx)
     if not (H.has_effect(H.u(ctx), "effect_telekinetic_armor")) then
-        services.messages.add(ctx:expand_text(services.translate("The air around you shimmers slightly.")), "good")
-        H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
-        H.eoc_add_effect(H.u(ctx), "effect_telekinetic_armor", -1, nil, nil, nil)
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "telekinetic_shield") * 15) + 90) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "telekinetic_shield") * 25) + 900) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_TELEKIN_SHIELD_DRAIN")
-        return true
+        return E.start_channeled_power(ctx, { effect = "effect_telekinetic_armor", message = "The air around you shimmers slightly.", spell = "telekinetic_shield", low_mult = 15, low_base = 90, high_mult = 25, high_base = 900, drain_eoc = "eoc:EOC_TELEKIN_SHIELD_DRAIN" })
     else
         eoc_telekin_remove_shield(H.sub_ctx(ctx))
         return false
@@ -697,11 +553,7 @@ return function(E, H)
 
     EOC["EOC_TELEKIN_STRENGTH_INITIATE"] = function(ctx)
     if not (H.has_effect(H.u(ctx), "effect_telekinetic_strength")) then
-        services.messages.add(ctx:expand_text(services.translate("You concentrate and prepare to lift something heavy.")), "good")
-        H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
-        H.eoc_add_effect(H.u(ctx), "effect_telekinetic_strength", -1, nil, nil, nil)
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "telekinetic_strength") * 15) + 30) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "telekinetic_strength") * 30) + 120) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_TELEKIN_STRENGTH_DRAIN")
-        return true
+        return E.start_channeled_power(ctx, { effect = "effect_telekinetic_strength", message = "You concentrate and prepare to lift something heavy.", spell = "telekinetic_strength", low_mult = 15, low_base = 30, high_mult = 30, high_base = 120, drain_eoc = "eoc:EOC_TELEKIN_STRENGTH_DRAIN" })
     else
         eoc_telekin_remove_telekinetic_strength(H.sub_ctx(ctx))
         return false
@@ -732,12 +584,7 @@ return function(E, H)
 
     EOC["EOC_TELEKIN_WATER_WALKING"] = function(ctx)
     if not (H.has_effect(H.u(ctx), "effect_telekinetic_water_walking")) then
-        services.messages.add(ctx:expand_text(services.translate("Your steps feel very light on the ground.")), "good")
-        H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
-        H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
-        H.eoc_add_effect(H.u(ctx), "effect_telekinetic_water_walking", -1, nil, nil, nil)
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "telekinetic_water_walk") * 8) + 15) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "telekinetic_water_walk") * 26) + 75) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_TELEKIN_WATER_WALKING_DRAIN")
-        return true
+        return E.start_channeled_power(ctx, { effect = "effect_telekinetic_water_walking", message = "Your steps feel very light on the ground.", maintenance = 2, spell = "telekinetic_water_walk", low_mult = 8, low_base = 15, high_mult = 26, high_base = 75, drain_eoc = "eoc:EOC_TELEKIN_WATER_WALKING_DRAIN" })
     else
         eoc_telekin_remove_water_walking(H.sub_ctx(ctx))
         return false

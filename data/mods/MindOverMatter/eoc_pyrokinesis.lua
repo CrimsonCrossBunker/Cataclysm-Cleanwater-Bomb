@@ -69,15 +69,7 @@ return function(E, H)
     end
 
     eoc_powers_in_nether_check_pyrokinesis_2 = function(ctx)
-    if H.wielded_has_flag(H.u(ctx), "MATRIX_CRYSTAL_PYROKINESIS") then
-        H.run_eoc("EOC_POWERS_IN_NETHER_HOLDING_MATRIX_CRYSTAL_WARNING", ctx, nil, nil, nil)
-        H.run_eoc("EOC_POWERS_IN_NETHER_LOCATION_CHECKER", ctx, nil, nil, nil)
-        return true
-    else
-        H.run_eoc("EOC_POWERS_IN_NETHER_NOT_HOLDING_MATRIX_CRYSTAL_WARNING", ctx, nil, nil, nil)
-        H.run_eoc("EOC_POWERS_IN_NETHER_LOCATION_CHECKER", ctx, nil, nil, nil)
-        return false
-    end
+        return E.check_nether_matrix_crystal(ctx, "MATRIX_CRYSTAL_PYROKINESIS")
     end
     EOC["EOC_POWERS_IN_NETHER_CHECK_PYROKINESIS_2"] = eoc_powers_in_nether_check_pyrokinesis_2
 
@@ -129,25 +121,7 @@ return function(E, H)
     end
 
     EOC["EOC_PYROKIN_CALL_FLAME_DRAIN"] = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_pyrokinetic_fire_tool") then
-        if H.char_spell_level(H.u(ctx), "pyrokinetic_call_flames") >= 1 then
-            H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", H.char_spell_difficulty(H.u(ctx), "pyrokinetic_call_flames", false))
-        else
-            H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", H.char_spell_difficulty(H.u(ctx), "pyrokinetic_call_flames_knack", false))
-        end
-        H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
-        H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        if H.char_spell_level(H.u(ctx), "pyrokinetic_call_flames") >= 1 then
-            H.adjust_spell_exp(H.u(ctx), "pyrokinetic_call_flames", H._jm_psionic_power_experience_formula(ctx), "+=")
-        else
-            H.adjust_spell_exp(H.u(ctx), "pyrokinetic_call_flames_knack", H._jm_psionic_power_experience_formula(ctx), "+=")
-        end
-        H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        H.schedule_eoc(H.rand_int((((H.char_spell_level(H.u(ctx), "pyrokinetic_call_flames") + H.char_spell_level(H.u(ctx), "pyrokinetic_call_flames_knack")) * 50) + 500) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "pyrokinetic_call_flames") + H.char_spell_level(H.u(ctx), "pyrokinetic_call_flames_knack")) * 160) + 1800) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_PYROKIN_CALL_FLAME_DRAIN")
-        return true
-    else
-        return false
-    end
+        return E.maintain_channeled_power(ctx, { effect = "effect_pyrokinetic_fire_tool", spell = "pyrokinetic_call_flames", knack_spell = "pyrokinetic_call_flames_knack", low_mult = 50, low_base = 500, high_mult = 160, high_base = 1800, drain_eoc = "eoc:EOC_PYROKIN_CALL_FLAME_DRAIN" })
     end
 
     COND["EOC_PYROKIN_CALL_FLAME_GRANT_ITEM_3"] = function(ctx)
@@ -272,17 +246,7 @@ return function(E, H)
     end
 
     EOC["EOC_PYROKIN_FLAME_IMMUNITY_DRAIN"] = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_pyrokinetic_flame_immunity") then
-        H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 7)
-        H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
-        H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        H.adjust_spell_exp(H.u(ctx), "pyrokinetic_flame_immunity", H._jm_psionic_power_experience_formula(ctx), "+=")
-        H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "pyrokinetic_flame_immunity") * 11) + 90) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "pyrokinetic_flame_immunity") * 47) + 570) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_PYROKIN_FLAME_IMMUNITY_DRAIN")
-        return true
-    else
-        return false
-    end
+        return E.maintain_channeled_power(ctx, { effect = "effect_pyrokinetic_flame_immunity", spell = "pyrokinetic_flame_immunity", difficulty = 7, low_mult = 11, low_base = 90, high_mult = 47, high_base = 570, drain_eoc = "eoc:EOC_PYROKIN_FLAME_IMMUNITY_DRAIN" })
     end
 
     EOC["EOC_PYROKIN_INTENSIFY_FLAMES"] = function(ctx)
@@ -299,12 +263,7 @@ return function(E, H)
     end
 
     eoc_pyrokin_remove_blazing_aura = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_pyrokinetic_aura") then
-        H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        H.remove_effect(H.u(ctx), "effect_pyrokinetic_aura")
-        return true
-    end
-    return false
+        return E.end_channeled_power(ctx, { effect = "effect_pyrokinetic_aura" })
     end
     EOC["EOC_PYROKIN_REMOVE_BLAZING_AURA"] = eoc_pyrokin_remove_blazing_aura
 
@@ -313,12 +272,7 @@ return function(E, H)
     end
 
     eoc_pyrokin_remove_flame_immunity = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_pyrokinetic_flame_immunity") then
-        H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        H.remove_effect(H.u(ctx), "effect_pyrokinetic_flame_immunity")
-        return true
-    end
-    return false
+        return E.end_channeled_power(ctx, { effect = "effect_pyrokinetic_flame_immunity" })
     end
     EOC["EOC_PYROKIN_REMOVE_FLAME_IMMUNITY"] = eoc_pyrokin_remove_flame_immunity
 
@@ -327,17 +281,7 @@ return function(E, H)
     end
 
     EOC["EOC_PYROKIN_TORCH_WELD_DRAIN"] = function(ctx)
-    if H.char_has_item(H.u(ctx), "pyrokinetic_torch_weld") then
-        H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 5)
-        H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
-        H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        H.adjust_spell_exp(H.u(ctx), "pyrokinetic_lance", H._jm_psionic_power_experience_formula(ctx), "+=")
-        H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "pyrokinetic_lance") * 114) + 205) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "pyrokinetic_lance") * 492) + 2460) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_PYROKIN_TORCH_WELD_DRAIN")
-        return true
-    else
-        return false
-    end
+        return E.maintain_channeled_power(ctx, { has_item = "pyrokinetic_torch_weld", spell = "pyrokinetic_lance", difficulty = 5, low_mult = 114, low_base = 205, high_mult = 492, high_base = 2460, drain_eoc = "eoc:EOC_PYROKIN_TORCH_WELD_DRAIN" })
     end
 
     COND["EOC_PYROKIN_WARMTH_CLOAK_DRAIN"] = function(ctx)
@@ -345,25 +289,7 @@ return function(E, H)
     end
 
     EOC["EOC_PYROKIN_WARMTH_CLOAK_DRAIN"] = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_pyrokinetic_cloak") then
-        if H.char_spell_level(H.u(ctx), "pyrokinetic_cloak") >= 1 then
-            H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", H.char_spell_difficulty(H.u(ctx), "pyrokinetic_cloak", false))
-        else
-            H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", H.char_spell_difficulty(H.u(ctx), "pyrokinetic_cloak_knack", false))
-        end
-        H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
-        H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        if H.char_spell_level(H.u(ctx), "pyrokinetic_cloak") >= 1 then
-            H.adjust_spell_exp(H.u(ctx), "pyrokinetic_cloak", H._jm_psionic_power_experience_formula(ctx), "+=")
-        else
-            H.adjust_spell_exp(H.u(ctx), "pyrokinetic_cloak_knack", H._jm_psionic_power_experience_formula(ctx), "+=")
-        end
-        H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        H.schedule_eoc(H.rand_int((((H.char_spell_level(H.u(ctx), "pyrokinetic_cloak") + H.char_spell_level(H.u(ctx), "pyrokinetic_cloak_knack")) * 29) + 180) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "pyrokinetic_cloak") + H.char_spell_level(H.u(ctx), "pyrokinetic_cloak_knack")) * 192) + 1440) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_PYROKIN_WARMTH_CLOAK_DRAIN")
-        return true
-    else
-        return false
-    end
+        return E.maintain_channeled_power(ctx, { effect = "effect_pyrokinetic_cloak", spell = "pyrokinetic_cloak", knack_spell = "pyrokinetic_cloak_knack", low_mult = 29, low_base = 180, high_mult = 192, high_base = 1440, drain_eoc = "eoc:EOC_PYROKIN_WARMTH_CLOAK_DRAIN" })
     end
 
     COND["EOC_PYRO_MATRIX_BOOST"] = function(ctx)
@@ -391,17 +317,7 @@ return function(E, H)
     end
 
     eoc_pyro_remove_fire_tool = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_pyrokinetic_fire_tool") then
-        services.messages.add(ctx:expand_text(services.translate("The flames over your hand gutter and die out.")), "bad")
-        H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        H.remove_item(H.u(ctx), "pyrokinetic_fire_tool")
-        H.remove_item(H.u(ctx), "pyrokinetic_fire_tool_four_arms")
-        H.remove_item(H.u(ctx), "pyrokinetic_fire_tool_six_arms")
-        H.remove_item(H.u(ctx), "pyrokinetic_fire_tool_eight_arms")
-        H.remove_effect(H.u(ctx), "effect_pyrokinetic_fire_tool")
-        return true
-    end
-    return false
+        return E.end_channeled_power(ctx, { effect = "effect_pyrokinetic_fire_tool", message = "The flames over your hand gutter and die out.", message_type = "bad", remove_items = { "pyrokinetic_fire_tool", "pyrokinetic_fire_tool_four_arms", "pyrokinetic_fire_tool_six_arms", "pyrokinetic_fire_tool_eight_arms" } })
     end
     EOC["EOC_PYRO_REMOVE_FIRE_TOOL"] = eoc_pyro_remove_fire_tool
 
@@ -410,14 +326,7 @@ return function(E, H)
     end
 
     eoc_pyro_remove_torch_weld = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_pyrokinetic_torch_weld") then
-        services.messages.add(ctx:expand_text(services.translate("The line of fire vanishes in an instant.")), "bad")
-        H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        H.remove_item(H.u(ctx), "pyrokinetic_torch_weld")
-        H.remove_effect(H.u(ctx), "effect_pyrokinetic_torch_weld")
-        return true
-    end
-    return false
+        return E.end_channeled_power(ctx, { effect = "effect_pyrokinetic_torch_weld", message = "The line of fire vanishes in an instant.", message_type = "bad", remove_items = { "pyrokinetic_torch_weld" } })
     end
     EOC["EOC_PYRO_REMOVE_TORCH_WELD"] = eoc_pyro_remove_torch_weld
 
@@ -426,12 +335,7 @@ return function(E, H)
     end
 
     eoc_pyro_remove_warmth_cloak = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_pyrokinetic_cloak") then
-        H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        H.remove_effect(H.u(ctx), "effect_pyrokinetic_cloak")
-        return true
-    end
-    return false
+        return E.end_channeled_power(ctx, { effect = "effect_pyrokinetic_cloak" })
     end
     EOC["EOC_PYRO_REMOVE_WARMTH_CLOAK"] = eoc_pyro_remove_warmth_cloak
 
@@ -570,11 +474,7 @@ return function(E, H)
 
     EOC["EOC_PYROKIN_BLAZING_AURA_INITIATE"] = function(ctx)
     if not (H.has_effect(H.u(ctx), "effect_pyrokinetic_aura")) then
-        services.messages.add(ctx:expand_text(services.translate("You set the air around yourself ablaze.")), "good")
-        H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
-        H.eoc_add_effect(H.u(ctx), "effect_pyrokinetic_aura", -1, nil, nil, nil)
-        H.schedule_eoc(H.rand_int((((H.char_spell_level(H.u(ctx), "pyrokinetic_aura") + H.char_spell_level(H.u(ctx), "pyrokinetic_aura_knack")) * 7) + 45) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "pyrokinetic_aura") + H.char_spell_level(H.u(ctx), "pyrokinetic_aura_knack")) * 19) + 180) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_PYROKIN_BLAZING_AURA_DRAIN")
-        return true
+        return E.start_channeled_power(ctx, { effect = "effect_pyrokinetic_aura", message = "You set the air around yourself ablaze.", spell = "pyrokinetic_aura", knack_spell = "pyrokinetic_aura_knack", low_mult = 7, low_base = 45, high_mult = 19, high_base = 180, drain_eoc = "eoc:EOC_PYROKIN_BLAZING_AURA_DRAIN" })
     else
         eoc_pyrokin_remove_blazing_aura(H.sub_ctx(ctx))
         return false
@@ -587,11 +487,7 @@ return function(E, H)
 
     EOC["EOC_PYROKIN_FLAME_IMMUNITY_INITIATE"] = function(ctx)
     if not (H.has_effect(H.u(ctx), "effect_pyrokinetic_flame_immunity")) then
-        services.messages.add(ctx:expand_text(services.translate("The nearby air loses any heat.")), "good")
-        H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
-        H.eoc_add_effect(H.u(ctx), "effect_pyrokinetic_flame_immunity", -1, nil, nil, nil)
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "pyrokinetic_flame_immunity") * 11) + 90) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "pyrokinetic_flame_immunity") * 47) + 570) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_PYROKIN_FLAME_IMMUNITY_DRAIN")
-        return true
+        return E.start_channeled_power(ctx, { effect = "effect_pyrokinetic_flame_immunity", message = "The nearby air loses any heat.", spell = "pyrokinetic_flame_immunity", low_mult = 11, low_base = 90, high_mult = 47, high_base = 570, drain_eoc = "eoc:EOC_PYROKIN_FLAME_IMMUNITY_DRAIN" })
     else
         eoc_pyrokin_remove_flame_immunity(H.sub_ctx(ctx))
         return false
@@ -604,12 +500,7 @@ return function(E, H)
 
     EOC["EOC_PYROKIN_TORCH_WELD_INITIATE"] = function(ctx)
     if not (H.has_effect(H.u(ctx), "effect_pyrokinetic_torch_weld")) then
-        services.messages.add(ctx:expand_text(services.translate("A searing line of flame springs forth from your finger.")), "good")
-        H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
-        H.eoc_add_effect(H.u(ctx), "effect_pyrokinetic_torch_weld", -1, nil, nil, nil)
-        H.eoc_spawn_item(H.u(ctx), "pyrokinetic_torch_weld", 1, false, true, nil)
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "pyrokinetic_lance") * 114) + 205) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "pyrokinetic_lance") * 492) + 2460) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_PYROKIN_TORCH_WELD_DRAIN")
-        return true
+        return E.start_channeled_power(ctx, { effect = "effect_pyrokinetic_torch_weld", message = "A searing line of flame springs forth from your finger.", spawn_item = "pyrokinetic_torch_weld", spell = "pyrokinetic_lance", low_mult = 114, low_base = 205, high_mult = 492, high_base = 2460, drain_eoc = "eoc:EOC_PYROKIN_TORCH_WELD_DRAIN" })
     else
         eoc_pyro_remove_torch_weld(H.sub_ctx(ctx))
         return false
@@ -622,11 +513,7 @@ return function(E, H)
 
     EOC["EOC_PYROKIN_WARMTH_CLOAK_INITIATE"] = function(ctx)
     if not (H.has_effect(H.u(ctx), "effect_pyrokinetic_cloak")) then
-        services.messages.add(ctx:expand_text(services.translate("You heat the nearby air to a comfortable temperature.")), "good")
-        H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
-        H.eoc_add_effect(H.u(ctx), "effect_pyrokinetic_cloak", -1, nil, nil, nil)
-        H.schedule_eoc(H.rand_int((((H.char_spell_level(H.u(ctx), "pyrokinetic_cloak") + H.char_spell_level(H.u(ctx), "pyrokinetic_cloak_knack")) * 29) + 180) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "pyrokinetic_cloak") + H.char_spell_level(H.u(ctx), "pyrokinetic_cloak_knack")) * 192) + 1440) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_PYROKIN_WARMTH_CLOAK_DRAIN")
-        return true
+        return E.start_channeled_power(ctx, { effect = "effect_pyrokinetic_cloak", message = "You heat the nearby air to a comfortable temperature.", spell = "pyrokinetic_cloak", knack_spell = "pyrokinetic_cloak_knack", low_mult = 29, low_base = 180, high_mult = 192, high_base = 1440, drain_eoc = "eoc:EOC_PYROKIN_WARMTH_CLOAK_DRAIN" })
     else
         eoc_pyro_remove_warmth_cloak(H.sub_ctx(ctx))
         return false

@@ -4,6 +4,23 @@ local H = {}
 local E = { run = {}, cond = {}, dyn_cond = {}, H = H }
 require("ccb_runtime_helpers").attach(H, E)
 
+-- True when the speaker's body part is below its maximum HP.
+E.body_part_below_max_hp = function(ctx, bp)
+    return H.char_hp(H.u(ctx), bp, false) < H.char_hp(H.u(ctx), bp, true)
+end
+
+-- Blood-drinking perk step: heal one hurt body part by 2 HP, otherwise continue
+-- the per-part HP check chain.
+E.blood_drinking_heal_part = function(ctx, bp)
+    if E.body_part_below_max_hp(ctx, bp) then
+        H.set_char_hp(H.u(ctx), bp, 2, "+=")
+        return true
+    else
+        H.run_eoc("EOC_perk_blood_drinking_heal_hp_check", ctx, nil, nil, nil)
+        return false
+    end
+end
+
 require("eoc_perk_combat_powers")(E, H)
 require("eoc_perk_menu_progression")(E, H)
 

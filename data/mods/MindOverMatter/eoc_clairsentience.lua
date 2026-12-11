@@ -91,21 +91,7 @@ return function(E, H)
     end
 
     EOC["EOC_CLAIR_BETTER_SENSES_DRAIN"] = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_clair_better_senses") then
-        H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 1)
-        H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
-        H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        if H.char_spell_level(H.u(ctx), "clair_better_senses") >= 1 then
-            H.adjust_spell_exp(H.u(ctx), "clair_better_senses", H._jm_psionic_power_experience_formula(ctx), "+=")
-        else
-            H.adjust_spell_exp(H.u(ctx), "clair_better_senses_knack", H._jm_psionic_power_experience_formula(ctx), "+=")
-        end
-        H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        H.schedule_eoc(H.rand_int((((H.char_spell_level(H.u(ctx), "clair_better_senses") + H.char_spell_level(H.u(ctx), "clair_better_senses_knack")) * 215) + 595) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "clair_better_senses") + H.char_spell_level(H.u(ctx), "clair_better_senses_knack")) * 482) + 1264) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_CLAIR_BETTER_SENSES_DRAIN")
-        return true
-    else
-        return false
-    end
+        return E.maintain_channeled_power(ctx, { effect = "effect_clair_better_senses", spell = "clair_better_senses", knack_spell = "clair_better_senses_knack", difficulty = 1, low_mult = 215, low_base = 595, high_mult = 482, high_base = 1264, drain_eoc = "eoc:EOC_CLAIR_BETTER_SENSES_DRAIN" })
     end
 
     COND["EOC_CLAIR_CLEAR_SIGHT_DRAIN"] = function(ctx)
@@ -113,17 +99,7 @@ return function(E, H)
     end
 
     EOC["EOC_CLAIR_CLEAR_SIGHT_DRAIN"] = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_clair_clear_sight") then
-        H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 8)
-        H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
-        H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        H.adjust_spell_exp(H.u(ctx), "clair_clear_sight", H._jm_psionic_power_experience_formula(ctx), "+=")
-        H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "clair_clear_sight") * 12) + 150) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "clair_clear_sight") * 25) + 450) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_CLAIR_CLEAR_SIGHT_DRAIN")
-        return true
-    else
-        return false
-    end
+        return E.maintain_channeled_power(ctx, { effect = "effect_clair_clear_sight", spell = "clair_clear_sight", difficulty = 8, low_mult = 12, low_base = 150, high_mult = 25, high_base = 450, drain_eoc = "eoc:EOC_CLAIR_CLEAR_SIGHT_DRAIN" })
     end
 
     COND["EOC_CLAIR_CRAFTING_ADD_BLINDNESS_WHEN_CRAFTING"] = function(ctx)
@@ -157,17 +133,7 @@ return function(E, H)
     end
 
     EOC["EOC_CLAIR_CRAFT_BONUS_DRAIN"] = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_clair_craft_bonus") then
-        H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 6)
-        H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
-        H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        H.adjust_spell_exp(H.u(ctx), "clair_craft_bonus", H._jm_psionic_power_experience_formula(ctx), "+=")
-        H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "clair_craft_bonus") * 250) + 1215) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "clair_craft_bonus") * 600) + 2700) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_CLAIR_CRAFT_BONUS_DRAIN")
-        return true
-    else
-        return false
-    end
+        return E.maintain_channeled_power(ctx, { effect = "effect_clair_craft_bonus", spell = "clair_craft_bonus", difficulty = 6, low_mult = 250, low_base = 1215, high_mult = 600, high_base = 2700, drain_eoc = "eoc:EOC_CLAIR_CRAFT_BONUS_DRAIN" })
     end
 
     eoc_clair_craft_bonus_switcher = function(ctx)
@@ -196,21 +162,7 @@ return function(E, H)
     end
 
     EOC["EOC_CLAIR_DANGER_SENSE_DRAIN"] = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_clair_premonition") then
-        H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 2)
-        H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
-        H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        if H.char_spell_level(H.u(ctx), "clair_danger_sense") >= 1 then
-            H.adjust_spell_exp(H.u(ctx), "clair_danger_sense", H._jm_psionic_power_experience_formula(ctx), "+=")
-        else
-            H.adjust_spell_exp(H.u(ctx), "clair_danger_sense_knack", H._jm_psionic_power_experience_formula(ctx), "+=")
-        end
-        H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        H.schedule_eoc(H.rand_int((((H.char_spell_level(H.u(ctx), "clair_danger_sense") + H.char_spell_level(H.u(ctx), "clair_danger_sense_knack")) * 303) + 1174) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "clair_danger_sense") + H.char_spell_level(H.u(ctx), "clair_danger_sense_knack")) * 1002) + 2232) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_CLAIR_DANGER_SENSE_DRAIN")
-        return true
-    else
-        return false
-    end
+        return E.maintain_channeled_power(ctx, { effect = "effect_clair_premonition", spell = "clair_danger_sense", knack_spell = "clair_danger_sense_knack", difficulty = 2, low_mult = 303, low_base = 1174, high_mult = 1002, high_base = 2232, drain_eoc = "eoc:EOC_CLAIR_DANGER_SENSE_DRAIN" })
     end
 
     EOC["EOC_CLAIR_DISCERN_WEAKNESS"] = function(ctx)
@@ -226,17 +178,7 @@ return function(E, H)
     end
 
     EOC["EOC_CLAIR_DODGE_POWER_DRAIN"] = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_clair_dodge") then
-        H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 6)
-        H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
-        H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        H.adjust_spell_exp(H.u(ctx), "clair_dodge_power", H._jm_psionic_power_experience_formula(ctx), "+=")
-        H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "clair_dodge_power") * 9) + 120) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "clair_dodge_power") * 17) + 450) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_CLAIR_DODGE_POWER_DRAIN")
-        return true
-    else
-        return false
-    end
+        return E.maintain_channeled_power(ctx, { effect = "effect_clair_dodge", spell = "clair_dodge_power", difficulty = 6, low_mult = 9, low_base = 120, high_mult = 17, high_base = 450, drain_eoc = "eoc:EOC_CLAIR_DODGE_POWER_DRAIN" })
     end
 
     EOC["EOC_CLAIR_EXAMINE_ITEM_DETECTION"] = function(ctx)
@@ -263,17 +205,7 @@ return function(E, H)
     end
 
     EOC["EOC_CLAIR_GROUP_TACTICS_DRAIN"] = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_clair_group_tactics_self") then
-        H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 9)
-        H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
-        H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        H.adjust_spell_exp(H.u(ctx), "clair_group_tactics", H._jm_psionic_power_experience_formula(ctx), "+=")
-        H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "clair_group_tactics") * 9) + 60) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "clair_group_tactics") * 23) + 180) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_CLAIR_GROUP_TACTICS_DRAIN")
-        return true
-    else
-        return false
-    end
+        return E.maintain_channeled_power(ctx, { effect = "effect_clair_group_tactics_self", spell = "clair_group_tactics", difficulty = 9, low_mult = 9, low_base = 60, high_mult = 23, high_base = 180, drain_eoc = "eoc:EOC_CLAIR_GROUP_TACTICS_DRAIN" })
     end
 
     COND["EOC_CLAIR_MATRIX_BOOST"] = function(ctx)
@@ -297,17 +229,7 @@ return function(E, H)
     end
 
     EOC["EOC_CLAIR_NIGHT_EYES_DRAIN"] = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_clair_night_eyes") then
-        H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 1)
-        H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
-        H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        H.adjust_spell_exp(H.u(ctx), "clair_night_vision", H._jm_psionic_power_experience_formula(ctx), "+=")
-        H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "clair_night_vision") * 150) + 290) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "clair_night_vision") * 270) + 980) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_CLAIR_NIGHT_EYES_DRAIN")
-        return true
-    else
-        return false
-    end
+        return E.maintain_channeled_power(ctx, { effect = "effect_clair_night_eyes", spell = "clair_night_vision", difficulty = 1, low_mult = 150, low_base = 290, high_mult = 270, high_base = 980, drain_eoc = "eoc:EOC_CLAIR_NIGHT_EYES_DRAIN" })
     end
 
     EOC["EOC_CLAIR_RAD_SENSE_OUTSIDE"] = function(ctx)
@@ -352,17 +274,7 @@ return function(E, H)
     end
 
     EOC["EOC_CLAIR_RANGED_ENHANCE_DRAIN"] = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_clair_ranged_enhance") then
-        H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 4)
-        H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
-        H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        H.adjust_spell_exp(H.u(ctx), "clair_ranged_enhance", H._jm_psionic_power_experience_formula(ctx), "+=")
-        H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "clair_ranged_enhance") * 8) + 210) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "clair_ranged_enhance") * 25) + 640) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_CLAIR_RANGED_ENHANCE_DRAIN")
-        return true
-    else
-        return false
-    end
+        return E.maintain_channeled_power(ctx, { effect = "effect_clair_ranged_enhance", spell = "clair_ranged_enhance", difficulty = 4, low_mult = 8, low_base = 210, high_mult = 25, high_base = 640, drain_eoc = "eoc:EOC_CLAIR_RANGED_ENHANCE_DRAIN" })
     end
 
     COND["EOC_CLAIR_REMOVE_BETTER_SENSES"] = function(ctx)
@@ -370,13 +282,7 @@ return function(E, H)
     end
 
     eoc_clair_remove_better_senses = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_clair_better_senses") then
-        services.messages.add(ctx:expand_text(services.translate("The world now seems separated from you by a thin veil.")), "good")
-        H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        H.remove_effect(H.u(ctx), "effect_clair_better_senses")
-        return true
-    end
-    return false
+        return E.end_channeled_power(ctx, { effect = "effect_clair_better_senses", message = "The world now seems separated from you by a thin veil." })
     end
     EOC["EOC_CLAIR_REMOVE_BETTER_SENSES"] = eoc_clair_remove_better_senses
 
@@ -385,12 +291,7 @@ return function(E, H)
     end
 
     eoc_clair_remove_clear_sight = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_clair_clear_sight") then
-        H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        H.remove_effect(H.u(ctx), "effect_clair_clear_sight")
-        return true
-    end
-    return false
+        return E.end_channeled_power(ctx, { effect = "effect_clair_clear_sight" })
     end
     EOC["EOC_CLAIR_REMOVE_CLEAR_SIGHT"] = eoc_clair_remove_clear_sight
 
@@ -399,19 +300,7 @@ return function(E, H)
     end
 
     eoc_clair_remove_craft_bonus = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_clair_craft_bonus") then
-        H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        H.remove_effect(H.u(ctx), "effect_clair_craft_bonus")
-        H.remove_effect(H.u(ctx), "effect_clair_craft_bonus_blindness")
-        H.lose_trait(H.u(ctx), "CLAIR_CRAFT_BONUS_01")
-        H.lose_trait(H.u(ctx), "CLAIR_CRAFT_BONUS_02")
-        H.lose_trait(H.u(ctx), "CLAIR_CRAFT_BONUS_03")
-        H.lose_trait(H.u(ctx), "CLAIR_CRAFT_BONUS_04")
-        H.lose_trait(H.u(ctx), "CLAIR_CRAFT_BONUS_05")
-        H.lose_trait(H.u(ctx), "CLAIR_CRAFT_BONUS_06")
-        return true
-    end
-    return false
+        return E.end_channeled_power(ctx, { effect = "effect_clair_craft_bonus", remove_effects = { "effect_clair_craft_bonus", "effect_clair_craft_bonus_blindness" }, lose_traits = { "CLAIR_CRAFT_BONUS_01", "CLAIR_CRAFT_BONUS_02", "CLAIR_CRAFT_BONUS_03", "CLAIR_CRAFT_BONUS_04", "CLAIR_CRAFT_BONUS_05", "CLAIR_CRAFT_BONUS_06" } })
     end
     EOC["EOC_CLAIR_REMOVE_CRAFT_BONUS"] = eoc_clair_remove_craft_bonus
 
@@ -420,12 +309,7 @@ return function(E, H)
     end
 
     eoc_clair_remove_danger_sense = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_clair_premonition") then
-        H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        H.remove_effect(H.u(ctx), "effect_clair_premonition")
-        return true
-    end
-    return false
+        return E.end_channeled_power(ctx, { effect = "effect_clair_premonition" })
     end
     EOC["EOC_CLAIR_REMOVE_DANGER_SENSE"] = eoc_clair_remove_danger_sense
 
@@ -434,12 +318,7 @@ return function(E, H)
     end
 
     eoc_clair_remove_dodge_power = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_clair_dodge") then
-        H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        H.remove_effect(H.u(ctx), "effect_clair_dodge")
-        return true
-    end
-    return false
+        return E.end_channeled_power(ctx, { effect = "effect_clair_dodge" })
     end
     EOC["EOC_CLAIR_REMOVE_DODGE_POWER"] = eoc_clair_remove_dodge_power
 
@@ -448,13 +327,7 @@ return function(E, H)
     end
 
     eoc_clair_remove_group_tactics = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_clair_group_tactics_self") then
-        H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        H.remove_effect(H.u(ctx), "effect_clair_group_tactics_self")
-        return true
-    end
-    return false
+        return E.end_channeled_power(ctx, { effect = "effect_clair_group_tactics_self", maintenance = 2 })
     end
     EOC["EOC_CLAIR_REMOVE_GROUP_TACTICS"] = eoc_clair_remove_group_tactics
 
@@ -463,20 +336,7 @@ return function(E, H)
     end
 
     eoc_clair_remove_night_eyes = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_clair_night_eyes") then
-        H.remove_effect(H.u(ctx), "effect_clair_night_eyes_1")
-        H.remove_effect(H.u(ctx), "effect_clair_night_eyes_2")
-        H.remove_effect(H.u(ctx), "effect_clair_night_eyes_3")
-        H.remove_effect(H.u(ctx), "effect_clair_night_eyes_4")
-        H.remove_effect(H.u(ctx), "effect_clair_night_eyes_5")
-        H.remove_effect(H.u(ctx), "effect_clair_night_eyes_6")
-        H.remove_effect(H.u(ctx), "effect_clair_night_eyes_7")
-        H.remove_effect(H.u(ctx), "effect_clair_night_eyes_8")
-        H.remove_effect(H.u(ctx), "effect_clair_night_eyes")
-        H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        return true
-    end
-    return false
+        return E.end_channeled_power(ctx, { effect = "effect_clair_night_eyes", remove_before_maintenance = true, remove_effects = { "effect_clair_night_eyes_1", "effect_clair_night_eyes_2", "effect_clair_night_eyes_3", "effect_clair_night_eyes_4", "effect_clair_night_eyes_5", "effect_clair_night_eyes_6", "effect_clair_night_eyes_7", "effect_clair_night_eyes_8", "effect_clair_night_eyes" } })
     end
     EOC["EOC_CLAIR_REMOVE_NIGHT_EYES"] = eoc_clair_remove_night_eyes
 
@@ -485,12 +345,7 @@ return function(E, H)
     end
 
     eoc_clair_remove_ranged_enhance = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_clair_ranged_enhance") then
-        H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        H.remove_effect(H.u(ctx), "effect_clair_ranged_enhance")
-        return true
-    end
-    return false
+        return E.end_channeled_power(ctx, { effect = "effect_clair_ranged_enhance" })
     end
     EOC["EOC_CLAIR_REMOVE_RANGED_ENHANCE"] = eoc_clair_remove_ranged_enhance
 
@@ -499,12 +354,7 @@ return function(E, H)
     end
 
     eoc_clair_remove_see_auras = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_clair_see_auras") then
-        H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        H.remove_effect(H.u(ctx), "effect_clair_see_auras")
-        return true
-    end
-    return false
+        return E.end_channeled_power(ctx, { effect = "effect_clair_see_auras" })
     end
     EOC["EOC_CLAIR_REMOVE_SEE_AURAS"] = eoc_clair_remove_see_auras
 
@@ -513,12 +363,7 @@ return function(E, H)
     end
 
     eoc_clair_remove_sense_hostile_creatures = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_clair_sense_hostile_creatures") then
-        H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        H.remove_effect(H.u(ctx), "effect_clair_sense_hostile_creatures")
-        return true
-    end
-    return false
+        return E.end_channeled_power(ctx, { effect = "effect_clair_sense_hostile_creatures" })
     end
     EOC["EOC_CLAIR_REMOVE_SENSE_HOSTILE_CREATURES"] = eoc_clair_remove_sense_hostile_creatures
 
@@ -527,13 +372,7 @@ return function(E, H)
     end
 
     eoc_clair_remove_speed_read = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_clair_speed_reader") then
-        services.messages.add(ctx:expand_text(services.translate("Your eyes ache a bit.  Maybe it's time to put the book down.")), "good")
-        H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        H.remove_effect(H.u(ctx), "effect_clair_speed_reader")
-        return true
-    end
-    return false
+        return E.end_channeled_power(ctx, { effect = "effect_clair_speed_reader", message = "Your eyes ache a bit.  Maybe it's time to put the book down." })
     end
     EOC["EOC_CLAIR_REMOVE_SPEED_READ"] = eoc_clair_remove_speed_read
 
@@ -542,17 +381,7 @@ return function(E, H)
     end
 
     EOC["EOC_CLAIR_SEE_AURAS_DRAIN"] = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_clair_see_auras") then
-        H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 3)
-        H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
-        H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        H.adjust_spell_exp(H.u(ctx), "clair_see_auras", H._jm_psionic_power_experience_formula(ctx), "+=")
-        H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "clair_see_auras") * 90) + 650) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "clair_see_auras") * 190) + 1130) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_CLAIR_SEE_AURAS_DRAIN")
-        return true
-    else
-        return false
-    end
+        return E.maintain_channeled_power(ctx, { effect = "effect_clair_see_auras", spell = "clair_see_auras", difficulty = 3, low_mult = 90, low_base = 650, high_mult = 190, high_base = 1130, drain_eoc = "eoc:EOC_CLAIR_SEE_AURAS_DRAIN" })
     end
 
     COND["EOC_CLAIR_SENSE_HOSTILE_CREATURES_DRAIN"] = function(ctx)
@@ -560,17 +389,7 @@ return function(E, H)
     end
 
     EOC["EOC_CLAIR_SENSE_HOSTILE_CREATURES_DRAIN"] = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_clair_sense_hostile_creatures") then
-        H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 5)
-        H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
-        H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        H.adjust_spell_exp(H.u(ctx), "clair_sense_hostile_creatures", H._jm_psionic_power_experience_formula(ctx), "+=")
-        H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "clair_sense_hostile_creatures") * 45) + 120) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "clair_sense_hostile_creatures") * 75) + 490) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_CLAIR_SENSE_HOSTILE_CREATURES_DRAIN")
-        return true
-    else
-        return false
-    end
+        return E.maintain_channeled_power(ctx, { effect = "effect_clair_sense_hostile_creatures", spell = "clair_sense_hostile_creatures", difficulty = 5, low_mult = 45, low_base = 120, high_mult = 75, high_base = 490, drain_eoc = "eoc:EOC_CLAIR_SENSE_HOSTILE_CREATURES_DRAIN" })
     end
 
     COND["EOC_CLAIR_SPEED_READING_DRAIN"] = function(ctx)
@@ -578,17 +397,7 @@ return function(E, H)
     end
 
     EOC["EOC_CLAIR_SPEED_READING_DRAIN"] = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_clair_speed_reader") then
-        H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 2)
-        H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
-        H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        H.adjust_spell_exp(H.u(ctx), "clair_speed_reading", H._jm_psionic_power_experience_formula(ctx), "+=")
-        H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "clair_speed_reading") * 372) + 720) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "clair_speed_reading") * 810) + 1400) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_CLAIR_SPEED_READING_DRAIN")
-        return true
-    else
-        return false
-    end
+        return E.maintain_channeled_power(ctx, { effect = "effect_clair_speed_reader", spell = "clair_speed_reading", difficulty = 2, low_mult = 372, low_base = 720, high_mult = 810, high_base = 1400, drain_eoc = "eoc:EOC_CLAIR_SPEED_READING_DRAIN" })
     end
 
     COND["EOC_NETHER_EFFECT_CHECK_CLAIR_BLURRED_SIGHT"] = function(ctx)
@@ -613,15 +422,7 @@ return function(E, H)
     end
 
     eoc_powers_in_nether_check_clairsentience_2 = function(ctx)
-    if H.wielded_has_flag(H.u(ctx), "MATRIX_CRYSTAL_CLAIRSENTIENCE") then
-        H.run_eoc("EOC_POWERS_IN_NETHER_HOLDING_MATRIX_CRYSTAL_WARNING", ctx, nil, nil, nil)
-        H.run_eoc("EOC_POWERS_IN_NETHER_LOCATION_CHECKER", ctx, nil, nil, nil)
-        return true
-    else
-        H.run_eoc("EOC_POWERS_IN_NETHER_NOT_HOLDING_MATRIX_CRYSTAL_WARNING", ctx, nil, nil, nil)
-        H.run_eoc("EOC_POWERS_IN_NETHER_LOCATION_CHECKER", ctx, nil, nil, nil)
-        return false
-    end
+        return E.check_nether_matrix_crystal(ctx, "MATRIX_CRYSTAL_CLAIRSENTIENCE")
     end
     EOC["EOC_POWERS_IN_NETHER_CHECK_CLAIRSENTIENCE_2"] = eoc_powers_in_nether_check_clairsentience_2
 
@@ -705,11 +506,7 @@ return function(E, H)
 
     EOC["EOC_CLAIR_BETTER_SENSES_INITIATE"] = function(ctx)
     if not (H.has_effect(H.u(ctx), "effect_clair_better_senses")) then
-        H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
-        services.messages.add(ctx:expand_text(services.translate("All of your senses are enhanced.")), "good")
-        H.eoc_add_effect(H.u(ctx), "effect_clair_better_senses", -1, nil, nil, nil)
-        H.schedule_eoc(H.rand_int((((H.char_spell_level(H.u(ctx), "clair_better_senses") + H.char_spell_level(H.u(ctx), "clair_better_senses_knack")) * 215) + 595) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "clair_better_senses") + H.char_spell_level(H.u(ctx), "clair_better_senses_knack")) * 482) + 1264) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_CLAIR_BETTER_SENSES_DRAIN")
-        return true
+        return E.start_channeled_power(ctx, { effect = "effect_clair_better_senses", message = "All of your senses are enhanced.", message_after_maintenance = true, spell = "clair_better_senses", knack_spell = "clair_better_senses_knack", low_mult = 215, low_base = 595, high_mult = 482, high_base = 1264, drain_eoc = "eoc:EOC_CLAIR_BETTER_SENSES_DRAIN" })
     else
         eoc_clair_remove_better_senses(H.sub_ctx(ctx))
         return false
@@ -722,11 +519,7 @@ return function(E, H)
 
     EOC["EOC_CLAIR_CLEAR_SIGHT_INITIATE"] = function(ctx)
     if not (H.has_effect(H.u(ctx), "effect_clair_clear_sight")) then
-        services.messages.add(ctx:expand_text(services.translate("Your senses sharpen and all distractions vanish.")), "good")
-        H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
-        H.eoc_add_effect(H.u(ctx), "effect_clair_clear_sight", -1, nil, nil, nil)
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "clair_clear_sight") * 12) + 150) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "clair_clear_sight") * 25) + 450) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_CLAIR_CLEAR_SIGHT_DRAIN")
-        return true
+        return E.start_channeled_power(ctx, { effect = "effect_clair_clear_sight", message = "Your senses sharpen and all distractions vanish.", spell = "clair_clear_sight", low_mult = 12, low_base = 150, high_mult = 25, high_base = 450, drain_eoc = "eoc:EOC_CLAIR_CLEAR_SIGHT_DRAIN" })
     else
         eoc_clair_remove_clear_sight(H.sub_ctx(ctx))
         return false
@@ -757,11 +550,7 @@ return function(E, H)
 
     EOC["EOC_CLAIR_DANGER_SENSE_INITIATE"] = function(ctx)
     if not (H.has_effect(H.u(ctx), "effect_clair_premonition")) then
-        services.messages.add(ctx:expand_text(services.translate("You become preternaturally aware of possible dangers.")), "good")
-        H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
-        H.eoc_add_effect(H.u(ctx), "effect_clair_premonition", -1, nil, nil, nil)
-        H.schedule_eoc(H.rand_int((((H.char_spell_level(H.u(ctx), "clair_danger_sense") + H.char_spell_level(H.u(ctx), "clair_danger_sense_knack")) * 303) + 1174) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "clair_danger_sense") + H.char_spell_level(H.u(ctx), "clair_danger_sense_knack")) * 1002) + 2232) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_CLAIR_DANGER_SENSE_DRAIN")
-        return true
+        return E.start_channeled_power(ctx, { effect = "effect_clair_premonition", message = "You become preternaturally aware of possible dangers.", spell = "clair_danger_sense", knack_spell = "clair_danger_sense_knack", low_mult = 303, low_base = 1174, high_mult = 1002, high_base = 2232, drain_eoc = "eoc:EOC_CLAIR_DANGER_SENSE_DRAIN" })
     else
         eoc_clair_remove_danger_sense(H.sub_ctx(ctx))
         return false
@@ -774,11 +563,7 @@ return function(E, H)
 
     EOC["EOC_CLAIR_DODGE_POWER_INITIATE"] = function(ctx)
     if not (H.has_effect(H.u(ctx), "effect_clair_dodge")) then
-        services.messages.add(ctx:expand_text(services.translate("You can see a premonition of your enemies' attacks like a ghostly image.")), "good")
-        H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
-        H.eoc_add_effect(H.u(ctx), "effect_clair_dodge", -1, nil, nil, nil)
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "clair_dodge_power") * 9) + 120) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "clair_dodge_power") * 17) + 450) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_CLAIR_DODGE_POWER_DRAIN")
-        return true
+        return E.start_channeled_power(ctx, { effect = "effect_clair_dodge", message = "You can see a premonition of your enemies' attacks like a ghostly image.", spell = "clair_dodge_power", low_mult = 9, low_base = 120, high_mult = 17, high_base = 450, drain_eoc = "eoc:EOC_CLAIR_DODGE_POWER_DRAIN" })
     else
         eoc_clair_remove_dodge_power(H.sub_ctx(ctx))
         return false
@@ -791,12 +576,7 @@ return function(E, H)
 
     EOC["EOC_CLAIR_GROUP_TACTICS_INITIATE"] = function(ctx)
     if not (H.has_effect(H.u(ctx), "effect_clair_group_tactics_self")) then
-        services.messages.add(ctx:expand_text(services.translate("As the visions overtake you, you start involuntarily calling out warnings to your allies.")), "good")
-        H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
-        H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
-        H.eoc_add_effect(H.u(ctx), "effect_clair_group_tactics_self", -1, nil, nil, nil)
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "clair_group_tactics") * 9) + 60) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "clair_group_tactics") * 23) + 180) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_CLAIR_GROUP_TACTICS_DRAIN")
-        return true
+        return E.start_channeled_power(ctx, { effect = "effect_clair_group_tactics_self", message = "As the visions overtake you, you start involuntarily calling out warnings to your allies.", maintenance = 2, spell = "clair_group_tactics", low_mult = 9, low_base = 60, high_mult = 23, high_base = 180, drain_eoc = "eoc:EOC_CLAIR_GROUP_TACTICS_DRAIN" })
     else
         eoc_clair_remove_group_tactics(H.sub_ctx(ctx))
         return false
@@ -809,11 +589,7 @@ return function(E, H)
 
     EOC["EOC_CLAIR_NIGHT_EYES_INITIATE"] = function(ctx)
     if not (H.has_effect(H.u(ctx), "effect_clair_night_eyes")) then
-        services.messages.add(ctx:expand_text(services.translate("You open your senses to the world.")), "good")
-        H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
-        H.eoc_add_effect(H.u(ctx), "effect_clair_night_eyes", -1, nil, nil, nil)
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "clair_night_vision") * 150) + 290) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "clair_night_vision") * 270) + 980) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_CLAIR_NIGHT_EYES_DRAIN")
-        return true
+        return E.start_channeled_power(ctx, { effect = "effect_clair_night_eyes", message = "You open your senses to the world.", spell = "clair_night_vision", low_mult = 150, low_base = 290, high_mult = 270, high_base = 980, drain_eoc = "eoc:EOC_CLAIR_NIGHT_EYES_DRAIN" })
     else
         eoc_clair_remove_night_eyes(H.sub_ctx(ctx))
         return false
@@ -826,11 +602,7 @@ return function(E, H)
 
     EOC["EOC_CLAIR_RANGED_ENHANCE_INITIATE"] = function(ctx)
     if not (H.has_effect(H.u(ctx), "effect_clair_ranged_enhance")) then
-        services.messages.add(ctx:expand_text(services.translate("Distances seem to narrow and your enemies' movements seem to slow as their vulnerabilities are laid bare.")), "good")
-        H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
-        H.eoc_add_effect(H.u(ctx), "effect_clair_ranged_enhance", -1, nil, nil, nil)
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "clair_ranged_enhance") * 8) + 210) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "clair_ranged_enhance") * 25) + 640) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_CLAIR_RANGED_ENHANCE_DRAIN")
-        return true
+        return E.start_channeled_power(ctx, { effect = "effect_clair_ranged_enhance", message = "Distances seem to narrow and your enemies' movements seem to slow as their vulnerabilities are laid bare.", spell = "clair_ranged_enhance", low_mult = 8, low_base = 210, high_mult = 25, high_base = 640, drain_eoc = "eoc:EOC_CLAIR_RANGED_ENHANCE_DRAIN" })
     else
         eoc_clair_remove_ranged_enhance(H.sub_ctx(ctx))
         return false
@@ -843,11 +615,7 @@ return function(E, H)
 
     EOC["EOC_CLAIR_SEE_AURAS_INITIATE"] = function(ctx)
     if not (H.has_effect(H.u(ctx), "effect_clair_see_auras")) then
-        services.messages.add(ctx:expand_text(services.translate("Swirling colors coalesce around others' bodies")), "good")
-        H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
-        H.eoc_add_effect(H.u(ctx), "effect_clair_see_auras", -1, nil, nil, nil)
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "clair_see_auras") * 90) + 650) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "clair_see_auras") * 190) + 1130) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_CLAIR_SEE_AURAS_DRAIN")
-        return true
+        return E.start_channeled_power(ctx, { effect = "effect_clair_see_auras", message = "Swirling colors coalesce around others' bodies", spell = "clair_see_auras", low_mult = 90, low_base = 650, high_mult = 190, high_base = 1130, drain_eoc = "eoc:EOC_CLAIR_SEE_AURAS_DRAIN" })
     else
         eoc_clair_remove_see_auras(H.sub_ctx(ctx))
         return false
@@ -860,11 +628,7 @@ return function(E, H)
 
     EOC["EOC_CLAIR_SENSE_HOSTILE_CREATURES_INITIATE"] = function(ctx)
     if not (H.has_effect(H.u(ctx), "effect_clair_sense_hostile_creatures")) then
-        services.messages.add(ctx:expand_text(services.translate("You open your senses to the dangers of the world.")), "good")
-        H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
-        H.eoc_add_effect(H.u(ctx), "effect_clair_sense_hostile_creatures", -1, nil, nil, nil)
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "clair_sense_hostile_creatures") * 45) + 120) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "clair_sense_hostile_creatures") * 75) + 490) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_CLAIR_SENSE_HOSTILE_CREATURES_DRAIN")
-        return true
+        return E.start_channeled_power(ctx, { effect = "effect_clair_sense_hostile_creatures", message = "You open your senses to the dangers of the world.", spell = "clair_sense_hostile_creatures", low_mult = 45, low_base = 120, high_mult = 75, high_base = 490, drain_eoc = "eoc:EOC_CLAIR_SENSE_HOSTILE_CREATURES_DRAIN" })
     else
         eoc_clair_remove_sense_hostile_creatures(H.sub_ctx(ctx))
         return false
@@ -877,11 +641,7 @@ return function(E, H)
 
     EOC["EOC_CLAIR_SPEED_READING_INITIATE"] = function(ctx)
     if not (H.has_effect(H.u(ctx), "effect_clair_speed_reader")) then
-        H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
-        services.messages.add(ctx:expand_text(services.translate("You feel like sitting down with a good book.")), "good")
-        H.eoc_add_effect(H.u(ctx), "effect_clair_speed_reader", -1, nil, nil, nil)
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "clair_speed_reading") * 372) + 7200) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "clair_speed_reading") * 810) + 1400) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_CLAIR_SPEED_READING_DRAIN")
-        return true
+        return E.start_channeled_power(ctx, { effect = "effect_clair_speed_reader", message = "You feel like sitting down with a good book.", message_after_maintenance = true, spell = "clair_speed_reading", low_mult = 372, low_base = 7200, high_mult = 810, high_base = 1400, drain_eoc = "eoc:EOC_CLAIR_SPEED_READING_DRAIN" })
     else
         eoc_clair_remove_speed_read(H.sub_ctx(ctx))
         return false

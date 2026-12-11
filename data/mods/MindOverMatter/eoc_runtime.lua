@@ -35,6 +35,217 @@ H._jm_weariness_power_scaling = function(ctx)
     return (((((((H.creature_effect_intensity(H.u(ctx), "weary_1") > (-1)) and (0.9) or (1)) * ((H.creature_effect_intensity(H.u(ctx), "weary_2") > (-1)) and (0.75) or (1))) * ((H.creature_effect_intensity(H.u(ctx), "weary_3") > (-1)) and (0.6) or (1))) * ((H.creature_effect_intensity(H.u(ctx), "weary_4") > (-1)) and (0.45) or (1))) * ((H.creature_effect_intensity(H.u(ctx), "weary_5") > (-1)) and (0.25) or (1))) * ((H.creature_effect_intensity(H.u(ctx), "weary_6") > (-1)) and (0.25) or (1)))
 end
 
+function E.maintain_channeled_power(ctx, opts)
+    local u = H.u(ctx)
+    local active
+    if opts.has_item then
+        active = H.char_has_item(u, opts.has_item)
+    else
+        active = H.has_effect(u, opts.effect)
+    end
+    if not active then
+        return false
+    end
+    if opts.difficulty ~= nil then
+        H.set_var("actor", u, ctx, "latest_channeled_power_difficulty", opts.difficulty)
+    elseif opts.knack_spell then
+        if H.char_spell_level(u, opts.spell) >= 1 then
+            H.set_var("actor", u, ctx, "latest_channeled_power_difficulty", H.char_spell_difficulty(u, opts.spell, false))
+        else
+            H.set_var("actor", u, ctx, "latest_channeled_power_difficulty", H.char_spell_difficulty(u, opts.knack_spell, false))
+        end
+    else
+        H.set_var("actor", u, ctx, "latest_channeled_power_difficulty", H.char_spell_difficulty(u, opts.spell, false))
+    end
+    H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
+    H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
+    local exp_spell = opts.exp_spell or opts.spell
+    if opts.knack_spell and not opts.exp_spell then
+        if H.char_spell_level(u, exp_spell) >= 1 then
+            H.adjust_spell_exp(u, exp_spell, H._jm_psionic_power_experience_formula(ctx), "+=")
+        else
+            H.adjust_spell_exp(u, opts.knack_spell, H._jm_psionic_power_experience_formula(ctx), "+=")
+        end
+    else
+        H.adjust_spell_exp(u, exp_spell, H._jm_psionic_power_experience_formula(ctx), "+=")
+    end
+    H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
+    local lvl = H.char_spell_level(u, opts.spell)
+    if opts.knack_spell then
+        lvl = lvl + H.char_spell_level(u, opts.knack_spell)
+    end
+    local mod = H._jm_psionic_power_modifiers(ctx)
+    local lo = ((lvl * opts.low_mult) + opts.low_base) * mod
+    local hi = ((lvl * opts.high_mult) + opts.high_base) * mod
+    if opts.max_delay then
+        lo = math.min(lo, opts.max_delay)
+        hi = math.min(hi, opts.max_delay)
+    end
+    H.schedule_eoc(H.rand_int(lo, hi), opts.drain_eoc)
+    return true
+end
+
+function E.start_channeled_power(ctx, opts)
+    local u = H.u(ctx)
+    if opts.message and not opts.message_after_maintenance then
+        services.messages.add(ctx:expand_text(services.translate(opts.message)), opts.message_type or "good")
+    end
+    if opts.add_before_maintenance then
+        H.eoc_add_effect(u, opts.effect, -1, nil, nil, nil)
+    end
+    for _ = 1, (opts.maintenance or 1) do
+        H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
+    end
+    if opts.message and opts.message_after_maintenance then
+        services.messages.add(ctx:expand_text(services.translate(opts.message)), opts.message_type or "good")
+    end
+    if not opts.add_before_maintenance then
+        H.eoc_add_effect(u, opts.effect, -1, nil, nil, nil)
+    end
+    if opts.remove_effect then
+        H.remove_effect(u, opts.remove_effect)
+    end
+    if opts.spawn_item then
+        H.eoc_spawn_item(u, opts.spawn_item, 1, false, true, nil)
+    end
+    local lvl = H.char_spell_level(u, opts.spell)
+    if opts.knack_spell then
+        lvl = lvl + H.char_spell_level(u, opts.knack_spell)
+    end
+    local mod = H._jm_psionic_power_modifiers(ctx)
+    local lo = ((lvl * opts.low_mult) + opts.low_base) * mod
+    local hi = ((lvl * opts.high_mult) + opts.high_base) * mod
+    H.schedule_eoc(H.rand_int(lo, hi), opts.drain_eoc)
+    return true
+end
+
+function E.end_channeled_power(ctx, opts)
+    local u = H.u(ctx)
+    if not H.has_effect(u, opts.effect) then
+        return false
+    end
+    if opts.message then
+        services.messages.add(ctx:expand_text(services.translate(opts.message)), opts.message_type or "good")
+    end
+    local function do_cleanup()
+        if opts.remove_items then
+            for _, it in ipairs(opts.remove_items) do
+                H.remove_item(u, it)
+            end
+        end
+        if opts.remove_effects then
+            local bp = opts.remove_bodypart
+            for _, ef in ipairs(opts.remove_effects) do
+                if bp then
+                    H.remove_effect(u, ef, bp)
+                else
+                    H.remove_effect(u, ef)
+                end
+            end
+        else
+            H.remove_effect(u, opts.effect)
+        end
+        if opts.lose_traits then
+            for _, tr in ipairs(opts.lose_traits) do
+                H.lose_trait(u, tr)
+            end
+        end
+    end
+    if opts.remove_before_maintenance then
+        do_cleanup()
+    end
+    for _ = 1, (opts.maintenance or 1) do
+        H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
+    end
+    if not opts.remove_before_maintenance then
+        do_cleanup()
+    end
+    return true
+end
+
+function E.check_nether_matrix_crystal(ctx, flag_id)
+    if H.wielded_has_flag(H.u(ctx), flag_id) then
+        H.run_eoc("EOC_POWERS_IN_NETHER_HOLDING_MATRIX_CRYSTAL_WARNING", ctx, nil, nil, nil)
+        H.run_eoc("EOC_POWERS_IN_NETHER_LOCATION_CHECKER", ctx, nil, nil, nil)
+        return true
+    else
+        H.run_eoc("EOC_POWERS_IN_NETHER_NOT_HOLDING_MATRIX_CRYSTAL_WARNING", ctx, nil, nil, nil)
+        H.run_eoc("EOC_POWERS_IN_NETHER_LOCATION_CHECKER", ctx, nil, nil, nil)
+        return false
+    end
+end
+
+function E.apply_nether_attunement_scaling_table(ctx, tiers)
+    local u = H.u(ctx)
+    local val = tiers[H.char_vitamin(u, "vitamin_psionic_drain")]
+    if val ~= nil then
+        H.set_var("actor", u, ctx, "nether_attunement_power_scaling", val)
+    end
+end
+
+function E.apply_concentrated_healing_part(ctx, target_bp, penalty_parts)
+    local u = H.u(ctx)
+    if not H.has_effect(u, "effect_vita_concentrated_healing") then
+        return false
+    end
+    for _, bp in ipairs(penalty_parts) do
+        H.eoc_add_effect(u, "effect_vita_concentrated_healing_penalty", -1, bp, nil, nil)
+    end
+    H.set_var("actor", u, ctx, "latest_concentrated_body_part", target_bp)
+    local bonus = (((H.char_spell_level(u, "vita_concentrated_healing") + H.char_spell_level(u, "vita_concentrated_healing_knack")) * 1.5) + 2) * H._jm_psionic_power_modifiers(ctx)
+    H.eoc_add_effect(u, "effect_vita_concentrated_healing_bonus", -1, target_bp, bonus, nil)
+    return true
+end
+
+function E.spawn_bandit_assassins(ctx, count, min_r, max_r)
+    local u = H.u(ctx)
+    for _ = 1, count do
+        H.spawn_npc(u, "hells_raiders_assassin", { min_radius = min_r, max_radius = max_r, outdoor_only = false }, "A rough-looking person steps out of hiding and begins rapidly approaching you.")
+    end
+    H.set_var("actor", u, ctx, "bandit_assassins_sent", H.var_num(u, "bandit_assassins_sent") + 1)
+    return true
+end
+
+function E.begin_teleport_gateway_attune(ctx, success_eoc)
+    local u = H.u(ctx)
+    H.run_eoc("EOC_TELEPORTER_ATTUNING_MESSAGE", ctx, nil, nil, nil)
+    H.eoc_add_effect(u, "effect_teleporter_attuning_to_area", 28800, nil, nil, nil)
+    H.assign_activity(u, "ACT_PSI_TELEPORTER_ATTUNING", 28800)
+    H.schedule_eoc(math.floor(28800 - H.clamp_num(H.char_spell_level(u, "teleport_gateway") * 1200, 0, 27000)), success_eoc)
+    return true
+end
+
+function E.complete_teleport_gateway_attune(ctx, slot)
+    local u = H.u(ctx)
+    if H.has_effect(u, "effect_teleporter_attuning_to_area") then
+        local _ir = services.interaction.input_text(ctx:expand_text(services.translate("Input a destination name:")), { default = ctx:expand_text(services.translate("")) })
+        if _ir and _ir.accepted then
+            H.set_var("actor", u, ctx, "gateway_destination_name_" .. slot, _ir.value)
+        end
+        H.eoc_loc_var(u, ctx, "actor", "gateway_destination_" .. slot, nil, nil, nil, { min_radius = 0, max_radius = 0 }, nil, false, true, {  }, {  })
+        H.run_eoc("EOC_TELEPORTER_ATTUNED_MESSAGE", ctx, nil, nil, nil)
+        return true
+    end
+    return false
+end
+
+function E.select_teleport_relocation_slot(ctx, slot, ok_eoc, fail_eoc)
+    local u = H.u(ctx)
+    if H.truthy(H.var_exists("actor", u, ctx, "gateway_destination_" .. slot) and 1 or 0) then
+        H.eoc_run_inv_eocs(u, ctx, "all", nil, { { wielded_only = true, _cond_fn = function(c) return ((H.creature_volume(H.npc(c)) <= (((H.char_spell_level(H.u(c), "teleport_relocation") * 10000) + 10000) * H._jm_psionic_power_modifiers(c))) and (H.creature_volume(H.npc(c)) > 0)) end } }, { ok_eoc }, { fail_eoc })
+        return true
+    end
+    return false
+end
+
+function E.relocate_item_to_gateway_slot(ctx, slot)
+    if H.npc(ctx) then
+        H.teleport_to_var(ctx, "actor", H.u(ctx), "gateway_destination_" .. slot, nil, H.npc(ctx))
+    end
+    services.messages.add(ctx:expand_text(services.translate("The items in your hands vanish with a faint pop sound.")), "neutral")
+    return true
+end
+
 require("eoc_biokinesis")(E, H)
 require("eoc_clairsentience")(E, H)
 require("eoc_electrokinesis")(E, H)

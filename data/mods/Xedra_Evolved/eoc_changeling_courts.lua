@@ -33,9 +33,7 @@ return function(E, H)
         if ((H.char_snap(H.u(ctx)) or {}).creature or {}).outside == true then
             services.messages.add(ctx:expand_text(services.translate("The thick fog begins to disperse.")), "neutral")
         end
-        H.remove_effect(H.u(ctx), "effect_controlling_weather_fog")
-        H.schedule_eoc(H.rand_int(15, 45), "eoc:EOC_CALL_NEXT_WEATHER")
-        H.set_var("global", nil, ctx, "magic_weather_dense_fog", 0)
+        E.clear_dense_fog_weather(ctx, nil, false)
         return true
     end
     return false
@@ -69,8 +67,7 @@ return function(E, H)
     end
 
     EOC["EOC_CHANGELING_AUTUMN_TIME_FELLS_MIGHTY_WARRIOR"] = function(ctx)
-    H.set_var("actor", H.u(ctx), ctx, "spell_low_duration", (((25.19 + (H.char_spell_count(H.u(ctx), "CHANGELING_SEASONAL_MAGIC_AUTUMN") * 2.84)) + (H.char_skill(H.u(ctx), "gramarye") * 4.25)) * ((H.global_var_num("global_what_is_the_season") == 3) and (3) or (1))))
-    H.set_var("actor", H.u(ctx), ctx, "spell_high_duration", (((50.69 + (H.char_spell_count(H.u(ctx), "CHANGELING_SEASONAL_MAGIC_AUTUMN") * 6.18)) + (H.char_skill(H.u(ctx), "gramarye") * 11.14)) * ((H.global_var_num("global_what_is_the_season") == 3) and (3) or (1))))
+    E.set_changeling_glamour_duration(ctx, H.u(ctx), "CHANGELING_SEASONAL_MAGIC_AUTUMN", 25.19, 2.84, 4.25, 50.69, 6.18, 11.14, ((H.global_var_num("global_what_is_the_season") == 3) and (3) or (1)), ((H.global_var_num("global_what_is_the_season") == 3) and (3) or (1)))
     if H.u(ctx) ~= nil then
         H.remove_effect(H.u(ctx), "effect_changeling_autumn_wither_with_time_character")
         H.eoc_add_effect(H.u(ctx), "effect_changeling_autumn_wither_with_time_character", services.random.native_float(H.var_num(H.u(ctx), "spell_low_duration"), H.var_num(H.u(ctx), "spell_high_duration")), nil, nil, nil)
@@ -82,8 +79,7 @@ return function(E, H)
     end
 
     EOC["EOC_CHANGELING_AUTUMN_TOUCH_OF_FRAILTY"] = function(ctx)
-    H.set_var("actor", H.u(ctx), ctx, "spell_low_duration", (((5.62 + (H.char_spell_count(H.u(ctx), "CHANGELING_SEASONAL_MAGIC_AUTUMN") * 1.85)) + (H.char_skill(H.u(ctx), "gramarye") * 2.53)) * ((H.global_var_num("global_what_is_the_season") == 3) and (3) or (1))))
-    H.set_var("actor", H.u(ctx), ctx, "spell_high_duration", (((12.35 + (H.char_spell_count(H.u(ctx), "CHANGELING_SEASONAL_MAGIC_AUTUMN") * 3.85)) + (H.char_skill(H.u(ctx), "gramarye") * 4.98)) * ((H.global_var_num("global_what_is_the_season") == 3) and (3) or (1))))
+    E.set_changeling_glamour_duration(ctx, H.u(ctx), "CHANGELING_SEASONAL_MAGIC_AUTUMN", 5.62, 1.85, 2.53, 12.35, 3.85, 4.98, ((H.global_var_num("global_what_is_the_season") == 3) and (3) or (1)), ((H.global_var_num("global_what_is_the_season") == 3) and (3) or (1)))
     if H.u(ctx) ~= nil then
         H.remove_effect(H.u(ctx), "effect_changeling_autumn_touch_of_frailty_character")
         H.eoc_add_effect(H.u(ctx), "effect_changeling_autumn_touch_of_frailty_character", services.random.native_float(H.var_num(H.u(ctx), "spell_low_duration"), H.var_num(H.u(ctx), "spell_high_duration")), nil, nil, nil)
@@ -182,8 +178,7 @@ return function(E, H)
     EOC["EOC_CHANGELING_SPRING_REMOVE_FATIGUE_AND_SLEEP_DEPRIVATION_INITIATE_REMOVAL"] = eoc_changeling_spring_remove_fatigue_and_sleep_deprivation_initiate_removal
 
     EOC["EOC_CHANGELING_SPRING_SUMMON_FLOWER_WARRIORS"] = function(ctx)
-    H.set_var("actor", H.u(ctx), ctx, "spell_low_duration", ((30.51 + (H.char_spell_count(H.u(ctx), "CHANGELING_SEASONAL_MAGIC_SPRING") * 5.1)) + (H.char_skill(H.u(ctx), "gramarye") * 9.52)))
-    H.set_var("actor", H.u(ctx), ctx, "spell_high_duration", ((75.12 + (H.char_spell_count(H.u(ctx), "CHANGELING_SEASONAL_MAGIC_SPRING") * 12.04)) + (H.char_skill(H.u(ctx), "gramarye") * 21.85)))
+    E.set_changeling_glamour_duration(ctx, H.u(ctx), "CHANGELING_SEASONAL_MAGIC_SPRING", 30.51, 5.1, 9.52, 75.12, 12.04, 21.85)
     services.messages.add(ctx:expand_text(services.translate("Select foliage.")), "neutral")
     if H.truthy((H.var_exists("context", nil, ctx, "changeling_spring_summon_flower_warriors_location") and 1 or 0)) then
         if (H.pos_terrain_has_flag(H.get_tripoint_var("context", nil, ctx, "changeling_spring_summon_flower_warriors_location"), "PLOWABLE")) or (H.pos_terrain_has_flag(H.get_tripoint_var("context", nil, ctx, "changeling_spring_summon_flower_warriors_location"), "TREE")) or (H.pos_terrain_has_flag(H.get_tripoint_var("context", nil, ctx, "changeling_spring_summon_flower_warriors_location"), "SHRUB")) or (H.pos_terrain_has_flag(H.get_tripoint_var("context", nil, ctx, "changeling_spring_summon_flower_warriors_location"), "YOUNG")) then
@@ -211,16 +206,7 @@ return function(E, H)
             H.remove_effect(H.u(ctx), "effect_controlling_weather")
             H.remove_effect(H.u(ctx), "effect_controlling_weather_lightningstorm")
         else
-            H.remove_effect(H.u(ctx), "effect_controlling_weather")
-            services.messages.add(ctx:expand_text(services.translate("You spin some glamour into the skies.")), "good")
-            H.set_var("actor", H.u(ctx), ctx, "weather_change_limit", 3)
-            H.set_var("actor", H.u(ctx), ctx, "weather_stage_up_lower_bound", (45 / H._jm_selkie_has_weather_mastery(ctx)))
-            H.set_var("actor", H.u(ctx), ctx, "weather_stage_up_upper_bound", (150 / H._jm_selkie_has_weather_mastery(ctx)))
-            H.eoc_add_effect(H.u(ctx), "effect_controlling_weather_rains", 21600, nil, nil, nil)
-            H.set_var("actor", H.u(ctx), ctx, "spell_low_duration", (((556.53 + (H.char_spell_count(H.u(ctx), "CHANGELING_SEASONAL_MAGIC_SPRING") * 146.77)) + (H.char_skill(H.u(ctx), "gramarye") * 267.49)) * H._jm_selkie_has_weather_mastery(ctx)))
-            H.set_var("actor", H.u(ctx), ctx, "spell_high_duration", (((1256.5 + (H.char_spell_count(H.u(ctx), "CHANGELING_SEASONAL_MAGIC_SPRING") * 205.48)) + (H.char_skill(H.u(ctx), "gramarye") * 687.4)) * H._jm_selkie_has_weather_mastery(ctx)))
-            H.eoc_add_effect(H.u(ctx), "effect_controlling_weather", services.random.native_float(H.var_num(H.u(ctx), "spell_low_duration"), H.var_num(H.u(ctx), "spell_high_duration")), nil, nil, nil)
-            H.schedule_eoc(H.rand_int(H.var_num(H.u(ctx), "weather_stage_up_lower_bound"), H.var_num(H.u(ctx), "weather_stage_up_upper_bound")), "eoc:EOC_WEATHER_CONTROL_INITIATE")
+            E.begin_weather_stage_control(ctx, { limit = 3, stage_lo = (45 / H._jm_selkie_has_weather_mastery(ctx)), stage_hi = (150 / H._jm_selkie_has_weather_mastery(ctx)), weather_effect = "effect_controlling_weather_rains", message = "You spin some glamour into the skies.", glamour = { school = "CHANGELING_SEASONAL_MAGIC_SPRING", lo_base = 556.53, lo_spell = 146.77, lo_skill = 267.49, hi_base = 1256.5, hi_spell = 205.48, hi_skill = 687.4, mult = H._jm_selkie_has_weather_mastery(ctx) } })
         end
         return true
     else
@@ -238,8 +224,7 @@ return function(E, H)
         if (not (H.u(ctx) ~= nil and (H.safe_id('species', "ROBOT") ~= nil and services.creatures.has_species(H.u(ctx), H.safe_id('species', "ROBOT")).value == true))) and (not (H.u(ctx) ~= nil and (H.safe_id('species', "ROBOT_FLYING") ~= nil and services.creatures.has_species(H.u(ctx), H.safe_id('species', "ROBOT_FLYING")).value == true))) then
             H.set_var("actor", H.u(ctx), ctx, "changeling_gramarye_tracker", H.char_skill(H.npc(ctx), "gramarye"))
             H.set_var("actor", H.u(ctx), ctx, "changeling_summer_glamour_tracker", H.char_spell_count(H.npc(ctx), "CHANGELING_SEASONAL_MAGIC_SUMMER"))
-            H.set_var("actor", H.u(ctx), ctx, "spell_low_duration", ((80.64 + (H.char_spell_count(H.npc(ctx), "CHANGELING_SEASONAL_MAGIC_SUMMER") * 13.51)) + (H.char_skill(H.npc(ctx), "gramarye") * 45.08)))
-            H.set_var("actor", H.u(ctx), ctx, "spell_high_duration", ((140.85 + (H.char_spell_count(H.npc(ctx), "CHANGELING_SEASONAL_MAGIC_SUMMER") * 30.12)) + (H.char_skill(H.npc(ctx), "gramarye") * 99.81)))
+            E.set_changeling_glamour_duration(ctx, H.npc(ctx), "CHANGELING_SEASONAL_MAGIC_SUMMER", 80.64, 13.51, 45.08, 140.85, 30.12, 99.81)
             H.eoc_add_effect(H.u(ctx), "effect_changeling_summer_absorb_strength", services.random.native_float(H.var_num(H.u(ctx), "spell_low_duration"), H.var_num(H.u(ctx), "spell_high_duration")), nil, nil, nil)
             H.eoc_add_effect(H.npc(ctx), "effect_changeling_summer_absorb_strength_self", services.random.native_float(H.var_num(H.u(ctx), "spell_low_duration"), H.var_num(H.u(ctx), "spell_high_duration")), nil, nil, nil)
         else
@@ -280,15 +265,7 @@ return function(E, H)
         if H.var_num(H.u(ctx), "weather_change_limit") == 6 then
             services.messages.add(ctx:expand_text(services.translate("You have already enchanted the weather.  Now you must wait until it runs its course.")), "mixed")
         else
-            H.remove_effect(H.u(ctx), "effect_controlling_weather")
-            H.set_var("actor", H.u(ctx), ctx, "weather_change_limit", 6)
-            H.set_var("actor", H.u(ctx), ctx, "weather_stage_up_lower_bound", (60 / H._jm_selkie_has_weather_mastery(ctx)))
-            H.set_var("actor", H.u(ctx), ctx, "weather_stage_up_upper_bound", (180 / H._jm_selkie_has_weather_mastery(ctx)))
-            H.eoc_add_effect(H.u(ctx), "effect_controlling_weather_lightningstorm", 21600, nil, nil, nil)
-            H.set_var("actor", H.u(ctx), ctx, "spell_low_duration", (((428.1 + (H.char_spell_count(H.u(ctx), "CHANGELING_SEASONAL_MAGIC_SUMMER") * 112.9)) + (H.char_skill(H.u(ctx), "gramarye") * 205.76)) * H._jm_selkie_has_weather_mastery(ctx)))
-            H.set_var("actor", H.u(ctx), ctx, "spell_high_duration", (((897.5 + (H.char_spell_count(H.u(ctx), "CHANGELING_SEASONAL_MAGIC_SUMMER") * 249.16)) + (H.char_skill(H.u(ctx), "gramarye") * 491.07)) * H._jm_selkie_has_weather_mastery(ctx)))
-            H.eoc_add_effect(H.u(ctx), "effect_controlling_weather", services.random.native_float(H.var_num(H.u(ctx), "spell_low_duration"), H.var_num(H.u(ctx), "spell_high_duration")), nil, nil, nil)
-            H.schedule_eoc(H.rand_int(H.var_num(H.u(ctx), "weather_stage_up_lower_bound"), H.var_num(H.u(ctx), "weather_stage_up_upper_bound")), "eoc:EOC_WEATHER_CONTROL_INITIATE")
+            E.begin_weather_stage_control(ctx, { limit = 6, stage_lo = (60 / H._jm_selkie_has_weather_mastery(ctx)), stage_hi = (180 / H._jm_selkie_has_weather_mastery(ctx)), weather_effect = "effect_controlling_weather_lightningstorm", glamour = { school = "CHANGELING_SEASONAL_MAGIC_SUMMER", lo_base = 428.1, lo_spell = 112.9, lo_skill = 205.76, hi_base = 897.5, hi_spell = 249.16, hi_skill = 491.07, mult = H._jm_selkie_has_weather_mastery(ctx) } })
         end
         return true
     else
@@ -335,8 +312,7 @@ return function(E, H)
 
     EOC["EOC_CHANGELING_SUMMER_LIGHT_INITIATE"] = function(ctx)
     if not (H.has_effect(H.u(ctx), "effect_changeling_summer_light_spell")) then
-        H.set_var("actor", H.u(ctx), ctx, "spell_low_duration", (((256.97 + (H.char_spell_count(H.u(ctx), "CHANGELING_SEASONAL_MAGIC_SUMMER") * 67.91)) + (H.char_skill(H.u(ctx), "gramarye") * 162.5)) * ((H.global_var_num("global_what_is_the_season") == 4) and (0.6) or (1))))
-        H.set_var("actor", H.u(ctx), ctx, "spell_high_duration", (((615.27 + (H.char_spell_count(H.u(ctx), "CHANGELING_SEASONAL_MAGIC_SUMMER") * 165.31)) + (H.char_skill(H.u(ctx), "gramarye") * 486.15)) * ((H.global_var_num("global_what_is_the_season") == 4) and (0.4) or (1))))
+        E.set_changeling_glamour_duration(ctx, H.u(ctx), "CHANGELING_SEASONAL_MAGIC_SUMMER", 256.97, 67.91, 162.5, 615.27, 165.31, 486.15, ((H.global_var_num("global_what_is_the_season") == 4) and (0.6) or (1)), ((H.global_var_num("global_what_is_the_season") == 4) and (0.4) or (1)))
         H.eoc_add_effect(H.u(ctx), "effect_changeling_summer_light", services.random.native_float(H.var_num(H.u(ctx), "spell_low_duration"), H.var_num(H.u(ctx), "spell_high_duration")), nil, nil, nil)
         services.messages.add(ctx:expand_text(services.translate("A flickering red-orange wisp of light kindles near your shoulder.")), "neutral")
         return true
@@ -359,8 +335,7 @@ return function(E, H)
     end
 
     EOC["EOC_CHANGELING_SUMMER_POWERFUL_SUNLIGHT_INITIATE"] = function(ctx)
-    H.set_var("actor", H.u(ctx), ctx, "spell_low_duration", ((5.95 + (H.char_spell_count(H.u(ctx), "CHANGELING_SEASONAL_MAGIC_SUMMER") * 1.52)) + (H.char_skill(H.u(ctx), "gramarye") * 2.51)))
-    H.set_var("actor", H.u(ctx), ctx, "spell_high_duration", ((15.2 + (H.char_spell_count(H.u(ctx), "CHANGELING_SEASONAL_MAGIC_SUMMER") * 3.82)) + (H.char_skill(H.u(ctx), "gramarye") * 6.01)))
+    E.set_changeling_glamour_duration(ctx, H.u(ctx), "CHANGELING_SEASONAL_MAGIC_SUMMER", 5.95, 1.52, 2.51, 15.2, 3.82, 6.01)
     H.eoc_add_effect(H.u(ctx), "effect_changeling_summer_powerful_sunlight", services.random.native_float(H.var_num(H.u(ctx), "spell_low_duration"), H.var_num(H.u(ctx), "spell_high_duration")), nil, nil, nil)
     services.messages.add(ctx:expand_text(services.translate("You blaze with brilliant light.")), "good")
     H.eoc_cast_spell(H.u(ctx), "changeling_summer_powerful_sunlight_spell_aura_effects", false, nil)
@@ -368,8 +343,7 @@ return function(E, H)
     end
 
     EOC["EOC_CHANGELING_SUMMER_PROTECT_FROM_HOT_WEATHER"] = function(ctx)
-    H.set_var("context", nil, ctx, "spell_low_duration", ((766.28 + (H.char_spell_count(H.npc(ctx), "CHANGELING_SEASONAL_MAGIC_SUMMER") * 144.96)) + (H.char_skill(H.npc(ctx), "gramarye") * 295.21)))
-    H.set_var("context", nil, ctx, "spell_high_duration", ((1694.85 + (H.char_spell_count(H.npc(ctx), "CHANGELING_SEASONAL_MAGIC_SUMMER") * 455.08)) + (H.char_skill(H.npc(ctx), "gramarye") * 1168.05)))
+    E.set_changeling_glamour_duration(ctx, H.npc(ctx), "CHANGELING_SEASONAL_MAGIC_SUMMER", 766.28, 144.96, 295.21, 1694.85, 455.08, 1168.05, nil, nil, "context")
     H.set_var("actor", H.u(ctx), ctx, "summer_spell_count", H.char_spell_count(H.npc(ctx), "CHANGELING_SEASONAL_MAGIC_SUMMER"))
     H.set_var("actor", H.u(ctx), ctx, "gramarye_for_spells", H.char_skill(H.npc(ctx), "gramarye"))
     H.eoc_add_effect(H.u(ctx), "effect_changeling_summer_protect_from_hot_weather", services.random.native_float((ctx:get_number("spell_low_duration") or 0), (ctx:get_number("spell_high_duration") or 0)), nil, nil, nil)
@@ -458,8 +432,7 @@ return function(E, H)
     end
 
     EOC["EOC_CHANGELING_SUMMER_SUN_GLASSES_INITIATE"] = function(ctx)
-    H.set_var("actor", H.u(ctx), ctx, "spell_low_duration", ((580.52 + (H.char_spell_count(H.u(ctx), "CHANGELING_SEASONAL_MAGIC_SUMMER") * 109.82)) + (H.char_skill(H.u(ctx), "gramarye") * 223.65)))
-    H.set_var("actor", H.u(ctx), ctx, "spell_high_duration", ((1185.21 + (H.char_spell_count(H.u(ctx), "CHANGELING_SEASONAL_MAGIC_SUMMER") * 318.25)) + (H.char_skill(H.u(ctx), "gramarye") * 816.82)))
+    E.set_changeling_glamour_duration(ctx, H.u(ctx), "CHANGELING_SEASONAL_MAGIC_SUMMER", 580.52, 109.82, 223.65, 1185.21, 318.25, 816.82)
     H.eoc_add_effect(H.u(ctx), "effect_changeling_summer_sun_glasses", services.random.native_float(H.var_num(H.u(ctx), "spell_low_duration"), H.var_num(H.u(ctx), "spell_high_duration")), nil, nil, nil)
     H.eoc_spawn_item(H.u(ctx), "changeling_summer_sunglasses", 1, false, true, nil)
     services.messages.add(ctx:expand_text(services.translate("The intensity of nearby light grows muted.")), "neutral")
@@ -504,8 +477,7 @@ return function(E, H)
     end
 
     EOC["EOC_CHANGELING_WINTER_FREEZE_TARGET_IN_PLACE"] = function(ctx)
-    H.set_var("actor", H.u(ctx), ctx, "spell_low_duration", ((2.51 + (H.char_spell_count(H.npc(ctx), "CHANGELING_SEASONAL_MAGIC_WINTER") * 2.45)) + (H.char_skill(H.npc(ctx), "gramarye") * 3.5)))
-    H.set_var("actor", H.u(ctx), ctx, "spell_high_duration", ((6.52 + (H.char_spell_count(H.npc(ctx), "CHANGELING_SEASONAL_MAGIC_WINTER") * 5.55)) + (H.char_skill(H.npc(ctx), "gramarye") * 7.91)))
+    E.set_changeling_glamour_duration(ctx, H.npc(ctx), "CHANGELING_SEASONAL_MAGIC_WINTER", 2.51, 2.45, 3.5, 6.52, 5.55, 7.91)
     if (H.u(ctx) ~= nil) or (H.creature_volume(H.u(ctx)) >= (60 + (H.char_spell_count(H.npc(ctx), "CHANGELING_SEASONAL_MAGIC_WINTER") * 5000))) then
         if services.time_snapshot().season_id == string.lower("winter") then
             if services.time_snapshot().season_id == string.lower("summer") then
@@ -567,8 +539,7 @@ return function(E, H)
             end
         end
     end
-    H.set_var("actor", H.u(ctx), ctx, "spell_low_duration", (((18.12 + (H.char_spell_count(H.u(ctx), "CHANGELING_SEASONAL_MAGIC_WINTER") * 5.82)) + (H.char_skill(H.u(ctx), "gramarye") * 15.46)) * ((H.global_var_num("global_what_is_the_season") == 2) and (0.4) or (1))))
-    H.set_var("actor", H.u(ctx), ctx, "spell_high_duration", (((35.21 + (H.char_spell_count(H.u(ctx), "CHANGELING_SEASONAL_MAGIC_WINTER") * 13.46)) + (H.char_skill(H.u(ctx), "gramarye") * 36.46)) * ((H.global_var_num("global_what_is_the_season") == 2) and (0.4) or (1))))
+    E.set_changeling_glamour_duration(ctx, H.u(ctx), "CHANGELING_SEASONAL_MAGIC_WINTER", 18.12, 5.82, 15.46, 35.21, 13.46, 36.46, ((H.global_var_num("global_what_is_the_season") == 2) and (0.4) or (1)), ((H.global_var_num("global_what_is_the_season") == 2) and (0.4) or (1)))
     H.eoc_add_effect(H.u(ctx), "effect_changeling_winter_stop_bleeding", services.random.native_float(H.var_num(H.u(ctx), "spell_low_duration"), H.var_num(H.u(ctx), "spell_high_duration")), nil, nil, nil)
     return true
     end
@@ -805,10 +776,7 @@ return function(E, H)
         H.schedule_eoc(H.rand_int(((458.12 + (H.char_spell_count(H.u(ctx), "CHANGELING_SEASONAL_MAGIC_AUTUMN") * 79.52)) + (H.char_skill(H.u(ctx), "gramarye") * 153.71)) * ((H.global_var_num("global_what_is_the_season") == 1) and (0.6) or (1)), ((915.27 + (H.char_spell_count(H.u(ctx), "CHANGELING_SEASONAL_MAGIC_AUTUMN") * 216.85)) + (H.char_skill(H.u(ctx), "gramarye") * 398.52)) * ((H.global_var_num("global_what_is_the_season") == 1) and (0.4) or (1))), "eoc:EOC_CHANGELING_AUTUMN_CHANGE_WEATHER_DENSE_FOG_REMOVE")
         return true
     else
-        services.messages.add(ctx:expand_text(services.translate("You release your command over the fog and it begins to disperse.")), "neutral")
-        H.set_var("global", nil, ctx, "magic_weather_dense_fog", 0)
-        H.remove_effect(H.u(ctx), "effect_controlling_weather_fog")
-        H.schedule_eoc(H.rand_int(15, 45), "eoc:EOC_CALL_NEXT_WEATHER")
+        E.clear_dense_fog_weather(ctx, "You release your command over the fog and it begins to disperse.", true)
         return false
     end
     end
@@ -870,15 +838,13 @@ return function(E, H)
 
     EOC["EOC_CHANGELING_SPRING_HEALING_INCREASE_WHILE_OUTSIDE_INITIATE"] = function(ctx)
     if (H.char_snap(H.u(ctx)) or {}).avatar == true then
-        H.set_var("actor", H.u(ctx), ctx, "spell_low_duration", ((846.12 + (H.char_spell_count(H.u(ctx), "CHANGELING_SEASONAL_MAGIC_SPRING") * 129.52)) + (H.char_skill(H.u(ctx), "gramarye") * 185.42)))
-        H.set_var("actor", H.u(ctx), ctx, "spell_high_duration", ((1685.24 + (H.char_spell_count(H.u(ctx), "CHANGELING_SEASONAL_MAGIC_SPRING") * 348.15)) + (H.char_skill(H.u(ctx), "gramarye") * 498.51)))
+        E.set_changeling_glamour_duration(ctx, H.u(ctx), "CHANGELING_SEASONAL_MAGIC_SPRING", 846.12, 129.52, 185.42, 1685.24, 348.15, 498.51)
         eoc_changeling_spring_healing_increase_while_outside_apply_effect(H.sub_ctx(ctx))
         return true
     else
         H.set_var("actor", H.u(ctx), ctx, "spring_magic_spell_count", H.char_spell_count(H.npc(ctx), "CHANGELING_SEASONAL_MAGIC_SPRING"))
         H.set_var("actor", H.u(ctx), ctx, "spring_magic_deduction_level", H.char_skill(H.npc(ctx), "gramarye"))
-        H.set_var("actor", H.u(ctx), ctx, "spell_low_duration", ((846.12 + (H.char_spell_count(H.npc(ctx), "CHANGELING_SEASONAL_MAGIC_SPRING") * 129.52)) + (H.char_skill(H.npc(ctx), "gramarye") * 185.42)))
-        H.set_var("actor", H.u(ctx), ctx, "spell_high_duration", ((1685.24 + (H.char_spell_count(H.npc(ctx), "CHANGELING_SEASONAL_MAGIC_SPRING") * 348.15)) + (H.char_skill(H.npc(ctx), "gramarye") * 498.51)))
+        E.set_changeling_glamour_duration(ctx, H.npc(ctx), "CHANGELING_SEASONAL_MAGIC_SPRING", 846.12, 129.52, 185.42, 1685.24, 348.15, 498.51)
         eoc_changeling_spring_healing_increase_while_outside_apply_effect(H.sub_ctx(ctx))
         return false
     end
@@ -903,8 +869,7 @@ return function(E, H)
     end
 
     EOC["EOC_CHANGELING_SUMMER_COMBAT_PROWESS_POWERFUL_BUFF_INITIATE"] = function(ctx)
-    H.set_var("context", nil, ctx, "spell_low_duration", ((38.45 + (H.char_spell_count(H.u(ctx), "CHANGELING_SEASONAL_MAGIC_SUMMER") * 6.05)) + (H.char_skill(H.u(ctx), "gramarye") * 12.85)))
-    H.set_var("context", nil, ctx, "spell_high_duration", ((153.15 + (H.char_spell_count(H.u(ctx), "CHANGELING_SEASONAL_MAGIC_SUMMER") * 14.05)) + (H.char_skill(H.u(ctx), "gramarye") * 23.54)))
+    E.set_changeling_glamour_duration(ctx, H.u(ctx), "CHANGELING_SEASONAL_MAGIC_SUMMER", 38.45, 6.05, 12.85, 153.15, 14.05, 23.54, nil, nil, "context")
     H.set_var("context", nil, ctx, "buff_duration", services.random.native_float((ctx:get_number("spell_low_duration") or 0), (ctx:get_number("spell_high_duration") or 0)))
     H.eoc_add_effect(H.u(ctx), "effect_changeling_summer_combat_prowess_powerful_buff", (ctx:get_number("buff_duration") or 0), nil, nil, nil)
     H.eoc_add_effect(H.u(ctx), "effect_changeling_summer_combat_prowess_powerful_buff", (ctx:get_number("buff_duration") or 0), nil, nil, nil)
@@ -976,8 +941,7 @@ return function(E, H)
     EOC["EOC_CHANGELING_WINTER_NEUTRALIZE_MORALE"] = function(ctx)
     eoc_full_morale_neutralization(H.sub_ctx(ctx))
     if not (services.time_snapshot().season_id == string.lower("summer")) then
-        H.set_var("actor", H.u(ctx), ctx, "spell_low_duration", ((29.12 + (H.char_spell_count(H.u(ctx), "CHANGELING_SEASONAL_MAGIC_WINTER") * 15.82)) + (H.char_skill(H.u(ctx), "gramarye") * 31.84)))
-        H.set_var("actor", H.u(ctx), ctx, "spell_high_duration", ((69.52 + (H.char_spell_count(H.u(ctx), "CHANGELING_SEASONAL_MAGIC_WINTER") * 41.85)) + (H.char_skill(H.u(ctx), "gramarye") * 90.52)))
+        E.set_changeling_glamour_duration(ctx, H.u(ctx), "CHANGELING_SEASONAL_MAGIC_WINTER", 29.12, 15.82, 31.84, 69.52, 41.85, 90.52)
         H.eoc_add_effect(H.u(ctx), "effect_changeling_winter_neutralize_morale", services.random.native_float(H.var_num(H.u(ctx), "spell_low_duration"), H.var_num(H.u(ctx), "spell_high_duration")), nil, nil, nil)
         H.schedule_eoc(60, "eoc:EOC_CHANGELING_WINTER_NEUTRALIZE_MORALE_CONTINUANCE")
     end

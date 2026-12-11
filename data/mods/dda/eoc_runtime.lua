@@ -41,6 +41,19 @@ H._jm_addiction_rational = function(ctx, arg0, arg1, arg2)
     return ((arg0 / math.max(1, (arg0 - (arg1 * arg2)))) - 1)
 end
 
+-- Sets likes/respects/trusts of a faction with one EOC assignment operator.
+E.adjust_faction_standing = function(faction_id, val, op)
+    H.adjust_faction_rep(faction_id, "likes", val, op)
+    H.adjust_faction_rep(faction_id, "respects", val, op)
+    H.adjust_faction_rep(faction_id, "trusts", val, op)
+end
+
+-- Hands one item over and increments the matching global tally variable.
+E.turn_in_item = function(ctx, item_id, tally_var)
+    H.consume_item(H.u(ctx), item_id, 1, 0)
+    H.set_var("global", nil, ctx, tally_var, (H.global_var_num(tally_var)) + 1)
+end
+
 require("eoc_bionics_mutations")(E, H)
 require("eoc_character_needs")(E, H)
 require("eoc_exodii_robofac")(E, H)

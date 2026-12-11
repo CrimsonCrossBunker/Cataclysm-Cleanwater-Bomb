@@ -33,47 +33,29 @@ return function(E, H)
     EOC["DEFENSE_MODE_WAVE_CONTROL_ACTUAL"] = eoc_defense_mode_wave_control_actual
 
     EOC["EOC_BANDIT_ASSASSIN_1_ACTUAL_FAR"] = function(ctx)
-    H.spawn_npc(H.u(ctx), "hells_raiders_assassin", { min_radius = 25, max_radius = 40, outdoor_only = false }, "A rough-looking person steps out of hiding and begins rapidly approaching you.")
-    H.set_var("actor", H.u(ctx), ctx, "bandit_assassins_sent", (H.var_num(H.u(ctx), "bandit_assassins_sent")) + (1))
-    return true
+        return E.spawn_bandit_assassins(ctx, 1, 25, 40)
     end
 
     eoc_bandit_assassin_1_actual_near = function(ctx)
-    H.spawn_npc(H.u(ctx), "hells_raiders_assassin", { min_radius = 15, max_radius = 25, outdoor_only = false }, "A rough-looking person steps out of hiding and begins rapidly approaching you.")
-    H.set_var("actor", H.u(ctx), ctx, "bandit_assassins_sent", (H.var_num(H.u(ctx), "bandit_assassins_sent")) + (1))
-    return true
+        return E.spawn_bandit_assassins(ctx, 1, 15, 25)
     end
     EOC["EOC_BANDIT_ASSASSIN_1_ACTUAL_NEAR"] = eoc_bandit_assassin_1_actual_near
 
     EOC["EOC_BANDIT_ASSASSIN_2_ACTUAL_FAR"] = function(ctx)
-    H.spawn_npc(H.u(ctx), "hells_raiders_assassin", { min_radius = 25, max_radius = 40, outdoor_only = false }, "A rough-looking person steps out of hiding and begins rapidly approaching you.")
-    H.spawn_npc(H.u(ctx), "hells_raiders_assassin", { min_radius = 25, max_radius = 40, outdoor_only = false }, "A rough-looking person steps out of hiding and begins rapidly approaching you.")
-    H.set_var("actor", H.u(ctx), ctx, "bandit_assassins_sent", (H.var_num(H.u(ctx), "bandit_assassins_sent")) + (1))
-    return true
+        return E.spawn_bandit_assassins(ctx, 2, 25, 40)
     end
 
     eoc_bandit_assassin_2_actual_near = function(ctx)
-    H.spawn_npc(H.u(ctx), "hells_raiders_assassin", { min_radius = 15, max_radius = 25, outdoor_only = false }, "A rough-looking person steps out of hiding and begins rapidly approaching you.")
-    H.spawn_npc(H.u(ctx), "hells_raiders_assassin", { min_radius = 15, max_radius = 25, outdoor_only = false }, "A rough-looking person steps out of hiding and begins rapidly approaching you.")
-    H.set_var("actor", H.u(ctx), ctx, "bandit_assassins_sent", (H.var_num(H.u(ctx), "bandit_assassins_sent")) + (1))
-    return true
+        return E.spawn_bandit_assassins(ctx, 2, 15, 25)
     end
     EOC["EOC_BANDIT_ASSASSIN_2_ACTUAL_NEAR"] = eoc_bandit_assassin_2_actual_near
 
     EOC["EOC_BANDIT_ASSASSIN_3_ACTUAL_FAR"] = function(ctx)
-    H.spawn_npc(H.u(ctx), "hells_raiders_assassin", { min_radius = 25, max_radius = 40, outdoor_only = false }, "A rough-looking person steps out of hiding and begins rapidly approaching you.")
-    H.spawn_npc(H.u(ctx), "hells_raiders_assassin", { min_radius = 25, max_radius = 40, outdoor_only = false }, "A rough-looking person steps out of hiding and begins rapidly approaching you.")
-    H.spawn_npc(H.u(ctx), "hells_raiders_assassin", { min_radius = 25, max_radius = 40, outdoor_only = false }, "A rough-looking person steps out of hiding and begins rapidly approaching you.")
-    H.set_var("actor", H.u(ctx), ctx, "bandit_assassins_sent", (H.var_num(H.u(ctx), "bandit_assassins_sent")) + (1))
-    return true
+        return E.spawn_bandit_assassins(ctx, 3, 25, 40)
     end
 
     eoc_bandit_assassin_3_actual_near = function(ctx)
-    H.spawn_npc(H.u(ctx), "hells_raiders_assassin", { min_radius = 15, max_radius = 25, outdoor_only = false }, "A rough-looking person steps out of hiding and begins rapidly approaching you.")
-    H.spawn_npc(H.u(ctx), "hells_raiders_assassin", { min_radius = 15, max_radius = 25, outdoor_only = false }, "A rough-looking person steps out of hiding and begins rapidly approaching you.")
-    H.spawn_npc(H.u(ctx), "hells_raiders_assassin", { min_radius = 15, max_radius = 25, outdoor_only = false }, "A rough-looking person steps out of hiding and begins rapidly approaching you.")
-    H.set_var("actor", H.u(ctx), ctx, "bandit_assassins_sent", (H.var_num(H.u(ctx), "bandit_assassins_sent")) + (1))
-    return true
+        return E.spawn_bandit_assassins(ctx, 3, 15, 25)
     end
     EOC["EOC_BANDIT_ASSASSIN_3_ACTUAL_NEAR"] = eoc_bandit_assassin_3_actual_near
 

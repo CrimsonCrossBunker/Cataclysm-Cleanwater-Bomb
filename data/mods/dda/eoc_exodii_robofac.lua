@@ -161,9 +161,7 @@ return function(E, H)
     EOC["EOC_EXODII_FM_UPDATE_PLACE_AUTODOC"] = eoc_exodii_fm_update_place_autodoc
 
     EOC["EOC_EXODII_HATES_YOU"] = function(ctx)
-    H.adjust_faction_rep("exodii", "likes", (-100), "=")
-    H.adjust_faction_rep("exodii", "respects", (-100), "=")
-    H.adjust_faction_rep("exodii", "trusts", (-100), "=")
+    E.adjust_faction_standing("exodii", (-100), "=")
     H.grant_mutation(H.u(ctx), "EXODII_WRATH")
     return true
     end
@@ -265,9 +263,7 @@ return function(E, H)
     end
 
     EOC["EOC_ROBOFAC_CHOP_SHOP_HATES_YOU"] = function(ctx)
-    H.adjust_faction_rep("robofac_auxiliaries_chop_shop", "likes", (-100), "=")
-    H.adjust_faction_rep("robofac_auxiliaries_chop_shop", "respects", (-100), "=")
-    H.adjust_faction_rep("robofac_auxiliaries_chop_shop", "trusts", (-100), "=")
+    E.adjust_faction_standing("robofac_auxiliaries_chop_shop", (-100), "=")
     return true
     end
 
@@ -275,19 +271,11 @@ return function(E, H)
     if ((services.time.calendar().now.turns_since_cataclysm / 86400) >= 87) or (H.global_var_num("ancilla_bionic_garage_placed") == 1) then
         H.run_mapgen_update(H.creature_pos(H.u(ctx)), { "remove_robofac_intercom" }, "robofachq_surface_entrance")
         H.set_var("global", nil, ctx, "hub01_intercom_locked", 1)
-        H.adjust_faction_rep("robofac", "likes", (-100), "=")
-        H.adjust_faction_rep("robofac", "respects", (-100), "=")
-        H.adjust_faction_rep("robofac", "trusts", (-100), "=")
-        H.adjust_faction_rep("robofac_auxiliaries_chop_shop", "likes", (-100), "=")
-        H.adjust_faction_rep("robofac_auxiliaries_chop_shop", "respects", (-100), "=")
-        H.adjust_faction_rep("robofac_auxiliaries_chop_shop", "trusts", (-100), "=")
-        H.adjust_faction_rep("robofac_auxiliaries", "likes", (-100), "=")
-        H.adjust_faction_rep("robofac_auxiliaries", "respects", (-100), "=")
-        H.adjust_faction_rep("robofac_auxiliaries", "trusts", (-100), "=")
+        E.adjust_faction_standing("robofac", (-100), "=")
+        E.adjust_faction_standing("robofac_auxiliaries_chop_shop", (-100), "=")
+        E.adjust_faction_standing("robofac_auxiliaries", (-100), "=")
     else
-        H.adjust_faction_rep("robofac_auxiliaries_chop_shop", "likes", (-100), "=")
-        H.adjust_faction_rep("robofac_auxiliaries_chop_shop", "respects", (-100), "=")
-        H.adjust_faction_rep("robofac_auxiliaries_chop_shop", "trusts", (-100), "=")
+        E.adjust_faction_standing("robofac_auxiliaries_chop_shop", (-100), "=")
     end
     return true
     end
@@ -337,15 +325,9 @@ return function(E, H)
         if (not (H.var_num(H.u(ctx), "hub01_completed_missions") >= 1)) and (H.char_has_trait(H.u(ctx), "EXODII_CYBERFRAME_GENERIC") == 1) then
             H.run_mapgen_update(H.creature_pos(H.u(ctx)), { "remove_robofac_intercom" }, "robofachq_surface_entrance")
             H.set_var("global", nil, ctx, "hub01_intercom_locked", 1)
-            H.adjust_faction_rep("robofac", "likes", (-100), "=")
-            H.adjust_faction_rep("robofac", "respects", (-100), "=")
-            H.adjust_faction_rep("robofac", "trusts", (-100), "=")
-            H.adjust_faction_rep("robofac_auxiliaries_chop_shop", "likes", (-100), "=")
-            H.adjust_faction_rep("robofac_auxiliaries_chop_shop", "respects", (-100), "=")
-            H.adjust_faction_rep("robofac_auxiliaries_chop_shop", "trusts", (-100), "=")
-            H.adjust_faction_rep("robofac_auxiliaries", "likes", (-100), "=")
-            H.adjust_faction_rep("robofac_auxiliaries", "respects", (-100), "=")
-            H.adjust_faction_rep("robofac_auxiliaries", "trusts", (-100), "=")
+            E.adjust_faction_standing("robofac", (-100), "=")
+            E.adjust_faction_standing("robofac_auxiliaries_chop_shop", (-100), "=")
+            E.adjust_faction_standing("robofac_auxiliaries", (-100), "=")
         end
         return true
     end
@@ -628,9 +610,7 @@ return function(E, H)
 
     EOC["EOC_ROBOFAC_CHOP_SHOP_REPORTED_YOU_TO_HUB"] = function(ctx)
     if not (H.global_var_num("robofac_chop_shop_scientist_1_is_dead") == 1) then
-        H.adjust_faction_rep("robofac", "likes", (-100), "=")
-        H.adjust_faction_rep("robofac", "respects", (-100), "=")
-        H.adjust_faction_rep("robofac", "trusts", (-100), "=")
+        E.adjust_faction_standing("robofac", (-100), "=")
         eoc_robofac_lock_intercom(H.sub_ctx(ctx))
         return true
     end
@@ -643,12 +623,8 @@ return function(E, H)
 
     EOC["EOC_ROBOFAC_CHOP_SHOP_SCIENTIST_1_REPORTED_YOU_TO_HUB"] = function(ctx)
     if (not (H.global_var_num("robofac_chop_shop_scientist_1_is_dead") == 1)) and (not (H.global_var_num("robofac_chop_shop_scientist_1_kill_orders") == 1)) then
-        H.adjust_faction_rep("robofac_auxiliaries_chop_shop", "likes", (-100), "=")
-        H.adjust_faction_rep("robofac_auxiliaries_chop_shop", "respects", (-100), "=")
-        H.adjust_faction_rep("robofac_auxiliaries_chop_shop", "trusts", (-100), "=")
-        H.adjust_faction_rep("robofac", "likes", (-100), "=")
-        H.adjust_faction_rep("robofac", "respects", (-100), "=")
-        H.adjust_faction_rep("robofac", "trusts", (-100), "=")
+        E.adjust_faction_standing("robofac_auxiliaries_chop_shop", (-100), "=")
+        E.adjust_faction_standing("robofac", (-100), "=")
         eoc_robofac_lock_intercom(H.sub_ctx(ctx))
         return true
     end

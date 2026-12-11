@@ -103,8 +103,7 @@ ccb.runtime.handler("dlg_act_boann_1_bring_boann_jabberwock_heart_completed", fu
 end)
 
 ccb.runtime.handler("dlg_act_boann_1_boann_quests_completed_7", function(ctx)
-    H.receive_item(H.u(ctx), "horse_tack", 1, nil)
-    H.set_var("global", nil, ctx, "Boann_Quests_Completed", (H.global_var_num("Boann_Quests_Completed")) + 1)
+    E.complete_boann_quest_reward(ctx, "horse_tack")
 end)
 
 ccb.runtime.handler("dlg_act_boann_1_boann_quests_completed", function(ctx)
@@ -112,23 +111,19 @@ ccb.runtime.handler("dlg_act_boann_1_boann_quests_completed", function(ctx)
 end)
 
 ccb.runtime.handler("dlg_act_boann_1_boann_quests_completed_8", function(ctx)
-    H.receive_item(H.u(ctx), "spellbook_hedge_clairvoyance_cone", 1, nil)
-    H.set_var("global", nil, ctx, "Boann_Quests_Completed", (H.global_var_num("Boann_Quests_Completed")) + 1)
+    E.complete_boann_quest_reward(ctx, "spellbook_hedge_clairvoyance_cone")
 end)
 
 ccb.runtime.handler("dlg_act_boann_1_boann_quests_completed_2", function(ctx)
-    H.receive_item(H.u(ctx), "mana_recharge_sphere", 1, nil)
-    H.set_var("global", nil, ctx, "Boann_Quests_Completed", (H.global_var_num("Boann_Quests_Completed")) + 1)
+    E.complete_boann_quest_reward(ctx, "mana_recharge_sphere")
 end)
 
 ccb.runtime.handler("dlg_act_boann_1_boann_quests_completed_9", function(ctx)
-    H.receive_item(H.u(ctx), "boann_insignia", 1, nil)
-    H.set_var("global", nil, ctx, "Boann_Quests_Completed", (H.global_var_num("Boann_Quests_Completed")) + 1)
+    E.complete_boann_quest_reward(ctx, "boann_insignia")
 end)
 
 ccb.runtime.handler("dlg_act_boann_1_boann_quests_completed_5", function(ctx)
-    H.receive_item(H.u(ctx), "winter_lord_estoc", 1, nil)
-    H.set_var("global", nil, ctx, "Boann_Quests_Completed", (H.global_var_num("Boann_Quests_Completed")) + 1)
+    E.complete_boann_quest_reward(ctx, "winter_lord_estoc")
 end)
 
 ccb.runtime.handler("dlg_act_boann_1_boann_quests_completed_3", function(ctx)
@@ -143,13 +138,11 @@ ccb.runtime.handler("dlg_act_boann_1_boann_quests_completed_3", function(ctx)
 end)
 
 ccb.runtime.handler("dlg_act_boann_1_boann_quests_completed_4", function(ctx)
-    H.receive_item(H.u(ctx), "väinämöinens_kantele", 1, nil)
-    H.set_var("global", nil, ctx, "Boann_Quests_Completed", (H.global_var_num("Boann_Quests_Completed")) + 1)
+    E.complete_boann_quest_reward(ctx, "väinämöinens_kantele")
 end)
 
 ccb.runtime.handler("dlg_act_boann_1_boann_quests_completed_6", function(ctx)
-    H.receive_item(H.u(ctx), "dream_attuning_necklace", 1, nil)
-    H.set_var("global", nil, ctx, "Boann_Quests_Completed", (H.global_var_num("Boann_Quests_Completed")) + 1)
+    E.complete_boann_quest_reward(ctx, "dream_attuning_necklace")
 end)
 
 ccb.runtime.handler("dlg_act_shared_boann_quests_accepted", function(ctx)

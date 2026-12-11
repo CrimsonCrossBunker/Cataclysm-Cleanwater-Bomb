@@ -262,11 +262,11 @@ return function(E, H)
     end
 
     COND["EOC_AFS_PSIONICS_ADVERSE_EVENT_HEADACHE"] = function(ctx)
-        return (services.random.native_probability((((H.var_num(H.u(ctx), "esper_repeated_channeling_value") * 8) + (H.var_num(H.u(ctx), "latest_channeled_power_difficulty") * 3)) + (H.char_vitamin(H.u(ctx), "vitamin_afs_maintained_powers") * 20)), (1000))) == true
+        return E.esper_adverse_event_roll(ctx) == true
     end
 
     EOC["EOC_AFS_PSIONICS_ADVERSE_EVENT_HEADACHE"] = function(ctx)
-    if services.random.native_probability((((H.var_num(H.u(ctx), "esper_repeated_channeling_value") * 8) + (H.var_num(H.u(ctx), "latest_channeled_power_difficulty") * 3)) + (H.char_vitamin(H.u(ctx), "vitamin_afs_maintained_powers") * 20)), (1000)) then
+    if E.esper_adverse_event_roll(ctx) then
         services.messages.add(ctx:expand_text(services.translate("As you unleash your powers, your head begins to throb.")), "bad")
         H.eoc_add_effect(H.u(ctx), "effect_afs_esper_headache", services.random.native_float(900, 3600), nil, nil, nil)
         return true
@@ -275,11 +275,11 @@ return function(E, H)
     end
 
     COND["EOC_AFS_PSIONICS_ADVERSE_EVENT_HEALTH_PENALTY"] = function(ctx)
-        return (services.random.native_probability((((H.var_num(H.u(ctx), "esper_repeated_channeling_value") * 8) + (H.var_num(H.u(ctx), "latest_channeled_power_difficulty") * 3)) + (H.char_vitamin(H.u(ctx), "vitamin_afs_maintained_powers") * 20)), (1000))) == true
+        return E.esper_adverse_event_roll(ctx) == true
     end
 
     EOC["EOC_AFS_PSIONICS_ADVERSE_EVENT_HEALTH_PENALTY"] = function(ctx)
-    if services.random.native_probability((((H.var_num(H.u(ctx), "esper_repeated_channeling_value") * 8) + (H.var_num(H.u(ctx), "latest_channeled_power_difficulty") * 3)) + (H.char_vitamin(H.u(ctx), "vitamin_afs_maintained_powers") * 20)), (1000)) then
+    if E.esper_adverse_event_roll(ctx) then
         services.messages.add(ctx:expand_text(services.translate("As you unleash your powers, you feel enervated.")), "bad")
         H.set_char_health(H.u(ctx), (10 + services.random.native_int(0, H.round_half_away(25))), "-=")
         return true
@@ -288,11 +288,11 @@ return function(E, H)
     end
 
     COND["EOC_AFS_PSIONICS_ADVERSE_EVENT_NOSEBLEED"] = function(ctx)
-        return (services.random.native_probability((((H.var_num(H.u(ctx), "esper_repeated_channeling_value") * 8) + (H.var_num(H.u(ctx), "latest_channeled_power_difficulty") * 3)) + (H.char_vitamin(H.u(ctx), "vitamin_afs_maintained_powers") * 20)), (1000))) == true
+        return E.esper_adverse_event_roll(ctx) == true
     end
 
     EOC["EOC_AFS_PSIONICS_ADVERSE_EVENT_NOSEBLEED"] = function(ctx)
-    if services.random.native_probability((((H.var_num(H.u(ctx), "esper_repeated_channeling_value") * 8) + (H.var_num(H.u(ctx), "latest_channeled_power_difficulty") * 3)) + (H.char_vitamin(H.u(ctx), "vitamin_afs_maintained_powers") * 20)), (1000)) then
+    if E.esper_adverse_event_roll(ctx) then
         services.messages.add(ctx:expand_text(services.translate("As you unleash your powers, blood drips from your nose.")), "bad")
         H.eoc_add_effect(H.u(ctx), "bleed", 300, "head", 1, nil)
         H.set_char_hp(H.u(ctx), "head", 1, "-=")
@@ -1408,8 +1408,7 @@ return function(E, H)
 
     EOC["EOC_AFS_ELECTROKIN_HACKING_INTERFACE_MAINTENANCE"] = function(ctx)
     if H.has_effect(H.u(ctx), "effect_afs_electrokin_hacking_interface") then
-        H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", H.char_spell_difficulty(H.u(ctx), "afs_electrokinetic_hacking_interface", false))
-        H.adjust_spell_exp(H.u(ctx), "afs_electrokinetic_hacking_interface", H._jm_psionic_power_experience_formula_maintenance(ctx), "+=")
+        E.begin_esper_maintenance(ctx, "afs_electrokinetic_hacking_interface")
         eoc_afs_power_maintenance_concentration_check(H.sub_ctx(ctx))
         H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "afs_electrokinetic_hacking_interface") * 45) + 600) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)), ((H.char_spell_level(H.u(ctx), "afs_electrokinetic_hacking_interface") * 90) + 1800) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0))), "eoc:EOC_AFS_ELECTROKIN_HACKING_INTERFACE_MAINTENANCE")
         return true
@@ -1424,8 +1423,7 @@ return function(E, H)
 
     EOC["EOC_AFS_ELECTROKIN_PERSONAL_BATTERY_MAINTENANCE"] = function(ctx)
     if H.has_effect(H.u(ctx), "effect_afs_electrokin_personal_battery") then
-        H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", H.char_spell_difficulty(H.u(ctx), "afs_electrokinetic_personal_battery", false))
-        H.adjust_spell_exp(H.u(ctx), "afs_electrokinetic_personal_battery", H._jm_psionic_power_experience_formula_maintenance(ctx), "+=")
+        E.begin_esper_maintenance(ctx, "afs_electrokinetic_personal_battery")
         eoc_afs_power_maintenance_concentration_check(H.sub_ctx(ctx))
         H.schedule_eoc(H.rand_int(math.min((((H.char_spell_level(H.u(ctx), "afs_electrokinetic_personal_battery") * 45) + 600) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0))), 14400), math.min((((H.char_spell_level(H.u(ctx), "afs_electrokinetic_personal_battery") * 90) + 1800) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0))), 14400)), "eoc:EOC_AFS_ELECTROKIN_PERSONAL_BATTERY_MAINTENANCE")
         return true
@@ -1440,8 +1438,7 @@ return function(E, H)
 
     EOC["EOC_AFS_ELECTROKIN_SEE_ELECTRICITY_MAINTENANCE"] = function(ctx)
     if H.has_effect(H.u(ctx), "effect_afs_electrokin_see_electricity") then
-        H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", H.char_spell_difficulty(H.u(ctx), "afs_electrokinetic_see_electric", false))
-        H.adjust_spell_exp(H.u(ctx), "afs_electrokinetic_see_electric", H._jm_psionic_power_experience_formula_maintenance(ctx), "+=")
+        E.begin_esper_maintenance(ctx, "afs_electrokinetic_see_electric")
         eoc_afs_power_maintenance_concentration_check(H.sub_ctx(ctx))
         H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "afs_electrokinetic_see_electric") * 150) + 900) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)), ((H.char_spell_level(H.u(ctx), "afs_electrokinetic_see_electric") * 300) + 1800) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0))), "eoc:EOC_AFS_ELECTROKIN_SEE_ELECTRICITY_MAINTENANCE")
         return true
@@ -1536,8 +1533,7 @@ return function(E, H)
 
     EOC["EOC_AFS_TELEKIN_MOMENTUM_MAINTENANCE"] = function(ctx)
     if H.has_effect(H.u(ctx), "effect_afs_telekinetic_momentum") then
-        H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", H.char_spell_difficulty(H.u(ctx), "afs_telekinetic_momentum", false))
-        H.adjust_spell_exp(H.u(ctx), "afs_telekinetic_momentum", H._jm_psionic_power_experience_formula_maintenance(ctx), "+=")
+        E.begin_esper_maintenance(ctx, "afs_telekinetic_momentum")
         eoc_afs_power_maintenance_concentration_check(H.sub_ctx(ctx))
         H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "afs_telekinetic_momentum") * 10) + 90) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)), ((H.char_spell_level(H.u(ctx), "afs_telekinetic_momentum") * 20) + 600) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0))), "eoc:EOC_AFS_TELEKIN_MOMENTUM_MAINTENANCE")
         return true
@@ -1552,8 +1548,7 @@ return function(E, H)
 
     EOC["EOC_AFS_TELEPATH_SENSE_MINDS_MAINTENANCE"] = function(ctx)
     if H.has_effect(H.u(ctx), "effect_afs_telepath_sense_minds") then
-        H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", H.char_spell_difficulty(H.u(ctx), "afs_telepathic_mind_sense", false))
-        H.adjust_spell_exp(H.u(ctx), "afs_telepathic_mind_sense", H._jm_psionic_power_experience_formula_maintenance(ctx), "+=")
+        E.begin_esper_maintenance(ctx, "afs_telepathic_mind_sense")
         eoc_afs_power_maintenance_concentration_check(H.sub_ctx(ctx))
         H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "afs_telepathic_mind_sense") * 26) + 90) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)), ((H.char_spell_level(H.u(ctx), "afs_telepathic_mind_sense") * 131) + 600) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0))), "eoc:EOC_AFS_TELEPATH_SENSE_MINDS_MAINTENANCE")
         return true
@@ -1568,8 +1563,7 @@ return function(E, H)
 
     EOC["EOC_AFS_TELEPATH_SHIELD_MAINTENANCE"] = function(ctx)
     if H.has_effect(H.u(ctx), "effect_afs_telepathic_psi_armor") then
-        H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", H.char_spell_difficulty(H.u(ctx), "afs_telepathic_shield", false))
-        H.adjust_spell_exp(H.u(ctx), "afs_telepathic_shield", H._jm_psionic_power_experience_formula_maintenance(ctx), "+=")
+        E.begin_esper_maintenance(ctx, "afs_telepathic_shield")
         eoc_afs_power_maintenance_concentration_check(H.sub_ctx(ctx))
         H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "afs_telepathic_shield") * 15) + 180) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)), ((H.char_spell_level(H.u(ctx), "afs_telepathic_shield") * 36) + 720) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0))), "eoc:EOC_AFS_TELEPATH_SHIELD_MAINTENANCE")
         return true
@@ -1584,8 +1578,7 @@ return function(E, H)
 
     EOC["EOC_AFS_TELEPATH_SUGGESTION_MAINTENANCE"] = function(ctx)
     if H.has_effect(H.u(ctx), "effect_afs_telepathic_suggestion") then
-        H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", H.char_spell_difficulty(H.u(ctx), "afs_telepathic_suggestion", false))
-        H.adjust_spell_exp(H.u(ctx), "afs_telepathic_suggestion", H._jm_psionic_power_experience_formula_maintenance(ctx), "+=")
+        E.begin_esper_maintenance(ctx, "afs_telepathic_suggestion")
         eoc_afs_power_maintenance_concentration_check(H.sub_ctx(ctx))
         H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "afs_telepathic_suggestion") * 381) + 981) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0)), ((H.char_spell_level(H.u(ctx), "afs_telepathic_suggestion") * 899) + 2520) * H._jm_scaling_factor(ctx, (((H.char_snap(H.u(ctx)) or {}).stats or {}).intelligence or 0))), "eoc:EOC_AFS_TELEPATH_SUGGESTION_MAINTENANCE")
         return true

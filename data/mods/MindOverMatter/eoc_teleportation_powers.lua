@@ -94,15 +94,7 @@ return function(E, H)
     end
 
     eoc_powers_in_nether_check_teleportation_2 = function(ctx)
-    if H.wielded_has_flag(H.u(ctx), "MATRIX_CRYSTAL_TELEPORTATION") then
-        H.run_eoc("EOC_POWERS_IN_NETHER_HOLDING_MATRIX_CRYSTAL_WARNING", ctx, nil, nil, nil)
-        H.run_eoc("EOC_POWERS_IN_NETHER_LOCATION_CHECKER", ctx, nil, nil, nil)
-        return true
-    else
-        H.run_eoc("EOC_POWERS_IN_NETHER_NOT_HOLDING_MATRIX_CRYSTAL_WARNING", ctx, nil, nil, nil)
-        H.run_eoc("EOC_POWERS_IN_NETHER_LOCATION_CHECKER", ctx, nil, nil, nil)
-        return false
-    end
+        return E.check_nether_matrix_crystal(ctx, "MATRIX_CRYSTAL_TELEPORTATION")
     end
     EOC["EOC_POWERS_IN_NETHER_CHECK_TELEPORTATION_2"] = eoc_powers_in_nether_check_teleportation_2
 
@@ -186,17 +178,7 @@ return function(E, H)
     end
 
     EOC["EOC_TELEPORT_EPHEMERAL_WALK_DRAIN"] = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_teleport_ephemeral_walk") then
-        H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 6)
-        H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
-        H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        H.adjust_spell_exp(H.u(ctx), "teleport_ephemeral_walk", H._jm_psionic_power_experience_formula(ctx), "+=")
-        H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "teleport_ephemeral_walk") * 10) + 30) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "teleport_ephemeral_walk") * 30) + 300) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_TELEPORT_EPHEMERAL_WALK_DRAIN")
-        return true
-    else
-        return false
-    end
+        return E.maintain_channeled_power(ctx, { effect = "effect_teleport_ephemeral_walk", spell = "teleport_ephemeral_walk", difficulty = 6, low_mult = 10, low_base = 30, high_mult = 30, high_base = 300, drain_eoc = "eoc:EOC_TELEPORT_EPHEMERAL_WALK_DRAIN" })
     end
 
     EOC["EOC_TELEPORT_EXTERNAL_TELEPORT"] = function(ctx)
@@ -235,17 +217,7 @@ return function(E, H)
     end
 
     EOC["EOC_TELEPORT_LOCI_ESTABLISHMENT_DRAIN"] = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_teleport_loci_establishment") then
-        H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 6)
-        H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
-        H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        H.adjust_spell_exp(H.u(ctx), "teleport_loci_establishment", H._jm_psionic_power_experience_formula(ctx), "+=")
-        H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "teleport_loci_establishment") * 2) + 20) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "teleport_loci_establishment") * 4) + 200) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_TELEPORT_LOCI_ESTABLISHMENT_DRAIN")
-        return true
-    else
-        return false
-    end
+        return E.maintain_channeled_power(ctx, { effect = "effect_teleport_loci_establishment", spell = "teleport_loci_establishment", difficulty = 6, low_mult = 2, low_base = 20, high_mult = 4, high_base = 200, drain_eoc = "eoc:EOC_TELEPORT_LOCI_ESTABLISHMENT_DRAIN" })
     end
 
     COND["EOC_TELEPORT_MATRIX_BOOST"] = function(ctx)
@@ -265,17 +237,7 @@ return function(E, H)
     end
 
     EOC["EOC_TELEPORT_REACTIVE_DISPLACEMENT_DRAIN"] = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_teleport_reactive_displacement") then
-        H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 5)
-        H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
-        H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        H.adjust_spell_exp(H.u(ctx), "teleport_reactive_displacement", H._jm_psionic_power_experience_formula(ctx), "+=")
-        H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "teleport_reactive_displacement") * 2) + 20) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "teleport_reactive_displacement") * 4) + 200) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_TELEPORT_REACTIVE_DISPLACEMENT_DRAIN")
-        return true
-    else
-        return false
-    end
+        return E.maintain_channeled_power(ctx, { effect = "effect_teleport_reactive_displacement", spell = "teleport_reactive_displacement", difficulty = 5, low_mult = 2, low_base = 20, high_mult = 4, high_base = 200, drain_eoc = "eoc:EOC_TELEPORT_REACTIVE_DISPLACEMENT_DRAIN" })
     end
 
     COND["EOC_TELEPORT_REMOVE_EPHEMERAL_WALK"] = function(ctx)
@@ -283,12 +245,7 @@ return function(E, H)
     end
 
     eoc_teleport_remove_ephemeral_walk = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_teleport_ephemeral_walk") then
-        H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        H.remove_effect(H.u(ctx), "effect_teleport_ephemeral_walk")
-        return true
-    end
-    return false
+        return E.end_channeled_power(ctx, { effect = "effect_teleport_ephemeral_walk" })
     end
     EOC["EOC_TELEPORT_REMOVE_EPHEMERAL_WALK"] = eoc_teleport_remove_ephemeral_walk
 
@@ -297,12 +254,7 @@ return function(E, H)
     end
 
     eoc_teleport_remove_loci_establishment = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_teleport_loci_establishment") then
-        H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        H.remove_effect(H.u(ctx), "effect_teleport_loci_establishment")
-        return true
-    end
-    return false
+        return E.end_channeled_power(ctx, { effect = "effect_teleport_loci_establishment" })
     end
     EOC["EOC_TELEPORT_REMOVE_LOCI_ESTABLISHMENT"] = eoc_teleport_remove_loci_establishment
 
@@ -311,12 +263,7 @@ return function(E, H)
     end
 
     eoc_teleport_remove_reactive_displacement = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_teleport_reactive_displacement") then
-        H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        H.remove_effect(H.u(ctx), "effect_teleport_reactive_displacement")
-        return true
-    end
-    return false
+        return E.end_channeled_power(ctx, { effect = "effect_teleport_reactive_displacement" })
     end
     EOC["EOC_TELEPORT_REMOVE_REACTIVE_DISPLACEMENT"] = eoc_teleport_remove_reactive_displacement
 
@@ -325,12 +272,7 @@ return function(E, H)
     end
 
     eoc_teleport_remove_stride = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_teleport_stride") then
-        H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        H.remove_effect(H.u(ctx), "effect_teleport_stride")
-        return true
-    end
-    return false
+        return E.end_channeled_power(ctx, { effect = "effect_teleport_stride" })
     end
     EOC["EOC_TELEPORT_REMOVE_STRIDE"] = eoc_teleport_remove_stride
 
@@ -339,12 +281,7 @@ return function(E, H)
     end
 
     eoc_teleport_remove_warped_strikes = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_teleport_warped_strikes") then
-        H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        H.remove_effect(H.u(ctx), "effect_teleport_warped_strikes")
-        return true
-    end
-    return false
+        return E.end_channeled_power(ctx, { effect = "effect_teleport_warped_strikes" })
     end
     EOC["EOC_TELEPORT_REMOVE_WARPED_STRIKES"] = eoc_teleport_remove_warped_strikes
 
@@ -353,13 +290,7 @@ return function(E, H)
     end
 
     eoc_teleport_remove_warper_combat = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_teleport_warper_combat") then
-        H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        H.remove_effect(H.u(ctx), "effect_teleport_warper_combat")
-        return true
-    end
-    return false
+        return E.end_channeled_power(ctx, { effect = "effect_teleport_warper_combat", maintenance = 2 })
     end
     EOC["EOC_TELEPORT_REMOVE_WARPER_COMBAT"] = eoc_teleport_remove_warper_combat
 
@@ -410,17 +341,7 @@ return function(E, H)
     end
 
     EOC["EOC_TELEPORT_STRIDE_DRAIN"] = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_teleport_stride") then
-        H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 3)
-        H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
-        H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        H.adjust_spell_exp(H.u(ctx), "teleport_stride", H._jm_psionic_power_experience_formula(ctx), "+=")
-        H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "teleport_stride") * 3) + 30) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "teleport_stride") * 4) + 300) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_TELEPORT_STRIDE_DRAIN")
-        return true
-    else
-        return false
-    end
+        return E.maintain_channeled_power(ctx, { effect = "effect_teleport_stride", spell = "teleport_stride", difficulty = 3, low_mult = 3, low_base = 30, high_mult = 4, high_base = 300, drain_eoc = "eoc:EOC_TELEPORT_STRIDE_DRAIN" })
     end
 
     EOC["EOC_TELEPORT_SUMMON"] = function(ctx)
@@ -440,16 +361,7 @@ return function(E, H)
     end
 
     EOC["EOC_TELEPORT_WARPED_STRIKES_DRAIN"] = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_teleport_warped_strikes") then
-        H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", H.char_spell_difficulty(H.u(ctx), "teleport_warped_strikes", false))
-        H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
-        H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        H.adjust_spell_exp(H.u(ctx), "teleport_warped_strikes", H._jm_psionic_power_experience_formula(ctx), "+=")
-        H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "teleport_warped_strikes") * 10) + 30) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "teleport_warped_strikes") * 30) + 300) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_TELEPORT_WARPED_STRIKES_DRAIN")
-        return true
-    end
-    return false
+        return E.maintain_channeled_power(ctx, { effect = "effect_teleport_warped_strikes", spell = "teleport_warped_strikes", low_mult = 10, low_base = 30, high_mult = 30, high_base = 300, drain_eoc = "eoc:EOC_TELEPORT_WARPED_STRIKES_DRAIN" })
     end
 
     COND["EOC_TELEPORT_WARPER_COMBAT_DRAIN"] = function(ctx)
@@ -457,17 +369,7 @@ return function(E, H)
     end
 
     EOC["EOC_TELEPORT_WARPER_COMBAT_DRAIN"] = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_teleport_warper_combat") then
-        H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 9)
-        H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
-        H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        H.adjust_spell_exp(H.u(ctx), "teleport_warper_combat", H._jm_psionic_power_experience_formula(ctx), "+=")
-        H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "teleport_warper_combat") * 3.5) + 23) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "teleport_warper_combat") * 8.5) + 97) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_TELEPORT_WARPER_COMBAT_DRAIN")
-        return true
-    else
-        return false
-    end
+        return E.maintain_channeled_power(ctx, { effect = "effect_teleport_warper_combat", spell = "teleport_warper_combat", difficulty = 9, low_mult = 3.5, low_base = 23, high_mult = 8.5, high_base = 97, drain_eoc = "eoc:EOC_TELEPORT_WARPER_COMBAT_DRAIN" })
     end
 
     COND["EOC_MOM_SI_POST_TELEPORT_FOLLOWUP"] = function(ctx)
@@ -520,11 +422,7 @@ return function(E, H)
 
     EOC["EOC_TELEPORT_EPHEMERAL_WALK_INITIATE"] = function(ctx)
     if not (H.has_effect(H.u(ctx), "effect_teleport_ephemeral_walk")) then
-        services.messages.add(ctx:expand_text(services.translate("You feel a strange coolness as matter around you feels somehow less solid.")), "good")
-        H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
-        H.eoc_add_effect(H.u(ctx), "effect_teleport_ephemeral_walk", -1, nil, nil, nil)
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "teleport_ephemeral_walk") * 10) + 30) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "teleport_ephemeral_walk") * 30) + 300) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_TELEPORT_EPHEMERAL_WALK_DRAIN")
-        return true
+        return E.start_channeled_power(ctx, { effect = "effect_teleport_ephemeral_walk", message = "You feel a strange coolness as matter around you feels somehow less solid.", spell = "teleport_ephemeral_walk", low_mult = 10, low_base = 30, high_mult = 30, high_base = 300, drain_eoc = "eoc:EOC_TELEPORT_EPHEMERAL_WALK_DRAIN" })
     else
         eoc_teleport_remove_ephemeral_walk(H.sub_ctx(ctx))
         return false
@@ -555,11 +453,7 @@ return function(E, H)
 
     EOC["EOC_TELEPORT_REACTIVE_DISPLACEMENT_INITIATE"] = function(ctx)
     if not (H.has_effect(H.u(ctx), "effect_teleport_reactive_displacement")) then
-        services.messages.add(ctx:expand_text(services.translate("You are prepared to displace your attackers.")), "good")
-        H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
-        H.eoc_add_effect(H.u(ctx), "effect_teleport_reactive_displacement", -1, nil, nil, nil)
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "teleport_reactive_displacement") * 1) + 20) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "teleport_reactive_displacement") * 4) + 200) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_TELEPORT_REACTIVE_DISPLACEMENT_DRAIN")
-        return true
+        return E.start_channeled_power(ctx, { effect = "effect_teleport_reactive_displacement", message = "You are prepared to displace your attackers.", spell = "teleport_reactive_displacement", low_mult = 1, low_base = 20, high_mult = 4, high_base = 200, drain_eoc = "eoc:EOC_TELEPORT_REACTIVE_DISPLACEMENT_DRAIN" })
     else
         eoc_teleport_remove_reactive_displacement(H.sub_ctx(ctx))
         return false
@@ -663,11 +557,7 @@ return function(E, H)
 
     EOC["EOC_TELEPORT_STRIDE_INITIATE"] = function(ctx)
     if not (H.has_effect(H.u(ctx), "effect_teleport_stride")) then
-        services.messages.add(ctx:expand_text(services.translate("Your steps are taking you further than your eyes tell you they should.")), "good")
-        H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
-        H.eoc_add_effect(H.u(ctx), "effect_teleport_stride", -1, nil, nil, nil)
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "teleport_stride") * 3) + 30) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "teleport_stride") * 4) + 300) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_TELEPORT_STRIDE_DRAIN")
-        return true
+        return E.start_channeled_power(ctx, { effect = "effect_teleport_stride", message = "Your steps are taking you further than your eyes tell you they should.", spell = "teleport_stride", low_mult = 3, low_base = 30, high_mult = 4, high_base = 300, drain_eoc = "eoc:EOC_TELEPORT_STRIDE_DRAIN" })
     else
         eoc_teleport_remove_stride(H.sub_ctx(ctx))
         return false
@@ -680,11 +570,7 @@ return function(E, H)
 
     EOC["EOC_TELEPORT_WARPED_STRIKES_INITIATE"] = function(ctx)
     if not (H.has_effect(H.u(ctx), "effect_teleport_warped_strikes")) then
-        services.messages.add(ctx:expand_text(services.translate("You are ready to momentarily warp space to coincide with your attacks.")), "good")
-        H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
-        H.eoc_add_effect(H.u(ctx), "effect_teleport_warped_strikes", -1, nil, nil, nil)
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "teleport_warped_strikes") * 10) + 30) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "teleport_warped_strikes") * 30) + 300) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_TELEPORT_WARPED_STRIKES_DRAIN")
-        return true
+        return E.start_channeled_power(ctx, { effect = "effect_teleport_warped_strikes", message = "You are ready to momentarily warp space to coincide with your attacks.", spell = "teleport_warped_strikes", low_mult = 10, low_base = 30, high_mult = 30, high_base = 300, drain_eoc = "eoc:EOC_TELEPORT_WARPED_STRIKES_DRAIN" })
     else
         eoc_teleport_remove_warped_strikes(H.sub_ctx(ctx))
         return false
@@ -697,12 +583,7 @@ return function(E, H)
 
     EOC["EOC_TELEPORT_WARPER_COMBAT_INITIATE"] = function(ctx)
     if not (H.has_effect(H.u(ctx), "effect_teleport_warper_combat")) then
-        services.messages.add(ctx:expand_text(services.translate("The world jerks as you start continually blinking from place to place.")), "good")
-        H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
-        H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
-        H.eoc_add_effect(H.u(ctx), "effect_teleport_warper_combat", -1, nil, nil, nil)
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "teleport_warper_combat") * 3.5) + 23) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "teleport_warper_combat") * 8.5) + 97) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_TELEPORT_WARPER_COMBAT_DRAIN")
-        return true
+        return E.start_channeled_power(ctx, { effect = "effect_teleport_warper_combat", message = "The world jerks as you start continually blinking from place to place.", maintenance = 2, spell = "teleport_warper_combat", low_mult = 3.5, low_base = 23, high_mult = 8.5, high_base = 97, drain_eoc = "eoc:EOC_TELEPORT_WARPER_COMBAT_DRAIN" })
     else
         eoc_teleport_remove_warper_combat(H.sub_ctx(ctx))
         return false

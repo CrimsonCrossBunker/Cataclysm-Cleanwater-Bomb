@@ -166,14 +166,7 @@ return function(E, H)
     end
 
     eoc_hedge_chicken_sacrifice_make_rain_caster = function(ctx)
-    H.remove_effect(H.u(ctx), "effect_controlling_weather")
-    services.messages.add(ctx:expand_text(services.translate("With a quick cut, you slice the chicken's throat and, as you gut it and fill the corpse with the herbs, honey, and milk, you recite the names of the angels seven times.")), "good")
-    H.set_var("actor", H.u(ctx), ctx, "weather_change_limit", 3)
-    H.set_var("actor", H.u(ctx), ctx, "weather_stage_up_lower_bound", 120)
-    H.set_var("actor", H.u(ctx), ctx, "weather_stage_up_upper_bound", 480)
-    H.eoc_add_effect(H.u(ctx), "effect_controlling_weather_rains", 21600, nil, nil, nil)
-    H.eoc_add_effect(H.u(ctx), "effect_controlling_weather", services.random.native_float(1800, 10800), nil, nil, nil)
-    H.schedule_eoc(H.rand_int(H.var_num(H.u(ctx), "weather_stage_up_lower_bound"), H.var_num(H.u(ctx), "weather_stage_up_upper_bound")), "eoc:EOC_WEATHER_CONTROL_INITIATE")
+    E.begin_weather_stage_control(ctx, { limit = 3, stage_lo = 120, stage_hi = 480, weather_effect = "effect_controlling_weather_rains", message = "With a quick cut, you slice the chicken's throat and, as you gut it and fill the corpse with the herbs, honey, and milk, you recite the names of the angels seven times.", dur_lo = 1800, dur_hi = 10800 })
     return true
     end
     EOC["EOC_HEDGE_CHICKEN_SACRIFICE_MAKE_RAIN_CASTER"] = eoc_hedge_chicken_sacrifice_make_rain_caster

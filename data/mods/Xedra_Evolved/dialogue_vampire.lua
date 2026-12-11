@@ -338,23 +338,19 @@ ccb.runtime.handler("dlg_act_hunter_doctor_intro_vampire_hunters_owed_help_2", f
 end)
 
 ccb.runtime.handler("dlg_act_vampire_hunter_leader_vampire_hunter_quest_completed_vampire", function(ctx)
-    H.set_var("global", nil, ctx, "Vampire_Hunter_Quest_Completed", (H.global_var_num("Vampire_Hunter_Quest_Completed")) + 1)
-    H.set_var("global", nil, ctx, "vampire_hunters_owed_help", (H.global_var_num("vampire_hunters_owed_help")) + (3))
+    E.complete_vampire_hunter_quest_help(ctx, 3)
 end)
 
 ccb.runtime.handler("dlg_act_vampire_hunter_leader_vampire_hunter_quest_completed_vampire_2", function(ctx)
-    H.set_var("global", nil, ctx, "Vampire_Hunter_Quest_Completed", (H.global_var_num("Vampire_Hunter_Quest_Completed")) + 1)
-    H.set_var("global", nil, ctx, "vampire_hunters_owed_help", (H.global_var_num("vampire_hunters_owed_help")) + (5))
+    E.complete_vampire_hunter_quest_help(ctx, 5)
 end)
 
 ccb.runtime.handler("dlg_act_vampire_hunter_leader_vampire_hunter_quest_completed_vampire_4", function(ctx)
-    H.set_var("global", nil, ctx, "Vampire_Hunter_Quest_Completed", (H.global_var_num("Vampire_Hunter_Quest_Completed")) + 1)
-    H.set_var("global", nil, ctx, "vampire_hunters_owed_help", (H.global_var_num("vampire_hunters_owed_help")) + (6))
+    E.complete_vampire_hunter_quest_help(ctx, 6)
 end)
 
 ccb.runtime.handler("dlg_act_vampire_hunter_leader_vampire_hunter_quest_completed_vampire_3", function(ctx)
-    H.set_var("global", nil, ctx, "Vampire_Hunter_Quest_Completed", (H.global_var_num("Vampire_Hunter_Quest_Completed")) + 1)
-    H.set_var("global", nil, ctx, "vampire_hunters_owed_help", (H.global_var_num("vampire_hunters_owed_help")) + (7))
+    E.complete_vampire_hunter_quest_help(ctx, 7)
 end)
 
 ccb.runtime.handler("dlg_act_vampire_hunter_leader_missions_vampire_hunter_quest_accepted", function(ctx)

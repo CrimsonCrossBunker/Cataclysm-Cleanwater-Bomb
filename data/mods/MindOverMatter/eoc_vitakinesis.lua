@@ -161,15 +161,7 @@ return function(E, H)
     end
 
     eoc_powers_in_nether_check_vitakinesis_2 = function(ctx)
-    if H.wielded_has_flag(H.u(ctx), "MATRIX_CRYSTAL_VITAKINESIS") then
-        H.run_eoc("EOC_POWERS_IN_NETHER_HOLDING_MATRIX_CRYSTAL_WARNING", ctx, nil, nil, nil)
-        H.run_eoc("EOC_POWERS_IN_NETHER_LOCATION_CHECKER", ctx, nil, nil, nil)
-        return true
-    else
-        H.run_eoc("EOC_POWERS_IN_NETHER_NOT_HOLDING_MATRIX_CRYSTAL_WARNING", ctx, nil, nil, nil)
-        H.run_eoc("EOC_POWERS_IN_NETHER_LOCATION_CHECKER", ctx, nil, nil, nil)
-        return false
-    end
+        return E.check_nether_matrix_crystal(ctx, "MATRIX_CRYSTAL_VITAKINESIS")
     end
     EOC["EOC_POWERS_IN_NETHER_CHECK_VITAKINESIS_2"] = eoc_powers_in_nether_check_vitakinesis_2
 
@@ -380,17 +372,7 @@ return function(E, H)
     end
 
     EOC["EOC_VITAKIN_CONCENTRATED_HEALING_DRAIN"] = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_vita_concentrated_healing") then
-        H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 2)
-        H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
-        H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        H.adjust_spell_exp(H.u(ctx), "vita_slow_bleeding", H._jm_psionic_power_experience_formula(ctx), "+=")
-        H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        H.schedule_eoc(H.rand_int((((H.char_spell_level(H.u(ctx), "vita_concentrated_healing") + H.char_spell_level(H.u(ctx), "vita_concentrated_healing_knack")) * 73) + 463) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "vita_concentrated_healing") + H.char_spell_level(H.u(ctx), "vita_concentrated_healing_knack")) * 284) + 1034) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_VITAKIN_CONCENTRATED_HEALING_DRAIN")
-        return true
-    else
-        return false
-    end
+        return E.maintain_channeled_power(ctx, { effect = "effect_vita_concentrated_healing", spell = "vita_concentrated_healing", knack_spell = "vita_concentrated_healing_knack", difficulty = 2, exp_spell = "vita_slow_bleeding", low_mult = 73, low_base = 463, high_mult = 284, high_base = 1034, drain_eoc = "eoc:EOC_VITAKIN_CONCENTRATED_HEALING_DRAIN" })
     end
 
     COND["EOC_VITAKIN_CONCENTRATED_HEALING_HEAD"] = function(ctx)
@@ -398,17 +380,7 @@ return function(E, H)
     end
 
     EOC["EOC_VITAKIN_CONCENTRATED_HEALING_HEAD"] = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_vita_concentrated_healing") then
-        H.eoc_add_effect(H.u(ctx), "effect_vita_concentrated_healing_penalty", -1, "torso", nil, nil)
-        H.eoc_add_effect(H.u(ctx), "effect_vita_concentrated_healing_penalty", -1, "arm_r", nil, nil)
-        H.eoc_add_effect(H.u(ctx), "effect_vita_concentrated_healing_penalty", -1, "arm_l", nil, nil)
-        H.eoc_add_effect(H.u(ctx), "effect_vita_concentrated_healing_penalty", -1, "leg_r", nil, nil)
-        H.eoc_add_effect(H.u(ctx), "effect_vita_concentrated_healing_penalty", -1, "leg_l", nil, nil)
-        H.set_var("actor", H.u(ctx), ctx, "latest_concentrated_body_part", "head")
-        H.eoc_add_effect(H.u(ctx), "effect_vita_concentrated_healing_bonus", -1, "head", ((((H.char_spell_level(H.u(ctx), "vita_concentrated_healing") + H.char_spell_level(H.u(ctx), "vita_concentrated_healing_knack")) * 1.5) + 2) * H._jm_psionic_power_modifiers(ctx)), nil)
-        return true
-    end
-    return false
+        return E.apply_concentrated_healing_part(ctx, "head", { "torso", "arm_r", "arm_l", "leg_r", "leg_l" })
     end
 
     COND["EOC_VITAKIN_CONCENTRATED_HEALING_LEFT_ARM"] = function(ctx)
@@ -416,17 +388,7 @@ return function(E, H)
     end
 
     EOC["EOC_VITAKIN_CONCENTRATED_HEALING_LEFT_ARM"] = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_vita_concentrated_healing") then
-        H.eoc_add_effect(H.u(ctx), "effect_vita_concentrated_healing_penalty", -1, "head", nil, nil)
-        H.eoc_add_effect(H.u(ctx), "effect_vita_concentrated_healing_penalty", -1, "torso", nil, nil)
-        H.eoc_add_effect(H.u(ctx), "effect_vita_concentrated_healing_penalty", -1, "arm_r", nil, nil)
-        H.eoc_add_effect(H.u(ctx), "effect_vita_concentrated_healing_penalty", -1, "leg_r", nil, nil)
-        H.eoc_add_effect(H.u(ctx), "effect_vita_concentrated_healing_penalty", -1, "leg_l", nil, nil)
-        H.set_var("actor", H.u(ctx), ctx, "latest_concentrated_body_part", "arm_l")
-        H.eoc_add_effect(H.u(ctx), "effect_vita_concentrated_healing_bonus", -1, "arm_l", ((((H.char_spell_level(H.u(ctx), "vita_concentrated_healing") + H.char_spell_level(H.u(ctx), "vita_concentrated_healing_knack")) * 1.5) + 2) * H._jm_psionic_power_modifiers(ctx)), nil)
-        return true
-    end
-    return false
+        return E.apply_concentrated_healing_part(ctx, "arm_l", { "head", "torso", "arm_r", "leg_r", "leg_l" })
     end
 
     COND["EOC_VITAKIN_CONCENTRATED_HEALING_LEFT_LEG"] = function(ctx)
@@ -434,17 +396,7 @@ return function(E, H)
     end
 
     EOC["EOC_VITAKIN_CONCENTRATED_HEALING_LEFT_LEG"] = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_vita_concentrated_healing") then
-        H.eoc_add_effect(H.u(ctx), "effect_vita_concentrated_healing_penalty", -1, "head", nil, nil)
-        H.eoc_add_effect(H.u(ctx), "effect_vita_concentrated_healing_penalty", -1, "torso", nil, nil)
-        H.eoc_add_effect(H.u(ctx), "effect_vita_concentrated_healing_penalty", -1, "arm_r", nil, nil)
-        H.eoc_add_effect(H.u(ctx), "effect_vita_concentrated_healing_penalty", -1, "arm_l", nil, nil)
-        H.eoc_add_effect(H.u(ctx), "effect_vita_concentrated_healing_penalty", -1, "leg_r", nil, nil)
-        H.set_var("actor", H.u(ctx), ctx, "latest_concentrated_body_part", "leg_l")
-        H.eoc_add_effect(H.u(ctx), "effect_vita_concentrated_healing_bonus", -1, "leg_l", ((((H.char_spell_level(H.u(ctx), "vita_concentrated_healing") + H.char_spell_level(H.u(ctx), "vita_concentrated_healing_knack")) * 1.5) + 2) * H._jm_psionic_power_modifiers(ctx)), nil)
-        return true
-    end
-    return false
+        return E.apply_concentrated_healing_part(ctx, "leg_l", { "head", "torso", "arm_r", "arm_l", "leg_r" })
     end
 
     COND["EOC_VITAKIN_CONCENTRATED_HEALING_RIGHT_ARM"] = function(ctx)
@@ -452,18 +404,7 @@ return function(E, H)
     end
 
     EOC["EOC_VITAKIN_CONCENTRATED_HEALING_RIGHT_ARM"] = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_vita_concentrated_healing") then
-        H.eoc_add_effect(H.u(ctx), "effect_vita_concentrated_healing_penalty", -1, "head", nil, nil)
-        H.eoc_add_effect(H.u(ctx), "effect_vita_concentrated_healing_penalty", -1, "torso", nil, nil)
-        H.eoc_add_effect(H.u(ctx), "effect_vita_concentrated_healing_penalty", -1, "arm_r", nil, nil)
-        H.eoc_add_effect(H.u(ctx), "effect_vita_concentrated_healing_penalty", -1, "arm_l", nil, nil)
-        H.eoc_add_effect(H.u(ctx), "effect_vita_concentrated_healing_penalty", -1, "leg_r", nil, nil)
-        H.eoc_add_effect(H.u(ctx), "effect_vita_concentrated_healing_penalty", -1, "leg_l", nil, nil)
-        H.set_var("actor", H.u(ctx), ctx, "latest_concentrated_body_part", "arm_r")
-        H.eoc_add_effect(H.u(ctx), "effect_vita_concentrated_healing_bonus", -1, "arm_r", ((((H.char_spell_level(H.u(ctx), "vita_concentrated_healing") + H.char_spell_level(H.u(ctx), "vita_concentrated_healing_knack")) * 1.5) + 2) * H._jm_psionic_power_modifiers(ctx)), nil)
-        return true
-    end
-    return false
+        return E.apply_concentrated_healing_part(ctx, "arm_r", { "head", "torso", "arm_r", "arm_l", "leg_r", "leg_l" })
     end
 
     COND["EOC_VITAKIN_CONCENTRATED_HEALING_RIGHT_LEG"] = function(ctx)
@@ -471,17 +412,7 @@ return function(E, H)
     end
 
     EOC["EOC_VITAKIN_CONCENTRATED_HEALING_RIGHT_LEG"] = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_vita_concentrated_healing") then
-        H.eoc_add_effect(H.u(ctx), "effect_vita_concentrated_healing_penalty", -1, "head", nil, nil)
-        H.eoc_add_effect(H.u(ctx), "effect_vita_concentrated_healing_penalty", -1, "torso", nil, nil)
-        H.eoc_add_effect(H.u(ctx), "effect_vita_concentrated_healing_penalty", -1, "arm_r", nil, nil)
-        H.eoc_add_effect(H.u(ctx), "effect_vita_concentrated_healing_penalty", -1, "arm_l", nil, nil)
-        H.eoc_add_effect(H.u(ctx), "effect_vita_concentrated_healing_penalty", -1, "leg_l", nil, nil)
-        H.set_var("actor", H.u(ctx), ctx, "latest_concentrated_body_part", "leg_r")
-        H.eoc_add_effect(H.u(ctx), "effect_vita_concentrated_healing_bonus", -1, "leg_r", ((((H.char_spell_level(H.u(ctx), "vita_concentrated_healing") + H.char_spell_level(H.u(ctx), "vita_concentrated_healing_knack")) * 1.5) + 2) * H._jm_psionic_power_modifiers(ctx)), nil)
-        return true
-    end
-    return false
+        return E.apply_concentrated_healing_part(ctx, "leg_r", { "head", "torso", "arm_r", "arm_l", "leg_l" })
     end
 
     COND["EOC_VITAKIN_CONCENTRATED_HEALING_TORSO"] = function(ctx)
@@ -489,17 +420,7 @@ return function(E, H)
     end
 
     EOC["EOC_VITAKIN_CONCENTRATED_HEALING_TORSO"] = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_vita_concentrated_healing") then
-        H.eoc_add_effect(H.u(ctx), "effect_vita_concentrated_healing_penalty", -1, "head", nil, nil)
-        H.eoc_add_effect(H.u(ctx), "effect_vita_concentrated_healing_penalty", -1, "arm_r", nil, nil)
-        H.eoc_add_effect(H.u(ctx), "effect_vita_concentrated_healing_penalty", -1, "arm_l", nil, nil)
-        H.eoc_add_effect(H.u(ctx), "effect_vita_concentrated_healing_penalty", -1, "leg_r", nil, nil)
-        H.eoc_add_effect(H.u(ctx), "effect_vita_concentrated_healing_penalty", -1, "leg_l", nil, nil)
-        H.set_var("actor", H.u(ctx), ctx, "latest_concentrated_body_part", "torso")
-        H.eoc_add_effect(H.u(ctx), "effect_vita_concentrated_healing_bonus", -1, "torso", ((((H.char_spell_level(H.u(ctx), "vita_concentrated_healing") + H.char_spell_level(H.u(ctx), "vita_concentrated_healing_knack")) * 1.5) + 2) * H._jm_psionic_power_modifiers(ctx)), nil)
-        return true
-    end
-    return false
+        return E.apply_concentrated_healing_part(ctx, "torso", { "head", "arm_r", "arm_l", "leg_r", "leg_l" })
     end
 
     COND["EOC_VITAKIN_CURE_DISEASE_DRAIN"] = function(ctx)
@@ -507,25 +428,7 @@ return function(E, H)
     end
 
     EOC["EOC_VITAKIN_CURE_DISEASE_DRAIN"] = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_vita_cure_disease") then
-        if H.char_spell_level(H.u(ctx), "vita_cure_disease") >= 1 then
-            H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", H.char_spell_difficulty(H.u(ctx), "vita_cure_disease", false))
-        else
-            H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", H.char_spell_difficulty(H.u(ctx), "vita_cure_disease_knack", false))
-        end
-        H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
-        H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        if H.char_spell_level(H.u(ctx), "vita_cure_disease") >= 1 then
-            H.adjust_spell_exp(H.u(ctx), "vita_cure_disease", H._jm_psionic_power_experience_formula(ctx), "+=")
-        else
-            H.adjust_spell_exp(H.u(ctx), "vita_cure_disease_knack", H._jm_psionic_power_experience_formula(ctx), "+=")
-        end
-        H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        H.schedule_eoc(H.rand_int((((H.char_spell_level(H.u(ctx), "vita_cure_disease") + H.char_spell_level(H.u(ctx), "vita_cure_disease_knack")) * 48) + 1148) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "vita_cure_disease") + H.char_spell_level(H.u(ctx), "vita_cure_disease_knack")) * 311) + 2834) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_VITAKIN_CURE_DISEASE_DRAIN")
-        return true
-    else
-        return false
-    end
+        return E.maintain_channeled_power(ctx, { effect = "effect_vita_cure_disease", spell = "vita_cure_disease", knack_spell = "vita_cure_disease_knack", low_mult = 48, low_base = 1148, high_mult = 311, high_base = 2834, drain_eoc = "eoc:EOC_VITAKIN_CURE_DISEASE_DRAIN" })
     end
 
     COND["EOC_VITAKIN_CURE_DISEASE_VS_COMMON_COLD"] = function(ctx)
@@ -670,25 +573,7 @@ return function(E, H)
     end
 
     EOC["EOC_VITAKIN_HEALTH_POWER_DRAIN"] = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_vita_health") then
-        if H.char_spell_level(H.u(ctx), "vita_health_power") >= 1 then
-            H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", H.char_spell_difficulty(H.u(ctx), "vita_health_power", false))
-        else
-            H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", H.char_spell_difficulty(H.u(ctx), "vita_health_power_knack", false))
-        end
-        H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
-        H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        if H.char_spell_level(H.u(ctx), "vita_health_power") >= 1 then
-            H.adjust_spell_exp(H.u(ctx), "vita_health_power", H._jm_psionic_power_experience_formula(ctx), "+=")
-        else
-            H.adjust_spell_exp(H.u(ctx), "vita_health_power_knack", H._jm_psionic_power_experience_formula(ctx), "+=")
-        end
-        H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        H.schedule_eoc(H.rand_int((((H.char_spell_level(H.u(ctx), "vita_health_power") + H.char_spell_level(H.u(ctx), "vita_health_power_knack")) * 21) + 354) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "vita_health_power") + H.char_spell_level(H.u(ctx), "vita_health_power_knack")) * 298) + 1550) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_VITAKIN_HEALTH_POWER_DRAIN")
-        return true
-    else
-        return false
-    end
+        return E.maintain_channeled_power(ctx, { effect = "effect_vita_health", spell = "vita_health_power", knack_spell = "vita_health_power_knack", low_mult = 21, low_base = 354, high_mult = 298, high_base = 1550, drain_eoc = "eoc:EOC_VITAKIN_HEALTH_POWER_DRAIN" })
     end
 
     COND["EOC_VITAKIN_HEALTH_POWER_VS_PRE_COMMON_COLD"] = function(ctx)
@@ -748,17 +633,7 @@ return function(E, H)
     end
 
     EOC["EOC_VITAKIN_INCREASED_HP_DRAIN"] = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_vita_increase_hp") then
-        H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", H.char_spell_difficulty(H.u(ctx), "vita_increased_hp", false))
-        H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
-        H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        H.adjust_spell_exp(H.u(ctx), "vita_increased_hp", H._jm_psionic_power_experience_formula(ctx), "+=")
-        H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "vita_increased_hp") * 281.65) + 1084.5) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "vita_increased_hp") * 681.96) + 2908.42) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_VITAKIN_INCREASED_HP_DRAIN")
-        return true
-    else
-        return false
-    end
+        return E.maintain_channeled_power(ctx, { effect = "effect_vita_increase_hp", spell = "vita_increased_hp", low_mult = 281.65, low_base = 1084.5, high_mult = 681.96, high_base = 2908.42, drain_eoc = "eoc:EOC_VITAKIN_INCREASED_HP_DRAIN" })
     end
 
     COND["EOC_VITAKIN_MATRIX_BOOST"] = function(ctx)
@@ -863,14 +738,7 @@ return function(E, H)
     end
 
     eoc_vitakin_remove_concentrated_healing = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_vita_concentrated_healing") then
-        H.remove_effect(H.u(ctx), "effect_vita_concentrated_healing", "ALL")
-        H.remove_effect(H.u(ctx), "effect_vita_concentrated_healing_bonus", "ALL")
-        H.remove_effect(H.u(ctx), "effect_vita_concentrated_healing_penalty", "ALL")
-        H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        return true
-    end
-    return false
+        return E.end_channeled_power(ctx, { effect = "effect_vita_concentrated_healing", remove_before_maintenance = true, remove_effects = { "effect_vita_concentrated_healing", "effect_vita_concentrated_healing_bonus", "effect_vita_concentrated_healing_penalty" }, remove_bodypart = "ALL" })
     end
     EOC["EOC_VITAKIN_REMOVE_CONCENTRATED_HEALING"] = eoc_vitakin_remove_concentrated_healing
 
@@ -879,12 +747,7 @@ return function(E, H)
     end
 
     eoc_vitakin_remove_cure_disease = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_vita_cure_disease") then
-        H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        H.remove_effect(H.u(ctx), "effect_vita_cure_disease")
-        return true
-    end
-    return false
+        return E.end_channeled_power(ctx, { effect = "effect_vita_cure_disease" })
     end
     EOC["EOC_VITAKIN_REMOVE_CURE_DISEASE"] = eoc_vitakin_remove_cure_disease
 
@@ -893,12 +756,7 @@ return function(E, H)
     end
 
     eoc_vitakin_remove_health_power = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_vita_health") then
-        H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        H.remove_effect(H.u(ctx), "effect_vita_health")
-        return true
-    end
-    return false
+        return E.end_channeled_power(ctx, { effect = "effect_vita_health" })
     end
     EOC["EOC_VITAKIN_REMOVE_HEALTH_POWER"] = eoc_vitakin_remove_health_power
 
@@ -907,12 +765,7 @@ return function(E, H)
     end
 
     eoc_vitakin_remove_increased_hp = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_vita_increase_hp") then
-        H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        H.remove_effect(H.u(ctx), "effect_vita_increase_hp")
-        return true
-    end
-    return false
+        return E.end_channeled_power(ctx, { effect = "effect_vita_increase_hp" })
     end
     EOC["EOC_VITAKIN_REMOVE_INCREASED_HP"] = eoc_vitakin_remove_increased_hp
 
@@ -921,12 +774,7 @@ return function(E, H)
     end
 
     eoc_vitakin_remove_no_need_for_sleep = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_vitakin_no_need_for_sleep") then
-        H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        H.remove_effect(H.u(ctx), "effect_vitakin_no_need_for_sleep")
-        return true
-    end
-    return false
+        return E.end_channeled_power(ctx, { effect = "effect_vitakin_no_need_for_sleep" })
     end
     EOC["EOC_VITAKIN_REMOVE_NO_NEED_FOR_SLEEP"] = eoc_vitakin_remove_no_need_for_sleep
 
@@ -947,15 +795,7 @@ return function(E, H)
     end
 
     eoc_vitakin_remove_slow_bleeding = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_vitakin_slow_bleeding") then
-        H.remove_effect(H.u(ctx), "effect_vitakin_slow_bleeding")
-        H.remove_effect(H.u(ctx), "effect_vitakin_slow_bleeding_01")
-        H.remove_effect(H.u(ctx), "effect_vitakin_slow_bleeding_02")
-        H.remove_effect(H.u(ctx), "effect_vitakin_slow_bleeding_03")
-        H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        return true
-    end
-    return false
+        return E.end_channeled_power(ctx, { effect = "effect_vitakin_slow_bleeding", remove_before_maintenance = true, remove_effects = { "effect_vitakin_slow_bleeding", "effect_vitakin_slow_bleeding_01", "effect_vitakin_slow_bleeding_02", "effect_vitakin_slow_bleeding_03" } })
     end
     EOC["EOC_VITAKIN_REMOVE_SLOW_BLEEDING"] = eoc_vitakin_remove_slow_bleeding
 
@@ -964,13 +804,7 @@ return function(E, H)
     end
 
     eoc_vitakin_remove_super_heal = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_vita_super_heal") then
-        H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        H.remove_effect(H.u(ctx), "effect_vita_super_heal")
-        return true
-    end
-    return false
+        return E.end_channeled_power(ctx, { effect = "effect_vita_super_heal", maintenance = 2 })
     end
     EOC["EOC_VITAKIN_REMOVE_SUPER_HEAL"] = eoc_vitakin_remove_super_heal
 
@@ -1014,17 +848,7 @@ return function(E, H)
     end
 
     EOC["EOC_VITAKIN_SLOW_BLEEDING_DRAIN"] = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_vitakin_slow_bleeding") then
-        H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 1)
-        H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
-        H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        H.adjust_spell_exp(H.u(ctx), "vita_slow_bleeding", H._jm_psionic_power_experience_formula(ctx), "+=")
-        H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "vita_slow_bleeding") * 18) + 290) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "vita_slow_bleeding") * 163) + 1174) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_VITAKIN_SLOW_BLEEDING_DRAIN")
-        return true
-    else
-        return false
-    end
+        return E.maintain_channeled_power(ctx, { effect = "effect_vitakin_slow_bleeding", spell = "vita_slow_bleeding", difficulty = 1, low_mult = 18, low_base = 290, high_mult = 163, high_base = 1174, drain_eoc = "eoc:EOC_VITAKIN_SLOW_BLEEDING_DRAIN" })
     end
 
     eoc_vitakin_stop_bleeding_item_01 = function(ctx)
@@ -1098,17 +922,7 @@ return function(E, H)
     end
 
     EOC["EOC_VITAKIN_SUPER_HEAL_DRAIN"] = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_vita_super_heal") then
-        H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", 9)
-        H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
-        H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        H.adjust_spell_exp(H.u(ctx), "vita_super_heal", H._jm_psionic_power_experience_formula(ctx), "+=")
-        H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "vita_super_heal") * 29) + 146) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "vita_super_heal") * 110) + 372) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_VITAKIN_SUPER_HEAL_DRAIN")
-        return true
-    else
-        return false
-    end
+        return E.maintain_channeled_power(ctx, { effect = "effect_vita_super_heal", spell = "vita_super_heal", difficulty = 9, low_mult = 29, low_base = 146, high_mult = 110, high_base = 372, drain_eoc = "eoc:EOC_VITAKIN_SUPER_HEAL_DRAIN" })
     end
 
     eoc_vitakin_super_heal_effects = function(ctx)
@@ -1390,11 +1204,7 @@ return function(E, H)
 
     EOC["EOC_VITAKIN_INCREASED_HP_INITIATE"] = function(ctx)
     if not (H.has_effect(H.u(ctx), "effect_vita_increase_hp")) then
-        services.messages.add(ctx:expand_text(services.translate("You feel more resilient.")), "good")
-        H.eoc_add_effect(H.u(ctx), "effect_vita_increase_hp", -1, nil, nil, nil)
-        H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "vita_increased_hp") * 281.65) + 1084.5) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "vita_increased_hp") * 681.96) + 2908.42) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_VITAKIN_INCREASED_HP_DRAIN")
-        return true
+        return E.start_channeled_power(ctx, { effect = "effect_vita_increase_hp", message = "You feel more resilient.", add_before_maintenance = true, spell = "vita_increased_hp", low_mult = 281.65, low_base = 1084.5, high_mult = 681.96, high_base = 2908.42, drain_eoc = "eoc:EOC_VITAKIN_INCREASED_HP_DRAIN" })
     else
         eoc_vitakin_remove_increased_hp(H.sub_ctx(ctx))
         return false
@@ -1455,11 +1265,7 @@ return function(E, H)
 
     EOC["EOC_VITAKIN_SLOW_BLEEDING_INITIATE"] = function(ctx)
     if not (H.has_effect(H.u(ctx), "effect_vitakin_slow_bleeding")) then
-        services.messages.add(ctx:expand_text(services.translate("You feel a warmth throughout your entire body.")), "good")
-        H.eoc_add_effect(H.u(ctx), "effect_vitakin_slow_bleeding", -1, nil, nil, nil)
-        H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "vita_slow_bleeding") * 18) + 290) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "vita_slow_bleeding") * 163) + 1174) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_VITAKIN_SLOW_BLEEDING_DRAIN")
-        return true
+        return E.start_channeled_power(ctx, { effect = "effect_vitakin_slow_bleeding", message = "You feel a warmth throughout your entire body.", add_before_maintenance = true, spell = "vita_slow_bleeding", low_mult = 18, low_base = 290, high_mult = 163, high_base = 1174, drain_eoc = "eoc:EOC_VITAKIN_SLOW_BLEEDING_DRAIN" })
     else
         eoc_vitakin_remove_slow_bleeding(H.sub_ctx(ctx))
         return false

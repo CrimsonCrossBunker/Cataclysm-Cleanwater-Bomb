@@ -61,15 +61,7 @@ return function(E, H)
     end
 
     eoc_powers_in_nether_check_telepathy_2 = function(ctx)
-    if H.wielded_has_flag(H.u(ctx), "MATRIX_CRYSTAL_TELEPATHY") then
-        H.run_eoc("EOC_POWERS_IN_NETHER_HOLDING_MATRIX_CRYSTAL_WARNING", ctx, nil, nil, nil)
-        H.run_eoc("EOC_POWERS_IN_NETHER_LOCATION_CHECKER", ctx, nil, nil, nil)
-        return true
-    else
-        H.run_eoc("EOC_POWERS_IN_NETHER_NOT_HOLDING_MATRIX_CRYSTAL_WARNING", ctx, nil, nil, nil)
-        H.run_eoc("EOC_POWERS_IN_NETHER_LOCATION_CHECKER", ctx, nil, nil, nil)
-        return false
-    end
+        return E.check_nether_matrix_crystal(ctx, "MATRIX_CRYSTAL_TELEPATHY")
     end
     EOC["EOC_POWERS_IN_NETHER_CHECK_TELEPATHY_2"] = eoc_powers_in_nether_check_telepathy_2
 
@@ -126,17 +118,7 @@ return function(E, H)
     end
 
     EOC["EOC_TELEPATH_CONCENTRATION_DRAIN"] = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_telepathic_learning_bonus") then
-        H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", H.char_spell_difficulty(H.u(ctx), "telepathic_concentration", false))
-        H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
-        H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        H.adjust_spell_exp(H.u(ctx), "telepathic_concentration", H._jm_psionic_power_experience_formula(ctx), "+=")
-        H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        H.schedule_eoc(H.rand_int(((H.char_spell_level(H.u(ctx), "telepathic_concentration") * 132) + 560) * H._jm_psionic_power_modifiers(ctx), ((H.char_spell_level(H.u(ctx), "telepathic_concentration") * 605) + 1033) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_TELEPATH_CONCENTRATION_DRAIN")
-        return true
-    else
-        return false
-    end
+        return E.maintain_channeled_power(ctx, { effect = "effect_telepathic_learning_bonus", spell = "telepathic_concentration", low_mult = 132, low_base = 560, high_mult = 605, high_base = 1033, drain_eoc = "eoc:EOC_TELEPATH_CONCENTRATION_DRAIN" })
     end
 
     COND["EOC_TELEPATH_MESMERISM_REMOVAL_CHARACTER"] = function(ctx)
@@ -331,12 +313,7 @@ return function(E, H)
     end
 
     eoc_telepath_remove_sense_minds = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_telepath_sense_minds") then
-        H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        H.remove_effect(H.u(ctx), "effect_telepath_sense_minds")
-        return true
-    end
-    return false
+        return E.end_channeled_power(ctx, { effect = "effect_telepath_sense_minds" })
     end
     EOC["EOC_TELEPATH_REMOVE_SENSE_MINDS"] = eoc_telepath_remove_sense_minds
 
@@ -345,12 +322,7 @@ return function(E, H)
     end
 
     eoc_telepath_remove_telepathic_concentration = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_telepathic_learning_bonus") then
-        H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        H.remove_effect(H.u(ctx), "effect_telepathic_learning_bonus")
-        return true
-    end
-    return false
+        return E.end_channeled_power(ctx, { effect = "effect_telepathic_learning_bonus" })
     end
     EOC["EOC_TELEPATH_REMOVE_TELEPATHIC_CONCENTRATION"] = eoc_telepath_remove_telepathic_concentration
 
@@ -359,12 +331,7 @@ return function(E, H)
     end
 
     eoc_telepath_remove_telepathic_morale = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_telepathic_morale") then
-        H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        H.remove_effect(H.u(ctx), "effect_telepathic_morale")
-        return true
-    end
-    return false
+        return E.end_channeled_power(ctx, { effect = "effect_telepathic_morale" })
     end
     EOC["EOC_TELEPATH_REMOVE_TELEPATHIC_MORALE"] = eoc_telepath_remove_telepathic_morale
 
@@ -373,12 +340,7 @@ return function(E, H)
     end
 
     eoc_telepath_remove_telepathic_shield = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_telepathic_psi_armor") then
-        H.run_eoc("EOC_POWER_MAINTENANCE_MINUS_ONE", ctx, nil, nil, nil)
-        H.remove_effect(H.u(ctx), "effect_telepathic_psi_armor")
-        return true
-    end
-    return false
+        return E.end_channeled_power(ctx, { effect = "effect_telepathic_psi_armor" })
     end
     EOC["EOC_TELEPATH_REMOVE_TELEPATHIC_SHIELD"] = eoc_telepath_remove_telepathic_shield
 
@@ -387,25 +349,7 @@ return function(E, H)
     end
 
     EOC["EOC_TELEPATH_SENSE_MINDS_DRAIN"] = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_telepath_sense_minds") then
-        if H.char_spell_level(H.u(ctx), "telepathic_mind_sense") >= 1 then
-            H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", H.char_spell_difficulty(H.u(ctx), "telepathic_mind_sense", false))
-        else
-            H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", H.char_spell_difficulty(H.u(ctx), "telepathic_mind_sense_knack", false))
-        end
-        H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
-        H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        if H.char_spell_level(H.u(ctx), "telepathic_mind_sense") >= 1 then
-            H.adjust_spell_exp(H.u(ctx), "telepathic_mind_sense", H._jm_psionic_power_experience_formula(ctx), "+=")
-        else
-            H.adjust_spell_exp(H.u(ctx), "telepathic_mind_sense_knack", H._jm_psionic_power_experience_formula(ctx), "+=")
-        end
-        H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        H.schedule_eoc(H.rand_int((((H.char_spell_level(H.u(ctx), "telepathic_mind_sense") + H.char_spell_level(H.u(ctx), "telepathic_mind_sense_knack")) * 26) + 90) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "telepathic_mind_sense") + H.char_spell_level(H.u(ctx), "telepathic_mind_sense_knack")) * 131) + 600) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_TELEPATH_SENSE_MINDS_DRAIN")
-        return true
-    else
-        return false
-    end
+        return E.maintain_channeled_power(ctx, { effect = "effect_telepath_sense_minds", spell = "telepathic_mind_sense", knack_spell = "telepathic_mind_sense_knack", low_mult = 26, low_base = 90, high_mult = 131, high_base = 600, drain_eoc = "eoc:EOC_TELEPATH_SENSE_MINDS_DRAIN" })
     end
 
     COND["EOC_TELEPATH_SHIELD_DRAIN"] = function(ctx)
@@ -413,25 +357,7 @@ return function(E, H)
     end
 
     EOC["EOC_TELEPATH_SHIELD_DRAIN"] = function(ctx)
-    if H.has_effect(H.u(ctx), "effect_telepathic_psi_armor") then
-        if H.char_spell_level(H.u(ctx), "telepathic_shield") >= 1 then
-            H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", H.char_spell_difficulty(H.u(ctx), "telepathic_shield", false))
-        else
-            H.set_var("actor", H.u(ctx), ctx, "latest_channeled_power_difficulty", H.char_spell_difficulty(H.u(ctx), "telepathic_shield_knack", false))
-        end
-        H.run_eoc("EOC_PSIONICS_GAIN_NETHER_ATTUNEMENT_2", ctx, nil, nil, nil)
-        H.run_eoc("EOC_PSI_MAINTENANCE_CALORIE_COST_CALCULATOR", ctx, nil, nil, nil)
-        if H.char_spell_level(H.u(ctx), "telepathic_shield") >= 1 then
-            H.adjust_spell_exp(H.u(ctx), "telepathic_shield", H._jm_psionic_power_experience_formula(ctx), "+=")
-        else
-            H.adjust_spell_exp(H.u(ctx), "telepathic_shield_knack", H._jm_psionic_power_experience_formula(ctx), "+=")
-        end
-        H.run_eoc("EOC_POWER_MAINTENANCE_CONCENTRATION_CHECK", ctx, nil, nil, nil)
-        H.schedule_eoc(H.rand_int((((H.char_spell_level(H.u(ctx), "telepathic_shield") + H.char_spell_level(H.u(ctx), "telepathic_shield_knack")) * 15) + 180) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "telepathic_shield") + H.char_spell_level(H.u(ctx), "telepathic_shield_knack")) * 36) + 720) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_TELEPATH_SHIELD_DRAIN")
-        return true
-    else
-        return false
-    end
+        return E.maintain_channeled_power(ctx, { effect = "effect_telepathic_psi_armor", spell = "telepathic_shield", knack_spell = "telepathic_shield_knack", low_mult = 15, low_base = 180, high_mult = 36, high_base = 720, drain_eoc = "eoc:EOC_TELEPATH_SHIELD_DRAIN" })
     end
 
     COND["EOC_POWERS_IN_NETHER_CHECK_TELEPATHY"] = function(ctx)
@@ -546,11 +472,7 @@ return function(E, H)
 
     EOC["EOC_TELEPATH_SENSE_MINDS_INITIATE"] = function(ctx)
     if not (H.has_effect(H.u(ctx), "effect_telepath_sense_minds")) then
-        services.messages.add(ctx:expand_text(services.translate("You reach out with your powers, looking for nearby minds.")), "good")
-        H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
-        H.eoc_add_effect(H.u(ctx), "effect_telepath_sense_minds", -1, nil, nil, nil)
-        H.schedule_eoc(H.rand_int((((H.char_spell_level(H.u(ctx), "telepathic_mind_sense") + H.char_spell_level(H.u(ctx), "telepathic_mind_sense_knack")) * 26) + 90) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "telepathic_mind_sense") + H.char_spell_level(H.u(ctx), "telepathic_mind_sense_knack")) * 131) + 600) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_TELEPATH_SENSE_MINDS_DRAIN")
-        return true
+        return E.start_channeled_power(ctx, { effect = "effect_telepath_sense_minds", message = "You reach out with your powers, looking for nearby minds.", spell = "telepathic_mind_sense", knack_spell = "telepathic_mind_sense_knack", low_mult = 26, low_base = 90, high_mult = 131, high_base = 600, drain_eoc = "eoc:EOC_TELEPATH_SENSE_MINDS_DRAIN" })
     else
         eoc_telepath_remove_sense_minds(H.sub_ctx(ctx))
         return false
@@ -563,11 +485,7 @@ return function(E, H)
 
     EOC["EOC_TELEPATH_SHIELD_INITIATE"] = function(ctx)
     if not (H.has_effect(H.u(ctx), "effect_telepathic_psi_armor")) then
-        services.messages.add(ctx:expand_text(services.translate("You begin shielding your thoughts.")), "good")
-        H.run_eoc("EOC_POWER_MAINTENANCE_PLUS_ONE", ctx, nil, nil, nil)
-        H.eoc_add_effect(H.u(ctx), "effect_telepathic_psi_armor", -1, nil, nil, nil)
-        H.schedule_eoc(H.rand_int((((H.char_spell_level(H.u(ctx), "telepathic_shield") + H.char_spell_level(H.u(ctx), "telepathic_shield_knack")) * 15) + 180) * H._jm_psionic_power_modifiers(ctx), (((H.char_spell_level(H.u(ctx), "telepathic_shield") + H.char_spell_level(H.u(ctx), "telepathic_shield_knack")) * 36) + 720) * H._jm_psionic_power_modifiers(ctx)), "eoc:EOC_TELEPATH_SHIELD_DRAIN")
-        return true
+        return E.start_channeled_power(ctx, { effect = "effect_telepathic_psi_armor", message = "You begin shielding your thoughts.", spell = "telepathic_shield", knack_spell = "telepathic_shield_knack", low_mult = 15, low_base = 180, high_mult = 36, high_base = 720, drain_eoc = "eoc:EOC_TELEPATH_SHIELD_DRAIN" })
     else
         eoc_telepath_remove_telepathic_shield(H.sub_ctx(ctx))
         return false
