@@ -97,6 +97,9 @@ struct habitat {
     double transition_m = 100;
     double transition_km = 3;
     bool wet_only = false;
+    std::string deposits;
+    std::string wetlands;
+    int maximum_bedrock_depth_m = -1;
     int tree_percent = 0;
     int shrub_percent = 0;
     int rock_percent = 0;
@@ -181,6 +184,9 @@ struct habitat_atlas {
                 entry.transition_m = std::max( 1.0, jo.get_float( "transition_m", 100 ) );
                 entry.transition_km = std::max( 0.01, jo.get_float( "transition_km", 3 ) );
                 entry.wet_only = jo.get_bool( "wet_only", false );
+                entry.deposits = jo.get_string( "deposits", "" );
+                entry.wetlands = jo.get_string( "wetlands", "" );
+                entry.maximum_bedrock_depth_m = jo.get_int( "maximum_bedrock_depth_m", -1 );
                 entry.tree_percent = jo.get_int( "tree_percent", 0 );
                 entry.shrub_percent = jo.get_int( "shrub_percent", 0 );
                 entry.rock_percent = jo.get_int( "rock_percent", 0 );
@@ -322,12 +328,28 @@ const habitat *habitat_at( point_abs_omt pos, std::string_view region, bool wet 
     const point_abs_ms center = project_to<coords::ms>( pos ) + point( SEEX, SEEY );
     const regional_climate::coordinates geo = location( center );
     std::optional<double> height;
+    std::optional<ground_profile> substrate;
     double treeline_height = 0;
     for( const habitat &entry : get_habitats().habitats ) {
-        if( ( entry.wet_only && !wet ) || ( wet && entry.base.str() != "forest_water" ) ||
+        if( ( entry.wet_only && !wet ) ||
+            ( wet && entry.base.str() != "forest_water" && entry.deposits.empty() ) ||
             !contains_location( entry.bounds, geo ) ||
             !matches_region( entry.regions, region ) ) {
             continue;
+        }
+        if( !entry.deposits.empty() || !entry.wetlands.empty() ||
+            entry.maximum_bedrock_depth_m >= 0 ) {
+            if( !substrate ) {
+                substrate = mapped_ground_at( center );
+            }
+            if( ( !entry.deposits.empty() && entry.deposits.find( substrate->deposit ) == std::string::npos ) ||
+                ( !entry.wetlands.empty() && entry.wetlands.find( substrate->wetland ) == std::string::npos ) ||
+                ( entry.maximum_bedrock_depth_m >= 0 &&
+                  ( substrate->bedrock_depth_m < 0 ||
+                    substrate->bedrock_depth_m > entry.maximum_bedrock_depth_m ) ) ||
+                cropland_coverage_at( center ) > 0 ) {
+                continue;
+            }
         }
         if( !height ) {
             height = land_elevation( geo ).value_or( 0 );
@@ -960,6 +982,14 @@ oter_id wilderness_terrain( point_abs_omt pos, const oter_id &original )
     if( in_urban_footprint( pos ) ) {
         return original;
     }
+    if( type != "forest_water" ) {
+        const int crops = cropland_coverage_at( project_to<coords::ms>( pos ) + point( SEEX, SEEY ) );
+        const point patch = divide_xy_round_to_minus_infinity( pos.raw(), 8 );
+        if( crops >= 12 && habitat_roll( point_abs_omt( patch ), 0x63726f70 ) < crops / 100.0 ) {
+            static const oter_str_id cropland( "na_cropland" );
+            return cropland.id();
+        }
+    }
     const ecology_profile *profile = profile_at( pos );
     const habitat *local = habitat_at( pos, profile ? std::string_view( profile->ecoregion ) :
                                        std::string_view(),
@@ -995,6 +1025,9 @@ void place_native_vegetation( mapgendata &dat )
         return;
     }
     const std::string &terrain = dat.terrain_type()->get_type_id().str();
+    if( terrain == "na_cropland" ) {
+        return;
+    }
     const bool field = terrain == "field";
     const bool forest = terrain == "forest" || terrain == "forest_thick" ||
                         terrain == "forest_water";

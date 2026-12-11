@@ -310,6 +310,9 @@ special_placement_result fixed_overmap_special_data::place(
                         if( !overmap::inbounds( nearby_pos ) ) {
                             continue;
                         }
+                        if( om.is_atlas_road_reserved( nearby_pos ) ) {
+                            continue;
+                        }
                         if( one_in( 1 + std::abs( x ) + std::abs( y ) ) &&
                             elem.can_be_placed_on( om.ter( nearby_pos ) ) ) {
                             om.ter_set( nearby_pos, tid );

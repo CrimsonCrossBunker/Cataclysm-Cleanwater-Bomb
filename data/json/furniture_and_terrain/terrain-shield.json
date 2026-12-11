@@ -1,0 +1,11 @@
+[
+  {
+    "type": "terrain",
+    "id": "t_atlas_lichen_rock",
+    "copy-from": "t_rock_floor",
+    "name": "lichen-covered bedrock",
+    "description": "Exposed bedrock with a thin crust of lichens. There is little soil between its cracks.",
+    "looks_like": "t_moss",
+    "color": "light_gray"
+  }
+]

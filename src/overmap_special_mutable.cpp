@@ -92,6 +92,10 @@ mutable_overmap_phase_remainder::can_place(
         if( !overmap::inbounds( piece.pos ) ) {
             return std::nullopt;
         }
+        if( om.is_atlas_road_reserved( piece.pos ) &&
+            !overmap::is_amongst_locations( oter_id( "road_nesw" ), piece.overmap->locations ) ) {
+            return std::nullopt;
+        }
         if( !overmap::is_amongst_locations( om.ter( piece.pos ), piece.overmap->locations ) ) {
             return std::nullopt;
         }
